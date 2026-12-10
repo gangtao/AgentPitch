@@ -7,6 +7,7 @@ pickup exclusion, and goalkeeper save attempts.
 import pytest
 from unittest.mock import Mock, patch
 
+from src.core import ball_physics_system
 from src.foundation.action_resolution_engine.engine import ActionResolutionEngine
 from src.foundation.simulation_utils import hash_01
 
@@ -57,6 +58,21 @@ class TestPhase7BallPhysics:
             "out_of_bounds": False,
             "controlled_by": None,
         }
+
+    @pytest.mark.parametrize("x, vx, keeper, goal_x", [
+        (99.5, 3.0, "team_b_2", 100.0),
+        (0.5, -3.0, "team_a_1", 0.0),
+        (97.0, 3.0, "team_b_2", 100.0),
+    ])
+    def test_save_receives_incoming_velocity_at_goal_line(self, x, vx, keeper, goal_x):
+        self.engine.bps = ball_physics_system
+        self.snap["players"]["team_a_1"]["position_type"] = "GK"
+        velocity = (vx, 0.5)
+        self.snap["ball"].update(position=(x, 30.0), velocity=velocity)
+        self.mock_gsm.state.ball = self.snap["ball"].copy()
+        with patch.object(self.engine, "_attempt_goalkeeper_save", return_value=("caught", "")) as save:
+            self.engine._resolve_phase7(self.snap, 10)
+        save.assert_called_once_with(keeper, (goal_x, 30.5), velocity, self.snap, 10)
 
     # AC-BPS-01: Ball motion delegation to BPS
     def test_calls_bps_advance_ball_with_correct_parameters(self):

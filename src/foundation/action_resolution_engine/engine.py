@@ -1757,8 +1757,14 @@ class ActionResolutionEngine:
             goalkeeper_id = self._find_goalkeeper(defending_team, snap)
 
             if goalkeeper_id is not None:
+                # Physics stops the ball when it steps beyond the pitch boundary.
+                # The keeper faces the velocity that carried it across the line.
+                save_velocity = (
+                    snap["ball"]["velocity"] if ball_result["out_of_bounds"]
+                    else ball_result["new_velocity"]
+                )
                 save_outcome, reason = self._attempt_goalkeeper_save(
-                    goalkeeper_id, ball_result["new_position"], ball_result["new_velocity"],
+                    goalkeeper_id, ball_result["new_position"], save_velocity,
                     snap, tick
                 )
 
