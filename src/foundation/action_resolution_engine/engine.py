@@ -930,6 +930,14 @@ class ActionResolutionEngine:
                              "restart_walk")
         return moves
 
+    def dead_ball(self) -> tuple[int, str] | None:
+        """(tick awarded, taker) while a restart is waiting to be taken."""
+        if self._restart_walk is not None:
+            return (self._restart_walk["tick"], self._restart_walk["kicker"])
+        if self._pending_kick is not None:
+            return (self._pending_kick[1], self._pending_kick[0])
+        return None
+
     def _void_stale_restart(self, snap: dict) -> None:
         """Drop restart state that play has moved past (kickoff, taker gone)."""
         walk = self._restart_walk

@@ -300,6 +300,11 @@ function renderEditorForm(slug, isNew) {
           <div class="roster-footer">
             <button class="btn btn-sm" id="add-player-btn">+ Add player</button>
           </div>
+          <div class="section-header"><span class="section-title">── BENCH (SUBSTITUTES) ──</span></div>
+          <div id="bench-table"></div>
+          <div class="roster-footer">
+            <button class="btn btn-sm" id="add-bench-btn">+ Add substitute</button>
+          </div>
         </div>
       </section>
     </div>
@@ -322,11 +327,31 @@ function renderEditorForm(slug, isNew) {
     renderPlayersTable();
     markDirty();
   };
+  document.getElementById('add-bench-btn').onclick = () => {
+    const bench = currentFormData.bench || (currentFormData.bench = []);
+    if (bench.length >= MAX_BENCH) {
+      alert(`Maximum ${MAX_BENCH} substitutes per team`);
+      return;
+    }
+    const n = currentFormData.players.length + bench.length + 1;
+    bench.push({ role: 'MID', name: `Player ${n}` });
+    renderPlayersTable();
+    markDirty();
+  };
   renderPlayersTable();
 }
 
+const MAX_BENCH = 15;
+
+// Starters and substitutes share one row editor; they differ in where the
+// rows live and in the minimum size.
 function renderPlayersTable() {
-  const tbl = document.getElementById('players-table');
+  _renderRows('players-table', currentFormData.players, 5);
+  _renderRows('bench-table', currentFormData.bench || [], 0);
+}
+
+function _renderRows(tableId, players, minimum) {
+  const tbl = document.getElementById(tableId);
   if (!tbl) return;
 
   const attrHtml = (p, key, min, max, placeholder = '') => {
@@ -335,12 +360,12 @@ function renderPlayersTable() {
     return `<input class="ipt ipt-cell p-attr p-${key}" type="number" min="${min}" max="${max}" placeholder="${placeholder}" value="${value}">`;
   };
 
-  tbl.innerHTML = currentFormData.players.map((p, i) => {
+  tbl.innerHTML = players.map((p, i) => {
     const isGK = p.role === 'GK';
     const saveCell = isGK
       ? `<input class="ipt ipt-cell p-attr p-save" type="number" min="0" max="20" placeholder="0" value="${p.save ?? ''}">`
       : `<input class="ipt ipt-cell p-attr p-save" type="number" min="0" max="20" placeholder="—" value="" disabled>`;
-    const delDisabled = currentFormData.players.length <= 5 ? 'disabled' : '';
+    const delDisabled = players.length <= minimum ? 'disabled' : '';
     return `
       <div class="player-row" data-i="${i}">
         <input class="ipt p-name" placeholder="Name" value="${(p.name ?? '').replace(/"/g, '&quot;')}" maxlength="64">
@@ -366,23 +391,23 @@ function renderPlayersTable() {
   tbl.querySelectorAll('.player-row').forEach(row => {
     const i = +row.dataset.i;
     row.querySelector('.p-name').oninput = (e) => {
-      currentFormData.players[i].name = e.target.value;
+      players[i].name = e.target.value;
       markDirty();
     };
     row.querySelector('.p-num').oninput = (e) => {
       const v = e.target.value === '' ? null : +e.target.value;
-      if (v === null) delete currentFormData.players[i].number;
-      else currentFormData.players[i].number = v;
+      if (v === null) delete players[i].number;
+      else players[i].number = v;
       markDirty();
     };
     row.querySelector('.p-role').onchange = (e) => {
-      currentFormData.players[i].role = e.target.value;
+      players[i].role = e.target.value;
       if (e.target.value === 'GK') {
-        if (currentFormData.players[i].save === undefined) {
-          currentFormData.players[i].save = 16;
+        if (players[i].save === undefined) {
+          players[i].save = 16;
         }
       } else {
-        delete currentFormData.players[i].save;
+        delete players[i].save;
       }
       renderPlayersTable();  // re-render to flip the save cell enabled/disabled
       markDirty();
@@ -394,9 +419,9 @@ function renderPlayersTable() {
       el.oninput = (e) => {
         const raw = e.target.value;
         if (raw === '') {
-          delete currentFormData.players[i][key];
+          delete players[i][key];
         } else {
-          currentFormData.players[i][key] = isInt ? parseInt(raw, 10) : parseFloat(raw);
+          players[i][key] = isInt ? parseInt(raw, 10) : parseFloat(raw);
         }
         markDirty();
       };
@@ -412,11 +437,11 @@ function renderPlayersTable() {
     wireAttr('stamina');
 
     row.querySelector('.p-del').onclick = () => {
-      if (currentFormData.players.length <= 5) {
-        alert('Minimum 5 players per team');
+      if (players.length <= minimum) {
+        alert(`Minimum ${minimum} players per team`);
         return;
       }
-      currentFormData.players.splice(i, 1);
+      players.splice(i, 1);
       renderPlayersTable();
       markDirty();
     };
@@ -435,6 +460,7 @@ function validateForm() {
   if (!currentFormData.team_id || !/^[a-z0-9_-]+$/.test(currentFormData.team_id)) return false;
   if (!currentFormData.name || currentFormData.name.length > 64) return false;
   if (!currentFormData.players || currentFormData.players.length < 5 || currentFormData.players.length > 11) return false;
+  if ((currentFormData.bench || []).length > MAX_BENCH) return false;
   const gkCount = currentFormData.players.filter(p => p.role === 'GK').length;
   if (gkCount !== 1) return false;
   return true;
@@ -448,10 +474,7 @@ async function save() {
   }
   const slug = currentFormData.team_id;
   // Strip empty fields per player so role defaults apply server-side
-  const body = {
-    team_id: currentFormData.team_id,
-    name: currentFormData.name,
-    players: currentFormData.players.map(p => {
+  const cleanPlayer = (p) => {
       const out = { role: p.role };
       if (p.name) out.name = p.name;
       if (p.number !== undefined && p.number !== null && p.number !== '') out.number = +p.number;
@@ -464,9 +487,17 @@ async function save() {
       if (p.passing !== undefined) out.passing = +p.passing;
       if (p.shooting !== undefined) out.shooting = +p.shooting;
       if (p.stamina !== undefined) out.stamina = +p.stamina;
+      // Not editable here, but must survive a save.
+      if (p.offensive !== undefined) out.offensive = +p.offensive;
+      if (p.penalty !== undefined) out.penalty = +p.penalty;
       return out;
-    }),
   };
+  const body = {
+    team_id: currentFormData.team_id,
+    name: currentFormData.name,
+    players: currentFormData.players.map(cleanPlayer),
+  };
+  if ((currentFormData.bench || []).length > 0) body.bench = currentFormData.bench.map(cleanPlayer);
   const res = await fetch(`${apiBase()}/api/config/teams/${slug}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

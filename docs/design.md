@@ -193,7 +193,7 @@ class SandboxResult:
 |--------|---------|
 | `SUCCESS` | Valid `Action` returned |
 | `COMPILE_ERROR` | Source failed AST compile or module-body execution |
-| `TIMEOUT` | Exceeded 5 ms wall-clock budget |
+| `TIMEOUT` | Exceeded 5 ms CPU-time budget |
 | `EXCEPTION` | Callback raised an exception |
 | `INVALID_RETURN` | Callback returned a non-`Action` value (or generator/coroutine) |
 | `DISABLED` | Circuit breaker tripped; returns `Hold()` without calling the code |
@@ -220,9 +220,9 @@ If a callable `decide` symbol is not found after both steps, the result is `COMP
 `execute()` procedure:
 
 1. **Deep-copy** `game_state`, `player_state`, and `history` before arming the timer (copy cost is measured separately as `serialization_ms`).
-2. **Arm timer** — `signal.setitimer(ITIMER_REAL, 5 ms)` pointing at `_timeout_handler`.
+2. **Arm timer** — `signal.setitimer(ITIMER_VIRTUAL, 5 ms)` pointing at `_timeout_handler`. The budget is CPU time, so a busy host cannot cause a timeout and seeded matches stay reproducible. Garbage collection is paused for the call.
 3. **Call** `compiled_fn(gs_copy, ps_copy, h_copy)`.
-4. **Disarm timer** immediately in the `finally` block and restore the prior `SIGALRM` handler.
+4. **Disarm timer** immediately in the `finally` block and restore the prior `SIGVTALRM` handler.
 5. **Validate return** — must be an `Action` instance that is not a generator or coroutine.
 
 **Timeout sentinel:** `_SandboxTimeoutError` subclasses `BaseException`, not `Exception`, so an LLM-generated `except Exception` block cannot swallow it. A second safety net catches any `_SandboxTimeoutError` that fires inside an exception handler before the `setitimer(0)` call executes.
@@ -428,3 +428,13 @@ tests/
 `conftest.py` provides shared fixtures (`all_player_ids`, `team_a_ids`, `team_b_ids`). `_reset_adapter_cache()` is available as a test helper to clear the PAL adapter cache between cases. The sandbox circuit breaker state can be reset per-test by constructing a fresh `RestrictedPythonSandbox` instance.
 
 Run the full suite with `make test`; coverage (≥ 80% required) with `make test-cov`.
+
+---
+
+## Substitutions: slots and people
+
+A substitute takes over the **slot id** of the player they replace: when the No. 10 comes off, `team_a_10` keeps existing and now describes the new player's attributes and shirt number. Strategies assign duties by id, so the tactical role carries over without any change to `decide()`.
+
+- `GameStateManager.occupants` maps each slot to the roster id of the person in it. Bench players have roster ids after the starters (`team_a_11`, `team_a_12`, …) and never appear in snapshots under those ids.
+- Every change is logged as an action with `action: "Substitution"` and `details: {substitution, team, slot, player_off, player_on, reason}`. Statistics and the viewer resolve slots to people per tick from these records.
+- `src/core/substitution_manager.py` holds the policy. It is deterministic and runs only while play is stopped: at a restart, after a goal, at half-time, or before extra time.

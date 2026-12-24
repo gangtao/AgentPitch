@@ -23,3 +23,18 @@ players:
     role: FWD
   - name: King
     role: FWD
+bench:
+  - name: Paw
+    role: GK
+  - name: Claw
+    role: DEF
+  - name: Fang
+    role: DEF
+  - name: Sable
+    role: MID
+  - name: Amber
+    role: MID
+  - name: Nova
+    role: FWD
+  - name: Duke
+    role: FWD

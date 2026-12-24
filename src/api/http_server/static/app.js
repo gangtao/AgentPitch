@@ -321,8 +321,9 @@ function paintTick(tickIdx) {
     ctx.lineWidth = 2;
     ctx.stroke();
     // Jersey number (dark on light Team A, dark on light Team B)
-    const num = _playerNumbers[playerId] !== undefined
-      ? _playerNumbers[playerId]
+    const who = _occupant(playerId, t.tick);
+    const num = _playerNumbers[who] !== undefined
+      ? _playerNumbers[who]
       : (parseInt(playerId.split("_").pop(), 10) + 1);
     ctx.fillStyle = team === "team_a" ? "#1a0f04" : "#110820";
     ctx.font = "bold 13px 'Space Grotesk', -apple-system, sans-serif";
@@ -331,7 +332,7 @@ function paintTick(tickIdx) {
     ctx.fillText(String(num), cx, cy);
 
     // Player name above the dot (only when name is known from roster).
-    const nm = _playerNames[playerId];
+    const nm = _playerNames[who];
     if (nm) {
       const nameY = cy - PLAYER_RADIUS - 4;
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
@@ -403,7 +404,7 @@ function paintTick(tickIdx) {
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
     : "var(--ink-dim)";
   bugCarrier.textContent = carrier
-    ? "#" + (_playerNumbers[carrier] || carrier.split("_").pop())
+    ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
     : "—";
 }
 
@@ -679,14 +680,42 @@ window.addEventListener("keydown", (e) => {
 // Event Log (ticker)
 // ============================================================================
 
-function _label(pid) { return _playerLabels[pid] || pid; }
+// Issue #101: a substitute keeps the slot id of the player they replaced, so
+// "who is team_a_10?" depends on the tick. _substitutions is sorted by tick.
+let _substitutions = [];
+let _labelTick = Infinity;  // tick that _label() resolves slots for
+
+function _ingestSubstitutions(allTicksData) {
+  _substitutions = [];
+  for (const t of allTicksData) {
+    for (const a of (t.actions || [])) {
+      const d = a.details || {};
+      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on });
+    }
+  }
+}
+
+function _occupant(pid, tick) {
+  let who = pid;
+  for (const s of _substitutions) {
+    if (s.tick > tick) break;
+    if (s.slot === pid) who = s.on;
+  }
+  return who;
+}
+
+function _label(pid) {
+  const who = _occupant(pid, _labelTick);
+  return _playerLabels[who] || who;
+}
 
 function ingestRosters(teams) {
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
     const teamLetter = teamId === "team_a" ? "A" : "B";
     const teamData = teams[teamId];
-    const players = Array.isArray(teamData) ? teamData : (teamData?.roster || []);
+    const players = Array.isArray(teamData)
+      ? teamData : [...(teamData?.roster || []), ...(teamData?.bench || [])];
     for (const p of players) {
       const num = p.number;
       const numTag = num ? `#${num}` : "";
@@ -726,14 +755,26 @@ function _refreshPlayerLabels(allTicksData) {
 
 function extractEventRows(allTicksData) {
   _refreshPlayerLabels(allTicksData);
+  _ingestSubstitutions(allTicksData);
   const rows = [];
   for (const t of allTicksData) {
+    _labelTick = t.tick;
     for (const a of (t.actions || [])) {
       const action = a.action;
       const result = a.result;
       const pid = a.player_id;
       const team = a.team;
       const details = a.details || {};
+
+      if (details.substitution) {
+        const why = details.reason ? ` (${details.reason})` : "";
+        rows.push({ tick: t.tick, team: details.team, icon: "🔄",
+          // These are roster ids (people), not slots — don't resolve occupants.
+          label: `SUB ${_playerLabels[details.player_on] || details.player_on} on for `
+            + `${_playerLabels[details.player_off] || details.player_off}${why}`,
+          cls: "ev-pickup" });
+        continue;
+      }
 
       if (details.foul) {
         // Issue #38 (IFAB Law 12): foul → free kick or penalty; cards.
@@ -918,6 +959,7 @@ function extractEventRows(allTicksData) {
       }
     }
   }
+  _labelTick = Infinity;
   return rows;
 }
 
@@ -1415,6 +1457,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _playerLabels = {};
   _playerNumbers = {};
   _playerNames = {};
+  _substitutions = [];
 
   // Reset chyron + scoreboard text to the initial loading state.
   matchTitle.textContent = "loading…";

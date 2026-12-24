@@ -92,6 +92,9 @@ class TeamConfig(BaseModel):
     # Roster size: 5 (small-side) up to 11 (full FIFA team). Strict
     # min_length=5 / max_length=11 catches typos at config load.
     players: list[PlayerConfig] = Field(min_length=5, max_length=11)
+    # Substitutes (issue #101). Not on the pitch at kickoff; may be empty, in
+    # which case the team makes no changes. 15 = the World Cup bench size.
+    bench: list[PlayerConfig] = Field(default_factory=list, max_length=15)
 
     # Deprecated fields (ADR-0021 v1 migration: accept with warning, ignore values)
     # Widened from Literal["openai", "anthropic"] to str to support gemini and custom providers
@@ -330,6 +333,15 @@ class SimulationConfig(BaseModel):
     # from 0 at the edge of the penalty area to this fraction at twice that
     # distance. 0 disables the effect.
     long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0)
+
+    # Substitutions (issue #101, IFAB Law 3). Engine-driven and deterministic:
+    # tired players come off below sub_health_threshold, and planned changes
+    # happen late in the second half. No effect for teams without a bench.
+    substitutions_enabled: bool = Field(default=True)
+    max_substitutions: int = Field(default=5, ge=0, le=15)
+    substitution_windows: int = Field(default=3, ge=0, le=15)
+    extra_time_extra_substitution: bool = Field(default=True)
+    sub_health_threshold: float = Field(default=50.0, ge=0.0, le=1000.0)
 
 
 class OutputConfig(BaseModel):

@@ -92,12 +92,15 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
             flight_team = None
 
         restarted = False
+        came_on = set()  # slots whose occupant changed: not a teleport
         for act in rec["actions"]:
             details = act.get("details", {})
             kind = act["action"]
             pid = act["player_id"]
             if pid == "system":
-                if any(details.get(k) for k in _RESTART_KEYS):
+                if details.get("substitution"):
+                    came_on.add(details["slot"])
+                elif any(details.get(k) for k in _RESTART_KEYS):
                     restarted = True
                     restarts[details.get("restart_type", "unknown")] += 1
                 continue
@@ -150,7 +153,7 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
         if prev is not None and prev["tick"] == tick - 1 and tick not in kickoffs:
             for p, xy in pos.items():
                 old = prev["player_positions"].get(p)
-                if old is None:
+                if old is None or p in came_on:
                     continue
                 speed = ((xy[0] - old[0]) ** 2 + (xy[1] - old[1]) ** 2) ** 0.5 * tick_rate
                 if speed > 15.0:
