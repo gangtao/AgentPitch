@@ -430,7 +430,8 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Players | Acceleration 4–7 m/s² by speed rating, braking 8.5 m/s², momentum exchanged by body mass (from `strength`) |
 | Reach in the air | Body height plus jump height from `jumping`; keepers add their arms |
 | Contacts | Checked along the whole path of a tick, so fast balls cannot pass through players; opponents need time to react |
-| Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there |
+| Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there. Pace counts less the longer he sees the ball coming. Hard shots are pushed away more often than held, many of them behind for a corner |
+| Blocks | An opponent in the way deflects a shot, which usually goes on past him; he rarely traps it. Team-mates let it pass |
 
 **Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in `events.jsonl`). `physics3d.py` converts.
 
