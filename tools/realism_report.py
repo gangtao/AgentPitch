@@ -73,6 +73,11 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
     restarts: Counter = Counter()
     jumps = 0
     in_play_speeds: list[float] = []
+    accelerations: list[float] = []      # 3D physics (issue #129) from here on
+    old_velocity: dict[str, tuple[float, float]] = {}
+    heights = [rec.get("ball_height", 0.0) for rec in ticks]
+    headers = saves = beaten = received = 0
+    passing_team = None                  # side whose pass nobody has touched yet
     prev: dict | None = None
     prev_ball = None
 
@@ -104,10 +109,21 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
                     restarted = True
                     restarts[details.get("restart_type", "unknown")] += 1
                 continue
+            if details.get("goalkeeper_save") in ("success", "blocked"):
+                saves += 1
+            elif details.get("goalkeeper_save") == "failed":
+                beaten += 1
             if act["result"] == "cooldown_blocked":
                 continue
+            header = bool(details.get("header"))
+            headers += header
+            if (header or details.get("ball_pickup") == "success"
+                    or details.get("goalkeeper_save") == "success"):
+                received += passing_team == act["team"]
+                passing_team = None
             if kind == "Pass" and act["result"] in ("ok", "power_capped"):
                 passes += 1
+                passing_team = act["team"]
                 flight, flight_team = 1, act["team"]
             elif kind == "Clear" and act["result"] in ("ok", "power_capped"):
                 clears += 1
@@ -150,6 +166,7 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
                     if abs(xy[0] - goal_x[team]) < 8:
                         gk_offset.append(abs(xy[1] - height / 2))
 
+        velocity: dict[str, tuple[float, float]] = {}
         if prev is not None and prev["tick"] == tick - 1 and tick not in kickoffs:
             for p, xy in pos.items():
                 old = prev["player_positions"].get(p)
@@ -160,6 +177,12 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
                     jumps += 1
                 elif not restarted:
                     in_play_speeds.append(speed)
+                    velocity[p] = ((xy[0] - old[0]) * tick_rate, (xy[1] - old[1]) * tick_rate)
+                    if p in old_velocity:
+                        before = old_velocity[p]
+                        accelerations.append(((velocity[p][0] - before[0]) ** 2
+                                              + (velocity[p][1] - before[1]) ** 2) ** 0.5 * tick_rate)
+        old_velocity = velocity
         prev = rec
         prev_ball = ball
 
@@ -194,6 +217,12 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
         "goal_kicks": restarts["goal_kick"],
         "teleports": jumps,
         "player_speed_p99": _percentile(in_play_speeds, 0.99),
+        "player_accel_p99": _percentile(accelerations, 0.99),
+        "pass_completion_pct": 100.0 * received / max(1, passes),
+        "save_pct": 100.0 * saves / max(1, saves + beaten),
+        "headers": headers,
+        "ball_airborne_pct": 100.0 * sum(h > 0.3 for h in heights) / n,
+        "ball_height_max": max(heights, default=0.0),
         "top_shooter_share_pct": 100.0 * max(
             (s for s in top_share.values() if s is not None), default=0.0),
     }
@@ -212,7 +241,7 @@ def aggregate(results: list[dict]) -> dict:
     out = {}
     for key in results[0]:
         values = [r[key] for r in results]
-        out[key] = max(values) if key in ("gk_max_dist", "shot_dist_max") else _mean(values)
+        out[key] = max(values) if key in ("gk_max_dist", "shot_dist_max", "ball_height_max") else _mean(values)
     return out
 
 

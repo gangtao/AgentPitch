@@ -1259,6 +1259,15 @@
          sizes (the constraints could pick a height larger than fit). */
     }
 
+    /* Flat / 3D switch and camera presets (issue #129) */
+    .view-controls {
+      position: absolute; top: 24px; right: 16px; z-index: 5;
+      display: flex; gap: 8px;
+    }
+    .view-controls [hidden] { display: none; }
+    #field-canvas.view-3d { cursor: grab; touch-action: none; }
+    #field-canvas.view-3d:active { cursor: grabbing; }
+
     /* Live-stats column inside the chyron — POSSESSION + CARRIER. */
     .chyron-stats {
       display: flex;
@@ -1988,6 +1997,17 @@
     <div class="pitch-wrap">
       <div class="pitch-stage">
         <canvas id="field-canvas" width="800" height="480"></canvas>
+        <div class="view-controls">
+          <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" hidden>
+            <button data-camera="tv" class="active">TV</button>
+            <button data-camera="behind">BEHIND GOAL</button>
+            <button data-camera="high">HIGH</button>
+          </div>
+          <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)">
+            <button data-view="2d" class="active">2D</button>
+            <button data-view="3d">3D</button>
+          </div>
+        </div>
         <div id="goal-flash" class="goal-flash" hidden></div>
         <div id="goal-chyron" class="goal-chyron" hidden>
           <div class="word"></div>
@@ -2764,6 +2784,385 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 })();
 </script>
 
+<!-- BEGIN pitch3d.js (exact copy of src/api/http_server/static/pitch3d.js) -->
+<script>
+// 3D match view (issue #129): perspective drawing on a plain 2D canvas, no
+// library. tools/match-viewer.html carries an exact copy so that bundled
+// replays stay self-contained; tests/unit/field_renderer checks they match.
+//
+// World coordinates are the engine's: x along the pitch, y across it (larger y
+// is nearer to the default camera, as in the flat view), z up, all in metres.
+window.Pitch3D = (function () {
+  "use strict";
+
+  const NEAR = 0.5;
+  const GOAL_HEIGHT = 2.44;
+  const GOAL_DEPTH = 2.0;
+  const PRESETS = {
+    // yaw 90° looks across the pitch from the near touchline.
+    tv:     { yaw: 90, pitch: 21, distance: 38, follow: 1 },
+    behind: { yaw: 0,  pitch: 17, distance: 30, follow: 1 },
+    high:   { yaw: 90, pitch: 50, distance: 74, follow: 0 },
+  };
+  const DEFAULT_PRESET = "tv";
+
+  function create() {
+    let preset = DEFAULT_PRESET;
+    let view = { ...PRESETS[preset] };
+    let focus = null;                 // smoothed point the camera looks at
+    let cam = null;
+
+    function setPreset(name) {
+      if (!PRESETS[name]) return;
+      preset = name;
+      view = { ...PRESETS[name] };
+      focus = null;
+    }
+
+    function orbit(dx, dy) {
+      view.yaw = (view.yaw + dx * 0.35 + 360) % 360;
+      view.pitch = Math.max(4, Math.min(85, view.pitch + dy * 0.25));
+    }
+
+    function zoom(factor) {
+      view.distance = Math.max(8, Math.min(140, view.distance * factor));
+    }
+
+    // ── Camera ─────────────────────────────────────────────────────
+    function aim(scene, w, h) {
+      const { width, height } = scene.field;
+      const scale = width / 100;
+      // Keep the picture on the pitch when the ball is near an edge.
+      const inset = 14 * scale;
+      const want = view.follow
+        ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
+           height / 2 + (scene.ball.y - height / 2) * 0.8]
+        : [width / 2, height / 2];
+      const ease = focus && !scene.cut ? 1 - Math.exp(-4 * Math.min(0.2, scene.dt || 0)) : 1;
+      focus = focus
+        ? [focus[0] + (want[0] - focus[0]) * ease, focus[1] + (want[1] - focus[1]) * ease]
+        : want;
+      const yaw = view.yaw * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
+      const d = view.distance * scale;
+      const eye = [focus[0] + Math.cos(yaw) * Math.cos(pitch) * d,
+                   focus[1] + Math.sin(yaw) * Math.cos(pitch) * d,
+                   1 + Math.sin(pitch) * d];
+      const f = [focus[0] - eye[0], focus[1] - eye[1], 1 - eye[2]];
+      const len = Math.hypot(...f);
+      f[0] /= len; f[1] /= len; f[2] /= len;
+      // y grows toward the viewer, so the frame is left-handed: right = up × f.
+      const flat = Math.hypot(f[0], f[1]) || 1e-6;
+      const right = [-f[1] / flat, f[0] / flat, 0];
+      const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
+      cam = { eye, f, right, up, w, h, zoom: 1.15 * Math.max(h, w * 0.5) };
+    }
+
+    // World → camera space: [sideways, upward, depth].
+    function toCam(x, y, z) {
+      const dx = x - cam.eye[0], dy = y - cam.eye[1], dz = z - cam.eye[2];
+      return [dx * cam.right[0] + dy * cam.right[1],
+              dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2],
+              dx * cam.f[0] + dy * cam.f[1] + dz * cam.f[2]];
+    }
+
+    function toScreen(c) {
+      const s = cam.zoom / c[2];
+      return [cam.w / 2 + c[0] * s, cam.h * 0.46 - c[1] * s, s];
+    }
+
+    // Screen point and pixels per metre there, or null behind the camera.
+    function project(x, y, z) {
+      const c = toCam(x, y, z);
+      return c[2] < NEAR ? null : toScreen(c);
+    }
+
+    function clip(points, closed) {
+      const out = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        const last = !closed && i === points.length - 1;
+        if (a[2] >= NEAR) out.push(a);
+        if (!last && (a[2] >= NEAR) !== (b[2] >= NEAR)) {
+          const t = (NEAR - a[2]) / (b[2] - a[2]);
+          out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), NEAR]);
+        }
+      }
+      return out;
+    }
+
+    function trace(ctx, world, closed) {
+      const pts = clip(world.map((p) => toCam(p[0], p[1], p[2] || 0)), closed);
+      if (pts.length < 2) return false;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const s = toScreen(p);
+        if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]);
+      });
+      if (closed) ctx.closePath();
+      return true;
+    }
+
+    function fill(ctx, world, style) {
+      if (trace(ctx, world, true)) { ctx.fillStyle = style; ctx.fill(); }
+    }
+
+    // A line with a real width in metres, at least `min` pixels.
+    function stroke(ctx, world, style, metres, min) {
+      if (!trace(ctx, world, false)) return;
+      const mid = world[Math.floor(world.length / 2)];
+      const p = project(mid[0], mid[1], mid[2] || 0);
+      ctx.strokeStyle = style;
+      ctx.lineWidth = Math.max(min, metres * (p ? p[2] : 1));
+      ctx.stroke();
+    }
+
+    // A painted line on the grass: a strip of real width, never under a pixel.
+    function paint(ctx, a, b, style) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / len * 0.06, ny = (b[0] - a[0]) / len * 0.06;
+      if (!trace(ctx, [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny],
+                       [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], true)) return;
+      ctx.fillStyle = style; ctx.fill();
+      ctx.strokeStyle = style; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+
+    // ── Pitch ──────────────────────────────────────────────────────
+    function drawPitch(ctx, field) {
+      const { width: W, height: H, goalWidth } = field;
+      const k = W / 100, m = 5 * k;
+      const sky = ctx.createLinearGradient(0, 0, 0, cam.h);
+      sky.addColorStop(0, "#0a1014"); sky.addColorStop(1, "#16211b");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, cam.w, cam.h);
+      fill(ctx, [[-m, -m], [W + m, -m], [W + m, H + m], [-m, H + m]], "#1a3324");
+      for (let i = 0; i < 10; i++) {
+        fill(ctx, [[W * i / 10, 0], [W * (i + 1) / 10, 0], [W * (i + 1) / 10, H], [W * i / 10, H]],
+             i % 2 ? "#2a5038" : "#254832");
+      }
+      // Boards behind the far side give the eye a horizon.
+      for (const [a, b] of [[[-m, -m], [W + m, -m]], [[-m, H + m], [W + m, H + m]],
+                            [[-m, -m], [-m, H + m]], [[W + m, -m], [W + m, H + m]]]) {
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const facing = (mid[0] - cam.eye[0]) * cam.f[0] + (mid[1] - cam.eye[1]) * cam.f[1];
+        const outside = Math.hypot(cam.eye[0] - W / 2, cam.eye[1] - H / 2) >
+                        Math.hypot(mid[0] - W / 2, mid[1] - H / 2);
+        const near = (cam.eye[0] - W / 2) * (mid[0] - W / 2) + (cam.eye[1] - H / 2) * (mid[1] - H / 2) > 0;
+        if (facing <= 0 || (outside && near)) continue;
+        fill(ctx, [[...a, 0], [...b, 0], [...b, 0.9], [...a, 0.9]], "#101a20");
+        stroke(ctx, [[...a, 0.9], [...b, 0.9]], "rgba(232,237,241,0.25)", 0, 1);
+      }
+
+      const line = "#c9d4cd";
+      const draw = (pts) => {
+        for (let i = 1; i < pts.length; i++) paint(ctx, pts[i - 1], pts[i], line);
+      };
+      const arc = (cx, cy, r, from, to) => {
+        const pts = [];
+        for (let i = 0; i <= 40; i++) {
+          const a = from + (to - from) * i / 40;
+          pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+        }
+        draw(pts);
+      };
+      const rect = (x1, y1, x2, y2) => {
+        draw([[x1, y1], [x2, y1]]); draw([[x2, y1], [x2, y2]]);
+        draw([[x2, y2], [x1, y2]]); draw([[x1, y2], [x1, y1]]);
+      };
+      rect(0, 0, W, H);
+      draw([[W / 2, 0], [W / 2, H]]);
+      arc(W / 2, H / 2, 9.15 * k, 0, 2 * Math.PI);
+      const g = goalWidth / 2, open = Math.acos((16.5 - 11) / 9.15);
+      for (const [x, dir] of [[0, 1], [W, -1]]) {
+        rect(x, H / 2 - g - 5.5 * k, x + dir * 5.5 * k, H / 2 + g + 5.5 * k);
+        rect(x, H / 2 - g - 16.5 * k, x + dir * 16.5 * k, H / 2 + g + 16.5 * k);
+        const facing = dir > 0 ? 0 : Math.PI;
+        arc(x + dir * 11 * k, H / 2, 9.15 * k, facing - open, facing + open);
+      }
+    }
+
+    function drawGoal(ctx, field, x) {
+      const y1 = (field.height - field.goalWidth) / 2, y2 = (field.height + field.goalWidth) / 2;
+      const back = x === 0 ? -GOAL_DEPTH : x + GOAL_DEPTH;
+      const net = "rgba(220,228,234,0.28)";
+      for (let i = 0; i <= 12; i++) {
+        const y = y1 + (y2 - y1) * i / 12;
+        stroke(ctx, [[x, y, GOAL_HEIGHT], [back, y, GOAL_HEIGHT * 0.75], [back, y, 0]], net, 0.02, 0.6);
+      }
+      for (let i = 0; i <= 4; i++) {
+        const z = GOAL_HEIGHT * 0.75 * i / 4;
+        stroke(ctx, [[x, y1, z * 1.33], [back, y1, z], [back, y2, z], [x, y2, z * 1.33]], net, 0.02, 0.6);
+      }
+      ctx.lineCap = "round";
+      stroke(ctx, [[x, y1, 0], [x, y1, GOAL_HEIGHT], [x, y2, GOAL_HEIGHT], [x, y2, 0]], "#ffffff", 0.12, 2);
+      ctx.lineCap = "butt";
+    }
+
+    function shadow(ctx, x, y, radius, alpha) {
+      const p = project(x, y, 0);
+      if (!p) return;
+      const tilt = Math.max(0.12, -cam.f[2]);
+      ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(p[0], p[1], radius * p[2], radius * p[2] * tilt, 0, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    // ── Players ────────────────────────────────────────────────────
+    // `p.stride` is the distance run so far; it drives the legs so that feet
+    // do not slide. `p.lift` is a jump in metres, `p.dive` −1…1 sideways.
+    function drawPlayer(ctx, p) {
+      const base = project(p.x, p.y, 0);
+      if (!base) return;
+      const px = base[2];
+      if (base[0] < -4 * px || base[0] > cam.w + 4 * px) return;
+      const speed = Math.hypot(p.vx, p.vy);
+      const dir = speed > 0.3 ? [p.vx / speed, p.vy / speed] : p.facing;
+      const run = Math.min(1, speed / 7);
+      const swing = Math.sin(p.stride * 2.3) * (0.12 + 0.38 * run) * (speed > 0.3 ? 1 : 0);
+      const side = [-dir[1], dir[0]];
+      const lift = p.lift || 0, dive = p.dive || 0;
+      const lean = 0.18 * run;
+      // Joint at height z, `fwd` ahead and `out` to the side; a dive tips the
+      // whole body over around the feet.
+      const joint = (z, fwd, out) => {
+        const tip = Math.abs(dive) * 1.35;
+        const zz = lift + z * Math.cos(tip) + 0.15 * Math.abs(dive);
+        const over = z * Math.sin(tip) * Math.sign(dive);
+        return project(p.x + dir[0] * (fwd + lean * z / 1.8), p.y + dir[1] * (fwd + lean * z / 1.8) + over + 0,
+                       Math.max(0.05, zz)) && project(
+          p.x + dir[0] * (fwd + lean * z / 1.8) + side[0] * out,
+          p.y + dir[1] * (fwd + lean * z / 1.8) + side[1] * out + over,
+          Math.max(0.05, zz));
+      };
+      const limb = (a, b, metres, colour) => {
+        if (!a || !b) return;
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = Math.max(1.2, metres * px);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      };
+      const skin = "#d9a679";
+      shadow(ctx, p.x, p.y, 0.45, lift > 0.2 ? 0.25 : 0.4);
+      if (p.carrier) {
+        ctx.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(base[0], base[1], 0.8 * px, 0.8 * px * Math.max(0.15, -cam.f[2]), 0, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.lineCap = "round";
+      const hip = joint(0.92, 0, 0), neck = joint(1.5, 0, 0);
+      for (const s of [1, -1]) {
+        const kick = swing * s;
+        const knee = joint(0.5, kick * 0.7 + 0.05, 0.1 * s);
+        limb(hip, knee, 0.17, p.shorts);
+        limb(knee, joint(Math.max(0.06, -kick * 0.35), kick * 1.1, 0.1 * s), 0.11, p.socks);
+      }
+      limb(hip, neck, 0.44, p.outline);
+      limb(hip, neck, 0.38, p.shirt);
+      const reach = p.gk && (dive || lift) ? 1 : 0;
+      for (const s of [1, -1]) {
+        limb(joint(1.42, 0, 0.2 * s),
+             reach ? joint(2.05, 0.1, 0.18 * s) : joint(1.0, -swing * s * 0.9 + 0.08, 0.3 * s),
+             0.1, reach ? p.shirt : skin);
+      }
+      const head = joint(1.68, 0.02, 0);
+      if (head) {
+        ctx.fillStyle = skin;
+        ctx.beginPath(); ctx.arc(head[0], head[1], Math.max(1.6, 0.13 * px), 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = p.hair;
+        ctx.beginPath(); ctx.arc(head[0], head[1] - 0.03 * px, Math.max(1.4, 0.12 * px), Math.PI, 0); ctx.fill();
+      }
+      ctx.lineCap = "butt";
+      ctx.textAlign = "center";
+      if (px > 13 && hip && neck) {
+        ctx.fillStyle = p.ink;
+        ctx.font = `bold ${Math.round(0.3 * px)}px 'Space Grotesk', sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.number, (hip[0] + neck[0]) / 2, (hip[1] + neck[1]) / 2);
+      }
+      const label = px > 13 ? p.name : p.number;
+      const top = joint(2.0, 0, 0);
+      if (label && top) {
+        ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
+        ctx.textBaseline = "bottom";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(0,0,0,0.65)";
+        ctx.strokeText(label, top[0], top[1] - 2);
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.fillText(label, top[0], top[1] - 2);
+      }
+    }
+
+    function drawTrail(ctx, trail) {
+      for (let i = 1; i < trail.length; i++) {
+        const a = project(...trail[i - 1]), b = project(...trail[i]);
+        if (!a || !b) continue;
+        ctx.strokeStyle = `rgba(255,255,255,${0.45 * i / trail.length})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+
+    function drawBall(ctx, ball) {
+      shadow(ctx, ball.x, ball.y, 0.16 + 0.02 * ball.z, 0.5);
+      const p = project(ball.x, ball.y, ball.z + 0.11);
+      if (!p) return;
+      const r = Math.max(3, 0.11 * p[2]);
+      const ground = project(ball.x, ball.y, 0);
+      if (ball.z > 0.6 && ground) {
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(p[0], p[1] + r); ctx.lineTo(ground[0], ground[1]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const shade = ctx.createRadialGradient(p[0] - r * 0.4, p[1] - r * 0.4, r * 0.1, p[0], p[1], r);
+      shade.addColorStop(0, "#ffffff"); shade.addColorStop(1, "#b9c2c9");
+      ctx.fillStyle = shade;
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    function render(ctx, w, h, scene) {
+      aim(scene, w, h);
+      ctx.save();
+      ctx.lineJoin = "round";
+      drawPitch(ctx, scene.field);
+      const depth = (x, y) => toCam(x, y, 1)[2];
+      const things = scene.players.map((p) => [depth(p.x, p.y), () => drawPlayer(ctx, p)]);
+      things.push([depth(scene.ball.x, scene.ball.y) - 0.3, () => {
+        drawTrail(ctx, scene.trail);
+        drawBall(ctx, scene.ball);
+      }]);
+      for (const x of [0, scene.field.width]) {
+        const outside = x === 0 ? -GOAL_DEPTH : x + GOAL_DEPTH;
+        things.push([depth((x + outside) / 2, scene.field.height / 2), () => drawGoal(ctx, scene.field, x)]);
+      }
+      things.sort((a, b) => b[0] - a[0]);
+      for (const [, draw] of things) draw();
+      if (scene.ball.z > 0.6) {
+        const p = project(scene.ball.x, scene.ball.y, scene.ball.z + 0.11);
+        if (p) {
+          ctx.font = "600 11px 'JetBrains Mono', monospace";
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.65)";
+          const text = scene.ball.z.toFixed(1) + " m";
+          ctx.strokeText(text, p[0] + 9, p[1]);
+          ctx.fillStyle = "#f2c14b";
+          ctx.fillText(text, p[0] + 9, p[1]);
+        }
+      }
+      ctx.restore();
+    }
+
+    return { render, orbit, zoom, setPreset, get preset() { return preset; } };
+  }
+
+  return { create, PRESETS, DEFAULT_PRESET };
+})();
+</script>
+<!-- END pitch3d.js -->
+
 <script>
 // agent_pitch browser frontend — broadcast viewer.
 // Adapted from prototypes/ui/viewer.jsx to vanilla DOM (per ADR-0010,
@@ -3151,10 +3550,17 @@ function paintTick(tickIdx) {
       // Show the ball inside the net rather than half outside the canvas.
       bcx = t.ball_position[0] < FIELD_W / 2 ? NET_DEPTH_PX * 0.7 : cssW - NET_DEPTH_PX * 0.7;
     }
-    ctx.font = "13px sans-serif";
+    // Issue #129: a ball in the air rises off its shadow and looks bigger.
+    const lift = carrier ? 0 : Math.min(15, _ballHeight(t));
+    if (lift > 0.3) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath(); ctx.ellipse(bcx, bcy, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = `${Math.round(13 + lift)}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("⚽", bcx, bcy);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("⚽", bcx, bcy - lift * 0.5 * sy);
   }
 
   // Score overlay
@@ -3176,7 +3582,177 @@ function paintTick(tickIdx) {
   bugCarrier.textContent = carrier
     ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
     : "—";
+  if (_view3D) _paint3D(tickIdx, 0);
 }
+
+// ── 3D view (issue #129) ────────────────────────────────────────────
+// Drawn by window.Pitch3D over the flat picture. During playback it runs at
+// display rate and blends between ticks; the flat view stays tick by tick.
+const _pitch3D = window.Pitch3D.create();
+const viewSwitch = document.getElementById("view-switch");
+const cameraSwitch = document.getElementById("camera-switch");
+const TRAIL_TICKS = 10;
+const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
+let _view3D = false;
+let _moments = { ticks: null, byPlayer: {} };  // headers and saves per slot
+let _strides = {};                             // slot → { pos, run }
+let _last3D = { time: 0, tick: 0 };
+
+function _setView(is3D) {
+  _view3D = is3D;
+  viewSwitch.querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
+  cameraSwitch.hidden = !is3D;
+  canvas.classList.toggle("view-3d", is3D);
+  try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
+  const idx = realTickToIdx.get(currentTick);
+  if (idx !== undefined) paintTick(idx);
+}
+
+function _repaint3D() {
+  const idx = realTickToIdx.get(currentTick);
+  if (_view3D && idx !== undefined) _paint3D(idx, 0);
+}
+
+viewSwitch.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-view]");
+  if (btn) _setView(btn.dataset.view === "3d");
+});
+cameraSwitch.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-camera]");
+  if (!btn) return;
+  _pitch3D.setPreset(btn.dataset.camera);
+  cameraSwitch.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+  _repaint3D();
+});
+let _drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (!_view3D) return;
+  _drag = [e.clientX, e.clientY];
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!_drag) return;
+  _pitch3D.orbit(e.clientX - _drag[0], e.clientY - _drag[1]);
+  _drag = [e.clientX, e.clientY];
+  _repaint3D();
+});
+for (const end of ["pointerup", "pointercancel"]) {
+  canvas.addEventListener(end, () => { _drag = null; });
+}
+canvas.addEventListener("wheel", (e) => {
+  if (!_view3D) return;
+  e.preventDefault();
+  _pitch3D.zoom(Math.exp(e.deltaY * 0.001));
+  _repaint3D();
+}, { passive: false });
+
+function _ballHeight(t) { return Number(t && t.ball_height) || 0; }
+
+// Ticks at which each player heads the ball or a keeper goes for a save.
+function _indexMoments() {
+  const byPlayer = {};
+  const add = (pid, moment) => { (byPlayer[pid] = byPlayer[pid] || []).push(moment); };
+  for (const t of allTicks) {
+    for (const a of t.actions || []) {
+      const d = a.details || {};
+      if (d.header) add(a.player_id, { tick: t.tick, jump: 0.55 });
+      const pos = (t.player_positions || {})[a.player_id];
+      if (d.goalkeeper_save && pos && a.player_id !== "system") {
+        const reach = t.ball_position[1] - pos[1];
+        add(a.player_id, Math.abs(reach) > 0.8
+          ? { tick: t.tick, dive: Math.sign(reach) } : { tick: t.tick, jump: 0.2 });
+      }
+    }
+  }
+  _moments = { ticks: allTicks, count: allTicks.length, byPlayer };
+}
+
+function _paint3D(tickIdx, fraction) {
+  const t = allTicks[tickIdx];
+  if (!t || !t.ball_position) return;
+  if (_moments.ticks !== allTicks || _moments.count !== allTicks.length) _indexMoments();
+  const next = allTicks[tickIdx + 1];
+  const live = next && next.tick === t.tick + 1 && next.ball_position ? next : null;
+  const now = t.tick + fraction;
+  const mix = (a, b) => a + (b - a) * fraction;
+  // Players placed on a spot (kick-off, penalty) jump instead of sliding.
+  const between = (a, b, limit) => (b && Math.hypot(b[0] - a[0], b[1] - a[1]) < limit
+    ? [mix(a[0], b[0]), mix(a[1], b[1])] : a);
+
+  const ball3 = [...between(t.ball_position, live && live.ball_position, 6),
+                 live ? mix(_ballHeight(t), _ballHeight(live)) : _ballHeight(t)];
+  const positions = t.player_positions || {};
+  let carrier = null, best = 0.5;
+  if (t.ball_possession) {
+    for (const [pid, p] of Object.entries(positions)) {
+      const d = Math.hypot(p[0] - t.ball_position[0], p[1] - t.ball_position[1]);
+      if (pid.startsWith(t.ball_possession) && d < best) { best = d; carrier = pid; }
+    }
+  }
+  const players = [];
+  for (const [pid, p] of Object.entries(positions)) {
+    const target = live && live.player_positions && live.player_positions[pid];
+    const [x, y] = between(p, target, 2.5);
+    const near = target && Math.hypot(target[0] - p[0], target[1] - p[1]) < 2.5 ? target : p;
+    const stride = _strides[pid] || (_strides[pid] = { pos: [x, y], run: 0 });
+    const moved = Math.hypot(x - stride.pos[0], y - stride.pos[1]);
+    if (moved < 3) stride.run += moved;
+    stride.pos = [x, y];
+    let lift = 0, dive = 0;
+    for (const m of _moments.byPlayer[pid] || []) {
+      const off = now - m.tick;
+      if (m.jump && Math.abs(off) < 3) lift = m.jump * (1 - (off / 3) ** 2);
+      if (m.dive && off > -4 && off < 8) dive = m.dive * (off < 0 ? 1 + off / 4 : 1 - off / 8);
+    }
+    const team = pid.startsWith("team_a") ? "team_a" : "team_b";
+    const gk = _slotRoles[pid] === "GK";
+    const shirt = gk ? _kits[team].gk : _kits[team].shirt;
+    const who = _occupant(pid, t.tick);
+    const number = _playerNumbers[who] !== undefined
+      ? _playerNumbers[who] : parseInt(pid.split("_").pop(), 10) + 1;
+    const look = Math.hypot(ball3[0] - x, ball3[1] - y) || 1;
+    const dark = _luminance(shirt) > 0.12;
+    players.push({
+      x, y, lift, dive, gk, shirt, ink: _inkOn(shirt),
+      vx: (near[0] - p[0]) * _tickRate, vy: (near[1] - p[1]) * _tickRate,
+      facing: [(ball3[0] - x) / look, (ball3[1] - y) / look],
+      stride: stride.run, carrier: pid === carrier,
+      shorts: dark ? "#1b2126" : "#e8edf1", socks: shirt,
+      outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
+      hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
+    });
+    if (pid === carrier && live && live.ball_possession === t.ball_possession) {
+      const me = players[players.length - 1];
+      const speed = Math.hypot(me.vx, me.vy);
+      const dir = speed > 0.5 ? [me.vx / speed, me.vy / speed] : [team === "team_a" ? 1 : -1, 0];
+      ball3[0] = x + dir[0] * 0.55; ball3[1] = y + dir[1] * 0.55; ball3[2] = 0;
+    }
+  }
+  if (_goalTicks.has(t.tick)) {
+    ball3[0] = t.ball_position[0] < FIELD_W / 2 ? -1.2 : FIELD_W + 1.2;
+    ball3[1] = t.ball_position[1];
+  }
+  const trail = [];
+  if (!carrier) {
+    for (let i = Math.max(0, tickIdx - TRAIL_TICKS); i <= tickIdx; i++) {
+      const old = allTicks[i];
+      if (!old.ball_position || old.ball_possession) { trail.length = 0; continue; }
+      trail.push([old.ball_position[0], old.ball_position[1], _ballHeight(old) + 0.11]);
+    }
+    if (trail.length) trail.push([ball3[0], ball3[1], ball3[2] + 0.11]);
+  }
+  const clock = performance.now();
+  _pitch3D.render(ctx, cssW, cssH, {
+    field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight },
+    players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    dt: (clock - _last3D.time) / 1000,
+    cut: Math.abs(t.tick - _last3D.tick) > 5,
+  });
+  _last3D = { time: clock, tick: t.tick };
+}
+
+try { if (localStorage.getItem("agentpitch.view") === "3d") _setView(true); } catch { /* private mode */ }
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
@@ -3413,6 +3989,9 @@ function loop(ts) {
         _holdAfterAdvance(from, next, ts);
       }
       lastTimestamp = ts;
+    } else if (_view3D) {
+      const idx = realTickToIdx.get(currentTick);
+      if (idx !== undefined) _paint3D(idx, deltaMs * playSpeed / 100);
     }
   }
   requestAnimationFrame(loop);
@@ -3450,6 +4029,8 @@ window.addEventListener("keydown", (e) => {
     seekToTick(currentTick - (e.shiftKey ? 500 : 1));
   } else if (e.code === "ArrowRight") {
     seekToTick(currentTick + (e.shiftKey ? 500 : 1));
+  } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _setView(!_view3D);
   }
 });
 
@@ -3683,6 +4264,11 @@ function extractEventRows(allTicksData) {
           label: `GOAL by ${_label(scoredBy)} (Team ${teamLetter})`, cls: "ev-goal" });
         continue;
       }
+      if (details.goal_frame) {
+        rows.push({ tick: t.tick, team: null, icon: "🥅",
+          label: `OFF THE ${details.goal_frame === "post" ? "POST" : "CROSSBAR"}${details.shot_by ? ` — shot by ${_label(details.shot_by)}` : ""}`,
+          cls: "ev-shot" });
+      }
       if (details.offside) {
         // Issue #31 (IFAB Law 11): offside offence → free kick to the
         // opposing team at the offence spot.
@@ -3709,7 +4295,7 @@ function extractEventRows(allTicksData) {
                         : (Array.isArray(spot) && spot[1] >= 59) ? "bottom side" : "";
             icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
           } else if (restart === "goal_kick") {
-            icon = "🥅"; label = `GOAL KICK${kTxt}`;
+            icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
           } else if (restart === "corner_kick") {
             const spot = details.restart_spot || details.position;
             let corner = "";
@@ -3771,7 +4357,8 @@ function extractEventRows(allTicksData) {
       }
       if (details.shot_deflection) {
         const from = details.deflected_from;
-        const fromTxt = from ? ` from ${_label(from)}'s shot` : "";
+        const kick = details.deflected_kick === "Pass" ? "pass" : "shot";
+        const fromTxt = from ? ` from ${_label(from)}'s ${kick}` : "";
         rows.push({ tick: t.tick, team, icon: "🛑",
           label: `BLOCK by ${_label(pid)}${fromTxt}`, cls: "ev-deflection" });
         continue;
@@ -3812,13 +4399,13 @@ function extractEventRows(allTicksData) {
           ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
           : `power=${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `SHOT by ${_label(pid)} (${info})`,
+          label: `${details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
         continue;
       }
       if (action === "Clear") {
         rows.push({ tick: t.tick, team, icon: "↗",
-          label: `CLEARANCE by ${_label(pid)}`, cls: "ev-pass" });
+          label: `${details.header ? "HEADED CLEARANCE" : "CLEARANCE"} by ${_label(pid)}`, cls: "ev-pass" });
         continue;
       }
       if (action === "Pass") {
@@ -3827,7 +4414,7 @@ function extractEventRows(allTicksData) {
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
         if (pos) target = ` → (${pos[0].toFixed(1)},${pos[1].toFixed(1)})`;
         rows.push({ tick: t.tick, team, icon: "→",
-          label: `PASS by ${_label(pid)}${target}`,
+          label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
         continue;
       }

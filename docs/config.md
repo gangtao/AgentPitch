@@ -80,6 +80,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Walk-in Restarts | `on` | Takers of free kicks, throw-ins, corners and goal kicks run to the ball while the clock runs. Off restores the old teleport. |
 | Long Shot Save Bonus | `0.5` | Extra keeper skill against long shots, ramping up from the edge of the penalty area. |
 | Keeper Positioning | `on` | Keeps goalkeepers on the line between the ball and the centre of the goal instead of standing at a post. |
+| 3D Physics | `on` | Simulates ball height, drag, spin, bounce and roll, headers, player momentum and reaction-based saves. Off restores the flat model with constant ball speed. |
 
 ### I. Substitutions
 

@@ -251,12 +251,13 @@ class TestAC8TemplateVersion:
         #            SECTION 8 and the offensive/penalty attributes +
         #            yellow_cards state in SECTIONS 3/9.
         # 2.12 → 2.13: issue #41 — goalkeeper angle.
+        # 2.13 → 2.14: issue #129 — ball height, momentum, loft and curve.
         # 2.11 → 2.12: issue #92 — SHARE THE SHOTS guidance.
         # 2.10 → 2.11: issue #30 — Clear action, goal-side defending, walk-in restarts.
         # 2.9 → 2.10: issue #71 — added SHOOTING DISCIPLINE guidance to
         #            SECTION 8 so the carrier shoots from the edge of the area
         #            instead of recycling (the zero-shot dead zone).
-        assert result.template_version == "2.13"
+        assert result.template_version == "2.14"
 
 
 # ---------------------------------------------------------------------------

@@ -53,7 +53,8 @@ The stateful game simulation engine.
 |--------|---------------|
 | `game_state_manager.py` | Single source of truth for all match state (player positions, ball, score, phase, cooldowns). Builds the per-tick snapshot passed to every `decide()` call. Deterministic kickoff via hash of a seed. |
 | `player_movement_system.py` | Stateless functions that apply validated `Move` actions to player positions using snap/discipline soft-anchoring. Calibrated to ≈10 m/s maximum speed. |
-| `ball_physics_system.py` | Stateless functions that handle ball motion, control contests, pass/shoot resolution, and tackle interactions. |
+| `physics/` | 3D physics in metres and seconds: ball flight, bounce, roll and goal frame (`ball.py`), kick solvers (`kicks.py`), player inertia and body contact (`players.py`). No engine state, no randomness. |
+| `ball_physics_system.py` | Flat model, used when `physics_3d_enabled` is off. Stateless functions that handle ball motion, control contests, pass/shoot resolution, and tackle interactions. |
 | `match_log_system.py` | Records a `TickRecord` + `ActionRecord` per player per tick. Implements a `LIVE → FINALIZED` state machine; prevents double-finalization. Selects up to 5 key events (goals, fallbacks, tackles, shots, interceptions) with recency bias for the evolution prompt. |
 
 ### Orchestration (`src/orchestration/`)
@@ -413,6 +414,28 @@ Provider and model are not stored in `MatchConfig`. They live in `llm-providers.
 ### SandboxFactory dispatch
 
 The sandbox backend is chosen purely by file extension. Mixed-language matches work out of the box: team A can use a Python strategy while team B uses JavaScript or Rust. Optional backends are loaded lazily so the base install (Python-only) remains lightweight.
+
+---
+
+## 3D physics
+
+`action_resolution_engine/physics3d.py` connects `src/core/physics/` to the tick phases. The flat model is kept as it was and runs instead when `simulation.physics_3d_enabled` is off.
+
+| Part | Model |
+|------|-------|
+| Ball flight | Gravity, quadratic drag (Cd 0.22), Magnus force from spin; 10 ms steps, 2.5 ms near the goal |
+| Ground contact | Restitution 0.62 and rolling deceleration 0.9 m/s², both inside FIFA's test ranges; friction turns skidding into rolling |
+| Goal | Posts and crossbar (2.44 m) are solid; goals and balls out of play are judged at the exact crossing point |
+| Kicks | A solver finds the launch speed and angle that reach the target with the real flight model, capped by the player's power |
+| Players | Acceleration 4–7 m/s² by speed rating, braking 8.5 m/s², momentum exchanged by body mass (from `strength`) |
+| Contacts | Checked along the whole path of a tick, so fast balls cannot pass through players; opponents need time to react |
+| Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there |
+
+**Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in `events.jsonl`). `physics3d.py` converts.
+
+**Engine help for simple strategies.** `decide()` gives only a direction, so the engine leads passes to running team-mates, steers players who chase a ball to where they can meet it, and brakes a player who has overshot his mark.
+
+**3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
 
 ---
 

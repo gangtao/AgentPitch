@@ -62,6 +62,20 @@ The live view renders the match in real time on a top-down pitch.
 
 Players are shown as numbered circles — amber for Team A, purple for Team B. The ball is the small white dot. The pitch renders goals at each end, the centre circle, and penalty areas.
 
+### 3D view
+
+The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view. The 3D view shows the ball's height, headers and diving saves, and runs smoothly between ticks. It works the same way in bundled replays.
+
+![3D view](imgs/match/match_3d_view.png)
+
+| Control | Function |
+|---------|----------|
+| TV / BEHIND GOAL / HIGH | Camera presets. TV and BEHIND GOAL follow the ball. |
+| Drag | Turn the camera around the ball. |
+| Mouse wheel | Zoom. |
+
+In the 2D view a ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
+
 ### Playback controls
 
 The control bar at the bottom lets you scrub through the match timeline.

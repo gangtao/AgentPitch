@@ -132,6 +132,8 @@ class TestAC4PlayerStateShape:
             # formation_position is now the CENTER of formation_zone, which
             # shifts each tick based on formation_zone_phase.
             "formation_zone", "formation_zone_phase",
+            # Issue #129: momentum.
+            "velocity",
         }
         assert set(ps.keys()) == expected
 
@@ -300,6 +302,8 @@ class TestAC10BallState:
         assert snap["ball"] == {
             "position": (50.0, 30.0),
             "velocity": (0.0, 0.0),
+            "height": 0.0,
+            "vertical_velocity": 0.0,
             "carrier_id": None,
             "possession": None,
         }

@@ -21,6 +21,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+def _optional_float(value) -> float | None:
+    return None if value is None else float(value)
+
+
 class Action:
     """Marker base class for all player actions returned from decide().
 
@@ -43,9 +47,12 @@ class Action:
                 return Move(dx=float(payload["dx"]), dy=float(payload["dy"]), speed=float(payload["speed"]))
             if action_type == "Pass":
                 tp = payload["target_pos"]
-                return Pass(target_pos=(float(tp[0]), float(tp[1])), power=int(payload["power"]))
+                return Pass(target_pos=(float(tp[0]), float(tp[1])), power=int(payload["power"]),
+                            loft=_optional_float(payload.get("loft")))
             if action_type == "Shoot":
-                return Shoot(angle=float(payload["angle"]), power=int(payload["power"]))
+                return Shoot(angle=float(payload["angle"]), power=int(payload["power"]),
+                             height=_optional_float(payload.get("height")),
+                             curve=float(payload.get("curve") or 0.0))
             if action_type == "Clear":
                 return Clear(angle=float(payload.get("angle", 0.0)), power=int(payload.get("power", 20)))
             if action_type == "Tackle":
@@ -80,9 +87,13 @@ class Pass(Action):
         target_pos: (x, y) field coordinate of pass target.
         power: Pass power in [1, 20]. Capped by player's strength attribute
                 at resolution (effective_power = min(power, player.strength)).
+        loft: Launch angle in degrees, 0 (along the grass) to 60 (chip).
+                None lets the engine choose: ground passes, lofted when the
+                pass is long or an opponent stands in the lane.
     """
     target_pos: tuple[float, float]
     power: int
+    loft: float | None = None
 
 
 @dataclass(frozen=True)
@@ -92,9 +103,15 @@ class Shoot(Action):
     Args:
         angle: Degrees relative to attack direction (0 = straight at goal).
         power: Shot power in [1, 20]. Capped by player's strength at resolution.
+        height: Height in metres to aim at on the goal line (the bar is at
+                2.44). None aims about waist-high.
+        curve: Side spin from -1 to 1. Positive turns the flight from
+                +x toward +y; the ball still arrives at the aim point.
     """
     angle: float
     power: int
+    height: float | None = None
+    curve: float = 0.0
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,281 @@
+"""Issue #129 — 3D play on real subsystems."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+import src.core.ball_physics_system as bps
+import src.core.player_movement_system as pms
+from src.core.game_state_manager import GameStateManager
+from src.foundation.action import Action, Clear, Move, Pass, Shoot
+from src.foundation.action_resolution_engine import ActionResolutionEngine
+from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, SimulationConfig
+from src.foundation.formation_and_role_system import compute_anchors
+from tests.integration.action_resolution_engine.test_realism_issue_30 import (
+    ScriptedSandbox, _team,
+)
+
+QUIET = dict(defensive_shape_enabled=False, keeper_positioning_enabled=False,
+             formation_snap_enabled=False, injuries_enabled=False)
+
+
+@pytest.fixture
+def build(tmp_path):
+    def _build(seed=7, **sim):
+        cfg = MatchConfig(
+            match=MatchParams(seed=seed, tick_rate=10, duration_minutes=5,
+                              field_width=100.0, field_height=60.0, match_id="m"),
+            simulation=SimulationConfig(**{**QUIET, **sim}),
+            output=OutputConfig(log_dir=str(tmp_path)),
+            team_a=_team("team_a"), team_b=_team("team_b"))
+        gsm = GameStateManager(cfg, compute_anchors(cfg))
+        gsm.state.phase = "IN_PLAY"
+        # Out of the way unless a test places them.
+        for i, pid in enumerate(sorted(gsm.state.players)):
+            gsm.state.players[pid]["position"] = (3.0 + 2.0 * i, 58.0)
+        sandbox = ScriptedSandbox()
+        return gsm, ActionResolutionEngine(gsm, pms, bps, sandbox, None), sandbox
+    return _build
+
+
+def _place(gsm, **spots):
+    for pid, pos in spots.items():
+        gsm.state.players[pid]["position"] = pos
+
+
+def _kick(gsm, are, sandbox, pid, action, ticks=40, stop_on_control=True):
+    """Play `action`, then let the ball run. Returns the ball states per tick."""
+    gsm.transfer_possession(None, pid)
+    gsm.update_ball_position(gsm.state.players[pid]["position"])
+    sandbox.actions[pid] = action
+    records = [are.resolve_tick(1, [])]
+    del sandbox.actions[pid]
+    trace = []
+    for tick in range(2, ticks):
+        records.append(are.resolve_tick(tick, []))
+        trace.append(dict(gsm.state.ball))
+        if stop_on_control and gsm.state.ball["carrier_id"]:
+            break
+    return trace, records
+
+
+def _loose_ball(gsm, are, position, velocity, height=0.0, vertical=0.0, by="team_a_4"):
+    """A ball in flight, in m/s, last played by `by`."""
+    gsm.transfer_possession(gsm.state.ball["carrier_id"], None)
+    gsm.update_ball_position(position)
+    gsm.update_ball_velocity((velocity[0] * 0.1, velocity[1] * 0.1), height=height,
+                             vertical_velocity=vertical * 0.1)
+    are._last_touching_team, are._last_ball_action_pid = by[:6], by
+
+
+class TestKicks:
+    def test_ground_pass_stays_down_and_reaches_the_receiver(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 30.0))
+        trace, records = _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 14))
+        assert records[0]["team_a_2"]["receiver"] == "team_a_3"
+        assert max(b["height"] for b in trace) == 0.0
+        assert gsm.state.ball["carrier_id"] == "team_a_3"
+
+    def test_loft_clears_an_opponent_in_the_lane(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(55.0, 30.0), team_b_2=(41.0, 30.0))
+        trace, records = _kick(gsm, are, sandbox, "team_a_2", Pass((55.0, 30.0), 16))
+        assert records[0]["team_a_2"]["loft"] > 15
+        over_him = [b["height"] for b in trace if abs(b["position"][0] - 41.0) < 1.5]
+        assert over_him and min(over_him) > 2.35
+
+    def test_strategy_can_force_the_trajectory(self, build):
+        for loft, airborne in ((0, False), (35, True)):
+            gsm, are, sandbox = build()
+            _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(50.0, 30.0))
+            trace, _ = _kick(gsm, are, sandbox, "team_a_2", Pass((50.0, 30.0), 14, loft=loft))
+            assert (max(b["height"] for b in trace) > 2.0) is airborne
+
+    def test_pass_leads_a_running_receiver(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 20.0))
+        gsm.state.players["team_a_3"]["velocity"] = (0.7, 0.0)
+        _, records = _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 20.0), 14), ticks=2)
+        assert records[0]["team_a_2"]["landing_pos"][0] > 49.0
+
+    def test_a_missed_pass_runs_out_for_a_throw_in(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_2=(50.0, 14.0))
+        for i, pid in enumerate(sorted(p for p in gsm.state.players if p != "team_a_2")):
+            _place(gsm, **{pid: (2.0 + 2 * i, 59.0)})
+        _, records = _kick(gsm, are, sandbox, "team_a_2", Pass((50.0, 2.0), 12))
+        restarts = [r["system"]["restart_type"] for r in records if "system" in r]
+        assert restarts == ["throw_in"]
+
+    def test_clearance_flies_high_and_far(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_1=(12.0, 30.0))
+        trace, _ = _kick(gsm, are, sandbox, "team_a_1", Clear(0.0, 16), ticks=32)
+        assert max(b["height"] for b in trace) > 5.0
+        assert max(b["position"][0] for b in trace) > 45.0
+
+
+class TestShots:
+    def _shot(self, build, action, **kw):
+        gsm, are, sandbox = build(**kw)
+        _place(gsm, team_a_4=(88.0, 30.0), team_b_0=(60.0, 5.0))      # empty goal
+        for key in ("shooting", "skill"):
+            gsm.state.players["team_a_4"][key] = 20                    # no scatter
+        _, records = _kick(gsm, are, sandbox, "team_a_4", action, ticks=15)
+        return gsm, records
+
+    def test_low_shot_goes_in(self, build):
+        gsm, _ = self._shot(build, Shoot(0.0, 16))
+        assert gsm.state.score["team_a"] == 1
+
+    def test_shot_aimed_over_the_bar_is_a_goal_kick(self, build):
+        gsm, records = self._shot(build, Shoot(0.0, 16, height=3.5))
+        assert gsm.state.score["team_a"] == 0
+        out = next(r["system"] for r in records if "system" in r)
+        assert out["over_bar"] and out["restart_type"] == "goal_kick"
+
+    def test_crossbar_sends_the_ball_back(self, build):
+        gsm, are, _ = build()
+        _place(gsm, team_b_0=(60.0, 5.0))
+        _loose_ball(gsm, are, (97.0, 30.0), (25.0, 0.0), height=2.44 - 0.05, vertical=0.6)
+        records = are.resolve_tick(1, [])
+        for tick in range(2, 4):
+            records.update(are.resolve_tick(tick, []))
+        assert records["system"]["goal_frame"] == "crossbar"
+        assert gsm.state.score["team_a"] == 0
+
+    def test_curve_bends_the_flight(self, build):
+        paths = {}
+        for curve in (0.0, 1.0):
+            gsm, are, sandbox = build()
+            _place(gsm, team_a_4=(75.0, 30.0), team_b_0=(60.0, 5.0))
+            for key in ("shooting", "skill"):
+                gsm.state.players["team_a_4"][key] = 20
+            trace, _ = _kick(gsm, are, sandbox, "team_a_4", Shoot(0.0, 14, curve=curve), ticks=8)
+            paths[curve] = [b["position"][1] for b in trace]
+        assert max(abs(y - 30.0) for y in paths[0.0]) < 0.05
+        assert min(paths[1.0]) < 29.5
+
+
+class TestKeeper:
+    def _save_rate(self, build, keeper_y, distance):
+        saved = 0
+        for seed in range(80):
+            gsm, are, _ = build(seed=seed)
+            _place(gsm, team_b_0=(99.0, keeper_y))
+            _loose_ball(gsm, are, (100.0 - distance, 30.0), (26.0, 0.0), height=0.5, vertical=2.5)
+            for tick in range(1, 25):
+                are.resolve_tick(tick, [])
+                if gsm.state.score["team_a"]:
+                    break
+            saved += not gsm.state.score["team_a"]
+        return saved / 80
+
+    def test_a_shot_at_the_keeper_is_saved_more_often_than_one_he_must_dive_for(self, build):
+        assert self._save_rate(build, 30.0, 18.0) > self._save_rate(build, 32.5, 18.0) + 0.15
+
+    def test_more_time_to_react_means_more_saves(self, build):
+        assert self._save_rate(build, 32.5, 25.0) > self._save_rate(build, 32.5, 9.0) + 0.1
+
+
+class TestHeight:
+    def test_a_high_ball_passes_over_a_player(self, build):
+        gsm, are, _ = build()
+        _place(gsm, team_b_2=(52.0, 30.0))
+        _loose_ball(gsm, are, (50.0, 30.0), (20.0, 0.0), height=4.0)
+        are.resolve_tick(1, [])
+        are.resolve_tick(2, [])
+        assert gsm.state.ball["carrier_id"] is None
+        assert gsm.state.ball["velocity"][0] > 1.8
+
+    def test_cross_is_headed_at_goal(self, build):
+        shots = 0
+        for seed in range(20):
+            gsm, are, _ = build(seed=seed)
+            _place(gsm, team_a_4=(93.0, 30.0), team_b_0=(99.5, 30.0))
+            _loose_ball(gsm, are, (93.0, 28.0), (0.0, 12.0), height=1.9, by="team_a_3")
+            for tick in range(1, 4):
+                rec = are.resolve_tick(tick, []).get("team_a_4", {})
+                if rec.get("header"):
+                    assert rec["action"] == "Shoot" and 0 < rec["xg"] < 0.6
+                    shots += 1
+                    break
+        assert shots >= 10
+
+    def test_fast_ball_cannot_tunnel_through_a_player(self, build):
+        touched = 0
+        for seed in range(60):
+            gsm, are, _ = build(seed=seed)
+            _place(gsm, team_b_2=(51.6, 30.0))           # between two tick positions
+            _loose_ball(gsm, are, (50.0, 30.0), (33.0, 0.0), height=0.3)
+            rec = are.resolve_tick(1, []).get("team_b_2", {})
+            touched += "ball_pickup" in rec or "shot_deflection" in rec
+        assert touched >= 5
+
+
+class TestMovement:
+    def test_players_accelerate_and_glide_to_a_stop(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_3=(30.0, 15.0))
+        sandbox.actions["team_a_3"] = Move(1.0, 0.0, 1.0)
+        speeds = []
+        for tick in range(1, 25):
+            are.resolve_tick(tick, [])
+            speeds.append(gsm.state.players["team_a_3"]["velocity"][0])
+        assert speeds[0] < 0.1 and speeds == sorted(speeds)
+        assert speeds[-1] == pytest.approx(0.8, abs=0.01)
+        del sandbox.actions["team_a_3"]
+        x = gsm.state.players["team_a_3"]["position"][0]
+        for tick in range(25, 45):
+            are.resolve_tick(tick, [])
+        assert gsm.state.players["team_a_3"]["velocity"] == (0.0, 0.0)
+        assert 2.5 < gsm.state.players["team_a_3"]["position"][0] - x < 5.0
+
+    def test_a_player_settles_on_his_mark(self, build):
+        """Strategies steer by direction only; that must not swing forever."""
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_3=(30.0, 15.0))
+        for tick in range(1, 120):
+            x = gsm.state.players["team_a_3"]["position"][0]
+            sandbox.actions["team_a_3"] = Move(1.0 if x < 50.0 else -1.0, 0.0, 1.0)
+            are.resolve_tick(tick, [])
+            if tick > 80:
+                assert abs(gsm.state.players["team_a_3"]["position"][0] - 50.0) < 1.5
+
+
+class TestContract:
+    def test_strategies_see_height_and_momentum_next_to_the_old_fields(self, build):
+        gsm, are, sandbox = build()
+        _loose_ball(gsm, are, (50.0, 30.0), (10.0, 0.0), height=3.0, vertical=2.0)
+        are.resolve_tick(1, [])
+        ball = sandbox.seen["team_a_1"]["ball"]
+        assert ball["position"] == (50.0, 30.0) and len(ball["velocity"]) == 2
+        assert ball["height"] == 3.0 and ball["vertical_velocity"] == pytest.approx(0.2)
+        assert gsm.build_player_state("team_a_1")["velocity"] == (0.0, 0.0)
+
+    def test_other_languages_can_pass_the_new_parameters(self):
+        chip = Action.from_tagged({"type": "Pass", "target_pos": [1, 2], "power": 9, "loft": 30})
+        assert chip == Pass((1.0, 2.0), 9, loft=30.0)
+        shot = Action.from_tagged({"type": "Shoot", "angle": 0, "power": 9, "height": 2, "curve": -1})
+        assert shot == Shoot(0.0, 9, height=2.0, curve=-1.0)
+        assert Action.from_tagged({"type": "Shoot", "angle": 0, "power": 9}) == Shoot(0.0, 9)
+
+    def test_invalid_optional_parameters_fall_back_to_the_engine(self, build):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 30.0))
+        _, records = _kick(gsm, are, sandbox, "team_a_2",
+                           Pass((45.0, 30.0), 14, loft=float("nan")), ticks=2)
+        assert records[0]["team_a_2"]["action"] == "Pass"
+        assert "loft" not in records[0]["team_a_2"]
+
+    def test_planar_switch_keeps_the_ball_on_the_ground(self, build):
+        gsm, are, sandbox = build(physics_3d_enabled=False)
+        _place(gsm, team_a_1=(12.0, 30.0))
+        trace, records = _kick(gsm, are, sandbox, "team_a_1", Clear(0.0, 16))
+        assert {b["height"] for b in trace} == {0.0}
+        assert "loft" not in records[0]["team_a_1"]
+        speeds = {round(math.hypot(*b["velocity"]), 6) for b in trace if b["carrier_id"] is None}
+        assert speeds <= {round(16 * 0.175, 6), 0.0}

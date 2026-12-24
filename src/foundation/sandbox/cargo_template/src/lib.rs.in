@@ -32,6 +32,12 @@ struct GameState {
 #[derive(Deserialize)]
 struct Ball {
     position: (f64, f64),
+    #[serde(default)]
+    velocity: (f64, f64),
+    #[serde(default)]
+    height: f64,
+    #[serde(default)]
+    vertical_velocity: f64,
     carrier_id: Option<String>,
 }
 
@@ -47,6 +53,8 @@ struct Field {
 struct PlayerState {
     role: String,
     position: (f64, f64),
+    #[serde(default)]
+    velocity: (f64, f64),
     has_ball: bool,
     speed: i32,
 }
@@ -63,6 +71,11 @@ enum Action {
     Pass { target_pos: (f64, f64), power: i32 },
     Shoot { angle: f64, power: i32 },
     Clear { angle: f64, power: i32 },
+    // Same actions with the flight chosen by you instead of the engine.
+    #[serde(rename = "Pass")]
+    Chip { target_pos: (f64, f64), power: i32, loft: f64 },
+    #[serde(rename = "Shoot")]
+    PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
     Hold,
 }

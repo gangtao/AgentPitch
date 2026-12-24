@@ -79,6 +79,7 @@ class TickRecord:
     actions: list[ActionRecord]       # 10 entries (one per player)
     is_key_event: bool
     event_type: str | None            # "goal" | "half_time" | "kick_off" | "fallback" | "exception" | "out_of_bounds" | None
+    ball_height: float = 0.0          # metres above the grass (issue #129)
 
 
 class MatchLog:
@@ -476,6 +477,7 @@ class MatchLog:
         ASCI Rule 7 schema:
         - tick: int
         - ball_position: [float, float]
+        - ball_height: float (issue #129)
         - score: {"team_a": int, "team_b": int}
         - actions: [{player_id, team, action, result, details}, ...]
 
@@ -484,6 +486,7 @@ class MatchLog:
         return {
             "tick": tr.tick,
             "ball_position": list(tr.ball_position),  # tuple → list for JSON-friendly
+            "ball_height": tr.ball_height,
             "score": dict(tr.score),                   # fresh dict
             "actions": [
                 {
@@ -667,6 +670,7 @@ class MatchLog:
             return {
                 "tick": tr.tick,
                 "ball_position": list(tr.ball_position),
+                "ball_height": tr.ball_height,
                 "ball_possession": tr.ball_possession,
                 "score": dict(tr.score),
                 "player_positions": {pid: list(pos) for pid, pos in tr.player_positions.items()},

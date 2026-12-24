@@ -319,6 +319,15 @@ html, body {
      sizes (the constraints could pick a height larger than fit). */
 }
 
+/* Flat / 3D switch and camera presets (issue #129) */
+.view-controls {
+  position: absolute; top: 24px; right: 16px; z-index: 5;
+  display: flex; gap: 8px;
+}
+.view-controls [hidden] { display: none; }
+#field-canvas.view-3d { cursor: grab; touch-action: none; }
+#field-canvas.view-3d:active { cursor: grabbing; }
+
 /* Live-stats column inside the chyron — POSSESSION + CARRIER. */
 .chyron-stats {
   display: flex;

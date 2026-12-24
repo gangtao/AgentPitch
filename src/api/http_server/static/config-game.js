@@ -108,7 +108,8 @@ const GAME_FIELDS = {
       { key: 'defensive_shape_strength', label: 'DEFENSIVE SHAPE STRENGTH', min: 0, max: 1, step: 0.05, unit: 'fraction' },
       { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
       { key: 'long_shot_save_bonus', label: 'LONG SHOT SAVE BONUS', min: 0, max: 3, step: 0.1, unit: 'extra keeper skill' },
-      { key: 'keeper_positioning_enabled', label: 'KEEPER POSITIONING', type: 'checkbox', unit: 'keep keepers off their posts' }
+      { key: 'keeper_positioning_enabled', label: 'KEEPER POSITIONING', type: 'checkbox', unit: 'keep keepers off their posts' },
+      { key: 'physics_3d_enabled', label: '3D PHYSICS', type: 'checkbox', unit: 'ball height, flight and bounce, player momentum' }
     ]
   },
 
@@ -393,6 +394,7 @@ function _getDefaultValue(key) {
     restart_walk_in_enabled: true,
     long_shot_save_bonus: 0.5,
     keeper_positioning_enabled: true,
+    physics_3d_enabled: true,
     substitutions_enabled: true,
     max_substitutions: 5,
     substitution_windows: 3,

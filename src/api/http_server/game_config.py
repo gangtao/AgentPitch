@@ -153,6 +153,9 @@ class GameConfig(BaseModel):
     # Source: SimulationConfig.keeper_positioning_enabled (issue #41)
     keeper_positioning_enabled: bool = Field(default=True, description="Keep goalkeepers off their posts, on the line between ball and goal")
 
+    # Source: SimulationConfig.physics_3d_enabled (issue #129)
+    physics_3d_enabled: bool = Field(default=True, description="Simulate ball height, flight, bounce and player momentum; off = flat model")
+
     # ── I. Substitutions (issue #101, IFAB Law 3) ──
     substitutions_enabled: bool = Field(default=True, description="Allow teams with a bench to make substitutions")
     max_substitutions: int = Field(default=5, ge=0, le=15, description="Substitutions per team")
