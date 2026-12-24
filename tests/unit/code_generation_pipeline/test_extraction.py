@@ -41,9 +41,9 @@ class TestFenceStrippingMandatory:
 
 
 class TestLastBlockSelection:
-    """AC-3 (AC-CGP-14): Last block wins — second lacks decide."""
+    """AC-3 (AC-CGP-14, amended for issue #2): last block WITH decide() wins."""
 
-    def test_last_block_wins_second_lacks_decide_signature(self):
+    def test_trailing_snippet_without_decide_is_skipped(self):
         # Arrange - first block has decide, second doesn't
         response = (
             "```python\n"
@@ -60,8 +60,8 @@ class TestLastBlockSelection:
         code, err = extract_decide_code(response)
 
         # Assert
-        assert code is None
-        assert err == "no_decide_signature"
+        assert err is None
+        assert code == "def decide(state, ctx):\n    return Hold()"
 
     def test_last_block_wins_last_is_valid(self):
         """AC-4: Last block wins, last is valid."""
@@ -282,3 +282,40 @@ class TestPurity:
 
         # No filesystem, network, or logging side effects are possible to test
         # directly, but the function is pure by design (no I/O imports/calls)
+
+class TestReasoningLeak:
+    """Issue #2: gemini-3.1-pro mixed its reasoning into the visible answer."""
+
+    SNIPPET = (
+        "1.5` or `1.8`? I'll just use `2.0`. We should move to our "
+        "`formation_position`. ```python\n"
+        "else:\n    fx, fy = me[\"formation_position\"]\n```\n"
+    )
+
+    def test_snippets_only_reports_no_signature(self):
+        assert extract_decide_code(self.SNIPPET) == (None, "no_decide_signature")
+
+    def test_full_strategy_between_reasoning_snippets(self):
+        full = "```python\ndef decide(g, p, h):\n    return Hold()\n```\n"
+        code, err = extract_decide_code(self.SNIPPET + full + self.SNIPPET)
+        assert err is None
+        assert code == "def decide(g, p, h):\n    return Hold()"
+
+    def test_unclosed_final_fence_is_recovered(self):
+        code, err = extract_decide_code(
+            self.SNIPPET + "```python\ndef decide(g, p, h):\n    return Hold()\n"
+        )
+        assert err is None
+        assert code == "def decide(g, p, h):\n    return Hold()"
+
+    def test_bare_function_stops_at_the_next_fence(self):
+        code, err = extract_decide_code(
+            "def decide(g, p, h):\n    return Hold()\n\n" + "```python\nx = 1\n```\n"
+        )
+        assert err is None
+        assert code == "def decide(g, p, h):\n    return Hold()"
+
+    def test_crlf_and_trailing_space_after_language_tag(self):
+        code, err = extract_decide_code("```python \r\ndef decide(g, p, h):\r\n    return Hold()\r\n```")
+        assert err is None
+        assert code.startswith("def decide(")

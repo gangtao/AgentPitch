@@ -6,9 +6,12 @@ import re
 # Match a fenced code block. Optional language tag (python, py, python3, etc.)
 # on the opening fence. DOTALL: . matches newlines so the body can span lines.
 _FENCED_BLOCK_RE = re.compile(
-    r"```(?:[a-zA-Z0-9_+-]*)\n(.*?)```",
+    r"```(?:[a-zA-Z0-9_+-]*)[ \t]*\r?\n(.*?)```",
     re.DOTALL,
 )
+
+# A bare (unfenced, or never-closed-fence) candidate ends at the next fence line.
+_FENCE_LINE_RE = re.compile(r"^```", re.MULTILINE)
 
 # Fallback: locate `def decide(` and grab everything from that line to the
 # end of the response. Used when the LLM ignored the "wrap in fences"
@@ -32,100 +35,65 @@ _BARE_RUST_USE_RE = re.compile(
 )
 
 
-def extract_decide_code(response_text: str) -> tuple[str | None, str | None]:
-    """GDD Rule 7 — extract LAST fenced block; verify `def decide(` substring.
+def _extract(
+    response_text: str,
+    bare_re: re.Pattern[str],
+    anchors: tuple[str, ...],
+) -> tuple[str | None, str | None]:
+    """Shared extractor: pick the LAST candidate that contains every anchor.
 
-    Falls back to plain-text extraction if no fence is found but a bare
-    ``def decide(`` line exists at column 0 — handles LLMs that ignore
-    the "wrap in fences" instruction.
+    Reasoning models (issue #2: gemini-3.1-pro) interleave prose with small
+    illustrative fenced snippets, so "the last fenced block" is often not the
+    strategy. Fenced blocks are preferred; if none of them holds the full
+    signature we look for a bare definition at column 0, which also covers an
+    opening fence that was never closed. The sandbox compile gate downstream
+    rejects a candidate that is not valid code.
+    """
+    blocks = _FENCED_BLOCK_RE.findall(response_text)
+    raw = next((b for b in reversed(blocks) if all(a in b for a in anchors)), None)
+
+    if raw is None:
+        m = bare_re.search(response_text)
+        if m is not None:
+            fence = _FENCE_LINE_RE.search(response_text, m.start())
+            candidate = response_text[m.start():fence.start() if fence else None]
+            if all(a in candidate for a in anchors):
+                raw = candidate
+            else:
+                return (None, "no_decide_signature")
+
+    if raw is None:
+        return (None, "no_decide_signature" if blocks else "no_code_block")
+
+    # Strip surrounding blank lines only — per-line indentation is significant.
+    code = raw.rstrip()
+    while code.startswith(("\n", "\r")):
+        code = code[1:]
+    return (code, None)
+
+
+def extract_decide_code(response_text: str) -> tuple[str | None, str | None]:
+    """GDD Rule 7 — extract the last block that defines `def decide(`.
 
     Returns:
         (code_str, None)        on success
         (None, failure_reason)  reason in {"no_code_block", "no_decide_signature"}
     """
-    matches = _FENCED_BLOCK_RE.findall(response_text)
-
-    if matches:
-        raw = matches[-1]  # Step 2: LAST match (per Rule 7 + EC-CGP-01)
-    else:
-        # Fallback path: look for a bare `def decide(` at column 0. Take
-        # everything from there to the end of the response. Trailing prose
-        # AFTER the function body would still be invalid Python and fail at
-        # sandbox-compile, which produces a clearer error.
-        m = _BARE_DECIDE_RE.search(response_text)
-        if m is None:
-            return (None, "no_code_block")
-        raw = response_text[m.start():]
-
-    # Step 3: strip surrounding blank lines (NOT per-line indentation)
-    code = raw.rstrip()
-    while code.startswith("\n"):
-        code = code[1:]
-
-    # Step 5: substring check for `def decide(` (with open paren — not just `def decide`)
-    if "def decide(" not in code:
-        return (None, "no_decide_signature")
-
-    return (code, None)
+    return _extract(response_text, _BARE_DECIDE_RE, ("def decide(",))
 
 
 def extract_decide_code_js(response_text: str) -> tuple[str | None, str | None]:
-    """Extract JavaScript decide() function from LLM response.
-
-    Same strategy as extract_decide_code: last fenced block, then bare
-    function fallback. Verifies `function decide(` substring.
-
-    Returns:
-        (code_str, None)        on success
-        (None, failure_reason)  reason in {"no_code_block", "no_decide_signature"}
-    """
-    matches = _FENCED_BLOCK_RE.findall(response_text)
-
-    if matches:
-        raw = matches[-1]
-    else:
-        m = _BARE_JS_DECIDE_RE.search(response_text)
-        if m is None:
-            return (None, "no_code_block")
-        raw = response_text[m.start():]
-
-    code = raw.rstrip()
-    while code.startswith("\n"):
-        code = code[1:]
-
-    if "function decide(" not in code:
-        return (None, "no_decide_signature")
-
-    return (code, None)
+    """JavaScript variant of extract_decide_code — anchors on `function decide(`."""
+    return _extract(response_text, _BARE_JS_DECIDE_RE, ("function decide(",))
 
 
 def extract_decide_code_rust(response_text: str) -> tuple[str | None, str | None]:
-    """Extract Rust lib.rs source from LLM response.
-
-    The Rust strategy is the whole crate body (boilerplate + decide_logic).
-    Verification: the source must contain both `fn decide_logic(` (the LLM-
-    authored slot) and the `pub extern \"C\" fn decide(` ABI export so the
-    runtime can call it.
-
-    Returns:
-        (code_str, None)        on success
-        (None, failure_reason)  reason in {"no_code_block", "no_decide_signature"}
+    """Rust variant. The strategy is the whole crate body, so it must contain
+    both the LLM-authored `fn decide_logic(` slot and the `decide` ABI export
+    the runtime calls.
     """
-    matches = _FENCED_BLOCK_RE.findall(response_text)
-
-    if matches:
-        raw = matches[-1]
-    else:
-        m = _BARE_RUST_USE_RE.search(response_text)
-        if m is None:
-            return (None, "no_code_block")
-        raw = response_text[m.start():]
-
-    code = raw.rstrip()
-    while code.startswith("\n"):
-        code = code[1:]
-
-    if "fn decide_logic(" not in code or "pub extern \"C\" fn decide(" not in code:
-        return (None, "no_decide_signature")
-
-    return (code, None)
+    return _extract(
+        response_text,
+        _BARE_RUST_USE_RE,
+        ("fn decide_logic(", 'pub extern "C" fn decide('),
+    )
