@@ -93,6 +93,14 @@ def _resolve_api_key(provider: str, data_dir: Path) -> Optional[str]:
 _MAX_OUTPUT_TOKENS = 8000
 
 
+# Appended to the prompt when the previous attempt had no usable code block.
+_FORMAT_REMINDER = (
+    "\n\nIMPORTANT: your previous reply did not contain the complete strategy "
+    "in one fenced code block. Do not write out your reasoning. Reply with "
+    "exactly one fenced code block holding the full source, and nothing else."
+)
+
+
 def _smoke_inputs() -> tuple:
     """Mock (game_state, player_state, history) matching the prompt template's
     SECTION 2-4 schemas — minimal but typed so the strategy's first call doesn't
@@ -192,23 +200,37 @@ async def _call_anthropic(prompt: str, model: str, api_key: str) -> _ProviderRes
 
 
 async def _call_gemini(prompt: str, model: str, api_key: str) -> _ProviderResult:
-    """Call Google Gemini's API via the genai SDK."""
+    """Call Google Gemini's API via the genai SDK.
+
+    Gemini counts internal thinking against ``max_output_tokens``. With the
+    shared 8000-token cap a thinking model could burn the budget before
+    writing any code and return a fragment (issue #2), so no cap is sent and
+    the model's own output limit applies.
+    """
     from google import genai
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
+    response = await client.aio.models.generate_content(
         model=model,
         contents=prompt,
         config=types.GenerateContentConfig(
-            max_output_tokens=_MAX_OUTPUT_TOKENS,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         ),
     )
-    if not response.text:
-        raise RuntimeError("Gemini returned no text")
     usage = getattr(response, "usage_metadata", None)
     input_tokens = getattr(usage, "prompt_token_count", 0) or 0
     output_tokens = getattr(usage, "candidates_token_count", 0) or 0
+    candidates = getattr(response, "candidates", None) or []
+    finish_reason = getattr(candidates[0], "finish_reason", None) if candidates else None
+    if finish_reason == types.FinishReason.MAX_TOKENS:
+        thoughts = getattr(usage, "thoughts_token_count", 0) or 0
+        raise RuntimeError(
+            f"Gemini output truncated at the model's token limit "
+            f"(thinking={thoughts}, answer={output_tokens} tokens)"
+        )
+    if not response.text:
+        raise RuntimeError(f"Gemini returned no text (finish_reason={finish_reason})")
     return response.text, input_tokens, output_tokens
 
 
@@ -262,6 +284,7 @@ async def _generate(args: argparse.Namespace) -> dict:
 
     # Retry loop — same shape as CGP, simpler classification.
     last_err = "no attempts made"
+    active_prompt = prompt_result.text
     total_latency_ms: float = 0.0
     total_input_tokens: int = 0
     total_output_tokens: int = 0
@@ -276,7 +299,7 @@ async def _generate(args: argparse.Namespace) -> dict:
                     args.provider,
                     args.model,
                     api_key,
-                    prompt_result.text,
+                    active_prompt,
                     provider_type=args.provider_type,
                     base_url=args.base_url,
                 ),
@@ -306,6 +329,9 @@ async def _generate(args: argparse.Namespace) -> dict:
             code, extract_err = extract_decide_code(response_text)
         if extract_err is not None or code is None:
             last_err = f"extract_failed: {extract_err}"
+            # Re-sending the identical prompt tends to reproduce the same
+            # malformed answer — tell the model what was wrong with it.
+            active_prompt = prompt_result.text + _FORMAT_REMINDER
             # Log the head + tail of the raw response so subsequent failures
             # are debuggable from the API's stderr passthrough. Truncate
             # generously — full response can be many KB.

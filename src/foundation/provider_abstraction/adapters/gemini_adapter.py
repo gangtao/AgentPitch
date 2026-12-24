@@ -46,7 +46,10 @@ class GeminiAdapter(ProviderAdapter):
 
         config = types.GenerateContentConfig(
             temperature=temperature,
-            max_output_tokens=max_tokens,
+            # max_tokens is deliberately not forwarded: Gemini counts internal
+            # thinking against max_output_tokens, so a cap sized for the answer
+            # lets a thinking model run out before it writes one (issue #2).
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
 
         response = await self.client.aio.models.generate_content(
