@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: netherlands
 name: Netherlands
+color: "#f36c21"
+away_color: "#16325c"
 players:
   - name: Bart Verbruggen
     number: 1

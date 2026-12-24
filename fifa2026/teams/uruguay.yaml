@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: uruguay
 name: Uruguay
+color: "#63b1e5"
+away_color: "#ffffff"
 players:
   - name: Fernando Muslera
     number: 23

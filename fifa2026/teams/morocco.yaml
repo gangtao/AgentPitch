@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: morocco
 name: Morocco
+color: "#b5121b"
+away_color: "#ffffff"
 players:
   - name: Yassine Bounou
     number: 1

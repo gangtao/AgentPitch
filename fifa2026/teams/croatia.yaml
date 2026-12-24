@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: croatia
 name: Croatia
+color: "#e3262e"
+away_color: "#141b4d"
 players:
   - name: Dominik Livaković
     number: 1

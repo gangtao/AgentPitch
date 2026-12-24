@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: senegal
 name: Senegal
+color: "#ffffff"
+away_color: "#0b7a3b"
 players:
   - name: Mory Diaw
     number: 23

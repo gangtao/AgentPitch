@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: germany
 name: Germany
+color: "#ffffff"
+away_color: "#7a2a86"
 players:
   - name: Manuel Neuer
     number: 1

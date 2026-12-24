@@ -261,6 +261,9 @@ class TickEngine:
                     if isinstance(bench, list) and bench:
                         teams_meta[team_id]["bench"] = [
                             _entry(p, i) for i, p in enumerate(bench, start=len(starters))]
+                colors = self._match_colors(config)
+                for team_id, team_colors in (colors or {}).items():
+                    teams_meta[team_id].update(team_colors)
                 log.set_teams_meta(teams_meta)
             except Exception:
                 pass  # tolerant of mock variations
@@ -482,6 +485,17 @@ class TickEngine:
         if hasattr(gsm, "_apply_kickoff_positions"):
             gsm._apply_kickoff_positions(kickoff_pid)
         gsm.set_phase("KICK_OFF")
+
+    @staticmethod
+    def _match_colors(config):
+        """Shirt colours for the viewers (issue #41); None for uncoloured teams."""
+        from src.foundation.team_colors import match_colors
+
+        def kit(team_cfg):
+            return tuple(c if isinstance(c, str) else None
+                         for c in (getattr(team_cfg, "color", None),
+                                   getattr(team_cfg, "away_color", None)))
+        return match_colors(kit(config.team_a), kit(config.team_b))
 
     # ── Substitutions (issue #101) ─────────────────────────────────
     @staticmethod

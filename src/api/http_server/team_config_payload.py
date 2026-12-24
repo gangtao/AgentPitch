@@ -36,6 +36,9 @@ class TeamConfigPayload(BaseModel):
     team_id: str = Field(pattern=r"^[a-z0-9_-]+$")
     name: str = Field(min_length=1, max_length=64)
     players: list[TeamPlayerPayload] = Field(min_length=5, max_length=11)
+    # Issue #41: shirt colours for the viewers.
+    color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    away_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     # Issue #101: substitutes. None (omitted) keeps the saved YAML free of an
     # empty key for teams without a bench.
     bench: Optional[list[TeamPlayerPayload]] = Field(default=None, max_length=15)

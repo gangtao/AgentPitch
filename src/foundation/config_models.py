@@ -92,6 +92,10 @@ class TeamConfig(BaseModel):
     # Roster size: 5 (small-side) up to 11 (full FIFA team). Strict
     # min_length=5 / max_length=11 catches typos at config load.
     players: list[PlayerConfig] = Field(min_length=5, max_length=11)
+    # Shirt colours for the viewers (issue #41), "#rrggbb". The away colour is
+    # worn when the home colours clash.
+    color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    away_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     # Substitutes (issue #101). Not on the pitch at kickoff; may be empty, in
     # which case the team makes no changes. 15 = the World Cup bench size.
     bench: list[PlayerConfig] = Field(default_factory=list, max_length=15)
@@ -333,6 +337,12 @@ class SimulationConfig(BaseModel):
     # from 0 at the edge of the penalty area to this fraction at twice that
     # distance. 0 disables the effect.
     long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0)
+
+    # Keeper positioning (issue #41). Most strategies mirror the ball's y and
+    # leave the keeper standing at a post. When True, a keeper on the line is
+    # kept close to the line between the ball and the centre of the goal.
+    # Keepers within reach of the ball are left alone.
+    keeper_positioning_enabled: bool = Field(default=True)
 
     # Substitutions (issue #101, IFAB Law 3). Engine-driven and deterministic:
     # tired players come off below sub_health_threshold, and planned changes

@@ -1,6 +1,8 @@
 # Formation: 3-4-3
 team_id: panama
 name: Panama
+color: "#d21034"
+away_color: "#ffffff"
 players:
   - name: Orlando Mosquera
     number: 22

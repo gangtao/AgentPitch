@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: south_africa
 name: South Africa
+color: "#ffb81c"
+away_color: "#0a6b43"
 players:
   - name: Ronwen Williams
     number: 1

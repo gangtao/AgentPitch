@@ -12,10 +12,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from src.foundation.action_resolution_engine.defensive_shape import corrected_actions, keeper_recall
+from src.foundation.action_resolution_engine.defensive_shape import (
+    corrected_actions, keeper_angle, keeper_recall,
+)
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 import src.core.ball_physics_system as bps
+from src.core.player_movement_system import MOVE_UNIT_PER_TICK
 from src.core.injury_model import (
     CHALLENGE_FORCE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
 )
@@ -28,6 +31,10 @@ logger = logging.getLogger(__name__)
 # Calibrated against ~1-3 goals per 5-minute match. Code constant by design — no
 # SimulationConfig/UI knob (see spec).
 GK_SAVE_WEIGHT = 2.0
+# With engine keeper positioning (issue #41) keepers stand in the middle and
+# also gather shots before the line, so the save roll needs less help. 1.2
+# gives about 2.3 goals per match and 10% conversion on World Cup fixtures.
+GK_SAVE_WEIGHT_POSITIONED = 1.2
 
 # Issue #38 (IFAB Law 12/13/14) — foul-system constants. Geometry matches
 # the real FIFA pitch (and the UI markings in static/app.js): penalty area
@@ -991,6 +998,8 @@ class ActionResolutionEngine:
             pid: (move, "defensive_shape")
             for pid, move in self._defensive_shape_moves(actions, snap).items()
         }
+        for pid, move in self._keeper_moves(actions, snap).items():
+            moves.setdefault(pid, (move, "keeper_positioning"))
         moves.update(self._restart_moves(snap))
         return moves
 
@@ -1013,6 +1022,18 @@ class ActionResolutionEngine:
             self._sim_float("defensive_shape_strength", 0.8),
             ball_velocity=ball.get("velocity", (0.0, 0.0)),
         )
+
+    def _keeper_moves(self, actions: dict[str, Any], snap: dict) -> dict[str, Any]:
+        if not self._sim_flag("keeper_positioning_enabled"):
+            return {}
+        field = snap.get("field", {})
+        if not {"goal_top", "goal_bottom", "team_a_goal_x", "team_b_goal_x"} <= field.keys():
+            return {}
+        return keeper_angle(
+            actions, snap["players"],
+            {t: field[f"{t}_goal_x"] for t in ("team_a", "team_b")},
+            (field["goal_top"] + field["goal_bottom"]) / 2.0,
+            snap["ball"]["position"], MOVE_UNIT_PER_TICK)
 
     def _restart_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
         """Taker runs to the ball; opponents walk out of the exclusion zone."""
@@ -2742,7 +2763,9 @@ class ActionResolutionEngine:
         # ARE F3: save_prob weights the keeper term by GK_SAVE_WEIGHT so
         # realistic keepers stop most on-target shots (curbs the inflated
         # goal rate). GK_SAVE_WEIGHT=1.0 reproduces the legacy curve.
-        save_prob = (GK_SAVE_WEIGHT * eff_save) / (GK_SAVE_WEIGHT * eff_save + ball_speed + dist_to_ball)
+        weight = (GK_SAVE_WEIGHT_POSITIONED if self._sim_flag("keeper_positioning_enabled")
+                  else GK_SAVE_WEIGHT)
+        save_prob = (weight * eff_save) / (weight * eff_save + ball_speed + dist_to_ball)
 
         # Single hash_01 roll, two thresholds:
         #   draw < save_prob * caught_share        → CAUGHT

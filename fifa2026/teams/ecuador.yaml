@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: ecuador
 name: Ecuador
+color: "#ffd400"
+away_color: "#17307a"
 players:
   - name: Hernán Galíndez
     number: 1

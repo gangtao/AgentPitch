@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: norway
 name: Norway
+color: "#ba0c2f"
+away_color: "#ffffff"
 players:
   - name: Ørjan Nyland
     number: 1

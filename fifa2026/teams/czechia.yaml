@@ -1,6 +1,8 @@
 # Formation: 3-5-2
 team_id: czechia
 name: Czechia
+color: "#d0142c"
+away_color: "#ffffff"
 players:
   - name: Matěj Kovář
     number: 1

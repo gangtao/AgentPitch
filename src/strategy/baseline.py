@@ -109,10 +109,12 @@ def decide(game_state, player_state, history):
             mid_x = (my_goal_x + opp_goal_x) / 2.0
             return Pass(target_pos=(mid_x, goal_y), power=18)
 
-        # Defensive positioning: hover 2u in front of own goal, mirror ball y.
+        # Defensive positioning: 2u in front of own goal, on the line from the
+        # ball to the goal centre (mirroring ball y would park us at a post).
         keep_x = my_goal_x + (2.0 if own_half_low else -2.0)
-        keep_y = max(field["goal_bottom"] + 1.0,
-                     min(field["goal_top"] - 1.0, ball_pos[1]))
+        ball_depth = max(2.0, abs(ball_pos[0] - my_goal_x))
+        keep_y = goal_y + (ball_pos[1] - goal_y) * 2.0 / ball_depth
+        keep_y = max(field["goal_bottom"] + 1.0, min(field["goal_top"] - 1.0, keep_y))
         if dist(my_pos, (keep_x, keep_y)) < 0.3:
             return Hold()
         return move_toward((keep_x, keep_y))

@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: colombia
 name: Colombia
+color: "#fcd116"
+away_color: "#101820"
 players:
   - name: Camilo Vargas
     number: 12

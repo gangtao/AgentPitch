@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: france
 name: France
+color: "#1f2f6f"
+away_color: "#ffffff"
 players:
   - name: Mike Maignan
     number: 16

@@ -1,6 +1,8 @@
 # Formation: 3-4-3
 team_id: sweden
 name: Sweden
+color: "#ffcd00"
+away_color: "#1b4f9c"
 players:
   - name: Jacob Widell Zetterström
     number: 1

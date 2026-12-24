@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: new_zealand
 name: New Zealand
+color: "#ffffff"
+away_color: "#111111"
 players:
   - name: Max Crocombe
     number: 1

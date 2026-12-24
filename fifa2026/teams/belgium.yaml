@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: belgium
 name: Belgium
+color: "#c8102e"
+away_color: "#a7d3f0"
 players:
   - name: Thibaut Courtois
     number: 1

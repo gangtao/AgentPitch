@@ -1,6 +1,8 @@
 # Formation: 5-3-2
 team_id: dr_congo
 name: DR Congo
+color: "#3aa0e6"
+away_color: "#c8102e"
 players:
   - name: Lionel Mpasi
     number: 1

@@ -79,6 +79,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Defensive Shape Strength | `0.8` | How much of a player's motion the engine may take over (0–1). |
 | Walk-in Restarts | `on` | Takers of free kicks, throw-ins, corners and goal kicks run to the ball while the clock runs. Off restores the old teleport. |
 | Long Shot Save Bonus | `0.5` | Extra keeper skill against long shots, ramping up from the edge of the penalty area. |
+| Keeper Positioning | `on` | Keeps goalkeepers on the line between the ball and the centre of the goal instead of standing at a post. |
 
 ### I. Substitutions
 
@@ -177,6 +178,7 @@ Each row in the list shows the slug, display name, and roster size. Use **Edit**
 |-------|-------------|
 | Team ID (slug) | Filename stem. Must match `^[a-z0-9_-]+$`. Read-only when editing an existing team. |
 | Display name | 1–64 character free-text name shown in the live and replay viewers, match list, and cup pages. |
+| Home / away color | Shirt colors as `#rrggbb`, both optional. When two teams would look alike, the visitors change first. Goalkeepers get their own color automatically. |
 
 Below the team header, the roster grid lists 5–11 players. Use **+ Add Player** to grow the squad and the × button to remove a row (disabled when only five players remain). The **Bench** grid below it holds up to 15 substitutes; leave it empty for a team that makes no changes.
 

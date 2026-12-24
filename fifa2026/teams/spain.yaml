@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: spain
 name: Spain
+color: "#c60b1e"
+away_color: "#f2e6b8"
 players:
   - name: Unai Simón
     number: 23

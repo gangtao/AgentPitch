@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: iraq
 name: Iraq
+color: "#0b7a3b"
+away_color: "#ffffff"
 players:
   - name: Jalal Hassan
     number: 12

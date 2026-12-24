@@ -1,6 +1,8 @@
 # Formation: 3-4-2-1
 team_id: japan
 name: Japan
+color: "#17256b"
+away_color: "#ffffff"
 players:
   - name: Zion Suzuki
     number: 1

@@ -79,3 +79,36 @@ def test_keeper_recall(x, has_ball, recalled):
     players = {"team_a_0": _p("GK", x, has_ball=has_ball)}
     out = keeper_recall({"team_a_0": Hold()}, players, {"team_a": 0.0})
     assert ("team_a_0" in out) is recalled
+
+
+class TestKeeperAngle:
+    """Issue #41 — keepers stay off their posts."""
+
+    def _fix(self, action, *, y=26.0, x=2.0, ball=(50.0, 5.0), **player):
+        from src.foundation.action_resolution_engine.defensive_shape import keeper_angle
+        players = {"team_a_0": _p("GK", x, y, speed=12, **player)}
+        return keeper_angle({"team_a_0": action}, players, {"team_a": 0.0}, 30.0, ball, 0.05)
+
+    def test_keeper_at_the_post_moves_toward_the_middle(self):
+        move = self._fix(Hold())["team_a_0"]
+        assert move.dy > 0 and move.dx == 0
+
+    def test_ideal_spot_lies_between_ball_and_goal_centre(self):
+        # Ball at depth 20, 10 below centre; keeper at depth 4 → 2 below centre.
+        assert self._fix(Hold(), x=4.0, y=28.0, ball=(20.0, 20.0)) == {}
+        assert self._fix(Hold(), x=4.0, y=30.0, ball=(20.0, 20.0))["team_a_0"].dy < 0
+
+    def test_depth_remains_the_strategys_choice(self):
+        move = self._fix(Move(dx=1.0, dy=-1.0, speed=1.0))["team_a_0"]
+        assert move.dx > 0 and move.dy > 0
+
+    def test_never_faster_than_the_keeper_can_run(self):
+        assert self._fix(Move(dx=0.0, dy=-1.0, speed=1.0), y=20.0)["team_a_0"].speed == 1.0
+
+    @pytest.mark.parametrize("kw", [
+        {"ball": (8.0, 26.0)},        # close enough to challenge for
+        {"x": 18.0},                  # already off the line
+        {"has_ball": True},
+    ])
+    def test_left_alone_when_involved(self, kw):
+        assert self._fix(Hold(), **kw) == {}

@@ -1,6 +1,8 @@
 # Formation: 3-4-2-1
 team_id: south_korea
 name: South Korea
+color: "#d6202f"
+away_color: "#151515"
 players:
   - name: Kim Seung-gyu
     number: 1

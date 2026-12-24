@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: canada
 name: Canada
+color: "#d52b1e"
+away_color: "#ffffff"
 players:
   - name: Maxime Crépeau
     number: 16

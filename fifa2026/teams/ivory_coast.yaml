@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: ivory_coast
 name: Ivory Coast
+color: "#f77f00"
+away_color: "#ffffff"
 players:
   - name: Yahia Fofana
     number: 1
