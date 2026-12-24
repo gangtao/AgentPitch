@@ -355,15 +355,15 @@ class TestAC15UnexpectedExceptionWrapped:
 
 
 # ---------------------------------------------------------------------------
-# AC-16: PAL_MAX_TOKENS=8192 forwarded
+# AC-16: PAL_MAX_TOKENS forwarded
 # ---------------------------------------------------------------------------
 
 
 class TestAC16MaxTokensForwarded:
-    def test_max_tokens_8192_in_call_kwargs(self, monkeypatch):
+    def test_max_tokens_in_call_kwargs(self, monkeypatch):
         TrackedAdapter = _install_fake_adapter(monkeypatch, [("ok", 1, 1)])
         _aiorun(generate("prompt", "team_a", _make_config()))
-        assert TrackedAdapter.instances[0].call_args_list[0]["max_tokens"] == 8192
+        assert TrackedAdapter.instances[0].call_args_list[0]["max_tokens"] == PAL_MAX_TOKENS
 
 
 # ---------------------------------------------------------------------------
@@ -422,7 +422,7 @@ class TestACExtra3ModuleConstants:
         assert PAL_TEMPERATURE == 1.0
 
     def test_pal_max_tokens(self):
-        assert PAL_MAX_TOKENS == 8192
+        assert PAL_MAX_TOKENS == 20_000
 
     def test_pal_retry_max_attempts(self):
         assert PAL_RETRY_MAX_ATTEMPTS == 3

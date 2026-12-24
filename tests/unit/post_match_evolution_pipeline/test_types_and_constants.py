@@ -185,10 +185,10 @@ class TestAC4ModuleConstants:
         assert PMEP_MAX_RETRIES == 3
 
     def test_pmep_context_limit_tokens(self):
-        assert PMEP_CONTEXT_LIMIT_TOKENS == 16_000
+        assert PMEP_CONTEXT_LIMIT_TOKENS == 48_000
 
     def test_pmep_summary_max_tokens(self):
-        assert PMEP_SUMMARY_MAX_TOKENS == 300
+        assert PMEP_SUMMARY_MAX_TOKENS == 1000
 
 
 # ---------------------------------------------------------------------------

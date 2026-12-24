@@ -330,7 +330,7 @@ async def generate(
 ) → LLMResponse
 ```
 
-Constants: temperature `1.0`, max tokens `8192`, up to 3 retry attempts with exponential backoff (1 s, 2 s).
+Constants: temperature `1.0`, up to `20000` output tokens (OpenAI: the model's own limit; OpenAI-compatible servers: `8000`), up to 3 retry attempts with exponential backoff (1 s, 2 s).
 
 **Adapter registry:**
 

@@ -17,7 +17,7 @@ _log = logging.getLogger(__name__)
 
 
 # Tuning knobs (per GDD Tuning Knobs section)
-SPB_WARN_TOKEN_THRESHOLD: int = 12000
+SPB_WARN_TOKEN_THRESHOLD: int = 32_000
 SPB_MAX_KEY_EVENTS: int = 5
 SPB_TOKEN_CHARS_RATIO: float = 3.5
 
@@ -34,8 +34,8 @@ def estimate_tokens(text: str) -> int:
 def warn_if_over_threshold(estimated: int) -> None:
     """Emit a WARNING log entry if `estimated` strictly exceeds the threshold.
 
-    Soft signal only — CGP/PMEP own the hard `CGP_CONTEXT_LIMIT_TOKENS=16000`
-    ceiling (per ADR-0007). This warning fires earlier (at 12000 default) so
+    Soft signal only — CGP/PMEP own the hard `CGP_CONTEXT_LIMIT_TOKENS=48000`
+    ceiling (per ADR-0007). This warning fires earlier (at 32000 default) so
     researchers see the prompt approaching the limit before CGP rejects.
     """
     if estimated > SPB_WARN_TOKEN_THRESHOLD:

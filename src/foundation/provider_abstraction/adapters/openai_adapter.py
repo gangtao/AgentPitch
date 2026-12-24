@@ -10,6 +10,7 @@ from __future__ import annotations
 import openai
 
 from src.foundation.provider_abstraction.adapters.base import ProviderAdapter
+from src.foundation.provider_abstraction.limits import openai_output_limit
 
 
 class OpenAIAdapter(ProviderAdapter):
@@ -20,6 +21,7 @@ class OpenAIAdapter(ProviderAdapter):
     """
 
     def __init__(self, api_key: str, base_url: str | None = None) -> None:
+        self._base_url = base_url
         kwargs = {"api_key": api_key}
         if base_url:
             kwargs["base_url"] = base_url
@@ -40,7 +42,7 @@ class OpenAIAdapter(ProviderAdapter):
             model=model,
             messages=messages,
             temperature=temperature,
-            max_completion_tokens=max_tokens,
+            **openai_output_limit(self._base_url, max_tokens),
         )
         # `.message.content` may be None when the model returns no text — coerce to "".
         text = response.choices[0].message.content or ""

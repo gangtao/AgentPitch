@@ -53,7 +53,7 @@ def _generate_match_summary(
 ) -> str:
     """GDD EC-PMEP-01 — wrap generate_summary; raise EvolutionFailedError on any exception."""
     try:
-        return match_log.generate_summary(max_tokens=PMEP_SUMMARY_MAX_TOKENS)
+        return match_log.generate_summary(max_tokens=PMEP_SUMMARY_MAX_TOKENS, team_id=team_id)
     except Exception as exc:
         raise EvolutionFailedError(
             team_id=team_id,

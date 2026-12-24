@@ -90,3 +90,27 @@ async def test_rejected_code_is_sent_back_with_the_reason(monkeypatch, tmp_path,
     retry = seen[1].contents
     assert retry.startswith(seen[0].contents)          # the rules stay in the prompt
     assert reason in retry and bad in retry
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("base_url, expected", [
+    (None, None), ("https://api.openai.com/v1", None), ("http://localhost:11434/v1", 8000),
+])
+async def test_openai_gets_no_cap_and_compatible_servers_do(monkeypatch, base_url, expected):
+    """Issue #141: 8,000 tokens cut detailed strategies short."""
+    import types
+
+    import openai
+    seen = {}
+
+    async def create(**kwargs):
+        seen.update(kwargs)
+        message = types.SimpleNamespace(content="half a strat")
+        return types.SimpleNamespace(usage=None, choices=[
+            types.SimpleNamespace(message=message, finish_reason=seen.get("finish", "length"))])
+
+    client = types.SimpleNamespace(chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create)))
+    monkeypatch.setattr(openai, "AsyncOpenAI", lambda **kwargs: client)
+    with pytest.raises(RuntimeError, match="output limit"):
+        await gs._call_openai("prompt", "some-model", "k", base_url=base_url)
+    assert seen.get("max_completion_tokens") == expected

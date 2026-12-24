@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.foundation.code_generation_pipeline.extraction import extract_decide_code
+from src.foundation.provider_abstraction.limits import openai_output_limit
 from src.foundation.sandbox import ExecutionStatus, Sandbox
 from src.foundation.system_prompt_builder import build_generation_prompt, load_templates
 from src.secrets_store import get_api_key
@@ -88,9 +89,10 @@ def _resolve_api_key(provider: str, data_dir: Path) -> Optional[str]:
 # ──────────────────────────────────────────────────────────────────────────
 
 
-# Token budget per LLM call. Generous enough for reasoning models that may
-# spend a large chunk on internal thinking before emitting the answer.
-_MAX_OUTPUT_TOKENS = 8000
+# Output limits. A detailed strategy is 7,000-10,000 tokens, and reasoning
+# models spend part of the budget on thinking before they write it (issue #141).
+# Anthropic requires a limit; its SDK refuses much more without streaming.
+_ANTHROPIC_MAX_OUTPUT_TOKENS = 20_000
 
 
 # Appended to the prompt when the previous attempt had no usable code block.
@@ -167,6 +169,11 @@ def _smoke_inputs() -> tuple:
 _ProviderResult = tuple[str, int, int]  # (text, input_tokens, output_tokens)
 
 
+def _truncated(model: str) -> str:
+    return (f"{model} reached its output limit before the strategy was complete. "
+            "Ask for a simpler strategy, or use a model with a larger output limit.")
+
+
 async def _call_openai(prompt: str, model: str, api_key: str, base_url: str | None = None) -> _ProviderResult:
     """Call OpenAI's chat-completions endpoint (or OpenAI-compatible endpoint).
 
@@ -190,10 +197,12 @@ async def _call_openai(prompt: str, model: str, api_key: str, base_url: str | No
     resp = await client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
-        max_completion_tokens=_MAX_OUTPUT_TOKENS,
+        **openai_output_limit(base_url),
     )
     if not resp.choices:
         raise RuntimeError("OpenAI returned no choices")
+    if getattr(resp.choices[0], "finish_reason", None) == "length":
+        raise RuntimeError(_truncated(model))
     text = resp.choices[0].message.content or ""
     usage = resp.usage
     input_tokens = usage.prompt_tokens if usage else 0
@@ -206,9 +215,11 @@ async def _call_anthropic(prompt: str, model: str, api_key: str) -> _ProviderRes
     client = anthropic.AsyncAnthropic(api_key=api_key)
     resp = await client.messages.create(
         model=model,
-        max_tokens=_MAX_OUTPUT_TOKENS,
+        max_tokens=_ANTHROPIC_MAX_OUTPUT_TOKENS,
         messages=[{"role": "user", "content": prompt}],
     )
+    if getattr(resp, "stop_reason", None) == "max_tokens":
+        raise RuntimeError(_truncated(model))
     # `content` is a list of blocks. Newer models may return a mix of
     # TextBlock + ThinkingBlock + ToolUse — we want only the visible text.
     parts = [getattr(b, "text", "") for b in (resp.content or [])]
@@ -226,8 +237,8 @@ async def _call_anthropic(prompt: str, model: str, api_key: str) -> _ProviderRes
 async def _call_gemini(prompt: str, model: str, api_key: str) -> _ProviderResult:
     """Call Google Gemini's API via the genai SDK.
 
-    Gemini counts internal thinking against ``max_output_tokens``. With the
-    shared 8000-token cap a thinking model could burn the budget before
+    Gemini counts internal thinking against ``max_output_tokens``. With a
+    cap sized for the answer a thinking model could burn the budget before
     writing any code and return a fragment (issue #2), so no cap is sent and
     the model's own output limit applies.
     """

@@ -150,7 +150,7 @@ class TestAC4ModuleConstants:
         assert CGP_MAX_RETRIES == 3
 
     def test_cgp_context_limit_tokens(self):
-        assert CGP_CONTEXT_LIMIT_TOKENS == 16000
+        assert CGP_CONTEXT_LIMIT_TOKENS == 48_000
 
 
 # ---------------------------------------------------------------------------

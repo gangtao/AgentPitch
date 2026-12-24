@@ -10,4 +10,4 @@ from __future__ import annotations
 CGP_MAX_RETRIES: int = 3
 
 #: Token limit for prompt construction (prevents context overflow)
-CGP_CONTEXT_LIMIT_TOKENS: int = 16_000
+CGP_CONTEXT_LIMIT_TOKENS: int = 48_000
