@@ -1,4 +1,4 @@
-{# version: 1.7 #}
+{# version: 1.8 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -190,6 +190,9 @@ CLEARING AND DEFENDING:
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then
     game_state.ball.carrier_id is null and restart_kicker names the taker.
+  - When restart_kicker equals my_player_id and you have the ball,
+    you are taking the restart: Pass, Shoot or Clear. Move is refused, and after
+    about 2 seconds the engine passes for you.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the

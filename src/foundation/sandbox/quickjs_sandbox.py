@@ -18,11 +18,13 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import quickjs
 
 from src.foundation.action import Action, Hold
 from src.foundation.sandbox.result import SandboxResult
+from src.foundation.sandbox.shared_argument import SharedArgument
 from src.foundation.sandbox.status import ExecutionStatus
 
 
@@ -38,12 +40,21 @@ globalThis.Function = function(){ throw new Error("Function blocked"); };
 Object.freeze(globalThis.Math);
 """
 
+# Takes the arguments as one JSON string. Evaluating them as JavaScript source
+# instead made QuickJS compile a 40 KB literal on every call.
+_CALLER = """\
+((parse, stringify) => {
+  globalThis.__agent_pitch_call = (args) => stringify(decide.apply(null, parse(args)));
+})(JSON.parse, JSON.stringify);
+"""
+
 
 @dataclass
 class _QuickJSPlayerContext:
     """Per-player QuickJS state. Sibling of PlayerSandboxContext (Python)."""
 
     js_context: quickjs.Context
+    call: Any = None                 # JS function: JSON arguments in, JSON action out
     consecutive_timeout_count: int = 0
     disabled: bool = False
     has_decide: bool = False
@@ -60,6 +71,7 @@ class QuickJSSandbox:
         self.timeout_ms = timeout_ms
         self.consecutive_failures_limit = consecutive_failures_limit
         self._contexts: dict[str, _QuickJSPlayerContext] = {}
+        self._history_json = SharedArgument(json.dumps)
 
     @property
     def language(self) -> str:
@@ -72,6 +84,9 @@ class QuickJSSandbox:
         ctx = quickjs.Context()
         try:
             ctx.eval(_SANDBOX_PRELUDE)
+            ctx.eval(_CALLER)
+            call = ctx.get("__agent_pitch_call")
+            ctx.eval("delete globalThis.__agent_pitch_call;")
             ctx.eval(source)
             ctx.eval("if (typeof decide !== 'function') throw new Error('MissingDecideFunction');")
         except quickjs.JSException as e:
@@ -92,7 +107,7 @@ class QuickJSSandbox:
                 error_message=str(e),
             )
 
-        player_ctx = _QuickJSPlayerContext(js_context=ctx, has_decide=True)
+        player_ctx = _QuickJSPlayerContext(js_context=ctx, call=call, has_decide=True)
         self._contexts[player_id] = player_ctx
         return SandboxResult(status=ExecutionStatus.SUCCESS)
 
@@ -121,15 +136,20 @@ class QuickJSSandbox:
         pctx.js_context.set_time_limit(self.timeout_ms / 1000.0)
 
         serial_start_ns = time.perf_counter_ns()
-        args_json = json.dumps([game_state, player_state, history])
+        args_json = (f"[{json.dumps(game_state)}, {json.dumps(player_state)}, "
+                     f"{self._history_json(history)}]")
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         start_ns = time.perf_counter_ns()
 
         try:
-            result_str = pctx.js_context.eval(
-                f"JSON.stringify(decide.apply(null, {args_json}))"
-            )
+            if "NaN" in args_json or "Infinity" in args_json:
+                # Python writes these, JSON.parse refuses them; as source they work.
+                result_str = pctx.js_context.eval(
+                    f"JSON.stringify(decide.apply(null, {args_json}))"
+                )
+            else:
+                result_str = pctx.call(args_json)
         except quickjs.JSException as e:
             elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000
             if "interrupted" in str(e).lower():
@@ -146,6 +166,7 @@ class QuickJSSandbox:
                 serialization_ms=serial_ms,
                 execution_time_ms=elapsed_ms,
                 error_type="JSException",
+                error_message=str(e),
             )
         except BaseException as e:
             elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000

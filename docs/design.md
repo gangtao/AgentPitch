@@ -105,10 +105,10 @@ Config (YAML / API)
   │   ├─ Phase 2  Sandbox.execute() → Action per player          │
   │   │           (5 ms signal timeout; fallback → Hold)         │
   │   ├─ Phase 3  action validation (range, cooldown)            │
-  │   ├─ Phase 4  PlayerMovementSystem.apply()                   │
-  │   ├─ Phase 5  BallPhysicsSystem — pass/shoot                 │
+  │   ├─ Phase 4  movement with momentum and contacts            │
+  │   ├─ Phase 5  kicks: pass, shoot, clear                      │
   │   ├─ Phase 6  tackle resolution                              │
-  │   └─ Phase 7  ball physics + goal detection                  │
+  │   └─ Phase 7  ball flight, headers, saves, goals             │
   │   MatchLog.record_tick()                                     │
   └──────────────────────────────────────────────────────────────┘
         │
@@ -139,10 +139,10 @@ The 7-phase tick structure ensures all player decisions are based on the same sn
 | 1 | Collect per-player snapshots (`game_state`, `player_state`, `history`) |
 | 2 | Execute `decide()` in sandbox (5 ms budget; failure → `Hold`) |
 | 3 | Validate actions (range checks, cooldown enforcement) |
-| 4 | Apply player movement (`PlayerMovementSystem`) |
-| 5 | Resolve pass/shoot ball actions (`BallPhysicsSystem`) |
+| 4 | Move players: `PlayerMovementSystem` turns actions into intended moves, [3D physics](#3d-physics) carries them out |
+| 5 | Kick the ball (pass, shoot, clear) |
 | 6 | Resolve tackles |
-| 7 | Apply ball physics + detect goals |
+| 7 | Fly the ball for one tick; control, headers, blocks, saves, goals, balls out of play |
 
 All phases read from the Phase 1 snapshot, so no player can observe another player's action in the same tick.
 
@@ -186,7 +186,7 @@ class SandboxResult:
     error_message: Optional[str] = None
 ```
 
-`serialization_ms + execution_time_ms` is the total cost of one `execute()` call, comparable across all three sandbox types. `error_type` carries only the exception class name — no tracebacks or implementation details.
+`serialization_ms + execution_time_ms` is the total cost of one `execute()` call, comparable across all three sandbox types. `error_type` carries the exception class name and `error_message` its text, which is sent back to the LLM when generated code is rejected.
 
 `ExecutionStatus` values:
 
@@ -220,7 +220,7 @@ If a callable `decide` symbol is not found after both steps, the result is `COMP
 
 `execute()` procedure:
 
-1. **Deep-copy** `game_state`, `player_state`, and `history` before arming the timer (copy cost is measured separately as `serialization_ms`).
+1. **Copy** `game_state`, `player_state`, and `history` before arming the timer, by pickling (copy cost is measured separately as `serialization_ms`). All players of a tick share one `history`, so it is pickled once per tick (`shared_argument.py`); every callback still gets its own copy.
 2. **Arm timer** — `signal.setitimer(ITIMER_VIRTUAL, 5 ms)` pointing at `_timeout_handler`. The budget is CPU time, so a busy host cannot cause a timeout and seeded matches stay reproducible. Garbage collection is paused for the call.
 3. **Call** `compiled_fn(gs_copy, ps_copy, h_copy)`.
 4. **Disarm timer** immediately in the `finally` block and restore the prior `SIGVTALRM` handler.
@@ -262,8 +262,8 @@ Then evaluates the user source and verifies `typeof decide === 'function'`.
 `execute()` procedure:
 
 1. **Set time limit** — `ctx.set_time_limit(5 ms)`.
-2. **Serialise** arguments to a JSON string (`serialization_ms`).
-3. **Eval** `JSON.stringify(decide.apply(null, <args_json>))` inside the context.
+2. **Serialise** arguments to a JSON string (`serialization_ms`); `history` once per tick.
+3. **Call** a small wrapper, captured before the user source runs, that does `JSON.parse`, `decide`, and `JSON.stringify` inside the context.
 4. **Parse** the returned JSON string and call `Action.from_tagged(tagged)` to normalise the JS object dict into a Python `Action` subclass.
 
 Timeout is detected by checking for `"interrupted"` in the `quickjs.JSException` message. The circuit breaker increments on each timeout and disables the player after 10 consecutive occurrences.

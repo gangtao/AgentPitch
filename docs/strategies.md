@@ -74,7 +74,7 @@ def decide(game_state, player_state, history):
     ...
 ```
 
-The engine calls it once per player per tick. The function must return one of the five `Action` subclasses listed below. Any other return type — or an unhandled exception — is silently substituted with `Hold()`.
+The engine calls it once per player per tick. The function must return one of the six `Action` subclasses listed below. Any other return type — or an unhandled exception — is silently substituted with `Hold()`.
 
 ### Parameters
 
@@ -103,6 +103,7 @@ A dict with the following structure:
 | `field.goal_top` | `float` | Y coordinate of the top of the goal mouth. |
 | `field.goal_bottom` | `float` | Y coordinate of the bottom of the goal mouth. |
 | `field.crossbar_height` | `float` | Height of the crossbar in metres. |
+| `restart_kicker` | `str \| None` | Player who must take the current restart (kick-off, free kick, throw-in, corner, goal kick). See [Restarts](#restarts). |
 | `my_team` | `"team_a" \| "team_b"` | This player's team. |
 | `my_player_id` | `str` | This player's own ID, e.g. `"team_a_0"`. |
 
@@ -112,7 +113,7 @@ Contains the full attribute profile of the calling player: `speed`, `skill`, `st
 
 #### `history` — recent action log
 
-A list of the player's own recent actions, ordered oldest-first. Useful for implementing memory-aware tactics or detecting repeated failed actions.
+The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball_position`, `ball_height`, `score`, and `actions`: one record per player with `player_id`, `team`, `action`, `result`, and `details`. Filter by `player_id` to see a player's own recent actions.
 
 ### Return values — the six actions
 
@@ -124,6 +125,14 @@ A list of the player's own recent actions, ordered oldest-first. Useful for impl
 | `Shoot(angle, power, height=None, curve=0.0)` | `angle`: degrees from attack direction; `power`: `1`–`20`; `height`: metres at the goal line; `curve`: `-1`–`1` | Shoot at goal. `angle=0` aims straight at the centre. Error grows with distance and low `player.shooting`. `height` defaults to about waist-high (the bar is at 2.44). `curve` bends the flight onto the same target; positive turns it from +x toward +y. |
 | `Clear(angle, power)` | `angle`: degrees off straight upfield; `power`: `1`–`20` | Kick the ball long to relieve pressure. Not aimed at the goal and not counted as a shot. |
 | `Tackle(target_player_id)` | `target_player_id`: opponent player ID string | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` vs the opponent's; an invalid ID substitutes `Hold()`. |
+
+### Restarts
+
+When `restart_kicker` is your own ID and you have the ball, play it with `Pass`, `Shoot`, or `Clear`. `Move` is refused. After about 2 seconds the engine passes to the nearest team-mate for you.
+
+### Python sandbox
+
+`import` is not available, not even `math`. Use the built-in functions (`abs`, `min`, `max`, `sum`, `len`, `range`, `sorted`, …) and write `x ** 0.5` for a square root. Helper functions and constants can stand next to `decide()` in the file.
 
 ### Ball flight and momentum
 
@@ -140,7 +149,7 @@ Strategies written for the flat model still run unchanged; the new fields and pa
 
 ### JavaScript and Rust strategies
 
-For JavaScript (`.js`) and Rust (`.rs`) strategies the `decide()` function must return a tagged object / struct instead of a Python class instance:
+For JavaScript (`.js`) and Rust (`.rs`) strategies the function must return a tagged object / enum instead of a Python class instance:
 
 ```js
 // JavaScript
@@ -149,14 +158,9 @@ function decide(game_state, player_state, history) {
 }
 ```
 
-```rust
-// Rust — compiled to WASM per match
-pub fn decide(game_state: &str, player_state: &str, history: &str) -> String {
-    r#"{"type":"Hold"}"#.to_string()
-}
-```
+A Rust strategy is a complete crate source: input structs, the `Action` enum, memory functions, and the logic. Create a strategy with language **Rust** to start from a working template and edit its `decide_logic` function. It is compiled to WebAssembly when a match starts.
 
-Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`. Malformed returns fall back to `Hold()`.
+Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`. `loft`, `height`, and `curve` are optional in JavaScript; in Rust use the `Chip` and `PlacedShot` variants for them. Malformed returns fall back to `Hold()`.
 
 ---
 
