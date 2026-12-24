@@ -9,6 +9,7 @@ Per ADR-0001 + ADR-0012.
 
 from __future__ import annotations
 
+import ast
 import copy
 import gc
 import inspect
@@ -17,10 +18,10 @@ import signal
 import time
 from typing import Any, Dict
 
-from RestrictedPython import compile_restricted
+from RestrictedPython import RestrictingNodeTransformer, compile_restricted
 
 from src.foundation.action import Action, Hold
-from src.foundation.sandbox.namespace import make_restricted_globals
+from src.foundation.sandbox.namespace import is_dunder_key, make_restricted_globals
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
 from src.foundation.sandbox.shared_argument import SharedArgument
 from src.foundation.sandbox.status import ExecutionStatus
@@ -60,6 +61,45 @@ def _timeout_handler(signum, frame):
         raise _SandboxTimeoutError()
 
 
+_INPLACE_OPERATORS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
+
+
+class _StrategyPolicy(RestrictingNodeTransformer):
+    """RestrictedPython's rules, without run-time checks that cannot fail.
+
+    `_safe_getitem` only inspects the key. When the key is a literal, the same
+    check is done here once, instead of on every read: strategies read
+    `ball["position"]` or `p[0]` hundreds of times per call.
+    """
+
+    def visit_Subscript(self, node: ast.Subscript):
+        if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant):
+            key = node.slice.value
+            if type(key) is int or (type(key) is str and not is_dunder_key(key)):
+                return self.node_contents_visit(node)
+        return super().visit_Subscript(node)
+
+    def visit_AugAssign(self, node: ast.AugAssign):
+        # Same meaning as `_safe_inplacevar`: x += y is x = x + y.
+        if isinstance(node.target, ast.Name) and isinstance(node.op, _INPLACE_OPERATORS):
+            node = self.node_contents_visit(node)
+            value = ast.BinOp(ast.Name(node.target.id, ast.Load()), node.op, node.value)
+            assign = ast.Assign(targets=[node.target], value=value)
+            ast.copy_location(assign, node)
+            return ast.fix_missing_locations(assign)
+        return super().visit_AugAssign(node)
+
+
+def _reads_history(code_str: str) -> bool:
+    """False when decide() never mentions its third parameter."""
+    tree = ast.parse(code_str)
+    decide = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "decide"), None)
+    if decide is None or len(decide.args.args) != 3 or decide.args.vararg or decide.args.kwarg:
+        return True
+    name = decide.args.args[2].arg
+    return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(tree))
+
+
 class RestrictedPythonSandbox:
     """RestrictedPython-based sandbox — the original ADR-0001 implementation.
 
@@ -96,7 +136,8 @@ class RestrictedPythonSandbox:
 
         # Step 1: AST-level compile via RestrictedPython
         try:
-            compiled = compile_restricted(code_str, "<strategy>", "exec")
+            compiled = compile_restricted(code_str, "<strategy>", "exec", policy=_StrategyPolicy)
+            ctx.reads_history = _reads_history(code_str)
         except SyntaxError as e:
             return SandboxResult(
                 status=ExecutionStatus.COMPILE_ERROR,
@@ -176,7 +217,7 @@ class RestrictedPythonSandbox:
         serial_start_ns = time.perf_counter_ns()
         gs_copy = _restore(_freeze(game_state))
         ps_copy = _restore(_freeze(player_state))
-        h_copy = _restore(self._frozen_history(history))
+        h_copy = _restore(self._frozen_history(history)) if ctx.reads_history else []
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         global _callback_running
