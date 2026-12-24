@@ -54,6 +54,10 @@ THROW_IN_EXCLUSION_RADIUS = 2.0
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
+# Issue #135 — a pass of this length has the full error (3D physics only), and
+# an opponent closer than this to the passer adds to it.
+PASS_ERROR_REFERENCE = 25.0
+PASS_PRESSURE_RANGE = 3.0
 # Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
 CLEAR_BASE_DISTANCE = 20.0
 CLEAR_DISTANCE_PER_POWER = 1.5
@@ -668,6 +672,32 @@ class ActionResolutionEngine:
     def _shot_max_angle(self) -> float:
         return self._sim_float("shot_max_angle", 0.30)
 
+    def _duel(self, a: float, b: float) -> float:
+        """Chance that rating `a` beats rating `b` (issue #135)."""
+        contrast = self._sim_float("duel_contrast", 1.0)
+        a, b = max(a, 1e-6) ** contrast, max(b, 1e-6) ** contrast
+        return a / (a + b)
+
+    @staticmethod
+    def _ball_security(carrier: dict) -> float:
+        """How well a carrier keeps the ball in a tackle: body and technique."""
+        parts = [carrier["strength"], carrier.get("dribbling"), carrier.get("skill")]
+        parts = [p for p in parts if isinstance(p, (int, float))]
+        return sum(parts) / len(parts)
+
+    def _pass_error_scale(self, passer: dict, snap: dict, target: tuple[float, float]) -> float:
+        """Share of the maximum pass error that applies to this pass (issue #135).
+
+        Grows with distance, and with an opponent next to the passer. Skilled
+        players notice the pressure less.
+        """
+        x, y = passer["position"]
+        distance = ((target[0] - x) ** 2 + (target[1] - y) ** 2) ** 0.5
+        nearest = min((((p["position"][0] - x) ** 2 + (p["position"][1] - y) ** 2) ** 0.5
+                       for p in snap["players"].values() if p["team"] != passer["team"]), default=99.0)
+        pressure = max(0.0, 1.0 - nearest / PASS_PRESSURE_RANGE) * (1.5 - passer["skill"] / 20.0)
+        return max(0.2, min(1.6, distance / PASS_ERROR_REFERENCE)) * (1.0 + pressure)
+
     def _tackle_clean_share(self) -> float:
         return self._sim_float("tackle_clean_share", 0.55)
 
@@ -1259,7 +1289,7 @@ class ActionResolutionEngine:
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
                               * self._injury_factor(carrier))
             defender_power = defender["strength"] * self._injury_factor(defender)
-            prob = attacker_power / (attacker_power + defender_power)
+            prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
                 self.gsm.transfer_possession(pid, dribble_target)
@@ -1402,6 +1432,8 @@ class ActionResolutionEngine:
             dev_mag_draw = hash_01(seed, tick, current_carrier, "pass_dev_mag")
             dev_ang_draw = hash_01(seed, tick, current_carrier, "pass_dev_angle")
             mag = pass_spread * self._pass_max_deviation() * dev_mag_draw
+            if self._physics_3d():
+                mag *= self._pass_error_scale(passer, snap, action.target_pos)
             ang = dev_ang_draw * 2 * math.pi
             landing_pos = (
                 action.target_pos[0] + math.cos(ang) * mag,
@@ -1638,7 +1670,7 @@ class ActionResolutionEngine:
             target_state = self.gsm.build_player_state(target_id)
 
             tackler_strength = tackler_state["strength"]
-            target_strength = target_state["strength"]
+            target_strength = self._ball_security(target_state)
             # Issue #38: offensive rating weights tackle effectiveness —
             # the other half of the aggression trade-off (more fouls, but
             # stronger challenges).
@@ -1652,12 +1684,13 @@ class ActionResolutionEngine:
             target_strength *= self._health_factor(target_state)
 
             # Per ADR-0018 (2026-04-22): 3-outcome resolution.
-            # Base contest unchanged: prob = tackler.str / (tackler.str + target.str).
+            # Base contest: the tackler's strength against the carrier's hold
+            # on the ball (issue #135).
             # Of that "win zone", `tackle_clean_share` is a clean take; the rest
             # is a deflection (ball squirts loose). Even on a "lose", a
             # `tackle_blocked_floor` chance of deflection accounts for physical
             # contact dislodging the ball without giving it cleanly.
-            prob = tackler_strength / (tackler_strength + target_strength)
+            prob = self._duel(tackler_strength, target_strength)
             clean_share = self._tackle_clean_share()
             blocked_floor = self._tackle_blocked_floor()
             controlled_prob = prob * clean_share
