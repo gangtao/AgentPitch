@@ -56,6 +56,7 @@ The chief patterns: Lee Kang-in's slipped through-ball to Son sprinting in behin
 10. **If team is trailing in the final 20 minutes:** Push both wing-backs (index-4 Seol, index-5 Kim Moon-hwan) permanently high as wingers; the index-8 Lee Jae-sung and index-9 Lee Kang-in both go higher to support Son; drop to a back three pressing aggressively.
 11. **If my role == "GK" (index 0, Kim Seung-gyu, #1) and a corner is incoming:** Stay on the goal line; do not punch unless under direct physical pressure.
 12. **Set-pieces inside 30 units of goal:** Defer to the index-9 Lee Kang-in (right half-space) or the index-10 Son (left half-space / penalties).
+13. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Son (index 10):** Captain, leads the line as a roaming No. 9. Speed 18 makes him the team's outlet on every transition. Primary penalty taker, shoot 18.

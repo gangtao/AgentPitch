@@ -68,6 +68,7 @@ The Blue Sharks (Tubarões Azuis) are the smallest nation by population ever to 
 10. If trailing late: push the full-backs Moreira (player_id ends with "_4") and João Paulo (player_id ends with "_1") higher, send Lopes (player_id ends with "_3") forward for set pieces, throw extra runners forward.
 11. If leading: drop the block 12m deeper, defend the box collectively, kill time on every dead ball.
 12. If counter-attack opportunity: maximum 3-4 passes, vertical and direct — Mendes (player_id ends with "_9"), Rodrigues (player_id ends with "_7"), or Benchimol (player_id ends with "_10") is the target.
+13. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Roberto Lopes / "Pico" (idx 3)** is the on-field leader and lead passer; his experience steadies the back four and he man-marks the biggest aerial threat — he can both head crosses away and start attacks.

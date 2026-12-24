@@ -76,6 +76,7 @@ Austria under Ralf Rangnick are the modern heirs to the Bielsa/Klopp pressing sc
 11. On regain: nearest player to the ball Move forward into space; second-nearest demands the ball as a vertical pass option — go fast and vertical.
 12. Shoot from outside the box only if my `player_id` ends with `_8` or `_10` (Sabitzer/Arnautović) AND there is a clear lane.
 13. Against a heavy favourite: keep the structure, do NOT chase the game recklessly. If it is 0-0 or level late, protect the draw — a knockout tie level after 90 goes to extra time, and Austria back themselves in a shootout. Never park the bus, but do not gamble the tie away.
+14. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **David Alaba (idx 2, captain)** — the build-up brain and defensive organiser; primary left-side set-piece deliverer, steps into midfield to recycle. Highest-skill defender (skill 17, pass 16). Carrying muscular tightness into the tie but expected to start; Danso ready if he fails a fitness test.

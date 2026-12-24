@@ -55,6 +55,7 @@ Crosses, second balls, and McTominay's late near-post runs from deep. Cutbacks r
 10. If my player_id ends with "_2" (CCB, Hanley): the central spare man — sweep behind the back line, cover in behind, and HEAD AWAY when the ball comes into the box. Never attempt a controlled clearance under pressure.
 11. On opposition corner: 9 players in the box; the lone striker ("_10" Adams) stays high as the counter outlet.
 12. When chasing the game (which Scotland likely must do): "_4" (Patterson) and "_5" (Robertson) push higher to make a 3-4-3, "_6" (Ferguson) drops as the lone screening pivot, and both No.10s ("_8" Christie, "_9" McGinn) join Adams in attack.
+13. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Andrew Robertson (index 5, captain):** the team's heartbeat, now driving from left wing-back. License to be the most advanced wide player when Scotland attacks; primary left-side set-piece deliverer and overlapping crosser. Must also tuck into a back five when defending.

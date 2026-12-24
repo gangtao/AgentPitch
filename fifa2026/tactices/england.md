@@ -87,6 +87,7 @@ Thomas Tuchel's England is methodical, defensively organized, and ruthlessly eff
 12. When defending a corner: the `_2` (Burn) takes the biggest target and the near zone; the `_3` (Quansah) takes the second; the `_6` (Anderson) anchors near post; the `_0` (Pickford) commands the 6-yard area; the `_9` (Rashford) stays highest as the counter outlet.
 13. When attacking a set piece: if my `player_id` ends with `_2`, `_3`, or `_10` (Burn/Quansah/Kane) attack the ball in the 6-yard box — Burn is the primary target; the `_8` (Bellingham) attacks far post and the second ball. The `_6` (Anderson) delivers.
 14. Tackling: nothing left to be suspended for, but a bronze medal is still on the line — stay on your feet inside our defensive third, contain rather than lunge, and never concede free kicks 25-30m central.
+15. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Kane (idx 10)** — captain, England's all-time leading World Cup scorer, 6 goals — **two behind Mbappé, who is on the same pitch chasing the same Golden Boot**. He played the 2018 bronze final for exactly this reason and won the Boot. Drops to link, runs the box, takes every penalty (19).

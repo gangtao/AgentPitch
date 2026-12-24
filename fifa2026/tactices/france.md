@@ -83,6 +83,7 @@ Five changes from the semifinal XI, rotation with intent:
 11. When tackling: only commit if my `player_id` ends with `_2`, `_3`, `_4`, or `_5` (Upamecano/Lacroix/Gusto/Koné) AND the carrier has poor body shape; otherwise Hold and contain — no cheap fouls around the box, and `_1` (Theo, discipline 11) must NEVER dive in as last man.
 12. When my team is leading by 1+ and clock > 70: drop into a 4-4-1-1 mid-block; only the `_10` player (Mbappé) stays high as outball — but keep feeding his runs, the Golden Boot stays live until the whistle.
 13. Shoot only if angle < 30deg from goal-center and within 22m, OR my `player_id` ends with `_10` (Mbappé) or `_8` (Cherki) inside the box — when in doubt near the box, the pass to `_10` outranks the shot for everyone except `_10`.
+14. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Mbappé (idx 10)** — captain, central striker, 8 goals — level with Messi, who plays Sunday's final. This match decides the Golden Boot and Mbappé knows it: smothered by Spain (no shot until the 67th minute), he gets a rotated England defence and a team instructed to feed him. Expect ravenous.

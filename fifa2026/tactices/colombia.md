@@ -60,6 +60,7 @@ Concrete rules the LLM should encode:
 10. **If team_phase == "transition_attack":** Look for `_8` (James) first — he's the outlet; if `_8` is marked, `_7` (Díaz) on the left wing.
 11. **If team is drawing or leading and minute > 80:** Drop into low block, force opposition into wide areas; rely on `_2` / `_3` (CBs Sánchez/Lucumí) aerial dominance.
 12. **Set-piece in attacking third within 35 units of goal:** Defer to `_8` (James) for the delivery.
+13. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **James Rodríguez (10):** The team's heart. Free role between the lines. No defensive duty beyond a token jog. Every set-piece is his.

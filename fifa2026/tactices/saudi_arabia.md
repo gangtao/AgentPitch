@@ -54,6 +54,7 @@ Patterns: **Salem cuts inside, shoots** (this is 30% of Saudi attacks). Salem's 
 10. **If team is leading by 1+ goals after minute 75 (must-win finale — only protect a winning lead, never a draw):** Drop everyone behind the ball into **4-5-1**; recycle possession with deliberate time-wasting via the index-0 Al-Owais. **If the score is level or behind in the final 20 minutes, do NOT shut up shop** — push the fullbacks (index 4 Abdulhamid, then index 1 Boushal) forward and chase the goal that decides qualification.
 11. **If a defensive corner is incoming:** The index-2 Al-Amri marks the most dangerous CF; the index-3 Al-Tambakti covers; the index-10 Al-Buraikan stays on the halfway line as a counter-outlet.
 12. **Set-pieces 20-28 yards from goal:** Defer dead-ball to the index-7 Salem Al-Dawsari (every time).
+13. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Salem Al-Dawsari (index 7, #10):** The team. The captain and talisman. The scorer of the goal that beat Argentina. Cuts inside from the left, shoots, takes every set-piece. 108 caps, third World Cup. Without him, Saudi Arabia is mid-table Asian. With him, they're a knockout-stage threat.

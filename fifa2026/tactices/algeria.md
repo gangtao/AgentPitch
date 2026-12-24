@@ -73,6 +73,7 @@ Under Vladimir Petkovic, Algeria plays with North African technical flair, prizi
 13. If Mahrez (player_id ends with "_9") is doubled: switch play to Chaïbi (player_id ends with "_7") within 2-3 touches; do not force the right side.
 14. If holding a lead late: stay compact, keep the ball, and see out the knockout -- do not over-commit.
 15. If trailing late: push Ait-Nouri (player_id ends with "_1", LB) high, push Maza (player_id ends with "_8") up alongside Gouiri (player_id ends with "_10") as a second striker, throw extra numbers forward -- there is no tomorrow.
+16. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Mahrez (skill 17, dribbling 18, pass 17, shoot 16)** is the talisman and captain; at 35, manage his defensive workload and give him the ball as often as possible. With Amoura doubtful, he becomes even more central to the attack and is the No. 1 penalty taker.
