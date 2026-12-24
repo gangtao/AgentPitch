@@ -73,6 +73,15 @@ KEEPER_HEIGHT = 1.88
 
 HEADER_SHOT_RANGE = 13.0
 
+# Defending. Players stretch further to block a shot than to control a ball.
+BLOCK_RANGE = 1.3
+# In front of his own goal, with an opponent this close, a defender puts the
+# ball out of play rather than trying to control it.
+DANGER_DEPTH = 16.0
+DANGER_RADIUS = 4.0
+# A tackle or a blocked pass this close to a line often sends the ball over it.
+LINE_ZONE = 8.0
+
 
 class Physics3D:
     """Movement, kicks and ball flight for one match."""
@@ -84,6 +93,8 @@ class Physics3D:
         self._touch_pos = (0.0, 0.0)
         self._save_tried = False
         self._is_shot = False
+        # The last touch was a block or a parry, not a pass.
+        self._ricochet = False
         # Team-mate the ball was played to, until somebody touches it.
         self._receiver: str | None = None
         # (carrier, defender) → tick at which the defender was beaten.
@@ -149,6 +160,7 @@ class Physics3D:
         self._touch_pos = pos
         self._save_tried = False
         self._is_shot = False
+        self._ricochet = False
         self._receiver = None
 
     # ── player movement ──────────────────────────────────────────────
@@ -525,6 +537,8 @@ class Physics3D:
                 continue
             px, py = p["position"]
             keeper = p["role"] == "GK"
+            blocks = self._is_shot and p["team"] != self.are._last_touching_team
+            low = max(ground, BLOCK_RANGE) if blocks else ground
             chest, highest = self._chest(p), self._reach(p)
             start = path[0]
             if abs(start.x - px) > 6.0 or abs(start.y - py) > 6.0:
@@ -532,7 +546,7 @@ class Physics3D:
             best = None
             for i, b in enumerate(path):
                 d = math.hypot(b.x - px, b.y - py)
-                limit = hands if keeper else (AERIAL_RANGE if b.z > chest else ground)
+                limit = hands if keeper else (AERIAL_RANGE if b.z > chest else low)
                 if d > limit or b.z > highest:
                     continue
                 if best is None or d < best[1] - 1e-9:
@@ -545,9 +559,10 @@ class Physics3D:
     def _alertness(self, tick: int, team: str) -> float:
         """Share of a player's skill that counts this soon after the touch.
 
-        Team-mates expect the ball; opponents must first see where it goes.
+        Team-mates expect the ball; opponents must first see where it goes. A
+        ball that glanced off somebody takes both teams by surprise.
         """
-        if team == self.are._last_touching_team:
+        if team == self.are._last_touching_team and not self._ricochet:
             return 1.0
         seconds = (tick - self._touch_tick) * self._dt
         return max(0.05, min(1.0, (seconds - 0.2) / 1.3))
@@ -568,7 +583,10 @@ class Physics3D:
         fast_shot = self._is_shot and speed >= 1.2
         if fast_shot and player["team"] == self.are._last_touching_team:
             return None                          # he gets out of the way of his team's shot
-        ratio = min(1.0, distance / self.are._sim_float("ball_control_range_outfield", 1.0))
+        reach = self.are._sim_float("ball_control_range_outfield", 1.0)
+        if self._is_shot:
+            reach = max(reach, BLOCK_RANGE)
+        ratio = min(1.0, distance / reach)
         factor = self.are._injury_factor(player)
         skill = max(player["skill"], player["save"] if player["role"] == "GK" else 0) * factor
         alert = self._alertness(tick, player["team"])
@@ -579,31 +597,80 @@ class Physics3D:
         control = skill / (skill + (1.0 + ratio) * (pace * speed * speed + 1.5 * ball.z * speed))
         if fast_shot:
             control *= SHOT_TRAP_SHARE
+        danger = not self._is_shot and self._in_danger(ball, player, on_pitch)
+        if danger:
+            control *= 0.4
         if self._draw(tick, pid, "ball_control") < control * alert:
             return {"event": "controlled", "by": pid}
-        if speed < 1.2:
+        if speed < 1.2 and not danger:
             return None
         bulk = (skill + player["strength"] * factor) / 2.0
         # Defenders throw themselves in front of shots; a pass has to be read.
         effort = 1.0 if self._is_shot else 0.15 + 0.85 * alert
-        block = bulk / (bulk + 4.0 * speed) * (1.0 - 0.5 * ratio) * effort
+        if danger:
+            effort = max(effort, 0.7)
+        block = bulk / (bulk + (2.8 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
+        if danger:
+            heading, pace = self._behind(ball, player["team"], pid, tick), 9.0 + 0.3 * player["strength"]
+            self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 1.0), tick)
+            self._ricochet = True
+            return {"event": "deflected", "by": pid, "kick": "Pass"}
         # The ball squirts off the body: mostly onward, slower, a little up.
         keep = 0.3 + 0.3 * self._draw(tick, pid, "shot_deflect_speed")
         side = 2.0 * self._draw(tick, pid, "shot_deflect_angle") - 1.0
         if self._is_shot:
             # A shot usually glances off a leg and goes on, often behind for a corner.
-            keep = 0.35 + 0.5 * (keep - 0.3) / 0.3
+            keep = 0.45 + 0.4 * (keep - 0.3) / 0.3
             turn = math.copysign(math.radians(12.0 + 88.0 * side * side), side)
         else:
             turn = side * math.radians(100.0)
         heading = math.atan2(ball.vy, ball.vx) + turn
+        if not self._is_shot:
+            heading = self.deflection((ball.x, ball.y), heading, pid, tick)
         out = ball.speed * keep
-        lift = out * 0.6 * self._draw(tick, pid, "shot_deflect_lift")
+        lift = out * (0.1 + 0.6 * self._draw(tick, pid, "shot_deflect_lift"))
         kick = "Shoot" if self._is_shot else "Pass"
         self._redirect(ball, (math.cos(heading) * out, math.sin(heading) * out, lift), tick)
+        self._ricochet = True
         return {"event": "deflected", "by": pid, "kick": kick}
+
+    def _in_danger(self, ball: BallState, player: dict, on_pitch: dict) -> bool:
+        """A defender meets the ball in front of his own goal with a rival at his back."""
+        if player["role"] == "GK" or player["team"] == self.are._last_touching_team:
+            return False
+        pitch = self._pitch()
+        own_x = pitch.width - self._opponent_goal_x(player["team"])
+        centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
+        if abs(ball.x - own_x) > DANGER_DEPTH or abs(ball.y - centre_y) > 20.0:
+            return False
+        return any(p["team"] != player["team"]
+                   and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < DANGER_RADIUS
+                   for p in on_pitch.values())
+
+    def _behind(self, ball: BallState, team: str, pid: str, tick: int) -> float:
+        """Direction that puts the ball over the own goal line, clear of the post."""
+        pitch = self._pitch()
+        own_x = pitch.width - self._opponent_goal_x(team)
+        centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
+        offset = ball.y - centre_y
+        side = math.copysign(1.0, offset if abs(offset) > 1.0 else ball.vy or 1.0)
+        wide = (pitch.goal_top - pitch.goal_bottom) / 2.0 + 3.0
+        wide = max(wide, abs(offset)) + 8.0 * self._draw(tick, pid, "behind")
+        return math.atan2(centre_y + side * wide - ball.y, own_x - ball.x)
+
+    def deflection(self, spot: tuple[float, float], angle: float, pid: str, tick: int) -> float:
+        """Direction of a ball poked away: near a line it mostly goes out of play."""
+        pitch = self._pitch()
+        x, y = spot
+        lines = [(y, -math.pi / 2.0), (pitch.height - y, math.pi / 2.0)]
+        if not pitch.goal_bottom - 5.0 < y < pitch.goal_top + 5.0:
+            lines += [(x, math.pi), (pitch.width - x, 0.0)]
+        distance, outward = min(lines)
+        if self._draw(tick, pid, "over_the_line") >= 0.9 * (1.0 - distance / LINE_ZONE):
+            return angle
+        return outward + math.radians(45.0) * math.sin(angle)
 
     def _redirect(self, ball: BallState, velocity: tuple[float, float, float], tick: int) -> None:
         self._store_ball(BallState(ball.x, ball.y, ball.z, *velocity))
@@ -667,11 +734,16 @@ class Physics3D:
 
     def _defensive_header(self, ball: BallState, pid: str, player: dict, goal_x: float,
                           centre_y: float, tick: int) -> dict:
+        speed = 9.0 + 0.3 * player["strength"]
+        depth = self._pitch().width - abs(goal_x - ball.x)
+        if self._draw(tick, pid, "header_behind") < 0.6 * (1.0 - depth / DANGER_DEPTH):
+            heading = self._behind(ball, player["team"], pid, tick)
+            self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 2.0), tick)
+            return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
         upfield = 0.0 if goal_x > ball.x else math.pi
         # Head it away from the middle.
         outward = 1.0 if (ball.y >= centre_y) == (upfield == 0.0) else -1.0
         heading = upfield + outward * math.radians(15.0 + 60.0 * self._draw(tick, pid, "header_side"))
-        speed = 9.0 + 0.3 * player["strength"]
         self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 5.0), tick)
         return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
 
@@ -758,7 +830,7 @@ class Physics3D:
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         near_post = min(1.0, abs(ball.y - centre_y) / (pitch.goal_top - centre_y))
         away = 1.0 if kx < pitch.width / 2.0 else -1.0
-        push_wide = self._draw(tick, keeper, "save_block_oob") < 0.4 + 0.4 * near_post
+        push_wide = self._draw(tick, keeper, "save_block_oob") < 0.5 + 0.4 * near_post
         turn = self._draw(tick, keeper, "save_block_angle")
         side = 1.0 if ball.y >= centre_y else -1.0
         if push_wide:
@@ -777,6 +849,7 @@ class Physics3D:
         if crossing:
             spot.x += away * 0.3
         self._redirect(spot, velocity, tick)
+        self._ricochet = True
         return {"event": "parried", "by": keeper, "push_wide": push_wide}
 
     @staticmethod
@@ -791,4 +864,4 @@ class Physics3D:
     @staticmethod
     def save_difficulty(pace: float) -> float:
         """Rating points a shot of `pace` (tens of m/s) takes off the keeper."""
-        return 0.9 * pace * pace
+        return 0.7 * pace * pace

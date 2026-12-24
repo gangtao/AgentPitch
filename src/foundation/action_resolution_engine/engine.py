@@ -1738,6 +1738,8 @@ class ActionResolutionEngine:
                     speed = speed_min + speed_draw * (speed_max - speed_min)
                     angle = angle_draw * 2.0 * 3.14159265358979
                     import math as _m
+                    if self._physics_3d():
+                        angle = self.physics.deflection(target_pos, angle, tackler_id, tick)
                     self.gsm.update_ball_velocity((_m.cos(angle) * speed, _m.sin(angle) * speed))
                     # Loose ball — clear any pending pass landing zone so BPS
                     # doesn't snap to it on the next tick.
