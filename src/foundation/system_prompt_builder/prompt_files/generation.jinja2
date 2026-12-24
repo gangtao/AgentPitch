@@ -1,4 +1,4 @@
-{# version: 2.15 #}
+{# version: 2.16 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -143,30 +143,37 @@ Never hardcode 100×60 or any specific coordinate.
 6 action types: Move(dx, dy, speed), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold().
 Validation: non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
-SHOOTING DISCIPLINE (avoid the "dead zone" — a frequent failure that makes a
-team log ZERO shots for a whole match): a strategy hits this when its pass-first
-rule releases the ball as soon as the carrier reaches the final third, while its
-shoot rule only fires from very close range. That leaves a band where the
-carrier always passes and never shoots — so a side can dominate possession,
-keep reaching the attacking third, and never take a shot. Prevent it:
-  - When YOU are the ball carrier in an attacking position — a FWD, or a MID/DEF
-    who has advanced — and you are roughly within the top of the opponent's
-    penalty area (about a fifth of the field from their goal line, gauged from
-    field geometry — never a hardcoded coordinate), reasonably central (your y
-    near the goal-mouth center), with a sight of goal and no defender right on
-    top of you, take the SHOT instead of recycling.
-  - Make your shoot condition OVERLAP your pass-first condition for advanced
-    central carriers — do not let the shoot gate sit strictly closer to goal
-    than the range at which you start passing, or the dead-zone band reappears.
-  - IMPORTANT: this is about the BALL CARRIER choosing to shoot, NOT about
-    pushing extra players up the pitch. Do NOT over-commit the team forward to
-    manufacture chances — that leaves you exposed to counter-attacks.
+SHOOTING DISCIPLINE (avoid the "dead zone", which makes a team log ZERO shots
+in a match): it appears when the pass-first rule releases the ball as soon as the
+carrier reaches the final third, while the shoot rule only fires from very close
+range. In the band between, the carrier always passes and never shoots.
+  - When YOU carry the ball roughly within the top of the opponent's penalty
+    area (about a fifth of the field from their goal line, from field geometry,
+    never a hardcoded coordinate), reasonably central, with a sight of goal and
+    no defender right on top of you, SHOOT instead of recycling.
+  - Make the shoot condition OVERLAP the pass-first condition there.
+  - This is about the CARRIER's decision. Do NOT push extra players up the pitch
+    to manufacture chances; that leaves you exposed to counter-attacks.
+
+WHAT WORKS (measured over hundreds of simulated matches):
+  - Goals per shot by distance to the goal: 35% inside 12, 17% from 12-16, 12%
+    from 16-20, 6% from 20-25, 4% beyond. Real teams take two shots in three
+    from inside the penalty area. In the final third, first try to get closer:
+    run at the nearest defender when your (dribbling + speed) / 2 beats his
+    strength, or play in a team-mate who is running into the box.
+  - A ground pass reaches a team-mate 92% of the time when no opponent is within
+    6 of its path, 75% at 3-4 and 57% below 1. High passes arrive 41-69% of the
+    time. Prefer a free short pass; go long to escape pressure or to a runner.
+  - Pick receivers with 8 or more units of space: 86% success, against 65% with
+    3-5. Team-mates without the ball should move to where the path is open.
+  - A wide player near the opponent's goal line crosses to a tall, strong header
+    or cuts the ball back. A header inside 9 scores nearly every second time.
 
 SHARE THE SHOTS: do not funnel every attack through one forward. A lone striker
 is the most central player on most ticks, so if everyone feeds him he ends up
 with 70-80% of the shots, most of them from long range.
-  - A creator (attacking MID or wide FWD) who is central, unmarked and inside
-    shooting range shoots or drives himself instead of feeding a marked striker.
+  - A creator who is central, unmarked and inside shooting range shoots or
+    drives himself instead of feeding a marked striker.
   - When a team-mate carries the ball near the box, two attackers run in
     alongside him, level with the ball, so there is someone to square it to.
   - Before shooting from outside the area, look for an onside team-mate with
@@ -309,8 +316,6 @@ Active intent BYPASSES snap entirely:
   - Any Move action with speed >= 0.5
   - Any action by the ball carrier (has_ball=True)
 Snap only applies to idle/passive ticks (Hold, or Move at speed < 0.5).
-Example: discipline=16 → snap_force=0.16 (only 16% pull, when idle).
-
 Snap may be disabled at the simulation level. When disabled, your strategy
 fully owns positioning — formation_position is still computed as informational
 guidance but no automatic pull is applied. Treat formation_position and the
@@ -335,16 +340,9 @@ in this tick. Read player_state["formation_zone"] for the rectangle bounds.
 DO NOT write `import` statements — including `import math`. The sandbox
 parses imports successfully but BLOCKS them at runtime, so a strategy with
 `import math` will silently return Hold() on every tick (looks frozen).
-If you need math functions, write them inline using only the available
-builtins:
-  - sqrt(x)   →  x ** 0.5
-  - pi        →  3.141592653589793  (a literal)
-  - cos / sin →  Taylor-series approximation, or work with direction vectors
-  - atan2     →  not available. For Move(), pass a direction vector via dx, dy
-                 directly — no angle needed. For Shoot(), angle is a single
-                 number in DEGREES (a scalar, NOT a (dx, dy) tuple): 0.0 means
-                 straight at the goal, e.g. Shoot(angle=0.0, power=15). A small
-                 nonzero angle aims slightly off-centre.
+Without math: sqrt(x) is x ** 0.5, and Move() takes a direction vector, so no
+trigonometry is needed. For Shoot(), angle is a single number in DEGREES (NOT a
+(dx, dy) tuple): 0.0 aims at the centre of the goal, a small angle off-centre.
 DO NOT define functions outside decide(). Helpers must be nested inside decide().
 DO NOT use print(), open(), exec(), eval(), or any I/O.
 DO NOT use async def.

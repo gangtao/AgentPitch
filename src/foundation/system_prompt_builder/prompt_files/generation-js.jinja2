@@ -1,4 +1,4 @@
-{# version: 1.8 #}
+{# version: 1.9 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -134,6 +134,20 @@ condition OVERLAP the pass-first condition for advanced central carriers — do
 not let it sit strictly closer to goal. IMPORTANT: this is the CARRIER deciding
 to shoot, NOT a reason to push extra players forward — do not over-commit the
 team and expose yourself on the counter.
+
+WHAT WORKS (measured over hundreds of simulated matches):
+  - Goals per shot by distance to the goal: 35% inside 12, 17% from 12-16, 12%
+    from 16-20, 6% from 20-25, 4% beyond. Real teams take two shots in three
+    from inside the penalty area. In the final third, first try to get closer:
+    run at the nearest defender when your (dribbling + speed) / 2 beats his
+    strength, or play in a team-mate who is running into the box.
+  - A ground pass reaches a team-mate 92% of the time when no opponent is within
+    6 of its path, 75% at 3-4 and 57% below 1. High passes arrive 41-69% of the
+    time. Prefer a free short pass; go long to escape pressure or to a runner.
+  - Pick receivers with 8 or more units of space: 86% success, against 65% with
+    3-5. Team-mates without the ball should move to where the path is open.
+  - A wide player near the opponent's goal line crosses to a tall, strong header
+    or cuts the ball back. A header inside 9 scores nearly every second time.
 
 SHARE THE SHOTS: do not funnel every attack through one forward. A lone striker
 is the most central player on most ticks, so if everyone feeds him he ends up
