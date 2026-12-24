@@ -1,0 +1,87 @@
+"""Issue #146 — how the ball leaves the pitch, and blocked shots."""
+import pytest
+
+from src.foundation.action import Shoot, Tackle
+from tests.integration.action_resolution_engine.test_physics_3d import (  # noqa: F401
+    _kick, _loose_ball, _place, build,
+)
+
+
+def _restart(gsm, are, first=1, ticks=40):
+    for tick in range(first, first + ticks):
+        system = are.resolve_tick(tick, []).get("system", {})
+        if system.get("restart_type"):
+            return system["restart_type"]
+        if gsm.state.ball["carrier_id"]:
+            return None
+    return None
+
+
+def _cross(build, attacker, seeds=80):
+    """A low cross reaches a defender in front of his goal. Returns the restarts."""
+    out = []
+    for seed in range(seeds):
+        gsm, are, _ = build(seed=seed)
+        _place(gsm, team_b_2=(94.0, 24.0), team_a_4=attacker)
+        _loose_ball(gsm, are, (94.0, 14.0), (0.0, 14.0), by="team_a_3")
+        out.append(_restart(gsm, are))
+    return out
+
+
+def test_a_defender_under_pressure_puts_the_ball_behind(build):
+    pressed = _cross(build, attacker=(92.5, 26.0)).count("corner_kick")
+    free = _cross(build, attacker=(60.0, 26.0)).count("corner_kick")
+    assert pressed >= 15
+    assert pressed > 3 * free
+
+
+def test_he_never_puts_it_into_his_own_net(build):
+    for seed in range(80):
+        gsm, are, _ = build(seed=seed)
+        _place(gsm, team_b_2=(97.0, 30.0), team_a_4=(95.0, 31.0), team_b_0=(99.0, 45.0))
+        _loose_ball(gsm, are, (97.0, 20.0), (0.0, 14.0), by="team_a_3")
+        for tick in range(1, 30):
+            record = are.resolve_tick(tick, [])
+            if record.get("team_b_2", {}).get("shot_deflection"):
+                break
+        _restart(gsm, are, first=tick + 1)
+        assert gsm.state.score["team_a"] == 0
+
+
+def test_tackles_on_the_touchline_send_the_ball_into_touch(build):
+    def throws(y):
+        n = 0
+        for seed in range(80):
+            gsm, are, sandbox = build(seed=seed, fouls_enabled=False, tackle_clean_share=0.0)
+            _place(gsm, team_a_4=(50.0, y), team_b_2=(51.0, y + 0.5))
+            gsm.transfer_possession(None, "team_a_4")
+            gsm.update_ball_position((50.0, y))
+            sandbox.actions["team_b_2"] = Tackle("team_a_4")
+            poked = are.resolve_tick(50, [])["team_b_2"].get("result") == "blocked"
+            sandbox.actions.clear()
+            n += poked and _restart(gsm, are, first=51) == "throw_in"
+        return n
+    assert throws(2.0) > 1.5 * throws(25.0) > 0
+
+
+@pytest.mark.parametrize("spot, blocked", [((88.0, 30.9), True), ((88.0, 32.5), False)])
+def test_a_defender_blocks_what_he_can_reach(build, spot, blocked):
+    """He stretches a leg 1.3 m for a shot, but not further."""
+    blocks = 0
+    for seed in range(60):
+        gsm, are, sandbox = build(seed=seed)
+        _place(gsm, team_a_4=(80.0, 30.0), team_b_2=spot, team_b_0=(99.0, 5.0))
+        gsm.state.players["team_a_4"].update(shooting=20, skill=20)
+        _, records = _kick(gsm, are, sandbox, "team_a_4", Shoot(angle=0.0, power=17, height=0.4), ticks=8)
+        blocks += any(r.get("team_b_2", {}).get("shot_deflection") for r in records)
+    assert (blocks >= 12) if blocked else blocks == 0
+
+
+def test_a_ricochet_surprises_both_teams(build):
+    _, are, _ = build()
+    physics = are.physics
+    are._last_touching_team, physics._touch_tick = "team_b", 10
+    physics._ricochet = False
+    assert physics._alertness(12, "team_b") == 1.0 > physics._alertness(12, "team_a")
+    physics._ricochet = True
+    assert physics._alertness(12, "team_b") == physics._alertness(12, "team_a") < 0.2
