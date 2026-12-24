@@ -1,4 +1,4 @@
-{# version: 2.6 #}
+{# version: 2.7 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() callback used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -58,7 +58,9 @@ BALL FLIGHT AND MOMENTUM (3D physics):
   - The ball has height, slows down in the air and on the grass, bounces and
     rolls on past its target. game_state["ball"]["height"] is metres above the
     grass; game_state["ball"]["vertical_velocity"] is its climb per tick. Feet play it up
-    to about 1.3, heads up to 2.35, a keeper's hands up to 2.75.
+    to about 1.3, a keeper's hands up to about 2.75. How high a player heads
+    depends on him: height_cm / 100 + 0.30 + 0.025 * jumping, so 2.35 for
+    180 cm and jumping 10.
   - Pass without loft picks the trajectory for you: along the ground, or lofted
     when it is long or an opponent stands in the lane. For your own choice use
     Pass(target_pos, power, loft=30):
@@ -73,6 +75,9 @@ BALL FLIGHT AND MOMENTUM (3D physics):
   - Balls in the air are headed automatically by the player who wins the duel:
     at goal when close to it, away from danger near the own goal, otherwise on
     to a team-mate. Being near the landing point is what counts.
+    Reach, strength and jumping win the duel; heading makes it accurate. Aim
+    crosses and long passes at tall, strong headers of the ball.
+    All three are in player_state and in each game_state["players"][pid].
   - Players have momentum (player_state["velocity"], units per tick). Reaching full
     speed takes over a second and stopping from it about 5 units, so ease off
     (Move with a lower speed) before you reach your spot.
@@ -109,7 +114,7 @@ BEFORE passing forward. Defenders — hold a coordinated high line to trap
 goal-hangers.
 
 === SECTION 6: ATTRIBUTE REFERENCE ===
-9 attributes (range 1-20): speed, skill, strength, save (GK-only), discipline, dribbling, passing, shooting, stamina. Pass / shoot formulas use effective_skill = (2 * specialised + skill) / 3 — specialist dominates, skill cushions. Every action other than Hold drains current_health by base_cost × (1 - stamina/20); all success formulas multiply by health_factor = 0.6 + 0.4 × current_health/100. Hold and low-speed Move recover; half-time restores fully.
+11 attributes (range 1-20): speed, skill, strength, save (GK-only), discipline, dribbling, passing, shooting, stamina, jumping, heading; plus height_cm. Pass / shoot formulas use effective_skill = (2 * specialised + skill) / 3 — specialist dominates, skill cushions. Every action other than Hold drains current_health by base_cost × (1 - stamina/20); all success formulas multiply by health_factor = 0.6 + 0.4 × current_health/100. Hold and low-speed Move recover; half-time restores fully.
 
 === SECTION 7: ROSTER ACCESS ===
 Roster size and player IDs vary by config — 5v5 has 5 players per team

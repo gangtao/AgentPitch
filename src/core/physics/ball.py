@@ -25,11 +25,22 @@ RESTITUTION = 0.62
 BOUNCE_FRICTION = 0.45
 # A freshly struck ground pass skids first, then rolls.
 SKID_FRICTION = 0.25
-# Decelerating at 0.9 m/s² reproduces FIFA's 4-10 m ball-roll test.
+# m/s². This value reproduces FIFA's 4-10 m ball-roll test.
 ROLLING_DECELERATION = 0.9
 # Below this vertical speed a bounce is over and the ball stays down.
 SETTLE_SPEED = 0.6
 STOP_SPEED = 0.15
+
+
+@dataclass(frozen=True)
+class Surface:
+    """What a match can change about the grass and the ball (issue #131)."""
+
+    restitution: float = RESTITUTION
+    rolling_deceleration: float = ROLLING_DECELERATION
+
+
+GRASS = Surface()
 
 GOAL_HEIGHT = 2.44
 POST_RADIUS = 0.06
@@ -67,15 +78,15 @@ class BallState:
                          self.wx, self.wy, self.wz)
 
 
-def step(ball: BallState, dt: float) -> None:
+def step(ball: BallState, dt: float, surface: Surface = GRASS) -> None:
     """Advance `ball` in place by `dt` seconds on an open pitch."""
     if ball.airborne:
-        _fly(ball, dt)
+        _fly(ball, dt, surface)
     else:
-        _roll(ball, dt)
+        _roll(ball, dt, surface)
 
 
-def _fly(b: BallState, dt: float) -> None:
+def _fly(b: BallState, dt: float, surface: Surface) -> None:
     v = b.speed
     ax = ay = 0.0
     az = -GRAVITY
@@ -102,14 +113,14 @@ def _fly(b: BallState, dt: float) -> None:
     b.vy += ay * dt
     b.vz += az * dt
     if b.z <= 0.0 and b.vz <= 0.0:
-        _bounce(b)
+        _bounce(b, surface.restitution)
 
 
-def _bounce(b: BallState) -> None:
+def _bounce(b: BallState, restitution: float) -> None:
     impact = -b.vz
     b.z = 0.0
-    b.vz = RESTITUTION * impact
-    _grip(b, BOUNCE_FRICTION * (1.0 + RESTITUTION) * impact)
+    b.vz = restitution * impact
+    _grip(b, BOUNCE_FRICTION * (1.0 + restitution) * impact)
     if b.vz < SETTLE_SPEED:
         b.vz = 0.0
 
@@ -135,7 +146,7 @@ def _grip(b: BallState, limit: float) -> float:
     return slip - 2.5 * j
 
 
-def _roll(b: BallState, dt: float) -> None:
+def _roll(b: BallState, dt: float, surface: Surface) -> None:
     v = math.sqrt(b.vx ** 2 + b.vy ** 2)
     if v < STOP_SPEED:
         b.vx = b.vy = b.wx = b.wy = b.wz = 0.0
@@ -145,7 +156,7 @@ def _roll(b: BallState, dt: float) -> None:
     slip = _grip(b, SKID_FRICTION * GRAVITY * dt)
     slow = _AERO * DRAG_COEFFICIENT * v * v
     if slip < 1e-6:
-        slow += ROLLING_DECELERATION
+        slow += surface.rolling_deceleration
     keep = max(0.0, 1.0 - slow * dt / v)
     b.vx *= keep
     b.vy *= keep
@@ -161,6 +172,7 @@ class Pitch:
     height: float
     goal_bottom: float
     goal_top: float
+    crossbar: float = GOAL_HEIGHT
 
 
 def collide_with_frame(b: BallState, pitch: Pitch) -> str | None:
@@ -176,7 +188,7 @@ def collide_with_frame(b: BallState, pitch: Pitch) -> str | None:
         return None
     centre_z = b.z + BALL_RADIUS
 
-    if centre_z <= GOAL_HEIGHT + POST_RADIUS:
+    if centre_z <= pitch.crossbar + POST_RADIUS:
         for post_y in (pitch.goal_bottom - POST_RADIUS, pitch.goal_top + POST_RADIUS):
             dy = b.y - post_y
             d = math.sqrt(dx * dx + dy * dy)
@@ -184,7 +196,7 @@ def collide_with_frame(b: BallState, pitch: Pitch) -> str | None:
                 return "post"
 
     if pitch.goal_bottom - POST_RADIUS <= b.y <= pitch.goal_top + POST_RADIUS:
-        dz = centre_z - (GOAL_HEIGHT + POST_RADIUS)
+        dz = centre_z - (pitch.crossbar + POST_RADIUS)
         d = math.sqrt(dx * dx + dz * dz)
         if d < contact and _reflect(b, (dx, 0.0, dz), d):
             return "crossbar"
@@ -208,4 +220,4 @@ def _reflect(b: BallState, normal: tuple[float, float, float], length: float) ->
 def near_frame(b: BallState, pitch: Pitch) -> bool:
     return ((b.x < 1.0 or b.x > pitch.width - 1.0)
             and pitch.goal_bottom - 0.6 < b.y < pitch.goal_top + 0.6
-            and b.z < GOAL_HEIGHT + 0.6)
+            and b.z < pitch.crossbar + 0.6)

@@ -19,7 +19,7 @@ const GAME_FIELDS = {
       { key: 'duration_minutes', label: 'DURATION', min: 1, max: 120, unit: 'minutes' },
       { key: 'field_width', label: 'FIELD WIDTH', min: 0.1, max: 200, unit: 'units' },
       { key: 'field_height', label: 'FIELD HEIGHT', min: 0.1, max: 120, unit: 'units' },
-      { key: 'goal_height', label: 'GOAL HEIGHT', min: 0.1, max: 12, unit: 'units' },
+      { key: 'goal_height', label: 'GOAL WIDTH', min: 0.1, max: 12, unit: 'units between the posts' },
       { key: 'default_seed', label: 'DEFAULT SEED', min: -2147483648, max: 2147483647, unit: 'integer' }
     ]
   },
@@ -109,7 +109,11 @@ const GAME_FIELDS = {
       { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
       { key: 'long_shot_save_bonus', label: 'LONG SHOT SAVE BONUS', min: 0, max: 3, step: 0.1, unit: 'extra keeper skill' },
       { key: 'keeper_positioning_enabled', label: 'KEEPER POSITIONING', type: 'checkbox', unit: 'keep keepers off their posts' },
-      { key: 'physics_3d_enabled', label: '3D PHYSICS', type: 'checkbox', unit: 'ball height, flight and bounce, player momentum' }
+      { key: 'physics_3d_enabled', label: '3D PHYSICS', type: 'checkbox', unit: 'ball height, flight and bounce, player momentum' },
+      { key: 'crossbar_height', label: 'CROSSBAR HEIGHT', min: 1.5, max: 4, step: 0.01, unit: 'metres (3D physics)' },
+      { key: 'ball_bounce', label: 'BALL BOUNCE', min: 0, max: 0.95, step: 0.01, unit: 'share of speed kept, 3D physics' },
+      { key: 'ball_rolling_resistance', label: 'ROLLING RESISTANCE', min: 0.1, max: 5, step: 0.1, unit: 'm/s², lower = faster pitch' },
+      { key: 'headers_enabled', label: 'HEADERS', type: 'checkbox', unit: 'off: high balls must drop to chest height' }
     ]
   },
 
@@ -212,7 +216,7 @@ function renderGameTab() {
         `;
       }
       // Numeric field (default)
-      const value = currentValues[field.key] || '';
+      const value = currentValues[field.key] ?? '';
       const inputStep = field.step || (field.key === 'default_seed' ? '1' : '0.1');
 
       return `
@@ -294,8 +298,10 @@ function setupFormEventHandlers() {
 
 function handleFieldChange(input) {
   const fieldKey = input.dataset.field;
-  // Read boolean value for checkboxes; string value for number inputs
-  const value = input.type === 'checkbox' ? input.checked : input.value;
+  // The server validates strictly: a number typed into a field must be sent as
+  // a number, not as text. An empty field stays '' so validation can flag it.
+  const value = input.type === 'checkbox' ? input.checked
+    : input.value === '' ? '' : Number(input.value);
 
   // Update current values
   currentValues[fieldKey] = value;
@@ -364,6 +370,7 @@ function _getDefaultValue(key) {
     field_width: 100.0,
     field_height: 60.0,
     goal_height: 7.32,
+    crossbar_height: 2.44,
     default_seed: 42,
     action_cooldown_ticks: 10,
     pass_max_deviation: 8.0,
@@ -395,6 +402,9 @@ function _getDefaultValue(key) {
     long_shot_save_bonus: 0.5,
     keeper_positioning_enabled: true,
     physics_3d_enabled: true,
+    ball_bounce: 0.62,
+    ball_rolling_resistance: 0.9,
+    headers_enabled: true,
     substitutions_enabled: true,
     max_substitutions: 5,
     substitution_windows: 3,

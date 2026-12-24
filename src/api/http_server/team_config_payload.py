@@ -28,6 +28,10 @@ class TeamPlayerPayload(BaseModel):
     # Issue #38 (IFAB Law 12/14): aggression + penalty-conversion ratings.
     offensive: Optional[int] = Field(default=None, ge=1, le=20)
     penalty: Optional[int] = Field(default=None, ge=1, le=20)
+    # Issue #131: play in the air.
+    height_cm: Optional[int] = Field(default=None, ge=150, le=215)
+    jumping: Optional[int] = Field(default=None, ge=1, le=20)
+    heading: Optional[int] = Field(default=None, ge=1, le=20)
 
 
 class TeamConfigPayload(BaseModel):

@@ -125,6 +125,7 @@ class TestAC4PlayerStateShape:
             # Issue #38 (IFAB Law 12/14): aggression / penalty ratings and
             # the player's caution count.
             "offensive", "penalty", "yellow_cards",
+            "height_cm", "jumping", "heading",
             # Cooldown feedback per ADR-0015 amendment (2026-04-22) —
             # unified single-timer model.
             "cooldown_remaining",

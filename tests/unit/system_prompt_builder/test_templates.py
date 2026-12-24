@@ -279,5 +279,5 @@ class TestRealProductionTemplatesLoad:
         #            offensive/penalty attributes, yellow_cards state.
         # 2.9 → 2.10 (gen) / 2.1 → 2.2 (evo): issue #71 — SHOOTING DISCIPLINE
         #            guidance against the zero-shot dead zone.
-        assert templates_module._template_cache[PromptMode.GENERATION].version == "2.14"
-        assert templates_module._template_cache[PromptMode.EVOLUTION].version == "2.6"
+        assert templates_module._template_cache[PromptMode.GENERATION].version == "2.15"
+        assert templates_module._template_cache[PromptMode.EVOLUTION].version == "2.7"

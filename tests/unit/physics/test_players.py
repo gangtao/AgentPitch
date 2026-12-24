@@ -5,7 +5,8 @@ import math
 import pytest
 
 from src.core.physics.players import (
-    BRAKING, Body, acceleration_for, advance, braking_speed, mass_for,
+    BRAKING, Body, acceleration_for, advance, braking_speed, hand_reach,
+    head_reach, mass_for,
 )
 
 DT = 0.1
@@ -73,3 +74,14 @@ def test_nobody_runs_off_the_pitch():
     b = _body(x=99.8, vx=9.0, wanted=(9.0, 0.0))
     _advance({"a": b})
     assert b.x == 100.0 and b.vx == 0.0
+
+
+def test_reach_grows_with_height_and_jump():
+    assert head_reach(180, 10) == pytest.approx(2.35)
+    assert head_reach(195, 10) > head_reach(180, 10) > head_reach(170, 10)
+    assert head_reach(180, 20) > head_reach(180, 1)
+    assert hand_reach(188, 10) == pytest.approx(2.75, abs=0.01)
+
+
+def test_taller_players_are_heavier():
+    assert mass_for(12, 195) > mass_for(12, 180) > mass_for(12, 168)

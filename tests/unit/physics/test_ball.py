@@ -7,7 +7,7 @@ import pytest
 import src.core.physics.ball as ball_module
 from src.core.physics.ball import (
     BALL_MASS, BALL_RADIUS, FINE_STEP, GOAL_HEIGHT, GRAVITY, POST_RADIUS, RESTITUTION, STEP,
-    BallState, Pitch, collide_with_frame, step,
+    BallState, Pitch, Surface, collide_with_frame, step,
 )
 
 PITCH = Pitch(100.0, 60.0, 26.34, 33.66)
@@ -118,3 +118,28 @@ def test_post_and_crossbar_stop_a_hard_shot():
 def test_shots_clear_of_the_frame_pass(y, z):
     hit, ball = _shoot_at(y, z)
     assert hit is None and ball.x > 101
+
+
+def test_bounce_and_rolling_resistance_can_be_changed():
+    def rebound(surface):
+        ball = BallState(0, 0, z=2.0)
+        while not ball.vz > 0 and ball.airborne:
+            step(ball, 0.001, surface)
+        return ball.vz
+
+    def roll(surface):
+        ball = BallState(0, 0, vx=8.0)
+        while ball.speed > 0:
+            step(ball, STEP, surface)
+        return ball.x
+
+    assert rebound(Surface(restitution=0.9)) > rebound(Surface()) > rebound(Surface(restitution=0.3)) > 0
+    assert rebound(Surface(restitution=0.0)) == 0
+    assert roll(Surface(rolling_deceleration=0.4)) > roll(Surface()) > roll(Surface(rolling_deceleration=3.0))
+
+
+def test_crossbar_height_moves_the_bar():
+    low = Pitch(100.0, 60.0, 26.34, 33.66, crossbar=1.8)
+    ball = BallState(99.9, 30.0, z=1.8 + POST_RADIUS - BALL_RADIUS, vx=20.0)
+    assert collide_with_frame(ball, PITCH) is None
+    assert collide_with_frame(ball, low) == "crossbar"

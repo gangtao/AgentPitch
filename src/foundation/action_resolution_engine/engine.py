@@ -2479,7 +2479,8 @@ class ActionResolutionEngine:
         self._last_shot_distance = None
         self.gsm.record_action_cooldown(pid, tick)
         self.gsm.set_pass_landing_zone(outcome.get("target"))
-        record = {"action": outcome["kind"], "result": "ok", "header": True}
+        record = {"action": outcome["kind"], "result": "ok", "header": True,
+                  "contact_height": round(outcome["contact"], 2)}
         if outcome["kind"] == "Shoot":
             self._offside_pids_at_pass.clear()
             distance = outcome["distance"]

@@ -35,9 +35,25 @@ def acceleration_for(speed_rating: float) -> float:
     return BASE_ACCELERATION + ACCELERATION_PER_SPEED_POINT * speed_rating
 
 
-def mass_for(strength_rating: float) -> float:
-    """Body mass in kg: 63 kg at strength 1, 88 kg at strength 20."""
-    return 62.0 + 1.3 * strength_rating
+def mass_for(strength_rating: float, height_cm: float = 180.0) -> float:
+    """Body mass in kg: 63 kg at strength 1, 88 kg at strength 20 for a player
+    of 180 cm, and 0.6 kg more or less for every centimetre."""
+    return 62.0 + 1.3 * strength_rating + 0.6 * (height_cm - 180.0)
+
+
+def jump_height(jumping_rating: float) -> float:
+    """How far (m) a running jump lifts a player: 0.55 m at rating 10."""
+    return 0.30 + 0.025 * jumping_rating
+
+
+def head_reach(height_cm: float, jumping_rating: float) -> float:
+    """Highest ball (m, its lowest point) a player can head."""
+    return height_cm / 100.0 + jump_height(jumping_rating)
+
+
+def hand_reach(height_cm: float, jumping_rating: float) -> float:
+    """Highest ball (m, its lowest point) a goalkeeper gets his hands to."""
+    return 1.17 * height_cm / 100.0 + jump_height(jumping_rating)
 
 
 def braking_speed(distance: float, top_speed: float) -> float:

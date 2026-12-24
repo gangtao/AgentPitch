@@ -102,12 +102,13 @@ A dict with the following structure:
 | `field.team_b_goal_x` | `float` | X coordinate of Team B's goal. |
 | `field.goal_top` | `float` | Y coordinate of the top of the goal mouth. |
 | `field.goal_bottom` | `float` | Y coordinate of the bottom of the goal mouth. |
+| `field.crossbar_height` | `float` | Height of the crossbar in metres. |
 | `my_team` | `"team_a" \| "team_b"` | This player's team. |
 | `my_player_id` | `str` | This player's own ID, e.g. `"team_a_0"`. |
 
 #### `player_state` — this player's attributes
 
-Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.
+Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `height_cm`, `jumping`, `heading`, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.
 
 #### `history` — recent action log
 
@@ -128,7 +129,8 @@ A list of the player's own recent actions, ordered oldest-first. Useful for impl
 
 With 3D physics on (the default, see [config](config.md)), the pitch behaves like a real one:
 
-- **The ball** slows down in the air and on the grass, bounces, and rolls on past its target. Feet reach up to about 1.3 m, heads up to 2.35 m, a keeper's hands up to 2.75 m. Anything higher flies over.
+- **The ball** slows down in the air and on the grass, bounces, and rolls on past its target. Feet reach up to about 1.3 m, a keeper's hands up to about 2.75 m. Heads reach body height plus jump: 0.30 m + 0.025 m per point of `jumping`, so 2.35 m for a player of 180 cm with jumping 10. Anything higher flies over.
+- **Aerial duels** favour reach, `strength` and `jumping`. `heading` decides how clean and accurate the header is.
 - **Headers** are played by the engine: whoever wins the duel heads at goal when close to it, away from danger near their own goal, and otherwise to a team-mate.
 - **Players** need more than a second to reach top speed and about 5 m to stop from it. Lower the `speed` of a `Move` before reaching the target.
 - **Loose balls:** a player who runs at the ball, or for whom a pass was meant, is steered to the point where he can meet it.

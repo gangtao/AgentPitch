@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Literal
 
 from src.core.injury_model import KNOCK, NONE, SEVERITY_ORDER
 from src.foundation.simulation_utils import hash_01
+from src.foundation.player_attribute import ROLE_HEIGHT_CM
 from src.foundation.formation_and_role_system import (
     classify_team_phase,
     compute_zone_for,
@@ -177,6 +178,8 @@ class GameStateManager:
             "team_b": "defending",
         }
 
+        crossbar = getattr(getattr(config, "simulation", None), "crossbar_height", None)
+
         # Create complete game state
         self.state = GameState(
             # Static configuration
@@ -217,6 +220,7 @@ class GameStateManager:
                 # Constant across half-time (goal height doesn't mirror).
                 "goal_top": field_height / 2.0 + getattr(config.match, "goal_height", 7.32) / 2.0,
                 "goal_bottom": field_height / 2.0 - getattr(config.match, "goal_height", 7.32) / 2.0,
+                "crossbar_height": crossbar if isinstance(crossbar, (int, float)) else 2.44,
             },
 
             # Internal state
@@ -237,6 +241,11 @@ class GameStateManager:
         shooting = attr.shooting if attr.shooting is not None else attr.skill
         penalty = getattr(attr, "penalty", None)
         number = getattr(attr, "number", 0)
+
+        def rating(name: str, fallback: int) -> int:
+            value = getattr(attr, name, None)
+            return value if isinstance(value, int) else fallback
+
         return {
             "team": team_id,
             "role": attr.role,
@@ -258,6 +267,9 @@ class GameStateManager:
             "stamina": getattr(attr, "stamina", 10),
             "offensive": getattr(attr, "offensive", 10),
             "penalty": penalty if penalty is not None else shooting,
+            "height_cm": rating("height_cm", ROLE_HEIGHT_CM[attr.role]),
+            "jumping": rating("jumping", attr.strength),
+            "heading": rating("heading", attr.skill),
             # Issue #38 (Law 12) card bookkeeping. sent_off players are
             # excluded from build_tick_snapshot — they stop receiving
             # callbacks and are invisible to every engine phase.
@@ -427,6 +439,7 @@ class GameStateManager:
                   (added 2026-04-23). Falls back to `skill` when the config
                   doesn't specify; ARE blends as `(2 * specialised + skill) / 3`.
                 - stamina: int — endurance rating (1-20). Drives drain.
+                - height_cm, jumping, heading: int — play in the air (issue #131)
                 - current_health: float — remaining health (0..health_max).
                   Drains on actions, recovers on Hold / low-speed Move,
                   fully restored at half-time. ARE multiplies pass/shoot/
@@ -512,6 +525,9 @@ class GameStateManager:
             "stamina": p.get("stamina", 10),
             "offensive": p.get("offensive", 10),
             "penalty": p.get("penalty", p.get("shooting", p["skill"])),
+            "height_cm": p["height_cm"],
+            "jumping": p["jumping"],
+            "heading": p["heading"],
             "yellow_cards": p.get("yellow_cards", 0),
             "current_health": p.get("current_health", 100.0),
             "cooldown_remaining": cooldown_remaining,
