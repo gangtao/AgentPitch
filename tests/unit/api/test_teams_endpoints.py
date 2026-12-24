@@ -213,3 +213,16 @@ def test_bench_round_trips_and_is_omitted_when_absent(client):
     assert client.get("/api/config/teams/red").json()["bench"] == team["bench"]
     team["bench"] = [{"role": "FWD"}] * 16
     assert client.put("/api/config/teams/red", json=team).status_code == 422
+
+
+def test_aerial_attributes_round_trip_and_are_bounded(client):
+    """Issue #131: height, jumping and heading survive PUT → GET."""
+    team = _valid_team()
+    team["players"][1].update(height_cm=193, jumping=17, heading=18)
+    assert client.put("/api/config/teams/red", json=team).status_code == 200
+    saved = client.get("/api/config/teams/red").json()["players"][1]
+    assert (saved["height_cm"], saved["jumping"], saved["heading"]) == (193, 17, 18)
+    for bad in (dict(height_cm=120), dict(jumping=0), dict(heading=21)):
+        broken = _valid_team()
+        broken["players"][1].update(bad)
+        assert client.put("/api/config/teams/red", json=broken).status_code == 422

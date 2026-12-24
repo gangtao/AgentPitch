@@ -125,7 +125,7 @@ def _smoke_inputs() -> tuple:
         "field": {
             "width": 100.0, "height": 60.0,
             "team_a_goal_x": 0.0, "team_b_goal_x": 100.0,
-            "goal_top": 35.0, "goal_bottom": 25.0,
+            "goal_top": 35.0, "goal_bottom": 25.0, "crossbar_height": 2.44,
         },
         "my_team": "team_a", "my_player_id": "team_a_0",
     }
@@ -137,7 +137,8 @@ def _smoke_inputs() -> tuple:
         "formation_zone_phase": "transitioning",
         "speed": 8, "skill": 10, "strength": 8, "save": 16,
         "discipline": 14, "dribbling": 4, "passing": 10, "shooting": 10,
-        "stamina": 15, "current_health": 100.0, "cooldown_remaining": 0,
+        "stamina": 15, "height_cm": 188, "jumping": 8, "heading": 10,
+        "current_health": 100.0, "cooldown_remaining": 0,
     }
     return (gs, ps, [])
 

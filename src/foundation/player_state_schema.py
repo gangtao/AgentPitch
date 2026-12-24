@@ -58,6 +58,10 @@ class PlayerStateDict(TypedDict):
     offensive: int
     penalty: int
     yellow_cards: int
+    # Issue #131: play in the air.
+    height_cm: int
+    jumping: int
+    heading: int
     # Health (float, 0..health_max):
     current_health: float
 
@@ -98,7 +102,7 @@ _REQUIRED_PLAYER_STATE_KEYS = frozenset({
     "formation_zone", "formation_zone_phase",
     "speed", "skill", "strength", "save", "discipline", "dribbling",
     "passing", "shooting", "stamina", "offensive", "penalty", "yellow_cards",
-    "current_health",
+    "height_cm", "jumping", "heading", "current_health",
 }) | _COOLDOWN_KEYS
 
 _PAM_ATTRIBUTE_KEYS = frozenset({
@@ -107,6 +111,7 @@ _PAM_ATTRIBUTE_KEYS = frozenset({
 
 _EXTRA_INT_KEYS = frozenset({
     "passing", "shooting", "stamina", "offensive", "penalty", "yellow_cards",
+    "height_cm", "jumping", "heading",
 })
 
 _REQUIRED_HISTORY_ENTRY_KEYS = frozenset({"tick", "ball_position", "score", "actions"})

@@ -101,6 +101,7 @@ _REQUIRED_PLAYER_KEYS = frozenset({"team", "role", "position", "has_ball"})
 _REQUIRED_FIELD_KEYS = frozenset({
     "width", "height", "team_a_goal_x", "team_b_goal_x", "goal_top", "goal_bottom",
 })
+_EXTRA_ALLOWED_FIELD_KEYS = frozenset({"crossbar_height"})
 _REQUIRED_SCORE_KEYS = frozenset({"team_a", "team_b"})
 _VALID_ROLES = frozenset({"GK", "DEF", "MID", "FWD"})
 _VALID_TEAMS = frozenset({"team_a", "team_b"})
@@ -275,7 +276,7 @@ def _validate_field_dict(field: dict) -> None:
 
     keys = set(field.keys())
     missing = _REQUIRED_FIELD_KEYS - keys
-    extra = keys - _REQUIRED_FIELD_KEYS
+    extra = keys - _REQUIRED_FIELD_KEYS - _EXTRA_ALLOWED_FIELD_KEYS
     if missing:
         raise ValueError(f"game_state.field: missing keys {sorted(missing)}")
     if extra:

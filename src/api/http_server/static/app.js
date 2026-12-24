@@ -151,7 +151,8 @@ if (sbApi) sbApi.textContent = `API · ${window.location.host}`;
 
 // Goal mouth y-extent is derived per-frame from FIELD_H + _goalHeight (both
 // updated from meta.json on /api/match fetch). Real FIFA goal width is 7.32m.
-let _goalHeight = 7.32;
+let _goalHeight = 7.32;   // distance between the posts, despite the name
+let _crossbar = 2.44;     // metres above the grass (issue #131)
 const NET_DEPTH_PX = 10;
 
 // FIFA pitch markings (center circle, penalty area, etc.) are specified in
@@ -491,7 +492,11 @@ function _indexMoments() {
   for (const t of allTicks) {
     for (const a of t.actions || []) {
       const d = a.details || {};
-      if (d.header) add(a.player_id, { tick: t.tick, jump: 0.55 });
+      if (d.header) {
+        const tall = _bodyHeights[_occupant(a.player_id, t.tick)] || 1.8;
+        const jump = Number.isFinite(d.contact_height) ? Math.max(0.05, d.contact_height - tall + 0.05) : 0.55;
+        add(a.player_id, { tick: t.tick, jump });
+      }
       const pos = (t.player_positions || {})[a.player_id];
       if (d.goalkeeper_save && pos && a.player_id !== "system") {
         const reach = t.ball_position[1] - pos[1];
@@ -549,7 +554,7 @@ function _paint3D(tickIdx, fraction) {
     const look = Math.hypot(ball3[0] - x, ball3[1] - y) || 1;
     const dark = _luminance(shirt) > 0.12;
     players.push({
-      x, y, lift, dive, gk, shirt, ink: _inkOn(shirt),
+      x, y, lift, dive, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt),
       vx: (near[0] - p[0]) * _tickRate, vy: (near[1] - p[1]) * _tickRate,
       facing: [(ball3[0] - x) / look, (ball3[1] - y) / look],
       stride: stride.run, carrier: pid === carrier,
@@ -579,7 +584,7 @@ function _paint3D(tickIdx, fraction) {
   }
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
-    field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight },
+    field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000,
     cut: Math.abs(t.tick - _last3D.tick) > 5,
@@ -882,6 +887,7 @@ const _DEFAULT_KITS = {
 };
 let _kits = _DEFAULT_KITS;
 let _slotRoles = {};  // slot id → role of the starting line-up
+let _bodyHeights = {};  // roster id → metres (issue #131)
 
 function _rgb(hex) { return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); }
 function _luminance(hex) {
@@ -905,11 +911,15 @@ function _readable(hex) {
 function _applyKits(teams) {
   const kits = {};
   _slotRoles = {};
+  _bodyHeights = {};
   for (const side of ["team_a", "team_b"]) {
     const t = teams && teams[side];
     kits[side] = t && t.color
       ? { shirt: t.color, gk: t.gk_color || t.color } : _DEFAULT_KITS[side];
     for (const p of (Array.isArray(t) ? t : (t && t.roster) || [])) _slotRoles[p.player_id] = p.role;
+    for (const p of [...((t && t.roster) || []), ...((t && t.bench) || [])]) {
+      if (p.height_cm) _bodyHeights[p.player_id] = p.height_cm / 100;
+    }
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
@@ -1603,6 +1613,7 @@ async function bootstrap() {
         FIELD_W = meta.field_width;
         FIELD_H = meta.field_height;
         if (typeof meta.goal_height === "number") _goalHeight = meta.goal_height;
+        if (typeof meta.crossbar_height === "number") _crossbar = meta.crossbar_height;
         // Canvas dimensions are now JS-controlled in _resizeCanvas — no CSS
         // aspect-ratio dance. Just clear any stale inline aspect-ratio from
         // earlier builds and let the resize compute the new size.

@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from functools import lru_cache
 
-from src.core.physics.ball import STEP, BallState, step
+from src.core.physics.ball import GRASS, STEP, BallState, Surface, step
 
 _MAX_FLIGHT_STEPS = 700          # 7 s — longer than any kick in play
 _GRID = 0.5
@@ -27,32 +27,32 @@ def arrival_speed(distance: float) -> float:
 
 
 @lru_cache(maxsize=512)
-def _ground_speed(distance: float) -> float:
+def _ground_speed(distance: float, surface: Surface) -> float:
     target = arrival_speed(distance)
     lo, hi = MIN_KICK_SPEED, 40.0
     for _ in range(18):
         mid = (lo + hi) / 2.0
-        if _speed_after(mid, distance) < target:
+        if _speed_after(mid, distance, surface) < target:
             lo = mid
         else:
             hi = mid
     return hi
 
 
-def _speed_after(launch: float, distance: float) -> float:
+def _speed_after(launch: float, distance: float, surface: Surface) -> float:
     ball = BallState(0.0, 0.0, vx=launch)
     for _ in range(_MAX_FLIGHT_STEPS):
         if ball.x >= distance:
             return ball.speed
         if ball.vx <= 0.0:
             return 0.0
-        step(ball, STEP)
+        step(ball, STEP, surface)
     return 0.0
 
 
-def ground_pass_speed(distance: float, max_speed: float) -> float:
+def ground_pass_speed(distance: float, max_speed: float, surface: Surface = GRASS) -> float:
     """Launch speed for a pass along the grass, limited by the kicker's power."""
-    return min(max_speed, _ground_speed(_snap(distance)))
+    return min(max_speed, _ground_speed(_snap(distance), surface))
 
 
 def loft_angle(distance: float) -> float:
@@ -92,13 +92,14 @@ def lofted_pass_speed(distance: float, angle: float, max_speed: float,
     return min(max_speed, _loft_speed(_snap(distance), _snap(angle, 1.0), start_height))
 
 
-def travel_time(velocity: tuple[float, float, float], height: float, distance: float) -> float:
+def travel_time(velocity: tuple[float, float, float], height: float, distance: float,
+                surface: Surface = GRASS) -> float:
     """Seconds until a kicked ball has covered `distance` along the ground."""
     ball = BallState(0.0, 0.0, z=height, vx=math.hypot(velocity[0], velocity[1]), vz=velocity[2])
     for i in range(_MAX_FLIGHT_STEPS // 2):
         if ball.x >= distance or ball.vx <= 0.0:
             return i * 2 * STEP
-        step(ball, 2 * STEP)
+        step(ball, 2 * STEP, surface)
     return _MAX_FLIGHT_STEPS * STEP
 
 

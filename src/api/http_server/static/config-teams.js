@@ -311,6 +311,9 @@ function renderEditorForm(slug, isNew) {
             <span class="hdr-attr" title="Passing (blank = skill)">PAS</span>
             <span class="hdr-attr" title="Shooting (blank = skill)">SHO</span>
             <span class="hdr-attr" title="Stamina (blank = 10)">STA</span>
+            <span class="hdr-attr" title="Height in cm (blank = average for the role)">CM</span>
+            <span class="hdr-attr" title="Jumping (blank = strength)">JMP</span>
+            <span class="hdr-attr" title="Heading (blank = skill)">HEA</span>
             <span></span>
           </div>
           <div id="players-table"></div>
@@ -367,6 +370,8 @@ function renderEditorForm(slug, isNew) {
 }
 
 const MAX_BENCH = 15;
+// Mirrors ROLE_HEIGHT_CM in src/foundation/player_attribute.py.
+const ROLE_HEIGHT_CM = { GK: 188, DEF: 184, MID: 179, FWD: 181 };
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 // Starters and substitutes share one row editor; they differ in where the
@@ -408,6 +413,9 @@ function _renderRows(tableId, players, minimum) {
         ${attrHtml(p, 'passing', 1, 20, '—')}
         ${attrHtml(p, 'shooting', 1, 20, '—')}
         ${attrHtml(p, 'stamina', 1, 20, '10')}
+        ${attrHtml(p, 'height_cm', 150, 215, ROLE_HEIGHT_CM[p.role])}
+        ${attrHtml(p, 'jumping', 1, 20, '—')}
+        ${attrHtml(p, 'heading', 1, 20, '—')}
         <button class="btn btn-icon btn-danger p-del" ${delDisabled} aria-label="Remove player">×</button>
       </div>
     `;
@@ -461,6 +469,9 @@ function _renderRows(tableId, players, minimum) {
     wireAttr('passing');
     wireAttr('shooting');
     wireAttr('stamina');
+    wireAttr('height_cm');
+    wireAttr('jumping');
+    wireAttr('heading');
 
     row.querySelector('.p-del').onclick = () => {
       if (players.length <= minimum) {
@@ -514,6 +525,9 @@ async function save() {
       if (p.passing !== undefined) out.passing = +p.passing;
       if (p.shooting !== undefined) out.shooting = +p.shooting;
       if (p.stamina !== undefined) out.stamina = +p.stamina;
+      if (p.height_cm !== undefined) out.height_cm = +p.height_cm;
+      if (p.jumping !== undefined) out.jumping = +p.jumping;
+      if (p.heading !== undefined) out.heading = +p.heading;
       // Not editable here, but must survive a save.
       if (p.offensive !== undefined) out.offensive = +p.offensive;
       if (p.penalty !== undefined) out.penalty = +p.penalty;

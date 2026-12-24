@@ -182,3 +182,18 @@ def test_global_defaults_overlay_filters_match_level_keys(
     assert cfg.match.duration_minutes == 5
     # Only the simulation key landed.
     assert cfg.simulation.action_cooldown_ticks == 7
+
+
+def test_ball_physics_from_the_game_tab_reach_the_match(monkeypatch, tmp_path, captured_config):
+    """Issue #131: every physics setting shown in the Game tab must be one the
+    overlay applies; match-level keys are filtered out."""
+    values = {"crossbar_height": 2.1, "ball_bounce": 0.8,
+              "ball_rolling_resistance": 0.5, "headers_enabled": False}
+    gd = tmp_path / "global-defaults.yaml"
+    gd.write_text(yaml.safe_dump(values))
+    monkeypatch.setattr(sys, "argv", [
+        "agent_pitch", "run", "--config", "ignored.yaml", "--season-length", "1",
+        "--global-defaults", str(gd)])
+    main()
+    simulation = captured_config["config"].simulation
+    assert {k: getattr(simulation, k) for k in values} == values

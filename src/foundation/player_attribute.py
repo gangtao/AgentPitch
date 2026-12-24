@@ -89,3 +89,6 @@ ROLE_DEFAULTS: dict[str, dict[str, int]] = {
     "MID": {"speed": 14, "skill": 16, "strength": 10, "save": 0,  "discipline": 14, "dribbling": 12},
     "FWD": {"speed": 16, "skill": 14, "strength": 14, "save": 0,  "discipline": 10, "dribbling": 16},
 }
+
+# Average height (cm) by role for players whose config gives none (issue #131).
+ROLE_HEIGHT_CM: dict[str, int] = {"GK": 188, "DEF": 184, "MID": 179, "FWD": 181}

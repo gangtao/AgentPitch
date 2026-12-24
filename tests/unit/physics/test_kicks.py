@@ -5,7 +5,7 @@ import math
 import pytest
 
 from src.core.physics import kicks
-from src.core.physics.ball import STEP, BallState, step
+from src.core.physics.ball import STEP, BallState, Surface, step
 
 
 @pytest.mark.parametrize("distance", [6.0, 15.0, 30.0])
@@ -46,3 +46,12 @@ def test_shot_passes_through_the_aim_point(target, height, speed, spin):
         step(ball, STEP)
     assert ball.y == pytest.approx(target[1], abs=0.2)
     assert ball.z == pytest.approx(height, abs=0.2)
+
+
+@pytest.mark.parametrize("deceleration", [0.3, 0.9, 3.0])
+def test_ground_pass_adapts_to_the_pitch(deceleration):
+    surface = Surface(rolling_deceleration=deceleration)
+    ball = BallState(0, 0, vx=kicks.ground_pass_speed(20.0, 40.0, surface))
+    while ball.x < 20.0:
+        step(ball, STEP, surface)
+    assert ball.speed == pytest.approx(kicks.arrival_speed(20.0), rel=0.1)

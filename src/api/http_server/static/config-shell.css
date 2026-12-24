@@ -308,7 +308,7 @@
 .players-header-row,
 .player-row {
   display: grid;
-  grid-template-columns: 1.5fr 0.5fr 0.7fr repeat(9, 0.5fr) 36px;
+  grid-template-columns: 1.5fr 0.5fr 0.7fr repeat(12, 0.5fr) 36px;
   column-gap: 8px;
   align-items: center;
   padding: 8px 14px;

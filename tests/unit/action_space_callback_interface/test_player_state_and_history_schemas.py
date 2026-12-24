@@ -42,6 +42,9 @@ def _valid_player_state(**overrides) -> dict:
         # Issue #38 (IFAB Law 12/14): aggression / penalty ratings + cautions.
         "offensive": 10,
         "penalty": 10,
+        "height_cm": 180,
+        "jumping": 10,
+        "heading": 10,
         "yellow_cards": 0,
         "current_health": 100.0,
         # Cooldown feedback (per ADR-0015 amendment / 2026-04-22). Single
@@ -94,6 +97,7 @@ class TestAC2PlayerStateMissingKey:
         "formation_zone", "formation_zone_phase",
         "speed", "skill", "strength", "save", "discipline", "dribbling",
         "passing", "shooting", "stamina", "offensive", "penalty",
+        "height_cm", "jumping", "heading",
         "yellow_cards", "current_health",
     ])
     def test_missing_required_key_rejected(self, key):

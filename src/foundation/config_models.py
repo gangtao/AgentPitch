@@ -63,6 +63,12 @@ class PlayerConfig(BaseModel):
     # same migration pattern as passing/shooting.
     penalty: Optional[int] = Field(default=None, ge=1, le=20)
 
+    # Issue #131: play in the air. None means the average height for the role,
+    # `strength` for jumping and `skill` for heading.
+    height_cm: Optional[int] = Field(default=None, ge=150, le=215)
+    jumping: Optional[int] = Field(default=None, ge=1, le=20)
+    heading: Optional[int] = Field(default=None, ge=1, le=20)
+
     @model_validator(mode="after")
     def validate_save_gk_only(self) -> "PlayerConfig":
         """save is GK-only — non-GK players must have save == 0."""
@@ -348,6 +354,16 @@ class SimulationConfig(BaseModel):
     # bounce and roll, players have momentum, and saves depend on reaction
     # time and reach. False restores the flat constant-velocity model.
     physics_3d_enabled: bool = Field(default=True)
+    # Issue #131. Height of the bar above the grass in metres; not to be confused
+    # with match.goal_height, the distance between the posts. It lives here
+    # because only simulation settings reach matches from the Game tab.
+    crossbar_height: float = Field(default=2.44, ge=1.5, le=4.0)
+    # Share of its vertical speed the ball keeps in a bounce.
+    ball_bounce: float = Field(default=0.62, ge=0.0, le=0.95)
+    # Deceleration of a rolling ball in m/s²: low = fast pitch, high = long grass.
+    ball_rolling_resistance: float = Field(default=0.9, ge=0.1, le=5.0)
+    # Off: outfield players wait until a high ball comes down to chest height.
+    headers_enabled: bool = Field(default=True)
 
     # Substitutions (issue #101, IFAB Law 3). Engine-driven and deterministic:
     # tired players come off below sub_health_threshold, and planned changes

@@ -8,7 +8,7 @@ window.Pitch3D = (function () {
   "use strict";
 
   const NEAR = 0.5;
-  const GOAL_HEIGHT = 2.44;
+  const BODY = 1.8;                   // metres the figure below is modelled at
   const GOAL_DEPTH = 2.0;
   const PRESETS = {
     // yaw 90° looks across the pitch from the near touchline.
@@ -195,17 +195,18 @@ window.Pitch3D = (function () {
     function drawGoal(ctx, field, x) {
       const y1 = (field.height - field.goalWidth) / 2, y2 = (field.height + field.goalWidth) / 2;
       const back = x === 0 ? -GOAL_DEPTH : x + GOAL_DEPTH;
+      const bar = field.crossbar || 2.44;
       const net = "rgba(220,228,234,0.28)";
       for (let i = 0; i <= 12; i++) {
         const y = y1 + (y2 - y1) * i / 12;
-        stroke(ctx, [[x, y, GOAL_HEIGHT], [back, y, GOAL_HEIGHT * 0.75], [back, y, 0]], net, 0.02, 0.6);
+        stroke(ctx, [[x, y, bar], [back, y, bar * 0.75], [back, y, 0]], net, 0.02, 0.6);
       }
       for (let i = 0; i <= 4; i++) {
-        const z = GOAL_HEIGHT * 0.75 * i / 4;
+        const z = bar * 0.75 * i / 4;
         stroke(ctx, [[x, y1, z * 1.33], [back, y1, z], [back, y2, z], [x, y2, z * 1.33]], net, 0.02, 0.6);
       }
       ctx.lineCap = "round";
-      stroke(ctx, [[x, y1, 0], [x, y1, GOAL_HEIGHT], [x, y2, GOAL_HEIGHT], [x, y2, 0]], "#ffffff", 0.12, 2);
+      stroke(ctx, [[x, y1, 0], [x, y1, bar], [x, y2, bar], [x, y2, 0]], "#ffffff", 0.12, 2);
       ctx.lineCap = "butt";
     }
 
@@ -221,7 +222,7 @@ window.Pitch3D = (function () {
 
     // ── Players ────────────────────────────────────────────────────
     // `p.stride` is the distance run so far; it drives the legs so that feet
-    // do not slide. `p.lift` is a jump in metres, `p.dive` −1…1 sideways.
+    // do not slide. `p.tall` is the body height, `p.lift` a jump in metres, `p.dive` −1…1 sideways.
     function drawPlayer(ctx, p) {
       const base = project(p.x, p.y, 0);
       if (!base) return;
@@ -233,10 +234,12 @@ window.Pitch3D = (function () {
       const swing = Math.sin(p.stride * 2.3) * (0.12 + 0.38 * run) * (speed > 0.3 ? 1 : 0);
       const side = [-dir[1], dir[0]];
       const lift = p.lift || 0, dive = p.dive || 0;
+      const size = (p.tall || BODY) / BODY;
       const lean = 0.18 * run;
       // Joint at height z, `fwd` ahead and `out` to the side; a dive tips the
       // whole body over around the feet.
-      const joint = (z, fwd, out) => {
+      const joint = (zModel, fwd, out) => {
+        const z = zModel * size;
         const tip = Math.abs(dive) * 1.35;
         const zz = lift + z * Math.cos(tip) + 0.15 * Math.abs(dive);
         const over = z * Math.sin(tip) * Math.sign(dive);

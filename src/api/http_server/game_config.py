@@ -40,7 +40,7 @@ class GameConfig(BaseModel):
     field_height: float = Field(default=60.0, gt=0, le=120, description="Field height in game units")
 
     # Source: MatchParams.goal_height
-    goal_height: float = Field(default=7.32, gt=0, le=12, description="Goal mouth height in game units")
+    goal_height: float = Field(default=7.32, gt=0, le=12, description="Distance between the goal posts in game units")
 
     # Source: MatchParams.seed (mapped to default_seed for clarity in Config UI)
     default_seed: int = Field(default=42, description="Default random seed for matches")
@@ -155,6 +155,12 @@ class GameConfig(BaseModel):
 
     # Source: SimulationConfig.physics_3d_enabled (issue #129)
     physics_3d_enabled: bool = Field(default=True, description="Simulate ball height, flight, bounce and player momentum; off = flat model")
+
+    # Source: SimulationConfig.crossbar_height / ball_bounce / ball_rolling_resistance / headers_enabled (issue #131)
+    crossbar_height: float = Field(default=2.44, ge=1.5, le=4.0, description="Height of the crossbar above the grass in metres")
+    ball_bounce: float = Field(default=0.62, ge=0.0, le=0.95, description="Share of its vertical speed the ball keeps in a bounce")
+    ball_rolling_resistance: float = Field(default=0.9, ge=0.1, le=5.0, description="Deceleration of a rolling ball in m/s²")
+    headers_enabled: bool = Field(default=True, description="Outfield players may head high balls")
 
     # ── I. Substitutions (issue #101, IFAB Law 3) ──
     substitutions_enabled: bool = Field(default=True, description="Allow teams with a bench to make substitutions")

@@ -424,10 +424,11 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Part | Model |
 |------|-------|
 | Ball flight | Gravity, quadratic drag (Cd 0.22), Magnus force from spin; 10 ms steps, 2.5 ms near the goal |
-| Ground contact | Restitution 0.62 and rolling deceleration 0.9 m/s², both inside FIFA's test ranges; friction turns skidding into rolling |
+| Ground contact | Restitution 0.62 and rolling deceleration 0.9 m/s² (both configurable), both inside FIFA's test ranges; friction turns skidding into rolling |
 | Goal | Posts and crossbar (2.44 m) are solid; goals and balls out of play are judged at the exact crossing point |
 | Kicks | A solver finds the launch speed and angle that reach the target with the real flight model, capped by the player's power |
 | Players | Acceleration 4–7 m/s² by speed rating, braking 8.5 m/s², momentum exchanged by body mass (from `strength`) |
+| Reach in the air | Body height plus jump height from `jumping`; keepers add their arms |
 | Contacts | Checked along the whole path of a tick, so fast balls cannot pass through players; opponents need time to react |
 | Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there |
 

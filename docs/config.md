@@ -20,7 +20,7 @@ The Game tab controls global simulation physics and timing constants that apply 
 | Duration | `5` | minutes | Length of a match (full 90 minutes = two halves of 45). |
 | Field Width | `100` | units | Horizontal span of the pitch. |
 | Field Height | `60` | units | Vertical span of the pitch. |
-| Goal Height | `7.32` | units | Width of the goal mouth (standard real-world ratio). |
+| Goal Width | `7.32` | units | Distance between the posts. Stored as `goal_height` in config files, a name from the flat model. |
 | Default Seed | `42` | integer | Random seed used when a match config does not specify one, ensuring reproducible results. |
 
 ### B. Action mechanics
@@ -81,6 +81,10 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Long Shot Save Bonus | `0.5` | Extra keeper skill against long shots, ramping up from the edge of the penalty area. |
 | Keeper Positioning | `on` | Keeps goalkeepers on the line between the ball and the centre of the goal instead of standing at a post. |
 | 3D Physics | `on` | Simulates ball height, drag, spin, bounce and roll, headers, player momentum and reaction-based saves. Off restores the flat model with constant ball speed. |
+| Crossbar Height | `2.44` | Height of the bar above the grass in metres. |
+| Ball Bounce | `0.62` | Share of its vertical speed the ball keeps in a bounce. `0` = dead ball. |
+| Rolling Resistance | `0.9` | Deceleration of a rolling ball in m/s². Lower = faster pitch. |
+| Headers | `on` | Off: outfield players wait until a high ball drops to chest height. Keepers still use their hands. |
 
 ### I. Substitutions
 
@@ -199,6 +203,9 @@ Each player row has:
 | PAS (Passing) | 1–20 | Pass accuracy. Blank → falls back to SKL. |
 | SHO (Shooting) | 1–20 | Shot power and accuracy. Blank → falls back to SKL. |
 | STA (Stamina) | 1–20 | Rate of health drain. Blank → defaults to 10. |
+| CM (Height) | 150–215 | Body height in cm. Taller players reach higher balls and are heavier; a tall keeper covers more of the goal. Blank → average for the role (GK 188, DEF 184, MID 179, FWD 181). |
+| JMP (Jumping) | 1–20 | Jump height and aerial duels. Blank → falls back to STR. |
+| HEA (Heading) | 1–20 | Clean contact and accuracy of headers. Blank → falls back to SKL. |
 
 Leaving any numeric field blank falls back to the role-based default from `ROLE_DEFAULTS` (GK=10 skill, DEF=8 skill, MID=16 skill, FWD=14 skill, etc.), so the bundled teams ship with only `name` and `role` per player and rely on those defaults.
 

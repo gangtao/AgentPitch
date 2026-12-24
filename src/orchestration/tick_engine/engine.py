@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from src.foundation.player_attribute import ROLE_HEIGHT_CM
 from src.foundation.config_models import MatchConfig
 from src.core.game_state_manager import GameStateManager
 from src.core.match_log_system import MatchLog
@@ -250,6 +251,7 @@ class TickEngine:
                             "name": p.name,
                             "number": p.number if getattr(p, "number", 0) > 0 else (i + 1),
                             "role": p.role,
+                            "height_cm": getattr(p, "height_cm", None) or ROLE_HEIGHT_CM[p.role],
                         }
                     starters = list(team_cfg.players)
                     teams_meta[team_id] = {
@@ -292,6 +294,7 @@ class TickEngine:
                     # fall back to a 10m-tall slot centered on a hardcoded 60m
                     # field, putting goals off-pitch on small configs.
                     "goal_height": config.match.goal_height,
+                    "crossbar_height": config.simulation.crossbar_height,
                 })
             except Exception:
                 pass  # tolerant of mock variations

@@ -1,0 +1,118 @@
+"""Issue #131 — height, jumping, heading and the configurable ball physics."""
+
+from __future__ import annotations
+
+import pytest
+
+from src.core.game_state_manager import GameStateManager
+from src.foundation.action import Pass
+from src.foundation.config_models import (
+    MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig,
+)
+from src.foundation.formation_and_role_system import compute_anchors
+from tests.integration.action_resolution_engine.test_physics_3d import (  # noqa: F401
+    _kick, _loose_ball, _place, build,
+)
+
+
+def _wins(build, tick_height, seeds=60, **attributes):
+    """How often each of two players level with the ball gets his head to it."""
+    won = {"team_a_3": 0, "team_b_3": 0}
+    for seed in range(seeds):
+        gsm, are, _ = build(seed=seed)
+        # In midfield: headers there are flicks, not shots.
+        _place(gsm, team_a_3=(50.0, 29.3), team_b_3=(50.0, 30.7))
+        for pid, values in attributes.items():
+            gsm.state.players[pid].update(values)
+        _loose_ball(gsm, are, (49.5, 30.0), (8.0, 0.0), height=tick_height, by="team_a_4")
+        record = are.resolve_tick(1, [])
+        for pid in won:
+            r = record.get(pid, {})
+            won[pid] += bool(r.get("header")) or r.get("ball_pickup") == "success"
+    return won
+
+
+def test_only_the_tall_player_reaches_a_high_ball(build):
+    won = _wins(build, 2.45, team_a_3=dict(height_cm=195, jumping=14),
+                team_b_3=dict(height_cm=170, jumping=10))
+    assert won["team_b_3"] == 0 and won["team_a_3"] >= 20
+
+
+@pytest.mark.parametrize("better", [dict(height_cm=195), dict(jumping=20)])
+def test_height_and_jump_win_duels_both_can_reach(build, better):
+    plain = dict(height_cm=180, jumping=10, strength=12, heading=12)
+    won = _wins(build, 2.1, team_a_3={**plain, **better}, team_b_3=plain)
+    assert won["team_a_3"] > 1.5 * won["team_b_3"] > 0
+
+
+def test_better_heading_puts_more_headers_on_target(build):
+    def goals(heading):
+        scored = 0
+        for seed in range(120):
+            gsm, are, _ = build(seed=seed)
+            _place(gsm, team_a_4=(90.0, 30.0), team_b_0=(60.0, 5.0))      # empty goal
+            gsm.state.players["team_a_4"].update(height_cm=190, heading=heading, skill=10)
+            _loose_ball(gsm, are, (90.0, 29.0), (0.0, 10.0), height=2.0, by="team_a_3")
+            for tick in range(1, 14):
+                are.resolve_tick(tick, [])
+                if gsm.state.score["team_a"]:
+                    scored += 1
+                    break
+        return scored
+    assert goals(20) > 1.2 * goals(2)
+
+
+def test_headers_can_be_switched_off(build):
+    gsm, are, _ = build(headers_enabled=False)
+    _place(gsm, team_a_3=(50.0, 30.0))
+    _loose_ball(gsm, are, (49.5, 30.0), (8.0, 0.0), height=1.8, by="team_a_4")
+    are.resolve_tick(1, [])
+    assert gsm.state.ball["carrier_id"] is None and gsm.state.ball["velocity"][0] > 0.7
+
+
+def test_a_slow_pitch_stops_the_ball_sooner(build):
+    def rolled(resistance):
+        gsm, are, _ = build(ball_rolling_resistance=resistance)
+        _loose_ball(gsm, are, (20.0, 30.0), (10.0, 0.0))
+        for tick in range(1, 100):
+            are.resolve_tick(tick, [])
+        return gsm.state.ball["position"][0]
+    assert rolled(0.4) > rolled(0.9) + 5 > rolled(3.0) + 10
+
+
+def test_passes_still_arrive_on_a_slow_pitch(build):
+    gsm, are, sandbox = build(ball_rolling_resistance=3.0)
+    _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 30.0))
+    _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 18))
+    assert gsm.state.ball["carrier_id"] == "team_a_3"
+
+
+def _match(tmp_path, striker=None, **sim):
+    base = dict(speed=12, skill=11, strength=13, save=0, discipline=12, dribbling=12)
+    roles = ["GK", "DEF", "DEF", "MID", "FWD"]
+
+    def team(tid):
+        players = [PlayerConfig(player_id=f"{tid}_{i}", role=r, **{**base, "save": 15 if r == "GK" else 0},
+                                **(striker or {} if r == "FWD" else {}))
+                   for i, r in enumerate(roles)]
+        return TeamConfig(team_id=tid, name=tid, players=players)
+    cfg = MatchConfig(match=MatchParams(seed=1, tick_rate=10, duration_minutes=5, field_width=100.0,
+                                        field_height=60.0, match_id="m"),
+                      simulation=SimulationConfig(**sim), output=OutputConfig(log_dir=str(tmp_path)),
+                      team_a=team("team_a"), team_b=team("team_b"))
+    return GameStateManager(cfg, compute_anchors(cfg))
+
+
+def test_missing_attributes_fall_back(tmp_path):
+    gsm = _match(tmp_path)
+    fwd, keeper = gsm.build_player_state("team_a_4"), gsm.build_player_state("team_a_0")
+    assert (fwd["height_cm"], fwd["jumping"], fwd["heading"]) == (181, 13, 11)
+    assert keeper["height_cm"] == 188
+
+
+def test_configured_attributes_reach_the_strategies(tmp_path):
+    gsm = _match(tmp_path, dict(height_cm=196, jumping=17, heading=19), crossbar_height=2.0)
+    snap = gsm.build_tick_snapshot()
+    for view in (gsm.build_player_state("team_a_4"), snap["players"]["team_a_4"]):
+        assert (view["height_cm"], view["jumping"], view["heading"]) == (196, 17, 19)
+    assert snap["field"]["crossbar_height"] == 2.0

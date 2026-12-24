@@ -16,9 +16,12 @@ from src.core.physics.ball import (
     BALL_RADIUS,
     FINE_STEP,
     GOAL_HEIGHT,
+    ROLLING_DECELERATION,
+    RESTITUTION,
     STEP,
     BallState,
     Pitch,
+    Surface,
     collide_with_frame,
     near_frame,
     step,
@@ -30,10 +33,11 @@ POWER_TO_SPEED = 1.75            # m/s per power point: 20 → 35 m/s
 MAX_CURVE_SPIN = 60.0            # rad/s at curve = ±1 (about 10 turns per second)
 
 # How high players play the ball (m, lowest point of the ball).
-CHEST_HEIGHT = 1.3
-HEAD_REACH = 2.35
-KEEPER_REACH = 2.75
+# Reach in the air comes from the player's height and jump (issue #131).
+CHEST_SHARE = 0.72               # of body height; above it, use your head
 AERIAL_RANGE = 1.2
+# Reach to spare (m) at which a player heads the ball at full strength.
+COMFORTABLE_MARGIN = 0.5
 
 # Passes: when the engine picks a chip by itself.
 AUTO_LOFT_DISTANCE = 35.0
@@ -62,7 +66,8 @@ SHOT_HEIGHT_SPREAD = 0.42        # rad at zero skill, before the spread exponent
 KEEPER_REACTION = 0.30
 KEEPER_DIVE_SPEED = 2.8
 KEEPER_BODY_REACH = 0.8
-KEEPER_FULL_STRETCH = 3.0
+KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT
+KEEPER_HEIGHT = 1.88
 
 HEADER_SHOT_RANGE = 13.0
 
@@ -100,7 +105,25 @@ class Physics3D:
 
     def _pitch(self) -> Pitch:
         f = self.gsm.state.field
-        return Pitch(f["width"], f["height"], f["goal_bottom"], f["goal_top"])
+        return Pitch(f["width"], f["height"], f["goal_bottom"], f["goal_top"],
+                     f.get("crossbar_height", GOAL_HEIGHT))
+
+    @property
+    def _surface(self) -> Surface:
+        return Surface(self.are._sim_float("ball_bounce", RESTITUTION),
+                       self.are._sim_float("ball_rolling_resistance", ROLLING_DECELERATION))
+
+    @staticmethod
+    def _chest(player: dict) -> float:
+        return CHEST_SHARE * player["height_cm"] / 100.0
+
+    def _reach(self, player: dict) -> float:
+        """Highest ball the player can play."""
+        if player["role"] == "GK":
+            return body.hand_reach(player["height_cm"], player["jumping"])
+        if not self.are._sim_flag("headers_enabled"):
+            return self._chest(player)
+        return body.head_reach(player["height_cm"], player["jumping"])
 
     def _opponent_goal_x(self, team: str) -> float:
         return self.gsm.state.field["team_b_goal_x" if team == "team_a" else "team_a_goal_x"]
@@ -151,7 +174,7 @@ class Physics3D:
             bodies[pid] = body.Body(
                 p["position"][0], p["position"][1], vx, vy, wanted,
                 body.acceleration_for(p["speed"]) * self.are._injury_factor(p),
-                body.mass_for(p["strength"]))
+                body.mass_for(p["strength"], p["height_cm"]))
         body.advance(bodies, dt, min_separation, state.field_width, state.field_height)
         for pid, b in bodies.items():
             self.gsm.apply_move(pid, (b.x, b.y))
@@ -239,12 +262,12 @@ class Physics3D:
 
     def _predict(self, ball: BallState) -> list[tuple[float, float, float]]:
         """Ball positions every tenth of a second until it stops or leaves."""
-        ahead, pitch = ball.copy(), self._pitch()
+        ahead, pitch, surface = ball.copy(), self._pitch(), self._surface
         path = []
         for i in range(250):
             if i % 5 == 0:
                 path.append((ahead.x, ahead.y, ahead.z))
-            step(ahead, 0.02)
+            step(ahead, 0.02, surface)
             if not (0.0 <= ahead.x <= pitch.width and 0.0 <= ahead.y <= pitch.height):
                 break
             if ahead.speed < 0.2:
@@ -261,9 +284,10 @@ class Physics3D:
         top = max(1.0, effort * player["speed"] * body.TOP_SPEED_PER_POINT
                   * self.are._injury_factor(player))
         settle = 0.5 * top / body.acceleration_for(player["speed"])
+        reach = self._reach(player)
         for i, (bx, by, bz) in enumerate(path):
             t = i * 0.1
-            if bz > HEAD_REACH:
+            if bz > reach:
                 continue
             # Momentum carries him for a moment; then he needs time to get going.
             gap = math.hypot(bx - (x + vx * 0.2), by - (y + vy * 0.2)) - 0.6
@@ -295,7 +319,7 @@ class Physics3D:
         for _ in range(2):
             launch = self.pass_velocity(passer, aim, power, loft)
             flight = kicks.travel_time(launch["velocity"], launch["height"],
-                                       math.dist(passer["position"], aim))
+                                       math.dist(passer["position"], aim), self._surface)
             aim = (max(1.0, min(pitch.width - 1.0, landing[0] + vx * flight)),
                    max(1.0, min(pitch.height - 1.0, landing[1] + vy * flight)))
         return aim, receiver
@@ -315,7 +339,7 @@ class Physics3D:
         else:
             angle = max(0.0, min(60.0, loft))
         if angle < 3.0 and start == 0.0:
-            speed, angle = kicks.ground_pass_speed(distance, top_speed), 0.0
+            speed, angle = kicks.ground_pass_speed(distance, top_speed, self._surface), 0.0
         else:
             speed = kicks.lofted_pass_speed(distance, angle, top_speed, start)
         rad = math.radians(angle)
@@ -369,7 +393,7 @@ class Physics3D:
         pos = shooter["position"]
         goal_x = self._opponent_goal_x(shooter["team"])
         distance = min(60.0, abs(goal_x - pos[0]) / max(0.2, abs(math.cos(heading))))
-        aim = DEFAULT_SHOT_HEIGHT if action.height is None else max(0.0, min(4.0, action.height))
+        aim = DEFAULT_SHOT_HEIGHT if action.height is None else max(0.0, min(self._pitch().crossbar + 1.6, action.height))
         error = (self._draw(tick, shooter["player_id"], "shot_dev_height") - 0.42) * 2.0
         height = max(0.0, aim + error * spread * SHOT_HEIGHT_SPREAD * distance)
         curve = max(-1.0, min(1.0, action.curve))
@@ -414,7 +438,7 @@ class Physics3D:
             if save_at is not None and save_at <= index:
                 break
             at = path[index]
-            if at.z > CHEST_HEIGHT:
+            if at.z > self._chest(on_pitch[pid]):
                 airborne.append((index, distance, pid))
                 continue
             if airborne:
@@ -445,18 +469,19 @@ class Physics3D:
         ball left the pitch ("goal", "over_bar" or "out"), if it did."""
         path = [ball.copy()]
         frame_hit = None
+        surface = self._surface
         for _ in range(max(1, round(self._dt / STEP))):
             if near_frame(ball, pitch):
                 for _ in range(round(STEP / FINE_STEP)):
                     previous = ball.copy()
-                    step(ball, FINE_STEP)
+                    step(ball, FINE_STEP, surface)
                     frame_hit = collide_with_frame(ball, pitch) or frame_hit
                     leaves = self._left_pitch(previous, ball, pitch)
                     if leaves:
                         break
             else:
                 previous = ball.copy()
-                step(ball, STEP)
+                step(ball, STEP, surface)
                 leaves = self._left_pitch(previous, ball, pitch)
             path.append(ball.copy())
             if leaves:
@@ -482,7 +507,7 @@ class Physics3D:
         if line == "end":
             ball.x = 0.0 if ball.x < pitch.width / 2.0 else pitch.width
             if pitch.goal_bottom < ball.y < pitch.goal_top:
-                return "goal" if ball.z + 2.0 * BALL_RADIUS < GOAL_HEIGHT + 0.05 else "over_bar"
+                return "goal" if ball.z + 2.0 * BALL_RADIUS < pitch.crossbar + 0.05 else "over_bar"
         return "out"
 
     # ── contacts ─────────────────────────────────────────────────────
@@ -498,15 +523,15 @@ class Physics3D:
                 continue
             px, py = p["position"]
             keeper = p["role"] == "GK"
-            reach = max(hands if keeper else ground, AERIAL_RANGE)
+            chest, highest = self._chest(p), self._reach(p)
             start = path[0]
             if abs(start.x - px) > 6.0 or abs(start.y - py) > 6.0:
                 continue
             best = None
             for i, b in enumerate(path):
                 d = math.hypot(b.x - px, b.y - py)
-                limit = hands if keeper else (AERIAL_RANGE if b.z > CHEST_HEIGHT else ground)
-                if d > min(limit, reach) or b.z > (KEEPER_REACH if keeper else HEAD_REACH):
+                limit = hands if keeper else (AERIAL_RANGE if b.z > chest else ground)
+                if d > limit or b.z > highest:
                     continue
                 if best is None or d < best[1] - 1e-9:
                     best = (i, d, pid)
@@ -577,16 +602,18 @@ class Physics3D:
         best = None
         for index, distance, pid in contenders:
             p = on_pitch[pid]
-            strength = p["strength"] + 0.5 * p["skill"]
-            if p["role"] == "GK":
-                strength = 1.3 * (p["strength"] + p["save"])
-            score = (strength * self.are._injury_factor(p) * (1.0 - 0.4 * distance / AERIAL_RANGE)
+            power = 0.5 * (p["strength"] + p["jumping"])
+            power = 1.3 * (power + p["save"]) if p["role"] == "GK" else power + 0.5 * p["heading"]
+            # At the limit of his reach a player only just gets something on it.
+            spare = max(0.0, min(1.0, (self._reach(p) - path[index].z) / COMFORTABLE_MARGIN))
+            score = (power * (0.4 + 0.6 * spare) * self.are._injury_factor(p)
+                     * (1.0 - 0.4 * distance / AERIAL_RANGE)
                      * (0.4 + self._draw(tick, pid, "aerial")))
             if best is None or score > best[0]:
                 best = (score, index, pid)
         _, index, pid = best
         ball, player = path[index], on_pitch[pid]
-        rating = (player["save"] if player["role"] == "GK" else player["skill"])
+        rating = (player["save"] if player["role"] == "GK" else player["heading"])
         speed = ball.speed * self._dt
         clean = rating / (rating + 2.5 * speed * speed)
         if self._draw(tick, pid, "aerial_contact") >= 0.35 + 0.65 * clean:
@@ -610,19 +637,20 @@ class Physics3D:
 
     def _header_at_goal(self, ball: BallState, pid: str, player: dict, goal_x: float,
                         pitch: Pitch, distance: float, tick: int) -> dict:
-        spread = 1.0 - (2.0 * player["shooting"] + player["skill"]) / 75.0
+        spread = 1.0 - (2.0 * player["heading"] + player["skill"]) / 75.0
         side = (self._draw(tick, pid, "header_side") - 0.5) * 2.0
         up = self._draw(tick, pid, "header_height")
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
         target = (goal_x, centre_y + side * (0.8 * half + spread * 0.35 * distance))
-        aim = up * (1.6 + spread * 0.25 * distance)
+        aim = up * (0.66 * pitch.crossbar + spread * 0.25 * distance)
         speed = 13.0 + 0.25 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
         vz += (aim - ball.z) * speed / max(1.0, distance)
         self._redirect(ball, (vx, vy, vz), tick)
-        return {"event": "header", "by": pid, "kind": "Shoot", "distance": distance}
+        return {"event": "header", "by": pid, "kind": "Shoot", "distance": distance,
+                "contact": ball.z}
 
     def _defensive_header(self, ball: BallState, pid: str, player: dict, goal_x: float,
                           centre_y: float, tick: int) -> dict:
@@ -632,7 +660,7 @@ class Physics3D:
         heading = upfield + outward * math.radians(15.0 + 60.0 * self._draw(tick, pid, "header_side"))
         speed = 9.0 + 0.3 * player["strength"]
         self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 5.0), tick)
-        return {"event": "header", "by": pid, "kind": "Clear"}
+        return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
 
     def _flick_on(self, ball: BallState, pid: str, player: dict, on_pitch: dict, tick: int) -> dict:
         """Head the ball to the nearest team-mate at least a few metres away."""
@@ -643,12 +671,13 @@ class Physics3D:
         target = on_pitch[options[0][1]]["position"] if options else (goal_x, ball.y)
         dx, dy = target[0] - ball.x, target[1] - ball.y
         distance = max(1.0, math.hypot(dx, dy))
-        error = (self._draw(tick, pid, "header_side") - 0.5) * 0.7 * (1.2 - player["skill"] / 20.0)
+        error = (self._draw(tick, pid, "header_side") - 0.5) * 0.7 * (1.2 - player["heading"] / 20.0)
         heading = math.atan2(dy, dx) + error
         # Time to fall from head height decides the speed that lands it there.
         speed = min(12.0, distance / 0.95)
         self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 2.0), tick)
-        return {"event": "header", "by": pid, "kind": "Pass", "target": target}
+        return {"event": "header", "by": pid, "kind": "Pass", "target": target,
+                "contact": ball.z}
 
     # ── goalkeeper ───────────────────────────────────────────────────
 
@@ -659,10 +688,10 @@ class Physics3D:
         goal_x = pitch.width if ball.vx > 0 else 0.0
         if abs(goal_x - ball.x) > 45.0:
             return None
-        ahead = ball.copy()
+        ahead, surface = ball.copy(), self._surface
         for _ in range(400):
             before = ahead.copy()
-            step(ahead, STEP)
+            step(ahead, STEP, surface)
             leaves = self._left_pitch(before, ahead, pitch)
             if leaves:
                 if leaves != "goal":
@@ -694,7 +723,8 @@ class Physics3D:
         rating = ((2.0 * player["save"] + player["skill"]) / 3.0
                   * self.are._health_factor(player))
         elapsed = max(0.0, (tick - self._touch_tick) * self._dt - KEEPER_REACTION)
-        reach = min(KEEPER_FULL_STRETCH,
+        stretch = KEEPER_FULL_STRETCH * player["height_cm"] / 100.0 / KEEPER_HEIGHT
+        reach = min(stretch,
                     KEEPER_BODY_REACH + elapsed * (KEEPER_DIVE_SPEED + 0.08 * rating))
         kx, ky = player["position"]
         # Hands start at waist height; high and very low balls take longer.
@@ -702,7 +732,7 @@ class Physics3D:
         margin = reach - needed
         pace = ball.speed / 10.0
         chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (rating + self.save_difficulty(pace))
-        if ball.z > KEEPER_REACH or needed > KEEPER_FULL_STRETCH + 0.3:
+        if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
         draw = self._draw(tick, keeper, "goalkeeper_save")
         if draw >= chance:
