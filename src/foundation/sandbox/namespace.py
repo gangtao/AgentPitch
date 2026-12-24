@@ -22,8 +22,6 @@ from __future__ import annotations
 from RestrictedPython import safe_globals
 from RestrictedPython.Guards import (
     full_write_guard,
-    guarded_iter_unpack_sequence,
-    guarded_unpack_sequence,
     safer_getattr,
 )
 
@@ -49,12 +47,16 @@ _ALLOWED_BUILTINS = {
 }
 
 
+def is_dunder_key(key) -> bool:
+    return isinstance(key, str) and key.startswith("__") and key.endswith("__")
+
+
 def _safe_getitem(obj, key):
     """Permit dict/list/tuple subscript access. Required guard hook.
 
     Blocks dunder key access to prevent inspection of internal Python objects.
     """
-    if isinstance(key, str) and key.startswith("__") and key.endswith("__"):
+    if is_dunder_key(key):
         raise AttributeError(f"Access to dunder key {key!r} is not allowed in sandbox")
     return obj[key]
 
@@ -104,8 +106,10 @@ def make_restricted_globals() -> dict:
     g["_write_"] = full_write_guard
     g["_inplacevar_"] = _safe_inplacevar
 
-    # Optional but defensive — sequence unpacking guards
-    g["_iter_unpack_sequence_"] = guarded_iter_unpack_sequence
-    g["_unpack_sequence_"] = guarded_unpack_sequence
+    # Unpacking guards. RestrictedPython's versions run every item through
+    # _getiter_; that is plain `iter` here, so they would only copy the
+    # sequence. Python's own unpacking does the same and is much faster.
+    g["_iter_unpack_sequence_"] = lambda it, spec, _getiter_: _getiter_(it)
+    g["_unpack_sequence_"] = lambda it, spec, _getiter_: it
 
     return g

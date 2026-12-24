@@ -118,9 +118,10 @@ class TestAC4PlayerSandboxContextSchema:
         assert ctx.consecutive_timeout_count == 5
         assert ctx.module_globals["k"] == "v"
 
-    def test_field_names_exactly_four(self):
+    def test_field_names(self):
         names = {f.name for f in dataclasses.fields(PlayerSandboxContext)}
-        assert names == {"compiled_fn", "module_globals", "consecutive_timeout_count", "disabled"}
+        assert names == {"compiled_fn", "module_globals", "consecutive_timeout_count", "disabled",
+                         "reads_history"}
 
     def test_compiled_fn_accepts_callable(self):
         def fake_fn(*args):

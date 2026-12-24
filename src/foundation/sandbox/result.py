@@ -54,3 +54,4 @@ class PlayerSandboxContext:
     module_globals: dict = field(default_factory=dict)
     consecutive_timeout_count: int = 0
     disabled: bool = False
+    reads_history: bool = True  # False: decide() ignores its third argument

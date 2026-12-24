@@ -628,12 +628,14 @@ class TickEngine:
         # for ball-pickup/goal events that have no responsible player).
         # build_player_state would KeyError on it.
         player_positions = {}
+        player_teams = {}
         for player_id in action_records.keys():
             if player_id == "system":
                 continue
             player_state = gsm.build_player_state(player_id)
             pos = player_state["position"]
             player_positions[player_id] = [pos[0], pos[1]]  # tuple to list
+            player_teams[player_id] = player_state["team"]
 
         # Convert action_records dict values to ActionRecord objects.
         # The synthetic "system" record (emitted by ARE Phase 7 for OOB
@@ -660,10 +662,9 @@ class TickEngine:
                 )
                 action_record_objects.append(action_record)
                 continue
-            player_state = gsm.build_player_state(player_id)
             action_record = ActionRecord(
                 player_id=player_id,
-                team=player_state["team"],
+                team=player_teams[player_id],
                 action=action_dict.get("action", "Hold"),
                 result=action_dict.get("result", "ok"),
                 details=action_dict.copy()  # Include all fields as details
