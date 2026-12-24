@@ -79,6 +79,14 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Field | Default | Description |
 |-------|---------|-------------|
 | Offside | `on` | IFAB Law 11: a free kick when an offside player plays a pass. |
+| Fouls and Cards | `on` | Challenges can be fouls: free kick, penalty, yellow or red card. |
+| Foul per Tackle | `0.35` | Chance that a tackle is a foul, for a player with `offensive` 10. It grows in proportion to that rating. |
+| Foul when Dribbled Past | `0.25` | Chance that a defender who has just been dribbled past brings the carrier down (3D physics). |
+| Caution in own Box | `0.4` | Multiplies both chances inside the player's own penalty area. |
+| Yellow Card Share | `0.25` | Share of fouls that bring a yellow card. |
+| Straight Red Share | `0.006` | Share of fouls that bring a red card. Two yellow cards also send a player off. |
+
+The defaults give about 13 fouls, 3 yellow cards and 0.4 penalties in a nine-minute match, which has about as many goals and shots as a real one. A real match has about 25-29 fouls; a shorter match cannot fit them all without spending most of its time on free kicks.
 
 ### H. Realism
 

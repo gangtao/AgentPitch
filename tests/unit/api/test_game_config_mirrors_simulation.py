@@ -14,7 +14,10 @@ from src.foundation.config_models import SimulationConfig
 
 FIELDS = [(SimulationConfig, "crossbar_height"), (SimulationConfig, "physics_3d_enabled"),
           (SimulationConfig, "ball_bounce"), (SimulationConfig, "ball_rolling_resistance"),
-          (SimulationConfig, "headers_enabled")]
+          (SimulationConfig, "headers_enabled"), (SimulationConfig, "fouls_enabled"),
+          (SimulationConfig, "tackle_foul_base"), (SimulationConfig, "beaten_foul_base"),
+          (SimulationConfig, "foul_box_caution"), (SimulationConfig, "foul_yellow_share"),
+          (SimulationConfig, "foul_red_share")]
 JS = Path("src/api/http_server/static/config-game.js").read_text(encoding="utf-8")
 
 
