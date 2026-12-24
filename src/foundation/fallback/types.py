@@ -24,7 +24,7 @@ __all__ = ["FallbackEvent", "FallbackResult", "ExecutionStatus"]
 class FallbackEvent:
     """Audit-trail record emitted on every non-SUCCESS sandbox result.
 
-    10 fields exactly, in the schema order Match Log System depends on.
+    11 fields, in the schema order Match Log System depends on.
     Per ADR-0012:
       - `event_type` always "fallback"
       - `substituted_action` always "Hold"
@@ -44,6 +44,7 @@ class FallbackEvent:
     execution_time_ms: float
     substituted_action: str       # always "Hold"
     fallback_substituted: bool    # always True
+    error_message: Optional[str] = None   # text of the exception, if there was one
 
 
 @dataclass(frozen=True)

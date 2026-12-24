@@ -98,6 +98,7 @@ class FallbackHandler:
             execution_time_ms=result.execution_time_ms,
             substituted_action="Hold",
             fallback_substituted=True,
+            error_message=getattr(result, "error_message", None),
         )
 
         # Best-effort log emit; swallow any exception (per GDD Rule 7).
