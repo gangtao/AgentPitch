@@ -118,6 +118,7 @@ A list of the player's own recent actions, ordered oldest-first. Useful for impl
 | `Move(dx, dy, speed)` | `dx`, `dy`: direction vector; `speed`: `0.0`–`1.0` ratio | Move in the given direction. Only direction matters; the engine normalises the vector and scales by `player.speed × speed`. |
 | `Pass(target_pos, power)` | `target_pos`: `(x, y)` field coordinate; `power`: `1`–`20` | Kick the ball toward a field position. Effective power is capped by `player.strength`. Accuracy degrades with low `player.passing` skill. |
 | `Shoot(angle, power)` | `angle`: degrees from attack direction; `power`: `1`–`20` | Shoot at goal. `angle=0` aims straight at the centre. Angular error scales with low `player.shooting`. |
+| `Clear(angle, power)` | `angle`: degrees off straight upfield; `power`: `1`–`20` | Kick the ball long to relieve pressure. Not aimed at the goal and not counted as a shot. |
 | `Tackle(target_player_id)` | `target_player_id`: opponent player ID string | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` vs the opponent's; an invalid ID substitutes `Hold()`. |
 
 ### JavaScript and Rust strategies
@@ -138,7 +139,7 @@ pub fn decide(game_state: &str, player_state: &str, history: &str) -> String {
 }
 ```
 
-Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Tackle"`. Malformed returns fall back to `Hold()`.
+Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`. Malformed returns fall back to `Hold()`.
 
 ---
 

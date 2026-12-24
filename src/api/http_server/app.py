@@ -2004,7 +2004,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if payload.source is not None:
             source_content = payload.source
         elif language == "javascript":
-            source_content = f'// Strategy: {payload.name}\n\nfunction decide(game_state, player_state, history) {{\n    // Return one of: {{type:"Hold"}}, {{type:"Move",dx,dy,speed}}, {{type:"Pass",target_pos,power}}, {{type:"Shoot",angle,power}}, {{type:"Tackle",target_player_id}}\n    return {{type: "Hold"}};\n}}'
+            source_content = f'// Strategy: {payload.name}\n\nfunction decide(game_state, player_state, history) {{\n    // Return one of: {{type:"Hold"}}, {{type:"Move",dx,dy,speed}}, {{type:"Pass",target_pos,power}}, {{type:"Shoot",angle,power}}, {{type:"Clear",angle,power}}, {{type:"Tackle",target_player_id}}\n    return {{type: "Hold"}};\n}}'
         elif language == "rust":
             # Rust skeleton: full lib.rs since the user/LLM authors the
             # whole crate (boilerplate + decide_logic). Pulled from the
@@ -2018,7 +2018,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 f"// Strategy: {payload.name}\n" + _tpl.read_text(encoding="utf-8")
             )
         else:
-            source_content = f'\"\"\"Strategy: {payload.name}\"\"\"\n\ndef decide(game_state, player_state, history):\n    \"\"\"Return one of: Hold(), Move(direction), Pass(target_id), Shoot(), Tackle(target_id).\"\"\"\n    return Hold()\n'
+            source_content = f'\"\"\"Strategy: {payload.name}\"\"\"\n\ndef decide(game_state, player_state, history):\n    \"\"\"Return one of: Hold(), Move(direction), Pass(target_id), Shoot(), Clear(), Tackle(target_id).\"\"\"\n    return Hold()\n'
 
         # Build the sidecar from payload.meta (or manual defaults).
         now = _now_iso()

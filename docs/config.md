@@ -71,6 +71,15 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 |-------|---------|-------------|
 | Formation Snap | `off` | When enabled, the engine nudges each player toward their dynamic phase-aware formation anchor each tick. Off by default — strategies fully own positioning. Turn on for a system-assisted helper. |
 
+### H. Realism
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Defensive Shape | `on` | When a team is out of possession, players caught too far upfield are pulled back toward their own goal. The player nearest the ball is never touched. |
+| Defensive Shape Strength | `0.8` | How much of a player's motion the engine may take over (0–1). |
+| Walk-in Restarts | `on` | Takers of free kicks, throw-ins, corners and goal kicks run to the ball while the clock runs. Off restores the old teleport. |
+| Long Shot Save Bonus | `0.5` | Extra keeper skill against long shots, ramping up from the edge of the penalty area. |
+
 ---
 
 ## Match tab

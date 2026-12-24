@@ -62,6 +62,7 @@ enum Action {
     Move { dx: f64, dy: f64, speed: f64 },
     Pass { target_pos: (f64, f64), power: i32 },
     Shoot { angle: f64, power: i32 },
+    Clear { angle: f64, power: i32 },
     Tackle { target_player_id: String },
     Hold,
 }

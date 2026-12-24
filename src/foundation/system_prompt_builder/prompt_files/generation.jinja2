@@ -1,9 +1,9 @@
-{# version: 2.10 #}
+{# version: 2.11 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
 the simulation invokes once per tick for each player on your team. The
-function returns a single Action (Move, Pass, Shoot, Tackle, or Hold)
+function returns a single Action (Move, Pass, Shoot, Clear, Tackle, or Hold)
 based on the current game state. The same function must work for both
 teams, in any roster size, on any field dimensions.
 
@@ -134,8 +134,8 @@ half-time — read them every tick. Never assume team_a attacks +x or any fixed 
 Never hardcode 100×60 or any specific coordinate.
 
 === SECTION 8: ACTION SPACE ===
-5 action types: Move(dx, dy, speed), Pass(target_pos, power), Shoot(angle, power), Tackle(target_player_id), Hold().
-Validation: non-carrier Pass/Shoot → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
+6 action types: Move(dx, dy, speed), Pass(target_pos, power), Shoot(angle, power), Clear(angle, power), Tackle(target_player_id), Hold().
+Validation: non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
 SHOOTING DISCIPLINE (avoid the "dead zone" — a frequent failure that makes a
 team log ZERO shots for a whole match): a strategy hits this when its pass-first
@@ -155,6 +155,20 @@ keep reaching the attacking third, and never take a shot. Prevent it:
   - IMPORTANT: this is about the BALL CARRIER choosing to shoot, NOT about
     pushing extra players up the pitch. Do NOT over-commit the team forward to
     manufacture chances — that leaves you exposed to counter-attacks.
+
+CLEARING AND DEFENDING:
+  - Clear is a long upfield kick for relieving pressure near your own goal.
+    angle is in degrees off straight upfield (0 = parallel to the touchline).
+    Never use Shoot to clear: it aims at the goal and counts as a shot.
+  - When the opponent has the ball, defenders belong GOAL-SIDE of it (closer to
+    your own goal than the ball) and the team should stay compact: about 25-40
+    units from the deepest defender to the highest forward. The engine bends the
+    movement of players caught too far upfield back toward their own goal, so
+    ignoring this costs you control of those players.
+  - Long shots are easy to save. From outside the penalty area prefer a pass
+    that improves the chance unless you are unmarked and central.
+  - Restarts are not instant: the taker runs to the ball first. Until then
+    game_state["ball"]["carrier_id"] is None and restart_kicker names the taker.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the

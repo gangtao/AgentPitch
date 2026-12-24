@@ -11,6 +11,7 @@ Key components:
 - Pass: Kick ball toward target position with power [1, 20]
 - Shoot: Shoot ball at goal with angle and power
 - Tackle: Attempt to tackle target player by player_id
+- Clear: Hoof the ball upfield, away from danger
 - Hold: Stay in current position (universal fallback)
 
 TR-ASCI-001, TR-ASCI-004, TR-ASCI-005
@@ -45,6 +46,8 @@ class Action:
                 return Pass(target_pos=(float(tp[0]), float(tp[1])), power=int(payload["power"]))
             if action_type == "Shoot":
                 return Shoot(angle=float(payload["angle"]), power=int(payload["power"]))
+            if action_type == "Clear":
+                return Clear(angle=float(payload.get("angle", 0.0)), power=int(payload.get("power", 20)))
             if action_type == "Tackle":
                 return Tackle(target_player_id=str(payload["target_player_id"]))
             if action_type == "Hold":
@@ -92,6 +95,22 @@ class Shoot(Action):
     """
     angle: float
     power: int
+
+
+@dataclass(frozen=True)
+class Clear(Action):
+    """Ball carrier kicks the ball long and upfield to relieve pressure.
+
+    Unlike Shoot it is not aimed at the goal and is not counted as a shot
+    (issue #30: Shoot used to double as a clearance).
+
+    Args:
+        angle: Degrees relative to straight upfield (0 = parallel to the
+                touchline). Positive and negative steer toward either flank.
+        power: Kick power in [1, 20]. Capped by player's strength at resolution.
+    """
+    angle: float = 0.0
+    power: int = 20
 
 
 @dataclass(frozen=True)

@@ -34,7 +34,7 @@ The lowest-level abstractions shared by every other layer.
 
 | Module | Responsibility |
 |--------|---------------|
-| `action.py` | Immutable frozen dataclasses: `Action`, `Move`, `Pass`, `Shoot`, `Tackle`, `Hold`. `Action.from_tagged()` normalises return values from JS/Rust sandboxes. |
+| `action.py` | Immutable frozen dataclasses: `Action`, `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold`. `Action.from_tagged()` normalises return values from JS/Rust sandboxes. |
 | `decide_contract.py` | Signature verification for `decide(game_state, player_state, history)` and reference invocation harness. Deep-copies all arguments before passing them to the callback. |
 | `game_state_schema.py` | `GameStateDict` TypedDict + runtime validator. Player IDs are always strings in the format `"{team_id}_{index}"`. |
 | `config_models.py` | Pydantic v2 `MatchConfig`: frozen, strictly validated, shared across core/orchestration. |
@@ -145,7 +145,7 @@ The 7-phase tick structure ensures all player decisions are based on the same sn
 
 All phases read from the Phase 1 snapshot, so no player can observe another player's action in the same tick.
 
-**Cooldown:** A single per-player cooldown timer is triggered by `Pass`, `Shoot`, `Tackle`, and `Pickup`. While a cooldown is active the player can only `Move` or `Hold`. `Move` and `Hold` never trigger a cooldown.
+**Cooldown:** A single per-player cooldown timer is triggered by `Pass`, `Shoot`, `Clear`, `Tackle`, and `Pickup`. While a cooldown is active the player can only `Move` or `Hold`. `Move` and `Hold` never trigger a cooldown.
 
 ---
 
@@ -229,7 +229,7 @@ If a callable `decide` symbol is not found after both steps, the result is `COMP
 
 **Restricted namespace** (`src/foundation/sandbox/namespace.py`): the `module_globals` dict exposes:
 
-- **6 Action classes** — `Action`, `Move`, `Pass`, `Shoot`, `Tackle`, `Hold` — available without import.
+- **7 Action classes** — `Action`, `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold` — available without import.
 - **28 safe builtins** — numeric (`abs`, `max`, `min`, …), sequence (`len`, `range`, `sorted`, `zip`, …), type constructors (`int`, `str`, `list`, `dict`, …), and `isinstance`. Notably absent: `__import__`, `exec`, `eval`, `compile`, `open`, `print`, `getattr`, `setattr`, `globals`, `locals`.
 - **5 RestrictedPython guards** — `_getitem_`, `_getattr_`, `_getiter_`, `_write_`, `_inplacevar_` — required for any dict/list access or augmented assignment to work at all.
 - Augmented assignment (`+=`, `-=`, `*=`, `/=`) is allowed; bitwise and shift variants are blocked.
@@ -404,7 +404,7 @@ All 7 phases read from a single snapshot built at Phase 1. This makes the tick d
 
 ### Unified cooldown
 
-A single cooldown timer per player (ticks) replaces earlier piecemeal cooldown rules. It is triggered only by `Pass`, `Shoot`, `Tackle`, and `Pickup`. `Move` and `Hold` are always available. This simplifies strategy authoring and prevents degenerate pass-immediately-recollect patterns.
+A single cooldown timer per player (ticks) replaces earlier piecemeal cooldown rules. It is triggered only by `Pass`, `Shoot`, `Clear`, `Tackle`, and `Pickup`. `Move` and `Hold` are always available. This simplifies strategy authoring and prevents degenerate pass-immediately-recollect patterns.
 
 ### External LLM settings
 

@@ -72,7 +72,8 @@ class TestPhase7BallPhysics:
         self.mock_gsm.state.ball = self.snap["ball"].copy()
         with patch.object(self.engine, "_attempt_goalkeeper_save", return_value=("caught", "")) as save:
             self.engine._resolve_phase7(self.snap, 10)
-        save.assert_called_once_with(keeper, (goal_x, 30.5), velocity, self.snap, 10)
+        save.assert_called_once_with(
+            keeper, (goal_x, 30.5), velocity, self.snap, 10, shot_distance=None)
 
     # AC-BPS-01: Ball motion delegation to BPS
     def test_calls_bps_advance_ball_with_correct_parameters(self):

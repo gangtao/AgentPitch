@@ -310,6 +310,27 @@ class SimulationConfig(BaseModel):
     # never deadlocks into the stalemate turnover.
     restart_auto_kick_ticks: int = Field(default=20, ge=1, le=300)
 
+    # Defensive shape (issue #30). When a team is out of possession, players
+    # who are too far up the pitch have their movement bent back toward their
+    # own goal (defenders goal-side of the ball, midfield close to it). The
+    # strength caps how much of the motion the engine takes over; the player
+    # nearest the ball is always exempt. False restores strategy-only
+    # positioning.
+    defensive_shape_enabled: bool = Field(default=True)
+    defensive_shape_strength: float = Field(default=0.8, ge=0.0, le=1.0)
+
+    # Walk-in restarts (issue #30). When True, the taker of a free kick,
+    # throw-in, corner or goal kick runs to the ball while the clock runs, and
+    # opponents walk out of the exclusion radius. False restores the old
+    # teleport. After restart_walk_max_ticks the taker is placed on the spot.
+    restart_walk_in_enabled: bool = Field(default=True)
+    restart_walk_max_ticks: int = Field(default=80, ge=1, le=600)
+
+    # Long shots are easier to save (issue #30): extra keeper skill, ramping
+    # from 0 at the edge of the penalty area to this fraction at twice that
+    # distance. 0 disables the effect.
+    long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0)
+
 
 class OutputConfig(BaseModel):
     """

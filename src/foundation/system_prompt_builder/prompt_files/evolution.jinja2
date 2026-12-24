@@ -1,4 +1,4 @@
-{# version: 2.2 #}
+{# version: 2.3 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() callback used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -27,8 +27,8 @@ def decide(game_state: dict, player_state: dict, history: list[dict]) -> Action:
     """Returns one Action per call."""
 
 === SECTION 5: ACTION SPACE ===
-5 action types: Move, Pass, Shoot, Tackle, Hold. Validation rules:
-non-carrier Pass/Shoot → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
+6 action types: Move, Pass, Shoot, Clear(angle, power), Tackle, Hold. Validation rules:
+non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
 SHOOTING DISCIPLINE (avoid the "dead zone"): if the match log shows your team
 took FEW OR ZERO shots despite holding possession and reaching the final third,
@@ -42,6 +42,20 @@ condition OVERLAP the pass-first condition for advanced central carriers — do
 not let the shoot gate sit strictly closer to goal. IMPORTANT: change only the
 CARRIER's shoot/pass decision; do NOT push extra players up the pitch to
 manufacture chances — that exposes you to counter-attacks.
+
+CLEARING AND DEFENDING:
+  - Clear is a long upfield kick for relieving pressure near your own goal.
+    angle is in degrees off straight upfield (0 = parallel to the touchline).
+    Never use Shoot to clear: it aims at the goal and counts as a shot.
+  - When the opponent has the ball, defenders belong GOAL-SIDE of it (closer to
+    your own goal than the ball) and the team should stay compact: about 25-40
+    units from the deepest defender to the highest forward. The engine bends the
+    movement of players caught too far upfield back toward their own goal, so
+    ignoring this costs you control of those players.
+  - Long shots are easy to save. From outside the penalty area prefer a pass
+    that improves the chance unless you are unmarked and central.
+  - Restarts are not instant: the taker runs to the ball first. Until then
+    game_state["ball"]["carrier_id"] is None and restart_kicker names the taker.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the

@@ -67,6 +67,9 @@ def compute_match_stats(events: list[dict], meta: dict) -> dict:
     # Round distance_run to 1 decimal
     for pstats in player_stats.values():
         pstats["distance_run"] = round(pstats["distance_run"], 1)
+        pstats["xg"] = round(pstats["xg"], 3)
+    for tstats in team_stats.values():
+        tstats["xg"] = round(tstats["xg"], 3)
 
     # Surface team display names (team_id / name) from meta.teams.
     teams_meta = (meta or {}).get("teams") or {}
@@ -144,6 +147,8 @@ def _empty_team_stats() -> dict[str, dict]:
             "penalties_scored": 0,
             "gk_saves_caught": 0,
             "gk_saves_parried": 0,
+            "xg": 0.0,
+            "clearances": 0,
         }
     return {"team_a": _zeros(), "team_b": _zeros()}
 
@@ -173,6 +178,8 @@ def _empty_player_stats(info: dict) -> dict:
         "gk_saves_caught": 0,
         "gk_saves_parried": 0,
         "callback_failures": 0,
+        "xg": 0.0,
+        "clearances": 0,
     }
 
 
@@ -252,6 +259,10 @@ def _update_assist_state(
         else:
             assist_state["armed"] = None
         assist_state["open_pass"] = None
+    elif action == "clear":
+        # A hoofed clearance is not a deliberate assist.
+        assist_state["open_pass"] = None
+        assist_state["armed"] = None
     elif action == "tackle":
         if result not in _TACKLE_NO_OP_RESULTS:
             assist_state["open_pass"] = None
@@ -397,10 +408,15 @@ def _process_action(
             ps["callback_failures"] += 1
 
     if action == "shoot":
-        if ts:
-            ts["shots"] += 1
-        if ps:
-            ps["shots"] += 1
+        for stats in (ts, ps):
+            if stats:
+                stats["shots"] += 1
+                stats["xg"] += details.get("xg") or 0.0
+
+    elif action == "clear":
+        for stats in (ts, ps):
+            if stats:
+                stats["clearances"] += 1
 
     elif action == "pass":
         if ts:

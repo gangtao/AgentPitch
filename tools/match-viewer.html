@@ -2075,6 +2075,7 @@ function computeMatchStats(events, meta) {
       // Issue #38 (IFAB Law 12): fouls, cards, penalties.
       fouls: 0, yellow_cards: 0, red_cards: 0,
       penalties_awarded: 0, penalties_scored: 0,
+      xg: 0, clearances: 0,
     };
   }
   // Player stats template
@@ -2089,6 +2090,7 @@ function computeMatchStats(events, meta) {
       // Issue #38 (IFAB Law 12): fouls committed + cards, keyed per player.
       fouls: 0, yellow_cards: 0, red_cards: 0,
       callback_failures: 0,
+      xg: 0, clearances: 0,
     };
   }
 
@@ -2207,6 +2209,8 @@ function _updateAssistState(rec, st, teamStats, playerStats, roster) {
       st.armed = null;
     }
     st.open_pass = null;
+  } else if (action === 'clear') {
+    st.open_pass = null; st.armed = null;
   } else if (action === 'tackle') {
     if (!_TACKLE_NO_OP_RESULTS.has(result)) {
       st.open_pass = null; st.armed = null;
@@ -2320,8 +2324,11 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
   }
 
   if (action === 'shoot') {
-    if (ts) ts.shots++;
-    if (ps) ps.shots++;
+    if (ts) { ts.shots++; ts.xg += details.xg || 0; }
+    if (ps) { ps.shots++; ps.xg += details.xg || 0; }
+  } else if (action === 'clear') {
+    if (ts) ts.clearances++;
+    if (ps) ps.clearances++;
   } else if (action === 'pass') {
     if (ts) ts.passes_attempted++;
     if (ps) ps.passes_attempted++;
@@ -2568,7 +2575,9 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       ['Assists',       ta.assists ?? 0,                tb.assists ?? 0],
       ['Shots',         ta.shots ?? 0,                  tb.shots ?? 0],
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
+      ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
       ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
       ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
       ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
       ['Dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
@@ -3194,7 +3203,7 @@ function _scanTickFx(tick) {
     const pos = positions[pid];
 
     // Pass — trajectory from passer to landing.
-    if (a.action === "Pass" && result === "ok" && pos) {
+    if ((a.action === "Pass" || a.action === "Clear") && result === "ok" && pos) {
       const land = Array.isArray(details.landing_pos) ? details.landing_pos
                  : Array.isArray(details.target_pos)  ? details.target_pos : null;
       if (land) {
@@ -3575,10 +3584,18 @@ function extractEventRows(allTicksData) {
         continue;
       }
       if (action === "Shoot") {
-        const power = details.effective_power || details.power || "?";
+        // xG + distance since issue #30; older logs fall back to power.
+        const info = details.xg != null
+          ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
+          : `power=${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `SHOT by ${_label(pid)} (power=${power})`,
+          label: `SHOT by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
+        continue;
+      }
+      if (action === "Clear") {
+        rows.push({ tick: t.tick, team, icon: "↗",
+          label: `CLEARANCE by ${_label(pid)}`, cls: "ev-pass" });
         continue;
       }
       if (action === "Pass") {
