@@ -203,6 +203,11 @@ class SimulationConfig(BaseModel):
     shot_max_angle: float = Field(default=0.30, ge=0.0, le=1.5)
     # Tackle outcome split: of contests where tackler "wins" (draw < base prob),
     # this fraction become clean takes; the rest become deflections (blocked).
+    # Issue #135: how strongly the better player wins a duel (tackles and
+    # dribbles): a^c / (a^c + b^c). 1 = plain ratio, where 18 beats 14 only
+    # 56% of the time; at 2.5 it is 65%.
+    duel_contrast: float = Field(default=2.5, ge=0.0, le=8.0)
+
     tackle_clean_share: float = Field(default=0.55, ge=0.0, le=1.0)
     # Floor probability of a deflection even when the tackler "loses" the
     # base contest — physical contact often dislodges the ball.

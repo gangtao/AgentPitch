@@ -55,6 +55,9 @@ class GameConfig(BaseModel):
     # Source: SimulationConfig.shot_max_angle
     shot_max_angle: float = Field(default=0.30, ge=0.0, le=1.0, description="Maximum shot angle deviation (radians)")
 
+    # Source: SimulationConfig.duel_contrast
+    duel_contrast: float = Field(default=2.5, ge=0.0, le=8.0, description="How strongly the better player wins a duel (1 = plain ratio)")
+
     # Source: SimulationConfig.tackle_clean_share
     tackle_clean_share: float = Field(default=0.55, ge=0.0, le=1.0, description="Fraction of successful tackles that are clean")
 
