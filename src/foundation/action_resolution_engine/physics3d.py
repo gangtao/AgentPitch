@@ -60,11 +60,13 @@ CLEAR_ANGLE = 36.0
 
 # Shots.
 DEFAULT_SHOT_HEIGHT = 0.9
+SHOT_TRAP_SHARE = 0.2            # stopping a shot dead is much rarer than blocking it
 SHOT_HEIGHT_SPREAD = 0.42        # rad at zero skill, before the spread exponent
 
 # Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
 KEEPER_REACTION = 0.30
 KEEPER_DIVE_SPEED = 2.8
+KEEPER_FULL_VIEW = 0.25          # seconds after his reaction in which pace still surprises him
 KEEPER_BODY_REACH = 0.8
 KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT
 KEEPER_HEIGHT = 1.88
@@ -563,6 +565,9 @@ class Physics3D:
         """Trap, block or miss a ball at foot to chest height."""
         player = on_pitch[pid]
         speed = ball.speed * self._dt            # units per tick, like the planar engine
+        fast_shot = self._is_shot and speed >= 1.2
+        if fast_shot and player["team"] == self.are._last_touching_team:
+            return None                          # he gets out of the way of his team's shot
         ratio = min(1.0, distance / self.are._sim_float("ball_control_range_outfield", 1.0))
         factor = self.are._injury_factor(player)
         skill = max(player["skill"], player["save"] if player["role"] == "GK" else 0) * factor
@@ -572,6 +577,8 @@ class Physics3D:
         # Trapping a ball meant for you is far easier than intercepting one.
         pace = 1.2 if player["team"] == self.are._last_touching_team else 3.5
         control = skill / (skill + (1.0 + ratio) * (pace * speed * speed + 1.5 * ball.z * speed))
+        if fast_shot:
+            control *= SHOT_TRAP_SHARE
         if self._draw(tick, pid, "ball_control") < control * alert:
             return {"event": "controlled", "by": pid}
         if speed < 1.2:
@@ -584,7 +591,13 @@ class Physics3D:
             return None
         # The ball squirts off the body: mostly onward, slower, a little up.
         keep = 0.3 + 0.3 * self._draw(tick, pid, "shot_deflect_speed")
-        turn = (self._draw(tick, pid, "shot_deflect_angle") - 0.5) * math.radians(200.0)
+        side = 2.0 * self._draw(tick, pid, "shot_deflect_angle") - 1.0
+        if self._is_shot:
+            # A shot usually glances off a leg and goes on, often behind for a corner.
+            keep = 0.35 + 0.5 * (keep - 0.3) / 0.3
+            turn = math.copysign(math.radians(12.0 + 88.0 * side * side), side)
+        else:
+            turn = side * math.radians(100.0)
         heading = math.atan2(ball.vy, ball.vx) + turn
         out = ball.speed * keep
         lift = out * 0.6 * self._draw(tick, pid, "shot_deflect_lift")
@@ -731,20 +744,21 @@ class Physics3D:
         needed = math.hypot(math.hypot(ball.x - kx, ball.y - ky), max(0.0, abs(ball.z - 0.9) - 0.3))
         margin = reach - needed
         pace = ball.speed / 10.0
-        chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (rating + self.save_difficulty(pace))
+        chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (
+            rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
         draw = self._draw(tick, keeper, "goalkeeper_save")
         if draw >= chance:
             return None
-        hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.5 - 0.3 * pace + 0.2 * margin))
+        hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.35 - 0.35 * pace + 0.2 * margin))
         if draw < chance * hold:
             return {"event": "caught", "by": keeper}
         pitch = self._pitch()
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         near_post = min(1.0, abs(ball.y - centre_y) / (pitch.goal_top - centre_y))
         away = 1.0 if kx < pitch.width / 2.0 else -1.0
-        push_wide = self._draw(tick, keeper, "save_block_oob") < 0.15 + 0.35 * near_post
+        push_wide = self._draw(tick, keeper, "save_block_oob") < 0.4 + 0.4 * near_post
         turn = self._draw(tick, keeper, "save_block_angle")
         side = 1.0 if ball.y >= centre_y else -1.0
         if push_wide:
@@ -764,6 +778,15 @@ class Physics3D:
             spot.x += away * 0.3
         self._redirect(spot, velocity, tick)
         return {"event": "parried", "by": keeper, "push_wide": push_wide}
+
+    @staticmethod
+    def surprise(elapsed: float) -> float:
+        """Share of a shot's pace that still beats a keeper who had time to see it.
+
+        1 for shots from close range, falling with the time since the kick
+        (after his reaction): about 0.5 from 20 m and 0.3 from 30 m.
+        """
+        return min(1.0, (KEEPER_FULL_VIEW / max(elapsed, 1e-6)) ** 1.5)
 
     @staticmethod
     def save_difficulty(pace: float) -> float:
