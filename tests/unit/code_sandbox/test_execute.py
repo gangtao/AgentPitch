@@ -104,7 +104,7 @@ class TestACSandbox06TimeoutDoesNotCrashSim:
         result = sb.execute("team_b_0", {}, {}, [])
         assert result.status is ExecutionStatus.SUCCESS
         # No leftover timer
-        assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
+        assert signal.getitimer(signal.ITIMER_VIRTUAL) == (0.0, 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +273,7 @@ class TestACSandbox16ErrorTypeSanitization:
 
 
 # ---------------------------------------------------------------------------
-# AC-extra: timer always cancelled (no leftover ITIMER_REAL after any path)
+# AC-extra: timer always cancelled (no leftover ITIMER_VIRTUAL after any path)
 # ---------------------------------------------------------------------------
 
 
@@ -288,7 +288,7 @@ class TestACExtraTimerAlwaysCancelled:
         sb = Sandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", body)
         sb.execute("team_a_0", {}, {}, [])
-        assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
+        assert signal.getitimer(signal.ITIMER_VIRTUAL) == (0.0, 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -308,12 +308,12 @@ class TestACExtraSignalHandlerRestored:
         _compile_decide(sb, "team_a_0", body)
         # Install sentinel handler
         sentinel = lambda s, f: None  # noqa: E731
-        installed = signal.signal(signal.SIGALRM, sentinel)
+        installed = signal.signal(signal.SIGVTALRM, sentinel)
         try:
             sb.execute("team_a_0", {}, {}, [])
-            assert signal.getsignal(signal.SIGALRM) is sentinel
+            assert signal.getsignal(signal.SIGVTALRM) is sentinel
         finally:
-            signal.signal(signal.SIGALRM, installed)
+            signal.signal(signal.SIGVTALRM, installed)
 
 
 # ---------------------------------------------------------------------------
@@ -382,7 +382,7 @@ class TestNoCompiledContext:
 
 
 class TestTimeoutRaceInExceptionHandler:
-    """Regression: SIGALRM firing inside an except handler must not escape execute()."""
+    """Regression: SIGVTALRM firing inside an except handler must not escape execute()."""
 
     def test_timeout_during_exception_handling_does_not_propagate(self):
         # Strategy raises KeyError, then the timer fires while handling it.
@@ -420,10 +420,40 @@ def test_alarm_delivered_while_cancelling_does_not_escape(monkeypatch, body):
 
     def late_alarm(which, seconds, *rest):
         if seconds == 0:
-            python_sandbox._timeout_handler(signal.SIGALRM, None)
+            python_sandbox._timeout_handler(signal.SIGVTALRM, None)
         return real(which, seconds, *rest)
 
     monkeypatch.setattr(signal, "setitimer", late_alarm)
     result = sandbox.execute("p", {}, {}, [])
     assert result.status in (python_sandbox.ExecutionStatus.SUCCESS,
                              python_sandbox.ExecutionStatus.EXCEPTION)
+
+
+def test_budget_is_cpu_time_not_wall_clock():
+    """A stalled host must not turn into a strategy timeout: seeded matches
+    have to replay identically on a busy machine."""
+    import time
+
+    from src.foundation.sandbox.python_sandbox import RestrictedPythonSandbox
+
+    sandbox = RestrictedPythonSandbox(timeout_ms=5.0)
+    sandbox.compile("p", "def decide(g, p, h):\n    stall()\n    return Hold()\n")
+    sandbox._contexts["p"].module_globals["stall"] = lambda: time.sleep(0.05)
+    assert sandbox.execute("p", {}, {}, []).status.name == "SUCCESS"
+
+    sandbox.compile("p", "def decide(g, p, h):\n    while True:\n        pass\n")
+    assert sandbox.execute("p", {}, {}, []).status.name == "TIMEOUT"
+
+
+def test_garbage_collection_is_paused_and_restored():
+    import gc
+
+    from src.foundation.sandbox.python_sandbox import RestrictedPythonSandbox
+
+    sandbox = RestrictedPythonSandbox()
+    sandbox.compile("p", "def decide(g, p, h):\n    seen(gc_on())\n    return Hold()\n")
+    seen = []
+    sandbox._contexts["p"].module_globals.update(seen=seen.append, gc_on=gc.isenabled)
+    assert gc.isenabled()
+    sandbox.execute("p", {}, {}, [])
+    assert seen == [False] and gc.isenabled()

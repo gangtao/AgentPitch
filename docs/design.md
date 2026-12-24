@@ -193,7 +193,7 @@ class SandboxResult:
 |--------|---------|
 | `SUCCESS` | Valid `Action` returned |
 | `COMPILE_ERROR` | Source failed AST compile or module-body execution |
-| `TIMEOUT` | Exceeded 5 ms wall-clock budget |
+| `TIMEOUT` | Exceeded 5 ms CPU-time budget |
 | `EXCEPTION` | Callback raised an exception |
 | `INVALID_RETURN` | Callback returned a non-`Action` value (or generator/coroutine) |
 | `DISABLED` | Circuit breaker tripped; returns `Hold()` without calling the code |
@@ -220,9 +220,9 @@ If a callable `decide` symbol is not found after both steps, the result is `COMP
 `execute()` procedure:
 
 1. **Deep-copy** `game_state`, `player_state`, and `history` before arming the timer (copy cost is measured separately as `serialization_ms`).
-2. **Arm timer** — `signal.setitimer(ITIMER_REAL, 5 ms)` pointing at `_timeout_handler`.
+2. **Arm timer** — `signal.setitimer(ITIMER_VIRTUAL, 5 ms)` pointing at `_timeout_handler`. The budget is CPU time, so a busy host cannot cause a timeout and seeded matches stay reproducible. Garbage collection is paused for the call.
 3. **Call** `compiled_fn(gs_copy, ps_copy, h_copy)`.
-4. **Disarm timer** immediately in the `finally` block and restore the prior `SIGALRM` handler.
+4. **Disarm timer** immediately in the `finally` block and restore the prior `SIGVTALRM` handler.
 5. **Validate return** — must be an `Action` instance that is not a generator or coroutine.
 
 **Timeout sentinel:** `_SandboxTimeoutError` subclasses `BaseException`, not `Exception`, so an LLM-generated `except Exception` block cannot swallow it. A second safety net catches any `_SandboxTimeoutError` that fires inside an exception handler before the `setitimer(0)` call executes.
