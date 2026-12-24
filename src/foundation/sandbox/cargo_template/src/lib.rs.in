@@ -27,6 +27,8 @@ struct GameState {
     field: Field,
     my_team: String,
     my_player_id: String,
+    #[serde(default)]
+    restart_kicker: Option<String>,
 }
 
 #[derive(Deserialize)]

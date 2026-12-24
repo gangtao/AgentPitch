@@ -101,6 +101,27 @@ _FORMAT_REMINDER = (
 )
 
 
+def _describe(kind: str, result) -> str:
+    """One-line reason for a rejected strategy, with the message if there is one."""
+    reason = result.error_type or result.status.value
+    message = getattr(result, "error_message", None)
+    return f"{kind}: {reason}" + (f": {str(message)[:300]}" if message else "")
+
+
+def _repair_prompt(prompt: str, code: str, error: str) -> str:
+    """Ask again with the rejected code and the reason it was rejected.
+
+    The full prompt stays in front: errors such as a forbidden import are only
+    understandable together with the sandbox rules.
+    """
+    return (
+        f"{prompt}\n\nIMPORTANT: your previous reply was rejected: {error}\n"
+        f"The rejected code:\n\n{code}\n\n"
+        "Fix this problem and follow the sandbox rules above. Reply with exactly "
+        "one fenced code block holding the full corrected source, and nothing else."
+    )
+
+
 def _smoke_inputs() -> tuple:
     """Mock (game_state, player_state, history) matching the prompt template's
     SECTION 2-4 schemas — minimal but typed so the strategy's first call doesn't
@@ -354,7 +375,8 @@ async def _generate(args: argparse.Namespace) -> dict:
             sandbox = Sandbox()
         compile_result = sandbox.compile("standalone", code)
         if compile_result.status != ExecutionStatus.SUCCESS:
-            last_err = f"compile_error: {compile_result.error_type or 'unknown'}"
+            last_err = _describe("compile_error", compile_result)
+            active_prompt = _repair_prompt(prompt_result.text, code, last_err)
             continue
 
         # Smoke-execute with mock data. Catches runtime issues (e.g., bare
@@ -364,9 +386,10 @@ async def _generate(args: argparse.Namespace) -> dict:
         smoke_result = sandbox.execute("standalone", *_smoke_inputs())
         if smoke_result.status != ExecutionStatus.SUCCESS:
             last_err = (
-                f"runtime_error: {smoke_result.error_type or 'unknown'} on smoke-test "
+                f"{_describe('runtime_error', smoke_result)} on smoke-test "
                 f"(common cause: forbidden import or use of restricted builtin)"
             )
+            active_prompt = _repair_prompt(prompt_result.text, code, last_err)
             continue
 
         # Success — return the code; the API caller decides where to save it.

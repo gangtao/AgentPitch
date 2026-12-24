@@ -1,6 +1,6 @@
 # Matches
 
-The **Matches** section is where you run individual matches, watch them play out in real time, and review the results. Navigate to it from the left sidebar.
+The **Matches** section is where you run individual matches, watch them, and review the results. Navigate to it from the left sidebar.
 
 ---
 
@@ -34,9 +34,9 @@ A **Preview** panel at the bottom confirms the key parameters of the selected co
 
 ![Waiting for result](imgs/match/match_waiting_results.png)
 
-After clicking **Start Match** the engine launches as a background process. The live view shows **Waiting for match result** with a running elapsed timer while the engine initialises and starts producing tick data. This phase typically lasts a few seconds.
+After clicking **Start Match** the engine plays the whole match as a background process. The page shows **Waiting for match result** with a running timer, and the match loads by itself when it is finished.
 
-The scoreboard header is already visible with the match ID and seed, and the playback controls appear at the bottom. The live view canvas loads automatically as soon as the first ticks arrive.
+A 5-minute 11v11 match usually takes well under a minute with Python strategies and somewhat longer with JavaScript.
 
 ---
 
@@ -44,7 +44,7 @@ The scoreboard header is already visible with the match ID and seed, and the pla
 
 ![Live view](imgs/match/match_liveview.png)
 
-The live view renders the match in real time on a top-down pitch.
+The live view plays the finished match on a top-down pitch or in 3D.
 
 ### Scoreboard header
 
@@ -54,13 +54,13 @@ The live view renders the match in real time on a top-down pitch.
 | Score | Current score for Home (Team A) and Away (Team B). |
 | Possession | Which team currently holds the ball. |
 | Carrier | Player ID of the ball carrier (e.g. `#4`). |
-| Live indicator | Pulsing **LIVE** badge while the match is running. |
+| Live indicator | Pulsing **LIVE** badge during playback. |
 | Clock | Elapsed match time (top) and remaining time (bottom). |
 | STATS button | Switch to the statistics view (see below). |
 
 ### Pitch
 
-Players are shown as numbered circles — amber for Team A, purple for Team B. The ball is the small white dot. The pitch renders goals at each end, the centre circle, and penalty areas.
+Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams-tab)); goalkeepers wear their own. The pitch renders goals at each end, the centre circle, and penalty areas.
 
 ### 3D view
 
@@ -103,6 +103,8 @@ Each entry shows the tick, the acting team and player, the action taken, and any
 | `TACKLE by B #3` | Player 3 of Team B attempted a tackle. |
 | `DRIBBLE by B #1 stolen by A #2` | A dribble attempt that was intercepted. |
 | `PARRY by B #1 from A #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
+| `HEADER by A #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
+| `OFF THE CROSSBAR — shot by A #9` | The ball hit the goal frame and stayed in play. |
 | `CORNER by A #3 from bottom-right` | A corner kick awarded to Team A. |
 | `GOAL KICK by B #1` | Goal kick taken by Team B's goalkeeper. |
 

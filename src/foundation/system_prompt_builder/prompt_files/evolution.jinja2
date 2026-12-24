@@ -1,4 +1,4 @@
-{# version: 2.7 #}
+{# version: 2.8 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() callback used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -99,6 +99,9 @@ CLEARING AND DEFENDING:
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then
     game_state["ball"]["carrier_id"] is None and restart_kicker names the taker.
+  - When restart_kicker equals my_player_id and you have the ball,
+    you are taking the restart: Pass, Shoot or Clear. Move is refused, and after
+    about 2 seconds the engine passes for you.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the

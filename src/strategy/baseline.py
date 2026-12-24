@@ -132,6 +132,27 @@ def decide(game_state, player_state, history):
     # shooting, more patient build-up. Cuts the shot-per-match count from
     # ~50 toward the 5-15 real-soccer range; cuts possession churn by
     # building up patiently instead of dribble-into-pressure.
+    # Restart (throw-in, free kick, corner, kick-off): the ball must be kicked,
+    # running with it is refused. Play it to the nearest free team-mate, one
+    # who is further forward if possible.
+    if has_ball and game_state.get("restart_kicker") == my_id:
+        if on_cooldown:
+            return Hold()
+        best_tm_pos = None
+        best_score = 1e9
+        for pid, p in teammates():
+            if p["role"] == "GK":
+                continue
+            d = dist(my_pos, p["position"])
+            _, marked_d = closest_opponent_to(p["position"])
+            behind = abs(p["position"][0] - opp_goal_x) > abs(my_pos[0] - opp_goal_x)
+            score = d + (15.0 if marked_d < 3.0 else 0.0) + (8.0 if behind else 0.0)
+            if d > 4.0 and score < best_score:
+                best_score = score
+                best_tm_pos = p["position"]
+        if best_tm_pos is not None:
+            return Pass(target_pos=best_tm_pos, power=14)
+
     if has_ball:
         d_to_goal = dist(my_pos, (opp_goal_x, goal_y))
         in_opp_half = (my_pos[0] > halfway_x) if own_half_low else (my_pos[0] < halfway_x)

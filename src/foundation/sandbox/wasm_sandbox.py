@@ -42,6 +42,7 @@ import wasmtime
 
 from src.foundation.action import Action, Hold
 from src.foundation.sandbox.result import SandboxResult
+from src.foundation.sandbox.shared_argument import SharedArgument
 from src.foundation.sandbox.status import ExecutionStatus
 from src.foundation.sandbox.wasm_compile import (
     WasmCompileError,
@@ -148,6 +149,8 @@ class WasmtimeSandbox:
         self.cache_dir = cache_dir or DEFAULT_CACHE_DIR
         self._rng_seed = rng_seed
         self._contexts: dict[str, _WasmPlayerContext] = {}
+        self._history_bytes = SharedArgument(
+            lambda history: msgpack.dumps(history, use_bin_type=True))
 
     @property
     def language(self) -> str:
@@ -278,10 +281,10 @@ class WasmtimeSandbox:
 
         serial_start_ns = time.perf_counter_ns()
         try:
-            payload = msgpack.dumps(
-                (game_state, player_state, history),
-                use_bin_type=True,
-            )
+            # A three-element array: its one-byte header, then the elements.
+            payload = (b"\x93" + msgpack.dumps(game_state, use_bin_type=True)
+                       + msgpack.dumps(player_state, use_bin_type=True)
+                       + self._history_bytes(history))
         except Exception as e:
             return SandboxResult(
                 status=ExecutionStatus.EXCEPTION,

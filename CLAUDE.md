@@ -43,7 +43,7 @@ Config (YAML/API) → MatchConfig
       each tick: GameStateManager.build_tick_snapshot()
                → Sandbox.execute() → Action
                → ActionResolutionEngine.resolve()
-               → PlayerMovementSystem / BallPhysicsSystem mutate state
+               → Physics3D (or the flat model) moves players and ball
                → MatchLog records tick
   → Post-Match Evolution Pipeline (PMEP): LLM evolves strategy based on match log
 ```
@@ -56,7 +56,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 | Path | Responsibility |
 |------|---------------|
-| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold` frozen dataclasses returned by every `decide()` |
+| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold` frozen dataclasses returned by every `decide()`; optional `loft`, `height` and `curve` steer the ball's flight |
 | `src/foundation/decide_contract.py` | Signature verification and reference invocation harness for `decide(game_state, player_state, history)` callbacks |
 | `src/foundation/game_state_schema.py` | `GameStateDict` TypedDict + runtime validator; player IDs are `str` in format `{team_id}_{index}` (ADR-0004) |
 | `src/foundation/sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox` |
@@ -66,10 +66,21 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/system_prompt_builder/` | Jinja2 templates for generation and evolution prompts |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |
 | `src/core/game_state_manager.py` | Holds authoritative match state; builds per-tick snapshots |
-| `src/core/player_movement_system.py` / `ball_physics_system.py` | Stateless functions that mutate game state |
+| `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum. Pure functions, no randomness |
+| `src/foundation/action_resolution_engine/physics3d.py` | Connects the physics to the tick phases: kicks, contacts, headers, saves |
+| `src/core/player_movement_system.py` / `ball_physics_system.py` | Move resolution, and the flat model used when `physics_3d_enabled` is off |
 | `src/orchestration/tick_engine/` | Composition root: constructs all 7 subsystems, runs tick loop |
 | `src/api/http_server/app.py` | FastAPI app; spawns CLI subprocesses for strategy generation, cup-run, league-run |
 | `data/global-defaults.yaml` | Default simulation constants (field size, tick rate, physics knobs) |
+
+### Two match viewers
+
+`src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D renderer `static/pitch3d.js` is embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` fails when they differ.
+
+### Settings and prompts
+
+- Game-tab settings only reach matches if they are fields of `SimulationConfig`; `MatchParams` fields come from the match config.
+- The prompt templates in `system_prompt_builder/prompt_files/` exist for Python, JavaScript and Rust, each for generation and evolution. A change to the `decide()` contract touches all six, the Rust crate template, and the version pinned in the tests.
 
 ### Player ID convention (ADR-0004)
 

@@ -12,15 +12,17 @@ from __future__ import annotations
 import copy
 import gc
 import inspect
+import pickle
 import signal
 import time
-from typing import Dict
+from typing import Any, Dict
 
 from RestrictedPython import compile_restricted
 
 from src.foundation.action import Action, Hold
 from src.foundation.sandbox.namespace import make_restricted_globals
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
+from src.foundation.sandbox.shared_argument import SharedArgument
 from src.foundation.sandbox.status import ExecutionStatus
 
 
@@ -28,6 +30,23 @@ class _SandboxTimeoutError(BaseException):
     """Sentinel raised by the SIGVTALRM handler. Subclasses BaseException so
     LLM-generated `try: ... except Exception:` blocks cannot swallow it.
     """
+
+
+def _freeze(value: Any) -> tuple[bytes | None, Any]:
+    """Snapshot a value so that `_restore` can make independent copies of it.
+
+    Pickling plain dicts, lists and tuples is several times faster than
+    `copy.deepcopy` and gives the same result.
+    """
+    try:
+        return pickle.dumps(value, pickle.HIGHEST_PROTOCOL), None
+    except Exception:  # noqa: BLE001 — something unpicklable: copy it the slow way
+        return None, copy.deepcopy(value)
+
+
+def _restore(frozen: tuple[bytes | None, Any]) -> Any:
+    data, value = frozen
+    return pickle.loads(data) if data is not None else copy.deepcopy(value)
 
 
 # True only while a callback is running. The alarm can be delivered after the
@@ -55,6 +74,7 @@ class RestrictedPythonSandbox:
         self.timeout_ms = timeout_ms
         self.consecutive_failures_limit = consecutive_failures_limit
         self._contexts: Dict[str, PlayerSandboxContext] = {}
+        self._frozen_history = SharedArgument(_freeze)
 
     @property
     def language(self) -> str:
@@ -154,9 +174,9 @@ class RestrictedPythonSandbox:
         # Deep-copy BEFORE arming timer (deep-copy is bounded; not subject to timeout).
         # Timed separately so callers can distinguish serialisation vs execution cost.
         serial_start_ns = time.perf_counter_ns()
-        gs_copy = copy.deepcopy(game_state)
-        ps_copy = copy.deepcopy(player_state)
-        h_copy = copy.deepcopy(history)
+        gs_copy = _restore(_freeze(game_state))
+        ps_copy = _restore(_freeze(player_state))
+        h_copy = _restore(self._frozen_history(history))
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         global _callback_running
@@ -197,6 +217,7 @@ class RestrictedPythonSandbox:
                     serialization_ms=serial_ms,
                     execution_time_ms=elapsed_ms,
                     error_type=type(e).__name__,
+                    error_message=str(e),
                 )
         except _SandboxTimeoutError:
             # Safety net: timer fired inside an exception handler before the

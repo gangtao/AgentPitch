@@ -75,3 +75,18 @@ async def test_retry_after_reasoning_leak_adds_format_reminder(monkeypatch, tmp_
     assert result["ok"] is True
     assert "previous reply" not in seen[0].contents
     assert "previous reply" in seen[1].contents
+
+
+@pytest.mark.parametrize("bad,reason", [
+    ("def decide(game_state, player_state, history):\n    return Hold(", "SyntaxError"),
+    ("def decide(game_state, player_state, history):\n    return Move(math.pi, 0.0, 1.0)",
+     "name 'math' is not defined"),
+])
+async def test_rejected_code_is_sent_back_with_the_reason(monkeypatch, tmp_path, bad, reason):
+    seen = []
+    _install_fake_client(monkeypatch, [_response(f"```python\n{bad}\n```"), _response(GOOD)], seen)
+    result = await gs._generate(_args(tmp_path))
+    assert result["ok"] is True
+    retry = seen[1].contents
+    assert retry.startswith(seen[0].contents)          # the rules stay in the prompt
+    assert reason in retry and bad in retry

@@ -10,9 +10,11 @@ Navigate to Config from the left sidebar at any time. Changes take effect on the
 
 ![Game config](imgs/config/config_game.png)
 
-The Game tab controls global simulation physics and timing constants that apply to every match. These values are loaded from `data/global-defaults.yaml` and saved back there on **Save**.
+The Game tab controls simulation physics and rules for every match. These values are loaded from `data/global-defaults.yaml` and saved back there on **Save**.
 
 ### A. Match defaults
+
+> These values do not change matches. Tick rate, duration, field size, and seed come from the match configuration ([Match tab](#match-tab)), and the goal is always 7.32 units wide unless its YAML sets `goal_height`. Sections B to J apply to every match.
 
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
@@ -71,7 +73,15 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 |-------|---------|-------------|
 | Formation Snap | `off` | When enabled, the engine nudges each player toward their dynamic phase-aware formation anchor each tick. Off by default — strategies fully own positioning. Turn on for a system-assisted helper. |
 
+### G. Match rules
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Offside | `on` | IFAB Law 11: a free kick when an offside player plays a pass. |
+
 ### H. Realism
+
+![Realism settings](imgs/config/config_game_realism.png)
 
 | Field | Default | Description |
 |-------|---------|-------------|
@@ -249,10 +259,6 @@ API keys are resolved in this priority order: UI field → environment variable 
 
 ## Storage tab
 
-The Storage tab sets the **data home** directory — the root folder where AgentPitch persists strategies, match configs, logs, and provider settings.
+The Storage tab shows the **data home** directory — the root folder where AgentPitch persists strategies, match configs, logs, and provider settings.
 
-| Field | Default | Description |
-|-------|---------|-------------|
-| Data Home | `./data` | Absolute or `~`-relative path to the data directory. The path must exist and be writable, or its parent must be writable so AgentPitch can create it. Paths with `..` components are rejected. |
-
-Changes to Data Home take effect after the next server restart.
+The directory is fixed when the server starts and cannot be changed here. Use `agent-pitch serve --data-dir PATH` to choose another one (default: `./data`).
