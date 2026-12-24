@@ -16,6 +16,9 @@ from src.foundation.action_resolution_engine.defensive_shape import corrected_ac
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 import src.core.ball_physics_system as bps
+from src.core.injury_model import (
+    CHALLENGE_FORCE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +41,8 @@ OFFENSIVE_TACKLE_WEIGHT = 0.15
 # zone before walk-in restarts (Law 17 corners, Law 15 throw-ins).
 CORNER_EXCLUSION_RADIUS = 9.15
 THROW_IN_EXCLUSION_RADIUS = 2.0
+# Law 8: everyone else stays 4 m away from a dropped ball (issue #102).
+DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
 # Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
@@ -338,6 +343,8 @@ class ActionResolutionEngine:
             if pid not in action_records:
                 action_records[pid] = {"action": "Hold", "result": "ok", "tick": tick}
             action_records[pid].update(goal_record)
+
+        self._resolve_injuries(validated_actions, snap, tackle_records, action_records, tick)
 
         # Stamina / health drain + recovery (added 2026-04-23). Runs
         # AFTER all phases so the formulas this tick used the players'
@@ -819,7 +826,109 @@ class ActionResolutionEngine:
             return 1.0
         floor = self._health_floor()
         max_h = max(1e-6, self._health_max())
-        return floor + (1.0 - floor) * (ch / max_h)
+        return (floor + (1.0 - floor) * (ch / max_h)) * self._injury_factor(player_state_or_snap)
+
+    # ── Injuries (issue #102) ──────────────────────────────────────
+    def _injury_factor(self, player: dict) -> float:
+        """Performance multiplier for an injured player (1.0 when fit).
+
+        Accepts a snapshot record or a build_player_state() dict; the latter
+        does not carry the injury, so the live record is consulted instead.
+        """
+        if "injury_severity" not in player:
+            live = getattr(self.gsm.state, "players", None)
+            live = live.get(player.get("player_id")) if isinstance(live, dict) else None
+            if not isinstance(live, dict):
+                return 1.0
+            player = live
+        return performance_factor(
+            player,
+            self._sim_float("injury_knock_factor", 0.90),
+            self._sim_float("injury_minor_factor", 0.75),
+            self._sim_float("injury_major_factor", 0.45),
+        )
+
+    def _movement_state(self, pid: str) -> dict:
+        """Player state for movement: injuries slow the player down."""
+        state = self.gsm.build_player_state(pid)
+        factor = self._injury_factor(state)
+        return {**state, "speed": state["speed"] * factor} if factor < 1.0 else state
+
+    def _resolve_injuries(self, actions: dict[str, Any], snap: dict, tackle_records: dict,
+                          records: dict, tick: int) -> None:
+        """Roll for contact and non-contact injuries and log them.
+
+        A major injury stops play with a dropped ball (Law 8) unless this
+        tick already ended in a restart or a goal.
+        """
+        from src.foundation.action import Move
+
+        if not self._sim_flag("injuries_enabled"):
+            return
+        self.gsm.recover_knocks(tick)
+        health_max = self._health_max()
+        tackle_prob = self._sim_float("injury_tackle_prob", 0.0)
+        base_rate = self._sim_float("injury_base_rate", 0.0)
+
+        risks: list[tuple[str, float, str, str | None]] = []
+        for tackler_id in sorted(tackle_records):
+            rec = tackle_records[tackler_id]
+            force = CHALLENGE_FORCE.get(rec.get("foul_severity") or rec.get("result"))
+            if tackler_id != "system" and force is not None:
+                risks.append((actions[tackler_id].target_player_id, tackle_prob * force,
+                              "challenge", tackler_id))
+        for pid in sorted(actions):
+            action = actions[pid]
+            if isinstance(action, Move) and action.speed >= SPRINT_SPEED:
+                risks.append((pid, base_rate, "strain", None))
+
+        stop_for = None
+        for pid, probability, cause, by in risks:
+            player = snap["players"].get(pid)
+            if player is None or self.gsm.state.players[pid].get("sent_off", False):
+                continue
+            severity = roll_injury(
+                probability * vulnerability(player, health_max), self.gsm.seed, tick, pid, cause,
+                self._sim_float("injury_minor_share", 0.27),
+                self._sim_float("injury_major_share", 0.10),
+                position=player["position"])
+            if severity == "none" or not self.gsm.injure(
+                    pid, severity, tick, int(self._sim_float("injury_knock_ticks", 150))):
+                continue
+            entry = {"injury": severity, "injury_cause": cause}
+            if by is not None:
+                entry["injured_by"] = by
+            records[pid].update(entry)
+            if severity == "major":
+                stop_for = pid
+
+        if stop_for is not None and "system" not in records and self._restart_walk is None \
+                and self._pending_kick is None and not any("goal_scored" in r for r in records.values()):
+            self._stop_for_injury(stop_for, records, tick)
+
+    def _stop_for_injury(self, injured: str, records: dict, tick: int) -> None:
+        """Law 8 dropped ball for the team that had (or last touched) the ball."""
+        ball = self.gsm.state.ball
+        team = ball.get("possession") or self._last_touching_team or "team_a"
+        fw, fh = self.gsm.state.field["width"], self.gsm.state.field["height"]
+        spot = (max(2.0, min(fw - 2.0, ball["position"][0])),
+                max(0.5, min(fh - 0.5, ball["position"][1])))
+        self._offside_pids_at_pass.clear()
+        self._last_ball_action_pid = None
+        if ball.get("carrier_id") is not None:
+            self.gsm.transfer_possession(ball["carrier_id"], None)
+        self.gsm.update_ball_position(spot)
+        self.gsm.update_ball_velocity((0.0, 0.0))
+        self.gsm.set_pass_landing_zone(None)
+        taker = self._select_restarter(team, spot, exclude_role="GK", exclude_pid=injured)
+        self._begin_restart(taker, spot, team, tick,
+                            exclusion_radius=DROPPED_BALL_EXCLUSION_RADIUS)
+        records["system"] = {
+            "action": "Hold", "result": "ok", "tick": tick,
+            "injury_stoppage": True, "injured_player": injured,
+            "restart_type": "dropped_ball", "restart_team": team,
+            "restart_spot": spot, "kicker_id": taker,
+        }
 
     # Per-action base health cost. Positive = drain, applied as
     # `-base × (1 - stamina/20) × drain_factor`. Recovery values
@@ -1028,7 +1137,7 @@ class ActionResolutionEngine:
                     "dy": action.dy,
                     "speed": action.speed
                 }
-                player_state = self.gsm.build_player_state(pid)
+                player_state = self._movement_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
                     snap_enabled=snap_enabled,
@@ -1107,8 +1216,10 @@ class ActionResolutionEngine:
                 continue
             carrier = players_by_id[pid]
             defender = players_by_id[dribble_target]
-            attacker_power = (carrier["dribbling"] + carrier["speed"]) / 2
-            prob = attacker_power / (attacker_power + defender["strength"])
+            attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
+                              * self._injury_factor(carrier))
+            defender_power = defender["strength"] * self._injury_factor(defender)
+            prob = attacker_power / (attacker_power + defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
                 self.gsm.transfer_possession(pid, dribble_target)
@@ -2407,7 +2518,8 @@ class ActionResolutionEngine:
 
     def _select_restarter(self, team: str, spot: tuple[float, float],
                           exclude_role: str | None = None,
-                          prefer_role: str | None = None) -> str | None:
+                          prefer_role: str | None = None,
+                          exclude_pid: str | None = None) -> str | None:
         """Pick the team player nearest to `spot` to take a restart.
 
         - `prefer_role`: if any team player matches this role, choose the
@@ -2420,7 +2532,7 @@ class ActionResolutionEngine:
             return None
         candidates = []
         for pid, p in self.gsm.state.players.items():
-            if p.get("team") != team or not _player_available(p):
+            if p.get("team") != team or not _player_available(p) or pid == exclude_pid:
                 continue
             role = p.get("role")
             if exclude_role is not None and role == exclude_role:
@@ -2511,6 +2623,15 @@ class ActionResolutionEngine:
         game_state = snap.copy()
         if pass_landing_zone is not None:
             game_state["_pass_landing_zone"] = pass_landing_zone
+
+        # Issue #102: injured players control and block the ball less well.
+        weakened = {pid: f for pid, p in snap.get("players", {}).items()
+                    if (f := self._injury_factor(p)) < 1.0}
+        if weakened:
+            game_state["players"] = {
+                pid: ({**p, "skill": p["skill"] * weakened[pid],
+                       "strength": p["strength"] * weakened[pid]} if pid in weakened else p)
+                for pid, p in snap["players"].items()}
 
         return game_state
 

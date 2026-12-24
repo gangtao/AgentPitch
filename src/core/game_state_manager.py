@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Literal
 
+from src.core.injury_model import KNOCK, NONE, SEVERITY_ORDER
 from src.foundation.simulation_utils import hash_01
 from src.foundation.formation_and_role_system import (
     classify_team_phase,
@@ -255,6 +256,9 @@ class GameStateManager:
             "yellow_cards": 0,
             "sent_off": False,
             "current_health": float(health_max),
+            # Issue #102: see src/core/injury_model.py for the severities.
+            "injury_severity": "none",
+            "injury_until": None,
             # ADR-0015 unified cooldown; the sentinel means "never acted".
             "last_action_tick": -10**9,
         }
@@ -281,6 +285,32 @@ class GameStateManager:
         self.state.players[slot] = record
         self.occupants[slot] = incoming["roster_id"]
         return off_id
+
+    def injure(self, player_id: str, severity: str, tick: int, knock_ticks: int) -> bool:
+        """Record an injury. A lighter one never replaces a heavier one."""
+        p = self.state.players[player_id]
+        if SEVERITY_ORDER[severity] <= SEVERITY_ORDER[p["injury_severity"]]:
+            return False
+        p["injury_severity"] = severity
+        p["injury_until"] = tick + knock_ticks if severity == KNOCK else None
+        return True
+
+    def recover_knocks(self, tick: int) -> None:
+        """Clear knocks that have worn off."""
+        for p in self.state.players.values():
+            if p["injury_severity"] == KNOCK and tick >= p["injury_until"]:
+                p["injury_severity"] = NONE
+                p["injury_until"] = None
+
+    def withdraw(self, player_id: str) -> None:
+        """Take a player who cannot continue off the pitch without replacement.
+
+        `sent_off` is the engine-wide "no longer on the pitch" flag, so the
+        team plays short exactly as after a red card; no card is recorded.
+        """
+        self.state.players[player_id]["sent_off"] = True
+        if self.state.ball["carrier_id"] == player_id:
+            self.transfer_possession(player_id, None)
 
     def build_tick_snapshot(self) -> dict[str, Any]:
         """

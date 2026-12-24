@@ -156,6 +156,7 @@
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
       ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
       ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
       ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
       ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
       ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],

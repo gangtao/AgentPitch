@@ -92,6 +92,23 @@ Only teams with a `bench` make substitutions.
 | Extra-time Substitution | `on` | One more change and window in extra time. |
 | Fatigue Threshold | `50` | Players below this health come off at the next stoppage. |
 
+### J. Injuries
+
+| Severity | Performance | What happens |
+|----------|-------------|--------------|
+| Knock | 90% | Wears off after 150 ticks. |
+| Minor | 75% | Lasts for the match. The player comes off at the next stoppage if a change is available. |
+| Major | 45% | Play stops with a dropped ball. The player is replaced, or leaves the team a player short if no change is available. A keeper without a replacement stays on. |
+
+The performance multiplier applies to shooting, passing, movement speed, ball control, dribbling, tackling and saving.
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Injuries | `on` | Master switch. |
+| Injury per Challenge | `0.02` | Chance that a fair challenge hurts a fresh, average player. Doubled for a careless foul, ×4 for reckless, ×8 for excessive force. Low stamina and tiredness raise it. |
+| Non-contact Rate | `0.00002` | Chance per tick that a sprinting player pulls up. |
+| Minor / Major Share | `0.27` / `0.10` | Severity split; the rest are knocks. |
+
 ---
 
 ## Match tab

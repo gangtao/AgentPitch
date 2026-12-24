@@ -801,6 +801,24 @@ function extractEventRows(allTicksData) {
         }
         continue;
       }
+      if (details.withdrawal) {
+        rows.push({ tick: t.tick, team: details.team, icon: "🩹",
+          label: `OFF INJURED ${_playerLabels[details.player_off] || details.player_off} — no replacement`,
+          cls: "ev-foul" });
+        continue;
+      }
+      if (details.injury_stoppage) {
+        rows.push({ tick: t.tick, team: details.restart_team, icon: "⏸",
+          label: `DROPPED BALL — play stopped for ${_label(details.injured_player)}`, cls: "ev-oob" });
+        continue;
+      }
+      if (details.injury) {
+        // Not a `continue`: the player's own action this tick still matters.
+        const by = details.injured_by ? ` in a challenge by ${_label(details.injured_by)}` : "";
+        rows.push({ tick: t.tick, team, icon: "🩹",
+          label: `INJURY ${_label(pid)} — ${details.injury}${by}`, cls: "ev-foul" });
+      }
+
       if (details.goal_scored) {
         const scoredBy = details.scored_by || "?";
         const scoringTeam = details.goal_scored;
