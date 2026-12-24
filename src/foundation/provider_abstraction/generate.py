@@ -18,7 +18,7 @@ from src.foundation.provider_abstraction.models import LLMCallError, LLMResponse
 
 # --- Module constants (per GDD §4) ---
 PAL_TEMPERATURE: float = 1.0
-PAL_MAX_TOKENS: int = 8192
+PAL_MAX_TOKENS: int = 20_000
 PAL_RETRY_MAX_ATTEMPTS: int = 3
 PAL_RETRY_BASE_DELAY_S: float = 1.0
 

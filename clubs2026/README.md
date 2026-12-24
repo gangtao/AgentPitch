@@ -40,36 +40,38 @@ The settings of the 14 opponents are guesses based on their line-ups and statist
 
 ## Results
 
-22 fixtures, two seeds each, 9 minutes per match:
+22 fixtures, three seeds each, 9 minutes per match. The seeds were not used while tuning:
 
 ```
-                                   real      sim  sim/real
-goals per match                    3.32     3.66      1.10
-shots per match                   26.09    21.45      0.82
-shots on target %                 39.02    40.04      1.03
-shots blocked %                   25.96    13.56      0.52
-goals per shot %                  12.72    17.06      1.34
-goals per shot on target %        32.59    42.59      1.31
-headed goals %                    17.81    13.66      0.77
-penalty goals %                   10.96     3.73      0.34
-corners per shot                   0.39     0.09      0.22
-offsides per shot                  0.15     0.00      0.01
-fouls per shot                     1.11     0.13      0.12
-yellow cards per foul              0.16     0.25      1.64
-throw-ins per shot                 1.13     0.17      0.15
-goal kicks per shot                0.58     0.34      0.60
-possession gap                    19.36    11.35      0.59
-goal difference                    1.68     1.57      0.93
-draws %                           27.27    18.18      0.67
-wins by 3+ %                      27.27    25.00      0.92
-home goal share %                 53.42    54.04      1.01
+22 fixtures, 66 simulated matches
 
-possession correlation                  0.61
-possession error                        9.08
-shot share correlation                  0.38
-goal difference correlation             0.49
-chance given to the real result %      52.27
-Brier score (0.67 = guessing)           0.70
+                                   real      sim  sim/real
+goals per match                    3.32     3.29      0.99
+shots per match                   26.09    21.76      0.83
+shots on target %                 39.02    37.53      0.96
+shots blocked %                   25.96    14.55      0.56
+goals per shot %                  12.72    15.11      1.19
+goals per shot on target %        32.59    40.26      1.24
+headed goals %                    17.81    10.14      0.57
+penalty goals %                   10.96     2.30      0.21
+corners per shot                   0.39     0.10      0.26
+offsides per shot                  0.15     0.01      0.04
+fouls per shot                     1.11     0.13      0.11
+yellow cards per foul              0.16     0.31      1.97
+throw-ins per shot                 1.13     0.17      0.15
+goal kicks per shot                0.58     0.35      0.61
+possession gap                    19.36    11.08      0.57
+goal difference                    1.68     1.56      0.93
+draws %                           27.27    27.27      1.00
+wins by 3+ %                      27.27    25.76      0.94
+home goal share %                 53.42    52.53      0.98
+
+possession correlation                  0.64
+possession error                        9.03
+shot share correlation                  0.67
+goal difference correlation             0.50
+chance given to the real result %      43.94
+Brier score (0.67 = guessing)           0.68
 ```
 
 What still differs from reality:
@@ -77,4 +79,4 @@ What still differs from reality:
 - **Set pieces and stoppages.** Far fewer corners, fouls, free kicks, throw-ins and offsides per shot.
 - **Possession gaps are smaller.** City had 79% against Hull, the simulation gives 65%.
 - **Blocked shots** are half as frequent, so more shots reach the goal.
-- **The result of a single match** stays hard to predict. The simulation gives the real outcome a 52% chance on average.
+- **The result of a single match** cannot be predicted. The Brier score is no better than guessing.

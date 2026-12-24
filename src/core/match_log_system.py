@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from src.core import match_report
+
 # Tuning knob (default; loaded from config in production)
 HISTORY_MAX_TICKS = 10
 
@@ -39,6 +41,13 @@ MatchLogState = Literal["LIVE", "FINALIZED"]
 
 # Validation regex for match_id (path-injection guard per AC-MLS-15)
 _MATCH_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]+$")
+
+# Event types that say nothing about how the match went; left out of the summary.
+_ROUTINE_EVENTS = frozenset({
+    "pass", "clearance", "tackle", "tackle_blocked", "tackle_controlled",
+    "dribble", "dribble_failed", "dribble_success", "ball_control", "oob",
+    "pass_cooldown_blocked", "shot_cooldown_blocked", "tackle_cooldown_blocked",
+})
 
 logger = logging.getLogger(__name__)
 
@@ -247,7 +256,7 @@ class MatchLog:
         self._final_state = final_state
         self._state = "FINALIZED"
 
-    def generate_summary(self, max_tokens: int = 300) -> str:
+    def generate_summary(self, max_tokens: int = 1000, team_id: str | None = None) -> str:
         """Produce structured-text match summary for the Post-Match Evolution Pipeline.
 
         EC-MLS-10: raises MatchNotFinalizedError if state is LIVE.
@@ -255,6 +264,8 @@ class MatchLog:
 
         Args:
             max_tokens: target token budget. Token estimation: len(text) / 4.
+            team_id: "team_a" or "team_b" — whose strategy is being improved.
+                Labels that team in the report and says how it did.
 
         Returns:
             Structured-text report per GDD Rule 7 template.
@@ -266,8 +277,9 @@ class MatchLog:
 
         # --- Compute formulas ---
         T = len(self._ticks)
-        team_a_stats = self._compute_team_stats("team_a", T)
-        team_b_stats = self._compute_team_stats("team_b", T)
+        reports = match_report.analyse(self._ticks)
+        team_a_stats = self._compute_team_stats("team_a", T, reports["team_a"])
+        team_b_stats = self._compute_team_stats("team_b", T, reports["team_b"])
 
         # --- Render template ---
         final_score = self._final_state.get("final_score", {"team_a": 0, "team_b": 0})
@@ -277,17 +289,28 @@ class MatchLog:
         lines.append(f"MATCH SUMMARY | Tick {final_tick}")
         lines.append("")
         lines.append(f"RESULT: Team A {final_score['team_a']} – {final_score['team_b']} Team B")
-        lines.append("")
-        lines.append(f"TEAM A:")
-        lines.extend(self._render_team_section(team_a_stats))
-        lines.append("")
-        lines.append(f"TEAM B:")
-        lines.extend(self._render_team_section(team_b_stats))
+        if team_id in reports:
+            mine = final_score[team_id]
+            theirs = final_score["team_b" if team_id == "team_a" else "team_a"]
+            outcome = "won" if mine > theirs else "lost" if mine < theirs else "drew"
+            lines.append(f"The strategy to improve played as {team_id} and {outcome} {mine}–{theirs}.")
+        for slot, title, stats in (("team_a", "TEAM A:", team_a_stats), ("team_b", "TEAM B:", team_b_stats)):
+            lines.append("")
+            lines.append(title + ("" if team_id not in reports else
+                                  " (your strategy)" if slot == team_id else " (opponent)"))
+            lines.extend(self._render_team_section(stats))
+            lines.extend(match_report.render(reports[slot]))
+        goal_lines = sorted((line for r in reports.values() for line in r.goal_lines),
+                            key=lambda line: int(line[1:line.index("]")]))
+        if goal_lines:
+            lines.append("")
+            lines.append("GOALS:")
+            lines.extend(f"  {line}" for line in goal_lines)
         lines.append("")
         lines.append(f"KEY EVENTS (up to {SPB_MAX_KEY_EVENTS}):")
 
         # Render key events (with truncation per EC-MLS-22)
-        key_event_indices = self.select_key_events(max_events=SPB_MAX_KEY_EVENTS)
+        key_event_indices = self.select_key_events(max_events=SPB_MAX_KEY_EVENTS, exclude=_ROUTINE_EVENTS)
         if not key_event_indices:
             lines.append("  (none)")
         else:
@@ -300,7 +323,8 @@ class MatchLog:
         rendered = self._truncate_to_token_budget(rendered, max_tokens)
         return rendered
 
-    def _compute_team_stats(self, team: str, T: int) -> dict:
+    def _compute_team_stats(self, team: str, T: int,
+                            report: match_report.TeamReport | None = None) -> dict:
         """Compute Formula 2/3/4 stats for one team. Handles all edge cases."""
         # Formula 3: Failure rate
         F_team = sum(1 for fe in self._fallback_events if getattr(fe, "team", None) == team
@@ -329,6 +353,11 @@ class MatchLog:
                     A_pass += 1
                     if ar.result == "success":
                         S_pass += 1
+        # Records written by the engine; the loop above only knows the spelling
+        # of the original design ("pass" / "success"). See issue #141.
+        report = report or match_report.TeamReport()
+        A_pass += report.passes
+        S_pass += report.completed
         if A_pass == 0:
             pass_success = "N/A"  # EC-MLS-11
         elif S_pass > A_pass:
@@ -358,11 +387,11 @@ class MatchLog:
             "A_pass": A_pass,
             "S_pass": S_pass,
             "pass_success": pass_success,
-            "shots": shots,
-            "goals": goals,
-            "on_target": on_target,
-            "tackles": tackles,
-            "tackle_success": tackle_success_count,
+            "shots": shots + report.shots,
+            "goals": goals + report.goals,
+            "on_target": on_target + report.on_target,
+            "tackles": tackles + report.tackles,
+            "tackle_success": tackle_success_count + report.tackles_won,
             "offsides": offsides,
         }
 
@@ -500,7 +529,7 @@ class MatchLog:
             ],
         }
 
-    def select_key_events(self, max_events: int) -> list[int]:
+    def select_key_events(self, max_events: int, exclude: frozenset[str] = frozenset()) -> list[int]:
         """Select tick indices for the KEY EVENTS section of generate_summary().
 
         Goals are cap-exempt — all goal indices always included (Rule 6).
@@ -511,6 +540,7 @@ class MatchLog:
         Args:
             max_events: maximum non-goal events to include (SPB_MAX_KEY_EVENTS).
                         Goals are NOT counted against this cap.
+            exclude: event types to skip.
 
         Returns:
             list[int]: tick indices into self._ticks, sorted ascending.
@@ -525,7 +555,7 @@ class MatchLog:
         ]
         non_goal_indices = [
             i for i in self._key_events
-            if self._ticks[i].event_type != "goal"
+            if self._ticks[i].event_type != "goal" and self._ticks[i].event_type not in exclude
         ]
 
         # Select non-goal events per bias knob

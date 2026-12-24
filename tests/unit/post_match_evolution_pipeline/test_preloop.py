@@ -196,9 +196,10 @@ class TestGenerateMatchSummary:
         _generate_match_summary(match_log, team_id=team_id, match_number=match_number)
 
         # Assert
-        match_log.generate_summary.assert_called_once_with(max_tokens=PMEP_SUMMARY_MAX_TOKENS)
-        # Verify the constant value is what we expect (300)
-        assert PMEP_SUMMARY_MAX_TOKENS == 300
+        match_log.generate_summary.assert_called_once_with(
+            max_tokens=PMEP_SUMMARY_MAX_TOKENS, team_id=team_id)
+        # Verify the constant value is what we expect (1000)
+        assert PMEP_SUMMARY_MAX_TOKENS == 1000
 
     def test_generate_match_summary_no_retry_on_failure(self):
         """AC-9: Helper does NOT retry on generate_summary failure, call count == 1."""

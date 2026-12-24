@@ -275,7 +275,7 @@ class TestAC8TemplateVersion:
 class TestAC10TokenSanityBounds:
     def test_estimate_in_range(self):
         result = build_generation_prompt()
-        assert 0 < result.estimated_tokens < 6000
+        assert 0 < result.estimated_tokens < 9000
 
 
 # ---------------------------------------------------------------------------

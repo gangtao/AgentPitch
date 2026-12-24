@@ -46,11 +46,11 @@ class TestAC1EstimateTokensKnownValues:
 class TestAC2WarnIfOverThreshold:
     def test_above_threshold_warns(self, caplog):
         with caplog.at_level(logging.WARNING):
-            warn_if_over_threshold(12001)
+            warn_if_over_threshold(32001)
         assert len(caplog.records) == 1
         msg = caplog.records[0].getMessage()
-        assert "12001" in msg
-        assert "12000" in msg
+        assert "32001" in msg
+        assert "32000" in msg
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ class TestAC2WarnIfOverThreshold:
 class TestAC3WarnSilentAtThreshold:
     def test_at_threshold_no_warning(self, caplog):
         with caplog.at_level(logging.WARNING):
-            warn_if_over_threshold(12000)
+            warn_if_over_threshold(32000)
         assert len(caplog.records) == 0
 
     def test_below_threshold_no_warning(self, caplog):
@@ -78,7 +78,7 @@ class TestAC3WarnSilentAtThreshold:
 
 class TestAC9ModuleConstants:
     def test_warn_token_threshold(self):
-        assert SPB_WARN_TOKEN_THRESHOLD == 12000
+        assert SPB_WARN_TOKEN_THRESHOLD == 32000
 
     def test_max_key_events(self):
         assert SPB_MAX_KEY_EVENTS == 5

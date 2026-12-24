@@ -89,13 +89,15 @@ class TestAC3OpenAIKwargsForwarded:
         kwargs = create_mock.await_args.kwargs
         assert kwargs["model"] == "gpt-4o"
         assert kwargs["temperature"] == 1.0
-        # 2026-04-25: adapter now forwards as `max_completion_tokens` (the
-        # modern OpenAI parameter; required by gpt-5.x and o1/o3 reasoning
-        # models, accepted by older chat models too). Adapter signature
-        # still spells the kwarg `max_tokens` for stability — only the SDK
-        # call name changed.
-        assert kwargs["max_completion_tokens"] == 8192
+        # OpenAI itself: the model's own output limit applies (issue #141).
+        assert "max_completion_tokens" not in kwargs
         assert "max_tokens" not in kwargs
+
+        # Compatible servers get the modern parameter, capped.
+        create_mock.reset_mock()
+        adapter = OpenAIAdapter(api_key="k", base_url="http://localhost:11434/v1")
+        _aiorun(adapter.call(model="qwen", messages=_MSGS, temperature=1.0, max_tokens=20_000))
+        assert create_mock.await_args.kwargs["max_completion_tokens"] == 8000
 
 
 # ---------------------------------------------------------------------------
