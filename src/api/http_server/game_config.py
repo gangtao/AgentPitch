@@ -132,3 +132,20 @@ class GameConfig(BaseModel):
         default=True,
         description="Enforce IFAB Law 11 offside (free-kick restart on offence)"
     )
+
+    # ── H. Realism (issue #30) ──
+    # Source: SimulationConfig.defensive_shape_enabled / _strength
+    defensive_shape_enabled: bool = Field(
+        default=True,
+        description="Pull out-of-position players goal-side when out of possession"
+    )
+    defensive_shape_strength: float = Field(default=0.8, ge=0.0, le=1.0, description="Share of the motion the defensive shape may take over")
+
+    # Source: SimulationConfig.restart_walk_in_enabled
+    restart_walk_in_enabled: bool = Field(
+        default=True,
+        description="Restart takers run to the ball instead of teleporting"
+    )
+
+    # Source: SimulationConfig.long_shot_save_bonus
+    long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0, description="Extra keeper skill against long shots")

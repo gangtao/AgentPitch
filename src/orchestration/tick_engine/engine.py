@@ -617,6 +617,7 @@ class TickEngine:
            - cooldown_blocked → "shot_cooldown_blocked"
            - save             → "shot_on_target"
            - else             → "shot"
+        4.5. Any Clear → "clearance"
         5. Any Pass:
            - cooldown_blocked → "pass_cooldown_blocked"
            - else             → "pass"
@@ -677,6 +678,11 @@ class TickEngine:
                 if rec.get("result") == "save":
                     return "shot_on_target"
                 return "shot"
+
+        # Clear — a hoofed clearance (issue #30)
+        for rec in recs:
+            if rec.get("action") == "Clear":
+                return "clearance"
 
         # Pass — single state now (continuous deviation, no "inaccurate" label)
         for rec in recs:

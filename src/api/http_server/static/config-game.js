@@ -98,6 +98,17 @@ const GAME_FIELDS = {
         unit: 'IFAB Law 11 — free kick when an offside player controls a pass'
       }
     ]
+  },
+
+  // ── H. Realism (issue #30) ──
+  realism: {
+    title: '── H. REALISM ──',
+    fields: [
+      { key: 'defensive_shape_enabled', label: 'DEFENSIVE SHAPE', type: 'checkbox', unit: 'pull defenders goal-side when out of possession' },
+      { key: 'defensive_shape_strength', label: 'DEFENSIVE SHAPE STRENGTH', min: 0, max: 1, step: 0.05, unit: 'fraction' },
+      { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
+      { key: 'long_shot_save_bonus', label: 'LONG SHOT SAVE BONUS', min: 0, max: 3, step: 0.1, unit: 'extra keeper skill' }
+    ]
   }
 };
 
@@ -347,7 +358,11 @@ function _getDefaultValue(key) {
     half_time_pause_ticks: 60,
     min_player_separation: 1.0,
     formation_snap_enabled: false,
-    offside_enabled: true
+    offside_enabled: true,
+    defensive_shape_enabled: true,
+    defensive_shape_strength: 0.8,
+    restart_walk_in_enabled: true,
+    long_shot_save_bonus: 0.5
   };
 
   return defaults[key] || '';

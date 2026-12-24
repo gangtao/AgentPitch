@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from src.foundation.action_resolution_engine.defensive_shape import corrected_actions, keeper_recall
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 import src.core.ball_physics_system as bps
@@ -32,6 +33,33 @@ GK_SAVE_WEIGHT = 2.0
 PENALTY_AREA_DEPTH = 16.5
 PENALTY_MARK_DIST = 11.0
 OFFENSIVE_TACKLE_WEIGHT = 0.15
+
+# Issue #30 — opponents' minimum distance at restarts that had no exclusion
+# zone before walk-in restarts (Law 17 corners, Law 15 throw-ins).
+CORNER_EXCLUSION_RADIUS = 9.15
+THROW_IN_EXCLUSION_RADIUS = 2.0
+# A walking restart taker this close to the ball has arrived.
+RESTART_ARRIVAL_RADIUS = 0.5
+# Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
+CLEAR_BASE_DISTANCE = 20.0
+CLEAR_DISTANCE_PER_POWER = 1.5
+CLEAR_MAX_ANGLE_SPREAD = 0.35
+
+
+def _player_available(player: Any) -> bool:
+    """True if a GSM player record belongs to someone currently on the pitch."""
+    return isinstance(player, dict) and not player.get("sent_off", False)
+
+
+def expected_goals(distance: float, mouth_angle: float) -> float:
+    """Chance quality of a shot from its distance and the visible goal angle.
+
+    A logistic curve fitted to commonly reported open-play values: about 0.30
+    from the penalty spot, 0.13 at the edge of the area, 0.03 from 25 u.
+    """
+    import math
+    logit = 0.6 - 0.17 * distance + 0.6 * mouth_angle
+    return 1.0 / (1.0 + math.exp(-logit))
 
 
 def _is_finite_number(value: Any) -> bool:
@@ -116,6 +144,15 @@ class ActionResolutionEngine:
         # Set by foul and offside free kicks; cleared on the kick or any
         # possession change. Persists across ticks while the kick is pending.
         self._pending_kick: tuple[str, int] | None = None
+        # Issue #30: a restart whose taker is still running to the ball.
+        # Keys: kicker, spot, tick, offside_exempt. The ball is dead (nobody
+        # can control it) until the taker arrives and _pending_kick is set.
+        self._restart_walk: dict[str, Any] | None = None
+        # Issue #30: (spot, team that must retreat, radius), active from the
+        # award of a restart until the kick is taken.
+        self._restart_exclusion: tuple[tuple[float, float], str, float] | None = None
+        # Distance of the most recent shot, for the long-shot save bonus.
+        self._last_shot_distance: float | None = None
 
     # Stalemate breaker tuning (bugfix #22). 50 ticks at the default 10
     # ticks/sec rate = 5s of an effectively motionless carried ball. The
@@ -173,6 +210,7 @@ class ActionResolutionEngine:
 
         # Phase 1: build snapshot once
         snap = self.gsm.build_tick_snapshot()
+        self._void_stale_restart(snap)
 
         # Issue #38 (Law 8): a kickoff is a restart too — the kicker at the
         # center spot must put the ball in play with a kick, not dribble off
@@ -186,6 +224,8 @@ class ActionResolutionEngine:
         actions: dict[str, Any] = {}
 
         pending_kicker = self._pending_kick[0] if self._pending_kick else None
+        if self._restart_walk is not None:
+            pending_kicker = self._restart_walk["kicker"]
         for player in snap["players"].values():
             pid = player["player_id"]
             team = player["team"]
@@ -212,8 +252,16 @@ class ActionResolutionEngine:
         # gsm.get_last_action_tick(pid, action_type).
         validated_actions, validation_reasons = self._validate_actions(actions, snap, tick)
 
+        # Issue #30: engine-directed movement (restart walks, defensive shape).
+        engine_moves = self._engine_directed_moves(validated_actions, snap)
+        for pid, (move, _) in engine_moves.items():
+            validated_actions[pid] = move
+            validation_reasons.pop(pid, None)
+            self._cooldown_blocked.pop(pid, None)
+
         # Phase 4: Movement compute-all-then-commit + dribble contest (Story 004)
         dribble_consumed = self._resolve_phase4(validated_actions, snap, tick)
+        self._advance_restart_walk(tick)
 
         # Phase 5: Ball action (Pass + Shoot resolution) (Story 005)
         # Phase 4 may have changed possession via dribble contests. Since GSM doesn't expose
@@ -255,6 +303,8 @@ class ActionResolutionEngine:
             # "system cooldown" from "blocked by opponent".
             if pid in self._cooldown_blocked:
                 record["intended_action"] = self._cooldown_blocked[pid]
+            if pid in engine_moves:
+                record["engine_move"] = engine_moves[pid][1]
             action_records[pid] = record
 
         # Merge dribble records from Phase 4 (per-carrier outcome of any
@@ -321,7 +371,7 @@ class ActionResolutionEngine:
             - validation_reasons: Dict mapping player_id to reason string for logging
         """
         import math
-        from src.foundation.action import Move, Pass, Shoot, Tackle, Hold
+        from src.foundation.action import Clear, Move, Pass, Shoot, Tackle, Hold
 
         validated: dict[str, Any] = {}
         reasons: dict[str, str] = {}
@@ -351,7 +401,7 @@ class ActionResolutionEngine:
             # that committed the foul).
             pending = self._pending_kick
             is_pending_kicker = pending is not None and pid == pending[0]
-            if is_pending_kicker and not isinstance(action, (Pass, Shoot)):
+            if is_pending_kicker and not isinstance(action, (Pass, Shoot, Clear)):
                 auto_after = self._restart_auto_kick_ticks()
                 target_pos = (self._nearest_teammate_pos(pid, snap)
                               if tick - pending[1] >= auto_after else None)
@@ -377,7 +427,7 @@ class ActionResolutionEngine:
             # intent for the action_record. The pending free-kick taker is
             # exempt (issue #38) — a free kick is not delayed by whatever
             # the player did before the foul.
-            if isinstance(action, (Pass, Shoot, Tackle)):
+            if isinstance(action, (Pass, Shoot, Clear, Tackle)):
                 action_type = type(action).__name__
                 if self._is_on_cooldown(pid, tick) and not is_pending_kicker:
                     validated[pid] = Hold()
@@ -450,6 +500,20 @@ class ActionResolutionEngine:
                     if effective_power < action.power:
                         reasons[pid] = "power_capped"
 
+            elif isinstance(action, Clear):
+                if pid != carrier_id:
+                    validated[pid] = Hold()
+                    reasons[pid] = "not_carrier"
+                elif not (_is_finite_number(action.angle) and _is_finite_number(action.power)):
+                    validated[pid] = Hold()
+                    reasons[pid] = "invalid_angle"
+                else:
+                    strength = self.gsm.build_player_state(pid)["strength"]
+                    effective_power = min(max(1, action.power), strength)
+                    validated[pid] = Clear(angle=action.angle, power=effective_power)
+                    if effective_power < action.power:
+                        reasons[pid] = "power_capped"
+
             elif isinstance(action, Tackle):
                 target_player = players_by_id.get(action.target_player_id)
                 if target_player is None:
@@ -470,7 +534,7 @@ class ActionResolutionEngine:
             # Per ADR-0015 amended: queue cooldown recording for any
             # Pass/Shoot/Tackle that survived validation (not Hold()).
             v = validated.get(pid)
-            if isinstance(v, (Pass, Shoot, Tackle)):
+            if isinstance(v, (Pass, Shoot, Clear, Tackle)):
                 to_record_cooldowns.append(pid)
 
         # Apply cooldown recordings after the loop so we don't conflict with
@@ -760,7 +824,7 @@ class ActionResolutionEngine:
     # Per-action base health cost. Positive = drain, applied as
     # `-base × (1 - stamina/20) × drain_factor`. Recovery values
     # (Hold, low-Move) are flat positive amounts.
-    _BASE_DRAIN = {"Move": 0.3, "Pass": 2.0, "Shoot": 4.0, "Tackle": 4.0}
+    _BASE_DRAIN = {"Move": 0.3, "Pass": 2.0, "Shoot": 4.0, "Clear": 3.0, "Tackle": 4.0}
     _RECOVER_HOLD = 1.5
     _RECOVER_MOVE_LOW = 0.5
     _MOVE_LOW_SPEED = 0.5  # Move actions with speed ≤ this are jogging
@@ -790,7 +854,7 @@ class ActionResolutionEngine:
                     delta = self._RECOVER_MOVE_LOW
                 else:
                     delta = -self._BASE_DRAIN["Move"] * drain_mod * drain_factor
-            elif name in ("Pass", "Shoot", "Tackle"):
+            elif name in ("Pass", "Shoot", "Clear", "Tackle"):
                 delta = -self._BASE_DRAIN[name] * drain_mod * drain_factor
             else:
                 delta = 0.0
@@ -799,6 +863,131 @@ class ActionResolutionEngine:
                     self.gsm.adjust_health(pid, delta)
                 except Exception:
                     pass  # defensive: mock GSM with non-functional adjust_health
+
+    # ── Engine-directed movement (issue #30) ───────────────────────
+    def _sim_flag(self, name: str) -> bool:
+        """Boolean knob; only an explicit True counts (mock GSMs stay inert)."""
+        sim = getattr(getattr(self.gsm, "config", None), "simulation", None)
+        return getattr(sim, name, False) is True
+
+    def _engine_directed_moves(self, actions: dict[str, Any],
+                               snap: dict) -> dict[str, tuple[Any, str]]:
+        """Movement the engine imposes this tick: {pid: (Move, reason)}.
+
+        Restart duties outrank defensive shape. While the ball is dead there
+        is nothing to contest, so shape correction still applies to everyone
+        without a restart duty.
+        """
+        moves: dict[str, tuple[Any, str]] = {
+            pid: (move, "defensive_shape")
+            for pid, move in self._defensive_shape_moves(actions, snap).items()
+        }
+        moves.update(self._restart_moves(snap))
+        return moves
+
+    def _defensive_shape_moves(self, actions: dict[str, Any], snap: dict) -> dict[str, Any]:
+        if not self._sim_flag("defensive_shape_enabled"):
+            return {}
+        ball = snap.get("ball", {})
+        attacking = ball.get("possession") or self._last_touching_team
+        field = snap.get("field", {})
+        recalled = keeper_recall(actions, snap["players"], {
+            t: field[f"{t}_goal_x"] for t in ("team_a", "team_b") if f"{t}_goal_x" in field})
+        if attacking not in ("team_a", "team_b"):
+            return recalled
+        defending = self._get_attacking_team(attacking)  # i.e. the other team
+        own_goal_x = field.get(f"{defending}_goal_x")
+        if not isinstance(own_goal_x, (int, float)):
+            return recalled
+        return recalled | corrected_actions(
+            actions, snap["players"], ball["position"], defending, own_goal_x,
+            self._sim_float("defensive_shape_strength", 0.8),
+            ball_velocity=ball.get("velocity", (0.0, 0.0)),
+        )
+
+    def _restart_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
+        """Taker runs to the ball; opponents walk out of the exclusion zone."""
+        from src.foundation.action import Move
+
+        moves: dict[str, tuple[Any, str]] = {}
+        if self._restart_exclusion is not None:
+            spot, team, radius = self._restart_exclusion
+            for pid, p in snap["players"].items():
+                # Law 13: the keeper may stay on the goal line between the posts.
+                if p["team"] != team or p.get("role") == "GK":
+                    continue
+                dx, dy = p["position"][0] - spot[0], p["position"][1] - spot[1]
+                if (dx * dx + dy * dy) ** 0.5 >= radius:
+                    continue
+                if abs(dx) + abs(dy) < 1e-6:
+                    dx = 1.0
+                moves[pid] = (Move(dx=dx, dy=dy, speed=1.0), "restart_retreat")
+        if self._restart_walk is not None:
+            kicker = self._restart_walk["kicker"]
+            spot = self._restart_walk["spot"]
+            pos = snap["players"][kicker]["position"]
+            moves[kicker] = (Move(dx=spot[0] - pos[0], dy=spot[1] - pos[1], speed=1.0),
+                             "restart_walk")
+        return moves
+
+    def _void_stale_restart(self, snap: dict) -> None:
+        """Drop restart state that play has moved past (kickoff, taker gone)."""
+        walk = self._restart_walk
+        if walk is not None and (
+            snap["ball"].get("carrier_id") is not None
+            or walk["kicker"] not in snap["players"]
+        ):
+            self._restart_walk = None
+        if self._restart_walk is None and self._pending_kick is None:
+            self._restart_exclusion = None
+
+    def _begin_restart(self, kicker_id: str | None, spot: tuple[float, float],
+                       team: str, tick: int, *, offside_exempt: bool = False,
+                       exclusion_radius: float = 0.0) -> None:
+        """Hand a dead ball at `spot` to `kicker_id` of `team`.
+
+        With walk-in restarts the taker first has to run there, so nobody
+        teleports (issue #30); otherwise they are placed on the ball at once.
+        """
+        if kicker_id is None:
+            return
+        self._last_touching_team = team
+        walk_in = self._sim_flag("restart_walk_in_enabled")
+        if walk_in and exclusion_radius > 0.0:
+            self._restart_exclusion = (spot, self._get_attacking_team(team), exclusion_radius)
+        if walk_in:
+            pos = self.gsm.state.players[kicker_id]["position"]
+            if ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 > RESTART_ARRIVAL_RADIUS:
+                self.gsm.release_dead_ball()
+                self._pending_kick = None
+                self._restart_walk = {"kicker": kicker_id, "spot": spot, "tick": tick,
+                                      "offside_exempt": offside_exempt}
+                return
+        self._complete_restart(kicker_id, spot, tick, offside_exempt)
+
+    def _complete_restart(self, kicker_id: str, spot: tuple[float, float],
+                          tick: int, offside_exempt: bool) -> None:
+        self.gsm.apply_move(kicker_id, spot)
+        self.gsm.transfer_possession(None, kicker_id)
+        # Don't trigger cooldown for the restart — the taker hasn't ACTED yet.
+        # Law 11: no offside directly from a goal kick, throw-in, or corner.
+        if offside_exempt:
+            self._restart_kick_pid = kicker_id
+        # Laws 13/15/16/17: the taker must kick, cannot run with the ball and
+        # cannot be tackled until the ball is in play.
+        self._pending_kick = (kicker_id, tick)
+
+    def _advance_restart_walk(self, tick: int) -> None:
+        """After movement: give the taker the ball once they reach it."""
+        walk = self._restart_walk
+        if walk is None:
+            return
+        kicker, spot = walk["kicker"], walk["spot"]
+        pos = self.gsm.state.players[kicker]["position"]
+        arrived = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 <= RESTART_ARRIVAL_RADIUS
+        if arrived or tick - walk["tick"] >= self._sim_float("restart_walk_max_ticks", 80):
+            self._restart_walk = None
+            self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
     def _resolve_phase4(self, validated_actions: dict[str, Any], snap: dict, tick: int) -> set[str]:
         """Phase 4: Movement compute-all-then-commit + dribble contest.
@@ -947,14 +1136,14 @@ class ActionResolutionEngine:
         Returns:
             Dict mapping player_id to ball action record dict with action details
         """
-        from src.foundation.action import Pass, Shoot
+        from src.foundation.action import Clear, Pass, Shoot
         import math
 
         if current_carrier is None:
             return {}
 
         action = validated_actions.get(current_carrier)
-        if not isinstance(action, (Pass, Shoot)):
+        if not isinstance(action, (Pass, Shoot, Clear)):
             return {}
 
         passer = next(p for p in snap["players"].values() if p["player_id"] == current_carrier)
@@ -988,6 +1177,26 @@ class ActionResolutionEngine:
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
         shot_spread = max(0.0, 1.0 - shot_eff_skill / 20.0) ** 0.7
 
+        if isinstance(action, (Pass, Clear)):
+            self._last_shot_distance = None
+
+        if isinstance(action, Clear):
+            # Issue #30: a clearance goes long and upfield, not at the goal.
+            opp_goal_x = snap["field"]["team_b_goal_x"] if passer["team"] == "team_a" else snap["field"]["team_a_goal_x"]
+            pos = passer["position"]
+            upfield = 0.0 if opp_goal_x > pos[0] else math.pi
+            # Mirror the angle when attacking -x so a positive angle always
+            # steers toward larger y, whichever way the team plays.
+            steer = math.radians(action.angle) * (1.0 if upfield == 0.0 else -1.0)
+            draw = hash_01(seed, tick, current_carrier, "clear_dev_angle")
+            heading = upfield + steer + (draw - 0.5) * 2.0 * pass_spread * CLEAR_MAX_ANGLE_SPREAD
+            reach = CLEAR_BASE_DISTANCE + CLEAR_DISTANCE_PER_POWER * action.power
+            ball_speed = action.power * BALL_SPEED_PER_POWER
+            landing_pos = (pos[0] + math.cos(heading) * reach, pos[1] + math.sin(heading) * reach)
+            self._release_ball(passer, snap, landing_pos,
+                               (math.cos(heading) * ball_speed, math.sin(heading) * ball_speed))
+            return {current_carrier: {"action": "Clear", "result": "ok", "landing_pos": landing_pos}}
+
         if isinstance(action, Pass):
             # ADR-0018 F1: continuous deviation. magnitude in [0, max] modulated
             # by effective passing skill; direction uniform on the circle.
@@ -1015,27 +1224,7 @@ class ActionResolutionEngine:
             ball_speed = action.power * BALL_SPEED_PER_POWER
             ball_velocity = (unit_dir[0] * ball_speed, unit_dir[1] * ball_speed)
 
-            self.gsm.update_ball_velocity(ball_velocity)
-            self.gsm.set_pass_landing_zone(landing_pos)
-            self.gsm.transfer_possession(current_carrier, None)
-            self._ball_just_passed = True
-            self._last_touching_team = passer["team"]
-            self._last_ball_action_pid = current_carrier
-
-            # Issue #38 (Law 13): the kick puts the ball in play.
-            if self._pending_kick is not None and current_carrier == self._pending_kick[0]:
-                self._pending_kick = None
-
-            # Issue #31 (Law 11): no offside directly from a goal kick,
-            # throw-in, or corner — the restart kicker's pass is exempt.
-            # Any other pass snapshots offside positions at this moment;
-            # the offence (if any) fires in Phase 7 when a flagged player
-            # controls the ball.
-            if current_carrier == self._restart_kick_pid:
-                self._offside_pids_at_pass.clear()
-            else:
-                self._capture_offside_at_pass(passer, snap)
-            self._restart_kick_pid = None
+            self._release_ball(passer, snap, landing_pos, ball_velocity)
 
             # Per ADR-0018: drop the binary "inaccurate" label. Always "ok".
             # The landing_pos vs target_pos delta in the event log shows
@@ -1082,7 +1271,40 @@ class ActionResolutionEngine:
             self._offside_pids_at_pass.clear()
             self._restart_kick_pid = None
 
-            return {current_carrier: {"action": "Shoot", "result": "ok"}}
+            # Issue #30: chance quality for the event log and match reports.
+            shot_distance = math.hypot(opp_goal_x - passer_pos[0], goal_center_y - passer_pos[1])
+            to_top = math.atan2(goal_top - passer_pos[1], abs(opp_goal_x - passer_pos[0]))
+            to_bottom = math.atan2(goal_bottom - passer_pos[1], abs(opp_goal_x - passer_pos[0]))
+            self._last_shot_distance = shot_distance
+            return {current_carrier: {
+                "action": "Shoot", "result": "ok",
+                "shot_distance": round(shot_distance, 2),
+                "xg": round(expected_goals(shot_distance, abs(to_top - to_bottom)), 3),
+            }}
+
+    def _release_ball(self, passer: dict, snap: dict, landing_pos: tuple[float, float],
+                      velocity: tuple[float, float]) -> None:
+        """Shared bookkeeping for a played (not shot) ball: Pass and Clear."""
+        pid = passer["player_id"]
+        self.gsm.update_ball_velocity(velocity)
+        self.gsm.set_pass_landing_zone(landing_pos)
+        self.gsm.transfer_possession(pid, None)
+        self._ball_just_passed = True
+        self._last_touching_team = passer["team"]
+        self._last_ball_action_pid = pid
+
+        # Issue #38 (Law 13): the kick puts the ball in play.
+        if self._pending_kick is not None and pid == self._pending_kick[0]:
+            self._pending_kick = None
+
+        # Issue #31 (Law 11): no offside directly from a goal kick, throw-in,
+        # or corner. Any other kick snapshots offside positions now; the
+        # offence (if any) fires in Phase 7 when a flagged player controls it.
+        if pid == self._restart_kick_pid:
+            self._offside_pids_at_pass.clear()
+        else:
+            self._capture_offside_at_pass(passer, snap)
+        self._restart_kick_pid = None
 
     def _resolve_phase6(self, validated_actions: dict[str, Any], snap: dict, tick: int) -> dict[str, dict]:
         """GDD Rule 12 — Tackle resolution phase.
@@ -1372,20 +1594,15 @@ class ActionResolutionEngine:
 
         kicker_id = self._select_restarter(fouled_team, restart_spot,
                                            exclude_role="GK")
-        if kicker_id is not None:
-            self.gsm.apply_move(kicker_id, restart_spot)
-            self.gsm.transfer_possession(None, kicker_id)
-            self._last_touching_team = fouled_team
-            # Law 13: the ball is in play only once kicked — the taker must
-            # Pass or Shoot (Move blocked, untacklable) until then.
-            self._pending_kick = (kicker_id, tick)
+        radius = self._free_kick_exclusion_radius()
+        self._begin_restart(kicker_id, restart_spot, fouled_team, tick,
+                            exclusion_radius=radius)
 
-        # Law 13: push the fouling team's players out to the exclusion
-        # radius (the "wall" distance). Fouled team is free to stand
-        # anywhere — only opponents must retreat.
-        self._enforce_restart_exclusion(restart_spot, fouling_team,
-                                        self._free_kick_exclusion_radius(),
-                                        skip={kicker_id})
+        # Law 13: the fouling team must retreat to the exclusion radius (the
+        # "wall" distance). With walk-in restarts they do so on foot.
+        if not self._sim_flag("restart_walk_in_enabled"):
+            self._enforce_restart_exclusion(restart_spot, fouling_team, radius,
+                                            skip={kicker_id})
 
         records["system"] = {
             "foul": True,
@@ -1568,6 +1785,10 @@ class ActionResolutionEngine:
             - ball_physics_records: Dict mapping player_id to ball pickup record
             - goal_records: Dict mapping goalkeeper_id to save attempt record
         """
+        # Issue #30: a dead ball waiting for its restart taker can't be played.
+        if self._restart_walk is not None:
+            return {}, {}
+
         # Phase 7 preconditions (per Rule 13): skip the pickup-contest path
         # when ball is carried, or just passed. Tolerate snapshots without
         # 'field' or 'ball' (defensive for sparse test fixtures).
@@ -1765,7 +1986,7 @@ class ActionResolutionEngine:
                 )
                 save_outcome, reason = self._attempt_goalkeeper_save(
                     goalkeeper_id, ball_result["new_position"], save_velocity,
-                    snap, tick
+                    snap, tick, shot_distance=self._last_shot_distance,
                 )
 
                 if save_outcome == "caught":
@@ -1811,7 +2032,9 @@ class ActionResolutionEngine:
                     # Push-wide chance scales with post proximity. Central
                     # shots are usually punched back into play; shots near
                     # a post are usually tipped around it for a corner.
-                    push_wide_prob = 0.45 + 0.45 * post_proximity
+                    # Lowered from 0.45 + 0.45p in issue #30: corners were
+                    # outnumbering throw-ins four to one.
+                    push_wide_prob = 0.25 + 0.35 * post_proximity
                     oob_draw = hash_01(self.gsm.seed, tick, goalkeeper_id, "save_block_oob")
                     push_wide = oob_draw < push_wide_prob
 
@@ -1944,6 +2167,7 @@ class ActionResolutionEngine:
             # ball has been collected. Update _last_touching_team for OOB
             # restart attribution (FIFA Laws 15-17).
             self._last_ball_action_pid = None
+            self._last_shot_distance = None
             picker_team = self.gsm.state.players.get(pickup_player_id, {}).get("team") \
                 if isinstance(self.gsm.state.players, dict) else None
             if picker_team:
@@ -2026,7 +2250,7 @@ class ActionResolutionEngine:
         best_pid = None
         best_dist = None
         for pid, p in players.items():
-            if not isinstance(p, dict) or p.get("team") == carrier_team:
+            if not _player_available(p) or p.get("team") == carrier_team:
                 continue
             ppos = p.get("position")
             if not isinstance(ppos, (tuple, list)) or len(ppos) != 2:
@@ -2154,24 +2378,14 @@ class ActionResolutionEngine:
             }
             return
 
-        # Apply the restart: ball + kicker at the spot, possession transferred.
+        # Apply the restart: dead ball at the spot, taker sent to it.
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
-        if kicker_id is not None:
-            self.gsm.apply_move(kicker_id, restart_spot)
-            self.gsm.transfer_possession(None, kicker_id)
-            self._last_touching_team = receiving_team
-            # Don't trigger cooldown for the restart — the kicker hasn't
-            # ACTED yet, just been positioned. Their next-tick Pass/Shoot
-            # will trigger cooldown normally.
-            # Issue #31 (Law 11): no offside directly from a goal kick,
-            # throw-in, or corner — exempt this kicker's restart pass.
-            self._restart_kick_pid = kicker_id
-            # Issue #38 (Laws 15/16/17): same must-put-in-play rule as free
-            # kicks — the taker can only Pass/Shoot (throw/kick), cannot
-            # run with the ball, and cannot be tackled until the ball is
-            # in play.
-            self._pending_kick = (kicker_id, tick)
+        self._begin_restart(
+            kicker_id, restart_spot, receiving_team, tick, offside_exempt=True,
+            exclusion_radius={"corner_kick": CORNER_EXCLUSION_RADIUS,
+                              "throw_in": THROW_IN_EXCLUSION_RADIUS}.get(restart_type, 0.0),
+        )
 
         ball_physics_records["system"] = {
             "out_of_bounds": True,
@@ -2198,7 +2412,7 @@ class ActionResolutionEngine:
             return None
         candidates = []
         for pid, p in self.gsm.state.players.items():
-            if p.get("team") != team:
+            if p.get("team") != team or not _player_available(p):
                 continue
             role = p.get("role")
             if exclude_role is not None and role == exclude_role:
@@ -2211,7 +2425,7 @@ class ActionResolutionEngine:
         if not candidates:
             # Fallback: include excluded role too.
             for pid, p in self.gsm.state.players.items():
-                if p.get("team") != team:
+                if p.get("team") != team or not _player_available(p):
                     continue
                 ppos = p.get("position", (0.0, 0.0))
                 d = ((ppos[0] - spot[0]) ** 2 + (ppos[1] - spot[1]) ** 2) ** 0.5
@@ -2264,12 +2478,8 @@ class ActionResolutionEngine:
         self._last_ball_action_pid = None
 
         kicker_id = self._select_restarter(receiving_team, restart_spot, exclude_role="GK")
-        if kicker_id is not None:
-            self.gsm.apply_move(kicker_id, restart_spot)
-            self.gsm.transfer_possession(None, kicker_id)
-            self._last_touching_team = receiving_team
-            # Issue #38 (Law 13): same must-kick rule as foul free kicks.
-            self._pending_kick = (kicker_id, tick)
+        self._begin_restart(kicker_id, restart_spot, receiving_team, tick,
+                            exclusion_radius=self._free_kick_exclusion_radius())
 
         ball_physics_records["system"] = {
             "offside": True,
@@ -2360,7 +2570,8 @@ class ActionResolutionEngine:
         return None
 
     def _attempt_goalkeeper_save(self, gk_id: str, ball_pos: tuple[float, float],
-                                ball_vel: tuple[float, float], snap: dict, tick: int
+                                ball_vel: tuple[float, float], snap: dict, tick: int,
+                                shot_distance: float | None = None,
                                 ) -> tuple[str, str]:
         """Execute ARE GDD Rule 14a + ADR-0018 goalkeeper save attempt.
 
@@ -2388,6 +2599,10 @@ class ActionResolutionEngine:
         eff_save = (2.0 * gk_save + gk_skill) / 3.0
         # Health-factor multiplier (a tired GK has weaker reflexes).
         eff_save *= self._health_factor(gk_state)
+        # Issue #30: the further out the shot, the longer the keeper has.
+        if shot_distance is not None:
+            ramp = (shot_distance - PENALTY_AREA_DEPTH) / PENALTY_AREA_DEPTH
+            eff_save *= 1.0 + self._sim_float("long_shot_save_bonus", 0.0) * max(0.0, min(1.0, ramp))
 
         # ARE F1: distance from GK to ball
         dist_to_ball = ((gk_pos[0] - ball_pos[0])**2 + (gk_pos[1] - ball_pos[1])**2)**0.5

@@ -412,3 +412,17 @@ def test_compute_match_stats_missing_details_field_does_not_crash():
     ]
     stats = compute_match_stats(events, _meta())
     assert stats["teams"]["team_a"]["callback_failures"] == 0
+
+
+def test_xg_and_clearances_are_aggregated():
+    """Issue #30: xG sums per shooter; a clearance is not a shot or a pass."""
+    meta = {"match_id": "m", "teams": {"team_a": [
+        {"player_id": "team_a_1", "role": "FWD", "number": 9}], "team_b": []}}
+    def rec(action, **details):
+        return {"player_id": "team_a_1", "team": "team_a", "action": action,
+                "result": "ok", "details": details}
+    events = [{"tick": t, "ball_possession": "team_a", "player_positions": {}, "actions": [a]}
+              for t, a in enumerate([rec("Shoot", xg=0.12), rec("Shoot", xg=0.3), rec("Clear")])]
+    stats = compute_match_stats(events, meta)
+    for row in (stats["teams"]["team_a"], stats["players"]["team_a_1"]):
+        assert (row["shots"], row["xg"], row["clearances"], row["passes_attempted"]) == (2, 0.42, 1, 0)

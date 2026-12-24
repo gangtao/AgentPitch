@@ -521,6 +521,17 @@ class GameStateManager:
             # Possession derived from new carrier's team
             self.state.ball["possession"] = self.state.players[to_id]["team"]
 
+    def release_dead_ball(self) -> None:
+        """Take the ball off any carrier while a restart is being set up.
+
+        Possession stays None until the taker arrives (issue #30): existing
+        strategies rely on "possession set" implying "carrier_id set".
+        """
+        for p in self.state.players.values():
+            p["has_ball"] = False
+        self.state.ball["carrier_id"] = None
+        self.state.ball["possession"] = None
+
     def update_ball_position(
         self,
         new_pos: tuple[float, float],

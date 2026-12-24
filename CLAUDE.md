@@ -56,7 +56,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 | Path | Responsibility |
 |------|---------------|
-| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Tackle`, `Hold` frozen dataclasses returned by every `decide()` |
+| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold` frozen dataclasses returned by every `decide()` |
 | `src/foundation/decide_contract.py` | Signature verification and reference invocation harness for `decide(game_state, player_state, history)` callbacks |
 | `src/foundation/game_state_schema.py` | `GameStateDict` TypedDict + runtime validator; player IDs are `str` in format `{team_id}_{index}` (ADR-0004) |
 | `src/foundation/sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox` |

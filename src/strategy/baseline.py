@@ -183,7 +183,9 @@ def decide(game_state, player_state, history):
                 and not in_opp_half
                 and closest_opp_d < 3.0
                 and not on_cooldown):
-            return Pass(target_pos=(opp_goal_x, goal_y), power=18)
+            # Aim for the nearer flank so a loose clearance is not central.
+            toward_low_y = my_pos[1] < field_h / 2.0
+            return Clear(angle=-20.0 if toward_low_y else 20.0, power=18)
 
         # PRESSURE PASS (any role, opp within 5u). Pass to the most
         # advanced unmarked teammate.

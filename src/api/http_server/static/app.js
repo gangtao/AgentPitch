@@ -484,7 +484,7 @@ function _scanTickFx(tick) {
     const pos = positions[pid];
 
     // Pass — trajectory from passer to landing.
-    if (a.action === "Pass" && result === "ok" && pos) {
+    if ((a.action === "Pass" || a.action === "Clear") && result === "ok" && pos) {
       const land = Array.isArray(details.landing_pos) ? details.landing_pos
                  : Array.isArray(details.target_pos)  ? details.target_pos : null;
       if (land) {
@@ -871,10 +871,18 @@ function extractEventRows(allTicksData) {
         continue;
       }
       if (action === "Shoot") {
-        const power = details.effective_power || details.power || "?";
+        // xG + distance since issue #30; older logs fall back to power.
+        const info = details.xg != null
+          ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
+          : `power=${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `SHOT by ${_label(pid)} (power=${power})`,
+          label: `SHOT by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
+        continue;
+      }
+      if (action === "Clear") {
+        rows.push({ tick: t.tick, team, icon: "↗",
+          label: `CLEARANCE by ${_label(pid)}`, cls: "ev-pass" });
         continue;
       }
       if (action === "Pass") {
