@@ -1,0 +1,739 @@
+"""3D play: connects the physics engine to the Action Resolution Engine (#129).
+
+The planar engine stays intact; when `simulation.physics_3d_enabled` is on, the
+ARE hands movement, kicks and the loose ball to `Physics3D`. Game state keeps
+2-tuples in units per tick, with height and spin beside them; this module
+converts to metres and seconds for `src.core.physics`.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from src.core.physics import kicks, players as body
+from src.core.physics.ball import (
+    BALL_RADIUS,
+    FINE_STEP,
+    GOAL_HEIGHT,
+    STEP,
+    BallState,
+    Pitch,
+    collide_with_frame,
+    near_frame,
+    step,
+)
+from src.foundation.action import Hold, Move
+from src.foundation.simulation_utils import hash_01
+
+POWER_TO_SPEED = 1.75            # m/s per power point: 20 → 35 m/s
+MAX_CURVE_SPIN = 60.0            # rad/s at curve = ±1 (about 10 turns per second)
+
+# How high players play the ball (m, lowest point of the ball).
+CHEST_HEIGHT = 1.3
+HEAD_REACH = 2.35
+KEEPER_REACH = 2.75
+AERIAL_RANGE = 1.2
+
+# Passes: when the engine picks a chip by itself.
+AUTO_LOFT_DISTANCE = 35.0
+AUTO_LOFT_MIN_DISTANCE = 14.0
+BLOCKED_LANE = 0.8
+
+# A pass aimed this close to a team-mate is meant for him.
+RECEIVER_RADIUS = 3.0
+
+# An opponent this close to where the ball can be met makes it a race.
+CONTESTED_RADIUS = 5.0
+
+# How long a dribbled-past defender needs to get back into the duel.
+BEATEN_SECONDS = 1.0
+
+THROW_HEIGHT = 2.0
+THROW_MAX_SPEED = 17.0
+THROW_ANGLE = 15.0
+CLEAR_ANGLE = 36.0
+
+# Shots.
+DEFAULT_SHOT_HEIGHT = 0.9
+SHOT_HEIGHT_SPREAD = 0.42        # rad at zero skill, before the spread exponent
+
+# Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
+KEEPER_REACTION = 0.30
+KEEPER_DIVE_SPEED = 2.8
+KEEPER_BODY_REACH = 0.8
+KEEPER_FULL_STRETCH = 3.0
+
+HEADER_SHOT_RANGE = 13.0
+
+
+class Physics3D:
+    """Movement, kicks and ball flight for one match."""
+
+    def __init__(self, are: Any) -> None:
+        self.are = are
+        # Tick and place of the last touch; the keeper's reaction starts there.
+        self._touch_tick = 0
+        self._touch_pos = (0.0, 0.0)
+        self._save_tried = False
+        self._is_shot = False
+        # Team-mate the ball was played to, until somebody touches it.
+        self._receiver: str | None = None
+        # (carrier, defender) → tick at which the defender was beaten.
+        self._beaten: dict[tuple[str, str], int] = {}
+        # Per player: direction of the last move and where it was reversed.
+        self._heading: dict[str, tuple[float, float]] = {}
+        self._mark: dict[str, tuple[float, float]] = {}
+
+    # ── helpers ──────────────────────────────────────────────────────
+
+    @property
+    def gsm(self) -> Any:
+        return self.are.gsm
+
+    @property
+    def _dt(self) -> float:
+        return 1.0 / self.gsm.state.tick_rate
+
+    def _draw(self, tick: int, *key: Any) -> float:
+        return hash_01(self.gsm.seed, tick, *key)
+
+    def _pitch(self) -> Pitch:
+        f = self.gsm.state.field
+        return Pitch(f["width"], f["height"], f["goal_bottom"], f["goal_top"])
+
+    def _opponent_goal_x(self, team: str) -> float:
+        return self.gsm.state.field["team_b_goal_x" if team == "team_a" else "team_a_goal_x"]
+
+    def _load_ball(self) -> BallState:
+        b = self.gsm.state.ball
+        per_second = 1.0 / self._dt
+        return BallState(b["position"][0], b["position"][1], b["height"],
+                         b["velocity"][0] * per_second, b["velocity"][1] * per_second,
+                         b["vertical_velocity"] * per_second, *b["spin"])
+
+    def _store_ball(self, ball: BallState) -> None:
+        dt = self._dt
+        self.gsm.update_ball_position((ball.x, ball.y))
+        self.gsm.update_ball_velocity((ball.vx * dt, ball.vy * dt), height=ball.z,
+                                      vertical_velocity=ball.vz * dt,
+                                      spin=(ball.wx, ball.wy, ball.wz))
+
+    def _touched(self, tick: int, pos: tuple[float, float]) -> None:
+        self._touch_tick = tick
+        self._touch_pos = pos
+        self._save_tried = False
+        self._is_shot = False
+        self._receiver = None
+
+    # ── player movement ──────────────────────────────────────────────
+
+    def move_players(self, displacements: dict[str, tuple[float, float]],
+                     coasting: set[str], snap: dict, min_separation: float) -> dict:
+        """Move everyone for one tick and return their new positions.
+
+        `displacements` is where each player wants to be after this tick;
+        `coasting` players keep their momentum while they play the ball.
+        """
+        dt = self._dt
+        state = self.gsm.state
+        carrier = state.ball["carrier_id"]
+        bodies: dict[str, body.Body] = {}
+        for pid, p in snap["players"].items():
+            vx, vy = p["velocity"][0] / dt, p["velocity"][1] / dt
+            if pid in coasting:
+                wanted = (vx, vy)
+            else:
+                dx, dy = displacements.get(pid, (0.0, 0.0))
+                wanted = (dx / dt, dy / dt)
+                if pid != carrier:
+                    wanted = self._ease_into_mark(pid, p["position"], wanted)
+            bodies[pid] = body.Body(
+                p["position"][0], p["position"][1], vx, vy, wanted,
+                body.acceleration_for(p["speed"]) * self.are._injury_factor(p),
+                body.mass_for(p["strength"]))
+        body.advance(bodies, dt, min_separation, state.field_width, state.field_height)
+        for pid, b in bodies.items():
+            self.gsm.apply_move(pid, (b.x, b.y))
+            state.players[pid]["velocity"] = (b.vx * dt, b.vy * dt)
+        return {pid: (b.x, b.y) for pid, b in bodies.items()}
+
+    def _ease_into_mark(self, pid: str, pos: tuple[float, float],
+                        wanted: tuple[float, float]) -> tuple[float, float]:
+        """Brake in time for a spot the player has just run past.
+
+        Strategies send only a direction, so nobody knows the destination on
+        the first approach. When the order flips to "go back", the spot is
+        where it flipped; without this, players would swing around it forever.
+        """
+        speed = math.hypot(*wanted)
+        if speed < 1.0:
+            return wanted
+        heading = (wanted[0] / speed, wanted[1] / speed)
+        last = self._heading.get(pid)
+        self._heading[pid] = heading
+        if last is not None and last[0] * heading[0] + last[1] * heading[1] < -0.3:
+            self._mark[pid] = pos
+        mark = self._mark.get(pid)
+        if mark is None:
+            return wanted
+        dx, dy = mark[0] - pos[0], mark[1] - pos[1]
+        distance = math.hypot(dx, dy)
+        if distance > 8.0 or (distance > 1.0
+                              and dx * heading[0] + dy * heading[1] < 0.5 * distance):
+            del self._mark[pid]
+            return wanted
+        limit = max(1.0, body.braking_speed(distance, speed))
+        return (heading[0] * limit, heading[1] * limit) if limit < speed else wanted
+
+    def recovering(self, carrier: str, defender: str, tick: int) -> bool:
+        """A beaten defender must stop and turn before he can challenge again."""
+        return tick - self._beaten.get((carrier, defender), -10**9) < BEATEN_SECONDS / self._dt
+
+    def beat(self, carrier: str, defender: str, tick: int) -> None:
+        self._beaten[(carrier, defender)] = tick
+
+    def pursuit_moves(self, actions: dict[str, Any], snap: dict) -> dict[str, Any]:
+        """Run to where a loose ball can be reached, not to where it is now.
+
+        Applies to the team-mate a pass was meant for and to anyone whose own
+        strategy already sends him after the ball; nobody else is redirected.
+        """
+        ball = self._load_ball()
+        if snap["ball"].get("carrier_id") is not None or ball.speed < 1.0:
+            return {}
+        # A player who was offside when it was played leaves it alone.
+        offside = self.are._offside_pids_at_pass
+        moves: dict[str, Any] = {}
+        path: list[tuple[float, float, float]] | None = None
+        for pid, action in actions.items():
+            p = snap["players"][pid]
+            if not isinstance(action, (Move, Hold)) or pid in offside:
+                continue
+            if pid != self._receiver and not self._chases(action, p["position"], ball):
+                continue
+            if path is None:
+                path = self._predict(ball)
+            # Unhurried first: a player who meets the ball at full tilt runs
+            # past it. Sprint only when an opponent could get there too.
+            target, seconds = self._meeting_point(p, path, 0.65)
+            rivals = (q for q in snap["players"].values() if q["team"] != p["team"])
+            if any(math.dist(q["position"], target) < CONTESTED_RADIUS for q in rivals):
+                target, seconds = self._meeting_point(p, path, 1.0)
+            dx, dy = target[0] - p["position"][0], target[1] - p["position"][1]
+            gap = math.hypot(dx, dy)
+            if gap < 0.3:
+                moves[pid] = Hold()
+                continue
+            top = max(1.0, p["speed"] * body.TOP_SPEED_PER_POINT)
+            moves[pid] = Move(dx=dx, dy=dy, speed=max(0.05, min(1.0, gap / max(0.1, seconds) / top)))
+        return moves
+
+    @staticmethod
+    def _chases(action: Any, pos: tuple[float, float], ball: BallState) -> bool:
+        if not isinstance(action, Move) or action.speed < 0.6:
+            return False
+        dx, dy = ball.x - pos[0], ball.y - pos[1]
+        reach = math.hypot(dx, dy) * math.hypot(action.dx, action.dy)
+        return reach > 1e-9 and (dx * action.dx + dy * action.dy) / reach > 0.97
+
+    def _predict(self, ball: BallState) -> list[tuple[float, float, float]]:
+        """Ball positions every tenth of a second until it stops or leaves."""
+        ahead, pitch = ball.copy(), self._pitch()
+        path = []
+        for i in range(250):
+            if i % 5 == 0:
+                path.append((ahead.x, ahead.y, ahead.z))
+            step(ahead, 0.02)
+            if not (0.0 <= ahead.x <= pitch.width and 0.0 <= ahead.y <= pitch.height):
+                break
+            if ahead.speed < 0.2:
+                path.append((ahead.x, ahead.y, ahead.z))
+                break
+        return path
+
+    def _meeting_point(self, player: dict, path: list,
+                       effort: float) -> tuple[tuple[float, float], float]:
+        """First point of the ball's path the player can reach in time at
+        `effort` times his top speed, and the seconds until the ball is there."""
+        x, y = player["position"]
+        vx, vy = (c / self._dt for c in player["velocity"])
+        top = max(1.0, effort * player["speed"] * body.TOP_SPEED_PER_POINT
+                  * self.are._injury_factor(player))
+        settle = 0.5 * top / body.acceleration_for(player["speed"])
+        for i, (bx, by, bz) in enumerate(path):
+            t = i * 0.1
+            if bz > HEAD_REACH:
+                continue
+            # Momentum carries him for a moment; then he needs time to get going.
+            gap = math.hypot(bx - (x + vx * 0.2), by - (y + vy * 0.2)) - 0.6
+            if gap <= 0.0 or settle + gap / top <= t + 0.2:
+                return (bx, by), t
+        return path[-1][:2], len(path) * 0.1
+
+    # ── kicks ────────────────────────────────────────────────────────
+
+    def lead_receiver(self, passer: dict, snap: dict, target: tuple[float, float],
+                      landing: tuple[float, float], power: float,
+                      loft: float) -> tuple[tuple[float, float], str | None]:
+        """Play the ball in front of a running team-mate, not behind him.
+
+        Strategies aim at where the receiver stands now, which was fine when
+        every pass arrived almost at once. `target` is what the strategy asked
+        for, `landing` includes the passer's error. Returns the new landing
+        point and the receiver.
+        """
+        mates = [(math.dist(p["position"], target), pid) for pid, p in snap["players"].items()
+                 if p["team"] == passer["team"] and pid != passer["player_id"]]
+        if not mates or min(mates)[0] > RECEIVER_RADIUS:
+            return landing, None
+        receiver = min(mates)[1]
+        runner = snap["players"][receiver]
+        vx, vy = (c / self._dt for c in runner["velocity"])
+        pitch = self._pitch()
+        aim = landing
+        for _ in range(2):
+            launch = self.pass_velocity(passer, aim, power, loft)
+            flight = kicks.travel_time(launch["velocity"], launch["height"],
+                                       math.dist(passer["position"], aim))
+            aim = (max(1.0, min(pitch.width - 1.0, landing[0] + vx * flight)),
+                   max(1.0, min(pitch.height - 1.0, landing[1] + vy * flight)))
+        return aim, receiver
+
+    def pass_velocity(self, passer: dict, landing: tuple[float, float],
+                      power: float, loft: float) -> dict:
+        """Launch a pass whose first bounce or arrival is at `landing`."""
+        pos = passer["position"]
+        dx, dy = landing[0] - pos[0], landing[1] - pos[1]
+        distance = max(0.5, math.hypot(dx, dy))
+        ux, uy = dx / distance, dy / distance
+        top_speed = power * POWER_TO_SPEED
+        start = 0.0
+        if self._is_throw_in(passer):
+            start, top_speed = THROW_HEIGHT, min(top_speed, THROW_MAX_SPEED)
+            angle = max(5.0, min(45.0, loft))
+        else:
+            angle = max(0.0, min(60.0, loft))
+        if angle < 3.0 and start == 0.0:
+            speed, angle = kicks.ground_pass_speed(distance, top_speed), 0.0
+        else:
+            speed = kicks.lofted_pass_speed(distance, angle, top_speed, start)
+        rad = math.radians(angle)
+        flat = speed * math.cos(rad)
+        return {"velocity": (ux * flat, uy * flat, speed * math.sin(rad)),
+                "height": start, "loft": round(angle, 1)}
+
+    def choose_loft(self, passer: dict, snap: dict, target: tuple[float, float]) -> float:
+        """Launch angle when the strategy leaves it to the engine."""
+        if self._is_throw_in(passer):
+            return THROW_ANGLE
+        return self._loft_over_lane(passer, snap, target)
+
+    def _is_throw_in(self, passer: dict) -> bool:
+        x, y = passer["position"]
+        height, width = self.gsm.state.field_height, self.gsm.state.field_width
+        return (passer["player_id"] == self.are._restart_kick_pid
+                and min(y, height - y) <= 1.0 and 1.0 < x < width - 1.0)
+
+    @staticmethod
+    def _loft_over_lane(passer: dict, snap: dict, target: tuple[float, float]) -> float:
+        """Chip long passes and passes with an opponent in the lane."""
+        distance = math.dist(passer["position"], target)
+        if distance >= AUTO_LOFT_DISTANCE:
+            return kicks.loft_angle(distance)
+        if distance < AUTO_LOFT_MIN_DISTANCE:
+            return 0.0
+        px, py = passer["position"]
+        ux, uy = (target[0] - px) / distance, (target[1] - py) / distance
+        for p in snap["players"].values():
+            if p["team"] == passer["team"]:
+                continue
+            rx, ry = p["position"][0] - px, p["position"][1] - py
+            along = rx * ux + ry * uy
+            if 3.0 < along < distance - 4.0 and abs(rx * uy - ry * ux) < BLOCKED_LANE:
+                return kicks.loft_angle(distance)
+        return 0.0
+
+    def clear_velocity(self, heading: float, reach: float, power: float) -> dict:
+        speed = kicks.lofted_pass_speed(reach, CLEAR_ANGLE, power * POWER_TO_SPEED)
+        rad = math.radians(CLEAR_ANGLE)
+        flat = speed * math.cos(rad)
+        return {"velocity": (math.cos(heading) * flat, math.sin(heading) * flat,
+                             speed * math.sin(rad)),
+                "height": 0.0, "loft": CLEAR_ANGLE}
+
+    def shot_velocity(self, shooter: dict, heading: float, action: Any, spread: float,
+                      tick: int) -> dict:
+        """Launch a shot along `heading`, with a height error that grows with
+        distance and shrinks with shooting skill."""
+        pos = shooter["position"]
+        goal_x = self._opponent_goal_x(shooter["team"])
+        distance = min(60.0, abs(goal_x - pos[0]) / max(0.2, abs(math.cos(heading))))
+        aim = DEFAULT_SHOT_HEIGHT if action.height is None else max(0.0, min(4.0, action.height))
+        error = (self._draw(tick, shooter["player_id"], "shot_dev_height") - 0.42) * 2.0
+        height = max(0.0, aim + error * spread * SHOT_HEIGHT_SPREAD * distance)
+        curve = max(-1.0, min(1.0, action.curve))
+        target = (pos[0] + math.cos(heading) * distance, pos[1] + math.sin(heading) * distance)
+        spin = curve * MAX_CURVE_SPIN
+        return {"velocity": kicks.shot_velocity(pos, target, height,
+                                                action.power * POWER_TO_SPEED, spin),
+                "height": 0.0, "spin": (0.0, 0.0, spin), "aim_height": round(height, 2)}
+
+    def launch(self, kicker: str, launch: dict, tick: int) -> None:
+        dt = self._dt
+        vx, vy, vz = launch["velocity"]
+        self.gsm.update_ball_velocity((vx * dt, vy * dt), height=launch["height"],
+                                      vertical_velocity=vz * dt,
+                                      spin=launch.get("spin", (0.0, 0.0, 0.0)))
+        self._touched(tick, self.gsm.state.players[kicker]["position"])
+        self._receiver = launch.get("receiver")
+        self._is_shot = "aim_height" in launch
+
+    # ── loose ball ───────────────────────────────────────────────────
+
+    def advance_ball(self, snap: dict, tick: int, excluded: set[str]) -> dict:
+        """Fly the ball through one tick, stopping at the first thing that
+        happens to it. The caller applies the outcome to the match."""
+        ball = self._load_ball()
+        pitch = self._pitch()
+        live = self.gsm.state.players
+        on_pitch = {pid: {**p, "position": live[pid]["position"]}
+                    for pid, p in snap["players"].items()}
+
+        keeper = self._keeper_facing(ball, pitch, on_pitch)
+        path, frame_hit, leaves = self._fly(ball, pitch)
+        contacts = self._contacts(path, on_pitch, excluded | ({keeper} if keeper else set()))
+
+        save_at = None
+        if keeper is not None and not self._save_tried:
+            save_at = self._closest_to_keeper(path, on_pitch[keeper]["position"], leaves)
+
+        airborne: list[tuple[int, float, str]] = []
+        for index, distance, pid in contacts:
+            if save_at is not None and save_at <= index:
+                break
+            at = path[index]
+            if at.z > CHEST_HEIGHT:
+                airborne.append((index, distance, pid))
+                continue
+            if airborne:
+                break
+            outcome = self._ground_contact(at, pid, on_pitch, distance, tick)
+            if outcome is not None:
+                return outcome
+        if airborne:
+            outcome = self._aerial_duel(path, airborne, on_pitch, tick)
+            if outcome is not None:
+                return outcome
+
+        if save_at is not None:
+            outcome = self._keeper_save(path[save_at], keeper, on_pitch[keeper], tick,
+                                        crossing=leaves is not None and save_at == len(path) - 1)
+            if outcome is not None:
+                return outcome
+        self._store_ball(ball)
+        result: dict[str, Any] = {"event": leaves or "in_play", "keeper": keeper,
+                                  "position": (ball.x, ball.y), "height": ball.z}
+        if frame_hit:
+            result["frame_hit"] = frame_hit
+            self._touched(tick, (ball.x, ball.y))
+        return result
+
+    def _fly(self, ball: BallState, pitch: Pitch) -> tuple[list[BallState], str | None, str | None]:
+        """Integrate one tick. Returns the path, a goal-frame hit and how the
+        ball left the pitch ("goal", "over_bar" or "out"), if it did."""
+        path = [ball.copy()]
+        frame_hit = None
+        for _ in range(max(1, round(self._dt / STEP))):
+            if near_frame(ball, pitch):
+                for _ in range(round(STEP / FINE_STEP)):
+                    previous = ball.copy()
+                    step(ball, FINE_STEP)
+                    frame_hit = collide_with_frame(ball, pitch) or frame_hit
+                    leaves = self._left_pitch(previous, ball, pitch)
+                    if leaves:
+                        break
+            else:
+                previous = ball.copy()
+                step(ball, STEP)
+                leaves = self._left_pitch(previous, ball, pitch)
+            path.append(ball.copy())
+            if leaves:
+                return path, frame_hit, leaves
+        return path, frame_hit, None
+
+    @staticmethod
+    def _left_pitch(before: BallState, ball: BallState, pitch: Pitch) -> str | None:
+        """Classify a boundary crossing and pull the ball back to the line."""
+        fraction, line = 2.0, None
+        for name, now, then, limit in (
+                ("end", ball.x, before.x, pitch.width), ("side", ball.y, before.y, pitch.height)):
+            edge = 0.0 if now < 0.0 else limit if now > limit else None
+            if edge is not None:
+                f = 0.0 if now == then else max(0.0, min(1.0, (edge - then) / (now - then)))
+                if f < fraction:
+                    fraction, line = f, name
+        if line is None:
+            return None
+        ball.x = max(0.0, min(pitch.width, before.x + fraction * (ball.x - before.x)))
+        ball.y = max(0.0, min(pitch.height, before.y + fraction * (ball.y - before.y)))
+        ball.z = before.z + fraction * (ball.z - before.z)
+        if line == "end":
+            ball.x = 0.0 if ball.x < pitch.width / 2.0 else pitch.width
+            if pitch.goal_bottom < ball.y < pitch.goal_top:
+                return "goal" if ball.z + 2.0 * BALL_RADIUS < GOAL_HEIGHT + 0.05 else "over_bar"
+        return "out"
+
+    # ── contacts ─────────────────────────────────────────────────────
+
+    def _contacts(self, path: list[BallState], on_pitch: dict,
+                  excluded: set[str]) -> list[tuple[int, float, str]]:
+        """Closest approach of each player who can reach the ball, in time order."""
+        ground = self.are._sim_float("ball_control_range_outfield", 1.0)
+        hands = self.are._sim_float("ball_control_range_gk", 1.5)
+        found = []
+        for pid, p in on_pitch.items():
+            if pid in excluded:
+                continue
+            px, py = p["position"]
+            keeper = p["role"] == "GK"
+            reach = max(hands if keeper else ground, AERIAL_RANGE)
+            start = path[0]
+            if abs(start.x - px) > 6.0 or abs(start.y - py) > 6.0:
+                continue
+            best = None
+            for i, b in enumerate(path):
+                d = math.hypot(b.x - px, b.y - py)
+                limit = hands if keeper else (AERIAL_RANGE if b.z > CHEST_HEIGHT else ground)
+                if d > min(limit, reach) or b.z > (KEEPER_REACH if keeper else HEAD_REACH):
+                    continue
+                if best is None or d < best[1] - 1e-9:
+                    best = (i, d, pid)
+            if best is not None:
+                found.append(best)
+        found.sort()
+        return found
+
+    def _alertness(self, tick: int, team: str) -> float:
+        """Share of a player's skill that counts this soon after the touch.
+
+        Team-mates expect the ball; opponents must first see where it goes.
+        """
+        if team == self.are._last_touching_team:
+            return 1.0
+        seconds = (tick - self._touch_tick) * self._dt
+        return max(0.05, min(1.0, (seconds - 0.2) / 1.3))
+
+    def _shielded(self, ball: BallState, player: dict, on_pitch: dict) -> bool:
+        """The receiver has put his body between the ball and this opponent."""
+        receiver = on_pitch.get(self._receiver)
+        if receiver is None or receiver["team"] == player["team"]:
+            return False
+        spot = (ball.x, ball.y)
+        return math.dist(receiver["position"], spot) < 2.5
+
+    def _ground_contact(self, ball: BallState, pid: str, on_pitch: dict, distance: float,
+                        tick: int) -> dict | None:
+        """Trap, block or miss a ball at foot to chest height."""
+        player = on_pitch[pid]
+        speed = ball.speed * self._dt            # units per tick, like the planar engine
+        ratio = min(1.0, distance / self.are._sim_float("ball_control_range_outfield", 1.0))
+        factor = self.are._injury_factor(player)
+        skill = max(player["skill"], player["save"] if player["role"] == "GK" else 0) * factor
+        alert = self._alertness(tick, player["team"])
+        if self._shielded(ball, player, on_pitch):
+            alert *= 0.5
+        # Trapping a ball meant for you is far easier than intercepting one.
+        pace = 1.2 if player["team"] == self.are._last_touching_team else 3.5
+        control = skill / (skill + (1.0 + ratio) * (pace * speed * speed + 1.5 * ball.z * speed))
+        if self._draw(tick, pid, "ball_control") < control * alert:
+            return {"event": "controlled", "by": pid}
+        if speed < 1.2:
+            return None
+        bulk = (skill + player["strength"] * factor) / 2.0
+        # Defenders throw themselves in front of shots; a pass has to be read.
+        effort = 1.0 if self._is_shot else 0.15 + 0.85 * alert
+        block = bulk / (bulk + 4.0 * speed) * (1.0 - 0.5 * ratio) * effort
+        if self._draw(tick, pid, "shot_deflect") >= block:
+            return None
+        # The ball squirts off the body: mostly onward, slower, a little up.
+        keep = 0.3 + 0.3 * self._draw(tick, pid, "shot_deflect_speed")
+        turn = (self._draw(tick, pid, "shot_deflect_angle") - 0.5) * math.radians(200.0)
+        heading = math.atan2(ball.vy, ball.vx) + turn
+        out = ball.speed * keep
+        lift = out * 0.6 * self._draw(tick, pid, "shot_deflect_lift")
+        self._redirect(ball, (math.cos(heading) * out, math.sin(heading) * out, lift), tick)
+        return {"event": "deflected", "by": pid}
+
+    def _redirect(self, ball: BallState, velocity: tuple[float, float, float], tick: int) -> None:
+        self._store_ball(BallState(ball.x, ball.y, ball.z, *velocity))
+        self._touched(tick, (ball.x, ball.y))
+
+    def _aerial_duel(self, path: list[BallState], contenders: list[tuple[int, float, str]],
+                     on_pitch: dict, tick: int) -> dict | None:
+        """One player wins the ball in the air and heads it (or a keeper claims it)."""
+        best = None
+        for index, distance, pid in contenders:
+            p = on_pitch[pid]
+            strength = p["strength"] + 0.5 * p["skill"]
+            if p["role"] == "GK":
+                strength = 1.3 * (p["strength"] + p["save"])
+            score = (strength * self.are._injury_factor(p) * (1.0 - 0.4 * distance / AERIAL_RANGE)
+                     * (0.4 + self._draw(tick, pid, "aerial")))
+            if best is None or score > best[0]:
+                best = (score, index, pid)
+        _, index, pid = best
+        ball, player = path[index], on_pitch[pid]
+        rating = (player["save"] if player["role"] == "GK" else player["skill"])
+        speed = ball.speed * self._dt
+        clean = rating / (rating + 2.5 * speed * speed)
+        if self._draw(tick, pid, "aerial_contact") >= 0.35 + 0.65 * clean:
+            return None
+        if player["role"] == "GK":
+            return {"event": "controlled", "by": pid}
+        rivals = [p for p in on_pitch.values() if p["team"] != player["team"]
+                  and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < 2.5]
+        goal_x = self._opponent_goal_x(player["team"])
+        pitch = self._pitch()
+        centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
+        to_goal = math.hypot(goal_x - ball.x, centre_y - ball.y)
+        if to_goal < HEADER_SHOT_RANGE and abs(goal_x - ball.x) > 1.0:
+            return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick)
+        own_side = abs(ball.x - goal_x) > pitch.width * 2.0 / 3.0
+        if own_side and rivals:
+            return self._defensive_header(ball, pid, player, goal_x, centre_y, tick)
+        if not rivals and self._draw(tick, pid, "ball_control") < clean:
+            return {"event": "controlled", "by": pid}
+        return self._flick_on(ball, pid, player, on_pitch, tick)
+
+    def _header_at_goal(self, ball: BallState, pid: str, player: dict, goal_x: float,
+                        pitch: Pitch, distance: float, tick: int) -> dict:
+        spread = 1.0 - (2.0 * player["shooting"] + player["skill"]) / 75.0
+        side = (self._draw(tick, pid, "header_side") - 0.5) * 2.0
+        up = self._draw(tick, pid, "header_height")
+        centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
+        half = (pitch.goal_top - pitch.goal_bottom) / 2.0
+        target = (goal_x, centre_y + side * (0.8 * half + spread * 0.35 * distance))
+        aim = up * (1.6 + spread * 0.25 * distance)
+        speed = 13.0 + 0.25 * player["strength"]
+        vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
+        # The solver starts on the ground; a header starts at head height.
+        vz += (aim - ball.z) * speed / max(1.0, distance)
+        self._redirect(ball, (vx, vy, vz), tick)
+        return {"event": "header", "by": pid, "kind": "Shoot", "distance": distance}
+
+    def _defensive_header(self, ball: BallState, pid: str, player: dict, goal_x: float,
+                          centre_y: float, tick: int) -> dict:
+        upfield = 0.0 if goal_x > ball.x else math.pi
+        # Head it away from the middle.
+        outward = 1.0 if (ball.y >= centre_y) == (upfield == 0.0) else -1.0
+        heading = upfield + outward * math.radians(15.0 + 60.0 * self._draw(tick, pid, "header_side"))
+        speed = 9.0 + 0.3 * player["strength"]
+        self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 5.0), tick)
+        return {"event": "header", "by": pid, "kind": "Clear"}
+
+    def _flick_on(self, ball: BallState, pid: str, player: dict, on_pitch: dict, tick: int) -> dict:
+        """Head the ball to the nearest team-mate at least a few metres away."""
+        options = sorted(
+            (abs(math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) - 8.0), other)
+            for other, p in on_pitch.items() if p["team"] == player["team"] and other != pid)
+        goal_x = self._opponent_goal_x(player["team"])
+        target = on_pitch[options[0][1]]["position"] if options else (goal_x, ball.y)
+        dx, dy = target[0] - ball.x, target[1] - ball.y
+        distance = max(1.0, math.hypot(dx, dy))
+        error = (self._draw(tick, pid, "header_side") - 0.5) * 0.7 * (1.2 - player["skill"] / 20.0)
+        heading = math.atan2(dy, dx) + error
+        # Time to fall from head height decides the speed that lands it there.
+        speed = min(12.0, distance / 0.95)
+        self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 2.0), tick)
+        return {"event": "header", "by": pid, "kind": "Pass", "target": target}
+
+    # ── goalkeeper ───────────────────────────────────────────────────
+
+    def _keeper_facing(self, ball: BallState, pitch: Pitch, on_pitch: dict) -> str | None:
+        """The keeper who must stop this ball: it is on its way into the goal."""
+        if ball.speed < 1.0 or abs(ball.vx) < 0.5:
+            return None
+        goal_x = pitch.width if ball.vx > 0 else 0.0
+        if abs(goal_x - ball.x) > 45.0:
+            return None
+        ahead = ball.copy()
+        for _ in range(400):
+            before = ahead.copy()
+            step(ahead, STEP)
+            leaves = self._left_pitch(before, ahead, pitch)
+            if leaves:
+                if leaves != "goal":
+                    return None
+                side = "team_a" if abs(self.gsm.state.field["team_a_goal_x"] - goal_x) < 1e-6 else "team_b"
+                return next((pid for pid, p in on_pitch.items()
+                             if p["team"] == side and p["role"] == "GK"), None)
+            if ahead.speed < 0.2:
+                return None
+        return None
+
+    @staticmethod
+    def _closest_to_keeper(path: list[BallState], keeper: tuple[float, float],
+                           leaves: str | None) -> int | None:
+        """Index where the ball passes the keeper, or None if that is later."""
+        distances = [math.hypot(b.x - keeper[0], b.y - keeper[1]) for b in path]
+        nearest = min(range(len(path)), key=distances.__getitem__)
+        if nearest == len(path) - 1 and leaves is None:
+            return None
+        # Already past him and out of reach: only the line is left.
+        if nearest == 0 and distances[0] > KEEPER_FULL_STRETCH:
+            return len(path) - 1 if leaves else None
+        return nearest
+
+    def _keeper_save(self, ball: BallState, keeper: str, player: dict, tick: int,
+                     crossing: bool) -> dict | None:
+        """Can he get there in time, and does he hold it?"""
+        self._save_tried = True
+        rating = ((2.0 * player["save"] + player["skill"]) / 3.0
+                  * self.are._health_factor(player))
+        elapsed = max(0.0, (tick - self._touch_tick) * self._dt - KEEPER_REACTION)
+        reach = min(KEEPER_FULL_STRETCH,
+                    KEEPER_BODY_REACH + elapsed * (KEEPER_DIVE_SPEED + 0.08 * rating))
+        kx, ky = player["position"]
+        # Hands start at waist height; high and very low balls take longer.
+        needed = math.hypot(math.hypot(ball.x - kx, ball.y - ky), max(0.0, abs(ball.z - 0.9) - 0.3))
+        margin = reach - needed
+        pace = ball.speed / 10.0
+        chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (rating + self.save_difficulty(pace))
+        if ball.z > KEEPER_REACH or needed > KEEPER_FULL_STRETCH + 0.3:
+            chance = 0.0
+        draw = self._draw(tick, keeper, "goalkeeper_save")
+        if draw >= chance:
+            return None
+        hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.5 - 0.3 * pace + 0.2 * margin))
+        if draw < chance * hold:
+            return {"event": "caught", "by": keeper}
+        pitch = self._pitch()
+        centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
+        near_post = min(1.0, abs(ball.y - centre_y) / (pitch.goal_top - centre_y))
+        away = 1.0 if kx < pitch.width / 2.0 else -1.0
+        push_wide = self._draw(tick, keeper, "save_block_oob") < 0.15 + 0.35 * near_post
+        turn = self._draw(tick, keeper, "save_block_angle")
+        side = 1.0 if ball.y >= centre_y else -1.0
+        if push_wide:
+            # Round the post: sideways, hardly slowed towards the line.
+            post_y = pitch.goal_top + 1.0 if side > 0 else pitch.goal_bottom - 1.0
+            run = max(0.6, abs(ball.x - (0.0 if away > 0 else pitch.width)))
+            pace_out = 7.0 + 4.0 * turn
+            dx, dy = -away * run, post_y - ball.y
+            scale = pace_out / math.hypot(dx, dy)
+            velocity = (dx * scale, dy * scale, 1.0)
+        else:
+            out = max(4.0, ball.speed * self.are._gk_block_speed_factor())
+            angle = (0.0 if away > 0 else math.pi) + (turn - 0.5) * math.radians(130.0)
+            velocity = (math.cos(angle) * out, math.sin(angle) * out, 1.5)
+        spot = ball.copy()
+        if crossing:
+            spot.x += away * 0.3
+        self._redirect(spot, velocity, tick)
+        return {"event": "parried", "by": keeper, "push_wide": push_wide}
+
+    @staticmethod
+    def save_difficulty(pace: float) -> float:
+        """Rating points a shot of `pace` (tens of m/s) takes off the keeper."""
+        return 0.9 * pace * pace

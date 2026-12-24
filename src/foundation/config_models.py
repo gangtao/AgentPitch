@@ -344,6 +344,11 @@ class SimulationConfig(BaseModel):
     # Keepers within reach of the ball are left alone.
     keeper_positioning_enabled: bool = Field(default=True)
 
+    # 3D physics (issue #129). When True, the ball has height, drag, spin,
+    # bounce and roll, players have momentum, and saves depend on reaction
+    # time and reach. False restores the flat constant-velocity model.
+    physics_3d_enabled: bool = Field(default=True)
+
     # Substitutions (issue #101, IFAB Law 3). Engine-driven and deterministic:
     # tired players come off below sub_health_threshold, and planned changes
     # happen late in the second half. No effect for teams without a bench.

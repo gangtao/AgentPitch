@@ -35,6 +35,8 @@ class BallDict(TypedDict):
     position: tuple[float, float]
     possession: TeamId | None        # None = loose ball
     carrier_id: str | None           # ADR-0004: str format "{team_id}_{index}", or None
+    # Also present in engine snapshots (issue #129), but not required here:
+    # velocity, height (m above the grass) and vertical_velocity.
 
 
 class PlayerRecordDict(TypedDict):
@@ -94,6 +96,7 @@ _REQUIRED_TOP_KEYS = frozenset({
 _EXTRA_ALLOWED_TOP_KEYS = frozenset({"team_phase", "restart_kicker"})
 
 _REQUIRED_BALL_KEYS = frozenset({"position", "possession", "carrier_id"})
+_EXTRA_ALLOWED_BALL_KEYS = frozenset({"velocity", "height", "vertical_velocity"})
 _REQUIRED_PLAYER_KEYS = frozenset({"team", "role", "position", "has_ball"})
 _REQUIRED_FIELD_KEYS = frozenset({
     "width", "height", "team_a_goal_x", "team_b_goal_x", "goal_top", "goal_bottom",
@@ -186,7 +189,7 @@ def _validate_ball_dict(ball: dict) -> None:
 
     keys = set(ball.keys())
     missing = _REQUIRED_BALL_KEYS - keys
-    extra = keys - _REQUIRED_BALL_KEYS
+    extra = keys - _REQUIRED_BALL_KEYS - _EXTRA_ALLOWED_BALL_KEYS
     if missing:
         raise ValueError(f"game_state.ball: missing keys {sorted(missing)}")
     if extra:

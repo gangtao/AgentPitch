@@ -111,12 +111,14 @@ def _smoke_inputs() -> tuple:
         "team_phase": {"team_a": "transitioning", "team_b": "transitioning"},
         "ball": {
             "position": (50.0, 30.0), "velocity": (0.0, 0.0),
+            "height": 0.0, "vertical_velocity": 0.0,
             "possession": None, "carrier_id": None,
         },
         "players": {
             "team_a_0": {
                 "team": "team_a", "role": "GK", "number": 0,
-                "position": (5.0, 30.0), "formation_position": (5.0, 30.0),
+                "position": (5.0, 30.0), "velocity": (0.0, 0.0),
+                "formation_position": (5.0, 30.0),
                 "has_ball": False,
             },
         },
@@ -129,7 +131,7 @@ def _smoke_inputs() -> tuple:
     }
     ps = {
         "player_id": "team_a_0", "team": "team_a", "role": "GK", "number": 0,
-        "position": (5.0, 30.0), "has_ball": False,
+        "position": (5.0, 30.0), "velocity": (0.0, 0.0), "has_ball": False,
         "formation_position": (5.0, 30.0),
         "formation_zone": {"x": (0.0, 10.0), "y": (20.0, 40.0)},
         "formation_zone_phase": "transitioning",

@@ -36,7 +36,8 @@ def _hurt(gsm, pid, severity):
 class TestPerformance:
     @pytest.mark.parametrize("severity,factor", [("knock", 0.9), ("minor", 0.75), ("major", 0.45)])
     def test_running_slows_by_the_severity_factor(self, build, severity, factor):
-        gsm, are, sandbox = build(injuries_enabled=False)
+        # Planar model: full speed from the first tick.
+        gsm, are, sandbox = build(injuries_enabled=False, physics_3d_enabled=False)
         gsm.state.players["team_a_3"]["position"] = (40.0, 5.0)   # clear of everyone
         start = 40.0
         _hurt(gsm, "team_a_3", severity)

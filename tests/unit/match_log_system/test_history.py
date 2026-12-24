@@ -120,8 +120,8 @@ class TestAC4SchemaIsASCIRule7Only:
 
         result = ml.get_history()
 
-        # Should have exactly the 4 ASCI Rule 7 fields
-        assert set(result[0].keys()) == {"tick", "ball_position", "score", "actions"}
+        # Should have exactly the ASCI Rule 7 fields plus ball_height (issue #129)
+        assert set(result[0].keys()) == {"tick", "ball_position", "ball_height", "score", "actions"}
 
         # Verify internal fields are NOT present
         assert "ball_possession" not in result[0]

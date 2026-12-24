@@ -613,6 +613,7 @@ class TickEngine:
         score_after = snap_after["score"]
         ball_position = snap_after["ball"]["position"]
         ball_possession = snap_after["ball"]["possession"]
+        ball_height = snap_after["ball"].get("height", 0.0)
 
         event_type = self._classify_event(action_records, fallback_events, score_before, score_after)
         if event_type is None and substitutions:
@@ -675,6 +676,7 @@ class TickEngine:
             actions=action_record_objects,
             is_key_event=(event_type is not None),
             event_type=event_type,
+            ball_height=round(ball_height, 3) if isinstance(ball_height, float) else 0.0,
         )
         log.record_tick(tick_record)
 

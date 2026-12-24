@@ -199,6 +199,12 @@ class GameStateManager:
                 "velocity": (0.0, 0.0),
                 "carrier_id": None,
                 "possession": None,
+                # Issue #129: lowest point of the ball above the grass (m),
+                # climb rate in the same units per tick as velocity, and the
+                # spin vector in rad/s. All zero in the planar model.
+                "height": 0.0,
+                "vertical_velocity": 0.0,
+                "spin": (0.0, 0.0, 0.0),
             },
             field={
                 "width": field_width,
@@ -237,6 +243,8 @@ class GameStateManager:
             # Jersey number: config value if set, else roster index + 1.
             "number": number if number > 0 else int(player_id.rsplit("_", 1)[1]) + 1,
             "position": anchor,
+            # Issue #129: units per tick; stays (0, 0) in the planar model.
+            "velocity": (0.0, 0.0),
             "formation_position": anchor,
             "has_ball": False,
             "speed": attr.speed,
@@ -375,6 +383,8 @@ class GameStateManager:
             "ball": {
                 "position": s.ball["position"],
                 "velocity": s.ball["velocity"],
+                "height": s.ball["height"],
+                "vertical_velocity": s.ball["vertical_velocity"],
                 "carrier_id": s.ball["carrier_id"],
                 "possession": s.ball["possession"],
             },
@@ -486,6 +496,7 @@ class GameStateManager:
             "number": p.get("number", 0),
             "role": p["role"],
             "position": p["position"],
+            "velocity": p["velocity"],
             "formation_position": formation_position,
             "formation_zone": formation_zone,
             "formation_zone_phase": phase,
@@ -548,6 +559,10 @@ class GameStateManager:
         clamped_y = max(0.0, min(self.state.field_height, y))
         self.state.players[player_id]["position"] = (clamped_x, clamped_y)
 
+    def stop_player(self, player_id: str) -> None:
+        """Take away a player's momentum (placed on a spot, not run there)."""
+        self.state.players[player_id]["velocity"] = (0.0, 0.0)
+
     def transfer_possession(
         self, from_id: str | None, to_id: str | None
     ) -> None:
@@ -579,6 +594,11 @@ class GameStateManager:
             self.state.players[to_id]["has_ball"] = True
             # Possession derived from new carrier's team
             self.state.ball["possession"] = self.state.players[to_id]["team"]
+            self._ground_ball()
+
+    def _ground_ball(self) -> None:
+        """A carried or dead ball lies on the grass without spin."""
+        self.state.ball.update(height=0.0, vertical_velocity=0.0, spin=(0.0, 0.0, 0.0))
 
     def release_dead_ball(self) -> None:
         """Take the ball off any carrier while a restart is being set up.
@@ -590,6 +610,7 @@ class GameStateManager:
             p["has_ball"] = False
         self.state.ball["carrier_id"] = None
         self.state.ball["possession"] = None
+        self._ground_ball()
 
     def update_ball_position(
         self,
@@ -620,9 +641,15 @@ class GameStateManager:
         # transiently is fine; the restart logic will fix it.
         self.state.ball["position"] = new_pos
 
-    def update_ball_velocity(self, velocity: tuple[float, float]) -> None:
-        """Set ball velocity directly. Used by ARE on pass/shoot initiation."""
-        self.state.ball["velocity"] = velocity
+    def update_ball_velocity(self, velocity: tuple[float, float], *, height: float = 0.0,
+                             vertical_velocity: float = 0.0,
+                             spin: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
+        """Set ball velocity directly. Used by ARE on pass/shoot initiation.
+
+        Without the keyword arguments the ball moves along the ground.
+        """
+        self.state.ball.update(velocity=velocity, height=height,
+                               vertical_velocity=vertical_velocity, spin=spin)
 
     def record_goal(self, scoring_team: str) -> None:
         """Increment score for the scoring team. EC-GSM-07: log ERROR if non-IN_PLAY."""
@@ -850,6 +877,7 @@ class GameStateManager:
             if self.state.players[pid].get("sent_off", False):
                 continue  # issue #38: sent-off players stay out of play
             self.state.players[pid]["position"] = anchor
+            self.state.players[pid]["velocity"] = (0.0, 0.0)
             self.state.players[pid]["formation_position"] = anchor
             self.state.players[pid]["has_ball"] = False
 
@@ -859,6 +887,7 @@ class GameStateManager:
             self.state.field_height / 2.0,
         )
         self.state.ball["velocity"] = (0.0, 0.0)
+        self._ground_ball()
         self.state.ball["carrier_id"] = None
         self.state.ball["possession"] = None
 
