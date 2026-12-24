@@ -302,13 +302,21 @@ class SimulationConfig(BaseModel):
     # Base probability that a tackle attempt (in range, target is carrier,
     # past settle grace) commits a foul, at offensive=10. Scaled linearly:
     # foul_prob = tackle_foul_base * offensive / 10.
-    tackle_foul_base: float = Field(default=0.10, ge=0.0, le=1.0)
+    # Calibrated in issue #145: real matches have almost as many fouls as
+    # tackles (about 29 and 35 per match).
+    tackle_foul_base: float = Field(default=0.35, ge=0.0, le=1.0)
+    # Chance that a defender who has just been dribbled past fouls the carrier,
+    # at offensive=10 (3D physics only).
+    beaten_foul_base: float = Field(default=0.25, ge=0.0, le=1.0)
+    # Players are more careful in their own penalty area: the foul probability
+    # there is multiplied by this.
+    foul_box_caution: float = Field(default=0.4, ge=0.0, le=1.0)
     # Severity split for a committed foul (one hash_01 draw):
     #   draw < red_share                       → excessive force → red card
     #   draw < red_share + yellow_share        → reckless        → yellow card
     #   else                                   → careless        → no card
     foul_yellow_share: float = Field(default=0.25, ge=0.0, le=1.0)
-    foul_red_share: float = Field(default=0.05, ge=0.0, le=1.0)
+    foul_red_share: float = Field(default=0.006, ge=0.0, le=1.0)
     # Penalty-kick conversion (Law 14): p_goal = clamp(base + per_point *
     # taker_penalty - save_per_point * (gk_save - 10), 0, 1). The keeper
     # term is CENTERED on save=10 so an average keeper leaves the curve

@@ -760,13 +760,13 @@ class ActionResolutionEngine:
         return getattr(sim, "fouls_enabled", False) is True
 
     def _tackle_foul_base(self) -> float:
-        return self._sim_float("tackle_foul_base", 0.10)
+        return self._sim_float("tackle_foul_base", 0.35)
 
     def _foul_yellow_share(self) -> float:
         return self._sim_float("foul_yellow_share", 0.25)
 
     def _foul_red_share(self) -> float:
-        return self._sim_float("foul_red_share", 0.05)
+        return self._sim_float("foul_red_share", 0.006)
 
     def _penalty_goal_base(self) -> float:
         return self._sim_float("penalty_goal_base", 0.60)
@@ -937,7 +937,7 @@ class ActionResolutionEngine:
             rec = tackle_records[tackler_id]
             force = CHALLENGE_FORCE.get(rec.get("foul_severity") or rec.get("result"))
             if tackler_id != "system" and force is not None:
-                risks.append((actions[tackler_id].target_player_id, tackle_prob * force,
+                risks.append((rec.get("fouled_player") or actions[tackler_id].target_player_id, tackle_prob * force,
                               "challenge", tackler_id))
         for pid in sorted(actions):
             action = actions[pid]
@@ -1613,6 +1613,8 @@ class ActionResolutionEngine:
 
         players_by_id = {p["player_id"]: p for p in snap["players"].values()}
 
+        self._foul_beaten_defenders(snap, tick, tackle_records)
+
         for tackler_id, action in tacklers:
             target_id = action.target_player_id
 
@@ -1666,11 +1668,8 @@ class ActionResolutionEngine:
             # the tackle outcome entirely. Probability scales linearly with
             # the tackler's `offensive` rating (neutral at 10).
             if self._fouls_enabled():
-                tackler_state_pre = self.gsm.build_player_state(tackler_id)
-                offensive = tackler_state_pre.get("offensive", 10)
-                if not isinstance(offensive, int):
-                    offensive = 10  # mock GSM in legacy tests
-                foul_prob = self._tackle_foul_base() * (offensive / 10.0)
+                foul_prob = self._foul_probability(
+                    self._tackle_foul_base(), tackler_id, players_by_id[tackler_id]["team"], target_pos, snap)
                 foul_draw = hash_01(self.gsm.seed, tick, tackler_id, "foul")
                 if foul_draw < foul_prob:
                     self._resolve_foul(tackler_id, target_id, snap, tick,
@@ -1753,6 +1752,33 @@ class ActionResolutionEngine:
                 tackle_records[tackler_id] = {"action": "Tackle", "result": "failed"}
 
         return tackle_records
+
+    def _foul_probability(self, base: float, pid: str, team: str, spot: tuple[float, float], snap: dict) -> float:
+        """Chance that this player's challenge is a foul: his own aggression
+        counts, and everybody is more careful in his own penalty area."""
+        offensive = self.gsm.build_player_state(pid).get("offensive", 10)
+        if not isinstance(offensive, int):
+            offensive = 10  # mock GSM in legacy tests
+        probability = base * (offensive / 10.0)
+        if self._is_in_penalty_area(spot, team, snap):
+            probability *= self._sim_float("foul_box_caution", 0.4)
+        return probability
+
+    def _foul_beaten_defenders(self, snap: dict, tick: int, records: dict) -> None:
+        """A defender who has just been dribbled past sometimes brings the man down."""
+        if not self._fouls_enabled() or not self._physics_3d():
+            return
+        base = self._sim_float("beaten_foul_base", 0.25)
+        teams = {p["player_id"]: p["team"] for p in snap["players"].values()}
+        for carrier, record in self._dribble_records.items():
+            if record["dribble_result"] != "success" or self._pending_kick is not None:
+                continue
+            defender = record["dribble_target"]
+            if self.gsm.state.ball["carrier_id"] != carrier:
+                continue
+            chance = self._foul_probability(base, defender, teams[defender], self.move_results[carrier][0], snap)
+            if hash_01(self.gsm.seed, tick, defender, "foul_beaten") < chance:
+                self._resolve_foul(defender, carrier, snap, tick, records)
 
     def _resolve_foul(self, tackler_id: str, target_id: str, snap: dict,
                       tick: int, tackle_records: dict) -> None:
