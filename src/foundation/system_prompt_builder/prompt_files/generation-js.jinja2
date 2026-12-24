@@ -1,4 +1,4 @@
-{# version: 1.3 #}
+{# version: 1.4 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -129,6 +129,16 @@ condition OVERLAP the pass-first condition for advanced central carriers — do
 not let it sit strictly closer to goal. IMPORTANT: this is the CARRIER deciding
 to shoot, NOT a reason to push extra players forward — do not over-commit the
 team and expose yourself on the counter.
+
+SHARE THE SHOTS: do not funnel every attack through one forward. A lone striker
+is the most central player on most ticks, so if everyone feeds him he ends up
+with 70-80% of the shots, most of them from long range.
+  - A creator (attacking MID or wide FWD) who is central, unmarked and inside
+    shooting range shoots or drives himself instead of feeding a marked striker.
+  - When a team-mate carries the ball near the box, two attackers run in
+    alongside him, level with the ball, so there is someone to square it to.
+  - Before shooting from outside the area, look for an onside team-mate with
+    more space or a better angle. No one should take over half the shots.
 
 CLEARING AND DEFENDING:
   - Clear is a long upfield kick for relieving pressure near your own goal.

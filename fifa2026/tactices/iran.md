@@ -56,6 +56,7 @@ Patterns: Taremi drops to receive between the lines, lays off to Ghayedi (the #1
 10. **If team is leading by 1+ goals after minute 70:** Drop into **5-4-1** with the index-4 Hardani becoming a third CB; recycle every set-piece by taking 30 seconds.
 11. **If a defensive corner is incoming:** The index-2 Khalilzadeh marks the most dangerous opposition CF; the index-3 Kanaanizadegan covers the penalty spot zone; the index-0 Beiranvand attacks the cross.
 12. **Set-pieces 18-30 yards from goal:** Defer to the index-9 Jahanbakhsh (right-side in-swingers) or the index-10 Taremi (central).
+13. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Taremi (index 10, #9):** Captain, talisman and lone striker, false-9-meets-#10. Drops between the lines to receive, turns, and either finishes or slips through-balls. Runs in behind to get 1v1 with the keeper. The attack is built around him; primary penalty taker.

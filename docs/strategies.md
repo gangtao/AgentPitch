@@ -156,3 +156,16 @@ data/strategies/
 The sidecar records who created the strategy (`"manual"` or `"llm"`), which provider and model were used, the original prompt, and token usage for LLM-generated strategies. It is written automatically — you do not need to manage it by hand.
 
 During a match, evolved copies are archived under the match log directory (`data/logs/<match-id>/strategies/`) so the full generation history is preserved for review.
+
+---
+
+## Spreading the shots
+
+Strategies with a lone striker tend to send most shots through him. `agent-pitch check-match` prints a warning when one player takes more than 60% of a team's shots, and the shot-sharing guard corrects it:
+
+```bash
+agent-pitch share-shots data/strategies/*-morocco.py            # add the guard
+agent-pitch share-shots --remove data/strategies/*-morocco.py   # take it out again
+```
+
+The guard wraps `decide()` and only touches attacking players near goal: creators in range shoot instead of feeding an overused striker, two attackers join the carrier in the box, and an overused shooter squares the ball instead of trying another long shot. It works for Python strategies only.

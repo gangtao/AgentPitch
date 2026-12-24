@@ -75,6 +75,7 @@ Carlos Queiroz's Ghana is the most direct, transitional side in this group. The 
 11. If player_id ends with "_4" (Senaya, RB #26): push high on the right and provide overlapping width, especially when Fatawu (player_id ends with "_7") cuts inside.
 12. If trailing late: push full-backs Mensah (player_id ends with "_1") and Senaya (player_id ends with "_4") to winger heights, Partey (player_id ends with "_6") alone behind, throw extra runners forward.
 13. If counter-attack opportunity: maximum 4 passes before a shot or final-third entry; speed over precision.
+14. Share the shots (lone-striker side): the creators behind the striker shoot or drive themselves when central, unmarked and in range, instead of always feeding him; the two nearest attackers run into the box level with the ball when he carries it; and before a shot from outside the area he squares it to an onside team-mate with more space. No single player should take more than about half of the team's shots.
 
 ## Key Player Notes
 - **Antoine Semenyo (skill 16, dribbling 16, shoot 15)** is the primary creator and scorer threat — with Kudus out, the bulk of the creative burden falls on him; encourage him to take on defenders and shoot from the left half-space.

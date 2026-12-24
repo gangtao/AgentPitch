@@ -125,3 +125,11 @@ def test_parent_dir_is_scanned_for_match_subdirs(tmp_path):
 def test_missing_match_dir_errors(tmp_path, capsys):
     exit_code = run(_args([tmp_path / "does_not_exist"]))
     assert exit_code == 1
+
+
+def test_shot_concentration_is_a_warning_not_a_failure(tmp_path, capsys):
+    """Issue #92: one player taking most of the shots is reported, exit code 0."""
+    _write_match(tmp_path / "match_c", a_poss_ticks=50, b_poss_ticks=50, a_shots=10, b_shots=5)
+    args = argparse.Namespace(match_dir=[str(tmp_path / "match_c")], possession_min=45.0, shots_max=3)
+    assert run(args) == 0
+    assert "WARN shot concentration" in capsys.readouterr().out

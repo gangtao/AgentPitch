@@ -26,6 +26,7 @@ from src.strategy.dead_zone_check import (
     DEFAULT_SHOTS_MAX,
     detect_dead_zone,
 )
+from src.strategy.shot_sharing import detect_concentration
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -84,6 +85,16 @@ def _resolve_match_dirs(raw_dirs: list[str]) -> list[Path]:
     return unique
 
 
+def _load_stats(match_dir: Path) -> dict:
+    meta = json.loads((match_dir / "meta.json").read_text(encoding="utf-8"))
+    events = [
+        json.loads(line)
+        for line in (match_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    return compute_match_stats(events, meta)
+
+
 def check_match_dir(
     match_dir: Path,
     *,
@@ -96,17 +107,8 @@ def check_match_dir(
     json.JSONDecodeError on malformed meta — callers decide how to surface
     those. Returns the (possibly empty) list from detect_dead_zone.
     """
-    events_path = match_dir / "events.jsonl"
-    meta_path = match_dir / "meta.json"
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    events = [
-        json.loads(line)
-        for line in events_path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    stats = compute_match_stats(events, meta)
     return detect_dead_zone(
-        stats["teams"], possession_min=possession_min, shots_max=shots_max
+        _load_stats(match_dir)["teams"], possession_min=possession_min, shots_max=shots_max
     )
 
 
@@ -125,8 +127,9 @@ def run(args: argparse.Namespace) -> int:
     any_error = False
     for match_dir in match_dirs:
         try:
-            flags = check_match_dir(
-                match_dir,
+            stats = _load_stats(match_dir)
+            flags = detect_dead_zone(
+                stats["teams"],
                 possession_min=args.possession_min,
                 shots_max=args.shots_max,
             )
@@ -135,6 +138,12 @@ def run(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             any_error = True
             continue
+
+        # Issue #92: a warning, not a failure — a hat-trick hero can be real.
+        for c in detect_concentration(stats):
+            print(f"[check-match] {match_dir.name}: WARN shot concentration — "
+                  f"{c['player']} took {c['player_shots']} of {c['name']}'s "
+                  f"{c['team_shots']} shots (see `agent-pitch share-shots`)")
 
         if not flags:
             print(f"[check-match] {match_dir.name}: OK")

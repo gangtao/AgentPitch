@@ -269,7 +269,7 @@ class TestAC11TemplateVersion:
         # 2.1 → 2.2: issue #71 — added SHOOTING DISCIPLINE guidance to
         #            SECTION 5 so re-authored strategies fix the zero-shot
         #            dead zone instead of re-introducing it.
-        assert result.template_version == "2.3"
+        assert result.template_version == "2.4"
 
 
 # ---------------------------------------------------------------------------
