@@ -630,6 +630,15 @@ def _seed_team_red() -> dict:
             {"name": "Rex",   "role": "FWD"},
             {"name": "King",  "role": "FWD"},
         ],
+        "bench": [
+            {"name": "Paw",    "role": "GK"},
+            {"name": "Claw",   "role": "DEF"},
+            {"name": "Fang",   "role": "DEF"},
+            {"name": "Sable",  "role": "MID"},
+            {"name": "Amber",  "role": "MID"},
+            {"name": "Nova",   "role": "FWD"},
+            {"name": "Duke",   "role": "FWD"},
+        ],
     }
 
 
@@ -650,6 +659,15 @@ def _seed_team_blue() -> dict:
             {"name": "Bay",    "role": "MID"},
             {"name": "Splash", "role": "FWD"},
             {"name": "Hook",   "role": "FWD"},
+        ],
+        "bench": [
+            {"name": "Buoy",   "role": "GK"},
+            {"name": "Kelp",   "role": "DEF"},
+            {"name": "Shoal",  "role": "DEF"},
+            {"name": "Current", "role": "MID"},
+            {"name": "Lagoon", "role": "MID"},
+            {"name": "Squall", "role": "FWD"},
+            {"name": "Breaker", "role": "FWD"},
         ],
     }
 

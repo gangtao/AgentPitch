@@ -23,3 +23,18 @@ players:
     role: FWD
   - name: Hook
     role: FWD
+bench:
+  - name: Buoy
+    role: GK
+  - name: Kelp
+    role: DEF
+  - name: Shoal
+    role: DEF
+  - name: Current
+    role: MID
+  - name: Lagoon
+    role: MID
+  - name: Squall
+    role: FWD
+  - name: Breaker
+    role: FWD

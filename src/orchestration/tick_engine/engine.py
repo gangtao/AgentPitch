@@ -107,6 +107,8 @@ class TickEngine:
         self._after_extra_time_score = None
         self._decided_by = "regulation"
         self._shootout = None
+        self._subs = None             # SubstitutionManager, or None when unused
+        self._unlogged_subs = []      # changes made while no ticks are recorded
 
     def run_match(
         self,
@@ -233,25 +235,32 @@ class TickEngine:
         self._decided_by = "regulation"
         self._shootout = None
 
+        self._subs = self._build_substitution_manager(config, gsm)
+        self._unlogged_subs = []
+
         # Publish team rosters into the match log so meta.json includes
         # numbers + roles. Browser uses this to display "A #4" labels.
         if hasattr(log, "set_teams_meta"):
             try:
                 teams_meta: dict = {}
                 for team_id, team_cfg in (("team_a", config.team_a), ("team_b", config.team_b)):
-                    roster = []
-                    for i, p in enumerate(team_cfg.players):
-                        roster.append({
-                            "player_id": f"{team_id}_{i}",
+                    def _entry(p, i, tid=team_id):
+                        return {
+                            "player_id": f"{tid}_{i}",
                             "name": p.name,
                             "number": p.number if getattr(p, "number", 0) > 0 else (i + 1),
                             "role": p.role,
-                        })
+                        }
+                    starters = list(team_cfg.players)
                     teams_meta[team_id] = {
                         "team_id": team_cfg.team_id,
                         "name": team_cfg.name,
-                        "roster": roster,
+                        "roster": [_entry(p, i) for i, p in enumerate(starters)],
                     }
+                    bench = getattr(team_cfg, "bench", None)
+                    if isinstance(bench, list) and bench:
+                        teams_meta[team_id]["bench"] = [
+                            _entry(p, i) for i, p in enumerate(bench, start=len(starters))]
                 log.set_teams_meta(teams_meta)
             except Exception:
                 pass  # tolerant of mock variations
@@ -474,6 +483,49 @@ class TickEngine:
             gsm._apply_kickoff_positions(kickoff_pid)
         gsm.set_phase("KICK_OFF")
 
+    # ── Substitutions (issue #101) ─────────────────────────────────
+    @staticmethod
+    def _build_substitution_manager(config, gsm):
+        """None unless the feature is on and at least one team has a bench."""
+        from src.core.substitution_manager import SubstitutionManager
+
+        sim = getattr(config, "simulation", None)
+        benches = getattr(gsm, "benches", None)
+        if (getattr(sim, "substitutions_enabled", False) is not True
+                or not isinstance(benches, dict) or not any(benches.values())):
+            return None
+        return SubstitutionManager(benches, sim, gsm.total_ticks,
+                                   sim.health_max, sim.health_floor)
+
+    def _substitute(self, gsm, stoppage, *, uses_window=True, protected=frozenset()):
+        """Make both teams' changes for this stoppage; returns log details."""
+        if self._subs is None:
+            return []
+        events = []
+        for change in self._subs.decide(gsm.state.players, gsm.tick, stoppage,
+                                        uses_window=uses_window, protected=protected):
+            incoming = change["incoming"]
+            off_id = gsm.substitute(change["slot"], incoming)
+            events.append({
+                "substitution": True,
+                "team": change["team"],
+                "slot": change["slot"],
+                "player_off": off_id,
+                "player_on": incoming["roster_id"],
+                "reason": change["reason"],
+            })
+        return events
+
+    def _substitute_at_dead_ball(self, gsm, are):
+        """Changes made while play is stopped for a restart."""
+        if self._subs is None:
+            return []
+        stoppage = are.dead_ball()
+        if stoppage is None:
+            return []
+        awarded_tick, taker = stoppage
+        return self._substitute(gsm, ("restart", awarded_tick), protected=frozenset({taker}))
+
     def _handle_active_tick(self, gsm, log, are, config):
         """Handle tick in active phases (kick_off, in_play).
 
@@ -490,6 +542,8 @@ class TickEngine:
         from src.core.match_log_system import TickRecord, ActionRecord
 
         history = log.get_history()
+        substitutions = self._unlogged_subs + self._substitute_at_dead_ball(gsm, are)
+        self._unlogged_subs = []
 
         # Phase 1: snapshot build (timed separately for perf breakdown)
         _t0_tick = _time.perf_counter_ns()
@@ -519,6 +573,8 @@ class TickEngine:
         ball_possession = snap_after["ball"]["possession"]
 
         event_type = self._classify_event(action_records, fallback_events, score_before, score_after)
+        if event_type is None and substitutions:
+            event_type = "substitution"
 
         # Build player positions dict for TickRecord
         # Skip ARE-injected synthetic "system" key (engine.py:577, 643 use it
@@ -539,7 +595,12 @@ class TickEngine:
         # silently dropped OOB rows from the per-tick log (the classifier
         # still saw them, so event_type="oob" appeared in meta — but the
         # row had no detail in events.jsonl). Fixed 2026-04-23.
-        action_record_objects = []
+        # Substitutions come first: they took effect before this tick's play.
+        action_record_objects = [
+            ActionRecord(player_id="system", team="system", action="Substitution",
+                         result="ok", details=event)
+            for event in substitutions
+        ]
         for player_id, action_dict in action_records.items():
             if player_id == "system":
                 action_record = ActionRecord(
@@ -727,6 +788,7 @@ class TickEngine:
                     gsm.set_phase("FULL_TIME")
                     log.record_phase_transition(gsm.tick, "goal_scored", ft_label)
                 else:
+                    self._unlogged_subs += self._substitute(gsm, ("goal", gsm.tick))
                     self._setup_kickoff(gsm, log, getattr(self, "_conceding_team", "team_a"))
                     log.record_phase_transition(gsm.tick, "goal_scored", "kick_off")
         elif phase_lower == "half_time":
@@ -742,6 +804,9 @@ class TickEngine:
                 # 2026-04-23). Matches real soccer's 15-min break.
                 if hasattr(gsm, "restore_all_health"):
                     gsm.restore_all_health()
+                # Law 3: changes at half-time do not cost a window.
+                self._unlogged_subs += self._substitute(
+                    gsm, ("half_time", gsm.tick), uses_window=False)
                 self._setup_kickoff(gsm, log, self._second_half_kickoff_team)
                 ko_label = "et_second_half" if self._period == "extra_time" else "kick_off"
                 log.record_phase_transition(gsm.tick, "half_time", ko_label)
@@ -816,6 +881,10 @@ class TickEngine:
         )
         if hasattr(gsm, "restore_all_health"):
             gsm.restore_all_health()
+        if self._subs is not None:
+            self._subs.grant_extra_time()
+            self._unlogged_subs += self._substitute(
+                gsm, ("extra_time", gsm.tick), uses_window=False)
         self._setup_kickoff(gsm, log, et1_kickoff)   # sets phase → KICK_OFF
         log.record_phase_transition(gsm.tick, "full_time", "et_first_half")
 

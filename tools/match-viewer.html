@@ -2048,20 +2048,26 @@
  */
 function computeMatchStats(events, meta) {
   // Build roster: { player_id: { team, name, role, number } }
-  const roster = {};
-  for (const [teamId, teamData] of Object.entries(meta.teams || {})) {
-    const players = Array.isArray(teamData) ? teamData : (teamData?.roster || []);
-    for (const p of players) {
-      if (p.player_id) {
-        roster[p.player_id] = {
-          team: teamId,
-          name: p.name || '',
-          role: p.role || '',
-          number: p.number || 0,
-        };
+  function buildRoster(key) {
+    const out = {};
+    for (const [teamId, teamData] of Object.entries(meta.teams || {})) {
+      const players = Array.isArray(teamData)
+        ? (key === 'roster' ? teamData : []) : (teamData?.[key] || []);
+      for (const p of players) {
+        if (p.player_id) {
+          out[p.player_id] = {
+            team: teamId,
+            name: p.name || '',
+            role: p.role || '',
+            number: p.number || 0,
+          };
+        }
       }
     }
+    return out;
   }
+  const roster = buildRoster('roster');
+  const bench = buildRoster('bench');
 
   // Team stats template
   function emptyTeam() {
@@ -2075,7 +2081,7 @@ function computeMatchStats(events, meta) {
       // Issue #38 (IFAB Law 12): fouls, cards, penalties.
       fouls: 0, yellow_cards: 0, red_cards: 0,
       penalties_awarded: 0, penalties_scored: 0,
-      xg: 0, clearances: 0,
+      xg: 0, clearances: 0, substitutions: 0,
     };
   }
   // Player stats template
@@ -2090,7 +2096,7 @@ function computeMatchStats(events, meta) {
       // Issue #38 (IFAB Law 12): fouls committed + cards, keyed per player.
       fouls: 0, yellow_cards: 0, red_cards: 0,
       callback_failures: 0,
-      xg: 0, clearances: 0,
+      xg: 0, clearances: 0, ticks_played: 0, started: true,
     };
   }
 
@@ -2105,15 +2111,33 @@ function computeMatchStats(events, meta) {
   // Assist chain tracking (issue #47) — mirrors match_stats.py.
   const assistState = { open_pass: null, armed: null };
 
+  // Issue #101 — slot id → roster id of the current occupant (mirrors match_stats.py).
+  const occupants = {};
+
   for (const tick of events) {
+    for (const rec of (tick.actions || [])) {
+      const sub = rec.details || {};
+      if (!sub.substitution) continue;
+      occupants[sub.slot] = sub.player_on;
+      delete prevPositions[sub.player_on];
+      if (bench[sub.player_on]) {
+        roster[sub.player_on] = bench[sub.player_on];
+        if (!playerStats[sub.player_on]) playerStats[sub.player_on] = emptyPlayer(bench[sub.player_on]);
+        playerStats[sub.player_on].started = false;
+      }
+      if (teamStats[sub.team]) teamStats[sub.team].substitutions++;
+    }
+
     // Possession
     const bp = tick.ball_possession;
     if (bp === 'team_a') possA++;
     else if (bp === 'team_b') possB++;
 
     // Distance run
-    for (const [pid, pos] of Object.entries(tick.player_positions || {})) {
+    for (const [slot, pos] of Object.entries(tick.player_positions || {})) {
+      const pid = occupants[slot] || slot;
       if (!roster[pid]) continue;
+      playerStats[pid].ticks_played++;
       if (prevPositions[pid]) {
         const [px, py] = prevPositions[pid];
         playerStats[pid].distance_run += Math.hypot(pos[0] - px, pos[1] - py);
@@ -2123,7 +2147,7 @@ function computeMatchStats(events, meta) {
 
     // Actions
     for (const rec of (tick.actions || [])) {
-      _processAction(rec, teamStats, playerStats, roster, assistState);
+      _processAction(_resolveSlots(rec, occupants), teamStats, playerStats, roster, assistState);
     }
   }
 
@@ -2150,6 +2174,18 @@ function computeMatchStats(events, meta) {
   }
 
   return { match_id: meta.match_id || '', teams: teamStats, players: playerStats };
+}
+
+// Detail fields that hold a slot id — mirrors _SLOT_ID_FIELDS in match_stats.py.
+const _SLOT_ID_FIELDS = ['scored_by', 'saved_from', 'offender_id', 'kicker_id',
+  'dribble_target', 'fouled_player', 'deflected_from', 'last_touched_by'];
+
+function _resolveSlots(rec, occupants) {
+  const details = { ...(rec.details || {}) };
+  for (const f of _SLOT_ID_FIELDS) {
+    if (occupants[details[f]]) details[f] = occupants[details[f]];
+  }
+  return { ...rec, player_id: occupants[rec.player_id] || rec.player_id, details };
 }
 
 // Tackle results that never engaged the ball — they don't break an assist chain.
@@ -2577,6 +2613,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
       ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
       ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
       ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
       ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
       ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
@@ -2645,10 +2682,13 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
     const isA = teamId === 'team_a';
     const labelClass = isA ? 'team-label-a' : 'team-label-b';
     label = label.toUpperCase();
+    // Issue #101: playing time scaled so that a full match reads 90.
+    const fullMatch = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
+    const minutes = (p) => p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / fullMatch);
 
     const rowsHtml = entries.map(([pid, p]) => {
       const numTag = p.number ? `#${p.number}` : pid.replace('team_a_', '#').replace('team_b_', '#');
-      const shortPid = p.name ? `${p.name} ${numTag}` : numTag;
+      const shortPid = (p.name ? `${p.name} ${numTag}` : numTag) + (p.started === false ? ' ↑' : '');
       const gkCols = p.role === 'GK'
         ? `<td>${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}</td>`
         : `<td class="val-dim">—</td>`;
@@ -2661,6 +2701,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
         <tr>
           <td class="pid-cell">${_esc(shortPid)}</td>
           <td class="role-cell">${_esc(p.role)}</td>
+          <td>${minutes(p)}</td>
           <td>${p.goals ?? 0}</td>
           <td>${p.assists ?? 0}</td>
           <td>${p.shots ?? 0}</td>
@@ -2683,7 +2724,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
         <table class="stats-player-table" aria-label="${label} player statistics">
           <thead>
             <tr>
-              <th>#</th><th>Role</th><th>G</th><th title="Assists">A</th><th>Sh</th><th>SoT</th>
+              <th>#</th><th>Role</th><th title="Minutes played, scaled to 90 (↑ = came on)">Min</th><th>G</th><th title="Assists">A</th><th>Sh</th><th>SoT</th>
               <th>Pass</th><th>Tkl W/A</th><th>Drb W/A</th><th>GK Sv</th>
               <th title="Fouls committed">Fls</th><th title="Yellow / red cards">Cards</th>
               <th>Dist</th><th title="Callback failures">CB Fail</th>
@@ -3041,8 +3082,9 @@ function paintTick(tickIdx) {
     ctx.lineWidth = 2;
     ctx.stroke();
     // Jersey number (dark on light Team A, dark on light Team B)
-    const num = _playerNumbers[playerId] !== undefined
-      ? _playerNumbers[playerId]
+    const who = _occupant(playerId, t.tick);
+    const num = _playerNumbers[who] !== undefined
+      ? _playerNumbers[who]
       : (parseInt(playerId.split("_").pop(), 10) + 1);
     ctx.fillStyle = team === "team_a" ? "#1a0f04" : "#110820";
     ctx.font = "bold 13px 'Space Grotesk', -apple-system, sans-serif";
@@ -3051,7 +3093,7 @@ function paintTick(tickIdx) {
     ctx.fillText(String(num), cx, cy);
 
     // Player name above the dot (only when name is known from roster).
-    const nm = _playerNames[playerId];
+    const nm = _playerNames[who];
     if (nm) {
       const nameY = cy - PLAYER_RADIUS - 4;
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
@@ -3122,7 +3164,7 @@ function paintTick(tickIdx) {
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
     : "var(--ink-dim)";
   bugCarrier.textContent = carrier
-    ? "#" + (_playerNumbers[carrier] || carrier.split("_").pop())
+    ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
     : "—";
 }
 
@@ -3398,14 +3440,42 @@ window.addEventListener("keydown", (e) => {
 // Event Log (ticker)
 // ============================================================================
 
-function _label(pid) { return _playerLabels[pid] || pid; }
+// Issue #101: a substitute keeps the slot id of the player they replaced, so
+// "who is team_a_10?" depends on the tick. _substitutions is sorted by tick.
+let _substitutions = [];
+let _labelTick = Infinity;  // tick that _label() resolves slots for
+
+function _ingestSubstitutions(allTicksData) {
+  _substitutions = [];
+  for (const t of allTicksData) {
+    for (const a of (t.actions || [])) {
+      const d = a.details || {};
+      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on });
+    }
+  }
+}
+
+function _occupant(pid, tick) {
+  let who = pid;
+  for (const s of _substitutions) {
+    if (s.tick > tick) break;
+    if (s.slot === pid) who = s.on;
+  }
+  return who;
+}
+
+function _label(pid) {
+  const who = _occupant(pid, _labelTick);
+  return _playerLabels[who] || who;
+}
 
 function ingestRosters(teams) {
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
     const teamLetter = teamId === "team_a" ? "A" : "B";
     const teamData = teams[teamId];
-    const players = Array.isArray(teamData) ? teamData : (teamData?.roster || []);
+    const players = Array.isArray(teamData)
+      ? teamData : [...(teamData?.roster || []), ...(teamData?.bench || [])];
     for (const p of players) {
       const num = p.number;
       const numTag = num ? `#${num}` : "";
@@ -3443,14 +3513,26 @@ function _refreshPlayerLabels(allTicksData) {
 
 function extractEventRows(allTicksData) {
   _refreshPlayerLabels(allTicksData);
+  _ingestSubstitutions(allTicksData);
   const rows = [];
   for (const t of allTicksData) {
+    _labelTick = t.tick;
     for (const a of (t.actions || [])) {
       const action = a.action;
       const result = a.result;
       const pid = a.player_id;
       const team = a.team;
       const details = a.details || {};
+
+      if (details.substitution) {
+        const why = details.reason ? ` (${details.reason})` : "";
+        rows.push({ tick: t.tick, team: details.team, icon: "🔄",
+          // These are roster ids (people), not slots — don't resolve occupants.
+          label: `SUB ${_playerLabels[details.player_on] || details.player_on} on for `
+            + `${_playerLabels[details.player_off] || details.player_off}${why}`,
+          cls: "ev-pickup" });
+        continue;
+      }
 
       if (details.goal_scored) {
         const scoredBy = details.scored_by || "?";
@@ -3647,6 +3729,7 @@ function extractEventRows(allTicksData) {
       }
     }
   }
+  _labelTick = Infinity;
   return rows;
 }
 

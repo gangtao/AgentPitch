@@ -153,9 +153,26 @@ def _preprocess(raw: dict, match_path: str) -> dict:
             with_name = apply_player_name_default(with_role, i)
             players.append(with_name)
         team_raw["players"] = players
+        team_raw["bench"] = _preprocess_bench(slot, team_raw.get("bench"), len(players))
         out[slot] = team_raw
 
     return out
+
+
+def _preprocess_bench(slot: str, raw_bench, starters: int) -> list[dict]:
+    """Same treatment as the starters; ids continue after the starting line-up."""
+    from src.foundation.config_preprocessor import apply_player_name_default, apply_role_defaults
+
+    if raw_bench is None:
+        return []
+    if not isinstance(raw_bench, list):
+        raise ConfigError(f"{slot}: bench must be a list of players")
+    bench = []
+    for i, p in enumerate(raw_bench, start=starters):
+        player = apply_role_defaults(p, p.get("role", ""))
+        player["player_id"] = f"{slot}_{i}"
+        bench.append(apply_player_name_default(player, i))
+    return bench
 
 
 def _resolve_team(value, slot: str, configs_dir: str) -> dict:

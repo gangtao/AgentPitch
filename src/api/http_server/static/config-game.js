@@ -109,6 +109,18 @@ const GAME_FIELDS = {
       { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
       { key: 'long_shot_save_bonus', label: 'LONG SHOT SAVE BONUS', min: 0, max: 3, step: 0.1, unit: 'extra keeper skill' }
     ]
+  },
+
+  // ── I. Substitutions (issue #101) ──
+  substitutions: {
+    title: '── I. SUBSTITUTIONS ──',
+    fields: [
+      { key: 'substitutions_enabled', label: 'SUBSTITUTIONS', type: 'checkbox', unit: 'only teams with a bench are affected' },
+      { key: 'max_substitutions', label: 'MAX SUBSTITUTIONS', min: 0, max: 15, step: 1, unit: 'per team' },
+      { key: 'substitution_windows', label: 'SUBSTITUTION WINDOWS', min: 0, max: 15, step: 1, unit: 'stoppages, half-time is free' },
+      { key: 'extra_time_extra_substitution', label: 'EXTRA-TIME SUBSTITUTION', type: 'checkbox', unit: 'one more change in extra time' },
+      { key: 'sub_health_threshold', label: 'FATIGUE THRESHOLD', min: 0, max: 1000, unit: 'health points' }
+    ]
   }
 };
 
@@ -362,7 +374,12 @@ function _getDefaultValue(key) {
     defensive_shape_enabled: true,
     defensive_shape_strength: 0.8,
     restart_walk_in_enabled: true,
-    long_shot_save_bonus: 0.5
+    long_shot_save_bonus: 0.5,
+    substitutions_enabled: true,
+    max_substitutions: 5,
+    substitution_windows: 3,
+    extra_time_extra_substitution: true,
+    sub_health_threshold: 50.0
   };
 
   return defaults[key] || '';

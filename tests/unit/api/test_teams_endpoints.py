@@ -201,3 +201,15 @@ def test_delete_team_409_when_referenced_by_match_config(client, temp_dir):
     assert "example" in resp.json()["detail"]
     # Team file must still exist
     assert (teams_dir / "red.yaml").exists()
+
+
+def test_bench_round_trips_and_is_omitted_when_absent(client):
+    """Issue #101: the bench survives PUT → GET; teams without one stay clean."""
+    team = _valid_team()
+    assert client.put("/api/config/teams/red", json=team).status_code == 200
+    assert "bench" not in client.get("/api/config/teams/red").json()
+    team["bench"] = [{"role": "FWD", "name": "Nova", "penalty": 15}]
+    assert client.put("/api/config/teams/red", json=team).status_code == 200
+    assert client.get("/api/config/teams/red").json()["bench"] == team["bench"]
+    team["bench"] = [{"role": "FWD"}] * 16
+    assert client.put("/api/config/teams/red", json=team).status_code == 422

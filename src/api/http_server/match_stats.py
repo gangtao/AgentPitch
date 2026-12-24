@@ -23,6 +23,7 @@ def compute_match_stats(events: list[dict], meta: dict) -> dict:
         Dict with keys: match_id, teams (team_a/team_b stats), players (per-player stats).
     """
     roster = _build_roster(meta)
+    bench = _build_roster(meta, key="bench")
     team_stats = _empty_team_stats()
     player_stats = {pid: _empty_player_stats(info) for pid, info in roster.items()}
 
@@ -34,7 +35,24 @@ def compute_match_stats(events: list[dict], meta: dict) -> dict:
     # time, credited if that shooter is the next scorer.
     assist_state: dict[str, Any] = {"open_pass": None, "armed": None}
 
+    # Issue #101: slot id → roster id of whoever currently fills it. Records
+    # name slots; statistics belong to people, so ids are resolved per tick.
+    occupants: dict[str, str] = {}
+
     for tick in events:
+        for rec in tick.get("actions") or []:
+            sub = rec.get("details") or {}
+            if isinstance(sub, dict) and sub.get("substitution"):
+                on = sub.get("player_on", "")
+                occupants[sub.get("slot", "")] = on
+                prev_positions.pop(on, None)
+                if on in bench:
+                    roster[on] = bench[on]
+                    player_stats.setdefault(on, _empty_player_stats(bench[on]))
+                    player_stats[on]["started"] = False
+                if sub.get("team") in team_stats:
+                    team_stats[sub["team"]]["substitutions"] += 1
+
         # Possession
         bp = tick.get("ball_possession")
         if bp == "team_a":
@@ -44,9 +62,11 @@ def compute_match_stats(events: list[dict], meta: dict) -> dict:
 
         # Distance run
         positions: dict[str, Any] = tick.get("player_positions") or {}
-        for pid, pos in positions.items():
+        for slot, pos in positions.items():
+            pid = occupants.get(slot, slot)
             if pid not in roster:
                 continue
+            player_stats[pid]["ticks_played"] += 1
             if pid in prev_positions:
                 prev = prev_positions[pid]
                 dx = pos[0] - prev[0]
@@ -56,6 +76,8 @@ def compute_match_stats(events: list[dict], meta: dict) -> dict:
 
         # Actions
         for action_rec in tick.get("actions") or []:
+            if occupants:
+                action_rec = _resolve_slots(action_rec, occupants)
             _process_action(action_rec, team_stats, player_stats, roster, assist_state)
 
     # Compute possession percentages
@@ -95,8 +117,28 @@ def _slot_default(slot: str) -> str:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _build_roster(meta: dict) -> dict[str, dict]:
+# Detail fields that hold a slot id and must be attributed to a person.
+_SLOT_ID_FIELDS = (
+    "scored_by", "saved_from", "offender_id", "kicker_id", "dribble_target",
+    "fouled_player", "deflected_from", "last_touched_by",
+)
+
+
+def _resolve_slots(rec: dict, occupants: dict[str, str]) -> dict:
+    """Copy of `rec` with slot ids replaced by the current occupants' ids."""
+    details = rec.get("details") or {}
+    if not isinstance(details, dict):
+        return rec
+    changed = {f: occupants[details[f]] for f in _SLOT_ID_FIELDS
+               if isinstance(details.get(f), str) and details[f] in occupants}
+    pid = rec.get("player_id", "")
+    return {**rec, "player_id": occupants.get(pid, pid), "details": {**details, **changed}}
+
+
+def _build_roster(meta: dict, key: str = "roster") -> dict[str, dict]:
     """Extract {player_id: {team, role, number, name}} from meta['teams'].
+
+    `key` selects the starting line-up ("roster") or the substitutes ("bench").
 
     Tolerates both meta shapes:
       - Legacy bare list: meta.teams.team_a = [{player_id, ...}, ...]
@@ -105,9 +147,9 @@ def _build_roster(meta: dict) -> dict[str, dict]:
     roster: dict[str, dict] = {}
     for team_id, team_block in (meta.get("teams") or {}).items():
         if isinstance(team_block, list):
-            players = team_block
+            players = team_block if key == "roster" else []
         elif isinstance(team_block, dict):
-            players = team_block.get("roster") or []
+            players = team_block.get(key) or []
         else:
             players = []
         for p in players:
@@ -149,6 +191,7 @@ def _empty_team_stats() -> dict[str, dict]:
             "gk_saves_parried": 0,
             "xg": 0.0,
             "clearances": 0,
+            "substitutions": 0,
         }
     return {"team_a": _zeros(), "team_b": _zeros()}
 
@@ -180,6 +223,8 @@ def _empty_player_stats(info: dict) -> dict:
         "callback_failures": 0,
         "xg": 0.0,
         "clearances": 0,
+        "ticks_played": 0,
+        "started": True,
     }
 
 

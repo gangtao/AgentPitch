@@ -125,59 +125,25 @@ class GameStateManager:
         # Per ADR-0015 (amended 2026-04-22): each player carries a single
         # last_action_tick for the unified cooldown timer. Initialized to a
         # sentinel "never" (-10**9) so the first action always succeeds.
-        _NEVER = -10**9
+        sim_cfg = getattr(config, "simulation", None)
+        health_max = getattr(sim_cfg, "health_max", 100.0) if sim_cfg else 100.0
         players: dict[str, dict[str, Any]] = {}
         for player_id, anchor in anchors.items():
             attr = team_players[player_id]
-            team_id = player_id.rsplit("_", 1)[0]  # "team_a_3" → "team_a"
-            # Jersey number: use config value if set (>0), else auto-assign
-            # from roster index+1 (so player_id "team_a_3" → number 4 default).
-            number = attr.number if getattr(attr, "number", 0) > 0 else (
-                int(player_id.rsplit("_", 1)[1]) + 1
-            )
-            # Specialised pass/shoot ratings (added 2026-04-23). When the
-            # config doesn't set them, fall back to `skill` so old fixtures
-            # behave exactly as before. ARE's effective-skill blend then
-            # reduces to plain `skill` in those cases.
-            passing = attr.passing if attr.passing is not None else attr.skill
-            shooting = attr.shooting if attr.shooting is not None else attr.skill
-            # Issue #38: penalty falls back to the RESOLVED shooting value
-            # (which itself falls back to skill) — a good shooter is a good
-            # default penalty taker.
-            offensive = getattr(attr, "offensive", 10)
-            penalty = attr.penalty if getattr(attr, "penalty", None) is not None else shooting
-            # Stamina + initial health (added 2026-04-23). `stamina` is the
-            # endurance rating; `current_health` starts at the configured
-            # max and drains/recovers per ARE drain logic.
-            stamina = getattr(attr, "stamina", 10)
-            sim_cfg = getattr(config, "simulation", None)
-            health_max = getattr(sim_cfg, "health_max", 100.0) if sim_cfg else 100.0
-            players[player_id] = {
-                "team": team_id,
-                "role": attr.role,
-                "number": number,
-                "position": anchor,
-                "formation_position": anchor,
-                "has_ball": False,
-                "speed": attr.speed,
-                "skill": attr.skill,
-                "strength": attr.strength,
-                "save": attr.save,
-                "discipline": attr.discipline,
-                "dribbling": attr.dribbling,
-                "passing": passing,
-                "shooting": shooting,
-                "stamina": stamina,
-                "offensive": offensive,
-                "penalty": penalty,
-                # Issue #38 (Law 12) card bookkeeping. sent_off players are
-                # excluded from build_tick_snapshot — they stop receiving
-                # callbacks and are invisible to every engine phase.
-                "yellow_cards": 0,
-                "sent_off": False,
-                "current_health": float(health_max),
-                "last_action_tick": _NEVER,
-            }
+            players[player_id] = self._player_record(
+                attr, player_id.rsplit("_", 1)[0], player_id, anchor, health_max)
+
+        # Issue #101: substitutes wait here, outside state.players, until
+        # substitute() puts them on. `occupants` maps slot id → roster id.
+        self.benches: dict[str, list[dict[str, Any]]] = {}
+        for team_id_str in ("team_a", "team_b"):
+            bench = getattr(getattr(config, team_id_str), "bench", None)
+            self.benches[team_id_str] = [
+                {**self._player_record(p, team_id_str, p.player_id, None, health_max),
+                 "roster_id": p.player_id, "name": p.name}
+                for p in (bench if isinstance(bench, list) else [])
+            ]
+        self.occupants: dict[str, str] = {pid: pid for pid in players}
 
         # Store the config so ARE can read the unified cooldown value via
         # `self.gsm.config.simulation.action_cooldown_ticks` (per ADR-0015
@@ -252,6 +218,69 @@ class GameStateManager:
             _last_touching_team=None,
             _pass_landing_zone=None,
         )
+
+    @staticmethod
+    def _player_record(attr: Any, team_id: str, player_id: str,
+                       anchor: tuple[float, float] | None, health_max: float) -> dict[str, Any]:
+        """Runtime record for one player, fresh and unbooked.
+
+        Specialised ratings the config leaves unset fall back to `skill`
+        (passing, shooting) or to the resolved shooting value (penalty).
+        """
+        shooting = attr.shooting if attr.shooting is not None else attr.skill
+        penalty = getattr(attr, "penalty", None)
+        number = getattr(attr, "number", 0)
+        return {
+            "team": team_id,
+            "role": attr.role,
+            # Jersey number: config value if set, else roster index + 1.
+            "number": number if number > 0 else int(player_id.rsplit("_", 1)[1]) + 1,
+            "position": anchor,
+            "formation_position": anchor,
+            "has_ball": False,
+            "speed": attr.speed,
+            "skill": attr.skill,
+            "strength": attr.strength,
+            "save": attr.save,
+            "discipline": attr.discipline,
+            "dribbling": attr.dribbling,
+            "passing": attr.passing if attr.passing is not None else attr.skill,
+            "shooting": shooting,
+            "stamina": getattr(attr, "stamina", 10),
+            "offensive": getattr(attr, "offensive", 10),
+            "penalty": penalty if penalty is not None else shooting,
+            # Issue #38 (Law 12) card bookkeeping. sent_off players are
+            # excluded from build_tick_snapshot — they stop receiving
+            # callbacks and are invisible to every engine phase.
+            "yellow_cards": 0,
+            "sent_off": False,
+            "current_health": float(health_max),
+            # ADR-0015 unified cooldown; the sentinel means "never acted".
+            "last_action_tick": -10**9,
+        }
+
+    def substitute(self, slot: str, incoming: dict[str, Any]) -> str:
+        """Replace the player in `slot` with a bench record (issue #101).
+
+        The substitute keeps the slot's id, role and formation place, enters
+        at the halfway line on the nearer touchline, and starts fresh: full
+        health, no cards, no cooldown. Returns the roster id that came off.
+        """
+        outgoing = self.state.players[slot]
+        off_id = self.occupants[slot]
+        near_low_y = outgoing["position"][1] < self.state.field_height / 2.0
+        record = {k: v for k, v in incoming.items() if k not in ("roster_id", "name")}
+        record.update(
+            role=outgoing["role"],
+            formation_position=outgoing["formation_position"],
+            position=(self.state.field_width / 2.0,
+                      0.0 if near_low_y else self.state.field_height),
+        )
+        if outgoing["has_ball"]:
+            self.transfer_possession(slot, None)
+        self.state.players[slot] = record
+        self.occupants[slot] = incoming["roster_id"]
+        return off_id
 
     def build_tick_snapshot(self) -> dict[str, Any]:
         """

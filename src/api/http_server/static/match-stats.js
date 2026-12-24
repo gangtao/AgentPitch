@@ -156,6 +156,7 @@
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
       ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
       ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
       ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
       ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
       ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
@@ -224,10 +225,13 @@
     const isA = teamId === 'team_a';
     const labelClass = isA ? 'team-label-a' : 'team-label-b';
     label = label.toUpperCase();
+    // Issue #101: playing time scaled so that a full match reads 90.
+    const fullMatch = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
+    const minutes = (p) => p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / fullMatch);
 
     const rowsHtml = entries.map(([pid, p]) => {
       const numTag = p.number ? `#${p.number}` : pid.replace('team_a_', '#').replace('team_b_', '#');
-      const shortPid = p.name ? `${p.name} ${numTag}` : numTag;
+      const shortPid = (p.name ? `${p.name} ${numTag}` : numTag) + (p.started === false ? ' ↑' : '');
       const gkCols = p.role === 'GK'
         ? `<td>${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}</td>`
         : `<td class="val-dim">—</td>`;
@@ -235,6 +239,7 @@
         <tr>
           <td class="pid-cell">${_esc(shortPid)}</td>
           <td class="role-cell">${_esc(p.role)}</td>
+          <td>${minutes(p)}</td>
           <td>${p.goals ?? 0}</td>
           <td>${p.assists ?? 0}</td>
           <td>${p.shots ?? 0}</td>
@@ -255,7 +260,7 @@
         <table class="stats-player-table" aria-label="${label} player statistics">
           <thead>
             <tr>
-              <th>#</th><th>Role</th><th>G</th><th title="Assists">A</th><th>Sh</th><th>SoT</th>
+              <th>#</th><th>Role</th><th title="Minutes played, scaled to 90 (↑ = came on)">Min</th><th>G</th><th title="Assists">A</th><th>Sh</th><th>SoT</th>
               <th>Pass</th><th>Tkl W/A</th><th>Drb W/A</th><th>GK Sv</th>
               <th>Dist</th><th title="Callback failures">CB Fail</th>
             </tr>

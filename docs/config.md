@@ -80,6 +80,18 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Walk-in Restarts | `on` | Takers of free kicks, throw-ins, corners and goal kicks run to the ball while the clock runs. Off restores the old teleport. |
 | Long Shot Save Bonus | `0.5` | Extra keeper skill against long shots, ramping up from the edge of the penalty area. |
 
+### I. Substitutions
+
+Only teams with a `bench` make substitutions.
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Substitutions | `on` | Master switch. |
+| Max Substitutions | `5` | Changes per team. A player who came off cannot return, and a sent-off player cannot be replaced. |
+| Substitution Windows | `3` | Stoppages in which a team may make changes. Half-time does not count. |
+| Extra-time Substitution | `on` | One more change and window in extra time. |
+| Fatigue Threshold | `50` | Players below this health come off at the next stoppage. |
+
 ---
 
 ## Match tab
@@ -149,7 +161,7 @@ Each row in the list shows the slug, display name, and roster size. Use **Edit**
 | Team ID (slug) | Filename stem. Must match `^[a-z0-9_-]+$`. Read-only when editing an existing team. |
 | Display name | 1–64 character free-text name shown in the live and replay viewers, match list, and cup pages. |
 
-Below the team header, the roster grid lists 5–11 players. Use **+ Add Player** to grow the squad and the × button to remove a row (disabled when only five players remain).
+Below the team header, the roster grid lists 5–11 players. Use **+ Add Player** to grow the squad and the × button to remove a row (disabled when only five players remain). The **Bench** grid below it holds up to 15 substitutes; leave it empty for a team that makes no changes.
 
 Each player row has:
 
