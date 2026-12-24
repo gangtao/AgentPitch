@@ -162,7 +162,7 @@ class TickEngine:
         sb = MatchSandboxes()
 
         # 4. FallbackHandler
-        fh = FallbackHandler()
+        fh = FallbackHandler(log_emitter=log.record_fallback)
 
         # 5. PMS - module with functions, not class
         pms = pms_mod
@@ -213,6 +213,7 @@ class TickEngine:
                     execution_time_ms=0.0,
                     substituted_action="Hold",
                     fallback_substituted=True,
+                    error_message=result.error_message,
                 ))
 
         # Rule 11: derive kickoff teams from hash_01

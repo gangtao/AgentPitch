@@ -138,7 +138,7 @@ The left column shows aggregate statistics for each team side by side:
 | Corners | Corner kicks awarded. |
 | Throw-ins | Throw-ins awarded. |
 | Goal kicks | Goal kicks awarded. |
-| Callback failures | Ticks where the `decide()` function failed and `Hold()` was substituted. |
+| Callback failures | Ticks where the `decide()` function failed and `Hold()` was substituted. The error itself is in the action's `details.error` in `events.jsonl`, and in the match summary the LLM reads when it evolves that strategy. |
 
 ### Per-player breakdown
 

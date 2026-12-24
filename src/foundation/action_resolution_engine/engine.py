@@ -242,6 +242,7 @@ class ActionResolutionEngine:
 
         # Phase 2: callback invocation + fallback routing
         actions: dict[str, Any] = {}
+        failures: dict[str, dict] = {}
 
         pending_kicker = self._pending_kick[0] if self._pending_kick else None
         if self._restart_walk is not None:
@@ -263,6 +264,7 @@ class ActionResolutionEngine:
                 provider = self._provider_for_team(team)
                 fr = self.fallback_handler.handle(result, pid, team, provider, tick)
                 actions[pid] = fr.action
+                failures[pid] = self._failure_details(result)
             else:
                 # Use sandbox result action
                 actions[pid] = result.action
@@ -327,6 +329,10 @@ class ActionResolutionEngine:
                 record["engine_move"] = engine_moves[pid][1]
             action_records[pid] = record
 
+        for pid, failure in failures.items():
+            if pid in action_records:
+                action_records[pid].update(failure)
+
         # Merge dribble records from Phase 4 (per-carrier outcome of any
         # dribble contest that fired during their move). The carrier's base
         # action stays "Move" — we add `dribble_result` + `dribble_target`
@@ -371,6 +377,16 @@ class ActionResolutionEngine:
         self._check_stalemate(tick)
 
         return action_records
+
+    @staticmethod
+    def _failure_details(result: Any) -> dict:
+        """What the match log says about a decide() call that failed."""
+        status = getattr(result.status, "name", str(result.status))
+        details = {"fallback_substituted": True, "failure_status": status}
+        kind, message = getattr(result, "error_type", None), getattr(result, "error_message", None)
+        if isinstance(kind, str):
+            details["error"] = " ".join(f"{kind}: {message}".split())[:200] if message else kind
+        return details
 
     def _validate_actions(self, actions: dict[str, Any], snap: dict, tick: int = 0) -> tuple[dict[str, Any], dict[str, str]]:
         """GDD Rule 5 — per-action-type validation/normalization.

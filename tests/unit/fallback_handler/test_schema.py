@@ -28,19 +28,20 @@ def _make_event(**overrides) -> FallbackEvent:
 
 
 # ---------------------------------------------------------------------------
-# AC-1: FallbackEvent has exactly 10 fields in spec order
+# AC-1: FallbackEvent has exactly 11 fields in spec order
 # ---------------------------------------------------------------------------
 
 
 class TestAC1FallbackEventFields:
-    def test_field_count_is_10(self):
-        assert len(fields(FallbackEvent)) == 10
+    def test_field_count_is_11(self):
+        assert len(fields(FallbackEvent)) == 11
 
     def test_field_names_in_order(self):
         expected = [
             "event_type", "tick", "player_id", "team", "llm_provider",
             "failure_status", "error_type", "execution_time_ms",
             "substituted_action", "fallback_substituted",
+            "error_message",
         ]
         assert [f.name for f in fields(FallbackEvent)] == expected
 

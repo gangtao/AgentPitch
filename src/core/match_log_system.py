@@ -15,7 +15,7 @@ import json
 import logging
 import os
 import re
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -298,6 +298,9 @@ class MatchLog:
             lines.append("")
             lines.append(title + ("" if team_id not in reports else
                                   " (your strategy)" if slot == team_id else " (opponent)"))
+            if slot != team_id:
+                # Error text comes from the strategy; it is only for its own author.
+                stats = {**stats, "errors": [], "disabled": []}
             lines.extend(self._render_team_section(stats))
             lines.extend(match_report.render(reports[slot]))
         goal_lines = sorted((line for r in reports.values() for line in r.goal_lines),
@@ -329,10 +332,17 @@ class MatchLog:
         # Formula 3: Failure rate
         F_team = sum(1 for fe in self._fallback_events if getattr(fe, "team", None) == team
                      or (isinstance(fe, dict) and fe.get("team") == team))
+        # A disabled player emits one event but keeps failing on every tick.
+        records = [ar for tr in self._ticks for ar in tr.actions if ar.team == team]
+        failed = [ar for ar in records if ar.details.get("fallback_substituted")]
+        F_team = max(F_team, len(failed))
         if T == 0:
             failure_rate = "N/A"  # EC-MLS-01, EC-MLS-11
         else:
-            failure_rate = (F_team / T) * 100.0
+            failure_rate = (F_team / max(T, len(records))) * 100.0
+        errors = Counter(ar.details.get("error") or ar.details.get("failure_status", "?")
+                         for ar in failed if ar.details.get("failure_status") != "DISABLED")
+        disabled = sorted({ar.player_id for ar in failed if ar.details.get("failure_status") == "DISABLED"})
 
         # Formula 2: Possession (computed from _ticks ball_possession field)
         C_total = sum(1 for tr in self._ticks if tr.ball_possession is not None)
@@ -382,6 +392,8 @@ class MatchLog:
         return {
             "failure_rate": failure_rate,
             "F_team": F_team,
+            "errors": errors.most_common(3),
+            "disabled": disabled,
             "possession": possession,
             "C_team": C_team,
             "A_pass": A_pass,
@@ -423,6 +435,10 @@ class MatchLog:
             lines.append(f"  Callback failures: {stats['F_team']} (N/A)")
         else:
             lines.append(f"  Callback failures: {stats['F_team']} ({stats['failure_rate']:.1f}%)")
+        for error, count in stats.get("errors", ()):
+            lines.append(f"    {count}x {error} (the player stood still on those ticks)")
+        if stats.get("disabled"):
+            lines.append(f"    Out of the game after repeated errors: {', '.join(stats['disabled'])}")
         return lines
 
     def _render_key_event_line(self, tick_index: int) -> str:
