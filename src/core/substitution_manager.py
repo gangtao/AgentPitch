@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.core.injury_model import MAJOR, MINOR, NONE, SEVERITY_ORDER
+
 TEAMS = ("team_a", "team_b")
 
 # Planned (tactical) changes: from this fraction of regulation time, at the
@@ -112,6 +114,16 @@ class SubstitutionManager:
                  if p["team"] == team and not p.get("sent_off", False)
                  and pid not in protected}
         changes: list[dict[str, Any]] = []
+
+        # Issue #102: injured players come off first, the worst cases before
+        # the lighter ones. Knocks wear off and are played through.
+        hurt = sorted((-SEVERITY_ORDER[p.get("injury_severity", NONE)], pid)
+                      for pid, p in squad.items()
+                      if p.get("injury_severity") in (MINOR, MAJOR))
+        for _, pid in hurt:
+            if len(changes) >= budget:
+                break
+            self._swap(team, pid, squad, "injury", changes, tolerance=None)
 
         if progress >= FATIGUE_EARLIEST_FRACTION:
             tired = sorted((p["current_health"], pid) for pid, p in squad.items()

@@ -121,6 +121,22 @@ const GAME_FIELDS = {
       { key: 'extra_time_extra_substitution', label: 'EXTRA-TIME SUBSTITUTION', type: 'checkbox', unit: 'one more change in extra time' },
       { key: 'sub_health_threshold', label: 'FATIGUE THRESHOLD', min: 0, max: 1000, unit: 'health points' }
     ]
+  },
+
+  // ── J. Injuries (issue #102) ──
+  injuries: {
+    title: '── J. INJURIES ──',
+    fields: [
+      { key: 'injuries_enabled', label: 'INJURIES', type: 'checkbox', unit: 'players can get hurt during a match' },
+      { key: 'injury_tackle_prob', label: 'INJURY PER CHALLENGE', min: 0, max: 1, step: 0.001, unit: 'probability, fouls multiply it' },
+      { key: 'injury_base_rate', label: 'NON-CONTACT RATE', min: 0, max: 1, step: 0.00001, unit: 'per sprinting player and tick' },
+      { key: 'injury_minor_share', label: 'MINOR SHARE', min: 0, max: 1, step: 0.01, unit: 'fraction' },
+      { key: 'injury_major_share', label: 'MAJOR SHARE', min: 0, max: 1, step: 0.01, unit: 'fraction' },
+      { key: 'injury_knock_ticks', label: 'KNOCK DURATION', min: 1, max: 10000, step: 1, unit: 'ticks' },
+      { key: 'injury_knock_factor', label: 'KNOCK PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' },
+      { key: 'injury_minor_factor', label: 'MINOR PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' },
+      { key: 'injury_major_factor', label: 'MAJOR PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' }
+    ]
   }
 };
 
@@ -379,7 +395,16 @@ function _getDefaultValue(key) {
     max_substitutions: 5,
     substitution_windows: 3,
     extra_time_extra_substitution: true,
-    sub_health_threshold: 50.0
+    sub_health_threshold: 50.0,
+    injuries_enabled: true,
+    injury_tackle_prob: 0.02,
+    injury_base_rate: 0.00002,
+    injury_minor_share: 0.27,
+    injury_major_share: 0.10,
+    injury_knock_ticks: 150,
+    injury_knock_factor: 0.90,
+    injury_minor_factor: 0.75,
+    injury_major_factor: 0.45
   };
 
   return defaults[key] || '';

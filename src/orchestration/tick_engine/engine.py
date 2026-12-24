@@ -499,6 +499,36 @@ class TickEngine:
 
     def _substitute(self, gsm, stoppage, *, uses_window=True, protected=frozenset()):
         """Make both teams' changes for this stoppage; returns log details."""
+        events = self._replace_players(gsm, stoppage, uses_window, protected)
+        return events + self._withdraw_injured(gsm, protected)
+
+    @staticmethod
+    def _withdraw_injured(gsm, protected):
+        """Issue #102: a seriously injured player nobody replaced walks off.
+
+        The keeper stays on whatever happens (an empty goal would decide the
+        match), and a side is never reduced below 60% of its line-up — seven
+        of eleven, the Law 3 minimum.
+        """
+        players = getattr(getattr(gsm, "state", None), "players", None)
+        if not isinstance(players, dict):
+            return []
+        events = []
+        for slot in sorted(players):
+            p = players[slot]
+            if (p.get("injury_severity") != "major" or p["sent_off"]
+                    or p["role"] == "GK" or slot in protected):
+                continue
+            squad = [q for q in players.values() if q["team"] == p["team"]]
+            on_pitch = sum(1 for q in squad if not q["sent_off"])
+            if on_pitch - 1 < 0.6 * len(squad):
+                continue
+            gsm.withdraw(slot)
+            events.append({"withdrawal": True, "team": p["team"], "slot": slot,
+                           "player_off": gsm.occupants[slot], "reason": "injury"})
+        return events
+
+    def _replace_players(self, gsm, stoppage, uses_window, protected):
         if self._subs is None:
             return []
         events = []
@@ -518,10 +548,8 @@ class TickEngine:
 
     def _substitute_at_dead_ball(self, gsm, are):
         """Changes made while play is stopped for a restart."""
-        if self._subs is None:
-            return []
         stoppage = are.dead_ball()
-        if stoppage is None:
+        if not isinstance(stoppage, tuple):
             return []
         awarded_tick, taker = stoppage
         return self._substitute(gsm, ("restart", awarded_tick), protected=frozenset({taker}))
@@ -574,7 +602,8 @@ class TickEngine:
 
         event_type = self._classify_event(action_records, fallback_events, score_before, score_after)
         if event_type is None and substitutions:
-            event_type = "substitution"
+            event_type = ("substitution" if any(e.get("substitution") for e in substitutions)
+                          else "withdrawal")
 
         # Build player positions dict for TickRecord
         # Skip ARE-injected synthetic "system" key (engine.py:577, 643 use it
@@ -597,7 +626,8 @@ class TickEngine:
         # row had no detail in events.jsonl). Fixed 2026-04-23.
         # Substitutions come first: they took effect before this tick's play.
         action_record_objects = [
-            ActionRecord(player_id="system", team="system", action="Substitution",
+            ActionRecord(player_id="system", team="system",
+                         action="Substitution" if event.get("substitution") else "Withdrawal",
                          result="ok", details=event)
             for event in substitutions
         ]
@@ -718,6 +748,12 @@ class TickEngine:
         for rec in recs:
             if rec.get("out_of_bounds"):
                 return "oob"
+
+        # Injury (issue #102) — rarer and more important than the challenge
+        # that caused it.
+        for rec in recs:
+            if rec.get("injury"):
+                return "injury"
 
         # Tackle takes priority among normal actions (it's a contested moment)
         for rec in recs:

@@ -420,6 +420,10 @@ class MatchLog:
                     return (f"[{tr.tick}] offside: {offender} flagged — "
                             f"free kick to {to_team}.")
             return f"[{tr.tick}] offside: free kick conceded."
+        elif et == "injury":
+            hurt = ", ".join(f"{ar.player_id} ({ar.details['injury']})"
+                             for ar in tr.actions if ar.details.get("injury"))
+            return f"[{tr.tick}] injury: {hurt}."
         elif et == "substitution":
             changes = ", ".join(
                 f"{ar.details['player_on']} on for {ar.details['player_off']}"

@@ -343,6 +343,24 @@ class SimulationConfig(BaseModel):
     extra_time_extra_substitution: bool = Field(default=True)
     sub_health_threshold: float = Field(default=50.0, ge=0.0, le=1000.0)
 
+    # Injuries (issue #102). Defaults give about one incident per match,
+    # about two thirds of them knocks that wear off.
+    injuries_enabled: bool = Field(default=True)
+    # Chance that a fair challenge hurts a fresh, average player. Fouls
+    # multiply it by 2 (careless), 4 (reckless) or 8 (excessive force).
+    injury_tackle_prob: float = Field(default=0.02, ge=0.0, le=1.0)
+    # Chance per tick that a sprinting player pulls up without contact.
+    injury_base_rate: float = Field(default=0.00002, ge=0.0, le=1.0)
+    injury_minor_share: float = Field(default=0.27, ge=0.0, le=1.0)
+    injury_major_share: float = Field(default=0.10, ge=0.0, le=1.0)
+    # A knock wears off after this many ticks (150 = 15 s at tick_rate 10).
+    injury_knock_ticks: int = Field(default=150, ge=1, le=10000)
+    # Performance multiplier per severity: shooting, passing, movement speed,
+    # ball control, dribbling, tackling and saving all use the same one.
+    injury_knock_factor: float = Field(default=0.90, ge=0.0, le=1.0)
+    injury_minor_factor: float = Field(default=0.75, ge=0.0, le=1.0)
+    injury_major_factor: float = Field(default=0.45, ge=0.0, le=1.0)
+
 
 class OutputConfig(BaseModel):
     """

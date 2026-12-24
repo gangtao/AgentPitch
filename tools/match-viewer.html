@@ -2081,7 +2081,7 @@ function computeMatchStats(events, meta) {
       // Issue #38 (IFAB Law 12): fouls, cards, penalties.
       fouls: 0, yellow_cards: 0, red_cards: 0,
       penalties_awarded: 0, penalties_scored: 0,
-      xg: 0, clearances: 0, substitutions: 0,
+      xg: 0, clearances: 0, substitutions: 0, injuries: 0,
     };
   }
   // Player stats template
@@ -2096,7 +2096,7 @@ function computeMatchStats(events, meta) {
       // Issue #38 (IFAB Law 12): fouls committed + cards, keyed per player.
       fouls: 0, yellow_cards: 0, red_cards: 0,
       callback_failures: 0,
-      xg: 0, clearances: 0, ticks_played: 0, started: true,
+      xg: 0, clearances: 0, injuries: 0, ticks_played: 0, started: true,
     };
   }
 
@@ -2178,7 +2178,7 @@ function computeMatchStats(events, meta) {
 
 // Detail fields that hold a slot id — mirrors _SLOT_ID_FIELDS in match_stats.py.
 const _SLOT_ID_FIELDS = ['scored_by', 'saved_from', 'offender_id', 'kicker_id',
-  'dribble_target', 'fouled_player', 'deflected_from', 'last_touched_by'];
+  'dribble_target', 'fouled_player', 'injured_by', 'injured_player', 'deflected_from', 'last_touched_by'];
 
 function _resolveSlots(rec, occupants) {
   const details = { ...(rec.details || {}) };
@@ -2357,6 +2357,11 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
   if (action === 'hold' && details.fallback_substituted) {
     if (ts) ts.callback_failures++;
     if (ps) ps.callback_failures++;
+  }
+
+  if (details.injury) {
+    if (ts) ts.injuries++;
+    if (ps) ps.injuries++;
   }
 
   if (action === 'shoot') {
@@ -2613,6 +2618,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
       ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
       ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
       ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
       ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
       ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
@@ -3532,6 +3538,24 @@ function extractEventRows(allTicksData) {
             + `${_playerLabels[details.player_off] || details.player_off}${why}`,
           cls: "ev-pickup" });
         continue;
+      }
+
+      if (details.withdrawal) {
+        rows.push({ tick: t.tick, team: details.team, icon: "🩹",
+          label: `OFF INJURED ${_playerLabels[details.player_off] || details.player_off} — no replacement`,
+          cls: "ev-foul" });
+        continue;
+      }
+      if (details.injury_stoppage) {
+        rows.push({ tick: t.tick, team: details.restart_team, icon: "⏸",
+          label: `DROPPED BALL — play stopped for ${_label(details.injured_player)}`, cls: "ev-oob" });
+        continue;
+      }
+      if (details.injury) {
+        // Not a `continue`: the player's own action this tick still matters.
+        const by = details.injured_by ? ` in a challenge by ${_label(details.injured_by)}` : "";
+        rows.push({ tick: t.tick, team, icon: "🩹",
+          label: `INJURY ${_label(pid)} — ${details.injury}${by}`, cls: "ev-foul" });
       }
 
       if (details.goal_scored) {

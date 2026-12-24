@@ -156,3 +156,14 @@ class GameConfig(BaseModel):
     substitution_windows: int = Field(default=3, ge=0, le=15, description="Stoppages in which a team may substitute (half-time is free)")
     extra_time_extra_substitution: bool = Field(default=True, description="One extra substitution and window in extra time")
     sub_health_threshold: float = Field(default=50.0, ge=0.0, le=1000.0, description="Health below which a player is taken off")
+
+    # ── J. Injuries (issue #102) ──
+    injuries_enabled: bool = Field(default=True, description="Players can get injured during a match")
+    injury_tackle_prob: float = Field(default=0.02, ge=0.0, le=1.0, description="Chance that a fair challenge hurts a fresh, average player")
+    injury_base_rate: float = Field(default=0.00002, ge=0.0, le=1.0, description="Chance per tick of a non-contact injury while sprinting")
+    injury_minor_share: float = Field(default=0.27, ge=0.0, le=1.0, description="Share of injuries that last for the match")
+    injury_major_share: float = Field(default=0.10, ge=0.0, le=1.0, description="Share of injuries that force the player off")
+    injury_knock_ticks: int = Field(default=150, ge=1, le=10000, description="Ticks until a knock wears off")
+    injury_knock_factor: float = Field(default=0.90, ge=0.0, le=1.0, description="Performance with a knock")
+    injury_minor_factor: float = Field(default=0.75, ge=0.0, le=1.0, description="Performance with a minor injury")
+    injury_major_factor: float = Field(default=0.45, ge=0.0, le=1.0, description="Performance with a major injury")

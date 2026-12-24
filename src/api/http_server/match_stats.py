@@ -120,7 +120,7 @@ def _slot_default(slot: str) -> str:
 # Detail fields that hold a slot id and must be attributed to a person.
 _SLOT_ID_FIELDS = (
     "scored_by", "saved_from", "offender_id", "kicker_id", "dribble_target",
-    "fouled_player", "deflected_from", "last_touched_by",
+    "fouled_player", "injured_by", "injured_player", "deflected_from", "last_touched_by",
 )
 
 
@@ -192,6 +192,7 @@ def _empty_team_stats() -> dict[str, dict]:
             "xg": 0.0,
             "clearances": 0,
             "substitutions": 0,
+            "injuries": 0,
         }
     return {"team_a": _zeros(), "team_b": _zeros()}
 
@@ -223,6 +224,7 @@ def _empty_player_stats(info: dict) -> dict:
         "callback_failures": 0,
         "xg": 0.0,
         "clearances": 0,
+        "injuries": 0,
         "ticks_played": 0,
         "started": True,
     }
@@ -451,6 +453,11 @@ def _process_action(
             ts["callback_failures"] += 1
         if ps:
             ps["callback_failures"] += 1
+
+    if details.get("injury"):
+        for stats in (ts, ps):
+            if stats:
+                stats["injuries"] += 1
 
     if action == "shoot":
         for stats in (ts, ps):
