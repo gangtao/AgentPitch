@@ -43,7 +43,9 @@ class TestPassError:
     def test_grows_with_distance(self, engine):
         passer, snap = _snap()
         short, medium, long = (engine._pass_error_scale(passer, snap, (20.0 + d, 30.0)) for d in (8, 25, 45))
-        assert short < 0.4 < medium == pytest.approx(1.0) < long <= 1.6
+        assert short < 0.4
+        assert medium == pytest.approx(1.0)
+        assert 1.0 < long <= 1.6
 
     def test_grows_when_an_opponent_is_close(self, engine):
         free = engine._pass_error_scale(*_snap(), (45.0, 30.0))
