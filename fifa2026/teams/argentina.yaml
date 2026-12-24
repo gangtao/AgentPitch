@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: argentina
 name: Argentina
+color: "#75aadb"
+away_color: "#1d2a6b"
 players:
   - name: Emiliano Martínez
     number: 23

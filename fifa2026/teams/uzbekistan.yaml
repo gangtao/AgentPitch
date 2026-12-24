@@ -1,6 +1,8 @@
 # Formation: 3-4-2-1
 team_id: uzbekistan
 name: Uzbekistan
+color: "#1674c4"
+away_color: "#ffffff"
 players:
   - name: Utkir Yusupov
     number: 1

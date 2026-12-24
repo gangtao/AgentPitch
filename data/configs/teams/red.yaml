@@ -1,5 +1,7 @@
 team_id: red
 name: Red Lions
+color: "#d62839"
+away_color: "#ffffff"
 players:
   - name: Leo
     role: GK

@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: turkiye
 name: Türkiye
+color: "#d3102a"
+away_color: "#ffffff"
 players:
   - name: Uğurcan Çakır
     number: 23

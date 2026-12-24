@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: curacao
 name: Curaçao
+color: "#00469b"
+away_color: "#f9d616"
 players:
   - name: Eloy Room
     number: 1

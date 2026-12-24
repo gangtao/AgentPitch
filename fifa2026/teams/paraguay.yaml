@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: paraguay
 name: Paraguay
+color: "#d52b1e"
+away_color: "#1c3f94"
 players:
   - name: Orlando Gill
     number: 12

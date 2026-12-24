@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: qatar
 name: Qatar
+color: "#7d1538"
+away_color: "#ffffff"
 players:
   - name: Mahmoud Abunada
     number: 1

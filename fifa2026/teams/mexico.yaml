@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: mexico
 name: Mexico
+color: "#0b6b3a"
+away_color: "#ffffff"
 players:
   - name: Raúl Rangel
     number: 1

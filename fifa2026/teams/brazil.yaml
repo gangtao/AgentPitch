@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: brazil
 name: Brazil
+color: "#ffdc02"
+away_color: "#1b3fa0"
 players:
   - name: Alisson Becker
     number: 1

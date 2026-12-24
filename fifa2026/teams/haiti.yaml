@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: haiti
 name: Haiti
+color: "#00209f"
+away_color: "#d21034"
 players:
   - name: Johny Placide
     number: 1

@@ -10,6 +10,8 @@
 # Roster order and the tactics index map are UNCHANGED.
 team_id: iran
 name: Iran
+color: "#ffffff"
+away_color: "#d32011"
 players:
   - name: Alireza Beiranvand
     number: 1

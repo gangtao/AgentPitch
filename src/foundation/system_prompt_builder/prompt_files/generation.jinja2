@@ -1,4 +1,4 @@
-{# version: 2.12 #}
+{# version: 2.13 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -175,6 +175,9 @@ CLEARING AND DEFENDING:
     units from the deepest defender to the highest forward. The engine bends the
     movement of players caught too far upfield back toward their own goal, so
     ignoring this costs you control of those players.
+  - Goalkeeper: stand on the line between the ball and the CENTRE of the goal:
+    y = goal_center_y + (ball_y - goal_center_y) * my_depth / ball_depth.
+    Do not copy the ball's y; that leaves you at a post with the goal open.
   - Long shots are easy to save. From outside the penalty area prefer a pass
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then

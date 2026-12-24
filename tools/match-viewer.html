@@ -3026,9 +3026,7 @@ function paintTick(tickIdx) {
   const half = getHalfForTick(currentTick);
   const leftDefender = half === 1 ? "team_a" : "team_b";
   const rightDefender = half === 1 ? "team_b" : "team_a";
-  const goalTint = (team) => team === "team_a"
-    ? "rgba(242, 164, 75, 0.30)"   // orange (Team A)
-    : "rgba(176, 140, 255, 0.30)"; // purple (Team B)
+  const goalTint = (team) => _readable(_kits[team].shirt) + "4d";  // 30% alpha
   ctx.fillStyle = goalTint(leftDefender);
   ctx.fillRect(0, goalBottomPx, NET_DEPTH_PX, goalTopPx - goalBottomPx);
   ctx.fillStyle = goalTint(rightDefender);
@@ -3081,10 +3079,12 @@ function paintTick(tickIdx) {
     // Player dot
     ctx.beginPath();
     ctx.arc(cx, cy, PLAYER_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = team === "team_a" ? "#f2a44b" : "#b08cff";
+    const shirt = _slotRoles[playerId] === "GK" ? _kits[team].gk : _kits[team].shirt;
+    ctx.fillStyle = shirt;
     ctx.fill();
-    // Black outline ring (matches prototype's box-shadow ring)
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+    // Outline: dark on light shirts, light on dark ones so they stand out
+    // from the pitch.
+    ctx.strokeStyle = _luminance(shirt) > 0.12 ? "rgba(0, 0, 0, 0.55)" : "rgba(255, 255, 255, 0.75)";
     ctx.lineWidth = 2;
     ctx.stroke();
     // Jersey number (dark on light Team A, dark on light Team B)
@@ -3092,7 +3092,7 @@ function paintTick(tickIdx) {
     const num = _playerNumbers[who] !== undefined
       ? _playerNumbers[who]
       : (parseInt(playerId.split("_").pop(), 10) + 1);
-    ctx.fillStyle = team === "team_a" ? "#1a0f04" : "#110820";
+    ctx.fillStyle = _inkOn(shirt);
     ctx.font = "bold 13px 'Space Grotesk', -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -3145,8 +3145,12 @@ function paintTick(tickIdx) {
       bx = carrierPos[0] + dx * offsetUnits;
       by = carrierPos[1] + dy * offsetUnits;
     }
-    const bcx = (bx / FIELD_W) * cssW;
+    let bcx = (bx / FIELD_W) * cssW;
     const bcy = (by / FIELD_H) * cssH;
+    if (_goalTicks.has(t.tick)) {
+      // Show the ball inside the net rather than half outside the canvas.
+      bcx = t.ball_position[0] < FIELD_W / 2 ? NET_DEPTH_PX * 0.7 : cssW - NET_DEPTH_PX * 0.7;
+    }
     ctx.font = "13px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -3335,7 +3339,7 @@ function _renderFx(tick) {
     if (age < 0 || age > fx.lifetime) continue;
     const t01 = age / fx.lifetime;          // 0..1
     const alpha = Math.max(0, 1 - t01);     // linear fade
-    const teamColor = fx.team === "team_a" ? "#f2a44b" : "#b08cff";
+    const teamColor = _readable((_kits[fx.team] || _kits.team_a).shirt);
     if (fx.kind === "pass") {
       const x1 = (fx.x1 / FIELD_W) * cssW;
       const y1 = (fx.y1 / FIELD_H) * cssH;
@@ -3389,7 +3393,12 @@ function _renderFx(tick) {
 
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
-  if (playing && allTicks.length > 0) {
+  if (playing && ts < _holdUntil) {
+    // Holding on a goal or a kick-off: repaint for the confetti only.
+    paintTick(realTickToIdx.get(currentTick));
+    _drawConfetti(ts);
+    lastTimestamp = ts;
+  } else if (playing && allTicks.length > 0) {
     const deltaMs = Math.min(200, ts - lastTimestamp);
     // 10 ticks/sec base × playSpeed → tick interval = 100 / playSpeed ms
     if (deltaMs >= 100 / playSpeed) {
@@ -3399,7 +3408,9 @@ function loop(ts) {
         playing = false;
         playPauseBtn.textContent = "▶";
       } else {
+        const from = currentTick;
         seekToTick(next);
+        _holdAfterAdvance(from, next, ts);
       }
       lastTimestamp = ts;
     }
@@ -3446,6 +3457,110 @@ window.addEventListener("keydown", (e) => {
 // Event Log (ticker)
 // ============================================================================
 
+// ── Kits (issue #41) ────────────────────────────────────────────────
+// meta.teams.<side>.color / gk_color, resolved by the engine so the two sides
+// never clash. Matches recorded without colours keep the default palette.
+const _DEFAULT_KITS = {
+  team_a: { shirt: "#f2a44b", gk: "#f2a44b" },
+  team_b: { shirt: "#b08cff", gk: "#b08cff" },
+};
+let _kits = _DEFAULT_KITS;
+let _slotRoles = {};  // slot id → role of the starting line-up
+
+function _rgb(hex) { return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); }
+function _luminance(hex) {
+  const [r, g, b] = _rgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function _inkOn(hex) { return _luminance(hex) > 0.22 ? "#0d1014" : "#ffffff"; }
+// Lighten a shirt colour until it reads as text on the dark interface.
+function _readable(hex) {
+  let rgb = _rgb(hex);
+  const toHex = () => "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  for (let i = 0; i < 20 && _luminance(toHex()) < 0.22; i++) {
+    rgb = rgb.map((v) => v + (255 - v) * 0.12);
+  }
+  return toHex();
+}
+
+function _applyKits(teams) {
+  const kits = {};
+  _slotRoles = {};
+  for (const side of ["team_a", "team_b"]) {
+    const t = teams && teams[side];
+    kits[side] = t && t.color
+      ? { shirt: t.color, gk: t.gk_color || t.color } : _DEFAULT_KITS[side];
+    for (const p of (Array.isArray(t) ? t : (t && t.roster) || [])) _slotRoles[p.player_id] = p.role;
+  }
+  _kits = kits;
+  // Only the match widgets take the team colours; --a is also the app accent.
+  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash",
+                     "#scrub-markers", "#match-stats-panel"]) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    el.style.setProperty("--a", _readable(kits.team_a.shirt));
+    el.style.setProperty("--b", _readable(kits.team_b.shirt));
+  }
+}
+
+// ── Goal celebration (issue #41) ────────────────────────────────────
+// Playback holds with the ball in the net, then again at the kick-off line-up,
+// because the engine records no ticks during the pause between the two.
+const GOAL_HOLD_MS = 900;
+const KICKOFF_HOLD_MS = 400;
+let _goalTicks = new Map();  // tick → scoring team
+let _holdUntil = 0;
+let _confetti = [];
+
+function _indexGoals(ticks) {
+  _goalTicks = new Map();
+  let prev = null;
+  for (const t of ticks) {
+    const s = t.score;
+    if (s && prev) {
+      if (s.team_a > prev.team_a) _goalTicks.set(t.tick, "team_a");
+      else if (s.team_b > prev.team_b) _goalTicks.set(t.tick, "team_b");
+    }
+    if (s) prev = s;
+  }
+}
+
+function _holdAfterAdvance(from, to, now) {
+  if (_goalTicks.has(to)) {
+    _holdUntil = now + GOAL_HOLD_MS;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced) _spawnConfetti(_goalTicks.get(to), now);
+  } else if (_goalTicks.has(from)) {
+    _holdUntil = now + KICKOFF_HOLD_MS;
+  }
+}
+
+function _spawnConfetti(team, now) {
+  const colors = [_kits[team].shirt, _readable(_kits[team].shirt), "#ffffff", "#ffd60a"];
+  _confetti = Array.from({ length: 90 }, (_, i) => ({
+    x: Math.random() * cssW, y: -Math.random() * cssH * 0.4,
+    vx: (Math.random() - 0.5) * 60, vy: cssH * (0.5 + Math.random() * 0.6),
+    spin: Math.random() * 6, size: 4 + Math.random() * 5,
+    color: colors[i % colors.length], born: now,
+  }));
+}
+
+function _drawConfetti(now) {
+  for (const c of _confetti) {
+    const s = (now - c.born) / 1000;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 - s));
+    ctx.translate(c.x + c.vx * s, c.y + c.vy * s);
+    ctx.rotate(c.spin * s * 3);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+    ctx.restore();
+  }
+}
+
 // Issue #101: a substitute keeps the slot id of the player they replaced, so
 // "who is team_a_10?" depends on the tick. _substitutions is sorted by tick.
 let _substitutions = [];
@@ -3476,6 +3591,7 @@ function _label(pid) {
 }
 
 function ingestRosters(teams) {
+  _applyKits(teams);
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
     const teamLetter = teamId === "team_a" ? "A" : "B";
@@ -3520,6 +3636,7 @@ function _refreshPlayerLabels(allTicksData) {
 function extractEventRows(allTicksData) {
   _refreshPlayerLabels(allTicksData);
   _ingestSubstitutions(allTicksData);
+  _indexGoals(allTicksData);
   const rows = [];
   for (const t of allTicksData) {
     _labelTick = t.tick;

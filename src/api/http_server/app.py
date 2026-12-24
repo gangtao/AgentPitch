@@ -617,6 +617,8 @@ def _seed_team_red() -> dict:
     return {
         "team_id": "red",
         "name": "Red Lions",
+        "color": "#d62839",
+        "away_color": "#ffffff",
         "players": [
             {"name": "Leo",   "role": "GK"},
             {"name": "Roar",  "role": "DEF"},
@@ -647,6 +649,8 @@ def _seed_team_blue() -> dict:
     return {
         "team_id": "blue",
         "name": "Blue Sharks",
+        "color": "#2f6fed",
+        "away_color": "#f4d35e",
         "players": [
             {"name": "Finn",   "role": "GK"},
             {"name": "Tide",   "role": "DEF"},
@@ -677,6 +681,8 @@ def _seed_team_red5() -> dict:
     return {
         "team_id": "red5",
         "name": "Red Lions (5)",
+        "color": "#d62839",
+        "away_color": "#ffffff",
         "players": [
             {"name": "Leo",   "role": "GK"},
             {"name": "Roar",  "role": "DEF"},
@@ -692,6 +698,8 @@ def _seed_team_blue5() -> dict:
     return {
         "team_id": "blue5",
         "name": "Blue Sharks (5)",
+        "color": "#2f6fed",
+        "away_color": "#f4d35e",
         "players": [
             {"name": "Finn",   "role": "GK"},
             {"name": "Tide",   "role": "DEF"},

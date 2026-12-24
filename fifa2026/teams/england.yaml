@@ -1,6 +1,8 @@
 # Formation: 4-2-3-1
 team_id: england
 name: England
+color: "#ffffff"
+away_color: "#c8102e"
 players:
   - name: Jordan Pickford
     number: 1

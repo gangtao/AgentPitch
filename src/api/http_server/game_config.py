@@ -150,6 +150,9 @@ class GameConfig(BaseModel):
     # Source: SimulationConfig.long_shot_save_bonus
     long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0, description="Extra keeper skill against long shots")
 
+    # Source: SimulationConfig.keeper_positioning_enabled (issue #41)
+    keeper_positioning_enabled: bool = Field(default=True, description="Keep goalkeepers off their posts, on the line between ball and goal")
+
     # ── I. Substitutions (issue #101, IFAB Law 3) ──
     substitutions_enabled: bool = Field(default=True, description="Allow teams with a bench to make substitutions")
     max_substitutions: int = Field(default=5, ge=0, le=15, description="Substitutions per team")

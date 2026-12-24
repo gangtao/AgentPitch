@@ -35,6 +35,14 @@ ENGAGED_RADIUS = 4.0
 KEEPER_MAX_DEPTH = 20.0
 
 
+# Keeper angle (issue #41): applies to a keeper this close to the goal line…
+KEEPER_LINE_DEPTH = 12.0
+# …while the ball is at least this far from them…
+KEEPER_FREE_RADIUS = 12.0
+# …and lets them deviate this much from the ideal spot.
+KEEPER_ANGLE_TOLERANCE = 0.8
+
+
 def _dist(a, b) -> float:
     return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
 
@@ -115,3 +123,43 @@ def keeper_recall(actions: dict, players: dict[str, dict],
         if abs(offset) > KEEPER_MAX_DEPTH:
             recalled[pid] = Move(dx=offset, dy=0.0, speed=1.0)
     return recalled
+
+
+def keeper_angle(actions: dict, players: dict[str, dict], goal_x: dict[str, float],
+                 goal_center_y: float, ball_pos: tuple[float, float],
+                 unit_per_speed: float) -> dict[str, Move | Hold]:
+    """Keep each keeper near the line from the ball to the centre of the goal.
+
+    Only the y-coordinate is corrected; how far to come out stays the
+    strategy's choice. `unit_per_speed` is the distance one speed point covers
+    per tick at full speed.
+    """
+    fixed: dict[str, Move | Hold] = {}
+    for pid, p in players.items():
+        own_goal_x = goal_x.get(p.get("team"))
+        action = actions.get(pid)
+        if (p.get("role") != "GK" or p.get("has_ball") or own_goal_x is None
+                or not isinstance(action, (Move, Hold))):
+            continue
+        x, y = p["position"]
+        depth = abs(x - own_goal_x)
+        ball_depth = abs(ball_pos[0] - own_goal_x)
+        if (depth > KEEPER_LINE_DEPTH or ball_depth <= depth
+                or _dist((x, y), ball_pos) < KEEPER_FREE_RADIUS):
+            continue
+        ideal = goal_center_y + (ball_pos[1] - goal_center_y) * depth / ball_depth
+        reach = p["speed"] * unit_per_speed
+        dx = dy = 0.0
+        if isinstance(action, Move):
+            mag = (action.dx ** 2 + action.dy ** 2) ** 0.5
+            if mag > 1e-9:
+                dx = action.dx / mag * action.speed * reach
+                dy = action.dy / mag * action.speed * reach
+        wanted = max(ideal - KEEPER_ANGLE_TOLERANCE,
+                     min(ideal + KEEPER_ANGLE_TOLERANCE, y + dy))
+        if abs(wanted - (y + dy)) < 1e-6:
+            continue
+        dy = wanted - y
+        step = (dx * dx + dy * dy) ** 0.5
+        fixed[pid] = Move(dx=dx, dy=dy, speed=min(1.0, step / reach)) if step > 1e-6 else Hold()
+    return fixed

@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: switzerland
 name: Switzerland
+color: "#d6001c"
+away_color: "#ffffff"
 players:
   - name: Gregor Kobel
     number: 1

@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: jordan
 name: Jordan
+color: "#ffffff"
+away_color: "#c8102e"
 players:
   - name: Yazeed Abulaila
     number: 1

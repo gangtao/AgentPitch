@@ -1,6 +1,8 @@
 # Formation: 3-4-2-1
 team_id: scotland
 name: Scotland
+color: "#16274f"
+away_color: "#f0d9dc"
 players:
   - name: Angus Gunn
     number: 1

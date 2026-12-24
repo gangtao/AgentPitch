@@ -1,5 +1,7 @@
 team_id: blue
 name: Blue Sharks
+color: "#2f6fed"
+away_color: "#f4d35e"
 players:
   - name: Finn
     role: GK

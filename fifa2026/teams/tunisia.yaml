@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: tunisia
 name: Tunisia
+color: "#ffffff"
+away_color: "#d0142c"
 players:
   - name: Aymen Dahmen
     number: 16

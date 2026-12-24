@@ -1,6 +1,8 @@
 # Formation: 3-4-2-1
 team_id: australia
 name: Australia
+color: "#ffcd00"
+away_color: "#0b3d2e"
 players:
   - name: Patrick Beach
     number: 12

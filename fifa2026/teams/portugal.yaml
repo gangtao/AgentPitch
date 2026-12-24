@@ -1,6 +1,8 @@
 # Formation: 4-3-3
 team_id: portugal
 name: Portugal
+color: "#b3132b"
+away_color: "#e9e4d4"
 players:
   - name: Diogo Costa
     number: 1

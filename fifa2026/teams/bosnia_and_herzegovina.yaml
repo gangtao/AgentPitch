@@ -1,6 +1,8 @@
 # Formation: 4-4-2
 team_id: bosnia_and_herzegovina
 name: Bosnia-Herzegovina
+color: "#1b3f94"
+away_color: "#ffffff"
 players:
   - name: Nikola Vasilj
     number: 1

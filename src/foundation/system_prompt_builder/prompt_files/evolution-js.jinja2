@@ -1,4 +1,4 @@
-{# version: 1.4 #}
+{# version: 1.5 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() function used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -67,6 +67,9 @@ CLEARING AND DEFENDING:
     units from the deepest defender to the highest forward. The engine bends the
     movement of players caught too far upfield back toward their own goal, so
     ignoring this costs you control of those players.
+  - Goalkeeper: stand on the line between the ball and the CENTRE of the goal:
+    y = goal_center_y + (ball_y - goal_center_y) * my_depth / ball_depth.
+    Do not copy the ball's y; that leaves you at a post with the goal open.
   - Long shots are easy to save. From outside the penalty area prefer a pass
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then

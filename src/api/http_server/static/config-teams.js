@@ -273,6 +273,23 @@ function renderEditorForm(slug, isNew) {
               style="grid-column: 2 / -1; width: 100%;"
             />
           </div>
+
+          ${['color', 'away_color'].map((key) => `
+          <div class="form-field-row">
+            <label class="field-label" for="team-${key}-input">${key === 'color' ? 'HOME COLOR' : 'AWAY COLOR'}</label>
+            <input
+              id="team-${key}-input"
+              type="text"
+              class="ipt"
+              value="${currentFormData[key] ?? ''}"
+              pattern="#[0-9a-fA-F]{6}"
+              maxlength="7"
+              placeholder="#rrggbb (optional)"
+              spellcheck="false"
+              style="border-left: 14px solid ${COLOR_RE.test(currentFormData[key] || '') ? currentFormData[key] : 'transparent'};"
+            />
+            <span class="unit-label">${key === 'color' ? 'shirt in the match viewer' : 'worn when the home colors clash'}</span>
+          </div>`).join('')}
         </section>
       </div>
 
@@ -318,6 +335,14 @@ function renderEditorForm(slug, isNew) {
     currentFormData.name = e.target.value;
     markDirty();
   };
+  for (const key of ['color', 'away_color']) {
+    document.getElementById(`team-${key}-input`).oninput = (e) => {
+      const value = e.target.value.trim();
+      if (value) currentFormData[key] = value; else delete currentFormData[key];
+      e.target.style.borderLeftColor = COLOR_RE.test(value) ? value : 'transparent';
+      markDirty();
+    };
+  }
   document.getElementById('add-player-btn').onclick = () => {
     if (currentFormData.players.length >= 11) {
       alert('Maximum 11 players per team');
@@ -342,6 +367,7 @@ function renderEditorForm(slug, isNew) {
 }
 
 const MAX_BENCH = 15;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 // Starters and substitutes share one row editor; they differ in where the
 // rows live and in the minimum size.
@@ -461,6 +487,7 @@ function validateForm() {
   if (!currentFormData.name || currentFormData.name.length > 64) return false;
   if (!currentFormData.players || currentFormData.players.length < 5 || currentFormData.players.length > 11) return false;
   if ((currentFormData.bench || []).length > MAX_BENCH) return false;
+  if (['color', 'away_color'].some((k) => currentFormData[k] && !COLOR_RE.test(currentFormData[k]))) return false;
   const gkCount = currentFormData.players.filter(p => p.role === 'GK').length;
   if (gkCount !== 1) return false;
   return true;
@@ -469,7 +496,7 @@ function validateForm() {
 // ── Save / discard / reset ──────────────────────────────────────
 async function save() {
   if (!validateForm()) {
-    alert('Form invalid: check team_id (lowercase letters/digits/_-), name (1-64 chars), 5-11 players, exactly one GK.');
+    alert('Form invalid: check team_id (lowercase letters/digits/_-), name (1-64 chars), 5-11 players, exactly one GK, colors as #rrggbb.');
     return;
   }
   const slug = currentFormData.team_id;
@@ -497,6 +524,8 @@ async function save() {
     name: currentFormData.name,
     players: currentFormData.players.map(cleanPlayer),
   };
+  if (currentFormData.color) body.color = currentFormData.color;
+  if (currentFormData.away_color) body.away_color = currentFormData.away_color;
   if ((currentFormData.bench || []).length > 0) body.bench = currentFormData.bench.map(cleanPlayer);
   const res = await fetch(`${apiBase()}/api/config/teams/${slug}`, {
     method: 'PUT',
