@@ -78,7 +78,8 @@ BALL FLIGHT AND MOMENTUM (3D physics):
   - Action::Shoot aims waist-high. For a placed shot use
     Action::PlacedShot { angle, power, height, curve }:
     height in metres at the goal line (the bar is at 2.44; aiming above 2 often
-    misses), curve from -1 to 1 bends the ball sideways onto the same target.
+    misses), curve from -1 to 1 bends the ball sideways onto the same target
+    (positive turns it from +x toward +y).
   - Balls in the air are headed automatically by the player who wins the duel:
     at goal when close to it, away from danger near the own goal, otherwise on
     to a team-mate. Being near the landing point is what counts.

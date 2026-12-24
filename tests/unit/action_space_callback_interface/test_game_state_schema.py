@@ -281,9 +281,9 @@ class TestGameStateValidation:
     def test_ac11_ball_substructure_extra_key(self):
         """AC-11: Extra ball substructure key rejected."""
         snapshot = _valid_game_state()
-        snapshot["ball"]["velocity"] = (1.0, 0.5)
+        snapshot["ball"]["colour"] = "white"
 
-        with pytest.raises(ValueError, match="ball.*unexpected.*velocity"):
+        with pytest.raises(ValueError, match="ball.*unexpected.*colour"):
             validate_game_state(snapshot)
 
     def test_ac11_field_substructure_missing_key(self):

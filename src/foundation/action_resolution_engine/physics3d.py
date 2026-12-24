@@ -387,6 +387,7 @@ class Physics3D:
                                       spin=launch.get("spin", (0.0, 0.0, 0.0)))
         self._touched(tick, self.gsm.state.players[kicker]["position"])
         self._receiver = launch.get("receiver")
+        # Stays set through a rebound off the frame, cleared by a touch.
         self._is_shot = "aim_height" in launch
 
     # ── loose ball ───────────────────────────────────────────────────
@@ -562,8 +563,9 @@ class Physics3D:
         heading = math.atan2(ball.vy, ball.vx) + turn
         out = ball.speed * keep
         lift = out * 0.6 * self._draw(tick, pid, "shot_deflect_lift")
+        kick = "Shoot" if self._is_shot else "Pass"
         self._redirect(ball, (math.cos(heading) * out, math.sin(heading) * out, lift), tick)
-        return {"event": "deflected", "by": pid}
+        return {"event": "deflected", "by": pid, "kick": kick}
 
     def _redirect(self, ball: BallState, velocity: tuple[float, float, float], tick: int) -> None:
         self._store_ball(BallState(ball.x, ball.y, ball.z, *velocity))

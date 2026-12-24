@@ -105,8 +105,8 @@ class Shoot(Action):
         power: Shot power in [1, 20]. Capped by player's strength at resolution.
         height: Height in metres to aim at on the goal line (the bar is at
                 2.44). None aims about waist-high.
-        curve: Side spin from -1 to 1. Positive bends the ball counter-
-                clockwise seen from above; the aim point stays the same.
+        curve: Side spin from -1 to 1. Positive turns the flight from
+                +x toward +y; the ball still arrives at the aim point.
     """
     angle: float
     power: int

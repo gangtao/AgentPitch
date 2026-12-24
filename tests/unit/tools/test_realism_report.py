@@ -63,3 +63,22 @@ def test_teleports_restarts_and_shots():
 def test_aggregate_keeps_worst_case_for_max_metrics():
     out = aggregate([{"gk_max_dist": 5.0, "shots": 2}, {"gk_max_dist": 9.0, "shots": 4}])
     assert out == {"gk_max_dist": 9.0, "shots": 3.0}
+
+
+def test_physics_metrics():
+    ticks = [{**_tick(0, None, actions=[_act("team_a_1", "Pass")]), "ball_height": 0.0},
+             {**_tick(1, None, actions=[_act("team_a_2", "Pass", header=True)]), "ball_height": 2.0},
+             {**_tick(2, None, actions=[_act("team_b_1", "Hold", ball_pickup="success")]),
+              "ball_height": 0.2},
+             {**_tick(3, None, actions=[_act("team_b_0", "Hold", goalkeeper_save="failed"),
+                                        _act("team_a_0", "Hold", goalkeeper_save="blocked")]),
+              "ball_height": 0.0}]
+    m = analyse_match(META, ticks)
+    assert m["pass_completion_pct"] == 50.0      # headed on by a team-mate, then lost
+    assert m["headers"] == 1
+    assert m["save_pct"] == 50.0
+    assert m["ball_airborne_pct"] == 25.0 and m["ball_height_max"] == 2.0
+
+
+def test_logs_without_height_still_work():
+    assert analyse_match(META, [_tick(0, "team_a")])["ball_height_max"] == 0.0

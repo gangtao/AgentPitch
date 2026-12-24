@@ -385,10 +385,17 @@ function paintTick(tickIdx) {
       // Show the ball inside the net rather than half outside the canvas.
       bcx = t.ball_position[0] < FIELD_W / 2 ? NET_DEPTH_PX * 0.7 : cssW - NET_DEPTH_PX * 0.7;
     }
-    ctx.font = "13px sans-serif";
+    // Issue #129: a ball in the air rises off its shadow and looks bigger.
+    const lift = carrier ? 0 : Math.min(15, _ballHeight(t));
+    if (lift > 0.3) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath(); ctx.ellipse(bcx, bcy, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = `${Math.round(13 + lift)}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("⚽", bcx, bcy);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("⚽", bcx, bcy - lift * 0.5 * sy);
   }
 
   // Score overlay
@@ -410,7 +417,177 @@ function paintTick(tickIdx) {
   bugCarrier.textContent = carrier
     ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
     : "—";
+  if (_view3D) _paint3D(tickIdx, 0);
 }
+
+// ── 3D view (issue #129) ────────────────────────────────────────────
+// Drawn by window.Pitch3D over the flat picture. During playback it runs at
+// display rate and blends between ticks; the flat view stays tick by tick.
+const _pitch3D = window.Pitch3D.create();
+const viewSwitch = document.getElementById("view-switch");
+const cameraSwitch = document.getElementById("camera-switch");
+const TRAIL_TICKS = 10;
+const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
+let _view3D = false;
+let _moments = { ticks: null, byPlayer: {} };  // headers and saves per slot
+let _strides = {};                             // slot → { pos, run }
+let _last3D = { time: 0, tick: 0 };
+
+function _setView(is3D) {
+  _view3D = is3D;
+  viewSwitch.querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
+  cameraSwitch.hidden = !is3D;
+  canvas.classList.toggle("view-3d", is3D);
+  try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
+  const idx = realTickToIdx.get(currentTick);
+  if (idx !== undefined) paintTick(idx);
+}
+
+function _repaint3D() {
+  const idx = realTickToIdx.get(currentTick);
+  if (_view3D && idx !== undefined) _paint3D(idx, 0);
+}
+
+viewSwitch.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-view]");
+  if (btn) _setView(btn.dataset.view === "3d");
+});
+cameraSwitch.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-camera]");
+  if (!btn) return;
+  _pitch3D.setPreset(btn.dataset.camera);
+  cameraSwitch.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+  _repaint3D();
+});
+let _drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (!_view3D) return;
+  _drag = [e.clientX, e.clientY];
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!_drag) return;
+  _pitch3D.orbit(e.clientX - _drag[0], e.clientY - _drag[1]);
+  _drag = [e.clientX, e.clientY];
+  _repaint3D();
+});
+for (const end of ["pointerup", "pointercancel"]) {
+  canvas.addEventListener(end, () => { _drag = null; });
+}
+canvas.addEventListener("wheel", (e) => {
+  if (!_view3D) return;
+  e.preventDefault();
+  _pitch3D.zoom(Math.exp(e.deltaY * 0.001));
+  _repaint3D();
+}, { passive: false });
+
+function _ballHeight(t) { return Number(t && t.ball_height) || 0; }
+
+// Ticks at which each player heads the ball or a keeper goes for a save.
+function _indexMoments() {
+  const byPlayer = {};
+  const add = (pid, moment) => { (byPlayer[pid] = byPlayer[pid] || []).push(moment); };
+  for (const t of allTicks) {
+    for (const a of t.actions || []) {
+      const d = a.details || {};
+      if (d.header) add(a.player_id, { tick: t.tick, jump: 0.55 });
+      const pos = (t.player_positions || {})[a.player_id];
+      if (d.goalkeeper_save && pos && a.player_id !== "system") {
+        const reach = t.ball_position[1] - pos[1];
+        add(a.player_id, Math.abs(reach) > 0.8
+          ? { tick: t.tick, dive: Math.sign(reach) } : { tick: t.tick, jump: 0.2 });
+      }
+    }
+  }
+  _moments = { ticks: allTicks, count: allTicks.length, byPlayer };
+}
+
+function _paint3D(tickIdx, fraction) {
+  const t = allTicks[tickIdx];
+  if (!t || !t.ball_position) return;
+  if (_moments.ticks !== allTicks || _moments.count !== allTicks.length) _indexMoments();
+  const next = allTicks[tickIdx + 1];
+  const live = next && next.tick === t.tick + 1 && next.ball_position ? next : null;
+  const now = t.tick + fraction;
+  const mix = (a, b) => a + (b - a) * fraction;
+  // Players placed on a spot (kick-off, penalty) jump instead of sliding.
+  const between = (a, b, limit) => (b && Math.hypot(b[0] - a[0], b[1] - a[1]) < limit
+    ? [mix(a[0], b[0]), mix(a[1], b[1])] : a);
+
+  const ball3 = [...between(t.ball_position, live && live.ball_position, 6),
+                 live ? mix(_ballHeight(t), _ballHeight(live)) : _ballHeight(t)];
+  const positions = t.player_positions || {};
+  let carrier = null, best = 0.5;
+  if (t.ball_possession) {
+    for (const [pid, p] of Object.entries(positions)) {
+      const d = Math.hypot(p[0] - t.ball_position[0], p[1] - t.ball_position[1]);
+      if (pid.startsWith(t.ball_possession) && d < best) { best = d; carrier = pid; }
+    }
+  }
+  const players = [];
+  for (const [pid, p] of Object.entries(positions)) {
+    const target = live && live.player_positions && live.player_positions[pid];
+    const [x, y] = between(p, target, 2.5);
+    const near = target && Math.hypot(target[0] - p[0], target[1] - p[1]) < 2.5 ? target : p;
+    const stride = _strides[pid] || (_strides[pid] = { pos: [x, y], run: 0 });
+    const moved = Math.hypot(x - stride.pos[0], y - stride.pos[1]);
+    if (moved < 3) stride.run += moved;
+    stride.pos = [x, y];
+    let lift = 0, dive = 0;
+    for (const m of _moments.byPlayer[pid] || []) {
+      const off = now - m.tick;
+      if (m.jump && Math.abs(off) < 3) lift = m.jump * (1 - (off / 3) ** 2);
+      if (m.dive && off > -4 && off < 8) dive = m.dive * (off < 0 ? 1 + off / 4 : 1 - off / 8);
+    }
+    const team = pid.startsWith("team_a") ? "team_a" : "team_b";
+    const gk = _slotRoles[pid] === "GK";
+    const shirt = gk ? _kits[team].gk : _kits[team].shirt;
+    const who = _occupant(pid, t.tick);
+    const number = _playerNumbers[who] !== undefined
+      ? _playerNumbers[who] : parseInt(pid.split("_").pop(), 10) + 1;
+    const look = Math.hypot(ball3[0] - x, ball3[1] - y) || 1;
+    const dark = _luminance(shirt) > 0.12;
+    players.push({
+      x, y, lift, dive, gk, shirt, ink: _inkOn(shirt),
+      vx: (near[0] - p[0]) * _tickRate, vy: (near[1] - p[1]) * _tickRate,
+      facing: [(ball3[0] - x) / look, (ball3[1] - y) / look],
+      stride: stride.run, carrier: pid === carrier,
+      shorts: dark ? "#1b2126" : "#e8edf1", socks: shirt,
+      outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
+      hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
+    });
+    if (pid === carrier && live && live.ball_possession === t.ball_possession) {
+      const me = players[players.length - 1];
+      const speed = Math.hypot(me.vx, me.vy);
+      const dir = speed > 0.5 ? [me.vx / speed, me.vy / speed] : [team === "team_a" ? 1 : -1, 0];
+      ball3[0] = x + dir[0] * 0.55; ball3[1] = y + dir[1] * 0.55; ball3[2] = 0;
+    }
+  }
+  if (_goalTicks.has(t.tick)) {
+    ball3[0] = t.ball_position[0] < FIELD_W / 2 ? -1.2 : FIELD_W + 1.2;
+    ball3[1] = t.ball_position[1];
+  }
+  const trail = [];
+  if (!carrier) {
+    for (let i = Math.max(0, tickIdx - TRAIL_TICKS); i <= tickIdx; i++) {
+      const old = allTicks[i];
+      if (!old.ball_position || old.ball_possession) { trail.length = 0; continue; }
+      trail.push([old.ball_position[0], old.ball_position[1], _ballHeight(old) + 0.11]);
+    }
+    if (trail.length) trail.push([ball3[0], ball3[1], ball3[2] + 0.11]);
+  }
+  const clock = performance.now();
+  _pitch3D.render(ctx, cssW, cssH, {
+    field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight },
+    players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    dt: (clock - _last3D.time) / 1000,
+    cut: Math.abs(t.tick - _last3D.tick) > 5,
+  });
+  _last3D = { time: clock, tick: t.tick };
+}
+
+try { if (localStorage.getItem("agentpitch.view") === "3d") _setView(true); } catch { /* private mode */ }
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
@@ -647,6 +824,9 @@ function loop(ts) {
         _holdAfterAdvance(from, next, ts);
       }
       lastTimestamp = ts;
+    } else if (_view3D) {
+      const idx = realTickToIdx.get(currentTick);
+      if (idx !== undefined) _paint3D(idx, deltaMs * playSpeed / 100);
     }
   }
   requestAnimationFrame(loop);
@@ -684,6 +864,8 @@ window.addEventListener("keydown", (e) => {
     seekToTick(currentTick - (e.shiftKey ? 500 : 1));
   } else if (e.code === "ArrowRight") {
     seekToTick(currentTick + (e.shiftKey ? 500 : 1));
+  } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _setView(!_view3D);
   }
 });
 
@@ -944,6 +1126,11 @@ function extractEventRows(allTicksData) {
           label: `GOAL by ${_label(scoredBy)} (Team ${teamLetter})`, cls: "ev-goal" });
         continue;
       }
+      if (details.goal_frame) {
+        rows.push({ tick: t.tick, team: null, icon: "🥅",
+          label: `OFF THE ${details.goal_frame === "post" ? "POST" : "CROSSBAR"}${details.shot_by ? ` — shot by ${_label(details.shot_by)}` : ""}`,
+          cls: "ev-shot" });
+      }
       if (details.offside) {
         // Issue #31 (IFAB Law 11): offside offence → free kick to the
         // opposing team at the offence spot.
@@ -970,7 +1157,7 @@ function extractEventRows(allTicksData) {
                         : (Array.isArray(spot) && spot[1] >= 59) ? "bottom side" : "";
             icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
           } else if (restart === "goal_kick") {
-            icon = "🥅"; label = `GOAL KICK${kTxt}`;
+            icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
           } else if (restart === "corner_kick") {
             const spot = details.restart_spot || details.position;
             let corner = "";
@@ -1011,7 +1198,8 @@ function extractEventRows(allTicksData) {
       }
       if (details.shot_deflection) {
         const from = details.deflected_from;
-        const fromTxt = from ? ` from ${_label(from)}'s shot` : "";
+        const kick = details.deflected_kick === "Pass" ? "pass" : "shot";
+        const fromTxt = from ? ` from ${_label(from)}'s ${kick}` : "";
         rows.push({ tick: t.tick, team, icon: "🛑",
           label: `BLOCK by ${_label(pid)}${fromTxt}`, cls: "ev-deflection" });
         continue;
@@ -1052,13 +1240,13 @@ function extractEventRows(allTicksData) {
           ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
           : `power=${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `SHOT by ${_label(pid)} (${info})`,
+          label: `${details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
         continue;
       }
       if (action === "Clear") {
         rows.push({ tick: t.tick, team, icon: "↗",
-          label: `CLEARANCE by ${_label(pid)}`, cls: "ev-pass" });
+          label: `${details.header ? "HEADED CLEARANCE" : "CLEARANCE"} by ${_label(pid)}`, cls: "ev-pass" });
         continue;
       }
       if (action === "Pass") {
@@ -1067,7 +1255,7 @@ function extractEventRows(allTicksData) {
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
         if (pos) target = ` → (${pos[0].toFixed(1)},${pos[1].toFixed(1)})`;
         rows.push({ tick: t.tick, team, icon: "→",
-          label: `PASS by ${_label(pid)}${target}`,
+          label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
         continue;
       }

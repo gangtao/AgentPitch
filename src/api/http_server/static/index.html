@@ -190,6 +190,17 @@
             <div class="pitch-wrap">
               <div class="pitch-stage">
                 <canvas id="field-canvas" width="800" height="480"></canvas>
+                <div class="view-controls">
+                  <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" hidden>
+                    <button data-camera="tv" class="active">TV</button>
+                    <button data-camera="behind">BEHIND GOAL</button>
+                    <button data-camera="high">HIGH</button>
+                  </div>
+                  <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)">
+                    <button data-view="2d" class="active">2D</button>
+                    <button data-view="3d">3D</button>
+                  </div>
+                </div>
                 <div id="goal-flash" class="goal-flash" hidden></div>
                 <div id="goal-chyron" class="goal-chyron" hidden>
                   <div class="word"></div>
@@ -537,6 +548,7 @@
        scripts so window.hljs is defined when strategies.js calls it) -->
   <script src="/static/highlight.min.js"></script>
 
+  <script src="/static/pitch3d.js"></script>
   <script type="module" src="/static/app.js"></script>
   <script type="module" src="/static/matches-start.js"></script>
   <script type="module" src="/static/matches.js"></script>

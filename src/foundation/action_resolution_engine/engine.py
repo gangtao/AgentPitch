@@ -2430,7 +2430,8 @@ class ActionResolutionEngine:
             self._last_touching_team = snap["players"][by]["team"]
             self.gsm.record_action_cooldown(by, tick)
             self._offside_pids_at_pass.clear()
-            records[by] = {"shot_deflection": True, "deflected_from": shooter}
+            records[by] = {"shot_deflection": True, "deflected_from": shooter,
+                           "deflected_kick": outcome["kick"]}
         elif event == "caught":
             self.gsm.update_ball_velocity((0.0, 0.0))
             self.gsm.set_pass_landing_zone(None)
