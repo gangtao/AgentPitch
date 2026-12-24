@@ -68,3 +68,7 @@ secrets.json
 
 # Node (if any frontend tooling is added)
 node_modules/
+
+# Inputs of the club set (not run data)
+!clubs2026/data/
+!clubs2026/data/**

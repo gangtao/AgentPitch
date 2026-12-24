@@ -1,0 +1,2332 @@
+{
+ "source": "Sportradar match data, retrieved 2026-12-24",
+ "note": "The last three league and Champions League matches of each of the nine clubs; domestic cups are left out because the line-ups were heavily rotated.",
+ "matches": [
+  {
+   "id": "72221496",
+   "competition": "Premier League",
+   "date": "2026-12-20",
+   "home": "arsenal",
+   "away": "man_united",
+   "score": [
+    3,
+    2
+   ],
+   "stats": {
+    "home": {
+     "possession": 49,
+     "shots": 11,
+     "on_target": 6,
+     "blocked": 3,
+     "corners": 4,
+     "fouls": 12,
+     "offsides": 1,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 5,
+     "throw_ins": 15,
+     "free_kicks": 12
+    },
+    "away": {
+     "possession": 51,
+     "shots": 15,
+     "on_target": 7,
+     "blocked": 6,
+     "corners": 6,
+     "fouls": 15,
+     "offsides": 2,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 6,
+     "throw_ins": 24,
+     "free_kicks": 10
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 7,
+     "method": "shot",
+     "scorer": "Tzolis"
+    },
+    {
+     "team": "home",
+     "minute": 32,
+     "method": "header",
+     "scorer": "Hincapié"
+    },
+    {
+     "team": "away",
+     "minute": 49,
+     "method": "penalty",
+     "scorer": "Bruno Fernandes"
+    },
+    {
+     "team": "home",
+     "minute": 49,
+     "method": "shot",
+     "scorer": "Havertz"
+    },
+    {
+     "team": "away",
+     "minute": 53,
+     "method": "header",
+     "scorer": "Bruno Fernandes"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Raya",
+     "White",
+     "Konsa",
+     "Gabriel",
+     "Hincapié",
+     "Rice",
+     "Guimarães",
+     "Madueke",
+     "Ødegaard",
+     "Tzolis",
+     "Havertz"
+    ],
+    "away": [
+     "Lammens",
+     "Dalot",
+     "Maguire",
+     "Mazraoui",
+     "Shaw",
+     "Andrey Santos",
+     "Mainoo",
+     "Mbeumo",
+     "Bruno Fernandes",
+     "Mount",
+     "Rashford"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Timber",
+     "Eze",
+     "Zubimendi",
+     "Merino"
+    ],
+    "away": [
+     "Dorgu",
+     "Tielemans",
+     "Lacey",
+     "Cunha",
+     "Zirkzee"
+    ]
+   }
+  },
+  {
+   "id": "72221476",
+   "competition": "Premier League",
+   "date": "2026-12-13",
+   "home": "arsenal",
+   "away": "bournemouth",
+   "score": [
+    4,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 53,
+     "shots": 13,
+     "on_target": 8,
+     "blocked": 3,
+     "corners": 5,
+     "fouls": 11,
+     "offsides": 2,
+     "yellow": 0,
+     "red": 0,
+     "goal_kicks": 10,
+     "throw_ins": 21,
+     "free_kicks": 10
+    },
+    "away": {
+     "possession": 47,
+     "shots": 15,
+     "on_target": 3,
+     "blocked": 3,
+     "corners": 6,
+     "fouls": 16,
+     "offsides": 0,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 8,
+     "throw_ins": 14,
+     "free_kicks": 6
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 9,
+     "method": "penalty",
+     "scorer": "Havertz"
+    },
+    {
+     "team": "away",
+     "minute": 32,
+     "method": "header",
+     "scorer": "Hill"
+    },
+    {
+     "team": "home",
+     "minute": 52,
+     "method": "penalty",
+     "scorer": "Ødegaard"
+    },
+    {
+     "team": "home",
+     "minute": 56,
+     "method": "shot",
+     "scorer": "Guimarães"
+    },
+    {
+     "team": "home",
+     "minute": 75,
+     "method": "shot",
+     "scorer": "Ødegaard"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Raya",
+     "White",
+     "Saliba",
+     "Gabriel",
+     "Calafiori",
+     "Rice",
+     "Guimarães",
+     "Madueke",
+     "Ødegaard",
+     "Tzolis",
+     "Havertz"
+    ],
+    "away": [
+     "Petrović",
+     "Smith",
+     "Hill",
+     "António Silva",
+     "Truffert",
+     "Adams",
+     "Scott",
+     "Rayan",
+     "Kluivert",
+     "Tavernier",
+     "Evanilson"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Hincapié",
+     "Dowman",
+     "Gyökeres",
+     "Eze",
+     "Lewis-Skelly"
+    ],
+    "away": [
+     "Kroupi",
+     "Christie",
+     "Brooks",
+     "Adli",
+     "Gannon-Doak"
+    ]
+   }
+  },
+  {
+   "id": "74166072",
+   "competition": "UEFA Champions League",
+   "date": "2026-12-09",
+   "home": "arsenal",
+   "away": "real_madrid",
+   "score": [
+    2,
+    4
+   ],
+   "stats": {
+    "home": {
+     "possession": 51,
+     "shots": 15,
+     "on_target": 3,
+     "blocked": 4,
+     "corners": 9,
+     "fouls": 14,
+     "offsides": 1,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 3,
+     "throw_ins": 13,
+     "free_kicks": 4
+    },
+    "away": {
+     "possession": 49,
+     "shots": 9,
+     "on_target": 5,
+     "blocked": 1,
+     "corners": 4,
+     "fouls": 4,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 11,
+     "throw_ins": 8,
+     "free_kicks": 13
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 2,
+     "method": "shot",
+     "scorer": "Mbappé"
+    },
+    {
+     "team": "away",
+     "minute": 4,
+     "method": "shot",
+     "scorer": "Diomande"
+    },
+    {
+     "team": "home",
+     "minute": 13,
+     "method": "shot",
+     "scorer": "Ødegaard"
+    },
+    {
+     "team": "away",
+     "minute": 19,
+     "method": "shot",
+     "scorer": "Mbappé"
+    },
+    {
+     "team": "home",
+     "minute": 38,
+     "method": "header",
+     "scorer": "Gyökeres"
+    },
+    {
+     "team": "away",
+     "minute": 48,
+     "method": "shot",
+     "scorer": "Bellingham"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Raya",
+     "Timber",
+     "Konsa",
+     "Gabriel",
+     "Hincapié",
+     "Rice",
+     "Lewis-Skelly",
+     "Madueke",
+     "Ødegaard",
+     "Tzolis",
+     "Gyökeres"
+    ],
+    "away": [
+     "Courtois",
+     "Valverde",
+     "Konaté",
+     "Huijsen",
+     "Cucurella",
+     "Tchouaméni",
+     "Camavinga",
+     "Güler",
+     "Bellingham",
+     "Diomande",
+     "Mbappé"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Guimarães",
+     "Saliba",
+     "Merino",
+     "Calafiori",
+     "Dowman"
+    ],
+    "away": [
+     "Dumfries",
+     "Alexander-Arnold"
+    ]
+   }
+  },
+  {
+   "id": "72221482",
+   "competition": "Premier League",
+   "date": "2026-12-13",
+   "home": "crystal_palace",
+   "away": "man_united",
+   "score": [
+    2,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 36,
+     "shots": 8,
+     "on_target": 4,
+     "blocked": 1,
+     "corners": 0,
+     "fouls": 15,
+     "offsides": 3,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 11,
+     "throw_ins": 18,
+     "free_kicks": 10
+    },
+    "away": {
+     "possession": 64,
+     "shots": 22,
+     "on_target": 8,
+     "blocked": 4,
+     "corners": 10,
+     "fouls": 18,
+     "offsides": 1,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 6,
+     "throw_ins": 17,
+     "free_kicks": 9
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 35,
+     "method": "shot",
+     "scorer": "Mateta"
+    },
+    {
+     "team": "home",
+     "minute": 59,
+     "method": "shot",
+     "scorer": "Mateta"
+    },
+    {
+     "team": "away",
+     "minute": 81,
+     "method": "shot",
+     "scorer": "Mbeumo"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Henderson",
+     "Richards",
+     "Disasi",
+     "Canvot",
+     "Mingueza",
+     "Kamada",
+     "Wharton",
+     "Chilwell",
+     "Osorio",
+     "Pino",
+     "Mateta"
+    ],
+    "away": [
+     "Lammens",
+     "Dalot",
+     "Maguire",
+     "Heaven",
+     "Shaw",
+     "Tielemans",
+     "Andrey Santos",
+     "Mbeumo",
+     "Bruno Fernandes",
+     "Mount",
+     "Zirkzee"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Khalaili",
+     "Lerma",
+     "McNeil"
+    ],
+    "away": [
+     "Rashford",
+     "Mainoo",
+     "Dorgu",
+     "Lacey",
+     "Amad"
+    ]
+   }
+  },
+  {
+   "id": "74166064",
+   "competition": "UEFA Champions League",
+   "date": "2026-12-08",
+   "home": "man_united",
+   "away": "rb_leipzig",
+   "score": [
+    1,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 51,
+     "shots": 8,
+     "on_target": 5,
+     "blocked": 1,
+     "corners": 2,
+     "fouls": 17,
+     "offsides": 4,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 12,
+     "throw_ins": 8,
+     "free_kicks": 16
+    },
+    "away": {
+     "possession": 49,
+     "shots": 24,
+     "on_target": 7,
+     "blocked": 7,
+     "corners": 5,
+     "fouls": 16,
+     "offsides": 1,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 4,
+     "throw_ins": 19,
+     "free_kicks": 17
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 33,
+     "method": "shot",
+     "scorer": "Mount"
+    },
+    {
+     "team": "away",
+     "minute": 63,
+     "method": "shot",
+     "scorer": "Baku"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Lammens",
+     "Mazraoui",
+     "De Ligt",
+     "Heaven",
+     "Shaw",
+     "Andrey Santos",
+     "Mount",
+     "Mbeumo",
+     "Bruno Fernandes",
+     "Cunha",
+     "Zirkzee"
+    ],
+    "away": [
+     "Vandevoordt",
+     "Baku",
+     "Lukeba",
+     "Orbán",
+     "Raum",
+     "El Aynaoui",
+     "Banzuzi",
+     "Gruda",
+     "Baumgartner",
+     "Nusa",
+     "Rômulo"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Dalot",
+     "Dorgu",
+     "Maguire",
+     "Tyler Fletcher",
+     "Lacey"
+    ],
+    "away": [
+     "Gomis",
+     "Nkunku",
+     "Reitz",
+     "Henrichs"
+    ]
+   }
+  },
+  {
+   "id": "72221508",
+   "competition": "Premier League",
+   "date": "2026-12-19",
+   "home": "liverpool",
+   "away": "tottenham",
+   "score": [
+    2,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 47,
+     "shots": 15,
+     "on_target": 6,
+     "blocked": 6,
+     "corners": 7,
+     "fouls": 16,
+     "offsides": 2,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 9,
+     "throw_ins": 17,
+     "free_kicks": 13
+    },
+    "away": {
+     "possession": 53,
+     "shots": 14,
+     "on_target": 5,
+     "blocked": 5,
+     "corners": 5,
+     "fouls": 14,
+     "offsides": 1,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 8,
+     "throw_ins": 11,
+     "free_kicks": 13
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 37,
+     "method": "shot",
+     "scorer": "Gakpo"
+    },
+    {
+     "team": "away",
+     "minute": 55,
+     "method": "shot",
+     "scorer": "Maddison"
+    },
+    {
+     "team": "home",
+     "minute": 83,
+     "method": "header",
+     "scorer": "Gakpo"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Alisson",
+     "Szoboszlai",
+     "Araújo",
+     "Jacquet",
+     "Kerkez",
+     "Mac Allister",
+     "Nyoni",
+     "Gakpo",
+     "Wirtz",
+     "Barcola",
+     "Isak"
+    ],
+    "away": [
+     "Kinský",
+     "Porro",
+     "Van Hecke",
+     "Van de Ven",
+     "Robertson",
+     "Tonali",
+     "Mateus Fernandes",
+     "Kudus",
+     "Maddison",
+     "Tel",
+     "Solanke"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Víctor Muñoz",
+     "Frimpong",
+     "Ngumoha",
+     "Gomez",
+     "McConnell"
+    ],
+    "away": [
+     "Marmoush",
+     "Udogie",
+     "Kulusevski",
+     "Bergvall"
+    ]
+   }
+  },
+  {
+   "id": "72221490",
+   "competition": "Premier League",
+   "date": "2026-12-12",
+   "home": "liverpool",
+   "away": "leeds",
+   "score": [
+    0,
+    0
+   ],
+   "stats": {
+    "home": {
+     "possession": 51,
+     "shots": 17,
+     "on_target": 6,
+     "blocked": 6,
+     "corners": 9,
+     "fouls": 17,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 6,
+     "throw_ins": 19,
+     "free_kicks": 8
+    },
+    "away": {
+     "possession": 49,
+     "shots": 10,
+     "on_target": 2,
+     "blocked": 3,
+     "corners": 3,
+     "fouls": 8,
+     "offsides": 7,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 7,
+     "throw_ins": 13,
+     "free_kicks": 17
+    }
+   },
+   "goals": [],
+   "lineups": {
+    "home": [
+     "Alisson",
+     "Gomez",
+     "Araújo",
+     "Jacquet",
+     "Kerkez",
+     "Szoboszlai",
+     "Nyoni",
+     "Víctor Muñoz",
+     "Wirtz",
+     "Gakpo",
+     "Isak"
+    ],
+    "away": [
+     "Trafford",
+     "Justin",
+     "Elvedi",
+     "Muharemović",
+     "Bogle",
+     "Ampadu",
+     "Tanaka",
+     "Gudmundsson",
+     "Longstaff",
+     "Wilson",
+     "Calvert-Lewin"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Ngumoha",
+     "Koumas",
+     "Frimpong"
+    ],
+    "away": [
+     "Nmecha",
+     "Gruev"
+    ]
+   }
+  },
+  {
+   "id": "74166078",
+   "competition": "UEFA Champions League",
+   "date": "2026-12-09",
+   "home": "liverpool",
+   "away": "porto",
+   "score": [
+    1,
+    2
+   ],
+   "stats": {
+    "home": {
+     "possession": 55,
+     "shots": 21,
+     "on_target": 6,
+     "blocked": 6,
+     "corners": 8,
+     "fouls": 17,
+     "offsides": 2,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 10,
+     "throw_ins": 12,
+     "free_kicks": 7
+    },
+    "away": {
+     "possession": 45,
+     "shots": 14,
+     "on_target": 3,
+     "blocked": 4,
+     "corners": 3,
+     "fouls": 8,
+     "offsides": 2,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 12,
+     "throw_ins": 17,
+     "free_kicks": 11
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 60,
+     "method": "shot",
+     "scorer": "Wirtz"
+    },
+    {
+     "team": "away",
+     "minute": 80,
+     "method": "shot",
+     "scorer": "Pepê"
+    },
+    {
+     "team": "away",
+     "minute": 89,
+     "method": "shot",
+     "scorer": "Borja Sainz"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Alisson",
+     "Araújo",
+     "Jacquet",
+     "Gomez",
+     "Tsimikas",
+     "Nyoni",
+     "Mac Allister",
+     "Ngumoha",
+     "Wirtz",
+     "Barcola",
+     "Koumas"
+    ],
+    "away": [
+     "Diogo Costa",
+     "Alberto Costa",
+     "Bednarek",
+     "Kiwior",
+     "Zaidu",
+     "Gabri Veiga",
+     "Rosario",
+     "Froholdt",
+     "William Gomes",
+     "Samu",
+     "Pepê"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Isak",
+     "Víctor Muñoz",
+     "Gakpo",
+     "Szoboszlai",
+     "Kerkez"
+    ],
+    "away": [
+     "Pietuszewski",
+     "André Silva",
+     "Fofana",
+     "Martim Fernandes",
+     "Borja Sainz"
+    ]
+   }
+  },
+  {
+   "id": "72221504",
+   "competition": "Premier League",
+   "date": "2026-12-21",
+   "home": "chelsea",
+   "away": "aston_villa",
+   "score": [
+    0,
+    2
+   ],
+   "stats": {
+    "home": {
+     "possession": 67,
+     "shots": 18,
+     "on_target": 5,
+     "blocked": 7,
+     "corners": 8,
+     "fouls": 14,
+     "offsides": 5,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 6,
+     "throw_ins": 22,
+     "free_kicks": 24
+    },
+    "away": {
+     "possession": 33,
+     "shots": 8,
+     "on_target": 4,
+     "blocked": 0,
+     "corners": 0,
+     "fouls": 29,
+     "offsides": 0,
+     "yellow": 3,
+     "red": 1,
+     "goal_kicks": 14,
+     "throw_ins": 13,
+     "free_kicks": 12
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 9,
+     "method": "header",
+     "scorer": "Alysson"
+    },
+    {
+     "team": "away",
+     "minute": 37,
+     "method": "shot",
+     "scorer": "Alysson"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Martínez",
+     "Gusto",
+     "Acheampong",
+     "Colwill",
+     "Chavarría",
+     "Lavia",
+     "Caicedo",
+     "Estêvão",
+     "Rogers",
+     "Neto",
+     "Welbeck"
+    ],
+    "away": [
+     "Suzuki",
+     "Cash",
+     "Harwood-Bellis",
+     "Pau Torres",
+     "Maatsen",
+     "Kamara",
+     "João Gomes",
+     "Alysson",
+     "McGinn",
+     "Manzambi",
+     "Jackson"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Palmer",
+     "João Pedro",
+     "Barco"
+    ],
+    "away": [
+     "Mbaye",
+     "Mings",
+     "Buendía",
+     "Barkley",
+     "Wan-Bissaka"
+    ]
+   }
+  },
+  {
+   "id": "72221492",
+   "competition": "Premier League",
+   "date": "2026-12-12",
+   "home": "man_city",
+   "away": "chelsea",
+   "score": [
+    3,
+    3
+   ],
+   "stats": {
+    "home": {
+     "possession": 66,
+     "shots": 13,
+     "on_target": 6,
+     "blocked": 6,
+     "corners": 13,
+     "fouls": 14,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 3,
+     "throw_ins": 19,
+     "free_kicks": 8
+    },
+    "away": {
+     "possession": 34,
+     "shots": 7,
+     "on_target": 3,
+     "blocked": 2,
+     "corners": 5,
+     "fouls": 8,
+     "offsides": 0,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 2,
+     "throw_ins": 7,
+     "free_kicks": 14
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 20,
+     "method": "shot",
+     "scorer": "Colwill"
+    },
+    {
+     "team": "home",
+     "minute": 52,
+     "method": "shot",
+     "scorer": "Haaland"
+    },
+    {
+     "team": "home",
+     "minute": 62,
+     "method": "shot",
+     "scorer": "Ndiaye"
+    },
+    {
+     "team": "away",
+     "minute": 75,
+     "method": "header",
+     "scorer": "Rogers"
+    },
+    {
+     "team": "away",
+     "minute": 78,
+     "method": "shot",
+     "scorer": "Palmer"
+    },
+    {
+     "team": "home",
+     "minute": 84,
+     "method": "own_goal",
+     "scorer": "Colwill"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Donnarumma",
+     "Khusanov",
+     "Rúben Dias",
+     "Guéhi",
+     "Gvardiol",
+     "Anderson",
+     "Bouaddi",
+     "Semenyo",
+     "Enzo Fernández",
+     "Doku",
+     "Haaland"
+    ],
+    "away": [
+     "Martínez",
+     "Palestra",
+     "Acheampong",
+     "Colwill",
+     "Chavarría",
+     "Caicedo",
+     "Lavia",
+     "Palmer",
+     "Rogers",
+     "Neto",
+     "Emegha"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Ndiaye",
+     "Cherki"
+    ],
+    "away": [
+     "Welbeck",
+     "Henderson",
+     "Estêvão",
+     "Gusto"
+    ]
+   }
+  },
+  {
+   "id": "72221462",
+   "competition": "Premier League",
+   "date": "2026-12-05",
+   "home": "chelsea",
+   "away": "liverpool",
+   "score": [
+    3,
+    0
+   ],
+   "stats": {
+    "home": {
+     "possession": 53,
+     "shots": 20,
+     "on_target": 10,
+     "blocked": 5,
+     "corners": 7,
+     "fouls": 13,
+     "offsides": 1,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 9,
+     "throw_ins": 16,
+     "free_kicks": 12
+    },
+    "away": {
+     "possession": 47,
+     "shots": 9,
+     "on_target": 2,
+     "blocked": 4,
+     "corners": 3,
+     "fouls": 13,
+     "offsides": 2,
+     "yellow": 3,
+     "red": 1,
+     "goal_kicks": 11,
+     "throw_ins": 14,
+     "free_kicks": 13
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 17,
+     "method": "header",
+     "scorer": "Caicedo"
+    },
+    {
+     "team": "home",
+     "minute": 82,
+     "method": "shot",
+     "scorer": "Emegha"
+    },
+    {
+     "team": "home",
+     "minute": 87,
+     "method": "shot",
+     "scorer": "Estêvão"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Martínez",
+     "Palestra",
+     "Acheampong",
+     "Colwill",
+     "Chavarría",
+     "Lavia",
+     "Caicedo",
+     "Neto",
+     "Palmer",
+     "Rogers",
+     "Welbeck"
+    ],
+    "away": [
+     "Alisson",
+     "Araújo",
+     "Jacquet",
+     "Van Dijk",
+     "Kerkez",
+     "Szoboszlai",
+     "Mac Allister",
+     "Víctor Muñoz",
+     "Wirtz",
+     "Barcola",
+     "Isak"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Emegha",
+     "Gusto",
+     "Estêvão",
+     "Barco"
+    ],
+    "away": [
+     "Nyoni",
+     "Koumas",
+     "Gomez",
+     "Ngumoha",
+     "McConnell"
+    ]
+   }
+  },
+  {
+   "id": "75807060",
+   "competition": "Premier League",
+   "date": "2026-12-14",
+   "home": "hull",
+   "away": "tottenham",
+   "score": [
+    2,
+    0
+   ],
+   "stats": {
+    "home": {
+     "possession": 20,
+     "shots": 11,
+     "on_target": 5,
+     "blocked": 1,
+     "corners": 5,
+     "fouls": 21,
+     "offsides": 2,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 14,
+     "throw_ins": 12,
+     "free_kicks": 8
+    },
+    "away": {
+     "possession": 80,
+     "shots": 21,
+     "on_target": 4,
+     "blocked": 9,
+     "corners": 12,
+     "fouls": 13,
+     "offsides": 0,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 7,
+     "throw_ins": 15,
+     "free_kicks": 13
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 10,
+     "method": "own_goal",
+     "scorer": "Kinský"
+    },
+    {
+     "team": "home",
+     "minute": 21,
+     "method": "penalty",
+     "scorer": "McBurnie"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Tzolakis",
+     "Coyle",
+     "Ajayi",
+     "Egan",
+     "Mendy",
+     "Giles",
+     "Crooks",
+     "Gourna-Douath",
+     "Slater",
+     "McBurnie",
+     "Thomas"
+    ],
+    "away": [
+     "Kinský",
+     "Porro",
+     "Adarabioyo",
+     "Van de Ven",
+     "Robertson",
+     "Gray",
+     "Bentancur",
+     "Kudus",
+     "Maddison",
+     "Williams-Barnett",
+     "Solanke"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Ansah",
+     "Belloumi",
+     "Norton-Cuffy",
+     "Herrington",
+     "Hjertø-Dahl"
+    ],
+    "away": [
+     "Senesi",
+     "Udogie",
+     "Tel",
+     "Kulusevski",
+     "Marmoush"
+    ]
+   }
+  },
+  {
+   "id": "72221474",
+   "competition": "Premier League",
+   "date": "2026-12-06",
+   "home": "tottenham",
+   "away": "arsenal",
+   "score": [
+    1,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 38,
+     "shots": 12,
+     "on_target": 5,
+     "blocked": 3,
+     "corners": 3,
+     "fouls": 16,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 8,
+     "throw_ins": 25,
+     "free_kicks": 12
+    },
+    "away": {
+     "possession": 62,
+     "shots": 9,
+     "on_target": 6,
+     "blocked": 1,
+     "corners": 3,
+     "fouls": 12,
+     "offsides": 4,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 4,
+     "throw_ins": 20,
+     "free_kicks": 16
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 37,
+     "method": "shot",
+     "scorer": "Kudus"
+    },
+    {
+     "team": "away",
+     "minute": 74,
+     "method": "header",
+     "scorer": "Gabriel"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Kinský",
+     "Porro",
+     "Van Hecke",
+     "Van de Ven",
+     "Robertson",
+     "Bentancur",
+     "Tonali",
+     "Kudus",
+     "Maddison",
+     "Williams-Barnett",
+     "Solanke"
+    ],
+    "away": [
+     "Raya",
+     "Timber",
+     "Konsa",
+     "Gabriel",
+     "Calafiori",
+     "Rice",
+     "Guimarães",
+     "Madueke",
+     "Ødegaard",
+     "Eze",
+     "Havertz"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Bergvall",
+     "Marmoush",
+     "Kulusevski",
+     "Gray"
+    ],
+    "away": [
+     "Gyökeres",
+     "Hincapié",
+     "Merino",
+     "Dowman",
+     "Lewis-Skelly"
+    ]
+   }
+  },
+  {
+   "id": "72221510",
+   "competition": "Premier League",
+   "date": "2026-12-19",
+   "home": "man_city",
+   "away": "hull",
+   "score": [
+    2,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 79,
+     "shots": 18,
+     "on_target": 5,
+     "blocked": 6,
+     "corners": 5,
+     "fouls": 14,
+     "offsides": 1,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 0,
+     "throw_ins": 19,
+     "free_kicks": 8
+    },
+    "away": {
+     "possession": 21,
+     "shots": 6,
+     "on_target": 5,
+     "blocked": 1,
+     "corners": 4,
+     "fouls": 10,
+     "offsides": 1,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 14,
+     "throw_ins": 13,
+     "free_kicks": 10
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 42,
+     "method": "header",
+     "scorer": "Haaland"
+    },
+    {
+     "team": "home",
+     "minute": 76,
+     "method": "shot",
+     "scorer": "Haaland"
+    },
+    {
+     "team": "away",
+     "minute": 86,
+     "method": "shot",
+     "scorer": "Ansah"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Donnarumma",
+     "Khusanov",
+     "Rúben Dias",
+     "Guéhi",
+     "Gvardiol",
+     "Enzo Fernández",
+     "Anderson",
+     "Ndiaye",
+     "Cherki",
+     "Doku",
+     "Haaland"
+    ],
+    "away": [
+     "Tzolakis",
+     "Coyle",
+     "Ajayi",
+     "Egan",
+     "Mendy",
+     "Norton-Cuffy",
+     "Crooks",
+     "Gourna-Douath",
+     "Slater",
+     "Belloumi",
+     "Thomas"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Semenyo",
+     "O'Reilly",
+     "Bouaddi",
+     "Foden",
+     "Matheus Nunes"
+    ],
+    "away": [
+     "Herrington",
+     "Ansah",
+     "Cho",
+     "McNair",
+     "Gelhardt"
+    ]
+   }
+  },
+  {
+   "id": "74166060",
+   "competition": "UEFA Champions League",
+   "date": "2026-12-08",
+   "home": "barcelona",
+   "away": "man_city",
+   "score": [
+    2,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 54,
+     "shots": 15,
+     "on_target": 6,
+     "blocked": 4,
+     "corners": 5,
+     "fouls": 14,
+     "offsides": 2,
+     "yellow": 0,
+     "red": 0,
+     "goal_kicks": 7,
+     "throw_ins": 14,
+     "free_kicks": 19
+    },
+    "away": {
+     "possession": 46,
+     "shots": 8,
+     "on_target": 5,
+     "blocked": 0,
+     "corners": 4,
+     "fouls": 18,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 10,
+     "throw_ins": 16,
+     "free_kicks": 14
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 34,
+     "method": "header",
+     "scorer": "Fermín López"
+    },
+    {
+     "team": "away",
+     "minute": 73,
+     "method": "header",
+     "scorer": "Haaland"
+    },
+    {
+     "team": "home",
+     "minute": 78,
+     "method": "shot",
+     "scorer": "Raphinha"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Joan García",
+     "Koundé",
+     "Cubarsí",
+     "Eric García",
+     "Gerard Martín",
+     "Fermín López",
+     "Rodri",
+     "Olmo",
+     "Adeyemi",
+     "Raphinha",
+     "Gordon"
+    ],
+    "away": [
+     "Donnarumma",
+     "Matheus Nunes",
+     "Khusanov",
+     "Guéhi",
+     "Gvardiol",
+     "Anderson",
+     "Bouaddi",
+     "Ndiaye",
+     "Enzo Fernández",
+     "Doku",
+     "Haaland"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Bernal",
+     "Gabriel Jesus",
+     "Balde",
+     "Gavi"
+    ],
+    "away": [
+     "O'Reilly",
+     "Cherki",
+     "Lewis",
+     "Semenyo"
+    ]
+   }
+  },
+  {
+   "id": "72478792",
+   "competition": "LaLiga",
+   "date": "2026-12-20",
+   "home": "deportivo",
+   "away": "real_madrid",
+   "score": [
+    0,
+    3
+   ],
+   "stats": {
+    "home": {
+     "possession": 44,
+     "shots": 13,
+     "on_target": 7,
+     "blocked": 3,
+     "corners": 4,
+     "fouls": 18,
+     "offsides": 1,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 4,
+     "throw_ins": 11,
+     "free_kicks": 10
+    },
+    "away": {
+     "possession": 56,
+     "shots": 13,
+     "on_target": 6,
+     "blocked": 5,
+     "corners": 6,
+     "fouls": 12,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 5,
+     "throw_ins": 12,
+     "free_kicks": 15
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 20,
+     "method": "penalty",
+     "scorer": "Mbappé"
+    },
+    {
+     "team": "away",
+     "minute": 65,
+     "method": "shot",
+     "scorer": "Mbappé"
+    },
+    {
+     "team": "away",
+     "minute": 78,
+     "method": "shot",
+     "scorer": "Bellingham"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Leo Román",
+     "Altimira",
+     "Noubi",
+     "Loureiro",
+     "Quagliata",
+     "Mella",
+     "Amatucci",
+     "Villares",
+     "Carreño",
+     "Aubameyang",
+     "Nsongo"
+    ],
+    "away": [
+     "Courtois",
+     "Valverde",
+     "Konaté",
+     "Rüdiger",
+     "Cucurella",
+     "Tchouaméni",
+     "Camavinga",
+     "Güler",
+     "Bellingham",
+     "Diomande",
+     "Mbappé"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Luismi Cruz",
+     "Casadó",
+     "Adama Traoré",
+     "Yeremay",
+     "Riki"
+    ],
+    "away": [
+     "Bernardo Silva",
+     "Vinícius Júnior",
+     "Alexander-Arnold",
+     "Endrick",
+     "Dumfries"
+    ]
+   }
+  },
+  {
+   "id": "72478780",
+   "competition": "LaLiga",
+   "date": "2026-12-13",
+   "home": "real_madrid",
+   "away": "osasuna",
+   "score": [
+    5,
+    0
+   ],
+   "stats": {
+    "home": {
+     "possession": 68,
+     "shots": 24,
+     "on_target": 9,
+     "blocked": 9,
+     "corners": 10,
+     "fouls": 17,
+     "offsides": 3,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 10,
+     "throw_ins": 12,
+     "free_kicks": 15
+    },
+    "away": {
+     "possession": 32,
+     "shots": 7,
+     "on_target": 0,
+     "blocked": 0,
+     "corners": 0,
+     "fouls": 22,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 10,
+     "throw_ins": 11,
+     "free_kicks": 13
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 23,
+     "method": "penalty",
+     "scorer": "Mbappé"
+    },
+    {
+     "team": "home",
+     "minute": 51,
+     "method": "shot",
+     "scorer": "Bernardo Silva"
+    },
+    {
+     "team": "home",
+     "minute": 69,
+     "method": "shot",
+     "scorer": "Güler"
+    },
+    {
+     "team": "home",
+     "minute": 77,
+     "method": "shot",
+     "scorer": "Vinícius Júnior"
+    },
+    {
+     "team": "home",
+     "minute": 87,
+     "method": "shot",
+     "scorer": "Espí"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Courtois",
+     "Valverde",
+     "Rüdiger",
+     "Huijsen",
+     "Carreras",
+     "Camavinga",
+     "Bernardo Silva",
+     "Güler",
+     "Bellingham",
+     "Vinícius Júnior",
+     "Mbappé"
+    ],
+    "away": [
+     "Sergio Herrera",
+     "Boyomo",
+     "Catena",
+     "Herrando",
+     "Rosier",
+     "Moncayola",
+     "Torró",
+     "Rico",
+     "Oroz",
+     "Raúl Moro",
+     "Budimir"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Brahim Díaz",
+     "Espí",
+     "Endrick",
+     "Thiago Pitarch",
+     "Ferland Mendy"
+    ],
+    "away": [
+     "Arguibide",
+     "Del Castillo",
+     "Raúl García",
+     "Yeboah",
+     "Dubasin"
+    ]
+   }
+  },
+  {
+   "id": "72478794",
+   "competition": "LaLiga",
+   "date": "2026-12-19",
+   "home": "barcelona",
+   "away": "real_sociedad",
+   "score": [
+    3,
+    0
+   ],
+   "stats": {
+    "home": {
+     "possession": 61,
+     "shots": 18,
+     "on_target": 7,
+     "blocked": 4,
+     "corners": 6,
+     "fouls": 10,
+     "offsides": 0,
+     "yellow": 0,
+     "red": 1,
+     "goal_kicks": 8,
+     "throw_ins": 11,
+     "free_kicks": 12
+    },
+    "away": {
+     "possession": 39,
+     "shots": 11,
+     "on_target": 5,
+     "blocked": 2,
+     "corners": 4,
+     "fouls": 12,
+     "offsides": 5,
+     "yellow": 1,
+     "red": 0,
+     "goal_kicks": 8,
+     "throw_ins": 12,
+     "free_kicks": 8
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 1,
+     "method": "shot",
+     "scorer": "Raphinha"
+    },
+    {
+     "team": "home",
+     "minute": 5,
+     "method": "free_kick",
+     "scorer": "Raphinha"
+    },
+    {
+     "team": "home",
+     "minute": 51,
+     "method": "shot",
+     "scorer": "Cancelo"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Joan García",
+     "Koundé",
+     "Cubarsí",
+     "Eric García",
+     "Gerard Martín",
+     "Fermín López",
+     "Rodri",
+     "Olmo",
+     "Adeyemi",
+     "Raphinha",
+     "Gordon"
+    ],
+    "away": [
+     "Remiro",
+     "Fort",
+     "Jon Martín",
+     "Sarr",
+     "Sergio Gómez",
+     "Sučić",
+     "Turrientes",
+     "Gorrotxategi",
+     "Guedes",
+     "Kubo",
+     "Oyarzabal"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Cancelo",
+     "Livaković",
+     "Espart",
+     "Pedri",
+     "Gabriel Jesus",
+     "Gavi"
+    ],
+    "away": [
+     "Yangel Herrera",
+     "Óskarsson",
+     "Zakharyan",
+     "Dani Díaz",
+     "Ibai Aguirre",
+     "Aramburu"
+    ]
+   }
+  },
+  {
+   "id": "72478778",
+   "competition": "LaLiga",
+   "date": "2026-12-12",
+   "home": "malaga",
+   "away": "barcelona",
+   "score": [
+    0,
+    6
+   ],
+   "stats": {
+    "home": {
+     "possession": 28,
+     "shots": 4,
+     "on_target": 2,
+     "blocked": 0,
+     "corners": 2,
+     "fouls": 14,
+     "offsides": 3,
+     "yellow": 4,
+     "red": 0,
+     "goal_kicks": 7,
+     "throw_ins": 2,
+     "free_kicks": 3
+    },
+    "away": {
+     "possession": 72,
+     "shots": 20,
+     "on_target": 12,
+     "blocked": 3,
+     "corners": 5,
+     "fouls": 6,
+     "offsides": 2,
+     "yellow": 0,
+     "red": 0,
+     "goal_kicks": 4,
+     "throw_ins": 7,
+     "free_kicks": 7
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 16,
+     "method": "shot",
+     "scorer": "Fermín López"
+    },
+    {
+     "team": "away",
+     "minute": 33,
+     "method": "header",
+     "scorer": "Fermín López"
+    },
+    {
+     "team": "away",
+     "minute": 49,
+     "method": "penalty",
+     "scorer": "Raphinha"
+    },
+    {
+     "team": "away",
+     "minute": 77,
+     "method": "shot",
+     "scorer": "Gabriel Jesus"
+    },
+    {
+     "team": "away",
+     "minute": 80,
+     "method": "shot",
+     "scorer": "Gabriel Jesus"
+    },
+    {
+     "team": "away",
+     "minute": 85,
+     "method": "shot",
+     "scorer": "Adeyemi"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Herrero",
+     "Puga",
+     "Recio",
+     "Berrocal",
+     "Óscar",
+     "Juan Cruz",
+     "Rafa Rodríguez",
+     "Pablo Martínez",
+     "Dani Lorenzo",
+     "Adrián Niño",
+     "Chupete"
+    ],
+    "away": [
+     "Joan García",
+     "Koundé",
+     "Cubarsí",
+     "Eric García",
+     "Gerard Martín",
+     "Fermín López",
+     "Rodri",
+     "Olmo",
+     "Adeyemi",
+     "Raphinha",
+     "Gordon"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Joaquín Muñoz",
+     "Cajuste",
+     "Larrubia",
+     "Jauregi",
+     "Izan Merino"
+    ],
+    "away": [
+     "Bernal",
+     "Cancelo",
+     "Gabriel Jesus",
+     "Balde",
+     "Gavi"
+    ]
+   }
+  },
+  {
+   "id": "72478790",
+   "competition": "LaLiga",
+   "date": "2026-12-20",
+   "home": "celta",
+   "away": "atletico_madrid",
+   "score": [
+    0,
+    2
+   ],
+   "stats": {
+    "home": {
+     "possession": 42,
+     "shots": 10,
+     "on_target": 3,
+     "blocked": 4,
+     "corners": 6,
+     "fouls": 21,
+     "offsides": 2,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 5,
+     "throw_ins": 14,
+     "free_kicks": 8
+    },
+    "away": {
+     "possession": 58,
+     "shots": 12,
+     "on_target": 6,
+     "blocked": 3,
+     "corners": 8,
+     "fouls": 14,
+     "offsides": 0,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 6,
+     "throw_ins": 23,
+     "free_kicks": 20
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 47,
+     "method": "shot",
+     "scorer": "Marcos Llorente"
+    },
+    {
+     "team": "away",
+     "minute": 84,
+     "method": "shot",
+     "scorer": "Hancko"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Radu",
+     "Javi Rodríguez",
+     "Starfelt",
+     "Lago",
+     "Rueda",
+     "Burcio",
+     "Moriba",
+     "Carreira",
+     "Hugo Álvarez",
+     "Durán",
+     "Arcos"
+    ],
+    "away": [
+     "Oblak",
+     "Marcos Llorente",
+     "Romero",
+     "Hancko",
+     "Grimaldo",
+     "Giuliano Simeone",
+     "Cardoso",
+     "Koke",
+     "Barrios",
+     "Arnau Ortiz",
+     "Lee Kang-in"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Marcos Alonso",
+     "Antañón",
+     "Jutglà",
+     "El-Abdellaoui",
+     "Swedberg"
+    ],
+    "away": [
+     "Jonathan David",
+     "Pubill",
+     "Le Normand"
+    ]
+   }
+  },
+  {
+   "id": "72478766",
+   "competition": "LaLiga",
+   "date": "2026-12-13",
+   "home": "atletico_madrid",
+   "away": "valencia",
+   "score": [
+    2,
+    2
+   ],
+   "stats": {
+    "home": {
+     "possession": 57,
+     "shots": 9,
+     "on_target": 2,
+     "blocked": 0,
+     "corners": 3,
+     "fouls": 19,
+     "offsides": 0,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 0,
+     "throw_ins": 16,
+     "free_kicks": 12
+    },
+    "away": {
+     "possession": 43,
+     "shots": 4,
+     "on_target": 3,
+     "blocked": 1,
+     "corners": 2,
+     "fouls": 19,
+     "offsides": 3,
+     "yellow": 1,
+     "red": 1,
+     "goal_kicks": 13,
+     "throw_ins": 11,
+     "free_kicks": 12
+    }
+   },
+   "goals": [
+    {
+     "team": "home",
+     "minute": 18,
+     "method": "own_goal",
+     "scorer": "Copete"
+    },
+    {
+     "team": "away",
+     "minute": 29,
+     "method": "shot",
+     "scorer": "Sadiq"
+    },
+    {
+     "team": "home",
+     "minute": 34,
+     "method": "free_kick",
+     "scorer": "Grimaldo"
+    },
+    {
+     "team": "away",
+     "minute": 44,
+     "method": "shot",
+     "scorer": "Danjuma"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Oblak",
+     "Marcos Llorente",
+     "Romero",
+     "Hancko",
+     "Grimaldo",
+     "Giuliano Simeone",
+     "Cardoso",
+     "Koke",
+     "Barrios",
+     "Lee Kang-in",
+     "Jonathan David"
+    ],
+    "away": [
+     "Dimitrievski",
+     "Arnau Martínez",
+     "Tárrega",
+     "Copete",
+     "Gayà",
+     "Rioja",
+     "Guido Rodríguez",
+     "Ugrinic",
+     "Danjuma",
+     "Javi Guerra",
+     "Sadiq"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Le Normand",
+     "Pubill",
+     "Arnau Ortiz",
+     "Rodrigo Mendoza",
+     "Hjulmand"
+    ],
+    "away": [
+     "Pepelu",
+     "Hugo Duro",
+     "Maffeo",
+     "Mayol",
+     "Raba"
+    ]
+   }
+  },
+  {
+   "id": "74166080",
+   "competition": "UEFA Champions League",
+   "date": "2026-12-09",
+   "home": "psv",
+   "away": "atletico_madrid",
+   "score": [
+    1,
+    1
+   ],
+   "stats": {
+    "home": {
+     "possession": 51,
+     "shots": 9,
+     "on_target": 3,
+     "blocked": 1,
+     "corners": 3,
+     "fouls": 15,
+     "offsides": 2,
+     "yellow": 3,
+     "red": 0,
+     "goal_kicks": 6,
+     "throw_ins": 22,
+     "free_kicks": 12
+    },
+    "away": {
+     "possession": 49,
+     "shots": 14,
+     "on_target": 4,
+     "blocked": 2,
+     "corners": 4,
+     "fouls": 12,
+     "offsides": 3,
+     "yellow": 2,
+     "red": 0,
+     "goal_kicks": 8,
+     "throw_ins": 12,
+     "free_kicks": 16
+    }
+   },
+   "goals": [
+    {
+     "team": "away",
+     "minute": 20,
+     "method": "penalty",
+     "scorer": "Grimaldo"
+    },
+    {
+     "team": "home",
+     "minute": 85,
+     "method": "shot",
+     "scorer": "Pepi"
+    }
+   ],
+   "lineups": {
+    "home": [
+     "Kovář",
+     "Dest",
+     "Geertruida",
+     "Obispo",
+     "Gasiorowski",
+     "Sano",
+     "Til",
+     "Wanner",
+     "Perišić",
+     "Pepi",
+     "Van Bommel"
+    ],
+    "away": [
+     "Oblak",
+     "Marcos Llorente",
+     "Pubill",
+     "Le Normand",
+     "Grimaldo",
+     "Giuliano Simeone",
+     "Koke",
+     "Cardoso",
+     "Barrios",
+     "Baena",
+     "Julián Álvarez"
+    ]
+   },
+   "subs_on": {
+    "home": [
+     "Kostić",
+     "Noah Fernandez",
+     "Bajraktarević",
+     "Lammers"
+    ],
+    "away": [
+     "Lee Kang-in",
+     "Jonathan David",
+     "Hjulmand",
+     "Arnau Ortiz"
+    ]
+   }
+  }
+ ]
+}
