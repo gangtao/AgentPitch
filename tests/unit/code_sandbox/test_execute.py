@@ -404,3 +404,26 @@ class TestTimeoutRaceInExceptionHandler:
         result = sb.execute("team_a_0", {}, {}, [])
         # Must be EXCEPTION or TIMEOUT — must NOT raise _SandboxTimeoutError.
         assert result.status in (ExecutionStatus.EXCEPTION, ExecutionStatus.TIMEOUT)
+
+
+@pytest.mark.parametrize("body", ["return Hold()", "return 1 / 0"])
+def test_alarm_delivered_while_cancelling_does_not_escape(monkeypatch, body):
+    """The timer may fire after the callback finished but before it is
+    cancelled. That used to raise out of execute() and abort the match."""
+    import signal
+
+    from src.foundation.sandbox import python_sandbox
+
+    sandbox = python_sandbox.RestrictedPythonSandbox()
+    sandbox.compile("p", f"def decide(g, p, h):\n    {body}\n")
+    real = signal.setitimer
+
+    def late_alarm(which, seconds, *rest):
+        if seconds == 0:
+            python_sandbox._timeout_handler(signal.SIGALRM, None)
+        return real(which, seconds, *rest)
+
+    monkeypatch.setattr(signal, "setitimer", late_alarm)
+    result = sandbox.execute("p", {}, {}, [])
+    assert result.status in (python_sandbox.ExecutionStatus.SUCCESS,
+                             python_sandbox.ExecutionStatus.EXCEPTION)

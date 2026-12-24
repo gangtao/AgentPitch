@@ -29,8 +29,15 @@ class _SandboxTimeoutError(BaseException):
     """
 
 
+# True only while a callback is running. The alarm can be delivered after the
+# callback returned but before the timer is cancelled; raising then would
+# escape execute() and abort the whole match.
+_callback_running = False
+
+
 def _timeout_handler(signum, frame):
-    raise _SandboxTimeoutError()
+    if _callback_running:
+        raise _SandboxTimeoutError()
 
 
 class RestrictedPythonSandbox:
@@ -146,14 +153,18 @@ class RestrictedPythonSandbox:
         h_copy = copy.deepcopy(history)
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
+        global _callback_running
         old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
         signal.setitimer(signal.ITIMER_REAL, self.timeout_ms / 1000.0)
         start_ns = time.perf_counter_ns()
 
         try:
             try:
+                _callback_running = True
                 result = ctx.compiled_fn(gs_copy, ps_copy, h_copy)
+                _callback_running = False
             except _SandboxTimeoutError:
+                _callback_running = False
                 elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000
                 ctx.consecutive_timeout_count += 1
                 # Circuit breaker — fire DISABLED after `consecutive_failures_limit`
@@ -167,6 +178,7 @@ class RestrictedPythonSandbox:
                     execution_time_ms=elapsed_ms,
                 )
             except BaseException as e:  # noqa: BLE001 — must contain SystemExit/KeyboardInterrupt
+                _callback_running = False
                 # Cancel timer immediately so the signal cannot fire while we
                 # compute elapsed_ms (SIGALRM can fire between bytecodes inside
                 # an except handler, raising _SandboxTimeoutError a second time).
@@ -181,6 +193,7 @@ class RestrictedPythonSandbox:
         except _SandboxTimeoutError:
             # Safety net: timer fired inside an exception handler before the
             # setitimer(0) call above could execute.
+            _callback_running = False
             elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000
             ctx.consecutive_timeout_count += 1
             if ctx.consecutive_timeout_count >= self.consecutive_failures_limit:
@@ -191,6 +204,7 @@ class RestrictedPythonSandbox:
                 execution_time_ms=elapsed_ms,
             )
         finally:
+            _callback_running = False
             signal.setitimer(signal.ITIMER_REAL, 0)  # cancel any pending timer
             signal.signal(signal.SIGALRM, old_handler)  # restore prior handler
 
