@@ -202,14 +202,18 @@ struct GameState {
 }
 #[derive(Deserialize)]
 struct Ball {
-    position: (f64, f64), velocity: (f64, f64), height: f64, vertical_velocity: f64,
+    position: (f64, f64),
+    #[serde(default)] velocity: (f64, f64),
+    #[serde(default)] height: f64,
+    #[serde(default)] vertical_velocity: f64,
     carrier_id: Option<String>,
 }
 #[derive(Deserialize)]
 struct Field { width: f64, height: f64, team_a_goal_x: f64, team_b_goal_x: f64 }
 #[derive(Deserialize)]
 struct PlayerState {
-    role: String, position: (f64, f64), velocity: (f64, f64), has_ball: bool, speed: i32,
+    role: String, position: (f64, f64), has_ball: bool, speed: i32,
+    #[serde(default)] velocity: (f64, f64),
 }
 #[derive(Deserialize)]
 struct TickRecord { tick: u32 }

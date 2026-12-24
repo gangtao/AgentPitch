@@ -32,8 +32,11 @@ struct GameState {
 #[derive(Deserialize)]
 struct Ball {
     position: (f64, f64),
+    #[serde(default)]
     velocity: (f64, f64),
+    #[serde(default)]
     height: f64,
+    #[serde(default)]
     vertical_velocity: f64,
     carrier_id: Option<String>,
 }
@@ -50,6 +53,7 @@ struct Field {
 struct PlayerState {
     role: String,
     position: (f64, f64),
+    #[serde(default)]
     velocity: (f64, f64),
     has_ball: bool,
     speed: i32,
