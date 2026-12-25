@@ -113,7 +113,7 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
 def strategy(club: str, **override) -> str:
     """Source of the club's strategy."""
     t = {**tactics()[club], **override}
-    keys = ("press", "line", "keep", "direct", "width", "overlap", "cross", "behind", "mark", "left", "shoot")
+    keys = ("press", "line", "keep", "direct", "width", "overlap", "cross", "commit", "behind", "mark", "left", "shoot")
     title = f"{t['name']}, {t['formation']}." + (f" {t['style']}" if t.get("style") else "")
     slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
     return ((HERE / "strategies/club.py.tmpl").read_text(encoding="utf-8")

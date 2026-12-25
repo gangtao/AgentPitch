@@ -32,7 +32,7 @@ import build  # noqa: E402  (clubs2026/build.py)
 import reality_check  # noqa: E402
 import season_check  # noqa: E402
 
-SETTINGS = ("press", "line", "keep", "direct", "overlap", "cross", "behind", "mark", "shoot")
+SETTINGS = ("press", "line", "keep", "direct", "overlap", "cross", "commit", "behind", "mark", "shoot")
 # Statistics to match, with their weight.
 TARGETS = {"possession": 2.0, "shots": 1.0, "shots_against": 1.0, "on_target": 0.5, "corners": 0.5, "offsides": 0.3}
 SPREAD = 0.3          # largest random shift of a setting

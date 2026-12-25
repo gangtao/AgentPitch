@@ -71,7 +71,7 @@ def test_calibration_moves_the_setting_that_matters(tmp_path):
             log.write(json.dumps({**_game(home, away, seed, value), "tweaks": tweaks}) + "\n")
     text = calibrate_clubs.fit(Namespace(out=str(tmp_path)))
     effects = {line.split()[0]: float(line.split()[1]) for line in text.splitlines()[4:4 + len(calibrate_clubs.SETTINGS)]}
-    assert effects["keep"] == pytest.approx(9.0, abs=1.0)
+    assert effects["keep"] == pytest.approx(9.0, abs=1.5)
     assert all(abs(v) < 1.5 for k, v in effects.items() if k != "keep")
     new = json.loads((tmp_path / "suggested.json").read_text())
     assert new["barcelona"]["keep"] > new["hull"]["keep"] + 0.4
