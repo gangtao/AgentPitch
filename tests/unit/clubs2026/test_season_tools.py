@@ -168,3 +168,14 @@ def test_how_the_goals_come_about():
     values = {line[:30].strip(): float(line.split()[-1]) for line in lines if line}
     assert values == {"goals per club and match": 1.0, "headed goals %": 50.0, "goals after corners %": 50.0,
                       "goals per 100 corners": 10.0, "goals per 100 shots on target": 20.0}
+
+
+def test_movement_of_a_team():
+    # Two outfield players: one walks 0.1 m a tick, one sprints 0.7 m a tick.
+    ticks = [{"tick": t, "player_positions": {
+        "team_a_0": [2.0, 30.0], "team_a_1": [30.0 + 0.1 * t, 10.0], "team_a_2": [40.0 + 0.7 * t, 20.0],
+        "team_b_0": [98.0, 30.0], "team_b_1": [60.0, 30.0]}} for t in range(11)]
+    runs = reality_check.movement(ticks, 100.0)
+    assert runs["team_a"]["metres_per_minute"] == pytest.approx(240.0)
+    assert runs["team_a"]["walking"] == runs["team_a"]["high_speed"] == pytest.approx(50.0)
+    assert runs["team_b"]["line_height"] == pytest.approx(40.0 * 10 / 11)

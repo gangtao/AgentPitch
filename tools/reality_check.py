@@ -99,6 +99,33 @@ def pass_completion(ticks: list[dict]) -> dict[str, float]:
     return {team: 100.0 * completed[team] / max(1, played[team]) for team in played}
 
 
+def movement(ticks: list[dict], width: float) -> dict[str, dict[str, float]]:
+    """How the outfield players of each team run, and how high the last of them stands."""
+    out = {}
+    for team in ("team_a", "team_b"):
+        far = steps = slow = fast = depth = 0.0
+        for before, now in zip(ticks, ticks[1:]):
+            if now["tick"] - before["tick"] != 1:
+                continue
+            spots = {p: xy for p, xy in now["player_positions"].items()
+                     if p.startswith(team) and not p.endswith("_0")}
+            for p, (x, y) in spots.items():
+                old = before["player_positions"].get(p)
+                metres = math.dist(old, (x, y)) if old else 99.0
+                if metres > 1.15:
+                    continue                              # a restart puts him somewhere else
+                steps += 1
+                far += metres
+                slow += metres < 0.2
+                fast += metres > 0.55
+            goal = now["player_positions"].get(f"{team}_0", (0.0, 0.0))[0] < width / 2.0
+            xs = [x if goal else width - x for x, _ in spots.values()]
+            depth += min(xs, default=0.0)
+        out[team] = {"metres_per_minute": 600.0 * far / max(1.0, steps), "walking": 100.0 * slow / max(1.0, steps),
+                     "high_speed": 100.0 * fast / max(1.0, steps), "line_height": depth / max(1, len(ticks))}
+    return out
+
+
 def measure(folder: Path) -> dict:
     """Per-side statistics of a recorded match, named like the real data."""
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
@@ -135,7 +162,7 @@ def measure(folder: Path) -> dict:
                 extra[scorer]["corner_goals"] += (corner["team"] == scorer
                                                   and tick["tick"] - corner["tick"] <= AFTER_CORNER)
         before = tick["player_positions"]
-    result, completion = {}, pass_completion(ticks)
+    result, completion, runs = {}, pass_completion(ticks), movement(ticks, width)
     for side, slot in SIDES:
         t = teams[slot]
         result[side] = {
@@ -146,7 +173,7 @@ def measure(folder: Path) -> dict:
             "throw_ins": t["oob_throw_ins"], "penalty_goals": t["penalties_scored"],
             "penalties": t["penalties_awarded"], "xg": t["xg"], "passes": t["passes_attempted"],
             "failures": t["callback_failures"], "tackles": t["tackles_attempted"],
-            "pass_completion": completion[slot], "clearances": t["clearances"], "dribbles": t["dribbles_attempted"], **extra[slot]}
+            "pass_completion": completion[slot], "clearances": t["clearances"], "dribbles": t["dribbles_attempted"], **runs[slot], **extra[slot]}
     return result
 
 
