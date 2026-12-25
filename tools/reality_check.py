@@ -32,6 +32,7 @@ for path in (ROOT, ROOT / "clubs2026", ROOT / "tools"):
 import build  # noqa: E402  (clubs2026/build.py)
 from src.api.http_server.match_stats import compute_match_stats  # noqa: E402
 
+AFTER_CORNER = 100   # ticks (10 s) in which a goal still belongs to a corner
 SIDES = (("home", "team_a"), ("away", "team_b"))
 
 
@@ -104,10 +105,11 @@ def measure(folder: Path) -> dict:
     ticks = [json.loads(x) for x in (folder / "events.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     teams = compute_match_stats(ticks, meta)["teams"]
     extra = {slot: {"blocked": 0, "header_goals": 0, "distances": [], "headed_shots": 0,
-                    "inside_box": 0, "crosses": 0, "long_balls": 0} for _, slot in SIDES}
+                    "inside_box": 0, "crosses": 0, "long_balls": 0, "corner_goals": 0} for _, slot in SIDES}
     last_shot: dict[str, dict] = {}
     width, height = meta["field_width"], meta["field_height"]
     before: dict[str, list] = {}
+    corner = {"team": None, "tick": 0}
     for tick in ticks:
         for act in tick["actions"]:
             details = act["details"]
@@ -125,9 +127,13 @@ def measure(folder: Path) -> dict:
                     extra[act["team"]]["distances"].append(details["shot_distance"])
             if details.get("shot_deflection") and details.get("deflected_kick") == "Shoot":
                 extra["team_b" if act["team"] == "team_a" else "team_a"]["blocked"] += 1
+            if details.get("restart_type") == "corner_kick":
+                corner = {"team": details.get("restart_team"), "tick": tick["tick"]}
             scorer = details.get("goal_scored")
             if scorer in extra and not details.get("foul"):
                 extra[scorer]["header_goals"] += bool(last_shot.get(scorer, {}).get("header"))
+                extra[scorer]["corner_goals"] += (corner["team"] == scorer
+                                                  and tick["tick"] - corner["tick"] <= AFTER_CORNER)
         before = tick["player_positions"]
     result, completion = {}, pass_completion(ticks)
     for side, slot in SIDES:
@@ -241,7 +247,7 @@ def report(matches: list[dict], sims: list[dict]) -> str:
                      + "  " + "/".join(f"{100 * r['prob'][k]:.0f}" for k in (1, 0, -1)))
     extra = [s[side] for s in sims for side in ("home", "away")]
     dist = [d for s in extra for d in s["distances"]]
-    lines += ["", f"sim only: shot distance median {statistics.median(dist):.1f}, passes per match "
+    lines += ["", f"sim only: shot distance median {statistics.median(dist or [math.nan]):.1f}, passes per match "
               f"{sum(s['passes'] for s in extra) / len(sims):.0f}, tackles {sum(s['tackles'] for s in extra) / len(sims):.0f}, "
               f"xG per match {sum(s['xg'] for s in extra) / len(sims):.2f}, strategy failures {sum(s['failures'] for s in extra)}"]
     return "\n".join(lines)

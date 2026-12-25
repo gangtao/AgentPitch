@@ -87,6 +87,8 @@ BLOCK_RANGE = 1.3
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
 DANGER_RADIUS = 4.0
+# Elsewhere a header is a duel only with an opponent this close.
+HEADER_DUEL_RADIUS = 2.5
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
 BOARDS = 4.0
@@ -889,10 +891,13 @@ class Physics3D:
             return None
         if player["role"] == "GK":
             return {"event": "controlled", "by": pid}
-        rivals = [p for p in on_pitch.values() if p["team"] != player["team"]
-                  and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < 2.5]
         goal_x = self._opponent_goal_x(player["team"])
         pitch = self._pitch()
+        # In front of his own goal he heads it away in good time.
+        in_front = pitch.width - abs(goal_x - ball.x) < DANGER_DEPTH
+        close = DANGER_RADIUS if in_front else HEADER_DUEL_RADIUS
+        rivals = [p for p in on_pitch.values() if p["team"] != player["team"]
+                  and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < close]
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         to_goal = math.hypot(goal_x - ball.x, centre_y - ball.y)
         if to_goal < HEADER_SHOT_RANGE and abs(goal_x - ball.x) > 1.0:

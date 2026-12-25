@@ -159,3 +159,11 @@ def test_pass_completion_counts_the_next_touch():
         act("team_b", "Pass"), act("team_b", "Pass"),                     # first-time pass
         act("team_a", restart_type="throw_in"))]                          # out of play
     assert reality_check.pass_completion(ticks) == {"team_a": 50.0, "team_b": 50.0}
+
+
+def test_how_the_goals_come_about():
+    side = lambda **k: {"goals": 0, "header_goals": 0, "corner_goals": 0, "corners": 5, "on_target": 5, **k}  # noqa: E731
+    lines = season_check._goals([{"home": side(goals=2, header_goals=1, corner_goals=1), "away": side()}])
+    values = {line[:30].strip(): float(line.split()[-1]) for line in lines if line}
+    assert values == {"goals per club and match": 1.0, "headed goals %": 50.0, "goals after corners %": 50.0,
+                      "goals per 100 corners": 10.0, "goals per 100 shots on target": 20.0}
