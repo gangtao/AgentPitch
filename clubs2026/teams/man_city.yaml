@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 7
   penalty: 5
 - name: Khusanov
   number: 45
@@ -36,7 +36,7 @@ players:
   heading: 13
   jumping: 16
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 4
 - name: Rúben Dias
   number: 3
@@ -53,7 +53,7 @@ players:
   heading: 16
   jumping: 18
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 5
 - name: Guéhi
   number: 6
@@ -70,7 +70,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 6
 - name: Gvardiol
   number: 24
@@ -87,7 +87,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 12
 - name: Enzo Fernández
   number: 17
@@ -104,7 +104,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 13
-  offensive: 12
+  offensive: 20
   penalty: 15
 - name: Anderson
   number: 5
@@ -121,7 +121,7 @@ players:
   heading: 12
   jumping: 15
   discipline: 13
-  offensive: 12
+  offensive: 20
   penalty: 11
 - name: Ndiaye
   number: 7
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 10
-  offensive: 9
+  offensive: 14
   penalty: 14
 - name: Cherki
   number: 10
@@ -155,7 +155,7 @@ players:
   heading: 7
   jumping: 10
   discipline: 13
-  offensive: 12
+  offensive: 20
   penalty: 14
 - name: Doku
   number: 11
@@ -172,7 +172,7 @@ players:
   heading: 6
   jumping: 10
   discipline: 10
-  offensive: 9
+  offensive: 14
   penalty: 12
 - name: Haaland
   number: 9
@@ -189,7 +189,7 @@ players:
   heading: 17
   jumping: 19
   discipline: 10
-  offensive: 9
+  offensive: 14
   penalty: 19
 bench:
 - name: Matheus Nunes
@@ -207,7 +207,7 @@ bench:
   heading: 10
   jumping: 13
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 10
 - name: O'Reilly
   number: 33
@@ -224,7 +224,7 @@ bench:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 12
 - name: Lewis
   number: 82
@@ -241,7 +241,7 @@ bench:
   heading: 6
   jumping: 9
   discipline: 14
-  offensive: 13
+  offensive: 20
   penalty: 8
 - name: Bouaddi
   number: 32
@@ -258,7 +258,7 @@ bench:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 12
+  offensive: 20
   penalty: 9
 - name: Foden
   number: 47
@@ -275,7 +275,7 @@ bench:
   heading: 7
   jumping: 10
   discipline: 13
-  offensive: 12
+  offensive: 20
   penalty: 15
 - name: Semenyo
   number: 42
@@ -292,5 +292,5 @@ bench:
   heading: 13
   jumping: 15
   discipline: 10
-  offensive: 9
+  offensive: 14
   penalty: 15

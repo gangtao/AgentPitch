@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 6
   penalty: 5
 - name: Gusto
   number: 27
@@ -36,7 +36,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 14
-  offensive: 11
+  offensive: 17
   penalty: 8
 - name: Acheampong
   number: 34
@@ -53,7 +53,7 @@ players:
   heading: 13
   jumping: 14
   discipline: 14
-  offensive: 11
+  offensive: 17
   penalty: 5
 - name: Colwill
   number: 6
@@ -70,7 +70,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 11
+  offensive: 17
   penalty: 9
 - name: Chavarría
   number: 29
@@ -87,7 +87,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 14
-  offensive: 11
+  offensive: 17
   penalty: 7
 - name: Lavia
   number: 45
@@ -104,7 +104,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 13
-  offensive: 10
+  offensive: 15
   penalty: 8
 - name: Caicedo
   number: 25
@@ -121,7 +121,7 @@ players:
   heading: 12
   jumping: 15
   discipline: 13
-  offensive: 10
+  offensive: 15
   penalty: 12
 - name: Estêvão
   number: 41
@@ -138,7 +138,7 @@ players:
   heading: 7
   jumping: 9
   discipline: 10
-  offensive: 7
+  offensive: 11
   penalty: 15
 - name: Rogers
   number: 17
@@ -155,7 +155,7 @@ players:
   heading: 14
   jumping: 16
   discipline: 13
-  offensive: 10
+  offensive: 15
   penalty: 15
 - name: Neto
   number: 7
@@ -172,7 +172,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 10
-  offensive: 7
+  offensive: 11
   penalty: 13
 - name: Welbeck
   number: 18
@@ -189,7 +189,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 10
-  offensive: 7
+  offensive: 11
   penalty: 14
 bench:
 - name: Palestra
@@ -207,7 +207,7 @@ bench:
   heading: 10
   jumping: 13
   discipline: 14
-  offensive: 11
+  offensive: 17
   penalty: 9
 - name: Henderson
   number: 14
@@ -224,7 +224,7 @@ bench:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 10
+  offensive: 15
   penalty: 10
 - name: Barco
   number: 4
@@ -241,7 +241,7 @@ bench:
   heading: 6
   jumping: 9
   discipline: 13
-  offensive: 10
+  offensive: 15
   penalty: 10
 - name: Palmer
   number: 10
@@ -258,7 +258,7 @@ bench:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 10
+  offensive: 15
   penalty: 17
 - name: Emegha
   number: 22
@@ -275,7 +275,7 @@ bench:
   heading: 15
   jumping: 16
   discipline: 10
-  offensive: 7
+  offensive: 11
   penalty: 13
 - name: João Pedro
   number: 9
@@ -292,5 +292,5 @@ bench:
   heading: 14
   jumping: 15
   discipline: 10
-  offensive: 7
+  offensive: 11
   penalty: 15
