@@ -1,5 +1,5 @@
 # Season 2026-27 up to 24 December 2026, per match. against = by the opponents.
-# Source: arenarete.com/en/stats (premier-league, laliga, champions-league); ppda: xgstat.com (Premier League only).
+# passes = completed passes. Source: arenarete.com/en/stats (premier-league, laliga, champions-league); ppda: xgstat.com (Premier League only).
 # RB Leipzig, Porto and PSV: Champions League matches only.
 club,league,matches,possession,shots,shots_against,on_target,on_target_against,corners,fouls,offsides,yellow,red,xg,xg_against,passes,ppda
 man_city,premier_league,16,62.4,15.50,10.00,5.19,3.75,6.19,11.19,1.38,1.38,0.06,2.02,1.21,532.5,10.35
