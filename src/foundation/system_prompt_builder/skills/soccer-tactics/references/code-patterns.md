@@ -181,7 +181,10 @@ def decide(game_state, player_state, history):
         out = min(4.0, 0.3 * away) if b < 0.3 else 3.0 + 14.0 * (b - 0.3)
         if cid is None and b < 0.16 and dist(pos, bp) < space(bp) - 1.0:
             return go(bp, 1.0)
-        return go((own_x + d * out, goal_y + (bp[1] - goal_y) * min(1.0, out / away)), 1.0 if b < 0.35 else 0.6)
+        aside = max(-2.6, min(2.6, (bp[1] - goal_y) * min(1.0, out / away)))
+        if b < 0.2 and abs(bp[1] - goal_y) > 16:
+            out, aside = 2.0, 0.3 * aside   # a cross is coming: near the middle, ready to come out
+        return go((own_x + d * out, goal_y + aside), 1.0 if b < 0.35 else 0.6)
 
     # ---- 2. on the ball: shoot, pass, dribble or clear
     if player_state["has_ball"]:
