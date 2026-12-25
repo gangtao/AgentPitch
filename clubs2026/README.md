@@ -81,53 +81,61 @@ These tools run the strategies of this repository without the sandbox (`tools/tr
 
 ## Results
 
-Simulated matches last 14 minutes, which gives about as many goals and shots as a real match. The seeds were not used while tuning.
+Simulated matches last 16 minutes, which gives about as many goals and shots as a real match. The seeds were not used while tuning.
 
 ### Against whole seasons
 
-Four round robins per league: each of the 20 Premier League and La Liga clubs plays every other club of its league in the set four times. The last block shows real / simulated averages per match.
+Two round robins per league: each of the 20 Premier League and La Liga clubs plays every other club of its league in the set twice. The last block shows real / simulated averages per match.
 
 ```
-364 simulated matches, 20 clubs
+182 simulated matches, 20 clubs
 
 per club and match      real     sim  sim/real    spread r/s  correlation
-possession             51.58   50.00      0.97    8.14/6.08          0.94
-shots                  14.11   12.42      0.88    3.10/3.11          0.63
-shots_against          13.32   12.42      0.93    2.52/3.63          0.77
-on_target               4.83    4.02      0.83    1.27/1.58          0.71
-on_target_against       4.55    4.02      0.88    0.96/1.46          0.72
-corners                 5.25    3.44      0.66    1.22/1.15          0.87
-fouls                  11.74   10.63      0.91    1.46/2.03          0.83
-offsides                2.01    0.87      0.43    0.57/0.55          0.46
-yellow                  2.10    2.03      0.97    0.39/0.36          0.41
-xg                      1.60    1.44      0.90    0.53/0.41          0.69
-xg_against              1.43    1.44      1.01    0.31/0.36          0.63
-passes                403.81  130.03      0.32   98.94/18.85         0.78
+possession             51.58   50.00      0.97    8.14/5.23          0.95
+shots                  14.11   13.83      0.98    3.10/2.85          0.81
+shots_against          13.32   13.83      1.04    2.52/4.37          0.83
+on_target               4.83    3.86      0.80    1.27/0.94          0.67
+on_target_against       4.55    3.86      0.85    0.96/1.19          0.68
+corners                 5.25    5.31      1.01    1.22/1.82          0.69
+fouls                  11.74    9.45      0.81    1.46/1.71          0.83
+offsides                2.01    1.98      0.99    0.57/0.83          0.81
+yellow                  2.10    1.83      0.87    0.39/0.46          0.22
+xg                      1.60    1.58      0.99    0.53/0.44          0.71
+xg_against              1.43    1.58      1.10    0.31/0.49          0.49
+passes                403.81  153.89      0.38   98.94/23.51         0.78
+pass_completion        83.95   79.63      0.95    4.95/4.38          0.72
+crosses                17.28   12.36      0.72    3.03/4.46          0.39
+inside_box              9.42    9.64      1.02    1.64/2.08          0.81
+blocked                 4.21    3.69      0.88    1.27/0.65          0.47
+long_balls             48.95   22.91      0.47    7.69/7.41          0.64
+dribbles               15.20   36.05      2.37    3.44/3.13         -0.42
+tackles                16.58   53.01      3.20    1.80/5.94          0.20
+clearances             23.32   11.52      0.49    4.39/3.91          0.68
 
-real/sim              possession         shots       against       corners         fouls      offsides     goals sim
-barcelona              68.9/60.1     20.5/19.5       7.4/9.5       6.3/5.0      10.4/8.0       2.2/1.7      2.6-1.1
-atletico_madrid        57.2/59.4     15.9/14.2     11.3/11.7       5.6/3.6      11.8/8.1       2.2/0.7      1.5-1.2
-real_madrid            55.2/52.1     18.1/19.6      11.7/6.4       7.1/5.8       8.6/6.2       2.5/2.3      2.9-0.7
-real_sociedad          52.8/54.1     15.0/11.6     14.8/14.9       6.7/4.3     11.5/10.8       1.7/0.8      1.4-1.7
-malaga                 48.2/45.6      11.2/9.6     16.3/20.7       4.9/2.9      11.7/9.4       2.1/0.5      1.0-2.6
-celta                  48.1/46.8     10.8/13.2     14.3/13.9       3.5/2.1     12.7/13.0       3.1/0.9      0.7-1.6
-deportivo              45.2/42.3     11.1/12.8     15.2/16.5       5.1/2.6     11.8/12.3       1.2/0.4      1.3-1.9
-valencia               43.3/44.1      9.7/12.8     15.8/16.9       3.9/2.3     13.7/11.0       2.6/0.5      2.3-2.2
-osasuna                43.2/45.5     11.3/11.1     14.5/13.8       3.4/2.5     14.5/14.3       2.0/0.1      0.8-1.5
-man_city               62.4/57.1     15.5/13.4      10.0/8.4       6.2/4.5     11.2/10.0       1.4/0.3      2.9-1.1
-tottenham              62.1/57.0     15.4/13.2      12.1/8.9       7.1/4.9     13.5/13.2       2.1/1.1      1.9-1.4
-arsenal                58.3/54.4     13.4/11.3      12.3/9.1       5.0/4.0      10.2/7.9       3.1/1.8      1.6-1.3
-man_united             54.7/52.8     19.1/11.9     12.4/10.5       6.0/3.8     11.2/10.4       1.8/0.6      1.2-1.6
-liverpool              54.4/50.0     17.8/15.0     13.5/11.8       6.6/4.6     13.6/12.2       1.9/1.3      2.0-1.6
-chelsea                53.1/49.3     14.4/11.7     12.2/10.1       5.8/4.0       9.4/9.2       1.4/1.0      1.8-1.6
-bournemouth            50.8/50.0     15.6/11.0      10.7/9.2       5.6/3.1     13.1/12.7       1.4/0.8      1.4-1.2
-aston_villa            49.9/49.4     13.8/11.7     14.9/12.6       4.7/2.6     11.9/10.4       1.1/0.8      1.3-1.9
-leeds                  48.8/51.5      13.1/7.2     12.1/10.7       4.4/2.1     12.4/11.8       2.5/1.2      1.3-1.4
-crystal_palace         43.6/42.4     10.1/11.6     18.6/14.3       2.9/2.5     10.8/10.6       2.2/0.5      1.8-2.3
-hull                   31.4/36.0      10.3/6.3     16.1/18.5       4.2/1.5     10.8/11.3       1.4/0.2      0.5-2.3
+real/sim              possession         shots       against       corners         fouls      offsides    completion        in box     goals sim
+barcelona              68.9/58.3     20.5/21.4       7.4/6.0       6.3/9.6      10.4/9.6       2.2/1.9     91.0/83.0             -      2.6-0.3
+atletico_madrid        57.2/57.1     15.9/14.6     11.3/11.6       5.6/8.6      11.8/8.2       2.2/2.1     88.1/82.8             -      1.2-0.9
+real_madrid            55.2/53.4     18.1/13.4      11.7/8.4       7.1/4.9       8.6/6.2       2.5/2.9     89.5/79.8             -      2.2-0.8
+real_sociedad          52.8/51.1     15.0/13.1     14.8/11.7       6.7/5.2     11.5/10.1       1.7/2.4     87.1/81.1             -      1.2-1.4
+malaga                 48.2/49.6     11.2/12.9     16.3/16.5       4.9/4.9      11.7/7.6       2.1/2.2     85.3/81.4             -      0.9-1.9
+celta                  48.1/46.6     10.8/10.9     14.3/14.6       3.5/2.6     12.7/11.6       3.1/3.2     86.2/78.3             -      0.4-1.6
+deportivo              45.2/46.9     11.1/13.8     15.2/16.3       5.1/4.7     11.8/11.4       1.2/0.6     84.0/77.5             -      1.3-1.4
+valencia               43.3/42.7      9.7/12.1     15.8/20.2       3.9/3.9     13.7/10.6       2.6/3.1     81.4/74.3             -      1.2-1.6
+osasuna                43.2/44.4      11.3/9.7     14.5/16.6       3.4/2.9     14.5/11.8       2.0/2.0     81.1/76.9             -      0.4-1.7
+man_city               62.4/53.4     15.5/12.9     10.0/10.8       6.2/7.2      11.2/8.7       1.4/1.9     88.2/81.4     11.8/10.4      2.1-0.8
+tottenham              62.1/54.4     15.4/16.4     12.1/10.8       7.1/7.0     13.5/10.4       2.1/2.0     88.1/82.4      9.7/11.5      1.5-1.1
+arsenal                58.3/55.9     13.4/13.9     12.3/10.8       5.0/5.5      10.2/7.2       3.1/3.5     85.6/82.7      9.6/11.2      1.8-1.1
+man_united             54.7/53.9     19.1/19.6     12.4/13.2       6.0/5.5      11.2/9.3       1.8/1.3     83.6/86.7     11.2/12.4      1.4-1.1
+liverpool              54.4/52.1     17.8/16.4     13.5/12.2       6.6/6.8     13.6/11.8       1.9/1.3     83.8/81.8     11.4/11.2      1.2-1.5
+chelsea                53.1/52.0     14.4/13.5      12.2/9.2       5.8/5.8       9.4/6.7       1.4/1.3     85.5/80.6       9.3/9.9      1.4-0.8
+bournemouth            50.8/50.5     15.6/13.7     10.7/12.7       5.6/5.3     13.1/10.2       1.4/1.4     80.0/82.5       9.8/9.4      0.9-1.3
+aston_villa            49.9/49.4     13.8/13.7     14.9/14.5       4.7/5.5      11.9/9.1       1.1/1.4     83.7/78.0       9.1/9.3      1.4-1.6
+leeds                  48.8/47.6     13.1/13.1     12.1/15.2       4.4/3.7     12.4/11.7       2.5/3.4     80.0/82.3       8.4/7.2      1.1-1.6
+crystal_palace         43.6/44.2     10.1/12.9     18.6/21.4       2.9/4.0      10.8/8.6       2.2/0.9     79.0/73.2       6.9/8.7      1.8-2.3
+hull                   31.4/36.6      10.3/8.8     16.1/24.1       4.2/2.5      10.8/8.4       1.4/1.1     67.7/66.3       6.4/4.8      0.6-2.0
 ```
 
-Possession, corners and fouls put the clubs in the right order. Expected goals match the real season. Still missing: about a third of the corners, half of the offsides, some shots, and the ball stays less with the strongest clubs than in reality (Barcelona 60% instead of 69%).
+Shots, corners, offsides, expected goals and shots from inside the box are within a few percent of reality, and possession, shots, fouls and offsides put the clubs in the right order. Still off: fouls and shots on target (a fifth too few), crosses (a quarter too few), Barcelona and Manchester City do not dominate the ball enough. Dribbles and tackles are counted per duel here and cannot be compared one to one.
 
 ### Against the last three matches
 
@@ -137,37 +145,36 @@ Possession, corners and fouls put the clubs in the right order. Expected goals m
 22 fixtures, 66 simulated matches
 
                                    real      sim  sim/real
-goals per match                    3.32     3.47      1.05
-shots per match                   26.09    24.88      0.95
-shots on target %                 39.02    33.74      0.86
-shots blocked %                   25.96    27.83      1.07
-goals per shot %                  12.72    13.95      1.10
-goals per shot on target %        32.59    41.34      1.27
-headed goals %                    17.81    13.97      0.78
-penalty goals %                   10.96     7.42      0.68
-corners per shot                   0.39     0.31      0.79
-offsides per shot                  0.15     0.08      0.55
-fouls per shot                     1.11     0.85      0.77
-yellow cards per foul              0.16     0.21      1.36
-throw-ins per shot                 1.13     0.25      0.22
-goal kicks per shot                0.58     0.23      0.40
-possession gap                    19.36    15.85      0.82
-goal difference                    1.68     1.80      1.07
-draws %                           27.27    13.64      0.50
-wins by 3+ %                      27.27    22.73      0.83
-home goal share %                 53.42    55.90      1.05
+goals per match                    3.32     2.58      0.78
+shots per match                   26.09    25.36      0.97
+shots on target %                 39.02    29.63      0.76
+shots blocked %                   25.96    25.15      0.97
+goals per shot %                  12.72    10.16      0.80
+goals per shot on target %        32.59    34.27      1.05
+headed goals %                    17.81    22.94      1.29
+penalty goals %                   10.96     9.41      0.86
+corners per shot                   0.39     0.39      0.99
+offsides per shot                  0.15     0.14      0.95
+fouls per shot                     1.11     0.68      0.61
+yellow cards per foul              0.16     0.19      1.23
+throw-ins per shot                 1.13     0.37      0.33
+goal kicks per shot                0.58     0.34      0.60
+possession gap                    19.36    16.02      0.83
+goal difference                    1.68     1.39      0.83
+draws %                           27.27    22.73      0.83
+wins by 3+ %                      27.27    15.15      0.56
+home goal share %                 53.42    45.88      0.86
 
-possession correlation                  0.77
-possession error                        6.63
-shot share correlation                  0.39
-goal difference correlation             0.45
-chance given to the real result %      45.45
-Brier score (0.67 = guessing)           0.82
+possession correlation                  0.71
+possession error                        7.66
+shot share correlation                  0.56
+goal difference correlation             0.65
+chance given to the real result %      43.94
+Brier score (0.67 = guessing)           0.81
 ```
 
 What still differs from reality:
 
-- **Corners and offsides** are about half as frequent as in real matches.
-- **Throw-ins, goal kicks and passes** are far fewer, because a match is packed into 14 minutes.
-- **Clubs that shoot more or less than their possession suggests.** Crystal Palace, Valencia and Deportivo shoot too often, Liverpool and Hull too rarely.
-- **The result of a single match** cannot be predicted. The Brier score is no better than guessing.
+- **Shots on target and fouls** are too rare, **crosses** too.
+- **Throw-ins, goal kicks and passes** are far fewer, because a match is packed into 16 minutes.
+- **The result of a single match** cannot be predicted.
