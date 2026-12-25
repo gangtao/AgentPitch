@@ -73,6 +73,13 @@ KEEPER_HEIGHT = 1.88
 
 HEADER_SHOT_RANGE = 13.0
 
+# Fastest run (m/s) from which a player strikes the ball without setting himself.
+PASS_SETUP_SPEED = 2.0
+SHORT_PASS_SETUP_SPEED = 3.0
+SHOT_SETUP_SPEED = 4.5
+SHORT_PASS = 10.0
+RUSHED_RADIUS = 1.8
+
 # Defending. Players stretch further to block a shot than to control a ball.
 BLOCK_RANGE = 1.3
 # In front of his own goal, with an opponent this close, a defender puts the
@@ -102,6 +109,8 @@ class Physics3D:
         # Per player: direction of the last move and where it was reversed.
         self._heading: dict[str, tuple[float, float]] = {}
         self._mark: dict[str, tuple[float, float]] = {}
+        # Players taking the pace off before a kick: (first tick, latest tick).
+        self._setup: dict[str, tuple[int, int]] = {}
 
     # ── helpers ──────────────────────────────────────────────────────
 
@@ -166,11 +175,13 @@ class Physics3D:
     # ── player movement ──────────────────────────────────────────────
 
     def move_players(self, displacements: dict[str, tuple[float, float]],
-                     coasting: set[str], snap: dict, min_separation: float) -> dict:
+                     coasting: set[str], snap: dict, min_separation: float,
+                     settling: frozenset | set = frozenset()) -> dict:
         """Move everyone for one tick and return their new positions.
 
         `displacements` is where each player wants to be after this tick;
-        `coasting` players keep their momentum while they play the ball.
+        `coasting` players keep their momentum and `settling` players take the
+        pace off, because they are about to play the ball.
         """
         dt = self._dt
         state = self.gsm.state
@@ -178,22 +189,85 @@ class Physics3D:
         bodies: dict[str, body.Body] = {}
         for pid, p in snap["players"].items():
             vx, vy = p["velocity"][0] / dt, p["velocity"][1] / dt
-            if pid in coasting:
+            if pid in settling:
+                wanted = (0.4 * vx, 0.4 * vy)
+            elif pid in coasting:
                 wanted = (vx, vy)
             else:
                 dx, dy = displacements.get(pid, (0.0, 0.0))
                 wanted = (dx / dt, dy / dt)
                 if pid != carrier:
                     wanted = self._ease_into_mark(pid, p["position"], wanted)
+            push = body.acceleration_for(p["speed"]) * self.are._injury_factor(p)
+            if pid == carrier and p["role"] != "GK":
+                share = 1.0 - self.are._sim_float("carry_slowdown", 1.0) * (
+                    1.0 - body.carrying_share(body.technique(p)))
+                limit = share * body.TOP_SPEED_PER_POINT * p["speed"]
+                pace = math.hypot(*wanted)
+                if pid not in coasting and pace > limit:
+                    wanted = (wanted[0] * limit / pace, wanted[1] * limit / pace)
+                push *= share
             bodies[pid] = body.Body(
                 p["position"][0], p["position"][1], vx, vy, wanted,
-                body.acceleration_for(p["speed"]) * self.are._injury_factor(p),
-                body.mass_for(p["strength"], p["height_cm"]))
+                push, body.mass_for(p["strength"], p["height_cm"]))
         body.advance(bodies, dt, min_separation, state.field_width, state.field_height)
         for pid, b in bodies.items():
             self.gsm.apply_move(pid, (b.x, b.y))
             state.players[pid]["velocity"] = (b.vx * dt, b.vy * dt)
         return {pid: (b.x, b.y) for pid, b in bodies.items()}
+
+    def running_control(self, pid: str, player: dict) -> float:
+        """Share of his duel strength a carrier has left at his current speed."""
+        speed = math.hypot(*self.gsm.state.players[pid]["velocity"]) / self._dt
+        loss = 1.0 - body.running_control(speed, body.technique(player))
+        return 1.0 - self.are._sim_float("carry_risk", 1.0) * loss
+
+    def speed_of(self, pid: str) -> float:
+        """Current speed in m/s."""
+        return math.hypot(*self.gsm.state.players[pid]["velocity"]) / self._dt
+
+    def must_set_himself(self, pid: str, kick: str, distance: float, snap: dict, tick: int) -> bool:
+        """Is this player still running too fast to play the ball he wants to play?
+
+        He takes the pace off first, unless the pass is short or an opponent is
+        on top of him. `kick_setup_ticks` limits how long that can take.
+        """
+        longest = int(self.are._sim_float("kick_setup_ticks", 5))
+        limit = SHOT_SETUP_SPEED if kick == "Shoot" else (
+            SHORT_PASS_SETUP_SPEED if distance < SHORT_PASS else PASS_SETUP_SPEED)
+        x, y = self.gsm.state.players[pid]["position"]
+        team = snap["players"][pid]["team"]
+        rushed = any(p["team"] != team and math.hypot(p["position"][0] - x, p["position"][1] - y) < RUSHED_RADIUS
+                     for p in snap["players"].values())
+        if longest <= 0 or rushed or self.speed_of(pid) <= limit:
+            self._setup.pop(pid, None)
+            return False
+        started, last = self._setup.get(pid, (tick, tick))
+        if tick - last > 2:
+            started = tick                       # an earlier kick he thought better of
+        self._setup[pid] = (started, tick)
+        return tick - started < longest
+
+    def kick_error(self, pid: str, heading: float, technique: float) -> float:
+        """Factor on the error of a kick: 1 when standing, more on the run."""
+        vx, vy = self.gsm.state.players[pid]["velocity"]
+        turn = math.atan2(vy, vx) - heading if vx or vy else 0.0
+        return 1.0 + self.are._sim_float("running_kick_error", 1.0) * body.kick_rush(
+            self.speed_of(pid), turn, technique)
+
+    def heavy_touch(self, pid: str, player: dict, tick: int) -> bool:
+        """A carrier in full stride sometimes pushes the ball too far ahead."""
+        vx, vy = self.gsm.state.players[pid]["velocity"]
+        speed = math.hypot(vx, vy) / self._dt
+        chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, body.technique(player))
+        if self._draw(tick, pid, "heavy_touch") >= chance:
+            return False
+        push = 1.25 + 0.35 * self._draw(tick, pid, "heavy_touch_length")
+        turn = math.radians(24.0) * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
+        c, s = math.cos(turn), math.sin(turn)
+        self.gsm.update_ball_velocity((push * (c * vx - s * vy), push * (s * vx + c * vy)))
+        self._touched(tick, self.gsm.state.players[pid]["position"])
+        return True
 
     def _ease_into_mark(self, pid: str, pos: tuple[float, float],
                         wanted: tuple[float, float]) -> tuple[float, float]:

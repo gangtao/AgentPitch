@@ -120,7 +120,12 @@ const GAME_FIELDS = {
       { key: 'crossbar_height', label: 'CROSSBAR HEIGHT', min: 1.5, max: 4, step: 0.01, unit: 'metres (3D physics)' },
       { key: 'ball_bounce', label: 'BALL BOUNCE', min: 0, max: 0.95, step: 0.01, unit: 'share of speed kept, 3D physics' },
       { key: 'ball_rolling_resistance', label: 'ROLLING RESISTANCE', min: 0.1, max: 5, step: 0.1, unit: 'm/s², lower = faster pitch' },
-      { key: 'headers_enabled', label: 'HEADERS', type: 'checkbox', unit: 'off: high balls must drop to chest height' }
+      { key: 'headers_enabled', label: 'HEADERS', type: 'checkbox', unit: 'off: high balls must drop to chest height' },
+      { key: 'carry_slowdown', label: 'SLOWER WITH THE BALL', min: 0, max: 2, step: 0.1, unit: 'multiplier, 0 = as fast as without it' },
+      { key: 'carry_risk', label: 'RISK AT SPEED', min: 0, max: 2, step: 0.1, unit: 'multiplier, weaker in duels when running with the ball' },
+      { key: 'heavy_touch_rate', label: 'HEAVY TOUCHES', min: 0, max: 1, step: 0.01, unit: 'per tick at 8 m/s, before technique' },
+      { key: 'kick_setup_ticks', label: 'SETUP BEFORE A KICK', min: 0, max: 20, step: 1, unit: 'ticks at most, 0 = kick at full speed' },
+      { key: 'running_kick_error', label: 'ERROR ON THE RUN', min: 0, max: 3, step: 0.1, unit: 'multiplier for passes and shots' }
     ]
   },
 
@@ -419,6 +424,11 @@ function _getDefaultValue(key) {
     ball_bounce: 0.62,
     ball_rolling_resistance: 0.9,
     headers_enabled: true,
+    carry_slowdown: 1.0,
+    carry_risk: 1.0,
+    heavy_touch_rate: 0.03,
+    kick_setup_ticks: 5,
+    running_kick_error: 1.0,
     substitutions_enabled: true,
     max_substitutions: 5,
     substitution_windows: 3,

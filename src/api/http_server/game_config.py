@@ -171,6 +171,12 @@ class GameConfig(BaseModel):
     ball_bounce: float = Field(default=0.62, ge=0.0, le=0.95, description="Share of its vertical speed the ball keeps in a bounce")
     ball_rolling_resistance: float = Field(default=0.9, ge=0.1, le=5.0, description="Deceleration of a rolling ball in m/s²")
     headers_enabled: bool = Field(default=True, description="Outfield players may head high balls")
+    # Source: SimulationConfig.carry_slowdown … running_kick_error (issues #153, #154)
+    carry_slowdown: float = Field(default=1.0, ge=0.0, le=2.0, description="How much the ball slows a carrier down")
+    carry_risk: float = Field(default=1.0, ge=0.0, le=2.0, description="How much weaker a carrier is in duels at speed")
+    heavy_touch_rate: float = Field(default=0.03, ge=0.0, le=1.0, description="Chance per tick of pushing the ball too far at 8 m/s")
+    kick_setup_ticks: int = Field(default=5, ge=0, le=20, description="Longest time a player takes to stop before a pass or shot")
+    running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0, description="How much running spoils passes and shots")
 
     # ── I. Substitutions (issue #101, IFAB Law 3) ──
     substitutions_enabled: bool = Field(default=True, description="Allow teams with a bench to make substitutions")
