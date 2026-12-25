@@ -233,6 +233,9 @@ class Physics3D:
                 if pid not in coasting and pace > limit:
                     wanted = (wanted[0] * limit / pace, wanted[1] * limit / pace)
                 push *= share
+            # Nobody starts a walk or a jog as hard as a sprint.
+            if pid != carrier and pid not in coasting:
+                push *= min(1.0, 0.35 + 0.65 * math.hypot(*wanted) / 5.5)
             bodies[pid] = body.Body(
                 p["position"][0], p["position"][1], vx, vy, wanted,
                 push, body.mass_for(p["strength"], p["height_cm"]))

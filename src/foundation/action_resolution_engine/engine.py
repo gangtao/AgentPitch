@@ -632,7 +632,8 @@ class ActionResolutionEngine:
         last_tick = self.gsm.get_last_action_tick(player_id)
         if not isinstance(last_tick, int):
             return False  # mocked GSM in tests; treat as never-performed
-        return current_tick - last_tick < cooldown
+        own = self.gsm.cooldown_ticks(player_id, cooldown)
+        return current_tick - last_tick < (own if isinstance(own, int) else cooldown)
 
     def _min_player_separation(self) -> float:
         """Per ADR-0017: read configured min separation. Defensive: returns 0
@@ -2621,7 +2622,8 @@ class ActionResolutionEngine:
             # Per ADR-0015 amendment (2026-04-22): a successful pickup
             # triggers the unified action cooldown — the player must
             # "settle" before passing/shooting/tackling again.
-            self.gsm.record_action_cooldown(pickup_player_id, tick)
+            self.gsm.record_action_cooldown(pickup_player_id, tick,
+                                            int(self._sim_float("pickup_cooldown_ticks", 4)))
             # BPS computed `new_position` from the snapshot's stale carrier
             # position (Phase 1, before Phase 4 movement). Re-snap to the
             # picker's LIVE position so the ball lands at their feet, not

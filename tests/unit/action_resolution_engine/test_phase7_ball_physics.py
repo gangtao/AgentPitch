@@ -209,7 +209,7 @@ class TestPhase7BallPhysics:
 
         self.mock_gsm.transfer_possession.assert_called_with(None, "team_b_0")
         # New per-amendment behavior: pickup triggers the cooldown.
-        self.mock_gsm.record_action_cooldown.assert_called_with("team_b_0", 10)
+        self.mock_gsm.record_action_cooldown.assert_called_with("team_b_0", 10, 4)
 
     # AC-CD-03: Successful pickup clears _last_ball_action_pid (goal attribution)
     def test_successful_pickup_clears_last_ball_action_pid(self):
