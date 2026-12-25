@@ -553,44 +553,42 @@ html, body {
 /* Toggle button — sits between the label and filter pills */
 .events-collapse-btn {
   background: none;
-  border: none;
+  border: 1px solid var(--line);
   color: var(--ink-dim);
-  font-size: 9px;
-  padding: 2px 4px;
+  min-width: 26px;
+  height: 22px;
   cursor: pointer;
-  line-height: 1;
-  transition: color 100ms, transform 180ms ease;
   flex-shrink: 0;
+  font-family: var(--font-mono);
 }
-.events-collapse-btn:hover { color: var(--ink); }
+.events-collapse-btn .chevron { font-size: 16px; line-height: 1; }
+.events-collapse-btn .when-collapsed { display: none; }
+.events-collapse-btn:hover { color: var(--ink); border-color: var(--ink-dim); }
 
-/* ── Collapsed state ─────────────────────────────────────── */
-.body.event-feed-collapsed {
-  grid-template-columns: minmax(0, 1fr) 28px;
-}
-/* When collapsed the sidebar becomes a 28px strip:
-   grid switches to a single full-height cell containing just the toggle. */
-.events.collapsed {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.events.collapsed .events-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 8px 0 0;
-  border-bottom: none;
-  width: 100%;
-}
-.events.collapsed .events-head-label { display: none; }
-.events.collapsed .filter-pills { display: none; }
-.events.collapsed .events-collapse-btn {
-  transform: rotate(180deg);
-  padding: 8px 6px;
-}
+/* ── Collapsed state: a strip that is one big button ─────── */
+.body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr) 32px; }
+.events.collapsed .events-head { display: block; padding: 0; border-bottom: none; height: 100%; }
+.events.collapsed .events-head-label,
+.events.collapsed .filter-pills,
 .events.collapsed .events-list { display: none; }
+.events.collapsed { grid-template-rows: 1fr; }
+.events.collapsed .events-collapse-btn {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+.events.collapsed .chevron { transform: rotate(180deg); }
+.events.collapsed .when-collapsed {
+  display: block;
+  writing-mode: vertical-rl;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+}
 /* Event-feed segmented filter — sized down to fit the 320px column.
    Inherits chrome from .seg in design-system.css. */
 .events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; }

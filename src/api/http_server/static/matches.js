@@ -526,6 +526,68 @@ window.openDeleteConfirm = openDeleteConfirm;
 // modals.js helper wires its own event listeners; no inline onclick refs
 // remain to need a window-global.
 
+console.log('[matches.js] Activating with route:', route);
+
+  // Show matches section, hide other sections
+  const sectionsToHide = ['section-strategies', 'section-arena', 'section-config', 'section-cup', 'section-league'];
+  const matchesSection = document.getElementById('section-matches');
+
+  if (matchesSection) {
+    matchesSection.removeAttribute('hidden');
+  }
+
+  sectionsToHide.forEach(sectionId => {
+    const sectionEl = document.getElementById(sectionId);
+    if (sectionEl) {
+      sectionEl.setAttribute('hidden', '');
+    }
+  });
+
+  // Parse route and render appropriate sub-view
+  const { subView, matchId } = parseRoute(route);
+
+  if (subView === 'list') {
+    removeReplayBackButton();
+    renderListSubView();
+  } else if (subView === 'replay') {
+    renderReplaySubView(matchId);
+  } else if (subView === 'new') {
+    removeReplayBackButton();
+    renderNewSubView();
+  }
+}
+
+function deactivate() {
+  // Hide the matches section
+  const matchesSection = document.getElementById('section-matches');
+  if (matchesSection) {
+    matchesSection.setAttribute('hidden', '');
+  }
+
+  // Clean up any modals
+  dismissOpenDeleteConfirmModal();
+  removeReplayBackButton();
+
+  console.log('[matches.js] Deactivated matches section');
+}
+
+// ── Export Section Object ───────────────────────────────────────
+window.matchesSection = {
+  activate,
+  deactivate
+};
+
+// Expose handlers that inline onclick="..." attributes call. Without these,
+// `<script type="module">` keeps the functions in module scope and clicks
+// silently fail because window.<name> is undefined.
+window.navigateMatchesSubView = navigateToSubView;
+window.loadMatches = loadMatches;
+window.openMatchReplay = openMatchReplay;
+window.openDeleteConfirm = openDeleteConfirm;
+// closeDeleteModal / confirmDeleteMatch removed 2026-04-25 — the shared
+// modals.js helper wires its own event listeners; no inline onclick refs
+// remain to need a window-global.
+
 // ── Event Feed collapse toggle ──────────────────────────────────
 (function initEventFeedToggle() {
   const STORAGE_KEY = 'ap:event-feed-collapsed';
