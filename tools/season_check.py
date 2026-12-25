@@ -125,10 +125,10 @@ def report(games: list[dict]) -> str:
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
-              ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "goals sim"))]
+              ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "in box", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
         cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" if k in real[c] and k in sim[c] else "-" for k in
-                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion")]
+                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion", "inside_box")]
         lines.append(f"{c:18s}" + "".join(f"{x:>14s}" for x in cells)
                      + f"{sim[c]['goals']:9.1f}-{sim[c]['goals_against']:.1f}")
     return "\n".join(lines)
