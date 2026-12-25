@@ -757,7 +757,7 @@ class Physics3D:
         effort = 1.0 if self._is_shot else 0.15 + 0.85 * alert
         if danger:
             effort = max(effort, 0.7)
-        block = bulk / (bulk + (3.8 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
+        block = bulk / (bulk + (5.2 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
         if danger:

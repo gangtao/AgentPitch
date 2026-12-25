@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 from collections import Counter
 from pathlib import Path
@@ -166,8 +167,14 @@ def analyse_match(meta: dict, ticks: list[dict]) -> dict:
                     if abs(xy[0] - goal_x[team]) < 8:
                         gk_offset.append(abs(xy[1] - height / 2))
 
+        # After a goal the ball rolls on until the teams are placed for the kick-off.
+        placed = (prev is not None
+                  and math.dist(prev["ball_position"], (width / 2, height / 2)) > 5.0
+                  and math.dist(ball, (width / 2, height / 2)) < 3.0
+                  and prev["ball_possession"] is None)
+
         velocity: dict[str, tuple[float, float]] = {}
-        if prev is not None and prev["tick"] == tick - 1 and tick not in kickoffs:
+        if prev is not None and prev["tick"] == tick - 1 and tick not in kickoffs and not placed:
             for p, xy in pos.items():
                 old = prev["player_positions"].get(p)
                 if old is None or p in came_on:
