@@ -5,6 +5,7 @@ color: '#ef0107'
 away_color: '#1b2a4a'
 players:
 - name: Raya
+  number: 1
   role: GK
   speed: 10
   skill: 14
@@ -21,6 +22,7 @@ players:
   offensive: 4
   penalty: 5
 - name: White
+  number: 4
   role: DEF
   speed: 15
   skill: 15
@@ -37,6 +39,7 @@ players:
   offensive: 12
   penalty: 8
 - name: Konsa
+  number: 15
   role: DEF
   speed: 16
   skill: 15
@@ -53,6 +56,7 @@ players:
   offensive: 12
   penalty: 5
 - name: Gabriel
+  number: 6
   role: DEF
   speed: 14
   skill: 15
@@ -69,6 +73,7 @@ players:
   offensive: 12
   penalty: 9
 - name: Hincapié
+  number: 5
   role: DEF
   speed: 16
   skill: 14
@@ -85,6 +90,7 @@ players:
   offensive: 12
   penalty: 7
 - name: Rice
+  number: 41
   role: MID
   speed: 16
   skill: 17
@@ -101,6 +107,7 @@ players:
   offensive: 11
   penalty: 14
 - name: Guimarães
+  number: 39
   role: MID
   speed: 14
   skill: 17
@@ -117,6 +124,7 @@ players:
   offensive: 11
   penalty: 13
 - name: Madueke
+  number: 20
   role: FWD
   speed: 18
   skill: 16
@@ -133,6 +141,7 @@ players:
   offensive: 8
   penalty: 13
 - name: Ødegaard
+  number: 8
   role: MID
   speed: 14
   skill: 18
@@ -149,6 +158,7 @@ players:
   offensive: 11
   penalty: 14
 - name: Tzolis
+  number: 17
   role: FWD
   speed: 17
   skill: 16
@@ -165,6 +175,7 @@ players:
   offensive: 8
   penalty: 15
 - name: Havertz
+  number: 29
   role: FWD
   speed: 15
   skill: 16
@@ -182,6 +193,7 @@ players:
   penalty: 14
 bench:
 - name: Kepa
+  number: 13
   role: GK
   speed: 10
   skill: 14
@@ -198,6 +210,7 @@ bench:
   offensive: 4
   penalty: 5
 - name: Timber
+  number: 12
   role: DEF
   speed: 16
   skill: 16
@@ -214,6 +227,7 @@ bench:
   offensive: 12
   penalty: 8
 - name: Saliba
+  number: 2
   role: DEF
   speed: 16
   skill: 16
@@ -230,6 +244,7 @@ bench:
   offensive: 12
   penalty: 5
 - name: Calafiori
+  number: 33
   role: DEF
   speed: 15
   skill: 16
@@ -246,6 +261,7 @@ bench:
   offensive: 12
   penalty: 11
 - name: Zubimendi
+  number: 36
   role: MID
   speed: 13
   skill: 17
@@ -262,6 +278,7 @@ bench:
   offensive: 11
   penalty: 10
 - name: Lewis-Skelly
+  number: 49
   role: MID
   speed: 15
   skill: 16
@@ -278,6 +295,7 @@ bench:
   offensive: 11
   penalty: 10
 - name: Merino
+  number: 23
   role: MID
   speed: 13
   skill: 16
@@ -294,6 +312,7 @@ bench:
   offensive: 11
   penalty: 13
 - name: Eze
+  number: 10
   role: MID
   speed: 15
   skill: 17
@@ -310,6 +329,7 @@ bench:
   offensive: 11
   penalty: 15
 - name: Dowman
+  number: 56
   role: FWD
   speed: 16
   skill: 16
@@ -326,6 +346,7 @@ bench:
   offensive: 8
   penalty: 13
 - name: Gyökeres
+  number: 14
   role: FWD
   speed: 17
   skill: 15

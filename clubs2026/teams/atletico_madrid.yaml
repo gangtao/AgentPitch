@@ -5,6 +5,7 @@ color: '#cb3524'
 away_color: '#1d2a5c'
 players:
 - name: Oblak
+  number: 13
   role: GK
   speed: 10
   skill: 14
@@ -21,6 +22,7 @@ players:
   offensive: 4
   penalty: 5
 - name: Marcos Llorente
+  number: 14
   role: DEF
   speed: 18
   skill: 15
@@ -37,6 +39,7 @@ players:
   offensive: 12
   penalty: 13
 - name: Romero
+  number: 21
   role: DEF
   speed: 14
   skill: 15
@@ -53,6 +56,7 @@ players:
   offensive: 12
   penalty: 8
 - name: Hancko
+  number: 17
   role: DEF
   speed: 14
   skill: 15
@@ -69,6 +73,7 @@ players:
   offensive: 12
   penalty: 8
 - name: Grimaldo
+  number: 22
   role: DEF
   speed: 15
   skill: 16
@@ -85,6 +90,7 @@ players:
   offensive: 12
   penalty: 16
 - name: Giuliano Simeone
+  number: 20
   role: MID
   speed: 17
   skill: 14
@@ -101,6 +107,7 @@ players:
   offensive: 8
   penalty: 12
 - name: Cardoso
+  number: 5
   role: MID
   speed: 13
   skill: 15
@@ -117,6 +124,7 @@ players:
   offensive: 11
   penalty: 10
 - name: Koke
+  number: 6
   role: MID
   speed: 10
   skill: 16
@@ -133,6 +141,7 @@ players:
   offensive: 11
   penalty: 10
 - name: Barrios
+  number: 8
   role: MID
   speed: 16
   skill: 16
@@ -149,6 +158,7 @@ players:
   offensive: 11
   penalty: 12
 - name: Arnau Ortiz
+  number: 16
   role: FWD
   speed: 17
   skill: 13
@@ -165,6 +175,7 @@ players:
   offensive: 8
   penalty: 12
 - name: Lee Kang-in
+  number: 7
   role: FWD
   speed: 14
   skill: 17
@@ -182,6 +193,7 @@ players:
   penalty: 13
 bench:
 - name: Pubill
+  number: 18
   role: DEF
   speed: 17
   skill: 14
@@ -198,6 +210,7 @@ bench:
   offensive: 12
   penalty: 6
 - name: Le Normand
+  number: 24
   role: DEF
   speed: 12
   skill: 14
@@ -214,6 +227,7 @@ bench:
   offensive: 12
   penalty: 6
 - name: Hjulmand
+  number: 23
   role: MID
   speed: 13
   skill: 15
@@ -230,6 +244,7 @@ bench:
   offensive: 11
   penalty: 11
 - name: Rodrigo Mendoza
+  number: 4
   role: MID
   speed: 14
   skill: 14
@@ -246,6 +261,7 @@ bench:
   offensive: 11
   penalty: 10
 - name: Baena
+  number: 10
   role: MID
   speed: 14
   skill: 17
@@ -262,6 +278,7 @@ bench:
   offensive: 11
   penalty: 14
 - name: Jonathan David
+  number: 15
   role: FWD
   speed: 16
   skill: 15
@@ -278,6 +295,7 @@ bench:
   offensive: 8
   penalty: 15
 - name: Julián Álvarez
+  number: 19
   role: FWD
   speed: 15
   skill: 17

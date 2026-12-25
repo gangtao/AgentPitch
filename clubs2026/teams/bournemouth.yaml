@@ -5,6 +5,7 @@ color: '#b50e12'
 away_color: '#f0f0f0'
 players:
 - name: Petrović
+  number: 1
   role: GK
   speed: 10
   skill: 14
@@ -21,6 +22,7 @@ players:
   offensive: 4
   penalty: 5
 - name: Smith
+  number: 15
   role: DEF
   speed: 12
   skill: 13
@@ -37,6 +39,7 @@ players:
   offensive: 12
   penalty: 7
 - name: Hill
+  number: 5
   role: DEF
   speed: 15
   skill: 13
@@ -53,6 +56,7 @@ players:
   offensive: 12
   penalty: 6
 - name: António Silva
+  number: 14
   role: DEF
   speed: 13
   skill: 14
@@ -69,6 +73,7 @@ players:
   offensive: 12
   penalty: 5
 - name: Truffert
+  number: 3
   role: DEF
   speed: 17
   skill: 14
@@ -85,6 +90,7 @@ players:
   offensive: 12
   penalty: 8
 - name: Adams
+  number: 12
   role: MID
   speed: 15
   skill: 14
@@ -101,6 +107,7 @@ players:
   offensive: 11
   penalty: 8
 - name: Scott
+  number: 8
   role: MID
   speed: 14
   skill: 15
@@ -117,6 +124,7 @@ players:
   offensive: 11
   penalty: 11
 - name: Rayan
+  number: 37
   role: FWD
   speed: 17
   skill: 14
@@ -133,6 +141,7 @@ players:
   offensive: 8
   penalty: 14
 - name: Kluivert
+  number: 19
   role: MID
   speed: 16
   skill: 15
@@ -149,6 +158,7 @@ players:
   offensive: 11
   penalty: 15
 - name: Tavernier
+  number: 16
   role: FWD
   speed: 15
   skill: 15
@@ -165,6 +175,7 @@ players:
   offensive: 8
   penalty: 13
 - name: Evanilson
+  number: 9
   role: FWD
   speed: 16
   skill: 15

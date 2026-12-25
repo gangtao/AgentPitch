@@ -1,0 +1,357 @@
+# Real shirt numbers of the 2026-27 season, retrieved 24 December 2026.
+# Premier League: premierleague.com, "All 20 Premier League clubs' squad numbers". LaLiga: futboltotal.futbol,
+# laliga.com and fcbarcelona.es. RB Leipzig, Porto, PSV: Wikipedia.
+# Numbers marked "?" could not be found; they are free numbers of that club.
+arsenal:
+  Raya: 1
+  Kepa: 13
+  White: 4
+  Timber: 12
+  Saliba: 2
+  Konsa: 15
+  Gabriel: 6
+  Hincapié: 5
+  Calafiori: 33
+  Rice: 41
+  Guimarães: 39
+  Zubimendi: 36
+  Lewis-Skelly: 49
+  Merino: 23
+  Ødegaard: 8
+  Eze: 10
+  Madueke: 20
+  Dowman: 56
+  Tzolis: 17
+  Havertz: 29
+  Gyökeres: 14
+man_united:
+  Lammens: 1
+  Dalot: 2
+  Mazraoui: 3
+  Maguire: 5
+  De Ligt: 4
+  Heaven: 26
+  Shaw: 23
+  Andrey Santos: 17
+  Tielemans: 18
+  Mainoo: 37
+  Tyler Fletcher: 39
+  Bruno Fernandes: 8
+  Mount: 7
+  Mbeumo: 19
+  Cunha: 10
+  Rashford: 9
+  Zirkzee: 11
+  Dorgu: 13
+  Lacey: 31
+  Amad: 16
+liverpool:
+  Alisson: 1
+  Gomez: 2
+  Frimpong: 30
+  Araújo: 33
+  Jacquet: 5
+  Van Dijk: 4
+  Kerkez: 6
+  Tsimikas: 21
+  Szoboszlai: 8
+  Mac Allister: 10
+  Nyoni: 42
+  McConnell: 53
+  Wirtz: 7
+  Gakpo: 18
+  Víctor Muñoz: 23
+  Barcola: 29
+  Ngumoha: 73
+  Isak: 9
+  Koumas: 67
+chelsea:
+  Martínez: 1
+  Palestra: 2
+  Gusto: 27
+  Acheampong: 34
+  Colwill: 6
+  Chavarría: 29
+  Lavia: 45
+  Caicedo: 25
+  Henderson: 14
+  Barco: 4
+  Palmer: 10
+  Rogers: 17
+  Neto: 7
+  Estêvão: 41
+  Welbeck: 18
+  Emegha: 22
+  João Pedro: 9
+tottenham:
+  Kinský: 31
+  Porro: 23
+  Van Hecke: 6
+  Adarabioyo: 4
+  Senesi: 5
+  Van de Ven: 37
+  Robertson: 3
+  Udogie: 13
+  Tonali: 16
+  Bentancur: 30
+  Gray: 14
+  Mateus Fernandes: 18
+  Bergvall: 15
+  Kudus: 20
+  Maddison: 10
+  Tel: 11
+  Williams-Barnett: 68
+  Kulusevski: 21
+  Marmoush: 22
+  Solanke: 19
+man_city:
+  Donnarumma: 1
+  Matheus Nunes: 27
+  Khusanov: 45
+  Rúben Dias: 3
+  Guéhi: 6
+  Gvardiol: 24
+  O'Reilly: 33
+  Lewis: 82
+  Anderson: 5
+  Bouaddi: 32
+  Enzo Fernández: 17
+  Cherki: 10
+  Foden: 47
+  Ndiaye: 7
+  Semenyo: 42
+  Doku: 11
+  Haaland: 9
+real_madrid:
+  Courtois: 1
+  Valverde: 8
+  Alexander-Arnold: 12
+  Dumfries: 24
+  Konaté: 16
+  Rüdiger: 22
+  Huijsen: 4
+  Cucurella: 17
+  Carreras: 18
+  Ferland Mendy: 23
+  Tchouaméni: 14
+  Camavinga: 6
+  Bernardo Silva: 20
+  Thiago Pitarch: 27
+  Güler: 15
+  Bellingham: 5
+  Brahim Díaz: 21
+  Diomande: 25
+  Vinícius Júnior: 7
+  Endrick: 9
+  Espí: 19
+  Mbappé: 10
+barcelona:
+  Joan García: 1
+  Livaković: 25
+  Koundé: 23
+  Cubarsí: 5
+  Eric García: 24
+  Gerard Martín: 18
+  Balde: 3
+  Cancelo: 2
+  Espart: 12
+  Rodri: 16
+  Bernal: 22
+  Gavi: 6
+  Pedri: 8
+  Olmo: 20
+  Fermín López: 7
+  Adeyemi: 14
+  Gordon: 17
+  Raphinha: 11
+  Gabriel Jesus: 9
+atletico_madrid:
+  Oblak: 13
+  Marcos Llorente: 14
+  Pubill: 18
+  Romero: 21
+  Le Normand: 24
+  Hancko: 17
+  Grimaldo: 22
+  Giuliano Simeone: 20
+  Cardoso: 5
+  Koke: 6
+  Barrios: 8
+  Hjulmand: 23
+  Rodrigo Mendoza: 4
+  Baena: 10
+  Lee Kang-in: 7
+  Arnau Ortiz: 16
+  Jonathan David: 15
+  Julián Álvarez: 19
+bournemouth:
+  Petrović: 1
+  Smith: 15
+  Hill: 5
+  António Silva: 14
+  Truffert: 3
+  Adams: 12
+  Scott: 8
+  Rayan: 37
+  Kluivert: 19
+  Tavernier: 16
+  Evanilson: 9
+crystal_palace:
+  Henderson: 1
+  Richards: 26
+  Disasi: 5
+  Canvot: 6
+  Mingueza: 30
+  Kamada: 18
+  Wharton: 20
+  Chilwell: 33
+  Osorio: 24
+  Pino: 10
+  Mateta: 14
+rb_leipzig:
+  Vandevoordt: 26
+  Baku: 17
+  Lukeba: 23
+  Orbán: 4
+  Raum: 22
+  El Aynaoui: 21
+  Banzuzi: 6
+  Gruda: 10
+  Baumgartner: 14
+  Nusa: 7
+  Rômulo: 40
+leeds:
+  Trafford: 1
+  Justin: 24
+  Elvedi: 30
+  Muharemović: 5
+  Bogle: 2
+  Ampadu: 4
+  Tanaka: 22
+  Gudmundsson: 3
+  Longstaff: 8
+  Wilson: 10
+  Calvert-Lewin: 9
+porto:
+  Diogo Costa: 99
+  Alberto Costa: 20
+  Bednarek: 5
+  Kiwior: 4
+  Zaidu: 12
+  Gabri Veiga: 10
+  Rosario: 13
+  Froholdt: 8
+  William Gomes: 7
+  Samu: 9
+  Pepê: 11
+aston_villa:
+  Suzuki: 1
+  Cash: 2
+  Harwood-Bellis: 4
+  Pau Torres: 14
+  Maatsen: 22
+  Kamara: 8
+  João Gomes: 35
+  Alysson: 47
+  McGinn: 7
+  Manzambi: 44
+  Jackson: 11
+hull:
+  Tzolakis: 19
+  Coyle: 2
+  Ajayi: 6
+  Egan: 15
+  Mendy: 32
+  Giles: 3
+  Crooks: 25
+  Gourna-Douath: 29
+  Slater: 27
+  McBurnie: 9
+  Thomas: 7
+  Norton-Cuffy: 18
+  Belloumi: 10
+  Ansah: 28
+deportivo:
+  Leo Román: 13
+  Altimira: 2
+  Noubi: 4
+  Loureiro: 15
+  Quagliata: 12
+  Mella: 11
+  Amatucci: 16
+  Villares: 8
+  Carreño: 26  # ?
+  Aubameyang: 7
+  Nsongo: 32
+osasuna:
+  Sergio Herrera: 1
+  Boyomo: 22
+  Catena: 24
+  Herrando: 5
+  Rosier: 19
+  Moncayola: 7
+  Torró: 6
+  Rico: 15
+  Oroz: 10
+  Raúl Moro: 18
+  Budimir: 17
+real_sociedad:
+  Remiro: 1
+  Fort: 26  # ?
+  Jon Martín: 31
+  Sarr: 19
+  Sergio Gómez: 17
+  Sučić: 24
+  Turrientes: 8
+  Gorrotxategi: 4
+  Guedes: 11
+  Kubo: 14
+  Oyarzabal: 10
+malaga:
+  Herrero: 1
+  Puga: 3
+  Recio: 15
+  Berrocal: 26  # ?
+  Óscar: 27  # ?
+  Juan Cruz: 19
+  Rafa Rodríguez: 14
+  Pablo Martínez: 18
+  Dani Lorenzo: 22
+  Adrián Niño: 21
+  Chupete: 9
+celta:
+  Radu: 13
+  Javi Rodríguez: 20
+  Starfelt: 2
+  Lago: 29
+  Rueda: 17
+  Burcio: 30
+  Moriba: 6
+  Carreira: 5
+  Hugo Álvarez: 23
+  Durán: 11
+  Arcos: 26  # ?
+valencia:
+  Dimitrievski: 1
+  Arnau Martínez: 26  # ?
+  Tárrega: 5
+  Copete: 3
+  Gayà: 14
+  Rioja: 11
+  Guido Rodríguez: 2
+  Ugrinic: 23
+  Danjuma: 7
+  Javi Guerra: 8
+  Sadiq: 6
+psv:
+  Kovář: 32
+  Dest: 8
+  Geertruida: 2
+  Obispo: 4
+  Gasiorowski: 3
+  Sano: 24
+  Til: 20
+  Wanner: 10
+  Perišić: 5
+  Pepi: 9
+  Van Bommel: 7
