@@ -1,0 +1,96 @@
+name: Simulate
+
+# Plays a season or a calibration on 18 machines at once; the report is printed
+# in the log and the summary of the `report` job.
+#
+#   git push origin HEAD:sim/my-test          season_check, one round
+#
+# or start it by hand from the Actions page. A file `.github/simulate.env` on
+# the branch changes the defaults, for example:
+#
+#   TOOL=calibrate_clubs
+#   ARGS=--rounds 4 --first-seed 20001
+on:
+  push:
+    branches: ["sim/**"]
+  workflow_dispatch:
+    inputs:
+      tool:
+        type: choice
+        options: [season_check, calibrate_clubs]
+        default: season_check
+      args:
+        default: "--rounds 2 --first-seed 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOOL: ${{ inputs.tool || 'season_check' }}
+  ARGS: ${{ inputs.args || '--rounds 1 --first-seed 1' }}
+  PARTS: 18
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -q -e .
+      - name: Play
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [ -f .github/simulate.env ]; then
+            while IFS='=' read -r key value; do
+              case "$key" in TOOL) TOOL=$value ;; ARGS) ARGS=$value ;; esac
+            done < .github/simulate.env
+          fi
+          read -ra args <<< "$ARGS"
+          if [ "$TOOL" = calibrate_clubs ]; then set -- play; else set --; fi
+          python "tools/$TOOL.py" "$@" "${args[@]}" --part "$PART/$PARTS" --out "out/$PART"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: out/
+
+  report:
+    needs: play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -q -e . numpy
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Report
+        run: |
+          mkdir -p out
+          if find parts -name games.jsonl | grep -q .; then
+            find parts -name games.jsonl -exec cat {} + > out/games.jsonl
+            python tools/calibrate_clubs.py fit --out out | tee out/report.txt
+            tr -d '\n ' < out/suggested.json; echo
+          else
+            python tools/season_check.py --join parts --out out
+          fi
+          { echo '```'; cat out/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: out/

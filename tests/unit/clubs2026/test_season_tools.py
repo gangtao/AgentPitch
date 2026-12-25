@@ -109,3 +109,24 @@ def test_trusted_strategies_play_the_same_match(tmp_path):
     sandboxed = events(tmp_path / "a")
     with trusted():
         assert events(tmp_path / "b") == sandboxed
+
+
+def test_the_parts_of_a_season_cover_every_match_once():
+    games = season_check.schedule(1)
+    parts = [season_check.part(games, f"{n}/10") for n in range(1, 11)]
+    assert sorted(g for p in parts for g in p) == sorted(games)
+    assert max(map(len, parts)) - min(map(len, parts)) <= 1
+    assert season_check.part(games, None) == games
+    with pytest.raises(ValueError):
+        season_check.part(games, "11/10")
+
+
+def test_parts_are_joined_into_one_report(tmp_path, monkeypatch, capsys):
+    real = season_check.real_season()
+    games = [_game(h, a, s, lambda c, r, k: real[c].get(k, 1.0)) for h, a, s in season_check.schedule(1)]
+    for n in (1, 2):
+        (tmp_path / str(n)).mkdir()
+        (tmp_path / str(n) / "games.json").write_text(json.dumps(season_check.part(games, f"{n}/2")))
+    monkeypatch.setattr(sys, "argv", ["season_check.py", "--join", str(tmp_path)])
+    season_check.main()
+    assert "91 simulated matches, 20 clubs" in capsys.readouterr().out

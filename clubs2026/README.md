@@ -50,6 +50,13 @@ python tools/calibrate_clubs.py play --rounds 2 --out /tmp/cal   # several hours
 python tools/calibrate_clubs.py fit --out /tmp/cal
 ```
 
+Both can also run on GitHub's machines: push to a branch named `sim/...` or start the *Simulate* workflow by hand. 18 machines share the matches, so a season takes about five minutes. A file `.github/simulate.env` on the branch selects the tool and its arguments:
+
+```
+TOOL=calibrate_clubs
+ARGS=--rounds 6 --first-seed 20001
+```
+
 These tools run the strategies of this repository without the sandbox (`tools/trusted_strategies.py`). That is about three times faster, and the matches are identical.
 
 ## Results
