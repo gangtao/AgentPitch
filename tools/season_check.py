@@ -111,6 +111,23 @@ def averages(games: list[dict]) -> dict[str, dict[str, float]]:
     return {club: {k: statistics.mean(r[k] for r in rows) for k in rows[0]} for club, rows in per_club.items()}
 
 
+# Real values: headed goals and goals per shot on target from the 22 fixtures of real_matches.json;
+# corners from Opta (theanalyst.com), 13.9-18% of all goals and 3.0-4.1% of corners in recent Premier League seasons.
+REAL_GOALS = {"headed goals %": 17.8, "goals after corners %": 16.0, "goals per 100 corners": 3.5,
+              "goals per 100 shots on target": 32.6}
+
+
+def _goals(games: list[dict]) -> list[str]:
+    """How the goals come about, over all matches."""
+    total = {k: sum(g[s].get(k, 0) for g in games for s in ("home", "away"))
+             for k in ("goals", "header_goals", "corner_goals", "corners", "on_target")}
+    share = lambda a, b: 100.0 * total[a] / max(1, total[b])  # noqa: E731
+    sim = (share("header_goals", "goals"), share("corner_goals", "goals"),
+           share("corner_goals", "corners"), share("goals", "on_target"))
+    return ["", f"{'goals per club and match':30s}{'':8s}{total['goals'] / (2 * len(games)):8.2f}",
+            *(f"{name:30s}{real:8.1f}{value:8.1f}" for (name, real), value in zip(REAL_GOALS.items(), sim, strict=True))]
+
+
 def report(games: list[dict]) -> str:
     real, sim = real_season(), averages(games)
     clubs = [c for c in real if c in sim]
@@ -124,6 +141,7 @@ def report(games: list[dict]) -> str:
         lines.append(f"{key:20s}{statistics.mean(r):8.2f}{statistics.mean(s):8.2f}"
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
+    lines += _goals(games)
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
               ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "in box", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
