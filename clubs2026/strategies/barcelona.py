@@ -191,8 +191,20 @@ def decide(game_state, player_state, history):
                         best, bs = t, s
             if best is not None:
                 return Pass(target_pos=best, power=17, loft=32.0)
-        elif r < 27 and abs(pos[1] - gy) < 13 and player_state["shooting"] >= 14:
-            return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.9, curve=0.4)
+        elif r < 24 and abs(pos[1] - gy) < 11 and player_state["shooting"] >= 14:
+            # over the wall, away from the keeper
+            return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=17, height=1.9, curve=0.4)
+        elif adv(pos) > 0.6 and r < 45:
+            # into the box, to whoever is strongest in the air
+            best, bs = None, 0.0
+            for q, p in mates:
+                t = p["position"]
+                if adv(t) > 0.8 and adv(t) < off + SLACK and abs(t[1] - gy) < 13:
+                    s = p.get("heading", 10) * 0.25 + p.get("height_cm", 180) * 0.03 + near_opp(t) * 0.4
+                    if s > bs:
+                        best, bs = t, s
+            if best is not None:
+                return Pass(target_pos=(best[0] + d * 2.0, best[1]), power=18, loft=30.0)
         o, u = options(False)
         if o is not None:
             return play(o)
@@ -304,6 +316,12 @@ def decide(game_state, player_state, history):
     # ---------- dead ball ----------
     if cid is None and kicker is not None:
         corner_for = attacking and ba > 0.94 and abs(bp[1] - cy) > H * 0.36
+        r = dist(bp, (opp_x, gy))
+        if attacking and ba > 0.6 and 19 < r < 45 and not corner_for and abs(bp[1] - cy) < H * 0.47:
+            # a free kick near the goal: the tall ones line up level with the last defender
+            spots = {"CB": 9.0, "ST": 0.0, "WG": 6.0, "AM": 3.0, "WM": 6.0}
+            if line in spots:
+                return go(at(min(off - 0.01, 0.9), gy + (spots[line] if side * d > 0 else -spots[line]) + side * d * 4.0))
         corner_against = not attacking and ba < 0.06 and abs(bp[1] - cy) > H * 0.36
         if corner_for:
             spots = {"CB": (0.93, 1.0), "ST": (0.945, 0.0), "WG": (0.92, -1.0), "AM": (0.86, 0.3), "WM": (0.92, -1.0), "CM": (0.84, 0.0)}

@@ -93,7 +93,7 @@ def measure(folder: Path) -> dict:
         t = teams[slot]
         result[side] = {
             "possession": t["possession_pct"], "goals": meta["final_score"][slot],
-            "shots": t["shots"] + t["penalties_awarded"], "on_target": t["shots_on_target"],
+            "shots": t["shots"], "on_target": t["shots_on_target"],
             "corners": t["oob_corners"], "fouls": t["fouls"], "offsides": t["offsides"],
             "yellow": t["yellow_cards"], "red": t["red_cards"], "goal_kicks": t["oob_goal_kicks"],
             "throw_ins": t["oob_throw_ins"], "penalty_goals": t["penalties_scored"],

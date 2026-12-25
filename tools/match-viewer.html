@@ -2349,7 +2349,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
   const goalScoredTeam = details.goal_scored;
   if (goalScoredTeam) {
     const scoringTs = teamStats[goalScoredTeam];
-    if (scoringTs) { scoringTs.goals++; scoringTs.shots_on_target++; }
+    if (scoringTs) { scoringTs.goals++; scoringTs.shots_on_target++; if (details.penalty) scoringTs.penalties_scored++; }
     const scorerPs = playerStats[details.scored_by || ''];
     if (scorerPs) { scorerPs.goals++; scorerPs.shots_on_target++; }
   }
@@ -4328,7 +4328,7 @@ function extractEventRows(allTicksData) {
         const scoringTeam = details.goal_scored;
         const teamLetter = scoringTeam === "team_a" ? "A" : "B";
         rows.push({ tick: t.tick, team: scoringTeam, icon: "⚽",
-          label: `GOAL by ${_label(scoredBy)} (Team ${teamLetter})`, cls: "ev-goal" });
+          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (Team ${teamLetter})`, cls: "ev-goal" });
         continue;
       }
       if (details.goal_frame) {
@@ -4466,7 +4466,7 @@ function extractEventRows(allTicksData) {
           ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
           : `power=${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `${details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
+          label: `${details.penalty_kick ? "PENALTY" : details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
         continue;
       }
@@ -4626,14 +4626,11 @@ window.addEventListener("renderer:tickChanged", (e) => {
 let _lastGoalTick = -1;
 window.addEventListener("renderer:tickChanged", () => {
   const intTick = Math.floor(currentTick);
-  for (const ev of _eventRows) {
-    if (ev.cls === "ev-goal" && ev.tick <= intTick && ev.tick > _lastGoalTick) {
-      _lastGoalTick = ev.tick;
-      _showGoalFx(ev);
-      break;
-    }
-  }
-  if (intTick < _lastGoalTick) _lastGoalTick = intTick;
+  // Goals that a jump along the timeline skips are not celebrated afterwards.
+  const since = Math.max(_lastGoalTick, intTick - 20);
+  const goal = _eventRows.find((ev) => ev.cls === "ev-goal" && ev.tick <= intTick && ev.tick > since);
+  if (goal) _showGoalFx(goal);
+  _lastGoalTick = intTick;
 });
 
 function _showGoalFx(ev) {

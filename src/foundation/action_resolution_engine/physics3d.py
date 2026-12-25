@@ -27,6 +27,7 @@ from src.core.physics.ball import (
     step,
 )
 from src.foundation.action import Hold, Move
+from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.simulation_utils import hash_01
 
 POWER_TO_SPEED = 1.75            # m/s per power point: 20 → 35 m/s
@@ -110,6 +111,8 @@ class Physics3D:
         self._touch_pos = (0.0, 0.0)
         self._save_tried = False
         self._is_shot = False
+        # How the penalty in flight ends: "goal", "saved" or "missed".
+        self._penalty: str | None = None
         # The last touch was a block or a parry, not a pass.
         self._ricochet = False
         # Team-mate the ball was played to, until somebody touches it.
@@ -184,6 +187,7 @@ class Physics3D:
         self._is_shot = False
         self._ricochet = False
         self._receiver = None
+        self._penalty = None
 
     # ── player movement ──────────────────────────────────────────────
 
@@ -517,6 +521,18 @@ class Physics3D:
                                                 action.power * POWER_TO_SPEED, spin),
                 "height": 0.0, "spin": (0.0, 0.0, spin), "aim_height": round(height, 2)}
 
+    def penalty_velocity(self, taker: dict, penalty: dict, tick: int) -> dict:
+        """Launch a penalty (issue #170). Ratings decide how it ends, physics how it looks."""
+        pitch = self._pitch()
+        half = (pitch.goal_top - pitch.goal_bottom) / 2.0
+        plan = set_pieces.penalty_plan(penalty["chance"],
+                                       lambda name: self._draw(tick, taker["player_id"], name),
+                                       half, pitch.crossbar)
+        target = (penalty["goal_x"], (pitch.goal_top + pitch.goal_bottom) / 2.0 + plan["side"])
+        return {"velocity": kicks.shot_velocity(taker["position"], target, plan["height"],
+                                                set_pieces.PENALTY_SPEED),
+                "height": 0.0, "aim_height": round(plan["height"], 2), "penalty": plan["outcome"]}
+
     def launch(self, kicker: str, launch: dict, tick: int) -> None:
         dt = self._dt
         vx, vy, vz = launch["velocity"]
@@ -528,6 +544,7 @@ class Physics3D:
         self._receiver = launch.get("receiver")
         # Stays set through a rebound off the frame, cleared by a touch.
         self._is_shot = "aim_height" in launch
+        self._penalty = launch.get("penalty")
 
     # ── loose ball ───────────────────────────────────────────────────
 
@@ -576,6 +593,8 @@ class Physics3D:
             self._dead, self._dead_in_net = ball.copy(), leaves == "goal"
         result: dict[str, Any] = {"event": leaves or "in_play", "keeper": keeper,
                                   "position": (ball.x, ball.y), "height": ball.z}
+        if self._penalty and leaves == "goal":
+            result["penalty"] = True
         if frame_hit:
             result["frame_hit"] = frame_hit
             self._touched(tick, (ball.x, ball.y))
@@ -969,6 +988,8 @@ class Physics3D:
                      crossing: bool) -> dict | None:
         """Can he get there in time, and does he hold it?"""
         self._save_tried = True
+        if self._penalty == "goal":
+            return None
         rating = ((2.0 * player["save"] + player["skill"]) / 3.0
                   * self.are._health_factor(player))
         elapsed = max(0.0, (tick - self._touch_tick) * self._dt - KEEPER_REACTION)
@@ -984,10 +1005,14 @@ class Physics3D:
             rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
+        if self._penalty == "saved":
+            chance = 1.0
         draw = self._draw(tick, keeper, "goalkeeper_save")
         if draw >= chance:
             return None
         hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.35 - 0.35 * pace + 0.2 * margin))
+        if self._penalty == "saved":
+            hold = set_pieces.PENALTY_HELD_SHARE
         if draw < chance * hold:
             return {"event": "caught", "by": keeper}
         pitch = self._pitch()

@@ -420,6 +420,8 @@ def _process_action(
         if scoring_ts is not None:
             scoring_ts["goals"] += 1
             scoring_ts["shots_on_target"] += 1
+            if details.get("penalty"):
+                scoring_ts["penalties_scored"] += 1
         scorer_pid = details.get("scored_by", "")
         scoring_ps = player_stats.get(scorer_pid)
         if scoring_ps is not None:

@@ -107,6 +107,7 @@ Each entry shows the tick, the acting team and player, the action taken, and any
 | `PARRY by B #1 from A #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
 | `HEADER by A #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
 | `OFF THE CROSSBAR — shot by A #9` | The ball hit the goal frame and stayed in play. |
+| `FOUL by B #4 → PENALTY: A #9 to take` | Everyone leaves the area, then `PENALTY by A #9` follows. |
 | `CORNER by A #3 from bottom-right` | A corner kick awarded to Team A. |
 | `GOAL KICK by B #1` | Goal kick taken by Team B's goalkeeper. |
 

@@ -85,3 +85,23 @@ def test_a_ricochet_surprises_both_teams(build):
     assert physics._alertness(12, "team_b") == 1.0 > physics._alertness(12, "team_a")
     physics._ricochet = True
     assert physics._alertness(12, "team_b") == physics._alertness(12, "team_a") < 0.2
+
+
+def test_a_defender_next_to_the_crosser_blocks_crosses_behind(build):
+    """Issue #168: out wide near the goal line he expects the cross; in midfield he has to react."""
+    def blocked(x):
+        blocks = corners = 0
+        for seed in range(120):
+            gsm, are, _ = build(seed=seed)
+            _place(gsm, team_b_2=(x, 11.0))
+            _loose_ball(gsm, are, (x, 9.0), (0.0, 18.0), by="team_a_3")
+            for tick in range(1, 4):
+                if are.resolve_tick(tick, []).get("team_b_2", {}).get("shot_deflection"):
+                    blocks += 1
+                    corners += _restart(gsm, are, first=tick + 1) == "corner_kick"
+                    break
+        return blocks, corners
+    near_goal, corners = blocked(92.0)
+    midfield, _ = blocked(50.0)
+    assert near_goal > 1.5 * midfield
+    assert corners > 0.4 * near_goal
