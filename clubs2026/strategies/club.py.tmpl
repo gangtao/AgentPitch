@@ -314,14 +314,14 @@ def decide(game_state, player_state, history):
 
     # ---------- team shape ----------
     if attacking:
-        lo, hi = {"CB": (0.08, 0.56), "FB": (0.16, 0.58 + 0.2 * T["overlap"]), "WB": (0.2, 0.8), "DM": (0.22, 0.66),
+        lo, hi = {"CB": (0.08, 0.66), "FB": (0.16, 0.64 + 0.2 * T["overlap"]), "WB": (0.2, 0.8), "DM": (0.22, 0.66),
                   "CM": (0.26, 0.76), "AM": (0.38, 0.86), "WM": (0.34, 0.84), "WG": (0.44, 0.9), "ST": (0.5, 0.93)}[line]
         if line not in ("CB", "ST"):
             hi += 0.4 * (T["commit"] - 0.5)     # how many men join the attack
         wide = {"CB": 1.1, "FB": 1.05, "WB": 1.05}.get(line, 1.0) * T["width"]
         slide = 0.22
     else:
-        lo, hi = {"CB": (0.07, 0.40), "FB": (0.07, 0.42), "WB": (0.08, 0.44), "DM": (0.13, 0.50),
+        lo, hi = {"CB": (0.07, 0.56), "FB": (0.07, 0.57), "WB": (0.08, 0.58), "DM": (0.13, 0.50),
                   "CM": (0.14, 0.53), "AM": (0.22, 0.62), "WM": (0.15, 0.55), "WG": (0.18, 0.60), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
         wide, slide = 0.72, 0.42
