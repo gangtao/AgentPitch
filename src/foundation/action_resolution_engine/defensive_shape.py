@@ -41,6 +41,11 @@ KEEPER_LINE_DEPTH = 12.0
 KEEPER_FREE_RADIUS = 12.0
 # …and lets them deviate this much from the ideal spot.
 KEEPER_ANGLE_TOLERANCE = 0.8
+# He never leaves the goal for an angle: at most this far from its centre.
+KEEPER_WIDEST = 2.8
+# With the ball further out than this a cross is coming, not a shot: anywhere
+# between the near post and the centre is fine.
+CROSS_WIDTH = 16.0
 
 
 def _dist(a, b) -> float:
@@ -144,10 +149,15 @@ def keeper_angle(actions: dict, players: dict[str, dict], goal_x: dict[str, floa
         x, y = p["position"]
         depth = abs(x - own_goal_x)
         ball_depth = abs(ball_pos[0] - own_goal_x)
-        if (depth > KEEPER_LINE_DEPTH or ball_depth <= depth
+        wide = abs(ball_pos[1] - goal_center_y) > CROSS_WIDTH
+        if (depth > KEEPER_LINE_DEPTH or ball_depth <= depth and not wide
                 or _dist((x, y), ball_pos) < KEEPER_FREE_RADIUS):
             continue
-        ideal = goal_center_y + (ball_pos[1] - goal_center_y) * depth / ball_depth
+        offset = (ball_pos[1] - goal_center_y) * depth / max(ball_depth, 0.1)
+        offset = max(-KEEPER_WIDEST, min(KEEPER_WIDEST, offset))
+        spots = [goal_center_y + offset]
+        if wide:
+            spots.append(goal_center_y)
         reach = p["speed"] * unit_per_speed
         dx = dy = 0.0
         if isinstance(action, Move):
@@ -155,8 +165,8 @@ def keeper_angle(actions: dict, players: dict[str, dict], goal_x: dict[str, floa
             if mag > 1e-9:
                 dx = action.dx / mag * action.speed * reach
                 dy = action.dy / mag * action.speed * reach
-        wanted = max(ideal - KEEPER_ANGLE_TOLERANCE,
-                     min(ideal + KEEPER_ANGLE_TOLERANCE, y + dy))
+        wanted = max(min(spots) - KEEPER_ANGLE_TOLERANCE,
+                     min(max(spots) + KEEPER_ANGLE_TOLERANCE, y + dy))
         if abs(wanted - (y + dy)) < 1e-6:
             continue
         dy = wanted - y
