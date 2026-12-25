@@ -82,3 +82,9 @@ def test_physics_metrics():
 
 def test_logs_without_height_still_work():
     assert analyse_match(META, [_tick(0, "team_a")])["ball_height_max"] == 0.0
+
+
+def test_kick_off_after_a_goal_is_not_a_teleport():
+    kick_off = {p: [100 - x, y] for p, (x, y) in POS.items()}
+    ticks = [_tick(0, None, ball=(101.0, 30.0)), _tick(1, "team_a", ball=(50.0, 30.0), positions=kick_off)]
+    assert analyse_match(META, ticks)["teleports"] == 0
