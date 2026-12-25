@@ -74,6 +74,8 @@ function _resizeCanvas() {
     // Fit-within: pick whichever dimension is the binding constraint.
     let w = availW, h = w / aspect;
     if (h > availH) { h = availH; w = h * aspect; }
+    // The 3D camera can fill any shape; only the flat pitch has a fixed one.
+    if (canvas.classList.contains("view-3d")) { w = availW; h = availH; }
     cssW = Math.round(w);
     cssH = Math.round(h);
     canvas.style.width  = cssW + "px";
@@ -440,6 +442,7 @@ function _setView(is3D) {
     b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
   cameraSwitch.hidden = !is3D;
   canvas.classList.toggle("view-3d", is3D);
+  _resizeCanvas();
   try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
   const idx = realTickToIdx.get(currentTick);
   if (idx !== undefined) paintTick(idx);
@@ -593,6 +596,24 @@ function _paint3D(tickIdx, fraction) {
 }
 
 try { if (localStorage.getItem("agentpitch.view") === "3d") _setView(true); } catch { /* private mode */ }
+
+// ── Event feed: fold it away to give the pitch the full width ──
+function _setFeedCollapsed(collapsed) {
+  const sidebar = document.getElementById("event-log-sidebar");
+  const btn = document.getElementById("event-feed-toggle");
+  if (!sidebar || !btn) return;
+  sidebar.classList.toggle("collapsed", collapsed);
+  sidebar.parentElement.classList.toggle("event-feed-collapsed", collapsed);
+  btn.setAttribute("aria-expanded", String(!collapsed));
+  btn.title = collapsed ? "Show the event feed (E)" : "Hide the event feed (E)";
+  btn.setAttribute("aria-label", btn.title);
+  try { localStorage.setItem("ap:event-feed-collapsed", collapsed ? "1" : "0"); } catch { /* private mode */ }
+}
+function _toggleFeed() {
+  _setFeedCollapsed(!document.getElementById("event-log-sidebar")?.classList.contains("collapsed"));
+}
+document.getElementById("event-feed-toggle")?.addEventListener("click", _toggleFeed);
+try { if (localStorage.getItem("ap:event-feed-collapsed") === "1") _setFeedCollapsed(true); } catch { /* private mode */ }
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
@@ -871,6 +892,8 @@ window.addEventListener("keydown", (e) => {
     seekToTick(currentTick + (e.shiftKey ? 500 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
+  } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _toggleFeed();
   }
 });
 

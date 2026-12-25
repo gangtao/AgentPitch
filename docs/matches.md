@@ -66,6 +66,8 @@ Players are shown as numbered circles in their team's shirt color (see [Teams](c
 
 The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view. The 3D view shows the ball's height, headers and diving saves, and runs smoothly between ticks. It works the same way in bundled replays.
 
+The event feed on the right folds away with its **›** button or the `E` key, which gives the pitch the whole width. The strip that remains opens it again.
+
 ![3D view](imgs/match/match_3d_view.png)
 
 | Control | Function |

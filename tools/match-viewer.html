@@ -1493,44 +1493,42 @@
     /* Toggle button — sits between the label and filter pills */
     .events-collapse-btn {
       background: none;
-      border: none;
+      border: 1px solid var(--line);
       color: var(--ink-dim);
-      font-size: 9px;
-      padding: 2px 4px;
+      min-width: 26px;
+      height: 22px;
       cursor: pointer;
-      line-height: 1;
-      transition: color 100ms, transform 180ms ease;
       flex-shrink: 0;
+      font-family: var(--font-mono);
     }
-    .events-collapse-btn:hover { color: var(--ink); }
+    .events-collapse-btn .chevron { font-size: 16px; line-height: 1; }
+    .events-collapse-btn .when-collapsed { display: none; }
+    .events-collapse-btn:hover { color: var(--ink); border-color: var(--ink-dim); }
 
-    /* ── Collapsed state ─────────────────────────────────────── */
-    .body.event-feed-collapsed {
-      grid-template-columns: minmax(0, 1fr) 28px;
-    }
-    /* When collapsed the sidebar becomes a 28px strip:
-       grid switches to a single full-height cell containing just the toggle. */
-    .events.collapsed {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .events.collapsed .events-head {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 8px 0 0;
-      border-bottom: none;
-      width: 100%;
-    }
-    .events.collapsed .events-head-label { display: none; }
-    .events.collapsed .filter-pills { display: none; }
-    .events.collapsed .events-collapse-btn {
-      transform: rotate(180deg);
-      padding: 8px 6px;
-    }
+    /* ── Collapsed state: a strip that is one big button ─────── */
+    .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr) 32px; }
+    .events.collapsed .events-head { display: block; padding: 0; border-bottom: none; height: 100%; }
+    .events.collapsed .events-head-label,
+    .events.collapsed .filter-pills,
     .events.collapsed .events-list { display: none; }
+    .events.collapsed { grid-template-rows: 1fr; }
+    .events.collapsed .events-collapse-btn {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 0;
+    }
+    .events.collapsed .chevron { transform: rotate(180deg); }
+    .events.collapsed .when-collapsed {
+      display: block;
+      writing-mode: vertical-rl;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+    }
     /* Event-feed segmented filter — sized down to fit the 320px column.
        Inherits chrome from .seg in design-system.css. */
     .events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; }
@@ -2034,8 +2032,7 @@
     <div class="events" id="event-log-sidebar">
       <div class="events-head">
         <div class="events-head-label">EVENT FEED · <span id="events-count">0/0</span></div>
-        <button class="events-collapse-btn" id="event-feed-toggle" title="Collapse event feed"
-                aria-label="Collapse event feed" aria-expanded="true">◀</button>
+        <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" aria-label="Hide the event feed (E)" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed">EVENT FEED</span></button>
         <div class="seg filter-pills" id="filter-pills">
           <button data-filter="all" class="active">ALL</button>
           <button data-filter="team_a">A</button>
@@ -3260,6 +3257,8 @@ function _resizeCanvas() {
     // Fit-within: pick whichever dimension is the binding constraint.
     let w = availW, h = w / aspect;
     if (h > availH) { h = availH; w = h * aspect; }
+    // The 3D camera can fill any shape; only the flat pitch has a fixed one.
+    if (canvas.classList.contains("view-3d")) { w = availW; h = availH; }
     cssW = Math.round(w);
     cssH = Math.round(h);
     canvas.style.width  = cssW + "px";
@@ -3625,6 +3624,7 @@ function _setView(is3D) {
     b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
   cameraSwitch.hidden = !is3D;
   canvas.classList.toggle("view-3d", is3D);
+  _resizeCanvas();
   try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
   const idx = realTickToIdx.get(currentTick);
   if (idx !== undefined) paintTick(idx);
@@ -3778,6 +3778,24 @@ function _paint3D(tickIdx, fraction) {
 }
 
 try { if (localStorage.getItem("agentpitch.view") === "3d") _setView(true); } catch { /* private mode */ }
+
+// ── Event feed: fold it away to give the pitch the full width ──
+function _setFeedCollapsed(collapsed) {
+  const sidebar = document.getElementById("event-log-sidebar");
+  const btn = document.getElementById("event-feed-toggle");
+  if (!sidebar || !btn) return;
+  sidebar.classList.toggle("collapsed", collapsed);
+  sidebar.parentElement.classList.toggle("event-feed-collapsed", collapsed);
+  btn.setAttribute("aria-expanded", String(!collapsed));
+  btn.title = collapsed ? "Show the event feed (E)" : "Hide the event feed (E)";
+  btn.setAttribute("aria-label", btn.title);
+  try { localStorage.setItem("ap:event-feed-collapsed", collapsed ? "1" : "0"); } catch { /* private mode */ }
+}
+function _toggleFeed() {
+  _setFeedCollapsed(!document.getElementById("event-log-sidebar")?.classList.contains("collapsed"));
+}
+document.getElementById("event-feed-toggle")?.addEventListener("click", _toggleFeed);
+try { if (localStorage.getItem("ap:event-feed-collapsed") === "1") _setFeedCollapsed(true); } catch { /* private mode */ }
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
@@ -4056,6 +4074,8 @@ window.addEventListener("keydown", (e) => {
     seekToTick(currentTick + (e.shiftKey ? 500 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
+  } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _toggleFeed();
   }
 });
 
