@@ -36,7 +36,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 14
-  offensive: 12
+  offensive: 11
   penalty: 8
 - name: Bednarek
   number: 5
@@ -53,7 +53,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 14
-  offensive: 12
+  offensive: 11
   penalty: 6
 - name: Kiwior
   number: 4
@@ -70,7 +70,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 11
   penalty: 7
 - name: Zaidu
   number: 12
@@ -87,7 +87,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 14
-  offensive: 12
+  offensive: 11
   penalty: 7
 - name: Froholdt
   number: 8
@@ -104,7 +104,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 13
-  offensive: 11
+  offensive: 10
   penalty: 13
 - name: Rosario
   number: 13
@@ -121,7 +121,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 13
-  offensive: 11
+  offensive: 10
   penalty: 8
 - name: Gabri Veiga
   number: 10
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 11
+  offensive: 10
   penalty: 14
 - name: Pepê
   number: 11
@@ -155,7 +155,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 10
-  offensive: 8
+  offensive: 7
   penalty: 12
 - name: Samu
   number: 9
@@ -172,7 +172,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 10
-  offensive: 8
+  offensive: 7
   penalty: 15
 - name: William Gomes
   number: 7
@@ -189,5 +189,5 @@ players:
   heading: 7
   jumping: 10
   discipline: 10
-  offensive: 8
+  offensive: 7
   penalty: 13

@@ -7,7 +7,7 @@
 
 A simulated match packs a real one into a few minutes, so counts such as passes
 or throw-ins cannot be compared one to one. The report therefore compares goals
-and shots per match, and everything else as a ratio (per shot, per goal). Nine
+and shots per match, and everything else as a ratio (per shot, per goal). Fourteen
 minutes give about as many goals and shots as a real match.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-for path in (ROOT, ROOT / "clubs2026"):
+for path in (ROOT, ROOT / "clubs2026", ROOT / "tools"):
     sys.path.insert(0, str(path))
 
 import build  # noqa: E402  (clubs2026/build.py)
@@ -54,6 +54,7 @@ def simulate(job: tuple) -> dict:
     match, seed, overrides, out, minutes = job
     from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, SimulationConfig
     from src.orchestration.tick_engine import TickEngine
+    from trusted_strategies import trusted
 
     match_id = f"{match['home']}-vs-{match['away']}-{match['date'][5:]}-s{seed}"
     config = MatchConfig(
@@ -61,7 +62,8 @@ def simulate(job: tuple) -> dict:
                           field_height=60.0, match_id=match_id),
         simulation=SimulationConfig(**overrides), output=OutputConfig(log_dir=out),
         team_a=_team(match, "home", "team_a"), team_b=_team(match, "away", "team_b"))
-    TickEngine().run_match(config, team_codes={slot: build.strategy(match[side]) for side, slot in SIDES})
+    with trusted():
+        TickEngine().run_match(config, team_codes={slot: build.strategy(match[side]) for side, slot in SIDES})
     folder = next(p for p in Path(out).iterdir() if p.name.endswith(match_id))
     return {"id": match["id"], "seed": seed, **measure(folder)}
 
@@ -208,7 +210,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=2, help="matches per fixture (default 2)")
     parser.add_argument("--first-seed", type=int, default=1)
     parser.add_argument("--only", help="fixtures of this club only")
-    parser.add_argument("--minutes", type=int, default=9, help="length of a match (default 9)")
+    parser.add_argument("--minutes", type=int, default=14, help="length of a match (default 14)")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
     parser.add_argument("--out", help="keep the recorded matches in this directory")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
