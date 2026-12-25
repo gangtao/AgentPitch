@@ -468,7 +468,7 @@ class GameStateManager:
             if not isinstance(last, int):
                 cooldown_remaining = 0
             else:
-                cooldown_remaining = max(0, last + cd - current_tick)
+                cooldown_remaining = max(0, last + self.cooldown_ticks(player_id, cd) - current_tick)
 
         # ADR-0022: per-tick dynamic formation_position from the team's
         # current phase zone. The zone center shifts in BOTH dimensions:
@@ -750,12 +750,19 @@ class GameStateManager:
     # get_last_action_tick(); ARE Phase 3/7 record via record_action_cooldown().
     # -----------------------------------------------------------------
 
-    def record_action_cooldown(self, player_id: str, tick: int) -> None:
+    def record_action_cooldown(self, player_id: str, tick: int, ticks: int | None = None) -> None:
         """Mark this player as having taken a non-trivial action at `tick`.
 
-        Single timer per player — see ADR-0015 (amended 2026-04-22).
+        Single timer per player — see ADR-0015 (amended 2026-04-22). `ticks` is a
+        cooldown of its own for this action, None the configured one.
         """
         self.state.players[player_id]["last_action_tick"] = tick
+        self.state.players[player_id]["cooldown_ticks"] = ticks
+
+    def cooldown_ticks(self, player_id: str, default: int) -> int:
+        """Length of the cooldown that follows this player's last action."""
+        ticks = self.state.players[player_id].get("cooldown_ticks")
+        return default if ticks is None else min(ticks, default)
 
     def get_last_action_tick(self, player_id: str) -> int:
         """Return the tick when this player last took a non-trivial action.
