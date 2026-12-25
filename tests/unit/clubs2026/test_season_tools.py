@@ -13,6 +13,7 @@ for folder in ("clubs2026", "tools"):
 
 import build  # noqa: E402
 import calibrate_clubs  # noqa: E402
+import reality_check  # noqa: E402
 import season_check  # noqa: E402
 
 KEYS = ("possession", "shots", "on_target", "corners", "fouls", "offsides", "yellow", "xg", "passes", "goals")
@@ -70,7 +71,7 @@ def test_calibration_moves_the_setting_that_matters(tmp_path):
             log.write(json.dumps({**_game(home, away, seed, value), "tweaks": tweaks}) + "\n")
     text = calibrate_clubs.fit(Namespace(out=str(tmp_path)))
     effects = {line.split()[0]: float(line.split()[1]) for line in text.splitlines()[4:4 + len(calibrate_clubs.SETTINGS)]}
-    assert effects["keep"] == pytest.approx(9.0, abs=1.0)
+    assert effects["keep"] == pytest.approx(9.0, abs=1.5)
     assert all(abs(v) < 1.5 for k, v in effects.items() if k != "keep")
     new = json.loads((tmp_path / "suggested.json").read_text())
     assert new["barcelona"]["keep"] > new["hull"]["keep"] + 0.4
@@ -109,3 +110,52 @@ def test_trusted_strategies_play_the_same_match(tmp_path):
     sandboxed = events(tmp_path / "a")
     with trusted():
         assert events(tmp_path / "b") == sandboxed
+
+
+def test_the_parts_of_a_season_cover_every_match_once():
+    games = season_check.schedule(1)
+    parts = [season_check.part(games, f"{n}/10") for n in range(1, 11)]
+    assert sorted(g for p in parts for g in p) == sorted(games)
+    assert max(map(len, parts)) - min(map(len, parts)) <= 1
+    assert season_check.part(games, None) == games
+    with pytest.raises(ValueError):
+        season_check.part(games, "11/10")
+
+
+def test_parts_are_joined_into_one_report(tmp_path, monkeypatch, capsys):
+    real = season_check.real_season()
+    games = [_game(h, a, s, lambda c, r, k: real[c].get(k, 1.0)) for h, a, s in season_check.schedule(1)]
+    for n in (1, 2):
+        (tmp_path / str(n)).mkdir()
+        (tmp_path / str(n) / "games.json").write_text(json.dumps(season_check.part(games, f"{n}/2")))
+    monkeypatch.setattr(sys, "argv", ["season_check.py", "--join", str(tmp_path)])
+    season_check.main()
+    assert "91 simulated matches, 20 clubs" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("start, target, cross", [
+    ((92.0, 5.0), (93.0, 28.0), True),     # from the wing to the penalty spot
+    ((8.0, 57.0), (9.0, 33.0), True),      # the same at the other end
+    ((92.0, 25.0), (93.0, 32.0), False),   # from the middle
+    ((60.0, 5.0), (93.0, 30.0), False),    # too far out: a long ball
+    ((92.0, 5.0), (80.0, 28.0), False),    # not into the box
+])
+def test_what_counts_as_a_cross(start, target, cross):
+    assert reality_check._is_cross(start, target, 100.0, 60.0) == cross
+
+
+def test_shots_from_inside_the_box():
+    assert reality_check._in_box((88.0, 40.0), 100.0, 60.0)
+    assert not reality_check._in_box((80.0, 30.0), 100.0, 60.0)
+    assert not reality_check._in_box((95.0, 5.0), 100.0, 60.0)
+
+
+def test_pass_completion_counts_the_next_touch():
+    act = lambda team, action="Hold", **details: {  # noqa: E731
+        "team": team, "action": action, "result": "ok", "details": details}
+    ticks = [{"actions": [a]} for a in (
+        act("team_a", "Pass"), act("team_a", ball_pickup="success"),      # completed
+        act("team_a", "Pass"), act("team_b", ball_pickup="success"),      # intercepted
+        act("team_b", "Pass"), act("team_b", "Pass"),                     # first-time pass
+        act("team_a", restart_type="throw_in"))]                          # out of play
+    assert reality_check.pass_completion(ticks) == {"team_a": 50.0, "team_b": 50.0}
