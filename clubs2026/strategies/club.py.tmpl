@@ -5,7 +5,7 @@ T = @@PARAMS@@
 S = @@SLOTS@@
 MEM = [None]
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
-PATIENCE = 0.45 * T["shoot"] / 0.027   # how much better a pass must be than a shot
+PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.02 + 0.03 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.06   # how far beyond the last defender a runner still looks onside to the passer
 
