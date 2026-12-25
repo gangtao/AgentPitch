@@ -27,3 +27,10 @@ def test_view_controls_exist_in_both_viewers(page, script):
     for token in ('id="view-switch"', 'data-view="3d"', 'id="camera-switch"', 'data-camera="behind"'):
         assert token in html
     assert "window.Pitch3D.create()" in js and "ball_height" in js
+
+
+def test_every_player_gets_the_same_kind_of_label():
+    """Names near the camera and numbers far away in one picture looked like a bug (issue #149)."""
+    js = (STATIC / "pitch3d.js").read_text(encoding="utf-8")
+    assert "text: p.name || p.number" in js
+    assert "p.name : p.number" not in js
