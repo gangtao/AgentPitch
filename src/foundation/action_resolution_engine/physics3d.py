@@ -93,6 +93,10 @@ NET_DEPTH = 1.9
 STANDS = 9.0
 
 # A tackle or a blocked pass this close to a line often sends the ball over it.
+CROSS_DEPTH = 20.0               # a cross comes from this close to the goal line ...
+CROSS_WIDE = 11.0                # ... and at least this far from the middle
+CROSS_BLOCK_EFFORT = 0.85        # share of his ability a defender has ready for it
+CROSS_BEHIND = 0.6               # share of blocked crosses that go straight behind
 LINE_ZONE = 8.0
 
 
@@ -757,10 +761,13 @@ class Physics3D:
         effort = 1.0 if self._is_shot else 0.15 + 0.85 * alert
         if danger:
             effort = max(effort, 0.7)
+        cross = not self._is_shot and self._against_cross(ball, player)
+        if cross:
+            effort = max(effort, CROSS_BLOCK_EFFORT)
         block = bulk / (bulk + (5.2 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
-        if danger:
+        if danger or cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
             heading, pace = self._behind(ball, player["team"], pid, tick), 9.0 + 0.3 * player["strength"]
             self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 1.0), tick)
             self._ricochet = True
@@ -796,6 +803,15 @@ class Physics3D:
         return any(p["team"] != player["team"]
                    and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < DANGER_RADIUS
                    for p in on_pitch.values())
+
+    def _against_cross(self, ball: BallState, player: dict) -> bool:
+        """A defender out wide near his own goal line expects the cross and blocks it."""
+        if player["role"] == "GK" or player["team"] == self.are._last_touching_team:
+            return False
+        pitch = self._pitch()
+        own_x = pitch.width - self._opponent_goal_x(player["team"])
+        return (abs(ball.x - own_x) < CROSS_DEPTH
+                and abs(ball.y - (pitch.goal_bottom + pitch.goal_top) / 2.0) > CROSS_WIDE)
 
     def _behind(self, ball: BallState, team: str, pid: str, tick: int) -> float:
         """Direction that puts the ball over the own goal line, clear of the post."""
@@ -870,9 +886,9 @@ class Physics3D:
         up = self._draw(tick, pid, "header_height")
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
-        target = (goal_x, centre_y + side * (0.8 * half + spread * 0.35 * distance))
-        aim = up * (0.66 * pitch.crossbar + spread * 0.25 * distance)
-        speed = 13.0 + 0.25 * player["strength"]
+        target = (goal_x, centre_y + side * (0.8 * half + (0.2 + 0.5 * spread) * distance))
+        aim = up * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
+        speed = 12.0 + 0.25 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
         vz += (aim - ball.z) * speed / max(1.0, distance)

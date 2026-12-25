@@ -5,6 +5,7 @@ T = {'press': 0.74, 'line': 0.77, 'keep': 0.72, 'direct': 0.83, 'width': 1.05, '
 S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('DM', -0.1), ('DM', 0.1), ('WG', -0.38), ('AM', 0.0), ('WG', 0.38), ('ST', 0.0)]
 MEM = [None]
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
+WING = 0.02 + 0.03 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.06   # how far beyond the last defender a runner still looks onside to the passer
 
 
@@ -63,8 +64,11 @@ def decide(game_state, player_state, history):
         return 0.9 * 2.718 ** (-0.144 * r) * (dx / r) ** 1.3
 
     def value(p):
-        a = adv(p)
-        return 0.008 + 0.12 * a * a * a + 0.75 * xg(p)
+        a, w = adv(p), abs(p[1] - gy)
+        v = 0.008 + 0.12 * a * a * a + 0.75 * xg(p)
+        if w > 13.0 and a > 0.66:
+            v += WING * min(1.0, (a - 0.66) / 0.16)   # from here he can cross
+        return v
 
     ba = adv(bp)
     own_ball = cid is not None and P[cid]["team"] == team
@@ -217,7 +221,7 @@ def decide(game_state, player_state, history):
             tilt = 0.04
             if adv(pos) > 0.62:
                 # wide men go for the byline first, then turn in
-                tilt = 0.08 if abs(pos[1] - gy) > 14 and adv(pos) < 0.86 else 0.5
+                tilt = 0.05 if abs(pos[1] - gy) > 13 and adv(pos) < 0.92 else 0.5
             # cross, or cut it back, once a wide man has got to the end of the pitch
             if adv(pos) > 0.8 and abs(pos[1] - gy) > 12:
                 best, bs = None, 0.0
