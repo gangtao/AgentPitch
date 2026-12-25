@@ -43,6 +43,8 @@ REORDER = {
         "Tzolakis,Norton-Cuffy,Ajayi,Egan,Mendy,Coyle,Thomas,Gourna-Douath,Slater,Belloumi,Crooks",
     ("porto", "Diogo Costa,Alberto Costa,Bednarek,Kiwior,Zaidu,Gabri Veiga,Rosario,Froholdt,William Gomes,Samu,Pepê"):
         "Diogo Costa,Alberto Costa,Bednarek,Kiwior,Zaidu,Froholdt,Rosario,Gabri Veiga,Pepê,Samu,William Gomes",
+    ("rb_leipzig", "Vandevoordt,Baku,Lukeba,Orbán,Raum,El Aynaoui,Banzuzi,Gruda,Baumgartner,Nusa,Rômulo"):
+        "Vandevoordt,Baku,Lukeba,Orbán,Raum,Banzuzi,El Aynaoui,Baumgartner,Gruda,Rômulo,Nusa",
     ("real_sociedad", "Remiro,Fort,Jon Martín,Sarr,Sergio Gómez,Sučić,Turrientes,Gorrotxategi,Guedes,Kubo,Oyarzabal"):
         "Remiro,Fort,Jon Martín,Sarr,Sergio Gómez,Turrientes,Gorrotxategi,Sučić,Kubo,Oyarzabal,Guedes",
 }
