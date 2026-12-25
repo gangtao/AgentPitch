@@ -1,0 +1,111 @@
+"""Issue #165 — comparing whole seasons and calibrating the clubs."""
+import json
+import random
+import sys
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+for folder in ("clubs2026", "tools"):
+    sys.path.insert(0, str(ROOT / folder))
+
+import build  # noqa: E402
+import calibrate_clubs  # noqa: E402
+import season_check  # noqa: E402
+
+KEYS = ("possession", "shots", "on_target", "corners", "fouls", "offsides", "yellow", "xg", "passes", "goals")
+
+
+def _game(home, away, seed, value):
+    side = lambda club, rival: {k: value(club, rival, k) for k in KEYS}  # noqa: E731
+    return {"clubs": {"home": home, "away": away}, "seed": seed,
+            "home": side(home, away), "away": side(away, home)}
+
+
+def test_every_club_has_real_averages():
+    assert set(season_check.real_season()) == set(build.tactics())
+
+
+def test_each_pair_of_a_league_meets_once_per_round():
+    games = season_check.schedule(2)
+    real = season_check.real_season()
+    assert len(games) == 2 * (55 + 36)
+    assert all(real[h]["league"] == real[a]["league"] for h, a, _ in games)
+    first = {frozenset(g[:2]): g[0] for g in games if g[2] == 1}
+    second = {frozenset(g[:2]): g[0] for g in games if g[2] == 2}
+    assert len(first) == 91 and all(first[pair] != second[pair] for pair in first)
+
+
+def test_a_perfect_season_correlates_perfectly():
+    real = season_check.real_season()
+    games = [_game(h, a, s, lambda c, r, k: real[c].get(k, 1.0)) for h, a, s in season_check.schedule(1)]
+    lines = {line.split()[0]: line.split() for line in season_check.report(games).splitlines() if line.strip()}
+    assert float(lines["possession"][-1]) == pytest.approx(1.0)
+    assert float(lines["shots"][3]) == pytest.approx(1.0)
+    assert "68.9/68.9" in season_check.report(games)
+
+
+def test_a_match_can_be_played_with_other_settings(tmp_path):
+    game = season_check.play(("hull", "leeds", 1, {}, 1, str(tmp_path), {"hull": {"press": 1.0}}))
+    assert game["clubs"] == {"home": "hull", "away": "leeds"}
+    assert game["home"]["failures"] == game["away"]["failures"] == 0
+    assert not list(tmp_path.iterdir()), "recorded matches are removed"
+
+
+def test_calibration_moves_the_setting_that_matters(tmp_path):
+    """If only `keep` drives possession, clubs with much of the ball must get a high `keep`."""
+    pytest.importorskip("numpy")
+    rng = random.Random(1)
+    keep = calibrate_clubs.SETTINGS.index("keep")
+    with (tmp_path / "games.jsonl").open("w") as log:
+        for home, away, seed in season_check.schedule(4):
+            tweaks = {c: calibrate_clubs.shifted(c, rng) for c in (home, away)}
+
+            def value(club, rival, key, t=tweaks):
+                if key == "possession":
+                    return 50.0 + 30.0 * (t[club]["keep"] - t[rival]["keep"])
+                return 10.0 + rng.gauss(0.0, 0.5)
+            log.write(json.dumps({**_game(home, away, seed, value), "tweaks": tweaks}) + "\n")
+    text = calibrate_clubs.fit(Namespace(out=str(tmp_path)))
+    effects = {line.split()[0]: float(line.split()[1]) for line in text.splitlines()[4:4 + len(calibrate_clubs.SETTINGS)]}
+    assert effects["keep"] == pytest.approx(9.0, abs=1.0)
+    assert all(abs(v) < 1.5 for k, v in effects.items() if k != "keep")
+    new = json.loads((tmp_path / "suggested.json").read_text())
+    assert new["barcelona"]["keep"] > new["hull"]["keep"] + 0.4
+    assert all(0.0 <= v <= 1.0 for t in new.values() for k, v in t.items() if k != "shoot")
+    assert keep == 2
+
+
+def test_encoding_round_trips():
+    for tactics in build.tactics().values():
+        back = calibrate_clubs.decode(calibrate_clubs.encode(tactics))
+        assert back == pytest.approx({k: tactics[k] for k in calibrate_clubs.SETTINGS}, abs=0.006)
+
+
+def test_trusted_strategies_play_the_same_match(tmp_path):
+    """Skipping the sandbox must not change a single event."""
+    from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, PlayerConfig, TeamConfig
+    from src.orchestration.tick_engine import TickEngine
+    from trusted_strategies import trusted
+
+    def events(folder):
+        teams = {}
+        for slot, club in (("team_a", "liverpool"), ("team_b", "hull")):
+            squad = build.squad(club)
+            squad.pop("bench", None)
+            players = [PlayerConfig(**p, player_id=f"{slot}_{i}") for i, p in enumerate(squad.pop("players"))]
+            teams[slot] = TeamConfig(**squad, players=players)
+        config = MatchConfig(match=MatchParams(seed=3, tick_rate=10, duration_minutes=1, field_width=100.0,
+                                               field_height=60.0, match_id="same"),
+                             output=OutputConfig(log_dir=str(folder)), **teams)
+        TickEngine().run_match(config, team_codes={"team_a": build.strategy("liverpool"),
+                                                   "team_b": build.strategy("hull")})
+        return next(folder.iterdir()).joinpath("events.jsonl").read_text(encoding="utf-8")
+
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    sandboxed = events(tmp_path / "a")
+    with trusted():
+        assert events(tmp_path / "b") == sandboxed

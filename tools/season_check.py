@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Does every club play like itself? A simulated season against the real averages.
+
+    python tools/season_check.py                     # one round robin per league
+    python tools/season_check.py --rounds 2 --out /tmp/season
+
+The Premier League clubs of clubs2026/ play each other, and so do the LaLiga
+clubs. Each club's averages are compared with its real season so far
+(clubs2026/data/season_averages.csv). The real averages are against the whole
+league, the simulated ones against the clubs of the set, which are a little
+stronger than the league as a whole.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import statistics
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from itertools import combinations
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+for path in (ROOT, ROOT / "clubs2026", ROOT / "tools"):
+    sys.path.insert(0, str(path))
+
+import build  # noqa: E402  (clubs2026/build.py)
+import reality_check  # noqa: E402
+
+STATS = ("possession", "shots", "shots_against", "on_target", "on_target_against", "corners",
+         "fouls", "offsides", "yellow", "xg", "xg_against", "passes")
+LEAGUES = ("premier_league", "laliga")
+
+
+def real_season() -> dict[str, dict]:
+    """club -> real averages per match (missing values are left out)."""
+    text = (build.HERE / "data/season_averages.csv").read_text(encoding="utf-8")
+    rows = csv.DictReader(line for line in text.splitlines() if not line.startswith("#"))
+    return {r["club"]: {"league": r["league"], **{k: float(v) for k, v in r.items()
+                                                 if k not in ("club", "league") and v}} for r in rows}
+
+
+def schedule(rounds: int, first_seed: int = 1) -> list[tuple[str, str, int]]:
+    """(home, away, seed): every pair of a league meets once per round, home advantage alternating."""
+    real = real_season()
+    games = []
+    for r in range(rounds):
+        for league in LEAGUES:
+            clubs = [c for c in real if real[c]["league"] == league]
+            for i, (a, b) in enumerate(combinations(clubs, 2)):
+                games.append((*((a, b) if (i + r) % 2 else (b, a)), first_seed + r))
+    return games
+
+
+def play(job: tuple) -> dict:
+    """One match between the latest line-ups. `tweaks`: club -> tactical settings to override."""
+    home, away, seed, overrides, minutes, out, tweaks = job
+    from src.foundation.config_models import (
+        MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig)
+    from src.orchestration.tick_engine import TickEngine
+    from trusted_strategies import trusted
+
+    teams, codes = {}, {}
+    for club, slot in ((home, "team_a"), (away, "team_b")):
+        data = build.squad(club)
+        players = [PlayerConfig(**p, player_id=f"{slot}_{i}") for i, p in enumerate(data.pop("players"))]
+        bench = [PlayerConfig(**p, player_id=f"{slot}_{11 + i}") for i, p in enumerate(data.pop("bench", []))]
+        teams[slot] = TeamConfig(**data, players=players, bench=bench)
+        codes[slot] = build.strategy(club, **tweaks.get(club, {}))
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        config = MatchConfig(
+            match=MatchParams(seed=seed, tick_rate=10, duration_minutes=minutes, field_width=100.0,
+                              field_height=60.0, match_id=f"{home}-vs-{away}-s{seed}"),
+            simulation=SimulationConfig(**overrides), output=OutputConfig(log_dir=folder), **teams)
+        with trusted():
+            TickEngine().run_match(config, team_codes=codes)
+        result = reality_check.measure(next(Path(folder).iterdir()))
+    for side in ("home", "away"):
+        result[side].pop("distances")
+    return {"clubs": {"home": home, "away": away}, "seed": seed, **result}
+
+
+def averages(games: list[dict]) -> dict[str, dict[str, float]]:
+    """club -> simulated averages per match, named like the real ones."""
+    per_club: dict[str, list[dict]] = {}
+    for g in games:
+        for side, other in (("home", "away"), ("away", "home")):
+            row = dict(g[side])
+            row.update({f"{k}_against": g[other][k] for k in ("shots", "on_target", "xg", "goals")})
+            per_club.setdefault(g["clubs"][side], []).append(row)
+    return {club: {k: statistics.mean(r[k] for r in rows) for k in rows[0]} for club, rows in per_club.items()}
+
+
+def report(games: list[dict]) -> str:
+    real, sim = real_season(), averages(games)
+    clubs = [c for c in real if c in sim]
+    lines = [f"{len(games)} simulated matches, {len(clubs)} clubs", "",
+             f"{'per club and match':20s}{'real':>8s}{'sim':>8s}{'sim/real':>10s}{'spread r/s':>14s}{'correlation':>13s}"]
+    for key in STATS:
+        pairs = [(real[c][key], sim[c][key]) for c in clubs if key in real[c]]
+        r, s = [p[0] for p in pairs], [p[1] for p in pairs]
+        lines.append(f"{key:20s}{statistics.mean(r):8.2f}{statistics.mean(s):8.2f}"
+                     f"{statistics.mean(s) / statistics.mean(r):10.2f}"
+                     f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
+    lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
+              ("possession", "shots", "against", "corners", "fouls", "offsides", "goals sim"))]
+    for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
+        cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" for k in
+                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides")]
+        lines.append(f"{c:18s}" + "".join(f"{x:>14s}" for x in cells)
+                     + f"{sim[c]['goals']:9.1f}-{sim[c]['goals_against']:.1f}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--rounds", type=int, default=1, help="round robins per league (91 matches each)")
+    parser.add_argument("--first-seed", type=int, default=1)
+    parser.add_argument("--minutes", type=int, default=14)
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
+    parser.add_argument("--out", help="write report.txt and games.json to this directory")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    args = parser.parse_args()
+
+    import yaml
+    overrides = {k: yaml.safe_load(v) for k, v in (kv.split("=", 1) for kv in args.set)}
+    with tempfile.TemporaryDirectory() as tmp:
+        jobs = [(h, a, seed, overrides, args.minutes, tmp, {}) for h, a, seed in schedule(args.rounds, args.first_seed)]
+        with ProcessPoolExecutor(args.jobs, initializer=reality_check._quiet) as pool:
+            games = list(pool.map(play, jobs))
+    text = report(games)
+    print(text)
+    if args.out:
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "report.txt").write_text(text + "\n", encoding="utf-8")
+        (out / "games.json").write_text(json.dumps(games), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

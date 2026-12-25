@@ -36,7 +36,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 7
 - name: Hill
   number: 5
@@ -53,7 +53,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 6
 - name: António Silva
   number: 14
@@ -70,7 +70,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 5
 - name: Truffert
   number: 3
@@ -87,7 +87,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 8
 - name: Adams
   number: 12
@@ -104,7 +104,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 8
 - name: Scott
   number: 8
@@ -121,7 +121,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 11
 - name: Rayan
   number: 37
@@ -138,7 +138,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 14
 - name: Kluivert
   number: 19
@@ -155,7 +155,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 15
 - name: Tavernier
   number: 16
@@ -172,7 +172,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13
 - name: Evanilson
   number: 9
@@ -189,5 +189,5 @@ players:
   heading: 13
   jumping: 14
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13

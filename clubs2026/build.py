@@ -98,7 +98,9 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
     order = REORDER.get((club, ",".join(lineup)))
     names = order.split(",") if order else lineup
     slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
-    players = {n: {"number": shirt_numbers()[club][n], **p} for n, p in players.items()}
+    # Hard-tackling clubs foul more: the rating drives both.
+    players = {n: {"number": shirt_numbers()[club][n], **p, "offensive": max(1, min(20, round(p["offensive"] * t.get("aggression", 1.0))))}
+               for n, p in players.items()}
     eleven = [{"name": n, **players[n], "role": ROLE.get(s[0], "GK")} for n, s in zip(names, slots, strict=True)]
     rest = [n for n in (bench if bench is not None else players) if n in players and n not in names]
     subs = [{"name": n, **players[n]} for n in rest][:12]
@@ -111,7 +113,7 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
 def strategy(club: str, **override) -> str:
     """Source of the club's strategy."""
     t = {**tactics()[club], **override}
-    keys = ("press", "line", "keep", "direct", "width", "overlap", "behind", "mark", "left", "shoot")
+    keys = ("press", "line", "keep", "direct", "width", "overlap", "cross", "behind", "mark", "left", "shoot")
     title = f"{t['name']}, {t['formation']}." + (f" {t['style']}" if t.get("style") else "")
     slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
     return ((HERE / "strategies/club.py.tmpl").read_text(encoding="utf-8")
