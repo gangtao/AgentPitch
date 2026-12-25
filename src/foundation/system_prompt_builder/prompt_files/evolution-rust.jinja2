@@ -1,4 +1,4 @@
-{# version: 1.11 #}
+{# version: 1.12 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide_logic() function used by both teams in any roster or
 field size. The function must work without modification when called for
@@ -200,7 +200,15 @@ serde_json, the structs/enums already defined in the boilerplate. DO NOT use
 std::process, std::fs, std::net, std::thread, unsafe, or any FFI other than
 the declared `host::random_u64` extern.
 
-=== SECTION 10: TASK ===
+{% if tactics %}=== FOOTBALL TACTICS ===
+How real teams play, translated into positions, distances and conditions you can
+code. Decide on a formation, a style and one role per slot first, then write the
+code from them. Use it to find out which part of the plan failed, and keep
+the roles of the previous strategy unless the match shows that one does not work.
+
+{{ tactics }}
+
+{% endif %}=== SECTION 10: TASK ===
 Revise the decide_logic() function above to address the weaknesses shown in
 the match log. Keep what worked. Change what failed.
 Return the COMPLETE revised lib.rs — all boilerplate unchanged, only decide_logic() updated.

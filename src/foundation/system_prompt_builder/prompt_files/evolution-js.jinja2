@@ -1,4 +1,4 @@
-{# version: 1.11 #}
+{# version: 1.12 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() function used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -212,7 +212,15 @@ eval, Function constructor, or any global that is not explicitly listed.
 Available globals: Math, JSON, Object, Array, Number, String, Boolean,
 parseInt, parseFloat, isNaN, isFinite.
 
-=== SECTION 12: TASK ===
+{% if tactics %}=== FOOTBALL TACTICS ===
+How real teams play, translated into positions, distances and conditions you can
+code. Decide on a formation, a style and one role per slot first, then write the
+code from them. Use it to find out which part of the plan failed, and keep
+the roles of the previous strategy unless the match shows that one does not work.
+
+{{ tactics }}
+
+{% endif %}=== SECTION 12: TASK ===
 Revise the decide() function above to address the weaknesses shown in the match log.
 Keep what worked. Change what failed. Return only the complete revised function.
 

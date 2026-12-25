@@ -257,7 +257,7 @@ class TestAC8TemplateVersion:
         # 2.9 → 2.10: issue #71 — added SHOOTING DISCIPLINE guidance to
         #            SECTION 8 so the carrier shoots from the edge of the area
         #            instead of recycling (the zero-shot dead zone).
-        assert result.template_version == "2.18"
+        assert result.template_version == "2.19"
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +275,7 @@ class TestAC8TemplateVersion:
 class TestAC10TokenSanityBounds:
     def test_estimate_in_range(self):
         result = build_generation_prompt()
-        assert 0 < result.estimated_tokens < 9000
+        assert 0 < result.estimated_tokens < 15_000
 
 
 # ---------------------------------------------------------------------------

@@ -58,12 +58,29 @@ Use the LLM tab to ask a language model to write the strategy for you.
 2. Write a **Prompt** describing the playing style you want — for example:
    > *Write a strategy that focuses on dribbling through the midfield and shoots from outside the penalty area.*
    Leave the prompt empty to let the model apply general best-practice tactics.
+
+   Name formations, styles and roles, in English or Chinese: `4-3-3, high press, false nine` or `5-4-1 防守反击，自由人`. The model then also gets their description from the [tactics skill](#tactics-skill).
 3. Select a **Provider** and **Model** from the dropdowns (populated from your LLM Config).
 4. Click **Generating…** to start. A status bar shows the active provider and elapsed time.
 
 The model uses the `generation.jinja2` prompt template (version and size shown under the language picker) which injects the full `decide()` API contract, field dimensions, and player attribute schema before your prompt. Once generation completes the strategy is saved automatically and you are returned to the list.
 
 ---
+
+## Tactics skill
+
+`src/foundation/system_prompt_builder/skills/soccer-tactics/` holds football knowledge written for programs: positions as fractions of the pitch, distances and conditions instead of slogans.
+
+| File | Content |
+|---|---|
+| `SKILL.md` | Playbook: coordinates, four phases, ten rules, overview of styles, formations and roles |
+| `references/formations.md` | Nine formations plus 5v5 and 7v7: slots in attack and in the block, strengths, weaknesses, choice against an opponent |
+| `references/styles.md` | Possession, high press, mid-block, counter, direct, wing play, catenaccio, relational play; a table of team settings and what they mean in code |
+| `references/roles.md` | 37 roles from sweeper-keeper and libero to shadow striker and false nine: where to stand, runs, passes, transitions |
+| `references/principles.md` | Build-up, pass selection, movement, block, pressing, marking, transitions, cover while attacking |
+| `references/set-pieces.md`, `code-patterns.md`, `evidence.md` | Set pieces; a complete example strategy; studies and articles used |
+
+The generation prompt always contains the playbook and, for Python, the example. It adds the entries that your prompt names; a formation brings its usual roles. The evolution prompt does the same with the comment at the top of the previous strategy. The folder is an ordinary skill, so assistants that support skills can also use it when you write a strategy together with them.
 
 ## The `decide()` contract
 
