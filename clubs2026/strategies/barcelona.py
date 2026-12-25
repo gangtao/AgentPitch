@@ -53,14 +53,15 @@ def decide(game_state, player_state, history):
         m = (dx * dx + dy * dy) ** 0.5
         if m < 0.7:
             return Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.25, min(speed, m / 4.0)))
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed, m / 4.0)))
 
     def shift(t, urgent=False):
-        """Take up a position: jog for small corrections, sprint only when it matters."""
+        """Take up a position: walk near it, jog when further away, sprint only when it matters."""
         m = dist(pos, t)
         if urgent and m > 4.0:
             return go(t, 1.0 if player_state["sprint_energy"] > 15 else 0.75)
-        return go(t, min(0.6, 0.2 + m / 32.0))
+        walk = 1.5 / (0.5 * player_state["speed"])
+        return go(t, walk if m < 8.0 else min(0.5, walk + (m - 8.0) / 40.0))
 
     def xg(p):
         dx = abs(opp_x - p[0])
@@ -182,7 +183,10 @@ def decide(game_state, player_state, history):
         bd = max(1.0, abs(bp[0] - own_x))
         if ba < 0.25:
             out = min(4.0, bd * 0.3)
-        return go((own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / bd)))
+        t = (own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / bd))
+        # no small steps all the time: he moves when he is well off his spot
+        MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.5)
+        return go(t) if MEM[1] else Hold()
 
     # ---------- taking a restart ----------
     if player_state["has_ball"] and kicker == me_id:
@@ -314,14 +318,14 @@ def decide(game_state, player_state, history):
 
     # ---------- team shape ----------
     if attacking:
-        lo, hi = {"CB": (0.08, 0.56), "FB": (0.16, 0.58 + 0.2 * T["overlap"]), "WB": (0.2, 0.8), "DM": (0.22, 0.66),
+        lo, hi = {"CB": (0.08, 0.61), "FB": (0.16, 0.61 + 0.2 * T["overlap"]), "WB": (0.2, 0.8), "DM": (0.22, 0.66),
                   "CM": (0.26, 0.76), "AM": (0.38, 0.86), "WM": (0.34, 0.84), "WG": (0.44, 0.9), "ST": (0.5, 0.93)}[line]
         if line not in ("CB", "ST"):
             hi += 0.4 * (T["commit"] - 0.5)     # how many men join the attack
         wide = {"CB": 1.1, "FB": 1.05, "WB": 1.05}.get(line, 1.0) * T["width"]
         slide = 0.22
     else:
-        lo, hi = {"CB": (0.07, 0.40), "FB": (0.07, 0.42), "WB": (0.08, 0.44), "DM": (0.13, 0.50),
+        lo, hi = {"CB": (0.07, 0.47), "FB": (0.07, 0.48), "WB": (0.08, 0.5), "DM": (0.13, 0.50),
                   "CM": (0.14, 0.53), "AM": (0.22, 0.62), "WM": (0.15, 0.55), "WG": (0.18, 0.60), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
         wide, slide = 0.72, 0.42
@@ -436,10 +440,10 @@ def decide(game_state, player_state, history):
             a = max(a, edge - 0.13 + 0.1 * T["behind"])
     a = min(a, edge) if line not in ("CB", "DM") else a
     burst = False
-    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.4):
+    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25):
         wide_ball = abs(bp[1] - gy) > 13
         far = 1.0 if bp[1] < gy else -1.0
-        burst = ba > 0.7 and wide_ball or ba > 0.83
+        burst = ba > 0.72
         if line == "ST":
             home = at(min(edge, max(ba, 0.9)), gy - far * (2.5 if wide_ball else 0.0) + side * 8.0)
         elif line in ("WG", "WM") and (side * d * (bp[1] - cy) < 0) and wide_ball:
