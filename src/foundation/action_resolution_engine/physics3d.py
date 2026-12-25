@@ -521,6 +521,10 @@ class Physics3D:
                                                 action.power * POWER_TO_SPEED, spin),
                 "height": 0.0, "spin": (0.0, 0.0, spin), "aim_height": round(height, 2)}
 
+    @property
+    def penalty_in_flight(self) -> bool:
+        return self._penalty is not None
+
     def penalty_velocity(self, taker: dict, penalty: dict, tick: int) -> dict:
         """Launch a penalty (issue #170). Ratings decide how it ends, physics how it looks."""
         pitch = self._pitch()
@@ -595,6 +599,8 @@ class Physics3D:
                                   "position": (ball.x, ball.y), "height": ball.z}
         if self._penalty and leaves == "goal":
             result["penalty"] = True
+        if leaves:
+            self._penalty = None
         if frame_hit:
             result["frame_hit"] = frame_hit
             self._touched(tick, (ball.x, ball.y))
@@ -1014,6 +1020,7 @@ class Physics3D:
         if self._penalty == "saved":
             hold = set_pieces.PENALTY_HELD_SHARE
         if draw < chance * hold:
+            self._penalty = None
             return {"event": "caught", "by": keeper}
         pitch = self._pitch()
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0

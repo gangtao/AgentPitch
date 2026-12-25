@@ -2073,6 +2073,11 @@ class ActionResolutionEngine:
             self.gsm.apply_move(pid, (spot[0] + ux * radius,
                                       spot[1] + uy * radius))
 
+    @property
+    def penalty_pending(self) -> bool:
+        """A penalty has been awarded or is on its way to the goal."""
+        return self._penalty is not None or self.physics.penalty_in_flight
+
     def _live_set_pieces(self) -> bool:
         """Free kicks and penalties are played out rather than resolved at once."""
         return self._physics_3d() and self._sim_flag("restart_walk_in_enabled")

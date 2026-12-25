@@ -123,3 +123,19 @@ def test_strategies_cannot_delay_a_penalty(build):  # noqa: F811
     gsm, are, sandbox = build(seed=5)
     sandbox.actions[_award(gsm, are, (90.0, 25.0))["kicker_id"]] = Hold()
     assert _until_kick(are)[1]["penalty_kick"]
+
+
+def test_a_penalty_is_pending_until_it_is_decided(build):  # noqa: F811
+    for seed in range(12):         # goals, saves and misses
+        gsm, are, _ = build(seed=seed)
+        assert are.penalty_pending is False
+        _award(gsm, are, (90.0, 25.0))
+        assert are.penalty_pending is True
+        tick, _ = _until_kick(are)
+        assert are.penalty_pending is True, "the ball is in flight"
+        for later in range(tick + 1, tick + 40):
+            are.resolve_tick(later, [])
+            if not are.penalty_pending:
+                break
+        assert are.penalty_pending is False
+        assert later < tick + 15
