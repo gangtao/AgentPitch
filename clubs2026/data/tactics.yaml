@@ -1,4 +1,4 @@
-# Tactical settings of each club, all 0-1 except shoot (chance quality needed to shoot) and aggression.
+# Tactical settings of each club, all 0-1 (keep and long up to 1.3) except shoot (chance quality needed to shoot) and aggression.
 #   press    how far up the pitch the team engages       line     height of the back line
 #   keep     value of keeping the ball                   direct   value of playing forward early
 #   width    spread in possession                        overlap  how high the full-backs go
