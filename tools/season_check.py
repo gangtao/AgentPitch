@@ -117,6 +117,18 @@ REAL_GOALS = {"headed goals %": 17.8, "goals after corners %": 16.0, "goals per 
               "goals per 100 shots on target": 32.6}
 
 
+# Bradley et al. 2010 (minutes, speeds), PMC8919887 (line). Real players rest while the ball is dead,
+# which takes 40% of a real match and 13% of a simulated one: in play they cover about 140 m a minute.
+REAL_MOVEMENT = {"metres_per_minute": ("metres per minute", 115.0), "walking": ("standing or walking %", 65.0),
+                 "high_speed": ("faster than 5.5 m/s %", 2.6), "line_height": ("last defender to goal line", 37.0)}
+
+
+def _movement(games: list[dict]) -> list[str]:
+    sides = [g[s] for g in games for s in ("home", "away") if "walking" in g[s]]
+    return [f"{name:30s}{real:8.1f}{statistics.mean(s[key] for s in sides):8.1f}"
+            for key, (name, real) in REAL_MOVEMENT.items()] if sides else []
+
+
 def _goals(games: list[dict]) -> list[str]:
     """How the goals come about, over all matches."""
     total = {k: sum(g[s].get(k, 0) for g in games for s in ("home", "away"))
@@ -141,7 +153,7 @@ def report(games: list[dict]) -> str:
         lines.append(f"{key:20s}{statistics.mean(r):8.2f}{statistics.mean(s):8.2f}"
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
-    lines += _goals(games)
+    lines += _goals(games) + _movement(games)
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
               ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "in box", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
