@@ -170,7 +170,7 @@ class TestClear:
 class TestShotQuality:
     def test_xg_falls_with_distance_and_rises_with_angle(self):
         assert expected_goals(6, 1.1) > expected_goals(11, 0.64) > expected_goals(25, 0.29)
-        assert expected_goals(11, 0.64) == pytest.approx(0.28, abs=0.05)
+        assert expected_goals(11, 0.64) == pytest.approx(0.19, abs=0.03)
         assert expected_goals(30, 0.24) < 0.03
 
     def test_shot_record_carries_distance_and_xg(self, build):

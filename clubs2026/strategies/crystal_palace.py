@@ -5,6 +5,7 @@ T = {'press': 0.07, 'line': 0.26, 'keep': 0.03, 'direct': 0.6, 'width': 1.0, 'ov
 S = [('GK', 0.0), ('CB', -0.2), ('CB', 0.0), ('CB', 0.2), ('WB', -0.42), ('DM', -0.1), ('CM', 0.1), ('WB', 0.42), ('AM', -0.2), ('AM', 0.2), ('ST', 0.0)]
 MEM = [None]
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
+PATIENCE = 0.45 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.02 + 0.03 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.06   # how far beyond the last defender a runner still looks onside to the passer
 
@@ -228,7 +229,7 @@ def decide(game_state, player_state, history):
             o, u = options(True)
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
             need = T["shoot"] * (1.1 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 1.7) if outside else 1.5 * T["shoot"]
-            if q > need and (not outside or o is None or q > 0.45 * (u - HOLD * o[3])):
+            if q > need and (not outside or o is None or q > PATIENCE * (u - HOLD * o[3])):
                 return shot()
             tilt = 0.04
             if adv(pos) > 0.62:
@@ -269,8 +270,9 @@ def decide(game_state, player_state, history):
             carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * HOLD) - (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
             if adv(pos) < 0.13 and press < 3.0 and (o is None or o[3] < 0.9):
                 # facing his own goal with a man on him: behind, for a corner
-                wide = 57.3 * 1.2 if abs(pos[1] - gy) < 12 else 57.3 * 1.6
-                return Clear(angle=wide * d * (1.0 if pos[1] > gy else -1.0), power=16)
+                away = abs(pos[1] - gy)
+                wide = 70.0 if away < 7 else 90.0 + min(50.0, 50.0 * adv(pos) * W / max(5.0, 16.0 - away))
+                return Clear(angle=wide * d * (1.0 if pos[1] > gy else -1.0), power=14)
             near_line = H / 2.0 - abs(pos[1] - cy)
             if near_line < 8.0 and press < 2.6 and adv(pos) < 0.75 and (o is None or o[3] < 0.72 - 0.15 * T["keep"]):
                 # trapped at the touchline: play it off him, into touch
@@ -430,7 +432,7 @@ def decide(game_state, player_state, history):
             home = at(a, y)
     else:
         home = at(a, y)
-    if T["behind"] > 0.4 and line in ("ST", "WG") and own_ball and 0.25 < ba < 0.8 and ready:
+    if line in ("ST", "WG") and own_ball and 0.25 < ba < 0.8 and ready:
         # run in behind when the carrier has time
         if near_opp(P[cid]["position"]) > 2.5 and game_state["tick"] % 60 < 60 * T["behind"]:
             return go(at(off + 0.05, y * 0.7 + gy * 0.3), 1.0)

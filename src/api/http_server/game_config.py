@@ -139,7 +139,7 @@ class GameConfig(BaseModel):
     fouls_enabled: bool = Field(default=True, description="Challenges can be fouls, with free kicks, penalties and cards")
     tackle_foul_base: float = Field(default=0.35, ge=0.0, le=1.0, description="Chance that a tackle is a foul, for a player with offensive 10")
     beaten_foul_base: float = Field(default=0.25, ge=0.0, le=1.0, description="Chance that a defender who was dribbled past fouls the carrier")
-    foul_box_caution: float = Field(default=0.4, ge=0.0, le=1.0, description="Foul chance multiplier in a player's own penalty area")
+    foul_box_caution: float = Field(default=0.25, ge=0.0, le=1.0, description="Foul chance multiplier in a player's own penalty area")
     foul_yellow_share: float = Field(default=0.20, ge=0.0, le=1.0, description="Share of fouls punished with a yellow card")
     foul_red_share: float = Field(default=0.006, ge=0.0, le=1.0, description="Share of fouls punished with a straight red card")
 

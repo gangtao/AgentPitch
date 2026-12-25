@@ -310,7 +310,7 @@ class SimulationConfig(BaseModel):
     beaten_foul_base: float = Field(default=0.25, ge=0.0, le=1.0)
     # Players are more careful in their own penalty area: the foul probability
     # there is multiplied by this.
-    foul_box_caution: float = Field(default=0.4, ge=0.0, le=1.0)
+    foul_box_caution: float = Field(default=0.25, ge=0.0, le=1.0)
     # Severity split for a committed foul (one hash_01 draw):
     #   draw < red_share                       → excessive force → red card
     #   draw < red_share + yellow_share        → reckless        → yellow card
