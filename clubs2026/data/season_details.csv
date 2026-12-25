@@ -1,0 +1,25 @@
+# More averages of season 2026-27 up to 24 December 2026, per match. Empty = no reliable source found.
+# Premier League: legz.com.au/epl/teams/<club>/stats. LaLiga: fotmob.com (league 87, season stats). Pass completion: sportschau.de for LaLiga,
+# for the Premier League completed passes (season_averages.csv) divided by attempted ones (legz.com.au).
+# blocked = own shots blocked by opponents; crosses include corners and free kicks. set_piece_goals_total is a season total.
+club,crosses,long_balls,dribbles,tackles,interceptions,clearances,blocked,inside_box,outside_box,pass_completion,accurate_crosses,set_piece_goals_total
+man_city,17.1,42.3,22.7,13.5,7.2,20,5.4,11.8,3.5,88.2,5.1,
+tottenham,21.8,37.4,17.8,16.9,6.9,19.9,4.9,9.7,5.6,88.1,4.7,
+arsenal,15.6,45.1,12.3,13,7.1,21.3,4.1,9.6,3.9,85.6,4,
+man_united,18.4,45.7,13.9,17.2,9.8,19.7,6,11.2,7.8,83.6,4.6,
+liverpool,20.7,49.3,18.4,14.9,9.6,26.3,6.1,11.4,6.4,83.8,4.6,
+chelsea,17.9,45.1,16.9,16.5,9.5,19.9,4.1,9.3,5.1,85.5,3.8,
+bournemouth,17.9,60.6,13.8,15,10.7,27.6,3.8,9.8,5.6,80.0,4.4,
+aston_villa,11.3,44.1,16.3,18.5,7.3,24.6,4.1,9.1,4.6,83.7,2.6,
+leeds,20.1,52.5,13.4,16.9,8.9,28.4,3.5,8.4,4.6,80.0,4.1,
+crystal_palace,12.9,51.4,10.9,19.9,10.1,33.1,2.1,6.9,3.1,79.0,2.8,
+hull,16.4,64.9,10.8,18.1,9.3,28.9,2.2,6.4,3.9,67.7,3.6,
+barcelona,,,,15.9,6.7,19.2,,,,91.0,3.1,6
+atletico_madrid,,,,18.3,9.7,17.8,,,,88.12,3.7,6
+real_madrid,,,,15.9,9.2,17.4,,,,89.47,4.5,9
+real_sociedad,,,,18.5,8.6,19.1,,,,87.09,3.2,4
+malaga,,,,18.3,8.2,22.5,,,,85.32,3.1,2
+celta,,,,13.9,8.1,20.3,,,,86.24,2.5,1
+deportivo,,,,17.3,10.5,27.9,,,,83.99,4.1,2
+valencia,,,,17.4,9.2,27.7,,,,81.41,3.0,2
+osasuna,,,,15.7,7.9,24.7,,,,81.14,5.5,2

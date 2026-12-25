@@ -68,16 +68,56 @@ def simulate(job: tuple) -> dict:
     return {"id": match["id"], "seed": seed, **measure(folder)}
 
 
+def _in_box(spot: list, width: float, height: float) -> bool:
+    return min(spot[0], width - spot[0]) < 16.5 and abs(spot[1] - height / 2.0) < 20.2
+
+
+def _is_cross(start: list, target: list, width: float, height: float) -> bool:
+    """From out wide in the last quarter of the pitch into the box in front of the goal."""
+    same_end = (start[0] < width / 2.0) == (target[0] < width / 2.0)
+    return (same_end and min(start[0], width - start[0]) < 25.0 and abs(start[1] - height / 2.0) > 12.0
+            and _in_box(target, width, height) and abs(target[1] - height / 2.0) < 12.0)
+
+
+def pass_completion(ticks: list[dict]) -> dict[str, float]:
+    """Percentage of passes per team whose next touch is a team-mate's."""
+    played, completed = dict.fromkeys(("team_a", "team_b"), 0), dict.fromkeys(("team_a", "team_b"), 0)
+    flying = None
+    for tick in ticks:
+        for act in tick["actions"]:
+            details, team = act["details"], act.get("team")
+            kicked = act["action"] in ("Pass", "Shoot", "Clear") and act["result"] in ("ok", "power_capped")
+            touched = (kicked or details.get("ball_pickup") == "success" or details.get("dribble_result")
+                       or details.get("goalkeeper_save") in ("success", "blocked"))
+            if flying and (touched or details.get("restart_type")):
+                completed[flying] += team == flying and not details.get("restart_type")
+                flying = None
+            if kicked and act["action"] == "Pass" and team in played:
+                played[team] += 1
+                flying = team
+    return {team: 100.0 * completed[team] / max(1, played[team]) for team in played}
+
+
 def measure(folder: Path) -> dict:
     """Per-side statistics of a recorded match, named like the real data."""
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     ticks = [json.loads(x) for x in (folder / "events.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     teams = compute_match_stats(ticks, meta)["teams"]
-    extra = {slot: {"blocked": 0, "header_goals": 0, "distances": [], "headed_shots": 0} for _, slot in SIDES}
+    extra = {slot: {"blocked": 0, "header_goals": 0, "distances": [], "headed_shots": 0,
+                    "inside_box": 0, "crosses": 0, "long_balls": 0} for _, slot in SIDES}
     last_shot: dict[str, dict] = {}
+    width, height = meta["field_width"], meta["field_height"]
+    before: dict[str, list] = {}
     for tick in ticks:
         for act in tick["actions"]:
             details = act["details"]
+            start, target = before.get(act["player_id"]), details.get("landing_pos")
+            if act["action"] in ("Pass", "Shoot") and act["result"] in ("ok", "power_capped") and start:
+                if act["action"] == "Shoot":
+                    extra[act["team"]]["inside_box"] += _in_box(start, width, height)
+                elif target:
+                    extra[act["team"]]["crosses"] += _is_cross(start, target, width, height)
+                    extra[act["team"]]["long_balls"] += math.dist(start, target) >= 32.0
             if act["action"] == "Shoot" and act["team"] in extra:
                 last_shot[act["team"]] = details
                 extra[act["team"]]["headed_shots"] += bool(details.get("header"))
@@ -88,7 +128,8 @@ def measure(folder: Path) -> dict:
             scorer = details.get("goal_scored")
             if scorer in extra and not details.get("foul"):
                 extra[scorer]["header_goals"] += bool(last_shot.get(scorer, {}).get("header"))
-    result = {}
+        before = tick["player_positions"]
+    result, completion = {}, pass_completion(ticks)
     for side, slot in SIDES:
         t = teams[slot]
         result[side] = {
@@ -98,7 +139,8 @@ def measure(folder: Path) -> dict:
             "yellow": t["yellow_cards"], "red": t["red_cards"], "goal_kicks": t["oob_goal_kicks"],
             "throw_ins": t["oob_throw_ins"], "penalty_goals": t["penalties_scored"],
             "penalties": t["penalties_awarded"], "xg": t["xg"], "passes": t["passes_attempted"],
-            "failures": t["callback_failures"], "tackles": t["tackles_attempted"], **extra[slot]}
+            "failures": t["callback_failures"], "tackles": t["tackles_attempted"],
+            "pass_completion": completion[slot], "clearances": t["clearances"], "dribbles": t["dribbles_attempted"], **extra[slot]}
     return result
 
 

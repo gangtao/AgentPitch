@@ -3,6 +3,8 @@
 
     python tools/season_check.py                     # one round robin per league
     python tools/season_check.py --rounds 2 --out /tmp/season
+    python tools/season_check.py --part 3/10 --out /tmp/part3   # one tenth of the matches
+    python tools/season_check.py --join /tmp/parts              # report on all parts
 
 The Premier League clubs of clubs2026/ play each other, and so do the LaLiga
 clubs. Each club's averages are compared with its real season so far
@@ -32,15 +34,20 @@ import reality_check  # noqa: E402
 
 STATS = ("possession", "shots", "shots_against", "on_target", "on_target_against", "corners",
          "fouls", "offsides", "yellow", "xg", "xg_against", "passes")
+# Not every club has these; volumes such as dribbles cannot be compared one to one.
+DETAILS = ("pass_completion", "crosses", "inside_box", "blocked", "long_balls", "dribbles", "tackles", "clearances")
 LEAGUES = ("premier_league", "laliga")
 
 
 def real_season() -> dict[str, dict]:
     """club -> real averages per match (missing values are left out)."""
-    text = (build.HERE / "data/season_averages.csv").read_text(encoding="utf-8")
-    rows = csv.DictReader(line for line in text.splitlines() if not line.startswith("#"))
-    return {r["club"]: {"league": r["league"], **{k: float(v) for k, v in r.items()
-                                                 if k not in ("club", "league") and v}} for r in rows}
+    clubs: dict[str, dict] = {}
+    for name in ("season_averages.csv", "season_details.csv"):
+        text = (build.HERE / "data" / name).read_text(encoding="utf-8")
+        for row in csv.DictReader(line for line in text.splitlines() if not line.startswith("#")):
+            club = clubs.setdefault(row.pop("club"), {})
+            club.update({k: v if k == "league" else float(v) for k, v in row.items() if v})
+    return clubs
 
 
 def schedule(rounds: int, first_seed: int = 1) -> list[tuple[str, str, int]]:
@@ -53,6 +60,16 @@ def schedule(rounds: int, first_seed: int = 1) -> list[tuple[str, str, int]]:
             for i, (a, b) in enumerate(combinations(clubs, 2)):
                 games.append((*((a, b) if (i + r) % 2 else (b, a)), first_seed + r))
     return games
+
+
+def part(jobs: list, share: str | None) -> list:
+    """`"3/10"` → every tenth job, starting with the third."""
+    if not share:
+        return jobs
+    number, of = (int(x) for x in share.split("/"))
+    if not 1 <= number <= of:
+        raise ValueError(f"no part {number} of {of}")
+    return jobs[number - 1::of]
 
 
 def play(job: tuple) -> dict:
@@ -99,17 +116,19 @@ def report(games: list[dict]) -> str:
     clubs = [c for c in real if c in sim]
     lines = [f"{len(games)} simulated matches, {len(clubs)} clubs", "",
              f"{'per club and match':20s}{'real':>8s}{'sim':>8s}{'sim/real':>10s}{'spread r/s':>14s}{'correlation':>13s}"]
-    for key in STATS:
-        pairs = [(real[c][key], sim[c][key]) for c in clubs if key in real[c]]
+    for key in STATS + DETAILS:
+        pairs = [(real[c][key], sim[c][key]) for c in clubs if key in real[c] and key in sim[c]]
+        if not pairs:
+            continue
         r, s = [p[0] for p in pairs], [p[1] for p in pairs]
         lines.append(f"{key:20s}{statistics.mean(r):8.2f}{statistics.mean(s):8.2f}"
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
-              ("possession", "shots", "against", "corners", "fouls", "offsides", "goals sim"))]
+              ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
-        cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" for k in
-                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides")]
+        cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" if k in real[c] and k in sim[c] else "-" for k in
+                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion")]
         lines.append(f"{c:18s}" + "".join(f"{x:>14s}" for x in cells)
                      + f"{sim[c]['goals']:9.1f}-{sim[c]['goals_against']:.1f}")
     return "\n".join(lines)
@@ -123,14 +142,21 @@ def main() -> None:
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
     parser.add_argument("--out", help="write report.txt and games.json to this directory")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument("--part", metavar="N/OF", help="play only this share of the matches")
+    parser.add_argument("--join", metavar="DIR", help="play nothing, report on the games.json files below DIR")
     args = parser.parse_args()
 
     import yaml
     overrides = {k: yaml.safe_load(v) for k, v in (kv.split("=", 1) for kv in args.set)}
-    with tempfile.TemporaryDirectory() as tmp:
-        jobs = [(h, a, seed, overrides, args.minutes, tmp, {}) for h, a, seed in schedule(args.rounds, args.first_seed)]
-        with ProcessPoolExecutor(args.jobs, initializer=reality_check._quiet) as pool:
-            games = list(pool.map(play, jobs))
+    if args.join:
+        games = [g for f in sorted(Path(args.join).rglob("games.json"))
+                 for g in json.loads(f.read_text(encoding="utf-8"))]
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = part([(h, a, seed, overrides, args.minutes, tmp, {})
+                         for h, a, seed in schedule(args.rounds, args.first_seed)], args.part)
+            with ProcessPoolExecutor(args.jobs, initializer=reality_check._quiet) as pool:
+                games = list(pool.map(play, jobs))
     text = report(games)
     print(text)
     if args.out:

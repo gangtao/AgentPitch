@@ -69,6 +69,7 @@ def play(args: argparse.Namespace) -> None:
         for home, away, seed in season_check.schedule(args.rounds, args.first_seed):
             tweaks = {home: shifted(home, rng), away: shifted(away, rng)}
             jobs.append((home, away, seed, {}, args.minutes, tmp, tweaks))
+        jobs = season_check.part(jobs, args.part)
         log_file = out / "games.jsonl"
         done = len(log_file.read_text(encoding="utf-8").splitlines()) if log_file.exists() else 0
         jobs = jobs[done:]                          # carry on after an interruption
@@ -148,6 +149,7 @@ def main() -> None:
     parser.add_argument("--minutes", type=int, default=14)
     parser.add_argument("--out", required=True)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument("--part", metavar="N/OF", help="play only this share of the matches")
     args = parser.parse_args()
     if args.command == "play":
         play(args)
