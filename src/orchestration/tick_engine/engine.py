@@ -104,6 +104,7 @@ class TickEngine:
         self._second_half_kickoff_team = None
         self._period = "regulation"
         self._et_half_end_tick = None
+        self._break_taken = False       # half-time of the current period
         self._regulation_score = None
         self._after_extra_time_score = None
         self._decided_by = "regulation"
@@ -232,6 +233,7 @@ class TickEngine:
         # all guarded on self._period == "extra_time").
         self._period = "regulation"
         self._et_half_end_tick = None
+        self._break_taken = False       # half-time of the current period
         self._regulation_score = None
         self._after_extra_time_score = None
         self._decided_by = "regulation"
@@ -712,7 +714,8 @@ class TickEngine:
                     "players": perf_players,
                 })
 
-        self._check_phase_transitions(score_before, score_after, gsm, log, config)
+        self._check_phase_transitions(score_before, score_after, gsm, log, config,
+                                      play_on=self._penalty_to_take(are))
 
     def _classify_event(self, action_records, fallback_events, score_before, score_after):
         """GDD Rule 12 — event_type priority classification.
@@ -893,7 +896,7 @@ class TickEngine:
         Shared by regulation and each extra-time period — the loop body is
         identical; only gsm.total_ticks and the period markers differ.
         """
-        while gsm.tick < gsm.total_ticks:
+        while gsm.tick < gsm.total_ticks or self._penalty_to_take(are):
             phase = gsm.get_phase()
             # Accept both lowercase and uppercase phase strings for compatibility
             phase_lower = phase.lower() if isinstance(phase, str) else phase
@@ -948,6 +951,7 @@ class TickEngine:
         et_total, et_half = self._extra_time_ticks(gsm.state.total_ticks, ratio)
         self._period = "extra_time"
         self._et_half_end_tick = gsm.tick + et_half
+        self._break_taken = False
         gsm.state.total_ticks = gsm.state.total_ticks + et_total
 
         # ET first-half kickoff: the side that did NOT take the regulation
@@ -1006,8 +1010,20 @@ class TickEngine:
         log.record_phase_transition(gsm.tick, "et_full_time", "shootout")
         return result
 
-    def _check_phase_transitions(self, score_before, score_after, gsm, log, config):
-        """GDD Rule 7 — priority: goal → half-time → full-time. Then Rule 9: KICK_OFF → IN_PLAY."""
+    @staticmethod
+    def _penalty_to_take(are) -> bool:
+        """Law 14: a half is extended until a penalty has been taken."""
+        return getattr(are, "penalty_pending", None) is True
+
+    @staticmethod
+    def _time_is_up(gsm, half_end) -> bool:
+        return isinstance(half_end, int) and half_end <= gsm.tick < gsm.total_ticks
+
+    def _check_phase_transitions(self, score_before, score_after, gsm, log, config, play_on=False):
+        """GDD Rule 7 — priority: goal → half-time → full-time. Then Rule 9: KICK_OFF → IN_PLAY.
+
+        `play_on` keeps the half going although its time is up.
+        """
         # Rule 7 priority 1: goal
         if score_after != score_before:
             gsm.set_phase("GOAL_SCORED")
@@ -1022,8 +1038,15 @@ class TickEngine:
             """Compare phase case-insensitively."""
             return isinstance(actual, str) and actual.lower() == target_lower
 
-        # Rule 7 priority 2: half-time (regulation)
-        if gsm.tick == gsm.half_1_end_tick and _phase_eq(gsm.get_phase(), "in_play"):
+        if play_on:
+            return
+
+        # Rule 7 priority 2: half-time (regulation). Late when a goal was being
+        # celebrated, or a penalty taken, as time ran out (issue #172).
+        if (not self._break_taken and self._period != "extra_time"
+                and self._time_is_up(gsm, gsm.half_1_end_tick)
+                and _phase_eq(gsm.get_phase(), "in_play")):
+            self._break_taken = True
             gsm.set_phase("HALF_TIME")
             log.record_phase_transition(gsm.tick, "in_play", "half_time")
             pause = config.simulation.half_time_pause_ticks
@@ -1031,9 +1054,10 @@ class TickEngine:
 
         # Issue #83 — extra-time half-time (the ET break / ends swap).
         if (self._period == "extra_time"
-                and self._et_half_end_tick is not None
-                and gsm.tick == self._et_half_end_tick
+                and not self._break_taken
+                and self._time_is_up(gsm, self._et_half_end_tick)
                 and _phase_eq(gsm.get_phase(), "in_play")):
+            self._break_taken = True
             gsm.set_phase("HALF_TIME")
             log.record_phase_transition(gsm.tick, "in_play", "et_half_time")
             self._halftime_pause_remaining = config.simulation.half_time_pause_ticks

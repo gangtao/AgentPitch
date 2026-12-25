@@ -413,3 +413,37 @@ def test_second_half_kickoff_team_when_team_b_starts(patched_subsystems):
 
     # If team_b kicks off first half, team_a should kick off second half
     assert engine._second_half_kickoff_team == "team_a"
+
+def _gsm(tick, half=50, total=100):
+    gsm = MagicMock()
+    gsm.tick, gsm.half_1_end_tick, gsm.total_ticks = tick, half, total
+    gsm.get_phase.return_value = "IN_PLAY"
+    return gsm
+
+
+def _check(engine, gsm, **kwargs):
+    level = {"team_a": 0, "team_b": 0}
+    config = MagicMock()
+    config.simulation.half_time_pause_ticks = 5
+    engine._check_phase_transitions(level, level, gsm, MagicMock(), config, **kwargs)
+
+
+def test_the_break_comes_late_after_a_goal_and_only_once():
+    """Issue #172: the last tick of the half fell into the celebration of a goal."""
+    engine, gsm = TickEngine(), _gsm(63)
+    _check(engine, gsm)
+    gsm.set_phase.assert_called_once_with("HALF_TIME")
+    later = _gsm(70)
+    _check(engine, later)
+    later.set_phase.assert_not_called()
+
+
+def test_the_half_goes_on_until_the_penalty_is_taken():
+    engine, gsm = TickEngine(), _gsm(50)
+    _check(engine, gsm, play_on=True)
+    gsm.set_phase.assert_not_called()
+    end = _gsm(100)
+    _check(engine, end, play_on=True)
+    end.set_phase.assert_not_called()
+    _check(engine, _gsm(60))
+    assert engine._break_taken
