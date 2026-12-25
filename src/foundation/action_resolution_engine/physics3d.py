@@ -82,13 +82,15 @@ SHORT_PASS = 10.0
 RUSHED_RADIUS = 1.8
 
 # Defending. Players stretch further to block a shot than to control a ball.
-BLOCK_RANGE = 1.3
+BLOCK_RANGE = 1.5
 # In front of his own goal, with an opponent this close, a defender puts the
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
 DANGER_RADIUS = 4.0
 # Elsewhere a header is a duel only with an opponent this close.
 HEADER_DUEL_RADIUS = 2.5
+# ... and there he has the better place in the air: goal-side, facing the ball.
+AERIAL_DEFENCE = 1.25
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
 BOARDS = 4.0
@@ -794,7 +796,7 @@ class Physics3D:
         cross = not self._is_shot and self._against_cross(ball, player)
         if cross:
             effort = max(effort, CROSS_BLOCK_EFFORT)
-        block = bulk / (bulk + (5.2 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
+        block = bulk / (bulk + (3.4 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
         if danger or cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
@@ -883,6 +885,9 @@ class Physics3D:
             score = (power * (0.4 + 0.6 * spare) * self.are._injury_factor(p)
                      * (1.0 - 0.4 * distance / AERIAL_RANGE)
                      * (0.4 + self._draw(tick, pid, "aerial")))
+            own_x = self._pitch().width - self._opponent_goal_x(p["team"])
+            if p["role"] != "GK" and abs(path[index].x - own_x) < DANGER_DEPTH:
+                score *= AERIAL_DEFENCE
             if best is None or score > best[0]:
                 best = (score, index, pid)
         _, index, pid = best
