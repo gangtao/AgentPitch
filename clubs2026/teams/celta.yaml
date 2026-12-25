@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 5
   penalty: 5
 - name: Javi Rodríguez
   number: 20
@@ -36,7 +36,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 14
-  offensive: 13
+  offensive: 14
   penalty: 6
 - name: Starfelt
   number: 2
@@ -53,7 +53,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 13
+  offensive: 14
   penalty: 4
 - name: Lago
   number: 29
@@ -70,7 +70,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 13
+  offensive: 14
   penalty: 4
 - name: Rueda
   number: 17
@@ -87,7 +87,7 @@ players:
   heading: 7
   jumping: 10
   discipline: 14
-  offensive: 13
+  offensive: 14
   penalty: 8
 - name: Burcio
   number: 30
@@ -138,7 +138,7 @@ players:
   heading: 6
   jumping: 9
   discipline: 14
-  offensive: 13
+  offensive: 14
   penalty: 7
 - name: Hugo Álvarez
   number: 23

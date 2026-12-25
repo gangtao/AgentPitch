@@ -7,7 +7,7 @@
 
 A simulated match packs a real one into a few minutes, so counts such as passes
 or throw-ins cannot be compared one to one. The report therefore compares goals
-and shots per match, and everything else as a ratio (per shot, per goal). Fourteen
+and shots per match, and everything else as a ratio (per shot, per goal). Sixteen
 minutes give about as many goals and shots as a real match.
 """
 from __future__ import annotations
@@ -252,7 +252,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=2, help="matches per fixture (default 2)")
     parser.add_argument("--first-seed", type=int, default=1)
     parser.add_argument("--only", help="fixtures of this club only")
-    parser.add_argument("--minutes", type=int, default=14, help="length of a match (default 14)")
+    parser.add_argument("--minutes", type=int, default=16, help="length of a match (default 16)")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
     parser.add_argument("--out", help="keep the recorded matches in this directory")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())

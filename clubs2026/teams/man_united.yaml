@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 5
   penalty: 5
 - name: Dalot
   number: 2
@@ -36,7 +36,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 10
 - name: Maguire
   number: 5
@@ -53,7 +53,7 @@ players:
   heading: 18
   jumping: 18
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 8
 - name: Mazraoui
   number: 3
@@ -70,7 +70,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 7
 - name: Shaw
   number: 23
@@ -87,7 +87,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 8
 - name: Andrey Santos
   number: 17
@@ -104,7 +104,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 12
 - name: Mainoo
   number: 37
@@ -121,7 +121,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 12
 - name: Mbeumo
   number: 19
@@ -138,7 +138,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 16
 - name: Bruno Fernandes
   number: 8
@@ -155,7 +155,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 16
 - name: Mount
   number: 7
@@ -172,7 +172,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 13
 - name: Rashford
   number: 9
@@ -189,7 +189,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 15
 bench:
 - name: De Ligt
@@ -207,7 +207,7 @@ bench:
   heading: 16
   jumping: 18
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 8
 - name: Heaven
   number: 26
@@ -224,7 +224,7 @@ bench:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 5
 - name: Tielemans
   number: 18
@@ -241,7 +241,7 @@ bench:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 14
 - name: Tyler Fletcher
   number: 39
@@ -258,7 +258,7 @@ bench:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 10
 - name: Cunha
   number: 10
@@ -275,7 +275,7 @@ bench:
   heading: 12
   jumping: 14
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 15
 - name: Zirkzee
   number: 11
@@ -292,7 +292,7 @@ bench:
   heading: 13
   jumping: 15
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 12
 - name: Dorgu
   number: 13
@@ -309,7 +309,7 @@ bench:
   heading: 13
   jumping: 15
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 11
 - name: Lacey
   number: 31
@@ -326,7 +326,7 @@ bench:
   heading: 7
   jumping: 9
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 12
 - name: Amad
   number: 16
@@ -343,5 +343,5 @@ bench:
   heading: 7
   jumping: 9
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13

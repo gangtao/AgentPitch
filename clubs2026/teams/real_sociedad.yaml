@@ -36,7 +36,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 8
 - name: Jon Martín
   number: 31
@@ -53,7 +53,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 4
 - name: Sarr
   number: 19
@@ -70,7 +70,7 @@ players:
   heading: 14
   jumping: 16
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 4
 - name: Sergio Gómez
   number: 17
@@ -87,7 +87,7 @@ players:
   heading: 6
   jumping: 9
   discipline: 14
-  offensive: 12
+  offensive: 13
   penalty: 11
 - name: Turrientes
   number: 8
@@ -104,7 +104,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 8
 - name: Gorrotxategi
   number: 4
@@ -121,7 +121,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 8
 - name: Sučić
   number: 24
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 13
 - name: Kubo
   number: 14
@@ -155,7 +155,7 @@ players:
   heading: 5
   jumping: 8
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13
 - name: Oyarzabal
   number: 10
@@ -172,7 +172,7 @@ players:
   heading: 11
   jumping: 12
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 16
 - name: Guedes
   number: 11
@@ -189,5 +189,5 @@ players:
   heading: 9
   jumping: 12
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 14

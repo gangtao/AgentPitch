@@ -172,7 +172,7 @@ players:
   heading: 7
   jumping: 9
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 15
 - name: Calvert-Lewin
   number: 9
@@ -189,5 +189,5 @@ players:
   heading: 18
   jumping: 18
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13

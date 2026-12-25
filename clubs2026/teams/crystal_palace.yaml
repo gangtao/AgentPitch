@@ -36,7 +36,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 11
+  offensive: 13
   penalty: 6
 - name: Disasi
   number: 5
@@ -53,7 +53,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 14
-  offensive: 11
+  offensive: 13
   penalty: 7
 - name: Canvot
   number: 6
@@ -70,7 +70,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 14
-  offensive: 11
+  offensive: 13
   penalty: 4
 - name: Mingueza
   number: 30
@@ -87,7 +87,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 14
-  offensive: 11
+  offensive: 13
   penalty: 10
 - name: Kamada
   number: 18
@@ -104,7 +104,7 @@ players:
   heading: 11
   jumping: 12
   discipline: 13
-  offensive: 10
+  offensive: 12
   penalty: 12
 - name: Wharton
   number: 20
@@ -121,7 +121,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 10
+  offensive: 12
   penalty: 10
 - name: Chilwell
   number: 33
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 14
-  offensive: 11
+  offensive: 13
   penalty: 10
 - name: Osorio
   number: 24
@@ -155,7 +155,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 10
-  offensive: 7
+  offensive: 9
   penalty: 12
 - name: Pino
   number: 10
@@ -172,7 +172,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 10
-  offensive: 7
+  offensive: 9
   penalty: 13
 - name: Mateta
   number: 14
@@ -189,5 +189,5 @@ players:
   heading: 16
   jumping: 17
   discipline: 10
-  offensive: 7
+  offensive: 9
   penalty: 16
