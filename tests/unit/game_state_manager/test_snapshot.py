@@ -121,7 +121,7 @@ class TestAC4PlayerStateShape:
             # Default to skill when unset in config.
             "passing", "shooting",
             # Stamina + dynamic health (added 2026-04-23).
-            "stamina", "current_health",
+            "stamina", "current_health", "sprint_energy",
             # Issue #38 (IFAB Law 12/14): aggression / penalty ratings and
             # the player's caution count.
             "offensive", "penalty", "yellow_cards",

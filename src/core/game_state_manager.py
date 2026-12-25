@@ -276,6 +276,7 @@ class GameStateManager:
             "yellow_cards": 0,
             "sent_off": False,
             "current_health": float(health_max),
+            "sprint_energy": 100.0,
             # Issue #102: see src/core/injury_model.py for the severities.
             "injury_severity": "none",
             "injury_until": None,
@@ -530,6 +531,7 @@ class GameStateManager:
             "heading": p["heading"],
             "yellow_cards": p.get("yellow_cards", 0),
             "current_health": p.get("current_health", 100.0),
+            "sprint_energy": round(p.get("sprint_energy", 100.0), 1),
             "cooldown_remaining": cooldown_remaining,
         }
 
@@ -788,6 +790,7 @@ class GameStateManager:
         health_max = float(getattr(sim_cfg, "health_max", 100.0)) if sim_cfg else 100.0
         for p in self.state.players.values():
             p["current_health"] = health_max
+            p["sprint_energy"] = 100.0
 
     def record_card(self, player_id: str, card: str) -> bool:
         """Issue #38 (IFAB Law 12): record a yellow or red card.
