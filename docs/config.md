@@ -104,6 +104,11 @@ The defaults give about 13 fouls, 3 yellow cards and 0.4 penalties in a nine-min
 | Ball Bounce | `0.62` | Share of its vertical speed the ball keeps in a bounce. `0` = dead ball. |
 | Rolling Resistance | `0.9` | Deceleration of a rolling ball in m/s². Lower = faster pitch. |
 | Headers | `on` | Off: outfield players wait until a high ball drops to chest height. Keepers still use their hands. |
+| Slower with the Ball | `1.0` | Scales how much of his top speed a player loses with the ball at his feet: 3% for the best dribblers, 15% for an average player, 20% for a clumsy one. `0` turns it off. |
+| Risk at Speed | `1.0` | Scales how much weaker a carrier is in tackles and duels when he runs: up to 10% for the best technique, 30% for an average one. |
+| Heavy Touches | `0.03` | Chance per tick that a carrier at 8 m/s pushes the ball too far and has to chase it. Lower at lower speed and with better technique. |
+| Setup before a Kick | `5` | A player slows down before he shoots or passes, for at most this many ticks. He plays the ball on the run only when an opponent is on top of him. |
+| Error on the Run | `1.0` | Scales how much running spoils passes and shots. |
 
 ### I. Substitutions
 

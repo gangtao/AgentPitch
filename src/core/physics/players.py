@@ -35,6 +35,43 @@ def acceleration_for(speed_rating: float) -> float:
     return BASE_ACCELERATION + ACCELERATION_PER_SPEED_POINT * speed_rating
 
 
+def technique(player: dict) -> float:
+    """How well a player runs with the ball (1-20)."""
+    return (2.0 * player["dribbling"] + player["skill"]) / 3.0
+
+
+def carrying_share(ball_technique: float) -> float:
+    """Share of his top speed a player keeps with the ball at his feet: 97% at
+    technique 20, 85% at 10, 80% at 6."""
+    return 0.72 + 0.0125 * ball_technique
+
+
+def running_control(speed: float, ball_technique: float) -> float:
+    """How well the ball is protected at `speed` (m/s), 1 = standing.
+
+    From 2.5 m/s on, every stride takes the ball further from the foot. At full
+    sprint a player of technique 20 loses 10% of his duel strength, one of 10
+    loses 30%.
+    """
+    pace = max(0.0, min(1.0, (speed - 2.5) / 6.0))
+    return 1.0 - pace * (0.5 - 0.02 * ball_technique)
+
+
+def heavy_touch_share(speed: float, ball_technique: float) -> float:
+    """Relative chance of pushing the ball too far, 0 up to 4 m/s."""
+    return max(0.0, min(1.5, (speed - 4.0) / 4.0)) * (1.3 - ball_technique / 20.0)
+
+
+def kick_rush(speed: float, turn: float, kick_technique: float) -> float:
+    """Extra error of a ball played on the run: 0 = standing, 0.8 = doubled or nearly so.
+
+    `turn` is the angle (rad) between the run and the kick: playing the ball
+    back across the body is harder than playing it ahead.
+    """
+    pace = max(0.0, min(1.2, (speed - 1.5) / 5.0))
+    return pace * (1.0 + 0.25 * (1.0 - math.cos(turn))) * (1.4 - kick_technique / 20.0)
+
+
 def mass_for(strength_rating: float, height_cm: float = 180.0) -> float:
     """Body mass in kg: 63 kg at strength 1, 88 kg at strength 20 for a player
     of 180 cm, and 0.6 kg more or less for every centimetre."""

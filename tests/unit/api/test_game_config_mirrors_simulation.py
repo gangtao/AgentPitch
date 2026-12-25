@@ -17,7 +17,9 @@ FIELDS = [(SimulationConfig, "crossbar_height"), (SimulationConfig, "physics_3d_
           (SimulationConfig, "headers_enabled"), (SimulationConfig, "fouls_enabled"),
           (SimulationConfig, "tackle_foul_base"), (SimulationConfig, "beaten_foul_base"),
           (SimulationConfig, "foul_box_caution"), (SimulationConfig, "foul_yellow_share"),
-          (SimulationConfig, "foul_red_share")]
+          (SimulationConfig, "foul_red_share"), (SimulationConfig, "carry_slowdown"),
+          (SimulationConfig, "carry_risk"), (SimulationConfig, "heavy_touch_rate"),
+          (SimulationConfig, "kick_setup_ticks"), (SimulationConfig, "running_kick_error")]
 JS = Path("src/api/http_server/static/config-game.js").read_text(encoding="utf-8")
 
 

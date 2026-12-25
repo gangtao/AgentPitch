@@ -375,6 +375,20 @@ class SimulationConfig(BaseModel):
     ball_bounce: float = Field(default=0.62, ge=0.0, le=0.95)
     # Deceleration of a rolling ball in m/s²: low = fast pitch, high = long grass.
     ball_rolling_resistance: float = Field(default=0.9, ge=0.1, le=5.0)
+    # Running with the ball (3D physics). `carry_slowdown` scales how much of
+    # his top speed a carrier loses (3% for the best dribblers, 20% for a
+    # defender); `carry_risk` how much weaker he is in duels at speed; and
+    # `heavy_touch_rate` is the chance per tick of pushing the ball too far at
+    # 8 m/s, before technique.
+    carry_slowdown: float = Field(default=1.0, ge=0.0, le=2.0)
+    carry_risk: float = Field(default=1.0, ge=0.0, le=2.0)
+    heavy_touch_rate: float = Field(default=0.03, ge=0.0, le=1.0)
+    # Kicks on the run (3D physics). A player who wants to shoot or play a pass
+    # of more than 11 m first takes the pace off, for at most
+    # `kick_setup_ticks`; with an opponent on top of him he plays it anyway.
+    # `running_kick_error` scales how much running spoils the accuracy.
+    kick_setup_ticks: int = Field(default=5, ge=0, le=20)
+    running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0)
     # Off: outfield players wait until a high ball comes down to chest height.
     headers_enabled: bool = Field(default=True)
 

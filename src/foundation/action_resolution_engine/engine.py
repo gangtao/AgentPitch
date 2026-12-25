@@ -472,6 +472,11 @@ class ActionResolutionEngine:
                     reasons[pid] = "cooldown_blocked"
                     self._cooldown_blocked[pid] = action_type
                     continue
+                if (pid == carrier_id and isinstance(action, (Pass, Shoot)) and not is_pending_kicker
+                        and self._sets_himself(pid, action, snap, tick)):
+                    validated[pid] = Hold()
+                    reasons[pid] = "setting_up"
+                    continue
 
             if isinstance(action, Move):
                 # Reject non-real / non-finite values from sandbox output
@@ -1304,6 +1309,8 @@ class ActionResolutionEngine:
             defender = players_by_id[dribble_target]
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
                               * self._injury_factor(carrier))
+            if self._physics_3d():
+                attacker_power *= self.physics.running_control(pid, carrier)
             defender_power = defender["strength"] * self._injury_factor(defender)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
@@ -1322,10 +1329,39 @@ class ActionResolutionEngine:
                 }
             dribble_consumed.add(dribble_target)
 
+        self._heavy_touch(validated_actions, players_by_id, dribble_consumed, tick)
+
         # Store for Story 006 (Phase 6) to read
         self.dribble_consumed = dribble_consumed
         self.move_results = move_results
         return dribble_consumed
+
+    def _heavy_touch(self, actions: dict, players: dict, contested: set[str], tick: int) -> None:
+        """The faster a player runs with the ball, the easier he loses it on his own."""
+        pid = self.gsm.state.ball["carrier_id"]
+        if (not self._physics_3d() or contested or self._pending_kick is not None
+                or pid not in players or players[pid]["role"] == "GK"
+                or type(actions.get(pid)).__name__ != "Move"):
+            return
+        if self.physics.heavy_touch(pid, players[pid], tick):
+            self.gsm.transfer_possession(pid, None)
+            self.gsm.set_pass_landing_zone(None)
+            self.gsm.record_action_cooldown(pid, tick)
+            self._last_touching_team = players[pid]["team"]
+            self._last_ball_action_pid = None
+            self._dribble_records[pid] = {"heavy_touch": True}
+
+    def _sets_himself(self, pid: str, kick: Any, snap: dict, tick: int) -> bool:
+        """Players stop, or nearly stop, before all but the shortest passes."""
+        if not self._physics_3d():
+            return False
+        distance = 99.0
+        target = getattr(kick, "target_pos", None)
+        if (isinstance(target, (tuple, list)) and len(target) == 2
+                and all(_is_finite_number(v) for v in target)):
+            x, y = snap["players"][pid]["position"]
+            distance = ((target[0] - x) ** 2 + (target[1] - y) ** 2) ** 0.5
+        return self.physics.must_set_himself(pid, type(kick).__name__, distance, snap, tick)
 
     def _physics_3d(self) -> bool:
         return self._sim_flag("physics_3d_enabled")
@@ -1342,12 +1378,14 @@ class ActionResolutionEngine:
         for pid, (target, _) in move_results.items():
             pos = snap["players"][pid]["position"]
             intents[pid] = (target[0] - pos[0], target[1] - pos[1])
-        coasting = {pid for pid, a in actions.items()
-                    if isinstance(a, (Pass, Shoot, Clear, Tackle))}
+        coasting = {pid for pid, a in actions.items() if isinstance(a, Tackle)}
         # Waiting out the cooldown after a first touch is not a full stop.
         coasting |= self._cooldown_blocked.keys()
+        # Whoever kicks the ball, or waits to do so, plants his foot.
+        settling = {pid for pid, a in actions.items() if isinstance(a, (Pass, Shoot, Clear))}
+        settling |= {pid for pid, kind in self._cooldown_blocked.items() if kind != "Tackle"}
         positions = self.physics.move_players(intents, coasting, snap,
-                                              self._min_player_separation())
+                                              self._min_player_separation(), settling)
         for pid, pos in positions.items():
             _, dribble_target = move_results.get(pid, (None, None))
             move_results[pid] = (pos, dribble_target)
@@ -1450,6 +1488,9 @@ class ActionResolutionEngine:
             mag = pass_spread * self._pass_max_deviation() * dev_mag_draw
             if self._physics_3d():
                 mag *= self._pass_error_scale(passer, snap, action.target_pos)
+                px, py = passer["position"]
+                heading = math.atan2(action.target_pos[1] - py, action.target_pos[0] - px)
+                mag *= self.physics.kick_error(current_carrier, heading, pass_eff_skill)
             ang = dev_ang_draw * 2 * math.pi
             landing_pos = (
                 action.target_pos[0] + math.cos(ang) * mag,
@@ -1511,6 +1552,10 @@ class ActionResolutionEngine:
             # Skill-based symmetric angular spread driven by effective
             # shooting skill (added 2026-04-23). eff_skill=20 → no spread.
             shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
+            if self._physics_3d():
+                # A shot is hit through the run more often than a pass, so it suffers less.
+                rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
+                shot_spread *= 1.0 + 0.5 * (rush - 1.0)
             angular_spread = shot_spread * self._shot_max_angle()
             skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
 
@@ -1686,6 +1731,8 @@ class ActionResolutionEngine:
 
             tackler_strength = tackler_state["strength"]
             target_strength = self._ball_security(target_state)
+            if self._physics_3d():
+                target_strength *= self.physics.running_control(target_id, target)
             # Issue #38: offensive rating weights tackle effectiveness —
             # the other half of the aggression trade-off (more fouls, but
             # stronger challenges).
@@ -1773,7 +1820,7 @@ class ActionResolutionEngine:
         base = self._sim_float("beaten_foul_base", 0.25)
         teams = {p["player_id"]: p["team"] for p in snap["players"].values()}
         for carrier, record in self._dribble_records.items():
-            if record["dribble_result"] != "success" or self._pending_kick is not None:
+            if record.get("dribble_result") != "success" or self._pending_kick is not None:
                 continue
             defender = record["dribble_target"]
             if self.gsm.state.ball["carrier_id"] != carrier:
