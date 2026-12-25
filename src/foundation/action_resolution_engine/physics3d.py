@@ -82,7 +82,7 @@ SHORT_PASS = 10.0
 RUSHED_RADIUS = 1.8
 
 # Defending. Players stretch further to block a shot than to control a ball.
-BLOCK_RANGE = 1.3
+BLOCK_RANGE = 1.5
 # In front of his own goal, with an opponent this close, a defender puts the
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
