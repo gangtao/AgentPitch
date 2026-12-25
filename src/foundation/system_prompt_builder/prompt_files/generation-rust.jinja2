@@ -1,4 +1,4 @@
-{# version: 1.10 #}
+{# version: 1.11 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -68,18 +68,18 @@ to shoot, NOT a reason to push extra players forward — do not over-commit the
 team and expose yourself on the counter.
 
 WHAT WORKS (measured over hundreds of simulated matches):
-  - Goals per shot by distance to the goal: 35% inside 12, 17% from 12-16, 12%
-    from 16-20, 6% from 20-25, 4% beyond. Real teams take two shots in three
+  - Goals per shot by distance to the goal: 23% inside 12, 14% from 12-16, 8%
+    from 16-20, 5% beyond. Real teams take two shots in three
     from inside the penalty area. In the final third, first try to get closer:
     run at the nearest defender when your (dribbling + speed) / 2 beats his
     strength, or play in a team-mate who is running into the box.
-  - A ground pass reaches a team-mate 92% of the time when no opponent is within
-    6 of its path, 75% at 3-4 and 57% below 1. High passes arrive 41-69% of the
+  - A ground pass reaches a team-mate 97% of the time when no opponent is within
+    6 of its path, 80% at 3-4 and 72% below 1. High passes arrive 47-68% of the
     time. Prefer a free short pass; go long to escape pressure or to a runner.
-  - Pick receivers with 8 or more units of space: 86% success, against 65% with
+  - Pick receivers with 8 or more units of space: 91% success, against 73% with
     3-5. Team-mates without the ball should move to where the path is open.
   - A wide player near the opponent's goal line crosses to a tall, strong header
-    or cuts the ball back. A header inside 9 scores nearly every second time.
+    or cuts the ball back. A header inside 9 scores one time in four.
 
 SHARE THE SHOTS: do not funnel every attack through one forward. A lone striker
 is the most central player on most ticks, so if everyone feeds him he ends up
@@ -153,6 +153,12 @@ CLEARING AND DEFENDING:
   - When gs.restart_kicker is Some(your my_player_id) and you have the ball,
     you are taking the restart: Pass, Shoot or Clear. Move is refused, and after
     about 2 seconds the engine passes for you.
+  - Free kicks within 34 of the opponent's goal: the best striker of the ball
+    nearby takes it after about 3 seconds, and the engine puts up to five of the
+    nearest defenders in a wall. Shoot from a central spot within 24, over the
+    wall (height about 1.9, some curve); otherwise loft it to a tall team-mate in
+    the box. The others use the wait to move into the box or to mark.
+  - Penalties are taken by the engine, but be ready for the rebound.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the
