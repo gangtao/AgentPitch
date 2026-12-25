@@ -32,7 +32,8 @@ import build  # noqa: E402  (clubs2026/build.py)
 import reality_check  # noqa: E402
 import season_check  # noqa: E402
 
-SETTINGS = ("press", "line", "keep", "direct", "overlap", "cross", "commit", "behind", "mark", "shoot")
+SETTINGS = ("press", "line", "keep", "direct", "overlap", "cross", "commit", "behind", "mark", "shoot", "long")
+HIGHEST = {"keep": 1.3, "long": 1.3}   # every other setting ends at 1
 # Statistics to match, with their weight.
 TARGETS = {"possession": 2.0, "shots": 1.0, "shots_against": 1.0, "on_target": 0.5, "corners": 0.5, "offsides": 0.3}
 SPREAD = 0.3          # largest random shift of a setting
@@ -57,7 +58,7 @@ def decode(values: list[float]) -> dict[str, float]:
 def shifted(club: str, rng: random.Random) -> dict[str, float]:
     base = encode(build.tactics()[club])
     return decode([v + rng.uniform(-SPREAD, SPREAD) if k == "shoot" else
-                   min(1.0, max(0.0, v + rng.uniform(-SPREAD, SPREAD))) for k, v in zip(SETTINGS, base, strict=True)])
+                   min(HIGHEST.get(k, 1.0), max(0.0, v + rng.uniform(-SPREAD, SPREAD))) for k, v in zip(SETTINGS, base, strict=True)])
 
 
 def play(args: argparse.Namespace) -> None:
@@ -127,7 +128,7 @@ def fit(args: argparse.Namespace) -> str:
         known = "known" if build.tactics()[c].get("style") else "guessed"
         reach = np.array([REACH[known][s] for s in SETTINGS])
         low = np.maximum(-reach, np.array([-1.5 if s == "shoot" else 0.0 for s in SETTINGS]) - base[c])
-        high = np.minimum(reach, 1.0 - base[c])
+        high = np.minimum(reach, np.array([HIGHEST.get(s, 1.0) for s in SETTINGS]) - base[c])
         x = np.zeros(k)
         for _ in range(4000):                       # projected gradient descent on a small convex problem
             x = np.clip(x - 0.5 / np.linalg.norm(a, 2) ** 2 * (a.T @ (a @ x - b)), low, high)

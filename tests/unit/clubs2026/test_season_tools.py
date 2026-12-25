@@ -75,7 +75,8 @@ def test_calibration_moves_the_setting_that_matters(tmp_path):
     assert all(abs(v) < 1.5 for k, v in effects.items() if k != "keep")
     new = json.loads((tmp_path / "suggested.json").read_text())
     assert new["barcelona"]["keep"] > new["hull"]["keep"] + 0.4
-    assert all(0.0 <= v <= 1.0 for t in new.values() for k, v in t.items() if k != "shoot")
+    assert all(0.0 <= v <= calibrate_clubs.HIGHEST.get(k, 1.0)
+               for t in new.values() for k, v in t.items() if k != "shoot")
     assert keep == 2
 
 
