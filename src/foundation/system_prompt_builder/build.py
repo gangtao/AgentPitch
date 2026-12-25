@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 
+from src.foundation.system_prompt_builder import tactics as playbook
 from src.foundation.system_prompt_builder.helpers import (
     estimate_tokens,
     warn_if_over_threshold,
@@ -24,7 +25,8 @@ from src.foundation.system_prompt_builder.types import PromptMode, PromptResult
 _log = logging.getLogger(__name__)
 
 
-def build_generation_prompt(user_intent: str = "", language: str = "python") -> PromptResult:
+def build_generation_prompt(user_intent: str = "", language: str = "python",
+                            tactics: bool = True) -> PromptResult:
     """Build the GENERATION-mode prompt.
 
     Pure function: same `user_intent` produces identical output. No randomness,
@@ -36,6 +38,9 @@ def build_generation_prompt(user_intent: str = "", language: str = "python") -> 
     `user_intent` (added v2.5) splices natural-language guidance from the UI's
     New Strategy form into SECTION 13 of the prompt. Empty string (CGP/PMEP
     default) renders the fallback "no specific user intent" line.
+
+    `tactics` adds the soccer-tactics playbook with the formations, styles and
+    roles named in `user_intent` (see tactics.py).
     """
     if language == "javascript":
         mode = PromptMode.GENERATION_JS
@@ -44,7 +49,10 @@ def build_generation_prompt(user_intent: str = "", language: str = "python") -> 
     else:
         mode = PromptMode.GENERATION
     loaded = get_template(mode)
-    text = loaded.template.render(user_intent=user_intent)
+    text = loaded.template.render(
+        user_intent=user_intent,
+        tactics=playbook.for_prompt(user_intent, language) if tactics else "",
+    )
     estimated = estimate_tokens(text)
     warn_if_over_threshold(estimated)
 
@@ -56,7 +64,8 @@ def build_generation_prompt(user_intent: str = "", language: str = "python") -> 
     )
 
 
-def build_evolution_prompt(prev_strategy: str, match_summary: str, language: str = "python") -> PromptResult:
+def build_evolution_prompt(prev_strategy: str, match_summary: str, language: str = "python",
+                           tactics: bool = True) -> PromptResult:
     """Build the EVOLUTION-mode prompt for the given language.
 
     Fallback rules (per GDD Detailed Design Rule 4):
@@ -70,12 +79,15 @@ def build_evolution_prompt(prev_strategy: str, match_summary: str, language: str
 
     prev_strategy is embedded VERBATIM — no whitespace stripping, no
     comment removal, no normalisation (per AC-SPB-17).
+
+    `tactics` adds the playbook; the comments at the top of the strategy decide
+    which formations, styles and roles are described in detail.
     """
     if not prev_strategy:
         _log.warning(
             "evolution_prompt: no prev_strategy provided, falling back to generation"
         )
-        return build_generation_prompt(language=language)
+        return build_generation_prompt(language=language, tactics=tactics)
 
     if language == "javascript":
         mode = PromptMode.EVOLUTION_JS
@@ -92,6 +104,7 @@ def build_evolution_prompt(prev_strategy: str, match_summary: str, language: str
     text = loaded.template.render(
         prev_strategy=prev_strategy,
         match_summary=summary_text,
+        tactics=playbook.for_prompt(prev_strategy[:1500], language, code=False) if tactics else "",
     )
     estimated = estimate_tokens(text)
     warn_if_over_threshold(estimated)

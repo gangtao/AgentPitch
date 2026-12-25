@@ -42,7 +42,7 @@ The lowest-level abstractions shared by every other layer.
 | `sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox`. Backends for JS and Rust are optional extras, lazy-loaded on first use. |
 | `code_generation_pipeline/` | **CGP** — builds a Jinja2 generation prompt, calls PAL, extracts `decide()` code, compiles it in a sandbox, and persists the strategy file. Up to 3 retries; on compile failure the error is fed back into the next prompt. |
 | `post_match_evolution_pipeline/` | **PMEP** — reads the prior strategy and match summary, builds a Jinja2 evolution prompt, calls PAL, compiles the result, and writes the new strategy. Falls back to generation if no prior strategy exists. |
-| `system_prompt_builder/` | Jinja2 templates for generation and evolution prompts. Separate template sets for Python, JavaScript, and Rust. |
+| `system_prompt_builder/` | Jinja2 templates for generation and evolution prompts. Separate template sets for Python, JavaScript, and Rust. `tactics.py` adds football knowledge from `skills/soccer-tactics/` |
 | `action_resolution_engine/` | 7-phase per-tick orchestrator (see [Tick loop](#tick-loop)). Stateless — tick-local state is re-initialised on every call. |
 
 ### Core (`src/core/`)

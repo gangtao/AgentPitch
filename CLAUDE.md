@@ -64,6 +64,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
 | `src/foundation/post_match_evolution_pipeline/` | PMEP: reads prior strategy + match log → builds evolution prompt → calls PAL → compiles (retry loop) |
 | `src/foundation/system_prompt_builder/` | Jinja2 templates for generation and evolution prompts |
+| `src/foundation/system_prompt_builder/tactics.py` | Picks the parts of the soccer-tactics skill (`skills/soccer-tactics/`) that a strategy request names |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |
 | `src/core/game_state_manager.py` | Holds authoritative match state; builds per-tick snapshots |
 | `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum. Pure functions, no randomness |

@@ -49,7 +49,7 @@ namespaces = true
 [tool.setuptools.package-data]
 # Ship the Jinja2 prompt templates inside the installed package so the SPB
 # loader resolves them via Path(__file__).parent regardless of cwd.
-"src.foundation.system_prompt_builder" = ["prompt_files/*.jinja2"]
+"src.foundation.system_prompt_builder" = ["prompt_files/*.jinja2", "skills/soccer-tactics/*.md", "skills/soccer-tactics/references/*.md"]
 # Ship the cargo template (Cargo.toml + Cargo.lock + src/lib.rs.in) so the
 # WasmtimeSandbox can copy it into a per-strategy build dir at compile time.
 "src.foundation.sandbox" = ["cargo_template/Cargo.toml", "cargo_template/Cargo.lock", "cargo_template/src/lib.rs.in"]

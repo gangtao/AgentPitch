@@ -1,4 +1,4 @@
-{# version: 1.11 #}
+{# version: 1.12 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -264,7 +264,16 @@ You MAY use:
   - Module-level variables for cross-tick persistent state
 DO NOT define the function with `async`.
 
-=== SECTION 13: USER INTENT ===
+{% if tactics %}=== FOOTBALL TACTICS ===
+How real teams play, translated into positions, distances and conditions you can
+code. Decide on a formation, a style and one role per slot first, then write the
+code from them. Prefer what the USER INTENT asks for; details of the formations,
+styles and roles it names are included below. The example is a starting point:
+change its tables and rules to fit your plan, do not hand it in unchanged.
+
+{{ tactics }}
+
+{% endif %}=== SECTION 13: USER INTENT ===
 {% if user_intent %}{{ user_intent }}{% else %}(no specific user intent — apply general best practices for a balanced, competitive strategy){% endif %}
 
 === SECTION 14: TASK ===

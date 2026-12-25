@@ -1,4 +1,4 @@
-{# version: 2.18 #}
+{# version: 2.19 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -370,14 +370,25 @@ You MAY define nested functions inside decide().
 You MAY use module-level variables for cross-tick persistent state.
 Available builtins: abs, min, max, sum, len, range, sorted, enumerate, isinstance, int, float, str, list, dict, tuple, bool.
 
-=== SECTION 13: USER INTENT ===
+{% if tactics %}=== FOOTBALL TACTICS ===
+How real teams play, translated into positions, distances and conditions you can
+code. Decide on a formation, a style and one role per slot first, then write the
+code from them. Prefer what the USER INTENT asks for; details of the formations,
+styles and roles it names are included below. The example is a starting point:
+change its tables and rules to fit your plan, do not hand it in unchanged.
+
+{{ tactics }}
+
+{% endif %}=== SECTION 13: USER INTENT ===
 {% if user_intent %}{{ user_intent }}{% else %}(no specific user intent — apply general best practices for a balanced, competitive strategy){% endif %}
 
 === SECTION 14: TASK ===
-Write the complete decide() function. One function only. Start with `def decide(`.
+Write the complete decide() function. One function only; tables and variables may
+stand above it. Begin the code with a comment that names the formation, the style
+and the role of every slot, so that the next version can keep or change them.
 If a USER INTENT is provided above, bias your strategy toward it while still
 respecting the sandbox constraints, action validation rules, and the goal
 of winning the match.
 
 === SECTION 15: OUTPUT FORMAT ===
-Return only the decide() function inside a Python fenced code block. No explanation, no other text.
+Return only the code (comment, tables, decide()) inside one Python fenced code block. No explanation, no other text.
