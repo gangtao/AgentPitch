@@ -315,7 +315,7 @@ class SimulationConfig(BaseModel):
     #   draw < red_share                       → excessive force → red card
     #   draw < red_share + yellow_share        → reckless        → yellow card
     #   else                                   → careless        → no card
-    foul_yellow_share: float = Field(default=0.25, ge=0.0, le=1.0)
+    foul_yellow_share: float = Field(default=0.20, ge=0.0, le=1.0)
     foul_red_share: float = Field(default=0.006, ge=0.0, le=1.0)
     # Penalty-kick conversion (Law 14): p_goal = clamp(base + per_point *
     # taker_penalty - save_per_point * (gk_save - 10), 0, 1). The keeper
