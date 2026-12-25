@@ -90,7 +90,7 @@ DANGER_RADIUS = 4.0
 # Elsewhere a header is a duel only with an opponent this close.
 HEADER_DUEL_RADIUS = 2.5
 # ... and there he has the better place in the air: goal-side, facing the ball.
-AERIAL_DEFENCE = 1.25
+AERIAL_DEFENCE = 1.5
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
 BOARDS = 4.0
