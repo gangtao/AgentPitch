@@ -285,7 +285,7 @@ def decide(game_state, player_state, history):
             pace = 1.0 if ahead > 8 else 0.75 if ahead > 4.5 else 0.5
             if adv(pos) < 0.72 and press > 4.0:
                 # nobody attacks the ball: a possession side takes its time
-                pace *= 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"])
+                pace *= max(0.12, 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
             return go(step, pace)
         # not allowed to kick yet: protect the ball and turn towards space
         if press > 6.0:
