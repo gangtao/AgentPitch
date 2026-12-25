@@ -130,6 +130,9 @@ The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball
 
 When `restart_kicker` is your own ID and you have the ball, play it with `Pass`, `Shoot`, or `Clear`. `Move` is refused. After about 2 seconds the engine passes to the nearest team-mate for you.
 
+- **Free kicks within 34 m of the goal:** the best striker of the ball nearby takes it, after about 3 seconds. The engine sends up to five of the nearest defenders to form a wall. All other players are free to move into the box or mark somebody.
+- **Penalties:** the engine takes them. The player with the highest `penalty` rating shoots, everyone else but the keeper waits outside the area. After a save the ball can be loose.
+
 ### Python sandbox
 
 `import` is not available, not even `math`. Use the built-in functions (`abs`, `min`, `max`, `sum`, `len`, `range`, `sorted`, …) and write `x ** 0.5` for a square root. Helper functions and constants can stand next to `decide()` in the file.

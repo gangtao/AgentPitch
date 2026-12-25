@@ -16,6 +16,7 @@ from typing import Any
 from src.foundation.action_resolution_engine.defensive_shape import (
     corrected_actions, keeper_angle, keeper_recall,
 )
+from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
@@ -169,6 +170,10 @@ class ActionResolutionEngine:
         # Issue #30: (spot, team that must retreat, radius), active from the
         # award of a restart until the kick is taken.
         self._restart_exclusion: tuple[tuple[float, float], str, float] | None = None
+        # Issue #169: defender -> spot in the wall, until the free kick is taken.
+        self._wall: dict[str, tuple[float, float]] = {}
+        # Issue #170: a penalty that is being prepared: taker, keeper, goal_x.
+        self._penalty: dict[str, Any] | None = None
         # Distance of the most recent shot, for the long-shot save bonus.
         self._last_shot_distance: float | None = None
         # Issue #129: only consulted while simulation.physics_3d_enabled is on.
@@ -457,6 +462,10 @@ class ActionResolutionEngine:
             # that committed the foul).
             pending = self._pending_kick
             is_pending_kicker = pending is not None and pid == pending[0]
+            if is_pending_kicker and self._penalty is not None:
+                # The engine takes the penalty (issue #170).
+                validated[pid] = Shoot(angle=0.0, power=20)
+                continue
             if is_pending_kicker and not isinstance(action, (Pass, Shoot, Clear)):
                 auto_after = self._restart_auto_kick_ticks()
                 target_pos = (self._nearest_teammate_pos(pid, snap)
@@ -1133,12 +1142,45 @@ class ActionResolutionEngine:
                 if abs(dx) + abs(dy) < 1e-6:
                     dx = 1.0
                 moves[pid] = (Move(dx=dx, dy=dy, speed=1.0), "restart_retreat")
+        for pid, spot in self._wall.items():
+            if pid in snap["players"]:
+                moves[pid] = (self._walk_to(snap["players"][pid], spot), "free_kick_wall")
+        if self._penalty is not None:
+            moves.update(self._penalty_moves(snap))
         if self._restart_walk is not None:
             kicker = self._restart_walk["kicker"]
             spot = self._restart_walk["spot"]
             pos = snap["players"][kicker]["position"]
             moves[kicker] = (Move(dx=spot[0] - pos[0], dy=spot[1] - pos[1], speed=1.0),
                              "restart_walk")
+        return moves
+
+    @staticmethod
+    def _walk_to(player: dict, spot: tuple[float, float]) -> Any:
+        from src.foundation.action import Hold, Move
+
+        dx, dy = spot[0] - player["position"][0], spot[1] - player["position"][1]
+        away = math.hypot(dx, dy)
+        return Hold() if away < 0.3 else Move(dx=dx, dy=dy, speed=max(0.15, min(1.0, away / 4.0)))
+
+    def _penalty_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
+        """Law 14: everyone but the taker and the keeper stays out of the area."""
+        from src.foundation.action import Hold, Move
+
+        goal_x, mark = self._penalty["goal_x"], self._penalty["mark"]
+        upfield = 1.0 if mark[0] > goal_x else -1.0
+        moves: dict[str, tuple[Any, str]] = {}
+        for pid, p in snap["players"].items():
+            if pid == self._penalty["taker"]:
+                continue
+            if pid == self._penalty["keeper"]:
+                moves[pid] = (self._walk_to(p, (goal_x + upfield * 0.3, mark[1])), "penalty")
+                continue
+            depth = abs(p["position"][0] - goal_x)
+            if depth < set_pieces.PENALTY_CLEAR_DEPTH or math.dist(p["position"], mark) < 9.15:
+                moves[pid] = (Move(dx=upfield, dy=0.0, speed=1.0), "penalty")
+            elif depth < set_pieces.PENALTY_CLEAR_DEPTH + 3.0:
+                moves[pid] = (Hold(), "penalty")
         return moves
 
     def dead_ball(self) -> tuple[int, str] | None:
@@ -1159,6 +1201,8 @@ class ActionResolutionEngine:
             self._restart_walk = None
         if self._restart_walk is None and self._pending_kick is None:
             self._restart_exclusion = None
+            self._wall = {}
+            self._penalty = None
 
     def _begin_restart(self, kicker_id: str | None, spot: tuple[float, float],
                        team: str, tick: int, *, offside_exempt: bool = False,
@@ -1612,7 +1656,14 @@ class ActionResolutionEngine:
                 "shot_distance": round(shot_distance, 2),
                 "xg": round(expected_goals(shot_distance, abs(to_top - to_bottom)), 3),
             }
-            if self._physics_3d():
+            if self._penalty is not None and self._penalty["taker"] == current_carrier:
+                launch = self.physics.penalty_velocity(passer, self._penalty, tick)
+                self.physics.launch(current_carrier, launch, tick)
+                self._kick_off_ground(record, launch)
+                record["penalty_kick"] = True
+                record["xg"] = set_pieces.PENALTY_XG
+                self._penalty = None
+            elif self._physics_3d():
                 launch = self.physics.shot_velocity(passer, final_angle, action, shot_spread, tick)
                 self.physics.launch(current_carrier, launch, tick)
                 self._kick_off_ground(record, launch)
@@ -1962,8 +2013,19 @@ class ActionResolutionEngine:
         kicker_id = self._select_restarter(fouled_team, restart_spot,
                                            exclude_role="GK")
         radius = self._free_kick_exclusion_radius()
+        wait = 0
+        if self._live_set_pieces():
+            wait = set_pieces.QUICK_FREE_KICK_TICKS
+            goal_x = field[f"{fouling_team}_goal_x"]
+            goal_y = (field["goal_top"] + field["goal_bottom"]) / 2.0
+            if math.dist(restart_spot, (goal_x, goal_y)) <= set_pieces.SET_PIECE_RANGE:
+                wait = set_pieces.SET_PIECE_TICKS
+                players = self._available_players()
+                kicker_id = set_pieces.specialist(players, fouled_team, restart_spot) or kicker_id
+                self._wall = set_pieces.build_wall(players, fouling_team, set_pieces.wall_spots(
+                    restart_spot, goal_x, goal_y, (field["goal_top"] - field["goal_bottom"]) / 2.0, fw, fh))
         self._begin_restart(kicker_id, restart_spot, fouled_team, tick,
-                            exclusion_radius=radius)
+                            exclusion_radius=radius, wait=wait)
 
         # Law 13: the fouling team must retreat to the exclusion radius (the
         # "wall" distance). With walk-in restarts they do so on foot.
@@ -2010,6 +2072,13 @@ class ActionResolutionEngine:
                 ux, uy = dx / d, dy / d
             self.gsm.apply_move(pid, (spot[0] + ux * radius,
                                       spot[1] + uy * radius))
+
+    def _live_set_pieces(self) -> bool:
+        """Free kicks and penalties are played out rather than resolved at once."""
+        return self._physics_3d() and self._sim_flag("restart_walk_in_enabled")
+
+    def _available_players(self) -> dict[str, dict]:
+        return {pid: p for pid, p in self.gsm.state.players.items() if _player_available(p)}
 
     def _resolve_penalty_kick(self, fouling_team, fouled_team, foul_spot,
                               offender_id, snap, tick, records, *,
@@ -2065,8 +2134,9 @@ class ActionResolutionEngine:
         taker_id = candidates[0][1]
         taker_penalty = -candidates[0][0]
 
-        # Stage the kick for the viewer: ball + taker at the mark.
-        self.gsm.apply_move(taker_id, mark)
+        # Stage the kick: ball at the mark, and the taker too unless he walks up.
+        if not self._live_set_pieces():
+            self.gsm.apply_move(taker_id, mark)
         self.gsm.update_ball_position(mark)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self.gsm.set_pass_landing_zone(None)
@@ -2088,11 +2158,23 @@ class ActionResolutionEngine:
                     gk_save = rating
                 break
 
+        live = self._live_set_pieces()
         p_goal = max(0.0, min(1.0, self._penalty_goal_base()
                      + self._penalty_goal_per_point() * taker_penalty
                      - self._penalty_save_per_point() * (gk_save - 10)))
         if gk_id is None:
             p_goal = 1.0  # Law 14 with no keeper: nothing to beat
+        if live:
+            self._penalty = {"taker": taker_id, "keeper": gk_id, "goal_x": goal_x,
+                             "mark": mark, "chance": p_goal}
+            self._begin_restart(taker_id, mark, fouled_team, tick, wait=set_pieces.PENALTY_TICKS)
+            records["system"] = {
+                "foul": True, "offender_id": offender_id, "fouling_team": fouling_team,
+                "position": (float(foul_spot[0]), float(foul_spot[1])), "restart_spot": mark,
+                "restart_type": "penalty_kick", "restart_team": fouled_team, "kicker_id": taker_id,
+                "card": card, "sent_off": sent_off,
+            }
+            return
         draw = hash_01(self.gsm.seed, tick, taker_id, "penalty_kick")
 
         sysrec = {
@@ -2604,6 +2686,8 @@ class ActionResolutionEngine:
             self._record_goal(defending, snap)
             self._last_ball_action_pid = None
             goal = {"goal_scored": self._get_attacking_team(defending), "scored_by": shooter}
+            if outcome.get("penalty"):
+                goal["penalty"] = True
             if keeper is not None:
                 goals[keeper] = {"goalkeeper_save": "failed", "reason": "skill_insufficient", **goal}
             else:

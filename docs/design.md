@@ -432,6 +432,8 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Contacts | Checked along the whole path of a tick, so fast balls cannot pass through players; opponents need time to react |
 | Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there. Pace counts less the longer he sees the ball coming. Hard shots are pushed away more often than held, many of them behind for a corner |
 | Blocks | An opponent in the way deflects a shot, which usually goes on past him; he rarely traps it. Team-mates let it pass |
+| Crosses | A defender out wide near his own goal line expects the cross and blocks it, mostly behind for a corner |
+| Set pieces | `set_pieces.py`: the wall, who takes a free kick near goal, and penalties. The ratings decide whether a penalty goes in, is saved or misses; the kick itself flies like any other |
 
 **Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in `events.jsonl`). `physics3d.py` converts.
 

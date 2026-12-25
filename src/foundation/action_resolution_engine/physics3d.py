@@ -27,6 +27,7 @@ from src.core.physics.ball import (
     step,
 )
 from src.foundation.action import Hold, Move
+from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.simulation_utils import hash_01
 
 POWER_TO_SPEED = 1.75            # m/s per power point: 20 → 35 m/s
@@ -93,6 +94,10 @@ NET_DEPTH = 1.9
 STANDS = 9.0
 
 # A tackle or a blocked pass this close to a line often sends the ball over it.
+CROSS_DEPTH = 20.0               # a cross comes from this close to the goal line ...
+CROSS_WIDE = 11.0                # ... and at least this far from the middle
+CROSS_BLOCK_EFFORT = 0.85        # share of his ability a defender has ready for it
+CROSS_BEHIND = 0.6               # share of blocked crosses that go straight behind
 LINE_ZONE = 8.0
 
 
@@ -106,6 +111,8 @@ class Physics3D:
         self._touch_pos = (0.0, 0.0)
         self._save_tried = False
         self._is_shot = False
+        # How the penalty in flight ends: "goal", "saved" or "missed".
+        self._penalty: str | None = None
         # The last touch was a block or a parry, not a pass.
         self._ricochet = False
         # Team-mate the ball was played to, until somebody touches it.
@@ -180,6 +187,7 @@ class Physics3D:
         self._is_shot = False
         self._ricochet = False
         self._receiver = None
+        self._penalty = None
 
     # ── player movement ──────────────────────────────────────────────
 
@@ -513,6 +521,18 @@ class Physics3D:
                                                 action.power * POWER_TO_SPEED, spin),
                 "height": 0.0, "spin": (0.0, 0.0, spin), "aim_height": round(height, 2)}
 
+    def penalty_velocity(self, taker: dict, penalty: dict, tick: int) -> dict:
+        """Launch a penalty (issue #170). Ratings decide how it ends, physics how it looks."""
+        pitch = self._pitch()
+        half = (pitch.goal_top - pitch.goal_bottom) / 2.0
+        plan = set_pieces.penalty_plan(penalty["chance"],
+                                       lambda name: self._draw(tick, taker["player_id"], name),
+                                       half, pitch.crossbar)
+        target = (penalty["goal_x"], (pitch.goal_top + pitch.goal_bottom) / 2.0 + plan["side"])
+        return {"velocity": kicks.shot_velocity(taker["position"], target, plan["height"],
+                                                set_pieces.PENALTY_SPEED),
+                "height": 0.0, "aim_height": round(plan["height"], 2), "penalty": plan["outcome"]}
+
     def launch(self, kicker: str, launch: dict, tick: int) -> None:
         dt = self._dt
         vx, vy, vz = launch["velocity"]
@@ -524,6 +544,7 @@ class Physics3D:
         self._receiver = launch.get("receiver")
         # Stays set through a rebound off the frame, cleared by a touch.
         self._is_shot = "aim_height" in launch
+        self._penalty = launch.get("penalty")
 
     # ── loose ball ───────────────────────────────────────────────────
 
@@ -572,6 +593,8 @@ class Physics3D:
             self._dead, self._dead_in_net = ball.copy(), leaves == "goal"
         result: dict[str, Any] = {"event": leaves or "in_play", "keeper": keeper,
                                   "position": (ball.x, ball.y), "height": ball.z}
+        if self._penalty and leaves == "goal":
+            result["penalty"] = True
         if frame_hit:
             result["frame_hit"] = frame_hit
             self._touched(tick, (ball.x, ball.y))
@@ -757,10 +780,13 @@ class Physics3D:
         effort = 1.0 if self._is_shot else 0.15 + 0.85 * alert
         if danger:
             effort = max(effort, 0.7)
+        cross = not self._is_shot and self._against_cross(ball, player)
+        if cross:
+            effort = max(effort, CROSS_BLOCK_EFFORT)
         block = bulk / (bulk + (5.2 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
-        if danger:
+        if danger or cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
             heading, pace = self._behind(ball, player["team"], pid, tick), 9.0 + 0.3 * player["strength"]
             self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 1.0), tick)
             self._ricochet = True
@@ -796,6 +822,15 @@ class Physics3D:
         return any(p["team"] != player["team"]
                    and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < DANGER_RADIUS
                    for p in on_pitch.values())
+
+    def _against_cross(self, ball: BallState, player: dict) -> bool:
+        """A defender out wide near his own goal line expects the cross and blocks it."""
+        if player["role"] == "GK" or player["team"] == self.are._last_touching_team:
+            return False
+        pitch = self._pitch()
+        own_x = pitch.width - self._opponent_goal_x(player["team"])
+        return (abs(ball.x - own_x) < CROSS_DEPTH
+                and abs(ball.y - (pitch.goal_bottom + pitch.goal_top) / 2.0) > CROSS_WIDE)
 
     def _behind(self, ball: BallState, team: str, pid: str, tick: int) -> float:
         """Direction that puts the ball over the own goal line, clear of the post."""
@@ -870,9 +905,9 @@ class Physics3D:
         up = self._draw(tick, pid, "header_height")
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
-        target = (goal_x, centre_y + side * (0.8 * half + spread * 0.35 * distance))
-        aim = up * (0.66 * pitch.crossbar + spread * 0.25 * distance)
-        speed = 13.0 + 0.25 * player["strength"]
+        target = (goal_x, centre_y + side * (0.8 * half + (0.2 + 0.5 * spread) * distance))
+        aim = up * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
+        speed = 12.0 + 0.25 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
         vz += (aim - ball.z) * speed / max(1.0, distance)
@@ -953,6 +988,8 @@ class Physics3D:
                      crossing: bool) -> dict | None:
         """Can he get there in time, and does he hold it?"""
         self._save_tried = True
+        if self._penalty == "goal":
+            return None
         rating = ((2.0 * player["save"] + player["skill"]) / 3.0
                   * self.are._health_factor(player))
         elapsed = max(0.0, (tick - self._touch_tick) * self._dt - KEEPER_REACTION)
@@ -968,10 +1005,14 @@ class Physics3D:
             rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
+        if self._penalty == "saved":
+            chance = 1.0
         draw = self._draw(tick, keeper, "goalkeeper_save")
         if draw >= chance:
             return None
         hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.35 - 0.35 * pace + 0.2 * margin))
+        if self._penalty == "saved":
+            hold = set_pieces.PENALTY_HELD_SHARE
         if draw < chance * hold:
             return {"event": "caught", "by": keeper}
         pitch = self._pitch()
