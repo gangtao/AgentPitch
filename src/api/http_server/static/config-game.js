@@ -29,6 +29,7 @@ const GAME_FIELDS = {
     title: '── B. ACTION MECHANICS ──',
     fields: [
       { key: 'action_cooldown_ticks', label: 'ACTION COOLDOWN', min: 0, max: 100, unit: 'ticks' },
+      { key: 'pickup_cooldown_ticks', label: 'FIRST TOUCH', min: 0, max: 100, unit: 'ticks' },
       { key: 'pass_max_deviation', label: 'PASS MAX DEVIATION', min: 0, max: 30, unit: 'units' },
       { key: 'shot_max_angle', label: 'SHOT MAX ANGLE', min: 0, max: 1, step: 0.01, unit: 'radians' },
       { key: 'duel_contrast', label: 'DUEL CONTRAST', min: 0, max: 8, step: 0.1, unit: 'higher = better player wins more' },
@@ -387,6 +388,7 @@ function _getDefaultValue(key) {
     crossbar_height: 2.44,
     default_seed: 42,
     action_cooldown_ticks: 10,
+    pickup_cooldown_ticks: 4,
     pass_max_deviation: 8.0,
     shot_max_angle: 0.25,
     duel_contrast: 2.5,

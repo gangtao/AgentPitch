@@ -49,6 +49,9 @@ class GameConfig(BaseModel):
     # Source: SimulationConfig.action_cooldown_ticks
     action_cooldown_ticks: int = Field(default=10, ge=0, le=100, description="Cooldown ticks after actions")
 
+    # Source: SimulationConfig.pickup_cooldown_ticks
+    pickup_cooldown_ticks: int = Field(default=4, ge=0, le=100, description="Ticks a player needs for the first touch")
+
     # Source: SimulationConfig.pass_max_deviation
     pass_max_deviation: float = Field(default=8.0, ge=0.0, le=30.0, description="Maximum pass deviation at skill=1")
 

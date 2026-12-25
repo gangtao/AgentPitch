@@ -32,6 +32,7 @@ These knobs govern how player actions resolve during each tick.
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
 | Action Cooldown | `10` | ticks | Minimum ticks between successive actions per player (1 second at the default tick rate). |
+| First Touch | `4` | ticks | Ticks a player needs after receiving or winning a loose ball before he can kick it. Never longer than the action cooldown. |
 | Pass Max Deviation | `8` | units | Maximum positional error of a 25-unit pass at skill = 1. Error scales down as skill rises, and up with distance and with an opponent close to the passer. |
 | Shot Max Angle | `0.3` | radians | Maximum angular deviation for a shot at minimum skill. |
 | Duel Contrast | `2.5` | exponent | How strongly the better player wins tackles and dribbles. `1` = plain ratio of the ratings (18 beats 14 in 56% of duels), `2.5` = 65%. |

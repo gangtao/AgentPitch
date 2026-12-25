@@ -188,6 +188,9 @@ class SimulationConfig(BaseModel):
     # 10 = 1s. Triggered by Pass / Shoot / Tackle attempts and successful
     # Pickup. Blocks all of those for the window. Move and Hold are unaffected.
     action_cooldown_ticks: int = Field(default=10, ge=0, le=120)
+    # The same after receiving or winning a loose ball: the time for the first
+    # touch. Never longer than action_cooldown_ticks.
+    pickup_cooldown_ticks: int = Field(default=4, ge=0, le=120)
 
     # Minimum distance between any two players, enforced post-movement-commit
     # in ARE Phase 4 (per ADR-0017). Default 1.0u ≈ 1m on the 100m-wide field

@@ -21,7 +21,7 @@ ROLE_LINE_OFFSET: dict[str, float] = {"DEF": -6.0, "MID": 4.0, "FWD": 22.0}
 MIN_LINE_DEPTH = 6.0
 
 # Being this many units beyond the line applies the full correction.
-FULL_CORRECTION_EXCESS = 3.0
+FULL_CORRECTION_EXCESS = 10.0
 
 # Ticks of ball travel toward the own goal the line reacts to in advance.
 ANTICIPATION_TICKS = 6.0
