@@ -200,7 +200,7 @@ class SimulationConfig(BaseModel):
     pass_max_deviation: float = Field(default=8.0, ge=0.0, le=50.0)
     # Shot angular deviation max at skill=1 (radians). 0.30 ≈ 17° — at 25u
     # range that's ~7.5u of y-error potential before skill scaling.
-    shot_max_angle: float = Field(default=0.30, ge=0.0, le=1.5)
+    shot_max_angle: float = Field(default=0.27, ge=0.0, le=1.5)
     # Tackle outcome split: of contests where tackler "wins" (draw < base prob),
     # this fraction become clean takes; the rest become deflections (blocked).
     # Issue #135: how strongly the better player wins a duel (tackles and
