@@ -5,6 +5,7 @@ color: '#fdfdfd'
 away_color: '#2b2b6b'
 players:
 - name: Courtois
+  number: 1
   role: GK
   speed: 10
   skill: 14
@@ -21,6 +22,7 @@ players:
   offensive: 4
   penalty: 5
 - name: Valverde
+  number: 8
   role: DEF
   speed: 18
   skill: 16
@@ -37,6 +39,7 @@ players:
   offensive: 11
   penalty: 15
 - name: Konaté
+  number: 16
   role: DEF
   speed: 16
   skill: 15
@@ -53,6 +56,7 @@ players:
   offensive: 12
   penalty: 6
 - name: Rüdiger
+  number: 22
   role: DEF
   speed: 16
   skill: 14
@@ -69,6 +73,7 @@ players:
   offensive: 12
   penalty: 7
 - name: Cucurella
+  number: 17
   role: DEF
   speed: 15
   skill: 16
@@ -85,6 +90,7 @@ players:
   offensive: 12
   penalty: 9
 - name: Tchouaméni
+  number: 14
   role: MID
   speed: 14
   skill: 16
@@ -101,6 +107,7 @@ players:
   offensive: 11
   penalty: 12
 - name: Camavinga
+  number: 6
   role: MID
   speed: 15
   skill: 16
@@ -117,6 +124,7 @@ players:
   offensive: 11
   penalty: 9
 - name: Güler
+  number: 15
   role: FWD
   speed: 13
   skill: 18
@@ -133,6 +141,7 @@ players:
   offensive: 8
   penalty: 16
 - name: Bellingham
+  number: 5
   role: MID
   speed: 15
   skill: 18
@@ -149,6 +158,7 @@ players:
   offensive: 11
   penalty: 15
 - name: Diomande
+  number: 25
   role: FWD
   speed: 19
   skill: 16
@@ -165,6 +175,7 @@ players:
   offensive: 8
   penalty: 14
 - name: Mbappé
+  number: 10
   role: FWD
   speed: 20
   skill: 18
@@ -182,6 +193,7 @@ players:
   penalty: 18
 bench:
 - name: Alexander-Arnold
+  number: 12
   role: DEF
   speed: 14
   skill: 17
@@ -198,6 +210,7 @@ bench:
   offensive: 12
   penalty: 13
 - name: Dumfries
+  number: 24
   role: DEF
   speed: 17
   skill: 14
@@ -214,6 +227,7 @@ bench:
   offensive: 12
   penalty: 11
 - name: Huijsen
+  number: 4
   role: DEF
   speed: 13
   skill: 16
@@ -230,6 +244,7 @@ bench:
   offensive: 12
   penalty: 9
 - name: Carreras
+  number: 18
   role: DEF
   speed: 16
   skill: 15
@@ -246,6 +261,7 @@ bench:
   offensive: 12
   penalty: 9
 - name: Ferland Mendy
+  number: 23
   role: DEF
   speed: 16
   skill: 14
@@ -262,6 +278,7 @@ bench:
   offensive: 12
   penalty: 5
 - name: Bernardo Silva
+  number: 20
   role: MID
   speed: 13
   skill: 18
@@ -278,6 +295,7 @@ bench:
   offensive: 11
   penalty: 13
 - name: Thiago Pitarch
+  number: 27
   role: MID
   speed: 13
   skill: 14
@@ -294,6 +312,7 @@ bench:
   offensive: 11
   penalty: 9
 - name: Brahim Díaz
+  number: 21
   role: FWD
   speed: 16
   skill: 16
@@ -310,6 +329,7 @@ bench:
   offensive: 8
   penalty: 13
 - name: Vinícius Júnior
+  number: 7
   role: FWD
   speed: 19
   skill: 17
@@ -326,6 +346,7 @@ bench:
   offensive: 8
   penalty: 15
 - name: Endrick
+  number: 9
   role: FWD
   speed: 17
   skill: 15
@@ -342,6 +363,7 @@ bench:
   offensive: 8
   penalty: 15
 - name: Espí
+  number: 19
   role: FWD
   speed: 14
   skill: 13

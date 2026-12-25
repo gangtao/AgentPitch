@@ -18,6 +18,7 @@ To use a team in the app, copy `teams/<club>.yaml` to `data/configs/teams/` and 
 |---|---|
 | `data/real_matches.json` | The last three league and Champions League matches of each club (22 fixtures): score, goals, line-ups, substitutes and team statistics. Source: Sportradar, retrieved 24 December 2026. Domestic cups are left out because the line-ups were heavily rotated. |
 | `data/players.txt` | Ratings of 330 players. **These are estimates**, not official data. |
+| `data/shirt_numbers.yaml` | Real shirt numbers of 2026-27, with sources. Six players of the opponents could not be found and have a free number. |
 | `data/tactics.yaml` | Formation and tactical settings of each club |
 | `strategies/club.py.tmpl` | The strategy all clubs share; the settings make them play differently |
 | `teams/`, `strategies/*.py` | Built from the files above by `build.py` |

@@ -74,6 +74,11 @@ def pool() -> dict[str, dict[str, dict]]:
 
 
 @lru_cache
+def shirt_numbers() -> dict[str, dict[str, int]]:
+    return yaml.safe_load((HERE / "data/shirt_numbers.yaml").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def tactics() -> dict[str, dict]:
     return yaml.safe_load((HERE / "data/tactics.yaml").read_text(encoding="utf-8"))
 
@@ -93,6 +98,7 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
     order = REORDER.get((club, ",".join(lineup)))
     names = order.split(",") if order else lineup
     slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
+    players = {n: {"number": shirt_numbers()[club][n], **p} for n, p in players.items()}
     eleven = [{"name": n, **players[n], "role": ROLE.get(s[0], "GK")} for n, s in zip(names, slots, strict=True)]
     rest = [n for n in (bench if bench is not None else players) if n in players and n not in names]
     subs = [{"name": n, **players[n]} for n in rest][:12]

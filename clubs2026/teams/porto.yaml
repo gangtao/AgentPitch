@@ -5,6 +5,7 @@ color: '#2456a6'
 away_color: '#e87722'
 players:
 - name: Diogo Costa
+  number: 99
   role: GK
   speed: 10
   skill: 14
@@ -21,6 +22,7 @@ players:
   offensive: 4
   penalty: 5
 - name: Alberto Costa
+  number: 20
   role: DEF
   speed: 16
   skill: 14
@@ -37,6 +39,7 @@ players:
   offensive: 12
   penalty: 8
 - name: Bednarek
+  number: 5
   role: DEF
   speed: 12
   skill: 14
@@ -53,6 +56,7 @@ players:
   offensive: 12
   penalty: 6
 - name: Kiwior
+  number: 4
   role: DEF
   speed: 13
   skill: 14
@@ -69,6 +73,7 @@ players:
   offensive: 12
   penalty: 7
 - name: Zaidu
+  number: 12
   role: DEF
   speed: 17
   skill: 13
@@ -85,6 +90,7 @@ players:
   offensive: 12
   penalty: 7
 - name: Froholdt
+  number: 8
   role: MID
   speed: 16
   skill: 15
@@ -101,6 +107,7 @@ players:
   offensive: 11
   penalty: 13
 - name: Rosario
+  number: 13
   role: MID
   speed: 12
   skill: 14
@@ -117,6 +124,7 @@ players:
   offensive: 11
   penalty: 8
 - name: Gabri Veiga
+  number: 10
   role: MID
   speed: 14
   skill: 15
@@ -133,6 +141,7 @@ players:
   offensive: 11
   penalty: 14
 - name: Pepê
+  number: 11
   role: FWD
   speed: 17
   skill: 15
@@ -149,6 +158,7 @@ players:
   offensive: 8
   penalty: 12
 - name: Samu
+  number: 9
   role: FWD
   speed: 16
   skill: 13
@@ -165,6 +175,7 @@ players:
   offensive: 8
   penalty: 15
 - name: William Gomes
+  number: 7
   role: FWD
   speed: 17
   skill: 14

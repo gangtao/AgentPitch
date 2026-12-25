@@ -29,6 +29,16 @@ def test_every_player_of_the_real_line_ups_is_rated():
     assert not missing
 
 
+def test_players_wear_their_real_numbers():
+    numbers = build.shirt_numbers()
+    for club, players in build.pool().items():
+        assert set(numbers[club]) == set(players), club
+        assert len(set(numbers[club].values())) == len(players), f"{club}: a number is used twice"
+    worn = {p["name"]: p["number"] for p in build.squad("real_madrid")["players"]}
+    worn |= numbers["real_madrid"]
+    assert (worn["Mbappé"], worn["Vinícius Júnior"], worn["Courtois"]) == (10, 7, 1)
+
+
 def test_scores_match_the_goals():
     for m in build.real_matches():
         assert m["score"] == [sum(g["team"] == s for g in m["goals"]) for s in ("home", "away")]
