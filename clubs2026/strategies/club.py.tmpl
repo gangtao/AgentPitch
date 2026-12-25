@@ -53,14 +53,15 @@ def decide(game_state, player_state, history):
         m = (dx * dx + dy * dy) ** 0.5
         if m < 0.7:
             return Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.25, min(speed, m / 4.0)))
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed, m / 4.0)))
 
     def shift(t, urgent=False):
-        """Take up a position: jog for small corrections, sprint only when it matters."""
+        """Take up a position: walk near it, jog when further away, sprint only when it matters."""
         m = dist(pos, t)
         if urgent and m > 4.0:
             return go(t, 1.0 if player_state["sprint_energy"] > 15 else 0.75)
-        return go(t, min(0.6, 0.2 + m / 32.0))
+        walk = 1.5 / (0.45 * player_state["speed"])
+        return go(t, walk if m < 8.0 else min(0.5, walk + (m - 8.0) / 40.0))
 
     def xg(p):
         dx = abs(opp_x - p[0])
@@ -182,7 +183,10 @@ def decide(game_state, player_state, history):
         bd = max(1.0, abs(bp[0] - own_x))
         if ba < 0.25:
             out = min(4.0, bd * 0.3)
-        return go((own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / bd)))
+        t = (own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / bd))
+        # no small steps all the time: he moves when he is well off his spot
+        MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.5)
+        return go(t) if MEM[1] else Hold()
 
     # ---------- taking a restart ----------
     if player_state["has_ball"] and kicker == me_id:
