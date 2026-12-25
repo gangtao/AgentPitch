@@ -388,7 +388,7 @@ function _getDefaultValue(key) {
     default_seed: 42,
     action_cooldown_ticks: 10,
     pass_max_deviation: 8.0,
-    shot_max_angle: 0.30,
+    shot_max_angle: 0.25,
     duel_contrast: 2.5,
     tackle_clean_share: 0.55,
     tackle_blocked_floor: 0.15,
