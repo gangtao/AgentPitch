@@ -6,7 +6,7 @@ S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('CM
 MEM = [None]
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
 PATIENCE = 0.45 * T["shoot"] / 0.027   # how much better a pass must be than a shot
-WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
+WING = 0.02 + 0.03 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.06   # how far beyond the last defender a runner still looks onside to the passer
 
 
@@ -67,8 +67,8 @@ def decide(game_state, player_state, history):
     def value(p):
         a, w = adv(p), abs(p[1] - gy)
         v = 0.008 + 0.12 * a * a * a + 0.75 * xg(p)
-        if w > 12.0 and a > 0.62:
-            v += WING * min(1.0, (a - 0.62) / 0.14)   # from here he can cross
+        if w > 13.0 and a > 0.66:
+            v += WING * min(1.0, (a - 0.66) / 0.16)   # from here he can cross
         return v
 
     ba = adv(bp)
