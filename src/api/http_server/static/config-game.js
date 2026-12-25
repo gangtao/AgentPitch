@@ -415,7 +415,7 @@ function _getDefaultValue(key) {
     tackle_foul_base: 0.35,
     beaten_foul_base: 0.25,
     foul_box_caution: 0.4,
-    foul_yellow_share: 0.25,
+    foul_yellow_share: 0.2,
     foul_red_share: 0.006,
     defensive_shape_enabled: true,
     defensive_shape_strength: 0.8,

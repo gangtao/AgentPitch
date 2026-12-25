@@ -786,7 +786,7 @@ class ActionResolutionEngine:
         return self._sim_float("tackle_foul_base", 0.35)
 
     def _foul_yellow_share(self) -> float:
-        return self._sim_float("foul_yellow_share", 0.25)
+        return self._sim_float("foul_yellow_share", 0.20)
 
     def _foul_red_share(self) -> float:
         return self._sim_float("foul_red_share", 0.006)
