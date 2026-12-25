@@ -86,7 +86,7 @@ BLOCK_RANGE = 1.3
 # In front of his own goal, with an opponent this close, a defender puts the
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
-DANGER_RADIUS = 5.5
+DANGER_RADIUS = 4.0
 # Elsewhere a header is a duel only with an opponent this close.
 HEADER_DUEL_RADIUS = 2.5
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
