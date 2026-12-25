@@ -257,7 +257,7 @@ class TestAC8TemplateVersion:
         # 2.9 → 2.10: issue #71 — added SHOOTING DISCIPLINE guidance to
         #            SECTION 8 so the carrier shoots from the edge of the area
         #            instead of recycling (the zero-shot dead zone).
-        assert result.template_version == "2.17"
+        assert result.template_version == "2.18"
 
 
 # ---------------------------------------------------------------------------
