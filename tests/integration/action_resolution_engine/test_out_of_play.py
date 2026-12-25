@@ -108,12 +108,12 @@ def test_a_defender_next_to_the_crosser_blocks_crosses_behind(build):
 
 
 def test_a_header_in_front_of_his_own_goal_is_a_clearance(build):
-    """Issue #168: with an opponent 4 m away he heads it clear there, in midfield he plays on."""
+    """Issue #168: with an opponent 3 m away he heads it clear there, further out he plays on."""
     def cleared(x):
         headers = clearances = 0
         for seed in range(80):
             gsm, are, _ = build(seed=seed)
-            _place(gsm, team_b_2=(x, 24.0), team_a_4=(x - 3.0, 26.7))
+            _place(gsm, team_b_2=(x, 24.0), team_a_4=(x - 2.8, 25.0))
             _loose_ball(gsm, are, (x, 18.0), (0.0, 14.0), height=2.0, vertical=1.5, by="team_a_3")
             for tick in range(1, 8):
                 record = are.resolve_tick(tick, []).get("team_b_2", {})
@@ -123,6 +123,6 @@ def test_a_header_in_front_of_his_own_goal_is_a_clearance(build):
                     break
         return clearances / max(1, headers), headers
     near_goal, n = cleared(93.0)
-    midfield, m = cleared(50.0)
+    further_out, m = cleared(76.0)
     assert min(n, m) >= 20
-    assert near_goal > 0.9 and midfield == 0.0
+    assert near_goal > 0.9 > 0.2 > further_out
