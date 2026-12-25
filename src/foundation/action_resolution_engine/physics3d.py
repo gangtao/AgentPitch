@@ -794,7 +794,7 @@ class Physics3D:
         cross = not self._is_shot and self._against_cross(ball, player)
         if cross:
             effort = max(effort, CROSS_BLOCK_EFFORT)
-        block = bulk / (bulk + (5.2 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
+        block = bulk / (bulk + (3.4 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
         if danger or cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
