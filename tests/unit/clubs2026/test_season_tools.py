@@ -13,6 +13,7 @@ for folder in ("clubs2026", "tools"):
 
 import build  # noqa: E402
 import calibrate_clubs  # noqa: E402
+import reality_check  # noqa: E402
 import season_check  # noqa: E402
 
 KEYS = ("possession", "shots", "on_target", "corners", "fouls", "offsides", "yellow", "xg", "passes", "goals")
@@ -130,3 +131,20 @@ def test_parts_are_joined_into_one_report(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["season_check.py", "--join", str(tmp_path)])
     season_check.main()
     assert "91 simulated matches, 20 clubs" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("start, target, cross", [
+    ((92.0, 5.0), (93.0, 28.0), True),     # from the wing to the penalty spot
+    ((8.0, 57.0), (9.0, 33.0), True),      # the same at the other end
+    ((92.0, 25.0), (93.0, 32.0), False),   # from the middle
+    ((60.0, 5.0), (93.0, 30.0), False),    # too far out: a long ball
+    ((92.0, 5.0), (80.0, 28.0), False),    # not into the box
+])
+def test_what_counts_as_a_cross(start, target, cross):
+    assert reality_check._is_cross(start, target, 100.0, 60.0) == cross
+
+
+def test_shots_from_inside_the_box():
+    assert reality_check._in_box((88.0, 40.0), 100.0, 60.0)
+    assert not reality_check._in_box((80.0, 30.0), 100.0, 60.0)
+    assert not reality_check._in_box((95.0, 5.0), 100.0, 60.0)

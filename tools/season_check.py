@@ -34,15 +34,20 @@ import reality_check  # noqa: E402
 
 STATS = ("possession", "shots", "shots_against", "on_target", "on_target_against", "corners",
          "fouls", "offsides", "yellow", "xg", "xg_against", "passes")
+# Not every club has these; volumes such as dribbles cannot be compared one to one.
+DETAILS = ("crosses", "inside_box", "blocked", "long_balls", "dribbles", "tackles", "clearances")
 LEAGUES = ("premier_league", "laliga")
 
 
 def real_season() -> dict[str, dict]:
     """club -> real averages per match (missing values are left out)."""
-    text = (build.HERE / "data/season_averages.csv").read_text(encoding="utf-8")
-    rows = csv.DictReader(line for line in text.splitlines() if not line.startswith("#"))
-    return {r["club"]: {"league": r["league"], **{k: float(v) for k, v in r.items()
-                                                 if k not in ("club", "league") and v}} for r in rows}
+    clubs: dict[str, dict] = {}
+    for name in ("season_averages.csv", "season_details.csv"):
+        text = (build.HERE / "data" / name).read_text(encoding="utf-8")
+        for row in csv.DictReader(line for line in text.splitlines() if not line.startswith("#")):
+            club = clubs.setdefault(row.pop("club"), {})
+            club.update({k: v if k == "league" else float(v) for k, v in row.items() if v})
+    return clubs
 
 
 def schedule(rounds: int, first_seed: int = 1) -> list[tuple[str, str, int]]:
@@ -111,8 +116,10 @@ def report(games: list[dict]) -> str:
     clubs = [c for c in real if c in sim]
     lines = [f"{len(games)} simulated matches, {len(clubs)} clubs", "",
              f"{'per club and match':20s}{'real':>8s}{'sim':>8s}{'sim/real':>10s}{'spread r/s':>14s}{'correlation':>13s}"]
-    for key in STATS:
-        pairs = [(real[c][key], sim[c][key]) for c in clubs if key in real[c]]
+    for key in STATS + DETAILS:
+        pairs = [(real[c][key], sim[c][key]) for c in clubs if key in real[c] and key in sim[c]]
+        if not pairs:
+            continue
         r, s = [p[0] for p in pairs], [p[1] for p in pairs]
         lines.append(f"{key:20s}{statistics.mean(r):8.2f}{statistics.mean(s):8.2f}"
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
