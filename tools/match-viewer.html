@@ -3011,6 +3011,7 @@ window.Pitch3D = (function () {
     // ── Players ────────────────────────────────────────────────────
     // `p.stride` is the distance run so far; it drives the legs so that feet
     // do not slide. `p.tall` is the body height, `p.lift` a jump in metres, `p.dive` −1…1 sideways.
+    let labels = [];
     function drawPlayer(ctx, p) {
       const base = project(p.x, p.y, 0);
       if (!base) return;
@@ -3083,16 +3084,30 @@ window.Pitch3D = (function () {
         ctx.textBaseline = "middle";
         ctx.fillText(p.number, (hip[0] + neck[0]) / 2, (hip[1] + neck[1]) / 2);
       }
-      const label = px > 13 ? p.name : p.number;
       const top = joint(2.0, 0, 0);
-      if (label && top) {
-        ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
-        ctx.textBaseline = "bottom";
+      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - 2, px });
+    }
+
+    // Everybody gets the same kind of label at every distance: the name, or
+    // the shirt number when the roster has no names. Near players come first;
+    // a label that would cover another one moves up.
+    function drawLabels(ctx) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      const placed = [];
+      for (const label of labels.sort((a, b) => b.px - a.px)) {
+        const size = label.px > 13 ? 10 : 9;
+        ctx.font = `500 ${size}px 'Space Grotesk', -apple-system, sans-serif`;
+        const half = ctx.measureText(label.text).width / 2 + 1;
+        let y = label.y;
+        const hit = () => placed.find((o) => Math.abs(o.x - label.x) < o.half + half && Math.abs(o.y - y) < size);
+        for (let tries = 0, other; tries < 4 && (other = hit()); tries++) y = other.y - size;
+        placed.push({ x: label.x, y, half });
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(0,0,0,0.65)";
-        ctx.strokeText(label, top[0], top[1] - 2);
+        ctx.strokeText(label.text, label.x, y);
         ctx.fillStyle = "rgba(255,255,255,0.95)";
-        ctx.fillText(label, top[0], top[1] - 2);
+        ctx.fillText(label.text, label.x, y);
       }
     }
 
@@ -3128,6 +3143,7 @@ window.Pitch3D = (function () {
 
     function render(ctx, w, h, scene) {
       aim(scene, w, h);
+      labels = [];
       ctx.save();
       ctx.lineJoin = "round";
       drawPitch(ctx, scene.field);
@@ -3143,6 +3159,7 @@ window.Pitch3D = (function () {
       }
       things.sort((a, b) => b[0] - a[0]);
       for (const [, draw] of things) draw();
+      drawLabels(ctx);
       if (scene.ball.z > 0.6) {
         const p = project(scene.ball.x, scene.ball.y, scene.ball.z + 0.11);
         if (p) {
