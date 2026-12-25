@@ -143,10 +143,10 @@ def report(games: list[dict]) -> str:
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
     lines += _goals(games)
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
-              ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "goals sim"))]
+              ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "in box", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
         cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" if k in real[c] and k in sim[c] else "-" for k in
-                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion")]
+                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion", "inside_box")]
         lines.append(f"{c:18s}" + "".join(f"{x:>14s}" for x in cells)
                      + f"{sim[c]['goals']:9.1f}-{sim[c]['goals_against']:.1f}")
     return "\n".join(lines)
@@ -156,7 +156,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rounds", type=int, default=1, help="round robins per league (91 matches each)")
     parser.add_argument("--first-seed", type=int, default=1)
-    parser.add_argument("--minutes", type=int, default=14)
+    parser.add_argument("--minutes", type=int, default=16)
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
     parser.add_argument("--out", help="write report.txt and games.json to this directory")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())

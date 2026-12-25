@@ -43,6 +43,8 @@ REORDER = {
         "Tzolakis,Norton-Cuffy,Ajayi,Egan,Mendy,Coyle,Thomas,Gourna-Douath,Slater,Belloumi,Crooks",
     ("porto", "Diogo Costa,Alberto Costa,Bednarek,Kiwior,Zaidu,Gabri Veiga,Rosario,Froholdt,William Gomes,Samu,Pepê"):
         "Diogo Costa,Alberto Costa,Bednarek,Kiwior,Zaidu,Froholdt,Rosario,Gabri Veiga,Pepê,Samu,William Gomes",
+    ("rb_leipzig", "Vandevoordt,Baku,Lukeba,Orbán,Raum,El Aynaoui,Banzuzi,Gruda,Baumgartner,Nusa,Rômulo"):
+        "Vandevoordt,Baku,Lukeba,Orbán,Raum,Banzuzi,El Aynaoui,Baumgartner,Gruda,Rômulo,Nusa",
     ("real_sociedad", "Remiro,Fort,Jon Martín,Sarr,Sergio Gómez,Sučić,Turrientes,Gorrotxategi,Guedes,Kubo,Oyarzabal"):
         "Remiro,Fort,Jon Martín,Sarr,Sergio Gómez,Turrientes,Gorrotxategi,Sučić,Kubo,Oyarzabal,Guedes",
 }
@@ -113,7 +115,7 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
 def strategy(club: str, **override) -> str:
     """Source of the club's strategy."""
     t = {**tactics()[club], **override}
-    keys = ("press", "line", "keep", "direct", "width", "overlap", "cross", "commit", "behind", "mark", "left", "shoot")
+    keys = ("press", "line", "keep", "direct", "width", "overlap", "cross", "commit", "behind", "mark", "left", "shoot", "long")
     title = f"{t['name']}, {t['formation']}." + (f" {t['style']}" if t.get("style") else "")
     slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
     return ((HERE / "strategies/club.py.tmpl").read_text(encoding="utf-8")

@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 5
   penalty: 5
 - name: Cash
   number: 2
@@ -36,7 +36,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 11
 - name: Harwood-Bellis
   number: 4
@@ -53,7 +53,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 8
 - name: Pau Torres
   number: 14
@@ -70,7 +70,7 @@ players:
   heading: 13
   jumping: 14
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 6
 - name: Maatsen
   number: 22
@@ -87,7 +87,7 @@ players:
   heading: 7
   jumping: 10
   discipline: 14
-  offensive: 12
+  offensive: 14
   penalty: 10
 - name: Kamara
   number: 8
@@ -104,7 +104,7 @@ players:
   heading: 11
   jumping: 14
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 7
 - name: João Gomes
   number: 35
@@ -121,7 +121,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 9
 - name: Alysson
   number: 47
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13
 - name: McGinn
   number: 7
@@ -155,7 +155,7 @@ players:
   heading: 9
   jumping: 13
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 13
 - name: Manzambi
   number: 44
@@ -172,7 +172,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 13
-  offensive: 11
+  offensive: 12
   penalty: 12
 - name: Jackson
   number: 11
@@ -189,5 +189,5 @@ players:
   heading: 12
   jumping: 14
   discipline: 10
-  offensive: 8
+  offensive: 9
   penalty: 13

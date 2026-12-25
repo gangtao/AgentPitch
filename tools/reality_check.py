@@ -7,7 +7,7 @@
 
 A simulated match packs a real one into a few minutes, so counts such as passes
 or throw-ins cannot be compared one to one. The report therefore compares goals
-and shots per match, and everything else as a ratio (per shot, per goal). Fourteen
+and shots per match, and everything else as a ratio (per shot, per goal). Sixteen
 minutes give about as many goals and shots as a real match.
 """
 from __future__ import annotations
@@ -247,7 +247,7 @@ def report(matches: list[dict], sims: list[dict]) -> str:
                      + "  " + "/".join(f"{100 * r['prob'][k]:.0f}" for k in (1, 0, -1)))
     extra = [s[side] for s in sims for side in ("home", "away")]
     dist = [d for s in extra for d in s["distances"]]
-    lines += ["", f"sim only: shot distance median {statistics.median(dist or [math.nan]):.1f}, passes per match "
+    lines += ["", f"sim only: shot distance median {statistics.median(dist or [0.0]):.1f}, passes per match "
               f"{sum(s['passes'] for s in extra) / len(sims):.0f}, tackles {sum(s['tackles'] for s in extra) / len(sims):.0f}, "
               f"xG per match {sum(s['xg'] for s in extra) / len(sims):.2f}, strategy failures {sum(s['failures'] for s in extra)}"]
     return "\n".join(lines)
@@ -258,7 +258,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=2, help="matches per fixture (default 2)")
     parser.add_argument("--first-seed", type=int, default=1)
     parser.add_argument("--only", help="fixtures of this club only")
-    parser.add_argument("--minutes", type=int, default=14, help="length of a match (default 14)")
+    parser.add_argument("--minutes", type=int, default=16, help="length of a match (default 16)")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
     parser.add_argument("--out", help="keep the recorded matches in this directory")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
