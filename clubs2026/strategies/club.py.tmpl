@@ -436,10 +436,10 @@ def decide(game_state, player_state, history):
             a = max(a, edge - 0.13 + 0.1 * T["behind"])
     a = min(a, edge) if line not in ("CB", "DM") else a
     burst = False
-    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.4):
+    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25):
         wide_ball = abs(bp[1] - gy) > 13
         far = 1.0 if bp[1] < gy else -1.0
-        burst = ba > 0.7 and wide_ball or ba > 0.83
+        burst = ba > 0.72
         if line == "ST":
             home = at(min(edge, max(ba, 0.9)), gy - far * (2.5 if wide_ball else 0.0) + side * 8.0)
         elif line in ("WG", "WM") and (side * d * (bp[1] - cy) < 0) and wide_ball:
