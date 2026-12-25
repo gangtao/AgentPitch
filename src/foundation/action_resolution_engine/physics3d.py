@@ -926,9 +926,9 @@ class Physics3D:
         up = self._draw(tick, pid, "header_height")
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
-        target = (goal_x, centre_y + side * (0.8 * half + (0.2 + 0.5 * spread) * distance))
+        target = (goal_x, centre_y + side * (0.6 * half + (0.25 + 0.5 * spread) * distance))
         aim = up * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
-        speed = 12.0 + 0.25 * player["strength"]
+        speed = 10.0 + 0.2 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
         vz += (aim - ball.z) * speed / max(1.0, distance)
