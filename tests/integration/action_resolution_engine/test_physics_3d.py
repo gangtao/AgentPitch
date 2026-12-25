@@ -279,3 +279,28 @@ class TestContract:
         assert "loft" not in records[0]["team_a_1"]
         speeds = {round(math.hypot(*b["velocity"]), 6) for b in trace if b["carrier_id"] is None}
         assert speeds <= {round(16 * 0.175, 6), 0.0}
+
+
+class TestOnlyShotsAreSaved:
+    """Issue #181 — a pass that the keeper stops is no save and no shot on target."""
+
+    def _stops(self, build, action, seeds=40):
+        found = []
+        for seed in range(seeds):
+            gsm, are, sandbox = build(seed=seed)
+            _place(gsm, team_a_4=(82.0, 30.0), team_b_0=(99.0, 30.0))
+            _, records = _kick(gsm, are, sandbox, "team_a_4", action, ticks=25)
+            found += [r["team_b_0"] for r in records if {
+                "goalkeeper_save", "ball_pickup", "shot_deflection"} & set(r.get("team_b_0", {}))]
+        return found
+
+    def test_a_hard_pass_into_the_goal_is_collected(self, build):
+        stops = self._stops(build, Pass((99.9, 30.0), 20))
+        assert stops
+        assert not [s for s in stops if s.get("goalkeeper_save") in ("success", "blocked")]
+        assert [s for s in stops if s.get("reason") == "claimed"]
+
+    def test_a_shot_is_still_a_save(self, build):
+        stops = self._stops(build, Shoot(0.0, 20))
+        saves = [s for s in stops if s.get("goalkeeper_save") in ("success", "blocked")]
+        assert saves and all(s["saved_from"] == "team_a_4" for s in saves)

@@ -2648,6 +2648,8 @@ class ActionResolutionEngine:
         records: dict[str, dict] = {}
         goals: dict[str, dict] = {}
         shooter = self._last_ball_action_pid
+        # A pass or clearance on its way into the goal is no shot when the keeper stops it.
+        shot = self._last_shot_distance is not None
         outcome = self.physics.advance_ball(snap, tick, excluded)
         event, by = outcome["event"], outcome.get("by")
 
@@ -2674,15 +2676,22 @@ class ActionResolutionEngine:
             self._offside_pids_at_pass.clear()
             self._last_ball_action_pid = None
             self._last_touching_team = snap["players"][by]["team"]
-            goals[by] = {"goalkeeper_save": "success", "reason": "skill_sufficient",
-                         "saved_from": shooter}
+            if shot:
+                goals[by] = {"goalkeeper_save": "success", "reason": "skill_sufficient",
+                             "saved_from": shooter}
+            else:
+                records[by] = {"ball_pickup": "success", "reason": "claimed"}
         elif event == "parried":
             self.gsm.set_pass_landing_zone(None)
             self._offside_pids_at_pass.clear()
             self._last_touching_team = snap["players"][by]["team"]
             self.gsm.record_action_cooldown(by, tick)
-            goals[by] = {"goalkeeper_save": "blocked", "reason": "parried",
-                         "saved_from": shooter, "push_wide": outcome["push_wide"]}
+            if shot:
+                goals[by] = {"goalkeeper_save": "blocked", "reason": "parried",
+                             "saved_from": shooter, "push_wide": outcome["push_wide"]}
+            else:
+                records[by] = {"shot_deflection": True, "deflected_from": shooter,
+                               "deflected_kick": "Pass"}
         elif event == "goal":
             self._offside_pids_at_pass.clear()
             defending = self._get_defending_team(outcome["position"], snap)
