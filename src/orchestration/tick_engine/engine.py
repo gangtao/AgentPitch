@@ -896,7 +896,7 @@ class TickEngine:
         Shared by regulation and each extra-time period — the loop body is
         identical; only gsm.total_ticks and the period markers differ.
         """
-        while gsm.tick < gsm.total_ticks or self._penalty_to_take(are):
+        while gsm.tick < gsm.total_ticks:
             phase = gsm.get_phase()
             # Accept both lowercase and uppercase phase strings for compatibility
             phase_lower = phase.lower() if isinstance(phase, str) else phase
@@ -908,6 +908,8 @@ class TickEngine:
                 self._handle_active_tick(gsm, log, are, config)
             else:
                 break
+            if gsm.tick + 1 >= gsm.total_ticks and self._penalty_to_take(are):
+                gsm.state.total_ticks += 1      # one tick at a time, until it is decided
             gsm.advance_tick()
 
     def _scores_level(self, gsm) -> bool:
