@@ -180,7 +180,7 @@ class TestShotQuality:
         sandbox.actions["team_a_4"] = Shoot(angle=0.0, power=16)
         rec = are.resolve_tick(1, [])["team_a_4"]
         assert rec["shot_distance"] == pytest.approx(11.0, abs=0.1)
-        assert 0.2 < rec["xg"] < 0.4
+        assert 0.15 < rec["xg"] < 0.25
 
     def test_long_shots_are_saved_more_often(self, build):
         gsm, are, _ = build()
