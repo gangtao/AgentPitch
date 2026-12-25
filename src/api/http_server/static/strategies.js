@@ -929,7 +929,7 @@ function renderLLMPreGenerateBody() {
         <textarea
           id="llm-prompt-textarea"
           class="ipt llm-prompt-textarea"
-          placeholder="Write a strategy that focuses on dribbling through the midfield and shoots from outside the penalty area."
+          placeholder="4-3-3, high press, a false nine and an inverted left full-back. Name formations, styles and roles: the model knows them."
           aria-describedby="llm-prompt-help"
         >${newSubViewState.llmForm.prompt}</textarea>
         <div id="llm-prompt-help" class="prompt-help">Describe what you want the strategy to do</div>

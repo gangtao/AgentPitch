@@ -1,4 +1,4 @@
-{# version: 2.11 #}
+{# version: 2.12 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() callback used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -194,7 +194,15 @@ unchanged from your previous prompt.
 DO NOT use import, exec, eval, print, open, async def. Available builtins:
 abs, min, max, sum, len, range, sorted, enumerate, isinstance, int, float, str, list, dict, tuple, bool.
 
-=== SECTION 10: TASK ===
+{% if tactics %}=== FOOTBALL TACTICS ===
+How real teams play, translated into positions, distances and conditions you can
+code. Decide on a formation, a style and one role per slot first, then write the
+code from them. Use it to find out which part of the plan failed, and keep
+the roles of the previous strategy unless the match shows that one does not work.
+
+{{ tactics }}
+
+{% endif %}=== SECTION 10: TASK ===
 Revise the decide() function above to address the weaknesses shown in the match log.
 Keep what worked. Change what failed. Return only the complete revised function.
 
