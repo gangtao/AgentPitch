@@ -148,3 +148,14 @@ def test_shots_from_inside_the_box():
     assert reality_check._in_box((88.0, 40.0), 100.0, 60.0)
     assert not reality_check._in_box((80.0, 30.0), 100.0, 60.0)
     assert not reality_check._in_box((95.0, 5.0), 100.0, 60.0)
+
+
+def test_pass_completion_counts_the_next_touch():
+    act = lambda team, action="Hold", **details: {  # noqa: E731
+        "team": team, "action": action, "result": "ok", "details": details}
+    ticks = [{"actions": [a]} for a in (
+        act("team_a", "Pass"), act("team_a", ball_pickup="success"),      # completed
+        act("team_a", "Pass"), act("team_b", ball_pickup="success"),      # intercepted
+        act("team_b", "Pass"), act("team_b", "Pass"),                     # first-time pass
+        act("team_a", restart_type="throw_in"))]                          # out of play
+    assert reality_check.pass_completion(ticks) == {"team_a": 50.0, "team_b": 50.0}

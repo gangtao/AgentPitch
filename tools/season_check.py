@@ -35,7 +35,7 @@ import reality_check  # noqa: E402
 STATS = ("possession", "shots", "shots_against", "on_target", "on_target_against", "corners",
          "fouls", "offsides", "yellow", "xg", "xg_against", "passes")
 # Not every club has these; volumes such as dribbles cannot be compared one to one.
-DETAILS = ("crosses", "inside_box", "blocked", "long_balls", "dribbles", "tackles", "clearances")
+DETAILS = ("pass_completion", "crosses", "inside_box", "blocked", "long_balls", "dribbles", "tackles", "clearances")
 LEAGUES = ("premier_league", "laliga")
 
 
@@ -125,10 +125,10 @@ def report(games: list[dict]) -> str:
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
-              ("possession", "shots", "against", "corners", "fouls", "offsides", "goals sim"))]
+              ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
-        cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" for k in
-                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides")]
+        cells = [f"{real[c][k]:.1f}/{sim[c][k]:.1f}" if k in real[c] and k in sim[c] else "-" for k in
+                 ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion")]
         lines.append(f"{c:18s}" + "".join(f"{x:>14s}" for x in cells)
                      + f"{sim[c]['goals']:9.1f}-{sim[c]['goals_against']:.1f}")
     return "\n".join(lines)
