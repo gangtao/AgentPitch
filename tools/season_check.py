@@ -3,6 +3,8 @@
 
     python tools/season_check.py                     # one round robin per league
     python tools/season_check.py --rounds 2 --out /tmp/season
+    python tools/season_check.py --part 3/10 --out /tmp/part3   # one tenth of the matches
+    python tools/season_check.py --join /tmp/parts              # report on all parts
 
 The Premier League clubs of clubs2026/ play each other, and so do the LaLiga
 clubs. Each club's averages are compared with its real season so far
@@ -53,6 +55,16 @@ def schedule(rounds: int, first_seed: int = 1) -> list[tuple[str, str, int]]:
             for i, (a, b) in enumerate(combinations(clubs, 2)):
                 games.append((*((a, b) if (i + r) % 2 else (b, a)), first_seed + r))
     return games
+
+
+def part(jobs: list, share: str | None) -> list:
+    """`"3/10"` → every tenth job, starting with the third."""
+    if not share:
+        return jobs
+    number, of = (int(x) for x in share.split("/"))
+    if not 1 <= number <= of:
+        raise ValueError(f"no part {number} of {of}")
+    return jobs[number - 1::of]
 
 
 def play(job: tuple) -> dict:
@@ -123,14 +135,21 @@ def main() -> None:
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a simulation setting")
     parser.add_argument("--out", help="write report.txt and games.json to this directory")
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument("--part", metavar="N/OF", help="play only this share of the matches")
+    parser.add_argument("--join", metavar="DIR", help="play nothing, report on the games.json files below DIR")
     args = parser.parse_args()
 
     import yaml
     overrides = {k: yaml.safe_load(v) for k, v in (kv.split("=", 1) for kv in args.set)}
-    with tempfile.TemporaryDirectory() as tmp:
-        jobs = [(h, a, seed, overrides, args.minutes, tmp, {}) for h, a, seed in schedule(args.rounds, args.first_seed)]
-        with ProcessPoolExecutor(args.jobs, initializer=reality_check._quiet) as pool:
-            games = list(pool.map(play, jobs))
+    if args.join:
+        games = [g for f in sorted(Path(args.join).rglob("games.json"))
+                 for g in json.loads(f.read_text(encoding="utf-8"))]
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = part([(h, a, seed, overrides, args.minutes, tmp, {})
+                         for h, a, seed in schedule(args.rounds, args.first_seed)], args.part)
+            with ProcessPoolExecutor(args.jobs, initializer=reality_check._quiet) as pool:
+                games = list(pool.map(play, jobs))
     text = report(games)
     print(text)
     if args.out:
