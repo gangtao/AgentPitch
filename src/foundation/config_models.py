@@ -389,6 +389,10 @@ class SimulationConfig(BaseModel):
     # `running_kick_error` scales how much running spoils the accuracy.
     kick_setup_ticks: int = Field(default=5, ge=0, le=20)
     running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0)
+    # Sprinting (issue #156, 3D physics): how long a player of stamina 10 can
+    # run flat out before he is out of breath. He then runs at 70% until he
+    # has jogged for a while. 0 = everybody can sprint all match.
+    sprint_seconds: float = Field(default=9.0, ge=0.0, le=600.0)
     # Off: outfield players wait until a high ball comes down to chest height.
     headers_enabled: bool = Field(default=True)
 

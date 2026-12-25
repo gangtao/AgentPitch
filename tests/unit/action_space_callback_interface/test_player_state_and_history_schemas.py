@@ -46,7 +46,7 @@ def _valid_player_state(**overrides) -> dict:
         "jumping": 10,
         "heading": 10,
         "yellow_cards": 0,
-        "current_health": 100.0,
+        "current_health": 100.0, "sprint_energy": 100.0,
         # Cooldown feedback (per ADR-0015 amendment / 2026-04-22). Single
         # unified timer; 0 = Pass/Shoot/Tackle/Pickup currently allowed.
         "cooldown_remaining": 0,
@@ -98,7 +98,7 @@ class TestAC2PlayerStateMissingKey:
         "speed", "skill", "strength", "save", "discipline", "dribbling",
         "passing", "shooting", "stamina", "offensive", "penalty",
         "height_cm", "jumping", "heading",
-        "yellow_cards", "current_health",
+        "yellow_cards", "current_health", "sprint_energy",
     ])
     def test_missing_required_key_rejected(self, key):
         state = _valid_player_state()

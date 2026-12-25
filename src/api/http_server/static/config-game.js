@@ -125,6 +125,7 @@ const GAME_FIELDS = {
       { key: 'carry_risk', label: 'RISK AT SPEED', min: 0, max: 2, step: 0.1, unit: 'multiplier, weaker in duels when running with the ball' },
       { key: 'heavy_touch_rate', label: 'HEAVY TOUCHES', min: 0, max: 1, step: 0.01, unit: 'per tick at 8 m/s, before technique' },
       { key: 'kick_setup_ticks', label: 'SETUP BEFORE A KICK', min: 0, max: 20, step: 1, unit: 'ticks at most, 0 = kick at full speed' },
+      { key: 'sprint_seconds', label: 'SPRINT ENDURANCE', min: 0, max: 600, step: 1, unit: 'seconds at stamina 10, 0 = no limit' },
       { key: 'running_kick_error', label: 'ERROR ON THE RUN', min: 0, max: 3, step: 0.1, unit: 'multiplier for passes and shots' }
     ]
   },
@@ -428,6 +429,7 @@ function _getDefaultValue(key) {
     carry_risk: 1.0,
     heavy_touch_rate: 0.03,
     kick_setup_ticks: 5,
+    sprint_seconds: 9.0,
     running_kick_error: 1.0,
     substitutions_enabled: true,
     max_substitutions: 5,

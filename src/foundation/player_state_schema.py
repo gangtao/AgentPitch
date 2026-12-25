@@ -64,6 +64,9 @@ class PlayerStateDict(TypedDict):
     heading: int
     # Health (float, 0..health_max):
     current_health: float
+    # Issue #156: 0-100. Sprinting uses it up, jogging and standing restore it;
+    # below 30 the player gets slower, at 0 he runs at 70% of his top speed.
+    sprint_energy: float
 
 
 class ScoreDict(TypedDict):
@@ -102,7 +105,7 @@ _REQUIRED_PLAYER_STATE_KEYS = frozenset({
     "formation_zone", "formation_zone_phase",
     "speed", "skill", "strength", "save", "discipline", "dribbling",
     "passing", "shooting", "stamina", "offensive", "penalty", "yellow_cards",
-    "height_cm", "jumping", "heading", "current_health",
+    "height_cm", "jumping", "heading", "current_health", "sprint_energy",
 }) | _COOLDOWN_KEYS
 
 _PAM_ATTRIBUTE_KEYS = frozenset({

@@ -108,6 +108,7 @@ The defaults give about 13 fouls, 3 yellow cards and 0.4 penalties in a nine-min
 | Risk at Speed | `1.0` | Scales how much weaker a carrier is in tackles and duels when he runs: up to 10% for the best technique, 30% for an average one. |
 | Heavy Touches | `0.03` | Chance per tick that a carrier at 8 m/s pushes the ball too far and has to chase it. Lower at lower speed and with better technique. |
 | Setup before a Kick | `5` | A player slows down before he shoots or passes, for at most this many ticks. He plays the ball on the run only when an opponent is on top of him. |
+| Sprint Endurance | `9` | Seconds a player of stamina 10 can sprint flat out. Then he runs at 70% of his top speed until he has jogged for a while. `0` = everybody can sprint all match. |
 | Error on the Run | `1.0` | Scales how much running spoils passes and shots. |
 
 ### I. Substitutions

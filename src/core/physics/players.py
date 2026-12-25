@@ -35,6 +35,37 @@ def acceleration_for(speed_rating: float) -> float:
     return BASE_ACCELERATION + ACCELERATION_PER_SPEED_POINT * speed_rating
 
 
+# Sprinting (issue #156). Below the first share of his top speed a player gets
+# his breath back, above the second he uses up his sprint energy (0-100).
+RECOVERY_PACE = 0.55
+SPRINT_PACE = 0.65
+SECONDS_TO_RECOVER = 24.0
+# Speed that is left when the energy is gone, and the level at which it starts to show.
+TIRED_SPEED = 0.70
+FRESH_ENERGY = 30.0
+
+
+def sprint_speed_share(energy: float) -> float:
+    """Share of his top speed a player can still run with this much sprint energy."""
+    return TIRED_SPEED + (1.0 - TIRED_SPEED) * min(1.0, energy / FRESH_ENERGY)
+
+
+def sprint_energy_after(energy: float, pace: float, stamina: float, seconds: float, sprint_seconds: float) -> float:
+    """Sprint energy after `seconds` at `pace` (share of top speed).
+
+    A player of stamina 10 can sprint flat out for `sprint_seconds`; one of 20
+    lasts 40% longer and recovers 40% faster.
+    """
+    endurance = 0.6 + 0.04 * stamina
+    if pace > SPRINT_PACE:
+        effort = ((pace - SPRINT_PACE) / (1.0 - SPRINT_PACE)) ** 1.5
+        energy -= 100.0 * effort * seconds / (sprint_seconds * endurance)
+    elif pace < RECOVERY_PACE:
+        rest = 1.0 - 0.5 * pace / RECOVERY_PACE
+        energy += 100.0 * rest * seconds * endurance / SECONDS_TO_RECOVER
+    return max(0.0, min(100.0, energy))
+
+
 def technique(player: dict) -> float:
     """How well a player runs with the ball (1-20)."""
     return (2.0 * player["dribbling"] + player["skill"]) / 3.0

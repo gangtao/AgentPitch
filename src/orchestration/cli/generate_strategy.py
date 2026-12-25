@@ -161,7 +161,7 @@ def _smoke_inputs() -> tuple:
         "speed": 8, "skill": 10, "strength": 8, "save": 16,
         "discipline": 14, "dribbling": 4, "passing": 10, "shooting": 10,
         "stamina": 15, "height_cm": 188, "jumping": 8, "heading": 10,
-        "current_health": 100.0, "cooldown_remaining": 0,
+        "current_health": 100.0, "sprint_energy": 100.0, "cooldown_remaining": 0,
     }
     return (gs, ps, [])
 

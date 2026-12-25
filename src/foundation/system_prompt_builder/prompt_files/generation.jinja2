@@ -1,4 +1,4 @@
-{# version: 2.16 #}
+{# version: 2.17 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -73,6 +73,7 @@ player_state = {
     # yellow means a red card and your team plays the rest a player short.
     "yellow_cards": int,
     "current_health": float,
+    "sprint_energy": float,    # 0-100, see BALL FLIGHT AND MOMENTUM
     # Unified action cooldown. > 0 means Pass / Shoot / Tackle / Pickup
     # are all blocked; only Move and Hold are allowed. Plan around this —
     # attempting a blocked action is silently substituted with Hold().
@@ -205,6 +206,19 @@ BALL FLIGHT AND MOMENTUM (3D physics):
   - Players have momentum (player_state["velocity"], units per tick). Reaching full
     speed takes over a second and stopping from it about 5 units, so ease off
     (Move with a lower speed) before you reach your spot.
+  - Pace yourself. Running at more than 65% of your top speed uses up
+    player_state["sprint_energy"] (0-100): about 10 s of sprinting empty it, and with
+    nothing left you run at 70%. Below 55% it comes back, in full after some 25 s.
+    Jog (speed 0.3-0.6) to keep your place in the team, and sprint to press the
+    ball, to get back behind it, to meet a pass or to run behind the defence.
+  - With the ball you are slower: 3% with the best dribbling and skill, 15-20%
+    with poor ones. The faster you run, the easier you are tackled and the more
+    often you push the ball too far. Slow down (0.4-0.6) when an opponent is
+    within 5 units and run only into open space.
+  - Stop to play the ball. A player who asks to pass or shoot while he runs
+    first brakes for up to 5 ticks, unless an opponent is on top of him. Passes
+    and shots on the run are inaccurate, worst of all back across the body. Take
+    the pace off as soon as you have the ball and know you will pass.
   - Send players to where a rolling ball is going, not to where it is now.
 
 CLEARING AND DEFENDING:

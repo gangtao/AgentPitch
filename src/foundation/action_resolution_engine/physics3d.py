@@ -187,6 +187,7 @@ class Physics3D:
         state = self.gsm.state
         carrier = state.ball["carrier_id"]
         bodies: dict[str, body.Body] = {}
+        sprint_seconds = self.are._sim_float("sprint_seconds", 9.0)
         for pid, p in snap["players"].items():
             vx, vy = p["velocity"][0] / dt, p["velocity"][1] / dt
             if pid in settling:
@@ -199,10 +200,16 @@ class Physics3D:
                 if pid != carrier:
                     wanted = self._ease_into_mark(pid, p["position"], wanted)
             push = body.acceleration_for(p["speed"]) * self.are._injury_factor(p)
+            top = body.TOP_SPEED_PER_POINT * p["speed"]
+            if sprint_seconds > 0.0 and pid not in coasting:
+                limit = top * body.sprint_speed_share(state.players[pid].get("sprint_energy", 100.0))
+                pace = math.hypot(*wanted)
+                if pace > limit:
+                    wanted = (wanted[0] * limit / pace, wanted[1] * limit / pace)
             if pid == carrier and p["role"] != "GK":
                 share = 1.0 - self.are._sim_float("carry_slowdown", 1.0) * (
                     1.0 - body.carrying_share(body.technique(p)))
-                limit = share * body.TOP_SPEED_PER_POINT * p["speed"]
+                limit = share * top
                 pace = math.hypot(*wanted)
                 if pid not in coasting and pace > limit:
                     wanted = (wanted[0] * limit / pace, wanted[1] * limit / pace)
@@ -213,7 +220,13 @@ class Physics3D:
         body.advance(bodies, dt, min_separation, state.field_width, state.field_height)
         for pid, b in bodies.items():
             self.gsm.apply_move(pid, (b.x, b.y))
-            state.players[pid]["velocity"] = (b.vx * dt, b.vy * dt)
+            live = state.players[pid]
+            live["velocity"] = (b.vx * dt, b.vy * dt)
+            if sprint_seconds > 0.0:
+                p = snap["players"][pid]
+                pace = math.hypot(b.vx, b.vy) / (body.TOP_SPEED_PER_POINT * max(1, p["speed"]))
+                live["sprint_energy"] = body.sprint_energy_after(
+                    live.get("sprint_energy", 100.0), pace, p.get("stamina", 10), dt, sprint_seconds)
         return {pid: (b.x, b.y) for pid, b in bodies.items()}
 
     def running_control(self, pid: str, player: dict) -> float:
