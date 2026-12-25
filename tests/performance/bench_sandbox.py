@@ -183,7 +183,7 @@ def _make_players_5v5() -> dict[str, Any]:
                 "passing": 12,
                 "shooting": 12,
                 "stamina": 14,
-                "current_health": 100.0,
+                "current_health": 100.0, "sprint_energy": 100.0,
                 "cooldown_remaining": 0,
                 "formation_zone_phase": "in_play",
             }

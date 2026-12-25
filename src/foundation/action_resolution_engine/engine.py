@@ -353,6 +353,9 @@ class ActionResolutionEngine:
                 action_records[pid] = {"action": "Hold", "result": "ok", "tick": tick}
             action_records[pid].update(tackle_record)
 
+        if self._physics_3d():
+            self.physics.step_dead_ball()
+
         # Merge ball physics records from Phase 7
         for pid, bp_record in ball_physics_records.items():
             if pid not in action_records:
@@ -387,6 +390,21 @@ class ActionResolutionEngine:
         if isinstance(kind, str):
             details["error"] = " ".join(f"{kind}: {message}".split())[:200] if message else kind
         return details
+
+    def ball_out_of_play(self) -> tuple[tuple[float, float], float] | None:
+        """Where a ball that has left the pitch is to be seen, or None."""
+        if not self._physics_3d():
+            return None
+        if self.gsm.state.ball["carrier_id"] is not None:
+            self.physics.clear_dead_ball()       # play has restarted
+        return self.physics.dead_ball()
+
+    def pause_tick(self) -> None:
+        """One tick of the pause after a goal: the ball settles in the net and
+        the players run out."""
+        if self._physics_3d():
+            self.physics.step_dead_ball()
+            self.physics.move_players({}, set(), self.gsm.build_tick_snapshot(), self._min_player_separation())
 
     def _validate_actions(self, actions: dict[str, Any], snap: dict, tick: int = 0) -> tuple[dict[str, Any], dict[str, str]]:
         """GDD Rule 5 — per-action-type validation/normalization.
@@ -1144,11 +1162,12 @@ class ActionResolutionEngine:
 
     def _begin_restart(self, kicker_id: str | None, spot: tuple[float, float],
                        team: str, tick: int, *, offside_exempt: bool = False,
-                       exclusion_radius: float = 0.0) -> None:
+                       exclusion_radius: float = 0.0, wait: int = 0) -> None:
         """Hand a dead ball at `spot` to `kicker_id` of `team`.
 
         With walk-in restarts the taker first has to run there, so nobody
         teleports (issue #30); otherwise they are placed on the ball at once.
+        `wait` is the least number of ticks before play goes on.
         """
         if kicker_id is None:
             return
@@ -1158,11 +1177,12 @@ class ActionResolutionEngine:
             self._restart_exclusion = (spot, self._get_attacking_team(team), exclusion_radius)
         if walk_in:
             pos = self.gsm.state.players[kicker_id]["position"]
-            if ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 > RESTART_ARRIVAL_RADIUS:
+            away = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5
+            if away > RESTART_ARRIVAL_RADIUS or wait > 0:
                 self.gsm.release_dead_ball()
                 self._pending_kick = None
                 self._restart_walk = {"kicker": kicker_id, "spot": spot, "tick": tick,
-                                      "offside_exempt": offside_exempt}
+                                      "offside_exempt": offside_exempt, "wait": wait}
                 return
         self._complete_restart(kicker_id, spot, tick, offside_exempt)
 
@@ -1171,6 +1191,7 @@ class ActionResolutionEngine:
         self.gsm.apply_move(kicker_id, spot)
         self.gsm.stop_player(kicker_id)
         self.gsm.transfer_possession(None, kicker_id)
+        self.physics.clear_dead_ball()
         # Don't trigger cooldown for the restart — the taker hasn't ACTED yet.
         # Law 11: no offside directly from a goal kick, throw-in, or corner.
         if offside_exempt:
@@ -1187,7 +1208,8 @@ class ActionResolutionEngine:
         kicker, spot = walk["kicker"], walk["spot"]
         pos = self.gsm.state.players[kicker]["position"]
         arrived = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 <= RESTART_ARRIVAL_RADIUS
-        if arrived or tick - walk["tick"] >= self._sim_float("restart_walk_max_ticks", 80):
+        waited = tick - walk["tick"]
+        if arrived and waited >= walk.get("wait", 0) or waited >= self._sim_float("restart_walk_max_ticks", 80):
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
@@ -2824,6 +2846,7 @@ class ActionResolutionEngine:
             kicker_id, restart_spot, receiving_team, tick, offside_exempt=True,
             exclusion_radius={"corner_kick": CORNER_EXCLUSION_RADIUS,
                               "throw_in": THROW_IN_EXCLUSION_RADIUS}.get(restart_type, 0.0),
+            wait=int(self._sim_float("ball_out_ticks", 15)) if self._physics_3d() else 0,
         )
 
         ball_physics_records["system"] = {

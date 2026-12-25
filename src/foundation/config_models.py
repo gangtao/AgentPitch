@@ -393,6 +393,9 @@ class SimulationConfig(BaseModel):
     # run flat out before he is out of breath. He then runs at 70% until he
     # has jogged for a while. 0 = everybody can sprint all match.
     sprint_seconds: float = Field(default=9.0, ge=0.0, le=600.0)
+    # Shortest time (ticks) between the ball leaving the pitch and the restart
+    # (3D physics). The ball flies and rolls on meanwhile.
+    ball_out_ticks: int = Field(default=15, ge=0, le=100)
     # Off: outfield players wait until a high ball comes down to chest height.
     headers_enabled: bool = Field(default=True)
 
