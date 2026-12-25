@@ -618,6 +618,11 @@ class TickEngine:
         ball_position = snap_after["ball"]["position"]
         ball_possession = snap_after["ball"]["possession"]
         ball_height = snap_after["ball"].get("height", 0.0)
+        # A ball out of play is shown where it really is; the match state
+        # already has it on the restart spot.
+        out_of_play = are.ball_out_of_play() if hasattr(are, "ball_out_of_play") else None
+        if isinstance(out_of_play, tuple):
+            ball_position, ball_height = out_of_play
 
         event_type = self._classify_event(action_records, fallback_events, score_before, score_after)
         if event_type is None and substitutions:
@@ -868,6 +873,20 @@ class TickEngine:
                 ko_label = "et_second_half" if self._period == "extra_time" else "kick_off"
                 log.record_phase_transition(gsm.tick, "half_time", ko_label)
 
+    @staticmethod
+    def _log_goal_pause(gsm, log, are):
+        """Record the seconds after a goal: the ball in the net, players running out."""
+        if not hasattr(are, "pause_tick") or not isinstance(are.ball_out_of_play(), tuple):
+            return
+        from src.core.match_log_system import TickRecord
+        are.pause_tick()
+        position, height = are.ball_out_of_play()
+        log.record_tick(TickRecord(
+            tick=gsm.tick, ball_position=position, ball_possession=None, score=dict(gsm.state.score),
+            player_positions={pid: list(p["position"]) for pid, p in gsm.state.players.items()
+                              if not p.get("sent_off")},
+            actions=[], is_key_event=False, event_type=None, ball_height=round(height, 3)))
+
     def _run_phase_loop(self, gsm, log, are, config):
         """Run ticks until full time (phase leaves the active/pause set).
 
@@ -879,6 +898,8 @@ class TickEngine:
             # Accept both lowercase and uppercase phase strings for compatibility
             phase_lower = phase.lower() if isinstance(phase, str) else phase
             if phase_lower in ("goal_scored", "half_time"):
+                if phase_lower == "goal_scored":
+                    self._log_goal_pause(gsm, log, are)
                 self._handle_pause_tick(gsm, log, config)
             elif phase_lower in ("kick_off", "in_play"):
                 self._handle_active_tick(gsm, log, are, config)

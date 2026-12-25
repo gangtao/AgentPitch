@@ -176,6 +176,7 @@ class GameConfig(BaseModel):
     carry_risk: float = Field(default=1.0, ge=0.0, le=2.0, description="How much weaker a carrier is in duels at speed")
     heavy_touch_rate: float = Field(default=0.03, ge=0.0, le=1.0, description="Chance per tick of pushing the ball too far at 8 m/s")
     kick_setup_ticks: int = Field(default=5, ge=0, le=20, description="Longest time a player takes to stop before a pass or shot")
+    ball_out_ticks: int = Field(default=15, ge=0, le=100, description="Shortest time between the ball going out and the restart")
     sprint_seconds: float = Field(default=9.0, ge=0.0, le=600.0, description="How long a player of stamina 10 can sprint; 0 = no limit")
     running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0, description="How much running spoils passes and shots")
 

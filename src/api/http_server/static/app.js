@@ -50,8 +50,12 @@ canvas.style.visibility = "hidden";
 // Logical (CSS-pixel) canvas size. Set by _resizeCanvas() on init and
 // on window resize. Drawing code uses these instead of canvas.width /
 // canvas.height (which now hold the DPR-scaled BACKING STORE size).
+// They describe the pitch itself; `pitchPad` is the strip of grass around it
+// in the 2D view, where a ball out of play rolls on.
 let cssW = 800;
 let cssH = 480;
+let pitchPad = 0;
+const PAD_SHARE = 0.045;  // of the pitch width: the boards are 4 m from the line
 let _devicePixelRatio = 1;
 
 function _resizeCanvas() {
@@ -72,28 +76,31 @@ function _resizeCanvas() {
     // Aspect from FIELD_W/FIELD_H (per-match values written by engine in meta).
     const aspect = FIELD_W / FIELD_H;
     // Fit-within: pick whichever dimension is the binding constraint.
-    let w = availW, h = w / aspect;
-    if (h > availH) { h = availH; w = h * aspect; }
-    // The 3D camera can fill any shape; only the flat pitch has a fixed one.
-    if (canvas.classList.contains("view-3d")) { w = availW; h = availH; }
+    const w = Math.min(availW / (1 + 2 * PAD_SHARE), availH / (1 / aspect + 2 * PAD_SHARE));
     cssW = Math.round(w);
-    cssH = Math.round(h);
-    canvas.style.width  = cssW + "px";
-    canvas.style.height = cssH + "px";
+    cssH = Math.round(w / aspect);
+    pitchPad = Math.round(w * PAD_SHARE);
+    // The 3D camera can fill any shape; only the flat pitch has a fixed one.
+    if (canvas.classList.contains("view-3d")) {
+      cssW = Math.round(availW); cssH = Math.round(availH); pitchPad = 0;
+    }
+    canvas.style.width  = cssW + 2 * pitchPad + "px";
+    canvas.style.height = cssH + 2 * pitchPad + "px";
   } else {
     // Layout not ready — fall back to HTML attrs so we don't produce a
     // 0-byte backing store on first call.
     cssW = Math.max(100, canvas.width || 800);
     cssH = Math.max(60,  canvas.height || 480);
+    pitchPad = 0;
   }
   const dpr = window.devicePixelRatio || 1;
   _devicePixelRatio = dpr;
   // Backing store sized for crisp pixels on Retina / 4K.
-  canvas.width  = cssW * dpr;
-  canvas.height = cssH * dpr;
+  canvas.width  = (cssW + 2 * pitchPad) * dpr;
+  canvas.height = (cssH + 2 * pitchPad) * dpr;
   // All drawing happens in CSS-pixel coordinates; the transform
   // upscales those onto the high-DPI backing store.
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, pitchPad * dpr, pitchPad * dpr);
 }
 
 // Debounced resize / repaint helper. Used by both the window resize
@@ -181,12 +188,14 @@ function paintTick(tickIdx) {
   // First-paint init: sync the backing store to display size × DPR.
   // Cheap on subsequent calls (only re-syncs when the rect changes).
   const rect = canvas.getBoundingClientRect();
-  if (Math.round(rect.width) !== cssW || Math.round(rect.height) !== cssH ||
+  if (Math.round(rect.width) !== cssW + 2 * pitchPad || Math.round(rect.height) !== cssH + 2 * pitchPad ||
       window.devicePixelRatio !== _devicePixelRatio) {
     _resizeCanvas();
   }
 
   // Background — dark broadcast green with mown stripes.
+  ctx.fillStyle = "#17291f";
+  ctx.fillRect(-pitchPad, -pitchPad, cssW + 2 * pitchPad, cssH + 2 * pitchPad);
   ctx.fillStyle = "#1f3a2a";
   ctx.fillRect(0, 0, cssW, cssH);
   const stripeW = cssW / 10;
@@ -264,12 +273,14 @@ function paintTick(tickIdx) {
   const rightDefender = half === 1 ? "team_b" : "team_a";
   const goalTint = (team) => _readable(_kits[team].shirt) + "4d";  // 30% alpha
   ctx.fillStyle = goalTint(leftDefender);
-  ctx.fillRect(0, goalBottomPx, NET_DEPTH_PX, goalTopPx - goalBottomPx);
+  const netPx = pitchPad ? 2 * scale * sx : NET_DEPTH_PX;  // behind the line when there is room
+  ctx.fillRect(pitchPad ? -netPx : 0, goalBottomPx, netPx, goalTopPx - goalBottomPx);
   ctx.fillStyle = goalTint(rightDefender);
-  ctx.fillRect(cssW - NET_DEPTH_PX, goalBottomPx, NET_DEPTH_PX, goalTopPx - goalBottomPx);
+  ctx.fillRect(pitchPad ? cssW : cssW - netPx, goalBottomPx, netPx, goalTopPx - goalBottomPx);
   ctx.strokeStyle = "white"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(NET_DEPTH_PX, goalBottomPx); ctx.lineTo(NET_DEPTH_PX, goalTopPx); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cssW - NET_DEPTH_PX, goalBottomPx); ctx.lineTo(cssW - NET_DEPTH_PX, goalTopPx); ctx.stroke();
+  const leftPost = pitchPad ? 0 : netPx, rightPost = cssW - leftPost;
+  ctx.beginPath(); ctx.moveTo(leftPost, goalBottomPx); ctx.lineTo(leftPost, goalTopPx); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rightPost, goalBottomPx); ctx.lineTo(rightPost, goalTopPx); ctx.stroke();
 
   // FX overlay (passes/shots/tackles/saves) — drawn UNDER players so dots
   // sit on top of trajectory lines and pulse rings.
@@ -384,9 +395,10 @@ function paintTick(tickIdx) {
     }
     let bcx = (bx / FIELD_W) * cssW;
     const bcy = (by / FIELD_H) * cssH;
-    if (_goalTicks.has(t.tick)) {
-      // Show the ball inside the net rather than half outside the canvas.
-      bcx = t.ball_position[0] < FIELD_W / 2 ? NET_DEPTH_PX * 0.7 : cssW - NET_DEPTH_PX * 0.7;
+    if (_goalTicks.has(t.tick) && _onPitch(t.ball_position)) {
+      // Older recordings stop at the line: show the ball inside the net.
+      const inNet = (pitchPad ? -1.2 : 0.7) * NET_DEPTH_PX;
+      bcx = t.ball_position[0] < FIELD_W / 2 ? inNet : cssW - inNet;
     }
     // Issue #129: a ball in the air rises off its shadow and looks bigger.
     const lift = carrier ? 0 : Math.min(15, _ballHeight(t));
@@ -511,6 +523,11 @@ function _indexMoments() {
   _moments = { ticks: allTicks, count: allTicks.length, byPlayer };
 }
 
+// Recordings since issue #158 follow the ball after it has left the pitch.
+function _onPitch(p) {
+  return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
+}
+
 function _paint3D(tickIdx, fraction) {
   const t = allTicks[tickIdx];
   if (!t || !t.ball_position) return;
@@ -572,7 +589,7 @@ function _paint3D(tickIdx, fraction) {
       ball3[0] = x + dir[0] * 0.55; ball3[1] = y + dir[1] * 0.55; ball3[2] = 0;
     }
   }
-  if (_goalTicks.has(t.tick)) {
+  if (_goalTicks.has(t.tick) && _onPitch(t.ball_position)) {
     ball3[0] = t.ball_position[0] < FIELD_W / 2 ? -1.2 : FIELD_W + 1.2;
     ball3[1] = t.ball_position[1];
   }
@@ -1848,7 +1865,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
 
   // Wipe the canvas — without this the new match's first delayed paint
   // sits on top of the previous match's last frame.
-  if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (ctx && canvas) ctx.clearRect(-pitchPad, -pitchPad, canvas.width, canvas.height);
 
   bootstrap();
 };

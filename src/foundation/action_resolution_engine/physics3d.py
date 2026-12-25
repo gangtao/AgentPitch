@@ -86,6 +86,12 @@ BLOCK_RANGE = 1.3
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
 DANGER_RADIUS = 4.0
+# Beyond the lines (m): the advertising boards, the depth of the net, and how
+# far a ball over the boards can fly before it is out of sight.
+BOARDS = 4.0
+NET_DEPTH = 1.9
+STANDS = 9.0
+
 # A tackle or a blocked pass this close to a line often sends the ball over it.
 LINE_ZONE = 8.0
 
@@ -109,6 +115,9 @@ class Physics3D:
         # Per player: direction of the last move and where it was reversed.
         self._heading: dict[str, tuple[float, float]] = {}
         self._mark: dict[str, tuple[float, float]] = {}
+        # The ball after it has left the pitch, until play restarts.
+        self._dead: BallState | None = None
+        self._dead_in_net = False
         # Players taking the pace off before a kick: (first tick, latest tick).
         self._setup: dict[str, tuple[int, int]] = {}
 
@@ -511,6 +520,7 @@ class Physics3D:
                                       vertical_velocity=vz * dt,
                                       spin=launch.get("spin", (0.0, 0.0, 0.0)))
         self._touched(tick, self.gsm.state.players[kicker]["position"])
+        self._dead = None
         self._receiver = launch.get("receiver")
         # Stays set through a rebound off the frame, cleared by a touch.
         self._is_shot = "aim_height" in launch
@@ -558,12 +568,63 @@ class Physics3D:
             if outcome is not None:
                 return outcome
         self._store_ball(ball)
+        if leaves:
+            self._dead, self._dead_in_net = ball.copy(), leaves == "goal"
         result: dict[str, Any] = {"event": leaves or "in_play", "keeper": keeper,
                                   "position": (ball.x, ball.y), "height": ball.z}
         if frame_hit:
             result["frame_hit"] = frame_hit
             self._touched(tick, (ball.x, ball.y))
         return result
+
+    # ── ball out of play ─────────────────────────────────────────────
+
+    def dead_ball(self) -> tuple[tuple[float, float], float] | None:
+        """Position and height of a ball that has left the pitch, for the match
+        log. The match itself goes on at the restart spot."""
+        return None if self._dead is None else ((self._dead.x, self._dead.y), self._dead.z)
+
+    def clear_dead_ball(self) -> None:
+        self._dead = None
+
+    def step_dead_ball(self) -> None:
+        """Let a ball that is out of play fly, bounce and roll on for one tick."""
+        ball = self._dead
+        if ball is None:
+            return
+        pitch, surface = self._pitch(), self._surface
+        for _ in range(max(1, round(self._dt / STEP))):
+            step(ball, STEP, surface)
+            if self._dead_in_net:
+                self._catch_in_net(ball, pitch)
+            else:
+                self._hit_boards(ball, pitch)
+
+    @staticmethod
+    def _catch_in_net(ball: BallState, pitch: Pitch) -> None:
+        side = -1.0 if ball.x < pitch.width / 2.0 else 1.0
+        line = 0.0 if side < 0.0 else pitch.width
+        if (ball.x - line) * side > NET_DEPTH:
+            ball.x, ball.vx, ball.vy = line + side * NET_DEPTH, -0.05 * ball.vx, 0.3 * ball.vy
+        ball.x = min(ball.x, -0.3) if side < 0.0 else max(ball.x, pitch.width + 0.3)
+        if not pitch.goal_bottom + 0.15 < ball.y < pitch.goal_top - 0.15:
+            ball.y = min(max(ball.y, pitch.goal_bottom + 0.15), pitch.goal_top - 0.15)
+            ball.vy *= -0.1
+        if ball.z > pitch.crossbar - 0.3:
+            ball.z, ball.vz = pitch.crossbar - 0.3, min(0.0, ball.vz)
+
+    @staticmethod
+    def _hit_boards(ball: BallState, pitch: Pitch) -> None:
+        for axis, size in (("x", pitch.width), ("y", pitch.height)):
+            at, speed = getattr(ball, axis), getattr(ball, "v" + axis)
+            side = -1.0 if at < size / 2.0 else 1.0
+            beyond = (at - (0.0 if side < 0.0 else size)) * side
+            if beyond > STANDS or beyond > BOARDS and ball.z < 1.0:
+                limit = STANDS if beyond > STANDS else BOARDS
+                setattr(ball, axis, (0.0 if side < 0.0 else size) + side * limit)
+                if speed * side > 0.0:
+                    ball.vx, ball.vy = 0.3 * ball.vx, 0.3 * ball.vy
+                    setattr(ball, "v" + axis, -0.25 * speed)
 
     def _fly(self, ball: BallState, pitch: Pitch) -> tuple[list[BallState], str | None, str | None]:
         """Integrate one tick. Returns the path, a goal-frame hit and how the
