@@ -719,7 +719,7 @@ class ActionResolutionEngine:
         return self._sim_float("pass_max_deviation", 8.0)
 
     def _shot_max_angle(self) -> float:
-        return self._sim_float("shot_max_angle", 0.30)
+        return self._sim_float("shot_max_angle", 0.25)
 
     def _duel(self, a: float, b: float) -> float:
         """Chance that rating `a` beats rating `b` (issue #135)."""
