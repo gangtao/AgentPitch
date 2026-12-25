@@ -153,7 +153,7 @@ def test_shoot_shooting_attr_dominates_skill(mock_dependencies):
     # plain skill=10 — the angle off-axis with shooting=20 should be smaller.
     import math
     eff_skill = (2.0 * 20 + 10) / 3.0
-    expected_spread = _spread(eff_skill) * 0.30  # default shot_max_angle
+    expected_spread = _spread(eff_skill) * 0.25  # default shot_max_angle
     expected_dev = (1.0 - 0.5) * 2.0 * expected_spread
     # Compute angle of resulting velocity vector
     vx, vy = captured["vel"]
@@ -161,7 +161,7 @@ def test_shoot_shooting_attr_dominates_skill(mock_dependencies):
     actual_angle = math.atan2(vy, vx)
     assert abs(actual_angle - expected_dev) < 1e-5
     # Plain skill=10 would have a much larger deviation
-    plain_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.30
+    plain_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.25
     assert abs(actual_angle) < abs(plain_dev) * 0.7
 
 
@@ -183,7 +183,7 @@ def test_shoot_no_shooting_attr_falls_back_to_skill(mock_dependencies):
         engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
     import math
-    expected_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.30
+    expected_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.25
     vx, vy = captured["vel"]
     actual_angle = math.atan2(vy, vx)
     assert abs(actual_angle - expected_dev) < 1e-5

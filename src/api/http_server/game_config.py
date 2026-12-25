@@ -53,7 +53,7 @@ class GameConfig(BaseModel):
     pass_max_deviation: float = Field(default=8.0, ge=0.0, le=30.0, description="Maximum pass deviation at skill=1")
 
     # Source: SimulationConfig.shot_max_angle
-    shot_max_angle: float = Field(default=0.30, ge=0.0, le=1.0, description="Maximum shot angle deviation (radians)")
+    shot_max_angle: float = Field(default=0.25, ge=0.0, le=1.0, description="Maximum shot angle deviation (radians)")
 
     # Source: SimulationConfig.duel_contrast
     duel_contrast: float = Field(default=2.5, ge=0.0, le=8.0, description="How strongly the better player wins a duel (1 = plain ratio)")
