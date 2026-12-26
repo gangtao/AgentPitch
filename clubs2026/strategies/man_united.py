@@ -260,7 +260,7 @@ def decide(game_state, player_state, history):
                 gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + OUT * drive * out * (0.7 + 2.0 * near)
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
-                loss = cost(lead) + max(peril(lead), peril(pos) * 0.5)
+                loss = cost(lead) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
                 u = prob * (gain + hold) - (1.0 - prob) * loss - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (T["left"] * (lead[1] - cy) * d + wing * abs(lead[1] - cy)) / H
                 if a > 0.4:
@@ -271,7 +271,7 @@ def decide(game_state, player_state, history):
     def play(o):
         if o[4] is not None:
             return Pass(target_pos=o[2], power=18, loft=o[4])
-        return Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0 if o[6] else None)
+        return Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0)
 
     def clearance():
         """The best way to get rid of the ball: (score, Clear)."""
@@ -282,7 +282,7 @@ def decide(game_state, player_state, history):
             t = (pos[0] + d * 47.0 * (0.64 if wide_ > 40 else 0.87), pos[1] + s_ * 47.0 * (0.77 if wide_ > 40 else 0.5))
             t = (t[0], max(0.0, min(H, t[1])))
             win = 0.3 + 0.02 * min(8.0, near_opp(t))
-            kinds.append((win * (value(t) + 0.5 * HOLD) - (1.0 - win) * 0.5 * cost(t) + slip(2 + k), Clear(angle=s_ * wide_, power=18)))
+            kinds.append((win * (value(t) + 0.5 * HOLD) - (1.0 - win) * 0.5 * cost(t) + 0.02 * alarm + slip(2 + k), Clear(angle=s_ * wide_, power=18)))
         line_ = H / 2.0 - abs(pos[1] - cy)
         if line_ < 8.0 and press_me < 2.6 and adv(pos) < 0.75:
             # trapped at the touchline: play it off him, into touch
