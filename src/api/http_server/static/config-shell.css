@@ -203,13 +203,17 @@
 }
 
 /* ── Form sections (legacy layout class) ────────────────────────── */
+.form-field-row .sel { width: 100%; max-width: 320px; }
+.config-name-section { max-width: 720px; margin: 0 auto 24px; display: grid; grid-template-columns: 200px minmax(0, 320px); gap: 4px 16px; align-items: center; }
+.config-name-section .field-error { grid-column: 2; }
+.match-editor-view .editor-header, .match-new-view .editor-header { max-width: 720px; margin: 0 auto 12px; padding: 0; }
 .form-section { margin-bottom: 32px; }
 .form-section:last-child { margin-bottom: 0; }
 
 /* Form field grid (flat layout) */
 .form-field-row {
   display: grid;
-  grid-template-columns: 200px 80px 120px;
+  grid-template-columns: 200px 80px minmax(0, 1fr);
   column-gap: 16px;
   row-gap: 4px;
   align-items: center;

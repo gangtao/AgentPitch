@@ -39,120 +39,9 @@
 }
 
 /* ── Action bar (List sub-view) ─────────────────────────────────*/
-.arena-action-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line, #242c34);
-  flex-shrink: 0;
-  height: 60px;
-  box-sizing: border-box;
-}
-
 /* ── Series list ────────────────────────────────────────────────*/
-.arena-list {
-  flex: 1;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.20) transparent;
-}
-
-.arena-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.arena-list::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.20);
-}
-
 /* ── Series row ─────────────────────────────────────────────────*/
-.arena-series-row {
-  display: flex;
-  align-items: center;
-  min-height: 70px;
-  padding: 0 16px;
-  border-bottom: 1px solid rgba(255,255,255,0.15);
-  background: var(--panel, #11161b);
-  gap: 8px;
-}
-
-.arena-series-row:hover {
-  background: rgba(255,255,255,0.06);
-}
-
-.arena-series-row.skeleton {
-  opacity: 0.45;
-  pointer-events: none;
-}
-
-.arena-row-content {
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-  padding: 8px 0;
-}
-
-.arena-row-content:focus {
-  outline: 2px solid #e8edf1;
-  outline-offset: 2px;
-}
-
-.arena-row-line-1 {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 20px;
-  color: var(--ink, #e8edf1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.arena-row-line-2 {
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 14px;
-  color: var(--ink-dim, #9aa4ad);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.arena-row-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.arena-row-actions {
-  display: flex;
-  gap: 4px;
-}
-
 /* ── Status badge ───────────────────────────────────────────────*/
-.arena-status-badge {
-  font-size: 11px;
-  font-weight: 500;
-  font-family: 'JetBrains Mono', monospace;
-  text-transform: uppercase;
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-status-badge.running {
-  color: var(--ink, #e8edf1);
-}
-
-.arena-status-badge.complete,
-.arena-status-badge.tied {
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-status-badge.errored {
-  color: var(--amber, #f2c14b);
-}
-
 .arena-running-dot {
   color: var(--amber, #f2c14b);
 }
@@ -726,44 +615,8 @@
   overflow-y: auto;
 }
 
-.arena-new-form-body {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 24px 16px;
-  box-sizing: border-box;
-}
-
 /* form-section / section-label / config-picker-group match the
    matches-start.js visual pattern, scoped so they don't bleed. */
-#arena-new-view .form-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 24px;
-}
-
-#arena-new-view .form-section:last-child {
-  margin-bottom: 0;
-}
-
-#arena-new-view .section-label {
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim, #9aa4ad);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-#arena-new-view .config-picker-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-#arena-new-view .config-picker-group .sel {
-  flex: 1;
-}
-
 /* ── aria-invalid state for the config select ───────────────────*/
 #arena-config-select[aria-invalid="true"] {
   border-color: var(--amber, #f2c14b);
@@ -809,25 +662,6 @@
 }
 
 /* ── Provider + model row ───────────────────────────────────────*/
-.arena-model-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.arena-provider-sel {
-  flex-shrink: 0;
-  width: 140px;
-}
-
-.arena-model-row .sel:not(.arena-provider-sel):not(.arena-language-sel) {
-  flex: 1;
-}
-
-.arena-language-sel {
-  flex-shrink: 0;
-  width: 120px;
-}
 
 /* ── Help text ──────────────────────────────────────────────────*/
 #arena-new-view .field-help {
@@ -863,18 +697,6 @@
 }
 
 /* ── Delete button color in list rows (matches .btn-danger from design-system) ─*/
-.arena-series-row .btn-danger,
-.arena-row-actions .btn-danger {
-  color: var(--amber, #f2c14b);
-  border-color: rgba(242,193,75,0.35);
-}
-
-.arena-series-row .btn-danger:hover,
-.arena-row-actions .btn-danger:hover {
-  background: rgba(242,193,75,0.10);
-  border-color: var(--amber, #f2c14b);
-}
-
 /* ── Dim text helper ────────────────────────────────────────────*/
 .dimer {
   color: var(--ink-dimer, #5b6872);
@@ -973,3 +795,5 @@
   color: var(--ink-dim, #9aa4ad);
   line-height: 1.6;
 }
+
+.arena-stage-step.failed { color: var(--err); border-color: var(--err); opacity: 1; }

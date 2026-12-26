@@ -55,6 +55,7 @@ from src.league_metadata import (
     list_leagues as _list_leagues,
     generate_schedule as _generate_schedule,
 )
+from src.api.http_server.stale_runs import settle as _settle, settle_at_start as _settle_at_start
 from src.secrets_store import (
     load_secrets, save_secrets, get_api_key, get_key_status
 )
@@ -191,13 +192,22 @@ def _sanitize_floats(obj):
     return obj
 
 
+def _read_event_lines(match_dir: Path) -> list[bytes]:
+    """The non-empty lines of events.jsonl, one JSON object each."""
+    path = match_dir / "events.jsonl"
+    return [line for line in path.read_bytes().splitlines() if line.strip()] if path.exists() else []
+
+
+def _has_bad_floats(lines: list[bytes]) -> bool:
+    """NaN and Infinity are valid for Python's json, but not for a browser."""
+    return any(b"NaN" in line or b"Infinity" in line for line in lines)
+
+
 def _read_events_jsonl(match_dir: Path):
     """Read all lines from events.jsonl, parse as JSON, return list."""
-    path = match_dir / "events.jsonl"
-    if not path.exists():
-        return []
-    lines = path.read_text().splitlines()
-    return [_sanitize_floats(json.loads(line)) for line in lines if line.strip()]
+    lines = _read_event_lines(match_dir)
+    events = [json.loads(line) for line in lines]
+    return [_sanitize_floats(e) for e in events] if _has_bad_floats(lines) else events
 
 
 def _select_match_for_streaming(log_dir: Path):
@@ -894,6 +904,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
     # Strategy League data lives under <data_dir>/leagues/. Each league gets
     # its own subdirectory: leagues/league_<league_id>/league.json + events.jsonl.
     app.state.leagues_dir = app.state.log_dir / "leagues"
+    for _kind, _dir in (("series", app.state.arena_dir), ("cup", app.state.cups_dir), ("league", app.state.leagues_dir)):
+        _settle_at_start(_kind, _dir)
 
     # Idempotently seed two default match configs (5v5 / 11v11) and the
     # baseline strategy on first run so a brand-new install has something
@@ -1019,10 +1031,15 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             return JSONResponse(status_code=404, content={"error": "no_match_found",
                                                           "detail": f"No match (id={match_id or 'latest'})"})
         match_dir, meta = resolved
-        ticks = _read_events_jsonl(match_dir)
-        total = (meta or {}).get("total_ticks", len(ticks))
-        page = ticks[offset:offset + limit]
-        return {"total_ticks": total, "offset": offset, "limit": limit, "ticks": page}
+        lines = _read_event_lines(match_dir)
+        page = lines[offset:offset + limit]
+        head = {"total_ticks": (meta or {}).get("total_ticks", len(lines)), "offset": offset, "limit": limit}
+        if _has_bad_floats(page):
+            return {**head, "ticks": [_sanitize_floats(json.loads(line)) for line in page]}
+        # The lines are JSON already: joining them takes a tenth of a second for
+        # a whole match, parsing and writing them again took seven.
+        body = json.dumps(head).encode()[:-1] + b', "ticks": [' + b",".join(page) + b"]}"
+        return Response(body, media_type="application/json")
 
     @app.get("/api/match/key-events")
     async def get_key_events(match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$")):
@@ -1661,6 +1678,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                     match_data = {
                         "match_id": match_id,
                         "final_score": final_score,
+                        "shootout": {k: meta["shootout"].get(k) for k in ("team_a", "team_b", "winner")}
+                                    if isinstance(meta.get("shootout"), dict) else None,
                         "date_iso": date_iso,
                         "config_name": config_name,
                         "seed": seed,
@@ -2402,6 +2421,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         storage_settings = _load_storage_config(log_dir)
         data_home = Path(storage_settings["data_home"])
         arena_dir = data_home / "arena"
+        _settle("series", app.state.arena_dir, app.state.running_series)
         return JSONResponse(_list_series(arena_dir))
 
     @app.get("/api/arena/{series_id}/diff/{team}/{match_n}")
@@ -2520,6 +2540,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not s_dir.is_dir():
             raise HTTPException(status_code=404, detail=f"Series '{series_id}' not found")
 
+        _settle("series", app.state.arena_dir, app.state.running_series)
         try:
             data = _read_series_json(s_dir)
         except FileNotFoundError:
@@ -2916,6 +2937,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         cup_id, name, status, config_name, bracket_size, created_iso, completed_iso, winner.
         Returns an empty list when no cups dir or no cups exist.
         """
+        _settle("cup", app.state.cups_dir, app.state.running_cups)
         cups = _list_cups(app.state.cups_dir)
         return JSONResponse(cups)
 
@@ -2929,6 +2951,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         cup_d = _cup_dir(app.state.cups_dir, cup_id)
         if not cup_d.exists():
             raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' not found")
+        _settle("cup", app.state.cups_dir, app.state.running_cups)
         try:
             data = _read_cup_json(cup_d)
         except Exception:
@@ -3251,6 +3274,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         created_iso, completed_iso, champion.
         Returns an empty list when no leagues dir or no leagues exist.
         """
+        _settle("league", app.state.leagues_dir, app.state.running_leagues)
         leagues = _list_leagues(app.state.leagues_dir)
         return JSONResponse(leagues)
 
@@ -3264,11 +3288,44 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         league_d = _league_dir(app.state.leagues_dir, league_id)
         if not league_d.exists():
             raise HTTPException(status_code=404, detail=f"League '{league_id}' not found")
+        _settle("league", app.state.leagues_dir, app.state.running_leagues)
         try:
             data = _read_league_json(league_d)
         except Exception:
             raise HTTPException(status_code=404, detail=f"League '{league_id}' not found")
         return JSONResponse(data)
+
+    @app.delete("/api/leagues/{league_id}")
+    async def delete_league(
+        league_id: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,128}$"),
+        cascade: bool = Query(False),
+    ):
+        """Delete a Strategy League directory; with cascade=true also its matches.
+
+        A running league is stopped first. 204 on success, 404 if it does not exist.
+        """
+        league_d = _league_dir(app.state.leagues_dir, league_id)
+        if not league_d.is_dir():
+            raise HTTPException(status_code=404, detail=f"League '{league_id}' not found")
+        entry = app.state.running_leagues.pop(league_id, None)
+        if entry is not None:
+            try:
+                entry["popen"].terminate()
+            except OSError:
+                pass
+        if cascade:
+            try:
+                matchdays = _read_league_json(league_d).get("matchdays", [])
+            except (FileNotFoundError, json.JSONDecodeError):
+                matchdays = []
+            for match in (m for day in matchdays for m in day.get("matches", [])):
+                if match.get("match_id"):
+                    shutil.rmtree(app.state.matches_dir / f"match_{match['match_id']}", ignore_errors=True)
+        try:
+            shutil.rmtree(league_d)
+        except OSError as e:
+            raise HTTPException(status_code=500, detail=f"Failed to delete league: {e}")
+        return Response(status_code=204)
 
     @app.get("/api/leagues/{league_id}/stream")
     async def stream_league_events(league_id: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,128}$")):

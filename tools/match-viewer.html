@@ -3841,13 +3841,19 @@ function seekToTick(realTick) {
   scrubFill.style.width = `${pct}%`;
   // Match clock: always 90 minutes, whatever the simulated length; extra time runs on from there.
   clockCur.textContent = _matchClock(currentTick);
-  clockTot.textContent = _matchClock(Math.max(_totalTicks, lastRealTick));
-  clockTot.title = `${_formatMMSS(Math.max(_totalTicks, lastRealTick))} simulated`;
+  const end = Math.max(_totalTicks, lastRealTick + 1);
+  clockTot.textContent = _matchClock(end);
+  clockTot.title = `${_formatMMSS(end)} simulated`;
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
 }
 
 function _matchClock(tick) {
   return _formatMMSS(_totalTicks ? tick / _totalTicks * 5400 * _tickRate : tick);
+}
+
+// "23'" for events, as in a match report.
+function _matchMinute(tick) {
+  return _totalTicks ? `${Math.floor(tick / _totalTicks * 90) + 1}'` : `T${tick}`;
 }
 
 function _formatMMSS(tick) {
@@ -4577,7 +4583,8 @@ function renderEventRows() {
     row.dataset.team = ev.team || "";
 
     const tEl = document.createElement("span"); tEl.className = "t";
-    tEl.textContent = `T${String(ev.tick).padStart(4, "0")}`;
+    tEl.textContent = _matchMinute(ev.tick);
+    tEl.title = `Tick ${ev.tick}`;
     const iEl = document.createElement("span"); iEl.className = "ico";
     iEl.textContent = ev.icon || "•";
     const txtEl = document.createElement("span"); txtEl.className = "txt";
@@ -4622,9 +4629,8 @@ window.addEventListener("renderer:tickChanged", (e) => {
     if (d < closestDist) { closest = item; closestDist = d; }
   }
   closest.classList.add("proximity");
-  if (playing) {
-    closest.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
+  // A jump along the timeline takes the feed with it at once.
+  closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "auto" });
 });
 
 // ── Goal flash overlay ──────────────────────────────────────────────

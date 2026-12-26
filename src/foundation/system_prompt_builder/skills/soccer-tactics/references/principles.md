@@ -43,6 +43,44 @@ Order of preference when options are close: behind the defence, between the line
 
 Safety by zone: own third at least 85% safe, middle third 75%, final third 50%.
 
+Targets are not only team-mates but also the space next to them: 9 and 17 ahead, 8 ahead and 7 to the side, 9 to the side. Such a pass is on when he gets there before the nearest opponent, and before the goalkeeper; compare the running times, not the distances. Passes behind the defence arrive less often than they look.
+
+Each line passes differently. Share of passes that go forward and how many arrive in real matches *(data)*:
+
+| Line | Forward | Arrive | Character |
+|---|---|---|---|
+| Centre-back | 55% | 90% | safe, ends pressure, one long switch |
+| Full-back | 44% | 79% | down the line, or inside to the midfielder |
+| Holding midfielder | 40% | 89% | keeps it moving, first pass past the press |
+| Central midfielder | 42% | 85% | between the lines, switches |
+| Attacking midfielder | 38% | 76% | risks the ball for the last pass |
+| Winger | 26% | 78% | back or inside, cross and cut-back |
+| Striker | 22% | 75% | lays the ball off |
+
+Multiply `loss` by about 1.1 for centre-backs and 0.75 for wingers and strikers; possession teams raise it, direct teams lower it.
+
+## Own box
+Aliases: clearing, clearance, 解围, 禁区防守, 回传
+
+With opponents in your box a lost ball is close to a goal. Losing it there costs up to 0.9 x exp(-0.13 x distance to goal).
+
+- Pass only out of the box to a man with space around him, away from the centre.
+- No square or back passes across the goal; the goalkeeper only when nobody is within 10 of him.
+- Otherwise clear: long and wide, towards the nearer touchline. A man within 4 right in front of the kick blocks it: turn it to the side, or put the ball into touch.
+- When nobody presses and the box is empty, play normally.
+
+## Mental attributes and chance
+Aliases: vision, decisions, composure, flair, mistakes, 精神属性, 天赋, 失误
+
+Football is chance: the same situation must not always end the same way. Score the options, then add an error to every score before you compare them.
+
+- Error: larger with low `decisions`, and with low `composure` when an opponent is within 5. Mostly small, now and then large.
+- Hold the error still for about 12 ticks, otherwise the player changes his mind every tick.
+- `vision`: how many of the spaces and long passes he considers at all.
+- `off_ball`, `positioning`: how quickly he notices where to run or whom to mark; low values sleep for a second or two now and then.
+- `flair` above 10: a few times per match let him take the option that puts most opponents out of the game although its score is lower, or shoot from an odd place. The engine makes such a kick surprising. Hardly ever in the own half.
+- Even the best player takes his best option only about three times in four.
+
 ## Movement without the ball
 Aliases: off the ball, 无球跑动, runs
 
@@ -62,9 +100,10 @@ Players have the ball for about three minutes per match; what they do without it
 Every record in `game_state["players"]` holds the attributes of that player, also of opponents. In reality the top scorer has about 30% of his team's goals and the main shooter 11-28% of the shots, the main creator plays the last pass before every fifth to eighth shot. Without its star a good team loses little: he changes who creates and finishes more than how much.
 
 - Star value: `max(0, min(1, (max(dribbling, shooting, passing) - 15) / 4))`.
-- Pass selection: past the halfway line add up to 0.02 x star value x chance of arriving. More makes the attack predictable.
-- Chance value of a receiver: x (0.4 + shooting / 25), and less with a defender within 4.5.
+- Pass selection: past the halfway line add up to 0.005 x star value x chance of arriving. More makes the attack predictable.
+- Chance value of a receiver: x (0.6 + shooting / 36), and less with a defender within 4.5.
 - Dribbler (17+): halve his fear of a duel, isolate him on the wing. Below 14: lay the ball off when somebody is on his back.
+- A closely marked striker is a poor target: halve the value of a receiver with a defender within 1.5. Otherwise one man takes half of all shots.
 - Shooter (17+): accepts worse chances from distance. A striker shoots from inside the box; long shots belong to midfielders and wingers.
 - Creator (`passing` 17+): stands between the lines, gets the ball facing the goal, takes corners and free kicks.
 - Two holding midfielders: the better attacker goes forward, the other one stays.

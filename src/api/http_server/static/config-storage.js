@@ -47,7 +47,7 @@ function renderStorageTab() {
         </div>
         <div class="form-field-row" data-field="data_home">
           <label class="field-label">DATA HOME PATH</label>
-          <div class="readonly-value" id="field-data-home">${dataHomePath || '(not set)'}</div>
+          <div class="readonly-value" style="grid-column: 2 / -1; justify-self: start;" id="field-data-home">${dataHomePath || '(not set)'}</div>
         </div>
         <div class="resolved-path-display">
           <span class="resolved-label">Resolved to:</span>

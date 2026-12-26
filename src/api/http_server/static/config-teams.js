@@ -4,6 +4,7 @@
 // .btn, .form-section, .section-title, .field-label) — this file does
 // not introduce its own colors / fonts / borders, only layout glue.
 
+import { count as plural, esc, listRow, loadingRows } from './list-row.js';
 import { ATTRIBUTES, mountSquad } from './squad-editor.js';
 
 let rootElement = null;
@@ -129,46 +130,12 @@ async function refreshList() {
     if (emptyBtn) emptyBtn.onclick = () => navigateToSubView('new');
     return;
   }
-  body.innerHTML = entries.map(([slug, t]) => {
-    const playerCount = (t.players || []).length;
-    const displayName = t.name || slug;
-    return `
-      <div class="list-row" data-slug="${slug}">
-        <div class="list-row-content"
-             role="button"
-             tabindex="0"
-             aria-label="Edit team ${slug}">
-          <div class="list-row-line-1">${displayName}</div>
-          <div class="list-row-line-2">${slug} · ${playerCount} ${playerCount === 1 ? 'player' : 'players'}</div>
-        </div>
-        <div class="list-row-actions">
-          <button class="btn btn-sm" data-action="edit">Edit</button>
-          <button class="btn btn-sm btn-danger" data-action="delete">Del</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-  body.querySelectorAll('.list-row').forEach(row => {
-    const slug = row.dataset.slug;
-    const content = row.querySelector('.list-row-content');
-    if (content) {
-      content.addEventListener('click', () => navigateToSubView('editor', slug));
-      content.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          navigateToSubView('editor', slug);
-        }
-      });
-    }
-    row.querySelector('[data-action="edit"]').onclick = (e) => {
-      e.stopPropagation();
-      navigateToSubView('editor', slug);
-    };
-    row.querySelector('[data-action="delete"]').onclick = (e) => {
-      e.stopPropagation();
-      handleDelete(slug);
-    };
-  });
+  body.innerHTML = entries.map(([slug, t]) => listRow({
+    id: slug, tag: 'data-slug', title: esc(t.name || slug),
+    detail: [esc(slug), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
+    label: `Team ${t.name || slug}`, open: `window.configTeamsTab.edit('${slug}')`,
+    actions: [{ name: 'Edit', run: `window.configTeamsTab.edit('${slug}')` }, { name: 'Delete', danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
+  })).join('');
 }
 
 async function handleDelete(slug) {
@@ -399,5 +366,5 @@ function unmount() {
   rootElement = null;
 }
 
-window.configTeamsTab = { mount, unmount, save, discard, reset, refresh: refreshList };
+window.configTeamsTab = { edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList };
 console.log('[config-teams] module loaded');

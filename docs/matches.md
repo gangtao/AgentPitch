@@ -8,7 +8,7 @@ The **Matches** section is where you run individual matches, watch them, and rev
 
 ![Match list](imgs/match/match.png)
 
-When no matches have been run yet the page shows a prompt to start your first one. After matches have completed they appear here as a history list, each showing the match ID, teams, final score, and result. Click **+ Start a New Match** to configure and launch a new match.
+When no matches have been run yet the page shows a prompt to start your first one. After matches have completed they appear here as a history list, each showing the teams, the score (with penalties), the strategies or the round of the cup, league or arena series it belongs to, the seed, the simulated length and when it was played. Click **+ Start a New Match** to configure and launch a new match.
 
 ---
 
@@ -24,7 +24,7 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 | **Strategy (Team A)** | The strategy file assigned to Team A. All strategies in your library are available from the dropdown. |
 | **Strategy (Team B)** | The strategy file assigned to Team B. Each team gets an independent strategy. |
 | **Match ID** | A unique identifier for this run, auto-generated as `match_<timestamp>`. You can edit it to any alphanumeric string (dashes and underscores allowed). |
-| **Seed Override** | Optional integer seed. Leave blank to use the seed defined in the selected config. Setting a seed makes the match fully reproducible — the same seed with the same strategies and config produces identical results. |
+| **Seed** | Optional integer seed. Leave blank to use the seed defined in the selected config. Setting a seed makes the match fully reproducible — the same seed with the same strategies and config produces identical results. |
 
 A **Preview** panel at the bottom confirms the key parameters of the selected config (players per team, duration, field size) before you commit.
 
@@ -54,7 +54,7 @@ The live view plays the finished match on a top-down pitch or in 3D.
 | Score | Current score for Home (Team A) and Away (Team B). |
 | Possession | Which team currently holds the ball. |
 | Carrier | Player ID of the ball carrier (e.g. `#4`). |
-| Live indicator | Pulsing **LIVE** badge during playback. |
+| State | **LIVE** while the match is being simulated, **REPLAY** once it is finished. |
 | Clock | Elapsed match time (top) and remaining time (bottom). |
 | STATS button | Switch to the statistics view (see below). |
 
@@ -95,9 +95,9 @@ The control bar at the bottom lets you scrub through the match timeline.
 
 ![Event feed](imgs/match/match_live_events_feeds.png)
 
-Click the **▶** arrow on the right edge of the pitch to open the event feed panel alongside the live view. The feed streams every simulation event in reverse-chronological order (newest at top), tagged with the tick number.
+Click the **▶** arrow on the right edge of the pitch to open the event feed panel alongside the live view. The feed streams every simulation event in reverse-chronological order (newest at top), with the minute of the match.
 
-Each entry shows the tick, the acting team and player, the action taken, and any notable outcome. Example events:
+Each entry shows the minute (point at it for the tick), the acting team and player, the action taken, and any notable outcome. Example events:
 
 | Example | Meaning |
 |---------|---------|
