@@ -139,3 +139,12 @@ def test_a_penalty_is_pending_until_it_is_decided(build):  # noqa: F811
                 break
         assert are.penalty_pending is False
         assert later < tick + 15
+
+
+def test_a_corner_takes_longer_than_a_throw_in(build):
+    from src.foundation.action_resolution_engine import set_pieces
+    _, are, _ = build()
+    assert are._dead_ball_wait("throw_in") == are._dead_ball_wait("goal_kick") == 15
+    assert are._dead_ball_wait("corner_kick") == set_pieces.CORNER_TICKS > 40
+    _, are, _ = build(ball_out_ticks=0)
+    assert are._dead_ball_wait("corner_kick") == 0, "switched off"
