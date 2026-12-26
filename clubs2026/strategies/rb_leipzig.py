@@ -87,6 +87,8 @@ def decide(game_state, player_state, history):
     if kicker is not None and kicker in P:
         MEM[0] = P[kicker]["team"] == team
     attacking = MEM[0] is True
+    # near the box it is time to take risks
+    hold = HOLD * (1.0 - 0.65 * max(0.0, min(1.0, (ba - 0.6) / 0.22)))
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
     off = max(0.5, ba, depth[1] if len(depth) > 1 else 0.9)
@@ -143,7 +145,7 @@ def decide(game_state, player_state, history):
                 prob *= 0.9
             gain = value(lead) + T["direct"] * 0.05 * max(0.0, adv(lead) - adv(pos))
             loss = (0.010 + 0.09 * (1.0 - adv(lead)) ** 2) * (0.6 + T["keep"])
-            u = prob * (gain + HOLD) - (1.0 - prob) * loss
+            u = prob * (gain + hold) - (1.0 - prob) * loss
             u += 0.004 * T["left"] * (lead[1] - cy) * d / H
             if u > bv_:
                 best, bv_ = (lead, L, loft, prob), u
@@ -247,7 +249,7 @@ def decide(game_state, player_state, history):
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
             far = 1.7 - T["long"]      # few clubs shoot on sight, others only from close range
             need = T["shoot"] * far * (1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0) if outside else 1.2 * T["shoot"]
-            if q > need and (not outside or o is None or q > PATIENCE * (u - HOLD * o[3])):
+            if q > need and (not outside or o is None or q > PATIENCE * (u - hold * o[3])):
                 return shot()
             tilt = 0.04
             if adv(pos) > 0.62:
@@ -288,7 +290,7 @@ def decide(game_state, player_state, history):
                 if target:
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
                     return Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0)
-            carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * HOLD) - CAUTION * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
+            carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * hold) - CAUTION * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
             if adv(pos) < 0.13 and press < 3.0 and (o is None or o[3] < 0.9):
                 # facing his own goal with a man on him: behind, for a corner
                 away = abs(pos[1] - gy)

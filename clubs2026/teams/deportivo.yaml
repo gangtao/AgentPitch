@@ -121,7 +121,7 @@ players:
   heading: 7
   jumping: 10
   discipline: 13
-  offensive: 13
+  offensive: 14
   penalty: 8
 - name: Villares
   number: 8
@@ -138,7 +138,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 13
+  offensive: 14
   penalty: 10
 - name: Carreño
   number: 26

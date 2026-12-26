@@ -36,7 +36,7 @@ players:
   heading: 11
   jumping: 14
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 15
 - name: Konaté
   number: 16
@@ -104,7 +104,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 12
 - name: Camavinga
   number: 6
@@ -121,7 +121,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 9
 - name: Güler
   number: 15
@@ -155,7 +155,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 15
 - name: Diomande
   number: 25
@@ -292,7 +292,7 @@ bench:
   heading: 7
   jumping: 9
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 13
 - name: Thiago Pitarch
   number: 27
@@ -309,7 +309,7 @@ bench:
   heading: 8
   jumping: 10
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 9
 - name: Brahim Díaz
   number: 21

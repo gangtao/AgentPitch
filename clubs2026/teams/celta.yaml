@@ -104,7 +104,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 13
-  offensive: 14
+  offensive: 15
   penalty: 8
 - name: Moriba
   number: 6
@@ -121,7 +121,7 @@ players:
   heading: 11
   jumping: 14
   discipline: 13
-  offensive: 14
+  offensive: 15
   penalty: 10
 - name: Carreira
   number: 5
@@ -155,7 +155,7 @@ players:
   heading: 7
   jumping: 9
   discipline: 13
-  offensive: 14
+  offensive: 15
   penalty: 11
 - name: Durán
   number: 11
@@ -172,7 +172,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 10
-  offensive: 10
+  offensive: 11
   penalty: 12
 - name: Arcos
   number: 26
@@ -189,5 +189,5 @@ players:
   heading: 9
   jumping: 11
   discipline: 10
-  offensive: 10
+  offensive: 11
   penalty: 11
