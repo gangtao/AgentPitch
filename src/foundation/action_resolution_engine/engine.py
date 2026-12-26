@@ -17,7 +17,7 @@ from src.foundation.action_resolution_engine.defensive_shape import (
     corrected_actions, keeper_angle, keeper_recall,
 )
 from src.foundation.action_resolution_engine import set_pieces
-from src.foundation.action_resolution_engine.physics3d import Physics3D
+from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 import src.core.ball_physics_system as bps
@@ -55,6 +55,11 @@ THROW_IN_EXCLUSION_RADIUS = 2.0
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
+# An opponent this close puts the player on the ball under pressure.
+PRESSURE_RADIUS = 3.0
+# A longer match has more challenges, but far from in proportion: teams keep the
+# ball more calmly. The foul chance falls with this power of the length.
+FOULS_BY_LENGTH = 0.35
 # Issue #135 — a pass of this length has the full error (3D physics only), and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
@@ -716,6 +721,18 @@ class ActionResolutionEngine:
         v = getattr(sim, name, default)
         return v if isinstance(v, (int, float)) and not isinstance(v, bool) else default
 
+    def _match_scale(self) -> float:
+        """Reference length / length of this match: 0.5 when it lasts twice as long, 1.0 when switched off.
+
+        Physics never changes. Only what should happen a certain number of
+        times in a match, however long it is, uses this factor.
+        """
+        reference = self._sim_float("reference_minutes", 0.0)
+        minutes = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "duration_minutes", None)
+        if reference <= 0.0 or not isinstance(minutes, (int, float)) or minutes <= 0:
+            return 1.0
+        return max(0.1, min(2.0, reference / minutes))
+
     def _pass_max_deviation(self) -> float:
         return self._sim_float("pass_max_deviation", 8.0)
 
@@ -963,8 +980,9 @@ class ActionResolutionEngine:
             return
         self.gsm.recover_knocks(tick)
         health_max = self._health_max()
-        tackle_prob = self._sim_float("injury_tackle_prob", 0.0)
-        base_rate = self._sim_float("injury_base_rate", 0.0)
+        scale = self._match_scale()
+        tackle_prob = self._sim_float("injury_tackle_prob", 0.0) * scale
+        base_rate = self._sim_float("injury_base_rate", 0.0) * scale
 
         risks: list[tuple[str, float, str, str | None]] = []
         for tackler_id in sorted(tackle_records):
@@ -1046,6 +1064,7 @@ class ActionResolutionEngine:
         if not hasattr(self.gsm, "adjust_health"):
             return  # mock GSM in tests
         drain_factor = self._health_drain_factor()
+        scale = self._match_scale()  # as tired after 90 minutes, whatever the length
         for pid, action in validated_actions.items():
             pstate = snap.get("players", {}).get(pid, {})
             stamina = pstate.get("stamina", 10)
@@ -1065,7 +1084,7 @@ class ActionResolutionEngine:
                 delta = 0.0
             if delta != 0.0:
                 try:
-                    self.gsm.adjust_health(pid, delta)
+                    self.gsm.adjust_health(pid, delta * scale)
                 except Exception:
                     pass  # defensive: mock GSM with non-functional adjust_health
 
@@ -1264,6 +1283,19 @@ class ActionResolutionEngine:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
+    @staticmethod
+    def _composure_factor(player: dict, snap: dict) -> float:
+        """Accuracy under pressure compared with a player of ordinary nerves."""
+        usual = (player["skill"] + player.get("discipline", player["skill"])) / 2.0
+        calm = player.get("composure")
+        if not isinstance(calm, (int, float)):
+            return 1.0
+        x, y = player["position"]
+        nearest = min((math.hypot(p["position"][0] - x, p["position"][1] - y)
+                       for p in snap["players"].values() if p["team"] != player["team"]), default=99.0)
+        close = max(0.0, 1.0 - nearest / PRESSURE_RADIUS)
+        return 1.0 + 0.03 * close * (calm - usual) if abs(calm - usual) >= 1.0 else 1.0
+
     def _resolve_phase4(self, validated_actions: dict[str, Any], snap: dict, tick: int) -> set[str]:
         """Phase 4: Movement compute-all-then-commit + dribble contest.
 
@@ -1384,6 +1416,8 @@ class ActionResolutionEngine:
                               * self._injury_factor(carrier))
             if self._physics_3d():
                 attacker_power *= self.physics.running_control(pid, carrier)
+                if self.physics.inspired(pid, tick):
+                    attacker_power *= FLAIR_DUEL
             defender_power = defender["strength"] * self._injury_factor(defender)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
@@ -1519,6 +1553,10 @@ class ActionResolutionEngine:
         h_factor = self._health_factor(passer)
         pass_eff_skill *= h_factor
         shot_eff_skill *= h_factor
+        # Issue #216: with an opponent close, a calm player loses less of it.
+        calm = self._composure_factor(passer, snap)
+        pass_eff_skill = min(20.0, pass_eff_skill * calm)
+        shot_eff_skill = min(20.0, shot_eff_skill * calm)
 
         # Per ADR-0018 (2026-04-22): continuous skill-based deviation. The
         # spread_factor exponent (0.7) flattens the high-skill tail so a
@@ -1888,7 +1926,7 @@ class ActionResolutionEngine:
         offensive = self.gsm.build_player_state(pid).get("offensive", 10)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        probability = base * (offensive / 10.0)
+        probability = base * (offensive / 10.0) * min(1.0, self._match_scale()) ** FOULS_BY_LENGTH
         if self._is_in_penalty_area(spot, team, snap):
             probability *= self._sim_float("foul_box_caution", 0.25)
         return probability

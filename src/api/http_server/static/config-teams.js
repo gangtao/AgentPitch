@@ -4,6 +4,8 @@
 // .btn, .form-section, .section-title, .field-label) — this file does
 // not introduce its own colors / fonts / borders, only layout glue.
 
+import { ATTRIBUTES, mountSquad } from './squad-editor.js';
+
 let rootElement = null;
 let currentSubView = 'list';
 let currentSlug = null;
@@ -237,95 +239,26 @@ function renderEditorForm(slug, isNew) {
         <h2 class="config-title">${title}</h2>
       </div>
 
-      <div class="match-form-column">
-        <section class="form-section">
-          <div class="section-header">
-            <span class="section-title">── TEAM ──</span>
-          </div>
-
-          <div class="form-field-row">
-            <label class="field-label" for="team-id-input">TEAM ID</label>
-            <input
-              id="team-id-input"
-              type="text"
-              class="ipt"
-              value="${tid}"
-              ${idDisabled}
-              pattern="^[a-z0-9_-]+$"
-              maxlength="64"
-              placeholder="lowercase_slug"
-              spellcheck="false"
-              autocapitalize="none"
-              autocorrect="off"
-              style="grid-column: 2 / -1; width: 100%;"
-            />
-          </div>
-
-          <div class="form-field-row">
-            <label class="field-label" for="team-name-input">DISPLAY NAME</label>
-            <input
-              id="team-name-input"
-              type="text"
-              class="ipt"
-              value="${tname}"
-              maxlength="64"
-              placeholder="Team display name"
-              style="grid-column: 2 / -1; width: 100%;"
-            />
-          </div>
-
-          ${['color', 'away_color'].map((key) => `
-          <div class="form-field-row">
-            <label class="field-label" for="team-${key}-input">${key === 'color' ? 'HOME COLOR' : 'AWAY COLOR'}</label>
-            <input
-              id="team-${key}-input"
-              type="text"
-              class="ipt"
-              value="${currentFormData[key] ?? ''}"
-              pattern="#[0-9a-fA-F]{6}"
-              maxlength="7"
-              placeholder="#rrggbb (optional)"
-              spellcheck="false"
-              style="border-left: 14px solid ${COLOR_RE.test(currentFormData[key] || '') ? currentFormData[key] : 'transparent'};"
-            />
-            <span class="unit-label">${key === 'color' ? 'shirt in the match viewer' : 'worn when the home colors clash'}</span>
-          </div>`).join('')}
-        </section>
+      <div class="team-fields">
+        <label class="team-field">Name
+          <input id="team-name-input" type="text" class="ipt" value="${attr(tname)}" maxlength="64" placeholder="Team name">
+        </label>
+        <label class="team-field">Team ID
+          <input id="team-id-input" type="text" class="ipt" value="${attr(tid)}" ${idDisabled} pattern="^[a-z0-9_-]+$" maxlength="64"
+            placeholder="lower_case_id" spellcheck="false" autocapitalize="none" autocorrect="off"
+            title="Lower-case letters, digits, _ and -. It names the file and cannot be changed later.">
+        </label>
+        ${COLORS.map(([key, label, hint]) => `
+        <div class="team-field" title="${hint}"><label for="team-${key}-input">${label}</label>
+          <span class="team-color">
+            <input type="color" id="team-${key}-picker" aria-label="${label}, picker" value="${COLOR_RE.test(currentFormData[key] || '') ? currentFormData[key] : '#5b6872'}">
+            <input id="team-${key}-input" type="text" class="ipt" value="${attr(currentFormData[key] ?? '')}" maxlength="7" placeholder="#rrggbb" spellcheck="false">
+          </span>
+        </div>`).join('')}
       </div>
 
       <section class="form-section team-section">
-        <div class="section-header">
-          <span class="section-title">── ROSTER ──</span>
-        </div>
-        <div class="roster-panel">
-          <div class="players-header-row">
-            <span>Name</span>
-            <span class="hdr-attr">#</span>
-            <span>Role</span>
-            <span class="hdr-attr" title="Speed">SPD</span>
-            <span class="hdr-attr" title="Skill">SKL</span>
-            <span class="hdr-attr" title="Strength">STR</span>
-            <span class="hdr-attr" title="Save (GK only)">SAV</span>
-            <span class="hdr-attr" title="Discipline">DIS</span>
-            <span class="hdr-attr" title="Dribbling">DRB</span>
-            <span class="hdr-attr" title="Passing (blank = skill)">PAS</span>
-            <span class="hdr-attr" title="Shooting (blank = skill)">SHO</span>
-            <span class="hdr-attr" title="Stamina (blank = 10)">STA</span>
-            <span class="hdr-attr" title="Height in cm (blank = average for the role)">CM</span>
-            <span class="hdr-attr" title="Jumping (blank = strength)">JMP</span>
-            <span class="hdr-attr" title="Heading (blank = skill)">HEA</span>
-            <span></span>
-          </div>
-          <div id="players-table"></div>
-          <div class="roster-footer">
-            <button class="btn btn-sm" id="add-player-btn">+ Add player</button>
-          </div>
-          <div class="section-header"><span class="section-title">── BENCH (SUBSTITUTES) ──</span></div>
-          <div id="bench-table"></div>
-          <div class="roster-footer">
-            <button class="btn btn-sm" id="add-bench-btn">+ Add substitute</button>
-          </div>
-        </div>
+        <div id="squad-editor"></div>
       </section>
     </div>
   `;
@@ -338,152 +271,34 @@ function renderEditorForm(slug, isNew) {
     currentFormData.name = e.target.value;
     markDirty();
   };
-  for (const key of ['color', 'away_color']) {
-    document.getElementById(`team-${key}-input`).oninput = (e) => {
-      const value = e.target.value.trim();
+  for (const [key] of COLORS) {
+    const text = document.getElementById(`team-${key}-input`);
+    const picker = document.getElementById(`team-${key}-picker`);
+    const set = (value) => {
       if (value) currentFormData[key] = value; else delete currentFormData[key];
-      e.target.style.borderLeftColor = COLOR_RE.test(value) ? value : 'transparent';
+      squad.repaint();
       markDirty();
     };
+    text.oninput = () => {
+      const value = text.value.trim();
+      if (COLOR_RE.test(value)) picker.value = value;
+      set(value);
+    };
+    picker.oninput = () => { text.value = picker.value; set(picker.value); };
   }
-  document.getElementById('add-player-btn').onclick = () => {
-    if (currentFormData.players.length >= 11) {
-      alert('Maximum 11 players per team');
-      return;
-    }
-    currentFormData.players.push({ role: 'DEF', name: `Player ${currentFormData.players.length + 1}` });
-    renderPlayersTable();
-    markDirty();
-  };
-  document.getElementById('add-bench-btn').onclick = () => {
-    const bench = currentFormData.bench || (currentFormData.bench = []);
-    if (bench.length >= MAX_BENCH) {
-      alert(`Maximum ${MAX_BENCH} substitutes per team`);
-      return;
-    }
-    const n = currentFormData.players.length + bench.length + 1;
-    bench.push({ role: 'MID', name: `Player ${n}` });
-    renderPlayersTable();
-    markDirty();
-  };
-  renderPlayersTable();
+  squad = mountSquad(document.getElementById('squad-editor'), currentFormData, {
+    minPlayers: 5, maxPlayers: 11, maxBench: MAX_BENCH, onChange: markDirty,
+  });
 }
 
 const MAX_BENCH = 15;
-// Mirrors ROLE_HEIGHT_CM in src/foundation/player_attribute.py.
-const ROLE_HEIGHT_CM = { GK: 188, DEF: 184, MID: 179, FWD: 181 };
+const COLORS = [
+  ['color', 'Home shirt', 'Shirt colour in the match viewer'],
+  ['away_color', 'Away shirt', 'Worn when the home colours of both teams clash'],
+];
+const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
-// Starters and substitutes share one row editor; they differ in where the
-// rows live and in the minimum size.
-function renderPlayersTable() {
-  _renderRows('players-table', currentFormData.players, 5);
-  _renderRows('bench-table', currentFormData.bench || [], 0);
-}
-
-function _renderRows(tableId, players, minimum) {
-  const tbl = document.getElementById(tableId);
-  if (!tbl) return;
-
-  const attrHtml = (p, key, min, max, placeholder = '') => {
-    const v = p[key];
-    const value = (v === undefined || v === null) ? '' : v;
-    return `<input class="ipt ipt-cell p-attr p-${key}" type="number" min="${min}" max="${max}" placeholder="${placeholder}" value="${value}">`;
-  };
-
-  tbl.innerHTML = players.map((p, i) => {
-    const isGK = p.role === 'GK';
-    const saveCell = isGK
-      ? `<input class="ipt ipt-cell p-attr p-save" type="number" min="0" max="20" placeholder="0" value="${p.save ?? ''}">`
-      : `<input class="ipt ipt-cell p-attr p-save" type="number" min="0" max="20" placeholder="—" value="" disabled>`;
-    const delDisabled = players.length <= minimum ? 'disabled' : '';
-    return `
-      <div class="player-row" data-i="${i}">
-        <input class="ipt p-name" placeholder="Name" value="${(p.name ?? '').replace(/"/g, '&quot;')}" maxlength="64">
-        <input class="ipt ipt-cell p-num" type="number" min="0" max="99" placeholder="#" value="${p.number ?? ''}">
-        <select class="sel sel-cell p-role">
-          ${['GK','DEF','MID','FWD'].map(r => `<option value="${r}" ${p.role===r?'selected':''}>${r}</option>`).join('')}
-        </select>
-        ${attrHtml(p, 'speed', 1, 20)}
-        ${attrHtml(p, 'skill', 1, 20)}
-        ${attrHtml(p, 'strength', 1, 20)}
-        ${saveCell}
-        ${attrHtml(p, 'discipline', 1, 20)}
-        ${attrHtml(p, 'dribbling', 1, 20)}
-        ${attrHtml(p, 'passing', 1, 20, '—')}
-        ${attrHtml(p, 'shooting', 1, 20, '—')}
-        ${attrHtml(p, 'stamina', 1, 20, '10')}
-        ${attrHtml(p, 'height_cm', 150, 215, ROLE_HEIGHT_CM[p.role])}
-        ${attrHtml(p, 'jumping', 1, 20, '—')}
-        ${attrHtml(p, 'heading', 1, 20, '—')}
-        <button class="btn btn-icon btn-danger p-del" ${delDisabled} aria-label="Remove player">×</button>
-      </div>
-    `;
-  }).join('');
-
-  // Wire up per-row handlers
-  tbl.querySelectorAll('.player-row').forEach(row => {
-    const i = +row.dataset.i;
-    row.querySelector('.p-name').oninput = (e) => {
-      players[i].name = e.target.value;
-      markDirty();
-    };
-    row.querySelector('.p-num').oninput = (e) => {
-      const v = e.target.value === '' ? null : +e.target.value;
-      if (v === null) delete players[i].number;
-      else players[i].number = v;
-      markDirty();
-    };
-    row.querySelector('.p-role').onchange = (e) => {
-      players[i].role = e.target.value;
-      if (e.target.value === 'GK') {
-        if (players[i].save === undefined) {
-          players[i].save = 16;
-        }
-      } else {
-        delete players[i].save;
-      }
-      renderPlayersTable();  // re-render to flip the save cell enabled/disabled
-      markDirty();
-    };
-
-    const wireAttr = (key, isInt = true) => {
-      const el = row.querySelector(`.p-${key}`);
-      if (!el) return;
-      el.oninput = (e) => {
-        const raw = e.target.value;
-        if (raw === '') {
-          delete players[i][key];
-        } else {
-          players[i][key] = isInt ? parseInt(raw, 10) : parseFloat(raw);
-        }
-        markDirty();
-      };
-    };
-    wireAttr('speed');
-    wireAttr('skill');
-    wireAttr('strength');
-    wireAttr('save');
-    wireAttr('discipline');
-    wireAttr('dribbling');
-    wireAttr('passing');
-    wireAttr('shooting');
-    wireAttr('stamina');
-    wireAttr('height_cm');
-    wireAttr('jumping');
-    wireAttr('heading');
-
-    row.querySelector('.p-del').onclick = () => {
-      if (players.length <= minimum) {
-        alert(`Minimum ${minimum} players per team`);
-        return;
-      }
-      players.splice(i, 1);
-      renderPlayersTable();
-      markDirty();
-    };
-  });
-}
+let squad = null;
 
 // ── Dirty / valid state ─────────────────────────────────────────
 function markDirty() {
@@ -516,21 +331,9 @@ async function save() {
       const out = { role: p.role };
       if (p.name) out.name = p.name;
       if (p.number !== undefined && p.number !== null && p.number !== '') out.number = +p.number;
-      if (p.role === 'GK' && p.save !== undefined) out.save = p.save;
-      if (p.speed !== undefined) out.speed = +p.speed;
-      if (p.skill !== undefined) out.skill = +p.skill;
-      if (p.strength !== undefined) out.strength = +p.strength;
-      if (p.discipline !== undefined) out.discipline = +p.discipline;
-      if (p.dribbling !== undefined) out.dribbling = +p.dribbling;
-      if (p.passing !== undefined) out.passing = +p.passing;
-      if (p.shooting !== undefined) out.shooting = +p.shooting;
-      if (p.stamina !== undefined) out.stamina = +p.stamina;
-      if (p.height_cm !== undefined) out.height_cm = +p.height_cm;
-      if (p.jumping !== undefined) out.jumping = +p.jumping;
-      if (p.heading !== undefined) out.heading = +p.heading;
-      // Not editable here, but must survive a save.
-      if (p.offensive !== undefined) out.offensive = +p.offensive;
-      if (p.penalty !== undefined) out.penalty = +p.penalty;
+      for (const key of ATTRIBUTES) {
+        if (p[key] !== undefined && p[key] !== null && (key !== 'save' || p.role === 'GK')) out[key] = +p[key];
+      }
       return out;
   };
   const body = {

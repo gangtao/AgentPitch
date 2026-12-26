@@ -226,3 +226,17 @@ def test_aerial_attributes_round_trip_and_are_bounded(client):
         broken = _valid_team()
         broken["players"][1].update(bad)
         assert client.put("/api/config/teams/red", json=broken).status_code == 422
+
+
+def test_mental_attributes_round_trip_and_are_bounded(client):
+    """Issue #216."""
+    mental = dict(vision=18, decisions=7, composure=12, anticipation=15, off_ball=9, positioning=11, flair=20)
+    team = _valid_team()
+    team["players"][1].update(mental)
+    assert client.put("/api/config/teams/red", json=team).status_code == 200
+    saved = client.get("/api/config/teams/red").json()["players"][1]
+    assert {k: saved[k] for k in mental} == mental
+    for key in mental:
+        broken = _valid_team()
+        broken["players"][1][key] = 21
+        assert client.put("/api/config/teams/red", json=broken).status_code == 422

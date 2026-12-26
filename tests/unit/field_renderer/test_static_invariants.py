@@ -1,6 +1,11 @@
 """Tests for FR Story 001: static file invariants."""
 from __future__ import annotations
+
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 STATIC = Path("src/api/http_server/static")
 
@@ -67,3 +72,14 @@ def test_app_js_has_deltams_clamp():
     js = (STATIC / "app.js").read_text()
     # The 200ms cap is present
     assert "200" in js  # used in Math.min(200, ...)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+@pytest.mark.parametrize("script", sorted(p.name for p in STATIC.glob("*.js")))
+def test_scripts_parse(script, tmp_path):
+    """Issue #217: one stray bracket keeps a whole page from loading."""
+    kind = "js" if script in ("highlight.min.js", "pitch3d.js") else "mjs"  # the others are modules
+    copy = tmp_path / f"{Path(script).stem}.{kind}"
+    copy.write_text((STATIC / script).read_text())
+    run = subprocess.run(["node", "--check", str(copy)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr

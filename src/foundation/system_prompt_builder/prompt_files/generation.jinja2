@@ -1,4 +1,4 @@
-{# version: 2.19 #}
+{# version: 2.20 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -36,7 +36,7 @@ game_state = {
         "velocity": (float, float),  # current motion per tick
         "formation_position": (float, float),  # this player's CURRENT-PHASE zone center (shifts per tick)
         "has_ball": bool,
-        # full attribute set is also available per-player (speed, skill, strength, save, discipline, dribbling, height_cm, jumping, heading)
+        # full attribute set is also available per-player (speed, skill, strength, save, discipline, dribbling, height_cm, jumping, heading, and the mental attributes)
     }],
     "field": {
         "width": float, "height": float,
@@ -69,6 +69,8 @@ player_state = {
     "passing": int, "shooting": int, "stamina": int,
     "offensive": int, "penalty": int,
     "height_cm": int, "jumping": int, "heading": int,  # play in the air
+    "vision": int, "decisions": int, "composure": int, "anticipation": int,
+    "off_ball": int, "positioning": int, "flair": int,  # mental, see ATTRIBUTES
     # Cautions this match (IFAB Law 12). At 1, tackle carefully — a second
     # yellow means a red card and your team plays the rest a player short.
     "yellow_cards": int,
@@ -290,6 +292,19 @@ your nearest teammate — better to pick a target yourself.
     (2 * passing + skill) / 3 — specialist dominates, skill cushions.
   shooting: shot angular accuracy. Same blend with skill as passing.
   height_cm, jumping, heading: play in the air (see BALL FLIGHT).
+  Mental attributes (every player in game_state carries them too):
+  vision: sees passes into space and through balls that others miss.
+  decisions: how often he picks the best of his options.
+  composure: how little an opponent close to him spoils accuracy and choice.
+  anticipation: reacts early to passes and loose balls (done by the engine).
+  off_ball: when and where he runs and offers himself.
+  positioning: marking and cover; low values lose their man now and then.
+  flair: now and then tries what nobody expects. The engine lets such a kick
+    or trick surprise the opponents, so it often comes off.
+  Football is chance, not law. Turn scores into probabilities: take the best
+  option most of the time, a clever, calm player more often than a poor one or
+  one under pressure. For repeatable chance use the tick and the player's
+  number, for example ((tick // 10) * 7919 + index * 104729) % 1000 / 1000.
   stamina: endurance. Each non-Hold action drains current_health by
     base_cost × (1 - stamina/20). stamina=20 burns no health.
     All success formulas multiply by health_factor = 0.6 + 0.4 ×

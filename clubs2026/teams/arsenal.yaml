@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 15
+  decisions: 16
+  composure: 17
+  anticipation: 16
+  off_ball: 3
+  positioning: 17
+  flair: 4
 - name: White
   number: 4
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 13
+  decisions: 16
+  composure: 15
+  anticipation: 15
+  off_ball: 13
+  positioning: 15
+  flair: 9
 - name: Konsa
   number: 15
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 9
 - name: Gabriel
   number: 6
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 9
+  vision: 11
+  decisions: 15
+  composure: 15
+  anticipation: 17
+  off_ball: 14
+  positioning: 17
+  flair: 6
 - name: Hincapié
   number: 5
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 7
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Rice
   number: 41
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 14
+  vision: 16
+  decisions: 17
+  composure: 16
+  anticipation: 18
+  off_ball: 16
+  positioning: 17
+  flair: 11
 - name: Guimarães
   number: 39
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 13
+  vision: 17
+  decisions: 16
+  composure: 16
+  anticipation: 17
+  off_ball: 13
+  positioning: 14
+  flair: 15
 - name: Madueke
   number: 20
   role: FWD
@@ -140,6 +189,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 13
+  decisions: 12
+  composure: 13
+  anticipation: 12
+  off_ball: 14
+  positioning: 8
+  flair: 17
 - name: Ødegaard
   number: 8
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 14
+  vision: 20
+  decisions: 18
+  composure: 17
+  anticipation: 16
+  off_ball: 15
+  positioning: 11
+  flair: 17
 - name: Tzolis
   number: 17
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 15
+  vision: 15
+  decisions: 15
+  composure: 16
+  anticipation: 16
+  off_ball: 16
+  positioning: 6
+  flair: 15
 - name: Havertz
   number: 29
   role: FWD
@@ -191,6 +261,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 14
+  vision: 15
+  decisions: 16
+  composure: 14
+  anticipation: 16
+  off_ball: 18
+  positioning: 11
+  flair: 13
 bench:
 - name: Kepa
   number: 13
@@ -209,6 +286,13 @@ bench:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 13
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 3
+  positioning: 14
+  flair: 4
 - name: Timber
   number: 12
   role: DEF
@@ -226,6 +310,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 14
+  decisions: 16
+  composure: 16
+  anticipation: 17
+  off_ball: 13
+  positioning: 16
+  flair: 11
 - name: Saliba
   number: 2
   role: DEF
@@ -243,6 +334,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 13
+  decisions: 17
+  composure: 18
+  anticipation: 18
+  off_ball: 6
+  positioning: 18
+  flair: 9
 - name: Calafiori
   number: 33
   role: DEF
@@ -260,6 +358,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 11
+  vision: 15
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 16
+  positioning: 13
+  flair: 14
 - name: Zubimendi
   number: 36
   role: MID
@@ -277,6 +382,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 10
+  vision: 17
+  decisions: 18
+  composure: 17
+  anticipation: 18
+  off_ball: 10
+  positioning: 18
+  flair: 11
 - name: Lewis-Skelly
   number: 49
   role: MID
@@ -294,6 +406,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 10
+  vision: 15
+  decisions: 15
+  composure: 18
+  anticipation: 14
+  off_ball: 13
+  positioning: 13
+  flair: 14
 - name: Merino
   number: 23
   role: MID
@@ -311,6 +430,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 13
+  vision: 14
+  decisions: 16
+  composure: 16
+  anticipation: 17
+  off_ball: 18
+  positioning: 14
+  flair: 10
 - name: Eze
   number: 10
   role: MID
@@ -328,6 +454,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 15
+  vision: 17
+  decisions: 15
+  composure: 17
+  anticipation: 13
+  off_ball: 15
+  positioning: 8
+  flair: 19
 - name: Dowman
   number: 56
   role: FWD
@@ -345,6 +478,13 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 15
+  decisions: 13
+  composure: 14
+  anticipation: 12
+  off_ball: 14
+  positioning: 6
+  flair: 18
 - name: Gyökeres
   number: 14
   role: FWD
@@ -362,3 +502,10 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 16
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 18
+  positioning: 6
+  flair: 11
