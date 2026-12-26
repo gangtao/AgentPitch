@@ -80,8 +80,10 @@ def compute_anchors(config: MatchConfig) -> dict[str, tuple[float, float]]:
     Algorithm:
     1. For each team, group players by role preserving config-file order
     2. For each role group, compute anchor_x via get_anchor()
-    3. For each role group of size N, distribute anchor_y as:
-       field_height × (i + 1) / (N + 1) for i = 0 .. N-1
+    3. For each role group of size N, spread the players over the width in
+       config-file order, from left to right as the team sees it (issue #245):
+       field_height × (i + 1) / (N + 1) for team_a, which attacks towards +x,
+       mirrored for team_b
     4. Log advisory warnings for non-GK roles with N == 0 or N >= 4
 
     Args:
@@ -132,10 +134,20 @@ def compute_anchors(config: MatchConfig) -> dict[str, tuple[float, float]]:
 
             # Distribute anchor_y values using the formula
             for i, (_, player_id) in enumerate(players_in_role):
-                anchor_y = field_height * (i + 1) / (N + 1)
+                anchor_y = _lane(i, N, field_height, attacks_right=team_id == "team_a")
                 anchors[player_id] = (anchor_x, anchor_y)
 
     return anchors
+
+
+def _lane(index: int, count: int, field_height: float, attacks_right: bool) -> float:
+    """y of the index-th of `count` players in a line, counted from the left.
+
+    x grows to the right and y downwards, as on the screen. So the left of a team
+    that attacks towards +x is at small y, and of the other team at large y.
+    """
+    y = field_height * (index + 1) / (count + 1)
+    return y if attacks_right else field_height - y
 
 
 def compute_snap_force(discipline: int) -> float:
@@ -289,8 +301,8 @@ def compute_zone_for(
 ) -> dict[str, tuple[float, float]]:
     """Compute the (role × phase) zone for one player on the pitch.
 
-    The y-component starts from the canonical FRS y-distribution
-    (``field_height * (i+1) / (N+1)``) and, when ``ball_y`` is supplied,
+    The y-component starts from the canonical FRS y-distribution (config-file
+    order is left to right as the team sees it, see ``_lane``) and, when ``ball_y`` is supplied,
     shifts toward the ball by Y_COMPACTION_FACTOR[phase] (real-soccer
     "ball-side compaction" — the whole block slides laterally to the
     ball-side). Then expands by ``y_spread_pct * field_height / 2`` on each
@@ -340,8 +352,8 @@ def compute_zone_for(
         x_min = (1.0 - x_max_pct) * field_width
         x_max = (1.0 - x_min_pct) * field_width
 
-    # y: canonical role-group y-distribution as the BASE center.
-    y_base = field_height * (role_index + 1) / (role_count + 1)
+    # y: canonical role-group y-distribution as the BASE center, left to right.
+    y_base = _lane(role_index, role_count, field_height, attacks_right=defending_goal_x < field_width / 2.0)
 
     # Ball-side compaction (ADR-0022 amendment 2026-04-25): shift toward ball-y
     # by phase-dependent factor. All players on a team shift by the same

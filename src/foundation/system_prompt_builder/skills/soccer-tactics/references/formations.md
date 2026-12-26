@@ -1,6 +1,6 @@
 # Formations
 
-Each slot shows `lat`, then `adv` in attack (ball at 0.7) and in the block (ball at 0.4). `±` means one player on each side; two values of `lat` are attack / block. Interpolate between the two with the ball's position; the goalkeeper is left out. Choose for the players you have, then for the opponent.
+Each slot shows `lat`, then `adv` in attack (ball at 0.7) and in the block (ball at 0.4). `±` means one player on each side, the left one (minus) first; two values of `lat` are attack / block. Interpolate between the two with the ball's position; the goalkeeper is left out. Choose for the players you have, then for the opponent.
 
 Contents: 4-3-3, 4-2-3-1, 4-4-2, 4-3-1-2, 4-1-4-1, 4-2-4, 3-5-2, 3-4-2-1, 3-2-5, 5v5, 7v7, Choosing against an opponent
 

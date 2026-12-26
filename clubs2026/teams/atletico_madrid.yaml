@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 18
   flair: 4
-- name: Marcos Llorente
-  number: 14
-  role: DEF
-  speed: 18
-  skill: 15
-  strength: 15
-  save: 0
-  dribbling: 14
-  stamina: 19
-  passing: 14
-  shooting: 14
-  height_cm: 184
-  heading: 11
-  jumping: 14
-  discipline: 14
-  offensive: 20
-  penalty: 13
-  vision: 14
-  decisions: 15
-  composure: 15
-  anticipation: 15
-  off_ball: 16
-  positioning: 13
-  flair: 11
-- name: Romero
-  number: 21
-  role: DEF
-  speed: 14
-  skill: 15
-  strength: 18
-  save: 0
-  dribbling: 12
-  stamina: 14
-  passing: 15
-  shooting: 9
-  height_cm: 185
-  heading: 17
-  jumping: 18
-  discipline: 14
-  offensive: 20
-  penalty: 8
-  vision: 13
-  decisions: 13
-  composure: 16
-  anticipation: 17
-  off_ball: 8
-  positioning: 15
-  flair: 11
-- name: Hancko
-  number: 17
-  role: DEF
-  speed: 14
-  skill: 15
-  strength: 16
-  save: 0
-  dribbling: 12
-  stamina: 16
-  passing: 15
-  shooting: 9
-  height_cm: 188
-  heading: 16
-  jumping: 17
-  discipline: 14
-  offensive: 20
-  penalty: 8
-  vision: 13
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
-  flair: 8
 - name: Grimaldo
   number: 22
   role: DEF
@@ -125,77 +53,77 @@ players:
   off_ball: 17
   positioning: 10
   flair: 15
-- name: Giuliano Simeone
-  number: 20
-  role: MID
-  speed: 17
-  skill: 14
-  strength: 14
-  save: 0
-  dribbling: 14
-  stamina: 19
-  passing: 13
-  shooting: 13
-  height_cm: 178
-  heading: 11
-  jumping: 13
-  discipline: 10
-  offensive: 14
-  penalty: 12
-  vision: 12
-  decisions: 14
-  composure: 13
-  anticipation: 14
-  off_ball: 16
-  positioning: 13
-  flair: 10
-- name: Cardoso
-  number: 5
-  role: MID
-  speed: 13
+- name: Hancko
+  number: 17
+  role: DEF
+  speed: 14
   skill: 15
   strength: 16
   save: 0
-  dribbling: 13
-  stamina: 15
-  passing: 14
-  shooting: 11
-  height_cm: 186
-  heading: 13
-  jumping: 15
-  discipline: 13
+  dribbling: 12
+  stamina: 16
+  passing: 15
+  shooting: 9
+  height_cm: 188
+  heading: 16
+  jumping: 17
+  discipline: 14
   offensive: 20
-  penalty: 10
+  penalty: 8
+  vision: 13
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 8
+- name: Romero
+  number: 21
+  role: DEF
+  speed: 14
+  skill: 15
+  strength: 18
+  save: 0
+  dribbling: 12
+  stamina: 14
+  passing: 15
+  shooting: 9
+  height_cm: 185
+  heading: 17
+  jumping: 18
+  discipline: 14
+  offensive: 20
+  penalty: 8
+  vision: 13
+  decisions: 13
+  composure: 16
+  anticipation: 17
+  off_ball: 8
+  positioning: 15
+  flair: 11
+- name: Marcos Llorente
+  number: 14
+  role: DEF
+  speed: 18
+  skill: 15
+  strength: 15
+  save: 0
+  dribbling: 14
+  stamina: 19
+  passing: 14
+  shooting: 14
+  height_cm: 184
+  heading: 11
+  jumping: 14
+  discipline: 14
+  offensive: 20
+  penalty: 13
   vision: 14
   decisions: 15
   composure: 15
   anticipation: 15
-  off_ball: 15
+  off_ball: 16
   positioning: 13
-  flair: 12
-- name: Koke
-  number: 6
-  role: MID
-  speed: 10
-  skill: 16
-  strength: 12
-  save: 0
-  dribbling: 13
-  stamina: 13
-  passing: 17
-  shooting: 11
-  height_cm: 176
-  heading: 8
-  jumping: 11
-  discipline: 13
-  offensive: 20
-  penalty: 10
-  vision: 18
-  decisions: 18
-  composure: 17
-  anticipation: 16
-  off_ball: 10
-  positioning: 14
   flair: 11
 - name: Barrios
   number: 8
@@ -221,30 +149,78 @@ players:
   off_ball: 13
   positioning: 14
   flair: 13
-- name: Arnau Ortiz
-  number: 16
-  role: FWD
-  speed: 17
-  skill: 13
-  strength: 10
+- name: Koke
+  number: 6
+  role: MID
+  speed: 10
+  skill: 16
+  strength: 12
   save: 0
-  dribbling: 15
-  stamina: 14
-  passing: 12
+  dribbling: 13
+  stamina: 13
+  passing: 17
+  shooting: 11
+  height_cm: 176
+  heading: 8
+  jumping: 11
+  discipline: 13
+  offensive: 20
+  penalty: 10
+  vision: 18
+  decisions: 18
+  composure: 17
+  anticipation: 16
+  off_ball: 10
+  positioning: 14
+  flair: 11
+- name: Cardoso
+  number: 5
+  role: MID
+  speed: 13
+  skill: 15
+  strength: 16
+  save: 0
+  dribbling: 13
+  stamina: 15
+  passing: 14
+  shooting: 11
+  height_cm: 186
+  heading: 13
+  jumping: 15
+  discipline: 13
+  offensive: 20
+  penalty: 10
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 12
+- name: Giuliano Simeone
+  number: 20
+  role: MID
+  speed: 17
+  skill: 14
+  strength: 14
+  save: 0
+  dribbling: 14
+  stamina: 19
+  passing: 13
   shooting: 13
-  height_cm: 177
-  heading: 7
-  jumping: 9
+  height_cm: 178
+  heading: 11
+  jumping: 13
   discipline: 10
   offensive: 14
   penalty: 12
   vision: 12
-  decisions: 12
+  decisions: 14
   composure: 13
-  anticipation: 13
-  off_ball: 13
-  positioning: 6
-  flair: 14
+  anticipation: 14
+  off_ball: 16
+  positioning: 13
+  flair: 10
 - name: Lee Kang-in
   number: 7
   role: FWD
@@ -269,6 +245,30 @@ players:
   off_ball: 14
   positioning: 8
   flair: 18
+- name: Arnau Ortiz
+  number: 16
+  role: FWD
+  speed: 17
+  skill: 13
+  strength: 10
+  save: 0
+  dribbling: 15
+  stamina: 14
+  passing: 12
+  shooting: 13
+  height_cm: 177
+  heading: 7
+  jumping: 9
+  discipline: 10
+  offensive: 14
+  penalty: 12
+  vision: 12
+  decisions: 12
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 6
+  flair: 14
 bench:
 - name: Pubill
   number: 18

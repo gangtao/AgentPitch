@@ -376,11 +376,8 @@ class TestAC8AdvisoryWarningCrowdedRole:
 
         assert not any("team_b has 4 MID" in record.message for record in caplog.records)
 
-        # 4 MID anchors at y=12, 24, 36, 48
-        assert result["team_b_1"][1] == pytest.approx(12.0)
-        assert result["team_b_2"][1] == pytest.approx(24.0)
-        assert result["team_b_3"][1] == pytest.approx(36.0)
-        assert result["team_b_4"][1] == pytest.approx(48.0)
+        # Team B attacks towards -x, so its left is at large y (issue #245)
+        assert [result[f"team_b_{i}"][1] for i in (1, 2, 3, 4)] == pytest.approx([48.0, 36.0, 24.0, 12.0])
 
     def test_warning_6_def_and_6_fwd(self, caplog):
         config = _create_match_config(

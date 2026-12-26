@@ -24,7 +24,7 @@ Turn a tactical idea into positions, distances and conditions. A strategy that o
 All positions are fractions, so they work on any pitch and in both halves:
 
 - `adv`: 0 = own goal line, 1 = opponent's goal line. `adv = (x - own_goal_x) * d / width` with `d = +1` or `-1`.
-- `lat`: -1 = one touchline, 0 = middle, +1 = the other touchline.
+- `lat`: -1 = left touchline, 0 = middle, +1 = right touchline, seen by the attacking team. `lat = (y - height/2) * d / (height/2)`. In Agent Pitch y grows downwards, so this holds in both directions and both halves; a squad lists the players of a line from left to right.
 - `ball` below means the ball's `adv`. `line` means the `adv` of the second-last opponent (offside line).
 - Distances are in pitch units, about 1 m on a 100 x 60 pitch.
 

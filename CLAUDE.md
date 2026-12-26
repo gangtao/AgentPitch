@@ -85,6 +85,10 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 - Game-rule settings (Play → Setup) only reach matches if they are fields of `SimulationConfig`; `MatchParams` fields come from the match config.
 - The prompt templates in `system_prompt_builder/prompt_files/` exist for Python, JavaScript and Rust, each for generation and evolution. A change to the `decide()` contract touches all six, the Rust crate template, and the version pinned in the tests.
 
+### Left and right
+
+x grows to the right, y grows down (screen coordinates). A team's left is at small y when it attacks towards +x and at large y otherwise; side = `(y - height/2) * d`, negative = left. Squad order within a role is left to right; `formation_and_role_system._lane` mirrors it for the team that attacks towards -x, also after half-time (issue #245).
+
 ### Player ID convention (ADR-0004)
 
 All player IDs are strings with format `"{team_id}_{index}"` — e.g. `"team_a_0"`, `"team_b_3"`. Never integers. `team_id` is always `"team_a"` or `"team_b"`.
