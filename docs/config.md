@@ -31,7 +31,7 @@ A match is simulated in fewer minutes than the 90 it stands for. At **18 minutes
 
 - **Reference Length** (`reference_minutes`, default `18`) is the length at which tiredness, injuries and fouls match a real game. In matches of another length the engine scales them: after 30 minutes players are as tired as after 18, and just as many get hurt. Set `0` to switch this off.
 - Success rates (passes, shots, duels, saves) never change with the length.
-- A strategy can do the same for its tempo: `tick + ticks_remaining` is the length of the match in ticks.
+- A strategy can do the same for its tempo: `tick + ticks_remaining` is the length of the match in ticks. The 2026 clubs alternate attacking phases with calm possession when a match lasts longer than 18 minutes.
 - Matches shorter than 18 minutes have fewer chances and goals, in proportion to their length.
 
 ### B. Action mechanics
