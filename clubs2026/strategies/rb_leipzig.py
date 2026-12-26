@@ -80,7 +80,7 @@ def decide(game_state, player_state, history):
             # the longer the way, the harder the run
             return go(t, min(1.0 if player_state["sprint_energy"] > 15 else 0.75, (0.5 + m / 40.0) * (0.75 + 0.3 * sense)))
         walk = 1.5 / (0.5 * player_state["speed"])
-        return go(t, walk if m < 10.0 else min(0.5, walk + (m - 10.0) / 40.0))
+        return go(t, walk if m < 8.0 else min(0.5, walk + (m - 8.0) / 40.0))
 
     def xg(p):
         dx = abs(opp_x - p[0])
@@ -508,7 +508,7 @@ def decide(game_state, player_state, history):
         return shift(home, adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
-    edge = off - 0.055 + 0.045 * T["behind"]
+    edge = off - 0.05 + 0.04 * T["behind"]
     if ba > 0.25:
         # the striker plays on the shoulder of the last defender, the wingers just behind
         if line == "ST":
@@ -589,7 +589,7 @@ def decide(game_state, player_state, history):
             room, away = min(9.0, near_opp(t)), dist(t, hub)
             s = 0.4 * room + (80.0 if line in RUNNERS else 50.0) * value(t, player_state) - 0.12 * m - 0.2 * dist(t, pos)
             s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
-            s += 10.0 * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 1.5 * max(0.0, 7.0 - away)
+            s += 10.0 * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
                 if q != man:
                     s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
@@ -605,7 +605,7 @@ def decide(game_state, player_state, history):
         return go(best, 0.8)   # the forwards get up with the attack
     late = adv(best) - adv(pos)
     if ba > 0.5 and late > 0.08 and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
-        return go(best, min(0.62, 0.35 + 2.0 * late))   # the attack must not leave him behind
-    if helper and (dist(pos, best) > 3.5 or dist(pos, hub) < 6.0):
+        return go(best, min(0.58, 0.3 + 2.0 * late))   # the attack must not leave him behind
+    if helper and dist(pos, best) > 3.5:
         return go(best, 0.45)
     return shift(best, burst)
