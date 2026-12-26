@@ -4630,7 +4630,7 @@ window.addEventListener("renderer:tickChanged", (e) => {
   }
   closest.classList.add("proximity");
   // A jump along the timeline takes the feed with it at once.
-  closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "auto" });
+  closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "instant" });
 });
 
 // ── Goal flash overlay ──────────────────────────────────────────────
