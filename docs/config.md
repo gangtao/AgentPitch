@@ -172,15 +172,15 @@ Click **+ New Config** to create a new one, or **Edit** to modify an existing on
 
 ![Match config form](imgs/config/config_match_glob.png)
 
-Give the configuration a unique **Configuration Name**. Then set the match parameters:
+Give the configuration a unique **Name**. Then set the match parameters:
 
 | Field | Description |
 |-------|-------------|
 | Seed | Random seed for this specific config (overrides the global default). |
 | Tick Rate | Ticks per second for this match. |
-| Duration | Match length in minutes. |
-| Field Width | Pitch width in game units. |
-| Field Height | Pitch height in game units. |
+| Duration | Simulated minutes; see [Match length](#match-length). |
+| Pitch Length | Length of the pitch, 1 unit = 1 m. |
+| Pitch Width | Width of the pitch. |
 
 ### Team selection
 

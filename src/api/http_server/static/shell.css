@@ -302,6 +302,8 @@
 
 /* ── Status Bar ─────────────────────────────────────────── */
 .status-bar {
+  min-width: 0;
+  overflow: hidden;
   background: #000;
   border-top: 1px solid var(--line);
   padding: 0 16px;
@@ -324,7 +326,10 @@
   margin-right: 6px;
 }
 
-.status-bar .spacer {
+.status-bar > span { white-space: nowrap; flex: none; }
+.status-bar > .sb-shrink { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.status-bar > .spacer {
   flex: 1;
 }
 

@@ -295,6 +295,9 @@ async def _run_season(
                 print(f"  [CGP] {team_id}: strategy_v1.py written ({provider})", flush=True)
 
         if any_failed:
+            _record_series_failure(arena_dir, arena_id, "; ".join(
+                f"Team {team_id[-1].upper()}: no strategy ({getattr(result, 'cause', None) or result})"
+                for team_id, result in zip(("team_a", "team_b"), cgp_results) if isinstance(result, Exception)))
             sys.exit(1)
 
         # Track languages for TickEngine so the correct sandbox is selected per team.
@@ -507,6 +510,26 @@ async def _run_season(
     print(f"[season] season complete | {season_length} matches played", flush=True)
 
 
+def _record_series_failure(arena_dir: str | None, arena_id: str | None, reason: str) -> None:
+    """Tell the arena pages that the series has ended early, and why (issue #225)."""
+    import datetime as _dt
+    import json as _json
+    import os as _os
+
+    if not arena_dir or not arena_id:
+        return
+    path = Path(arena_dir) / f"series_{arena_id}" / "series.json"
+    try:
+        data = _json.loads(path.read_text(encoding="utf-8"))
+        data.update(status="errored", error=" ".join(reason.split())[:400],
+                    completed_iso=_dt.datetime.now(_dt.timezone.utc).isoformat())
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(_json.dumps(data, indent=2), encoding="utf-8")
+        _os.replace(tmp, path)
+    except (OSError, ValueError) as exc:
+        print(f"[cli] could not record the failure of series {arena_id}: {exc}", file=sys.stderr)
+
+
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
@@ -636,8 +659,12 @@ def main() -> None:
             arena_dir=args.arena_dir,
         ))
     except KeyboardInterrupt:
+        _record_series_failure(args.arena_dir, args.arena_id, "Stopped")
         print("[agent_pitch] Season aborted.", file=sys.stdout)
         sys.exit(130)
+    except Exception as exc:
+        _record_series_failure(args.arena_dir, args.arena_id, f"{type(exc).__name__}: {exc}")
+        raise
 
 
 __all__ = ["main", "_run_season", "_build_parser"]

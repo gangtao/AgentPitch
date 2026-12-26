@@ -130,10 +130,6 @@
   overflow: hidden;
 }
 
-/* Team-color score accents in row line-1 */
-.team-a-score { color: var(--a); }
-.team-b-score { color: var(--b); }
-
 /* List error message body (.list-error provides centered layout) */
 .matches-list-view .list-error .error-message,
 .list-error .error-message {
@@ -195,8 +191,10 @@
   margin-bottom: 24px;
 }
 
+.delete-confirm-label { display: block; margin-top: 16px; }
 .delete-confirm-input {
   margin-top: 8px;
+  width: 100%;
 }
 .delete-confirm-input.ipt:focus {
   border-color: var(--err);

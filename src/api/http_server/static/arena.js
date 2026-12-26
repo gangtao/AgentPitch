@@ -3,6 +3,7 @@
 // Route pattern: #/arena | #/arena/new | #/arena/<series_id>
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
+import { esc, listRow, loadingRows } from './list-row.js';
 
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';  // 'list' | 'detail' | 'new'
@@ -86,11 +87,12 @@ function buildStagePipeline(series, timestamps) {
   const match1Start = timestamps.match1_started || null;
   stages.push({
     type: 'cgp',
-    label: 'CGP',
+    label: 'Write',
     startedMs: cgpStart,
     endedMs: match1Start,
-    state: !cgpStart ? 'pending'
-         : match1Start ? 'done'
+    state: match1Start || matches.length ? 'done'
+         : series.status === 'errored' ? 'failed'
+         : !cgpStart ? 'pending'
          : isRunning ? 'active'
          : 'done',
     durationMs: cgpStart && match1Start ? match1Start - cgpStart : null,
@@ -105,11 +107,11 @@ function buildStagePipeline(series, timestamps) {
     stages.push({
       type: 'match',
       matchNum: i,
-      label: `M${i}`,
+      label: `Match ${i}`,
       startedMs: matchStart,
       endedMs: matchEnd,
-      state: !matchStart ? 'pending'
-           : matchEnd ? 'done'
+      state: matchEnd || matchResult ? 'done'
+           : !matchStart ? 'pending'
            : isRunning ? 'active'
            : 'done',
       durationMs: matchStart && matchEnd ? matchEnd - matchStart : null,
@@ -122,11 +124,11 @@ function buildStagePipeline(series, timestamps) {
       stages.push({
         type: 'pmep',
         matchNum: i,
-        label: 'PMEP',
+        label: 'Improve',
         startedMs: pmepStart,
         endedMs: nextMatchStart,
-        state: !pmepStart ? 'pending'
-             : nextMatchStart ? 'done'
+        state: nextMatchStart || matches.some(m => m.match_number > i) ? 'done'
+             : !pmepStart ? 'pending'
              : isRunning ? 'active'
              : 'done',
         durationMs: pmepStart && nextMatchStart ? nextMatchStart - pmepStart : null,
@@ -272,23 +274,9 @@ function renderListLoading() {
   if (newBtn) newBtn.disabled = true;
 
   if (!listEl) return;
-  listEl.innerHTML = generateSkeletonRows(3);
+  listEl.innerHTML = loadingRows(3);
 }
 
-function generateSkeletonRows(count) {
-  return Array(count).fill(0).map(() => `
-    <div class="arena-series-row skeleton" role="listitem">
-      <div class="arena-row-content">
-        <div class="arena-row-line-1 dimer">TEAM A — — TEAM B   loading   loading</div>
-        <div class="arena-row-line-2 dimer">loading vs loading · loading</div>
-      </div>
-      <div class="arena-row-actions">
-        <button class="btn btn-sm" disabled>View</button>
-        <button class="btn btn-sm btn-danger" disabled>Del</button>
-      </div>
-    </div>
-  `).join('');
-}
 
 function renderListError() {
   const listEl = document.getElementById('arena-list');
@@ -331,7 +319,7 @@ function renderListEmpty() {
   listEl.innerHTML = `
     <div class="arena-empty-state">
       <div class="arena-empty-heading">No series yet — start your first comparison</div>
-      <button class="btn btn-primary" onclick="window.arenaNavigateSubView('new')">+ Start a new series</button>
+      <button class="btn btn-primary" onclick="window.arenaNavigateSubView('new')">+ New series</button>
     </div>
   `;
 }
@@ -342,75 +330,18 @@ function _langTag(lang) {
   return 'PY';
 }
 
-function renderSeriesRow(series) {
-  const {
-    series_id, format, status, config_name,
-    started_iso, score, models
-  } = series;
-
-  const date = started_iso
-    ? new Date(started_iso).toISOString().slice(0, 16).replace('T', ' ')
-    : '—';
-
-  const scoreA = score ? score.team_a : 0;
-  const scoreB = score ? score.team_b : 0;
-  const ties   = score ? (score.ties || 0) : 0;
-
-  const modelA  = models ? (models.team_a || '—') : '—';
-  const modelB  = models ? (models.team_b || '—') : '—';
-  const langA   = models ? (models.team_a_language || 'python') : 'python';
-  const langB   = models ? (models.team_b_language || 'python') : 'python';
-  const tagA    = _langTag(langA);
-  const tagB    = _langTag(langB);
-
-  // Line 1: scoreboard
-  let line1;
-  if (status === 'tied') {
-    line1 = `TIE  ${scoreA} <span class="dim">—</span> ${scoreB}${ties > 0 ? ` (${ties} TIED)` : ''}   ${format}   ${date}`;
-  } else {
-    line1 = `<span class="team-a-text">TEAM A ${scoreA}</span> <span class="dim">—</span> <span class="team-b-text">${scoreB} TEAM B</span>   ${format}   ${date}`;
-  }
-
-  // Status badge
-  const badgeHtml = renderStatusBadge(status);
-
-  const ariaLabel = `Series ${series_id}, ${format}, ${scoreA} to ${scoreB}, ${date}`;
-
-  return `
-    <div class="arena-series-row" role="listitem" data-series-id="${series_id}">
-      <div class="arena-row-content"
-           role="button"
-           tabindex="0"
-           aria-label="${ariaLabel}"
-           onclick="window.arenaOpenSeriesDetail('${series_id}')"
-           onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.arenaOpenSeriesDetail('${series_id}'); }">
-        <div class="arena-row-line-1">${line1}</div>
-        <div class="arena-row-line-2">${modelA} [${tagA}] vs ${modelB} [${tagB}] · ${config_name || '—'}</div>
-      </div>
-      <div class="arena-row-meta">
-        ${badgeHtml}
-        <div class="arena-row-actions">
-          <button class="btn btn-sm" onclick="window.arenaOpenSeriesDetail('${series_id}')" aria-label="View series ${series_id}">View</button>
-          <button class="btn btn-sm btn-danger" onclick="window.arenaDeleteSeries('${series_id}')" aria-label="Delete series ${series_id}">Del</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderStatusBadge(status) {
-  switch (status) {
-    case 'running':
-      return `<span class="arena-status-badge running"><span class="arena-running-dot">●</span> RUNNING</span>`;
-    case 'complete':
-      return `<span class="arena-status-badge complete">COMPLETE</span>`;
-    case 'tied':
-      return `<span class="arena-status-badge tied">TIED</span>`;
-    case 'errored':
-      return `<span class="arena-status-badge errored">ERRORED</span>`;
-    default:
-      return `<span class="arena-status-badge">${String(status || '—').toUpperCase()}</span>`;
-  }
+function renderSeriesRow({ series_id: id, format, status, config_name: config, started_iso: when, score, models, error }) {
+  const { team_a: a = 0, team_b: b = 0, ties = 0 } = score || {};
+  const side = (t) => `${(models && models[t]) || 'default model'} (${_langTag(models && models[`${t}_language`])})`;
+  const drawn = ties ? `, ${ties} drawn` : '';
+  return listRow({
+    id, tag: 'data-series-id',
+    title: `${esc(side('team_a'))} <span class="score">${a}–${b}</span> ${esc(side('team_b'))}`,
+    detail: [`${format === '5-match' ? 5 : 3} matches${drawn}`, esc(config || '—'), status === 'errored' && error ? esc(error) : ''].filter(Boolean).join(' · '),
+    when, status, label: `Series ${a} to ${b}`,
+    open: `window.arenaOpenSeriesDetail('${id}')`,
+    actions: [{ name: 'View', run: `window.arenaOpenSeriesDetail('${id}')` }, { name: 'Delete', danger: true, run: `window.arenaDeleteSeries('${id}')` }],
+  });
 }
 
 // ── Series Detail Sub-view ──────────────────────────────────────
@@ -583,12 +514,12 @@ function renderSeriesHeader(series) {
 function renderStatusText(status) {
   switch (status) {
     case 'running':      return '<span class="arena-status-running"><span class="arena-running-dot">●</span> running</span>';
-    case 'generating':   return '<span class="arena-header-status dimer">GENERATING STRATEGIES (CGP)</span>';
+    case 'generating':   return '<span class="arena-header-status dimer">writing strategies</span>';
     case 'pmep_running':
-    case 'evolving':     return '<span class="arena-header-status dimer">EVOLVING STRATEGIES (PMEP)</span>';
-    case 'complete':     return '<span class="dimer">complete</span>';
-    case 'tied':         return '<span class="dimer">tied</span>';
-    case 'errored':      return '<span class="arena-status-errored">errored</span>';
+    case 'evolving':     return '<span class="arena-header-status dimer">improving strategies</span>';
+    case 'complete':     return '<span class="dimer">finished</span>';
+    case 'tied':         return '<span class="dimer">finished</span>';
+    case 'errored':      return '<span class="arena-status-errored">failed</span>';
     default:             return `<span class="dimer">${String(status || '—').toLowerCase()}</span>`;
   }
 }
@@ -653,7 +584,7 @@ function renderProgressionBar(series) {
   }).join('');
 
   el.innerHTML = `
-    <div class="arena-progression-label">PROGRESSION:</div>
+    <div class="arena-progression-label">Results</div>
     <div class="arena-progression-segments">${segmentsHtml}</div>
   `;
 }
@@ -699,6 +630,8 @@ function renderStagePipeline(series) {
       } else {
         timeHtml = `<span class="dimer">✓</span> ${stage.durationMs != null ? _fmtMs(stage.durationMs) : ''}`;
       }
+    } else if (stage.state === 'failed') {
+      timeHtml = 'failed';
     } else {
       timeHtml = '<span class="dimer">—</span>';
     }
@@ -759,8 +692,8 @@ function renderResultBanner(series) {
       <div class="arena-error-banner">
         <span class="arena-error-banner-icon">✕</span>
         <div>
-          <strong>Series failed</strong>
-          <div class="arena-error-banner-detail">The strategy generation pipeline encountered an error. Check server logs for details.</div>
+          <strong>The series stopped</strong>
+          <div class="arena-error-banner-detail">${esc(series.error || 'No reason was recorded. The server log has the details.')}</div>
         </div>
       </div>
     `;
@@ -1590,9 +1523,8 @@ function arenaDeleteSeries(seriesId) {
     : 'This removes the series directory permanently (match logs kept).';
 
   showDeleteConfirmModal({
-    title: `Delete series ${seriesId}?`,
+    title: 'Delete this series?',
     body: bodyText,
-    expectedText: seriesId,
     onConfirm: async (ctx) => {
       ctx.setBusy('Deleting…');
       try {

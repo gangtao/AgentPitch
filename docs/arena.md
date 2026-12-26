@@ -10,7 +10,7 @@ Navigate to Arena from the left sidebar.
 
 ![Arena list](imgs/arena/arena_new.png)
 
-When no series have been run the page shows **No series yet — start your first comparison**. After series are completed they appear here as a history list sorted by start time. Each entry shows the series ID, format (3-match or 5-match), config, status, and the final score. Click **+ Start a New Series** to configure a new one.
+When no series have been run the page shows **No series yet — start your first comparison**. After series are completed they appear here as a history list sorted by start time. Each entry shows the two models, the score, the number of matches, the config, the status (**Running**, **Finished** or **Failed**, with the reason) and the start time. Click **+ New series** to configure a new one.
 
 ---
 
@@ -42,7 +42,7 @@ Once started, the series view shows live progress.
 
 ### Header
 
-The top bar shows the current match number, the running series score (Team A wins — Team B wins), and the status badge (**RUNNING** in amber while active).
+The top bar shows the current match number, the running series score (Team A wins — Team B wins), and the status (**running** in amber while active).
 
 Below it: the strategy identifiers for each team, showing provider, model, and language badge (e.g. `A: deepseek/deepseek-v4-flash [PY]  ·  B: openai/gpt-5.5 [PY]`).
 
@@ -90,7 +90,7 @@ The active PREP stage shows the elapsed evolution time while the LLM rewrites st
 
 ![Arena complete](imgs/arena/arena_complete.png)
 
-When all matches have been played the series status changes to **COMPLETE** and a result banner appears:
+When all matches have been played the series status changes to **finished** and a result banner appears:
 
 ```
 TEAM B WINS 3 — 0
@@ -99,7 +99,7 @@ Final: B7-2, B9-0, B4-0
 
 The banner shows the winning team, the series score, and each individual match result. All three (or five) matches are listed with **View Match →** links for detailed replay and statistics.
 
-If neither team wins a majority (only possible in a 3-match series with 1 win each and 1 tie, or a 5-match series that ends 2-2-1) the status shows as **TIED**.
+If neither team wins a majority (only possible in a 3-match series with 1 win each and 1 tie, or a 5-match series that ends 2-2-1) the result is a tie.
 
 ---
 

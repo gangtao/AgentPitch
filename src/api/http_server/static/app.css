@@ -35,6 +35,7 @@ html, body {
   /* Chyron 80px gives the team-ident's three lines (badge / name / model)
      room to breathe without the model line clipping. */
   grid-template-rows: 80px minmax(0, 1fr) 22px;
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   width: 100vw;
 }
@@ -199,7 +200,7 @@ html, body {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.22em;
-  color: var(--live);
+  color: var(--ink-dim);
   text-transform: uppercase;
   font-weight: 700;
 }

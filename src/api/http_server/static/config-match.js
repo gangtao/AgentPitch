@@ -2,6 +2,8 @@
 // Implements the Match tab with List / Editor / New sub-views
 // Phase 3e scope: Match tab implementation
 
+import { esc, listRow } from './list-row.js';
+
 // ── State ───────────────────────────────────────────────────────
 let rootElement = null;
 let savedValues = {};
@@ -90,28 +92,11 @@ async function renderListSubView() {
   try {
     const configs = await fetchMatchConfigs();
 
-    const configRowsHTML = configs.map(config => {
-      const summary = createSummaryString(config.summary);
-      const lastModified = new Date(config.modified_iso).toLocaleDateString();
-
-      return `
-        <div class="list-row" data-config="${config.name}">
-          <div class="list-row-content"
-               role="button"
-               tabindex="0"
-               aria-label="Edit configuration ${config.name}"
-               onclick="window.configMatchTab.openEditor('${config.name}')"
-               onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.configMatchTab.openEditor('${config.name}'); }">
-            <div class="list-row-line-1">${config.name}</div>
-            <div class="list-row-line-2">${summary} · ${lastModified}</div>
-          </div>
-          <div class="list-row-actions">
-            <button class="btn btn-sm config-edit-btn" data-config="${config.name}">Edit</button>
-            <button class="btn btn-sm btn-danger config-delete-btn" data-config="${config.name}">Del</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    const configRowsHTML = configs.map(({ name, summary, modified_iso: when }) => listRow({
+      id: name, tag: 'data-config', title: esc(name), detail: esc(createSummaryString(summary)), when,
+      label: `Match config ${name}`, open: `window.configMatchTab.openEditor('${name}')`,
+      actions: [{ name: 'Edit', run: `window.configMatchTab.openEditor('${name}')` }, { name: 'Delete', danger: true, run: `window.configMatchTab.askDelete('${name}')` }],
+    })).join('');
 
     const emptyStateHTML = configs.length === 0 ? `
       <div class="list-empty-state">
@@ -161,24 +146,6 @@ function setupListEventHandlers() {
   ['#new-config-btn', '#new-config-btn-empty'].forEach(sel => {
     const btn = rootElement.querySelector(sel);
     if (btn) btn.addEventListener('click', () => navigateToSubView('new'));
-  });
-
-  // Edit buttons — also handle clicks on the row content (it has its own
-  // inline onclick that calls window.configMatchTab.openEditor — see the
-  // list-row-content markup above).
-  rootElement.querySelectorAll('.config-edit-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      navigateToSubView('editor', btn.dataset.config);
-    });
-  });
-
-  // Delete buttons
-  rootElement.querySelectorAll('.config-delete-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      showDeleteConfirmModal(btn.dataset.config);
-    });
   });
 }
 
@@ -280,11 +247,11 @@ function renderNewSubView() {
   rootElement.innerHTML = `
     <div class="match-new-view">
       <div class="editor-header">
-        <h2 class="config-title">New Configuration</h2>
+        <h2 class="config-title">New match config</h2>
       </div>
 
       <div class="config-name-section">
-        <label class="field-label" for="config-name-input">CONFIGURATION NAME</label>
+        <label class="field-label" for="config-name-input">NAME</label>
         <input
           type="text"
           id="config-name-input"
@@ -356,6 +323,15 @@ function validateConfigName(name) {
   return /^[A-Za-z0-9_-]{1,64}$/.test(name);
 }
 
+// id, field, label, unit, min, max, step
+const MATCH_FIELDS = [
+  ['duration', 'duration_minutes', 'DURATION', 'simulated minutes; 18 gives realistic totals', 1, 60, 1],
+  ['seed', 'seed', 'SEED', 'the same seed gives the same match', 0, 2147483647, 1],
+  ['tick-rate', 'tick_rate', 'TICK RATE', 'ticks per second', 1, 60, 1],
+  ['field-width', 'field_width', 'PITCH LENGTH', 'm', 50, 200, 0.1],
+  ['field-height', 'field_height', 'PITCH WIDTH', 'm', 30, 120, 0.1],
+];
+
 // ── Form Rendering ──────────────────────────────────────────────
 function renderConfigForm(config) {
   return `
@@ -363,32 +339,14 @@ function renderConfigForm(config) {
       <!-- Simple form fields stay in the narrow 720px column for legibility. -->
       <div class="match-form-column">
         <section class="form-section">
-          <h3 class="section-title">── MATCH PARAMETERS ──</h3>
+          <div class="section-header"><span class="section-title">── MATCH ──</span></div>
           <div class="form-grid">
-            <div class="form-field">
-              <label class="field-label" for="seed">SEED</label>
-              <input type="number" id="seed" class="ipt ipt-num" value="${config.match.seed}" min="0" max="2147483647" step="1" data-field="match.seed" />
-            </div>
-            <div class="form-field">
-              <label class="field-label" for="tick-rate">TICK RATE</label>
-              <input type="number" id="tick-rate" class="ipt ipt-num" value="${config.match.tick_rate}" min="1" max="60" step="1" data-field="match.tick_rate" />
-              <span class="unit-label">ticks/sec</span>
-            </div>
-            <div class="form-field">
-              <label class="field-label" for="duration">DURATION</label>
-              <input type="number" id="duration" class="ipt ipt-num" value="${config.match.duration_minutes}" min="1" max="60" step="1" data-field="match.duration_minutes" />
-              <span class="unit-label">minutes</span>
-            </div>
-            <div class="form-field">
-              <label class="field-label" for="field-width">FIELD WIDTH</label>
-              <input type="number" id="field-width" class="ipt ipt-num" value="${config.match.field_width}" min="50" max="200" step="0.1" data-field="match.field_width" />
-              <span class="unit-label">units</span>
-            </div>
-            <div class="form-field">
-              <label class="field-label" for="field-height">FIELD HEIGHT</label>
-              <input type="number" id="field-height" class="ipt ipt-num" value="${config.match.field_height}" min="30" max="120" step="0.1" data-field="match.field_height" />
-              <span class="unit-label">units</span>
-            </div>
+            ${MATCH_FIELDS.map(([id, key, label, unit, min, max, step]) => `
+            <div class="form-field-row">
+              <label class="field-label" for="${id}">${label}</label>
+              <input type="number" id="${id}" class="ipt ipt-num" value="${config.match[key]}" min="${min}" max="${max}" step="${step}" data-field="match.${key}" />
+              <span class="unit-label">${unit}</span>
+            </div>`).join('')}
             <!-- match_id is per-run, supplied at match-start time (Matches'
                  Start sub-view), not stored in saved configs. -->
           </div>
@@ -409,11 +367,11 @@ function renderConfigForm(config) {
           </div>
           <div class="form-field-row">
             <label class="field-label" for="match-team-a">TEAM A</label>
-            <select id="match-team-a" class="sel" style="grid-column: 2 / -1; width: 100%;"></select>
+            <select id="match-team-a" class="sel" style="grid-column: 2 / -1;"></select>
           </div>
           <div class="form-field-row">
             <label class="field-label" for="match-team-b">TEAM B</label>
-            <select id="match-team-b" class="sel" style="grid-column: 2 / -1; width: 100%;"></select>
+            <select id="match-team-b" class="sel" style="grid-column: 2 / -1;"></select>
           </div>
           <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
             Manage team rosters in the <a href="#/config/teams" style="color: var(--a); text-decoration: none;">Teams</a> tab.
@@ -706,7 +664,7 @@ function showSaveAsModal(configData) {
   modal.innerHTML = `
     <div class="modal-content">
       <h3 class="modal-title">Save configuration as…</h3>
-      <label class="field-label" for="save-as-name-input">CONFIGURATION NAME</label>
+      <label class="field-label" for="save-as-name-input">NAME</label>
       <input type="text" id="save-as-name-input" class="ipt" placeholder="new_config_name" pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" />
       <div class="field-error" id="save-as-error"></div>
       <div class="modal-actions">
@@ -903,10 +861,9 @@ window.configMatchTab = {
   reset,
   save,
   discard,
-  // Used by the list view's row-content inline onclick / onkeydown handlers
-  // (clicking the row body opens the editor; clicking Edit/Del buttons
-  // stops propagation so the row click doesn't double-fire).
+  // Used by the inline handlers of the list rows
   openEditor: (name) => navigateToSubView('editor', name),
+  askDelete: (name) => showDeleteConfirmModal(name),
 };
 
 console.log('[config-match] Config Match tab module loaded');

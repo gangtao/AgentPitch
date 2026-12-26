@@ -3,6 +3,7 @@
 // Replaces the placeholder strategies section with full implementation
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
+import { count, esc, listRow, loadingRows } from './list-row.js';
 
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';  // 'list' | 'editor' | 'new'
@@ -133,23 +134,11 @@ function renderLoadingState() {
       <div class="list-count">Loading...</div>
     </div>
     <div class="list-body strategies-list">
-      ${generateSkeletonRows(3)}
+      ${loadingRows(3)}
     </div>
   `;
 }
 
-function generateSkeletonRows(count) {
-  return Array(count).fill(0).map(() => `
-    <div class="list-row skeleton">
-      <div class="list-row-line-1">loading-strategy   loading</div>
-      <div class="list-row-line-2">loading lines · loading bytes</div>
-      <div class="list-row-actions">
-        <button class="btn btn-sm" disabled>Edit</button>
-        <button class="btn btn-sm btn-danger" disabled>Del</button>
-      </div>
-    </div>
-  `).join('');
-}
 
 function renderErrorState() {
   const listView = document.getElementById('strategies-list-view');
@@ -206,44 +195,18 @@ function renderEmptyState() {
   `;
 }
 
-function renderStrategyRow(strategy) {
-  const { name, line_count, size_bytes, modified_iso, meta } = strategy;
+const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust' };
 
-  // Format date
-  const date = new Date(modified_iso);
-  const dateStr = date.toISOString().slice(0, 16).replace('T', ' ');
-
-  // Format size
-  const sizeStr = size_bytes < 1024 ? `${size_bytes}B` : `${(size_bytes / 1024).toFixed(1)}KB`;
-
-  const langBadge =
-    strategy.language === 'javascript' ? 'JS' :
-    strategy.language === 'rust' ? 'RS' : 'PY';
-
-  // Provider/model badge from sidecar (ADR-0023). Legacy files without a
-  // sidecar surface as `unknown` — show a dim "—" rather than a misleading badge.
-  const providerLabel = formatProviderBadge(meta);
-
-  // Accessible name for screen readers (Pattern 8 - Selectable List Row)
-  const ariaLabel = `Strategy ${name}, ${providerLabel}, ${line_count} lines, modified ${dateStr}`;
-
-  return `
-    <div class="list-row" data-strategy-name="${name}">
-      <div class="list-row-content"
-           role="button"
-           tabindex="0"
-           aria-label="${ariaLabel}"
-           onclick="openStrategyEditor('${name}')"
-           onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openStrategyEditor('${name}'); }">
-        <div class="list-row-line-1"><span class="lang-badge" style="display:inline-block;padding:1px 6px;margin-right:6px;border:1px solid var(--rule);border-radius:3px;font-size:10px;color:var(--ink-dim)">${langBadge}</span>${name}   ${dateStr}</div>
-        <div class="list-row-line-2">${providerLabel} · ${line_count} lines · ${sizeStr}</div>
-      </div>
-      <div class="list-row-actions">
-        <button class="btn btn-sm" onclick="openStrategyEditor('${name}')" aria-label="Edit strategy ${name}">Edit</button>
-        <button class="btn btn-sm btn-danger" onclick="openDeleteStrategyConfirm('${name}')" aria-label="Delete strategy ${name}">Del</button>
-      </div>
-    </div>
-  `;
+function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified_iso: when, meta, language }) {
+  return listRow({
+    id: name, tag: 'data-strategy-name',
+    title: esc(name),
+    detail: [esc(formatProviderBadge(meta)), LANGUAGE[language] || 'Python', count(lines, 'line'),
+      size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].join(' · '),
+    when, label: `Strategy ${name}`,
+    open: `openStrategyEditor('${name}')`,
+    actions: [{ name: 'Edit', run: `openStrategyEditor('${name}')` }, { name: 'Delete', danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
+  });
 }
 
 // Render the sidecar provider/model into a single human label.

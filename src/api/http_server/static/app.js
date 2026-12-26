@@ -659,13 +659,19 @@ function seekToTick(realTick) {
   scrubFill.style.width = `${pct}%`;
   // Match clock: always 90 minutes, whatever the simulated length; extra time runs on from there.
   clockCur.textContent = _matchClock(currentTick);
-  clockTot.textContent = _matchClock(Math.max(_totalTicks, lastRealTick));
-  clockTot.title = `${_formatMMSS(Math.max(_totalTicks, lastRealTick))} simulated`;
+  const end = Math.max(_totalTicks, lastRealTick + 1);
+  clockTot.textContent = _matchClock(end);
+  clockTot.title = `${_formatMMSS(end)} simulated`;
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
 }
 
 function _matchClock(tick) {
   return _formatMMSS(_totalTicks ? tick / _totalTicks * 5400 * _tickRate : tick);
+}
+
+// "23'" for events, as in a match report.
+function _matchMinute(tick) {
+  return _totalTicks ? `${Math.floor(tick / _totalTicks * 90) + 1}'` : `T${tick}`;
 }
 
 function _formatMMSS(tick) {
@@ -1386,7 +1392,8 @@ function renderEventRows() {
     row.dataset.team = ev.team || "";
 
     const tEl = document.createElement("span"); tEl.className = "t";
-    tEl.textContent = `T${String(ev.tick).padStart(4, "0")}`;
+    tEl.textContent = _matchMinute(ev.tick);
+    tEl.title = `Tick ${ev.tick}`;
     const iEl = document.createElement("span"); iEl.className = "ico";
     iEl.textContent = ev.icon || "•";
     const txtEl = document.createElement("span"); txtEl.className = "txt";
@@ -1431,9 +1438,8 @@ window.addEventListener("renderer:tickChanged", (e) => {
     if (d < closestDist) { closest = item; closestDist = d; }
   }
   closest.classList.add("proximity");
-  if (playing) {
-    closest.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
+  // A jump along the timeline takes the feed with it at once.
+  closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "auto" });
 });
 
 // ── Goal flash overlay ──────────────────────────────────────────────
@@ -1632,6 +1638,7 @@ async function bootstrap() {
       sbSeed.textContent = `DETERMINISTIC · SEED ${_seed}`;
       const _dataDir = meta.data_dir || "data";
       sbLog.textContent = `LOG · ${_dataDir}/matches/match_${_matchId}`;
+      document.getElementById("match-state").textContent = meta.final_score ? "REPLAY" : "LIVE";
       if (meta.final_score) {
         scoreTeamA.textContent = meta.final_score.team_a;
         scoreTeamB.textContent = meta.final_score.team_b;
@@ -1697,7 +1704,7 @@ async function bootstrap() {
         if (!s || s.provider === "unknown") {
           return n ? `${n} PLAYERS` : "—";
         }
-        if (s.provider === "baseline") {
+        if (s.provider === "baseline" || s.provider === "manual") {
           return `${s.name || "baseline"}${playersHint}${langTag(s)}`;
         }
         const head = (s.model && s.model !== "unknown") ? `${s.provider}/${s.model}` : s.provider;
@@ -1717,10 +1724,20 @@ async function bootstrap() {
     try {
       const q = _matchQuery();
       const sep = q ? "&" : "?";
-      const r = await fetch(`/api/match/ticks${q}${sep}limit=10000`);
+      // The server hands out at most 10000 ticks at a time; 18 minutes have 10800.
+      const PAGE = 10000;
+      tickDisplay.textContent = "Loading…";
+      const ticks = [];
+      let r;
+      do {
+        r = await fetch(`/api/match/ticks${q}${sep}limit=${PAGE}&offset=${ticks.length}`);
+        if (!r.ok) break;
+        const page = (await r.json()).ticks || [];
+        for (const t of page) ticks.push(t);
+        if (page.length < PAGE) break;
+      } while (true);
       if (r.ok) {
-        const data = await r.json();
-        allTicks = data.ticks || [];
+        allTicks = ticks;
         realTickToIdx = new Map();
         allTicks.forEach((t, i) => realTickToIdx.set(t.tick, i));
         if (allTicks.length > 0) {
