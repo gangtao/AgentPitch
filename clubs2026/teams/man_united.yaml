@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 11
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Dalot
   number: 2
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 10
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 10
 - name: Maguire
   number: 5
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 15
+  positioning: 15
+  flair: 9
 - name: Mazraoui
   number: 3
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 7
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 10
 - name: Shaw
   number: 23
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 13
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 10
 - name: Andrey Santos
   number: 17
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 12
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 13
 - name: Mainoo
   number: 37
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 12
+  vision: 15
+  decisions: 16
+  composure: 18
+  anticipation: 15
+  off_ball: 13
+  positioning: 14
+  flair: 15
 - name: Mbeumo
   number: 19
   role: FWD
@@ -140,6 +189,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 16
+  vision: 16
+  decisions: 17
+  composure: 17
+  anticipation: 16
+  off_ball: 18
+  positioning: 10
+  flair: 15
 - name: Bruno Fernandes
   number: 8
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 16
+  vision: 20
+  decisions: 15
+  composure: 16
+  anticipation: 17
+  off_ball: 17
+  positioning: 11
+  flair: 18
 - name: Mount
   number: 7
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 13
+  vision: 15
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 13
 - name: Rashford
   number: 9
   role: FWD
@@ -191,6 +261,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 15
+  vision: 14
+  decisions: 13
+  composure: 14
+  anticipation: 13
+  off_ball: 15
+  positioning: 5
+  flair: 16
 bench:
 - name: De Ligt
   number: 4
@@ -209,6 +286,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 13
+  decisions: 15
+  composure: 14
+  anticipation: 16
+  off_ball: 9
+  positioning: 16
+  flair: 7
 - name: Heaven
   number: 26
   role: DEF
@@ -226,6 +310,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 8
 - name: Tielemans
   number: 18
   role: MID
@@ -243,6 +334,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 14
+  vision: 18
+  decisions: 16
+  composure: 16
+  anticipation: 15
+  off_ball: 13
+  positioning: 13
+  flair: 14
 - name: Tyler Fletcher
   number: 39
   role: MID
@@ -260,6 +358,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 10
+  vision: 14
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 12
 - name: Cunha
   number: 10
   role: FWD
@@ -277,6 +382,13 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 15
+  vision: 16
+  decisions: 14
+  composure: 15
+  anticipation: 15
+  off_ball: 16
+  positioning: 8
+  flair: 19
 - name: Zirkzee
   number: 11
   role: FWD
@@ -294,6 +406,13 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 12
+  vision: 16
+  decisions: 13
+  composure: 14
+  anticipation: 12
+  off_ball: 12
+  positioning: 6
+  flair: 17
 - name: Dorgu
   number: 13
   role: FWD
@@ -311,6 +430,13 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 11
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 14
+  positioning: 6
+  flair: 13
 - name: Lacey
   number: 31
   role: MID
@@ -328,6 +454,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 12
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 15
 - name: Amad
   number: 16
   role: FWD
@@ -345,3 +478,10 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 16
+  decisions: 15
+  composure: 16
+  anticipation: 14
+  off_ball: 16
+  positioning: 11
+  flair: 18

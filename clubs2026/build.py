@@ -48,7 +48,21 @@ REORDER = {
     ("real_sociedad", "Remiro,Fort,Jon Martín,Sarr,Sergio Gómez,Sučić,Turrientes,Gorrotxategi,Guedes,Kubo,Oyarzabal"):
         "Remiro,Fort,Jon Martín,Sarr,Sergio Gómez,Turrientes,Gorrotxategi,Sučić,Kubo,Oyarzabal,Guedes",
 }
+MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair")
 SHORT = {"Nobel Mendy": "Mendy"}
+
+
+def _mental(p: dict, given: list[str]) -> dict[str, int]:
+    """The seven mental attributes: as given, otherwise what is usual for his position."""
+    skill, passing, dribbling, shooting = p["skill"], p["passing"], p["dribbling"], p["shooting"]
+    usual = {
+        "GK": (passing - 2, p["save"] - 1, p["save"] - 1, p["save"] - 2, 3, p["save"] - 1, 4),
+        "DEF": (passing - 2, skill, skill, skill + 1, skill - 4, skill + 1, dribbling - 4),
+        "MID": (passing, skill, skill, skill, skill, skill - 2, dribbling - 1),
+        "FWD": (passing, skill - 1, (skill + shooting) // 2, skill, max(skill, shooting), 6, dribbling - 1),
+    }[p["role"]]
+    return {key: max(1, min(20, by_rule if value == "-" else int(value)))
+            for key, by_rule, value in zip(MENTAL, usual, given, strict=True)}
 
 
 @lru_cache
@@ -59,7 +73,7 @@ def pool() -> dict[str, dict[str, dict]]:
         if raw.startswith("=="):
             club = out.setdefault(raw[2:].strip(), {})
         elif raw.strip() and not raw.startswith("#"):
-            name, role, nums, body = raw.split("|")
+            name, role, nums, body, *mental = raw.split("|")
             v = [int(x) for x in nums.split()]
             h = [int(x) for x in body.split()]
             if role == "GK":
@@ -71,6 +85,7 @@ def pool() -> dict[str, dict[str, dict]]:
                          shooting=sho, height_cm=h[0], heading=h[1], jumping=min(20, (h[1] + stg) // 2 + 1),
                          discipline={"DEF": 14, "MID": 13, "FWD": 10}[role],
                          offensive={"DEF": 12, "MID": 11, "FWD": 8}[role], penalty=max(3, sho - 1))
+            p.update(_mental(p, mental[0].split() if mental else ["-"] * 7))
             club[SHORT.get(name, name)] = p
     return out
 

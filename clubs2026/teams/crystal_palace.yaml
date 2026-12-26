@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 5
   penalty: 5
+  vision: 11
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Richards
   number: 26
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 16
   penalty: 6
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 7
 - name: Disasi
   number: 5
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 16
   penalty: 7
+  vision: 10
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 6
 - name: Canvot
   number: 6
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 16
   penalty: 4
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 7
 - name: Mingueza
   number: 30
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 16
   penalty: 10
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 10
 - name: Kamada
   number: 18
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 15
   penalty: 12
+  vision: 15
+  decisions: 16
+  composure: 14
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 12
 - name: Wharton
   number: 20
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 15
   penalty: 10
+  vision: 19
+  decisions: 17
+  composure: 17
+  anticipation: 16
+  off_ball: 10
+  positioning: 14
+  flair: 14
 - name: Chilwell
   number: 33
   role: DEF
@@ -140,6 +189,13 @@ players:
   discipline: 14
   offensive: 16
   penalty: 10
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Osorio
   number: 24
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 12
+  vision: 14
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 14
+  positioning: 6
+  flair: 15
 - name: Pino
   number: 10
   role: MID
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 13
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 15
+  positioning: 9
+  flair: 15
 - name: Mateta
   number: 14
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 11
   penalty: 16
+  vision: 10
+  decisions: 14
+  composure: 15
+  anticipation: 14
+  off_ball: 17
+  positioning: 5
+  flair: 11

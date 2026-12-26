@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 6
   penalty: 5
+  vision: 10
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Norton-Cuffy
   number: 18
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 8
+  vision: 9
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 10
 - name: Ajayi
   number: 6
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 7
+  vision: 8
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 5
 - name: Egan
   number: 15
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 5
+  vision: 10
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 4
 - name: Mendy
   number: 32
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 5
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 7
 - name: Coyle
   number: 2
   role: DEF
@@ -106,6 +141,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 7
+  vision: 10
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 7
 - name: Thomas
   number: 7
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 11
+  vision: 14
+  decisions: 11
+  composure: 12
+  anticipation: 12
+  off_ball: 12
+  positioning: 6
+  flair: 12
 - name: Gourna-Douath
   number: 29
   role: MID
@@ -140,6 +189,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 7
+  vision: 12
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 11
 - name: Slater
   number: 27
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 9
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 10
 - name: Belloumi
   number: 10
   role: MID
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 12
+  vision: 11
+  decisions: 12
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 6
+  flair: 14
 - name: Crooks
   number: 25
   role: FWD
@@ -191,6 +261,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 11
+  vision: 11
+  decisions: 12
+  composure: 12
+  anticipation: 12
+  off_ball: 12
+  positioning: 10
+  flair: 9
 bench:
 - name: Giles
   number: 3
@@ -209,6 +286,13 @@ bench:
   discipline: 14
   offensive: 17
   penalty: 7
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 9
 - name: McBurnie
   number: 9
   role: FWD
@@ -226,6 +310,13 @@ bench:
   discipline: 10
   offensive: 11
   penalty: 13
+  vision: 11
+  decisions: 12
+  composure: 13
+  anticipation: 13
+  off_ball: 14
+  positioning: 6
+  flair: 11
 - name: Ansah
   number: 28
   role: FWD
@@ -243,3 +334,10 @@ bench:
   discipline: 10
   offensive: 11
   penalty: 12
+  vision: 9
+  decisions: 11
+  composure: 12
+  anticipation: 12
+  off_ball: 13
+  positioning: 6
+  flair: 11

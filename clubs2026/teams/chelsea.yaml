@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 6
   penalty: 5
+  vision: 12
+  decisions: 16
+  composure: 16
+  anticipation: 15
+  off_ball: 3
+  positioning: 16
+  flair: 4
 - name: Gusto
   number: 27
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 18
   penalty: 8
+  vision: 13
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 10
 - name: Acheampong
   number: 34
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 18
   penalty: 5
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Colwill
   number: 6
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 18
   penalty: 9
+  vision: 16
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 9
+  positioning: 14
+  flair: 9
 - name: Chavarría
   number: 29
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 18
   penalty: 7
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Lavia
   number: 45
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 8
+  vision: 16
+  decisions: 16
+  composure: 17
+  anticipation: 16
+  off_ball: 10
+  positioning: 15
+  flair: 13
 - name: Caicedo
   number: 25
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 12
+  vision: 14
+  decisions: 17
+  composure: 16
+  anticipation: 19
+  off_ball: 10
+  positioning: 18
+  flair: 9
 - name: Estêvão
   number: 41
   role: FWD
@@ -140,6 +189,13 @@ players:
   discipline: 10
   offensive: 12
   penalty: 15
+  vision: 16
+  decisions: 14
+  composure: 16
+  anticipation: 14
+  off_ball: 16
+  positioning: 6
+  flair: 19
 - name: Rogers
   number: 17
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 15
+  vision: 15
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 16
+  positioning: 9
+  flair: 16
 - name: Neto
   number: 7
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 12
   penalty: 13
+  vision: 14
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 15
+  positioning: 8
+  flair: 15
 - name: Welbeck
   number: 18
   role: FWD
@@ -191,6 +261,13 @@ players:
   discipline: 10
   offensive: 12
   penalty: 14
+  vision: 13
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 15
+  positioning: 6
+  flair: 12
 bench:
 - name: Palestra
   number: 2
@@ -209,6 +286,13 @@ bench:
   discipline: 14
   offensive: 18
   penalty: 9
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 11
 - name: Henderson
   number: 14
   role: MID
@@ -226,6 +310,13 @@ bench:
   discipline: 13
   offensive: 16
   penalty: 10
+  vision: 16
+  decisions: 17
+  composure: 16
+  anticipation: 15
+  off_ball: 10
+  positioning: 14
+  flair: 8
 - name: Barco
   number: 4
   role: MID
@@ -243,6 +334,13 @@ bench:
   discipline: 13
   offensive: 16
   penalty: 10
+  vision: 15
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 14
 - name: Palmer
   number: 10
   role: MID
@@ -260,6 +358,13 @@ bench:
   discipline: 13
   offensive: 16
   penalty: 17
+  vision: 19
+  decisions: 17
+  composure: 20
+  anticipation: 15
+  off_ball: 17
+  positioning: 6
+  flair: 19
 - name: Emegha
   number: 22
   role: FWD
@@ -277,6 +382,13 @@ bench:
   discipline: 10
   offensive: 12
   penalty: 13
+  vision: 10
+  decisions: 12
+  composure: 13
+  anticipation: 13
+  off_ball: 14
+  positioning: 6
+  flair: 11
 - name: João Pedro
   number: 9
   role: FWD
@@ -294,3 +406,10 @@ bench:
   discipline: 10
   offensive: 12
   penalty: 15
+  vision: 15
+  decisions: 16
+  composure: 16
+  anticipation: 15
+  off_ball: 17
+  positioning: 7
+  flair: 16
