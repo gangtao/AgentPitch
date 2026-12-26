@@ -36,7 +36,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 14
-  offensive: 18
+  offensive: 17
   penalty: 4
 - name: Catena
   number: 24
@@ -53,7 +53,7 @@ players:
   heading: 16
   jumping: 17
   discipline: 14
-  offensive: 18
+  offensive: 17
   penalty: 8
 - name: Herrando
   number: 5
@@ -70,7 +70,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 18
+  offensive: 17
   penalty: 5
 - name: Rosier
   number: 19
@@ -87,7 +87,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 14
-  offensive: 18
+  offensive: 17
   penalty: 6
 - name: Moncayola
   number: 7
@@ -138,7 +138,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 14
-  offensive: 18
+  offensive: 17
   penalty: 8
 - name: Oroz
   number: 10
