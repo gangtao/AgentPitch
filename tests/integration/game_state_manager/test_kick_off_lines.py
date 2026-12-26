@@ -26,7 +26,6 @@ def test_defence_midfield_and_attack_line_up_behind_each_other(tmp_path, shape):
         assert min(math.dist(a, b) for i, a in enumerate(spots) for b in spots[i + 1:]) > 3.5
         goal = gsm.state.field[f"{team}_goal_x"]
         depth = {role: [abs(p["position"][0] - goal) for p in players if p["role"] == role] for role in ("DEF", "MID", "FWD")}
-        assert max(depth["DEF"]) < min(depth["MID"])
-        if depth["FWD"]:
-            assert max(depth["MID"]) < min(depth["FWD"])
-        assert max(depth["MID"] + depth["FWD"]) < 50.0
+        lines = [d for d in depth.values() if d]          # the kicker may be the only one of his line
+        assert all(max(behind) < min(ahead) for behind, ahead in zip(lines, lines[1:]))
+        assert max(max(d) for d in lines) < 50.0
