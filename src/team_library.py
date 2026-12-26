@@ -131,14 +131,15 @@ def squad_text(data_home: Path | str, slug: str) -> str:
     players, bench = team.get("players") or [], team.get("bench") or []
     columns = list(dict.fromkeys(k for p in players + bench for k in p if k not in _IDENTITY))
 
-    def line(index: int, player: dict) -> str:
+    def line(index: int | str, player: dict) -> str:
         given = ", ".join(f"{k} {player[k]}" for k in columns if player.get(k) is not None)
-        return f"{index}: {player.get('role')} {player.get('name') or ''}".rstrip() + (f" ({given})" if given else "")
+        return f"{index}{':' if index != '-' else ''} {player.get('role')} {player.get('name') or ''}".rstrip() + (f" ({given})" if given else "")
 
     text = [f"This strategy is for the team {team.get('name') or slug}. The number before a player is the last "
             "part of his player_id. Give each one a role that suits his attributes (1-20).", "Starting players:",
             *(line(i, p) for i, p in enumerate(players))]
     if bench:
-        text += ["Substitutes, who come on with their own player_id:",
-                 *(line(i, p) for i, p in enumerate(bench, start=len(players)))]
+        text += ["Substitutes. Each takes the player_id and the role of the man he replaces, so read the attributes "
+                 "from player_state and do not tie them to a number:",
+                 *(line("-", p) for p in bench)]
     return "\n".join(text)

@@ -72,4 +72,4 @@ def test_cups_from_before_have_only_strategies(home):
 def test_the_model_gets_the_squad(home):
     text = squad_text(home, "sharks")
     assert "0: GK Ann (save 17)" in text and "1: FWD Bo (shooting 18)" in text
-    assert "2: MID Cy" in text[text.index("Substitutes"):]
+    assert "- MID Cy" in text[text.index("Substitutes"):]   # they take over an id
