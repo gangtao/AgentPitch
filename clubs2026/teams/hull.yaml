@@ -138,7 +138,7 @@ players:
   heading: 11
   jumping: 14
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 7
 - name: Slater
   number: 27
@@ -155,7 +155,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 9
 - name: Belloumi
   number: 10
@@ -189,7 +189,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 11
 bench:
 - name: Giles

@@ -104,7 +104,7 @@ players:
   heading: 11
   jumping: 14
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 7
 - name: João Gomes
   number: 35
@@ -121,7 +121,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 9
 - name: Alysson
   number: 47
@@ -155,7 +155,7 @@ players:
   heading: 9
   jumping: 13
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 13
 - name: Manzambi
   number: 44
@@ -172,7 +172,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 13
-  offensive: 19
+  offensive: 20
   penalty: 12
 - name: Jackson
   number: 11
