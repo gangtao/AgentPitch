@@ -413,8 +413,8 @@ def decide(game_state, player_state, history):
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
-                far = 2.1 - T["long"]       # his place is in the box, others shoot from distance      # few clubs shoot on sight, others only from close range
-            need = T["shoot"] * far * (1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0) if outside else 1.2 * T["shoot"]
+                far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
+            need = T["shoot"] * far * (1.3 if line != "ST" and player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0) if outside else 1.2 * T["shoot"]
             if q > need and not (quiet and outside) and (not outside or o is None or q > PATIENCE * (u - hold * o[5])):
                 return shot()
             tilt = 0.04
