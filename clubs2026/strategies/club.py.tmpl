@@ -282,7 +282,8 @@ def decide(game_state, player_state, history):
                 u = prob * (gain + hold) - (1.0 - prob) * loss - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (T["left"] * (cy - lead[1]) * d + wing * abs(lead[1] - cy)) / H
                 if a > 0.4:
-                    u += STARS * star(p) * prob     # look for the man who makes the difference
+                    # look for the man who makes the difference; the forwards get the ball anyway
+                    u += STARS * (0.4 if p["role"] == "FWD" else 1.5) * star(p) * prob
                 found.append((u + slip(key) + 0.4 * (slip(key + k) if k else 0.0), u, aim, D, loft, prob, power, out))
         return sorted(found, key=lambda x: -x[0])
 
@@ -414,10 +415,10 @@ def decide(game_state, player_state, history):
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
                 far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
-            need = T["shoot"] * far * (1.3 if line != "ST" and player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0) if outside else 1.2 * T["shoot"]
+            need = T["shoot"] * far * (1.3 if line != "ST" and player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0 if line == "ST" else 1.6) if outside else 1.2 * T["shoot"]
             tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
             if tight:
-                need *= 2.0
+                need *= 1.6
             if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > PATIENCE * (u - hold * o[5])):
                 return shot()
             tilt = 0.04
