@@ -112,7 +112,7 @@ CROSS_DEPTH = 20.0               # a cross comes from this close to the goal lin
 CROSS_WIDE = 11.0                # ... and at least this far from the middle
 CROSS_BLOCK_EFFORT = 0.85        # share of his ability a defender has ready for it
 CROSS_BEHIND = 0.6               # share of blocked crosses that go straight behind
-LINE_ZONE = 12.0
+LINE_ZONE = 14.0
 POKED_OUT = 0.8                  # share of balls won right at a sideline that the winner cannot keep in
 
 
@@ -807,7 +807,13 @@ class Physics3D:
         if danger:
             control *= 0.4
         if self._draw(tick, pid, "ball_control") < control * alert:
-            return {"event": "controlled", "by": pid}
+            poked = None
+            if player["team"] != self.are._last_touching_team and player["role"] != "GK" and speed > 0.3:
+                poked = self.poked_out((ball.x, ball.y), pid, tick)
+            if poked is None:
+                return {"event": "controlled", "by": pid}
+            self._redirect(ball, (poked[0] / self._dt, poked[1] / self._dt, 0.8), tick)
+            return {"event": "deflected", "by": pid, "kick": "Pass"}
         if speed < 1.2 and not danger:
             return None
         bulk = (skill + player["strength"] * factor) / 2.0
@@ -896,8 +902,8 @@ class Physics3D:
         distance = min(spot[1], height - spot[1])
         if self._draw(tick, pid, "poked_out") >= POKED_OUT * (1.0 - distance / LINE_ZONE):
             return None
-        turn = math.radians(100.0) * (self._draw(tick, pid, "poked_out_angle") - 0.5)
-        pace = self._dt * (7.0 + 6.0 * self._draw(tick, pid, "poked_out_pace"))
+        turn = math.radians(90.0) * (self._draw(tick, pid, "poked_out_angle") - 0.5)
+        pace = self._dt * (8.0 + 0.5 * distance + 4.0 * self._draw(tick, pid, "poked_out_pace"))
         outward = -1.0 if spot[1] < height / 2.0 else 1.0
         return math.sin(turn) * pace, outward * math.cos(turn) * pace
 
