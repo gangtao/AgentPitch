@@ -418,6 +418,69 @@ html, body {
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.0); }
 }
 
+/* Stoppage notice: the cause first, then the restart in the colour of the team that takes it */
+.stop-notice {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  pointer-events: none;
+  font-family: var(--font-disp);
+  text-align: center;
+  z-index: 4;
+  animation: stopFade 2.6s ease-out both;
+}
+.stop-notice.low { top: auto; bottom: 16%; }
+.stop-notice[hidden], .stop-notice .card[hidden] { display: none; }
+.stop-notice .cause {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 22px;
+  background: #000;
+  color: #fff;
+}
+.stop-notice .what { font-weight: 700; font-size: 30px; line-height: 1.1; white-space: nowrap; }
+.stop-notice .who { font-size: 16px; line-height: 1.2; color: #d5dae2; }
+.stop-notice .who:empty { display: none; }
+.stop-notice .card { width: 16px; height: 23px; border-radius: 2px; transform: rotate(8deg); flex: none; }
+.stop-notice .card.yellow { background: #ffd60a; }
+.stop-notice .card.red { background: #e5202b; }
+.stop-notice .next {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 22px;
+  color: #000;
+  font-size: 18px;
+  animation: stopNext 2.6s ease-out both;
+}
+.stop-notice .next.a { background: var(--a); }
+.stop-notice .next.b { background: var(--b); }
+.stop-notice .restart { font-weight: 700; }
+@keyframes stopFade {
+  0%   { opacity: 0; }
+  6%   { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes stopNext {
+  0%, 24% { clip-path: inset(0 50%); }
+  34%, 100% { clip-path: inset(0); }
+}
+@media (max-width: 700px) {
+  .stop-notice .what { font-size: 20px; }
+  .stop-notice .who { font-size: 13px; }
+  .stop-notice .next { font-size: 14px; }
+  .stop-notice .cause, .stop-notice .next { padding-left: 14px; padding-right: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stop-notice, .stop-notice .next { animation: none; }
+}
+
 /* ── Scrubber ────────────────────────────────────────────── */
 .scrub {
   display: grid;

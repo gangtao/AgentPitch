@@ -140,6 +140,7 @@ const bugPossession = document.getElementById("bug-possession");
 const bugCarrier = document.getElementById("bug-carrier");
 const goalFlash = document.getElementById("goal-flash");
 const goalChyron = document.getElementById("goal-chyron");
+const stopNotice = document.getElementById("stop-notice");
 const scrub = document.getElementById("scrub-bar");
 const scrubFill = document.getElementById("scrub-fill");
 const scrubMarkers = document.getElementById("scrub-markers");
@@ -974,7 +975,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash",
+  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -1012,6 +1013,8 @@ function _holdAfterAdvance(from, to, now) {
     if (!reduced) _spawnConfetti(_goalTicks.get(to), now);
   } else if (_goalTicks.has(from)) {
     _holdUntil = now + KICKOFF_HOLD_MS;
+  } else if (_stops.some((s) => s.whistle && s.tick === to)) {
+    _holdUntil = now + WHISTLE_HOLD_MS / Math.max(1, playSpeed);
   }
 }
 
@@ -1116,6 +1119,7 @@ function extractEventRows(allTicksData) {
   _refreshPlayerLabels(allTicksData);
   _ingestSubstitutions(allTicksData);
   _indexGoals(allTicksData);
+  _indexStops(allTicksData);
   const rows = [];
   for (const t of allTicksData) {
     _labelTick = t.tick;
@@ -1468,6 +1472,80 @@ function _showGoalFx(ev) {
   goalChyron.style.animation = "none"; void goalChyron.offsetWidth;
   goalChyron.style.animation = "";
   setTimeout(() => { goalFlash.hidden = true; goalChyron.hidden = true; }, 1900);
+}
+
+// ── Stoppage notices (issue #246) ───────────────────────────────────
+// What stopped play, then what follows and for whom, on the pitch itself.
+const STOP_SHOW_MS = 2600;
+const WHISTLE_HOLD_MS = 900;   // the taker is quick: hold so the notice is read
+const RESTART_NAMES = {
+  free_kick_foul: "Free kick", free_kick_offside: "Free kick", penalty_kick: "Penalty",
+  throw_in: "Throw-in", corner_kick: "Corner", goal_kick: "Goal kick",
+  dropped_ball: "Dropped ball",
+};
+let _stops = [];
+let _stopTimer = 0;
+let _lastStopTick = -1;
+
+function _indexStops(ticks) {
+  _stops = [];
+  for (const t of ticks) {
+    const actions = t.actions || [];
+    for (const a of actions) {
+      const d = a.details || {};
+      const next = RESTART_NAMES[d.restart_type];
+      if (!next || !d.restart_team) continue;
+      const stop = { tick: t.tick, team: d.restart_team, next, what: "", who: "", card: null, whistle: true,
+        spot: d.restart_spot || d.position };
+      _labelTick = t.tick;
+      if (d.foul) {
+        const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
+        stop.what = "Foul";
+        stop.who = _label(d.offender_id) + (offence ? ` on ${_label(offence.details.fouled_player)}` : "");
+        stop.card = d.card || null;
+        if (d.sent_off) stop.who += ", sent off";
+      } else if (d.offside) {
+        stop.what = "Offside";
+        stop.who = _label(d.offender_id);
+      } else if (d.out_of_bounds) {
+        stop.what = d.over_bar ? "Over the bar" : "Out of play";
+        stop.whistle = false;
+      } else if (d.injury_stoppage) {
+        stop.what = "Injury";
+        stop.who = _label(d.injured_player);
+      } else continue;
+      _stops.push(stop);
+    }
+  }
+}
+
+window.addEventListener("renderer:tickChanged", () => {
+  const now = Math.floor(currentTick);
+  // As with goals, stoppages that a jump along the timeline skips stay silent.
+  const since = Math.max(_lastStopTick, now - 20);
+  const stop = _stops.findLast((s) => s.tick <= now && s.tick > since);
+  if (stop) _showStop(stop);
+  else if (now < _lastStopTick || now > _lastStopTick + 20) stopNotice.hidden = true;
+  _lastStopTick = now;
+});
+
+function _showStop(stop) {
+  const side = stop.team === "team_a" ? "a" : "b";
+  stopNotice.querySelector(".what").textContent = stop.what;
+  stopNotice.querySelector(".who").textContent = stop.who;
+  const card = stopNotice.querySelector(".card");
+  card.hidden = !stop.card;
+  card.className = `card ${stop.card || ""}`;
+  card.setAttribute("aria-label", `${stop.card} card`);
+  stopNotice.querySelector(".next").className = `next ${side}`;
+  stopNotice.querySelector(".restart").textContent = stop.next;
+  stopNotice.querySelector(".team").textContent = (side === "a" ? teamAName : teamBName).textContent;
+  // Flat view: stay off the half of the pitch where play stopped.
+  stopNotice.classList.toggle("low", !_view3D && !!stop.spot && stop.spot[1] < FIELD_H / 2);
+  stopNotice.hidden = false;
+  stopNotice.getAnimations({ subtree: true }).forEach((an) => { an.cancel(); an.play(); });
+  clearTimeout(_stopTimer);
+  _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, STOP_SHOW_MS);
 }
 
 // ── Scrub markers (goal pips) ───────────────────────────────────────

@@ -77,6 +77,21 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 In the 2D view a ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 
+### Stoppage notices
+
+When play stops, a notice on the pitch says what happened, then what follows. The lower part has the colour of the team that takes the restart.
+
+![Notice for a foul](imgs/match/match_stoppage.png)
+
+| Notice | Followed by |
+|--------|-------------|
+| Foul, with both players and any card | Free kick or penalty |
+| Offside, with the player | Free kick |
+| Out of play, or over the bar | Throw-in, corner or goal kick |
+| Injury, with the player | Dropped ball |
+
+Playback holds for a moment on fouls, offsides and injuries, because free kicks are often taken quickly.
+
 ### Playback controls
 
 The control bar at the bottom lets you scrub through the match timeline.
@@ -94,7 +109,7 @@ The control bar at the bottom lets you scrub through the match timeline.
 
 ![Event feed](imgs/match/match_live_events_feeds.png)
 
-Click the **▶** arrow on the right edge of the pitch to open the event feed panel alongside the live view. The feed streams every simulation event in reverse-chronological order (newest at top), with the minute of the match.
+The event feed next to the pitch lists every event of the match in order, with its minute, and follows the playback.
 
 Each entry shows the minute (point at it for the tick), the acting team and player, the action taken, and any notable outcome. Example events:
 
