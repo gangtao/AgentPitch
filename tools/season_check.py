@@ -108,7 +108,7 @@ def averages(games: list[dict]) -> dict[str, dict[str, float]]:
             row = dict(g[side])
             row.update({f"{k}_against": g[other][k] for k in ("shots", "on_target", "xg", "goals")})
             per_club.setdefault(g["clubs"][side], []).append(row)
-    return {club: {k: statistics.mean(r[k] for r in rows) for k in rows[0]} for club, rows in per_club.items()}
+    return {club: {k: statistics.mean(r[k] for r in rows) for k in rows[0] if k != "players"} for club, rows in per_club.items()}
 
 
 # Real values: headed goals and goals per shot on target from the 22 fixtures of real_matches.json;
@@ -140,6 +140,44 @@ def _goals(games: list[dict]) -> list[str]:
             *(f"{name:30s}{real:8.1f}{value:8.1f}" for (name, real), value in zip(REAL_GOALS.items(), sim, strict=True))]
 
 
+def _stars(games: list[dict]) -> list[str]:
+    """Do the influential players stand out as they do in reality? Per 90 minutes, real / simulated."""
+    text = (build.HERE / "data/stars.csv").read_text(encoding="utf-8")
+    rows = list(csv.DictReader(line for line in text.splitlines() if not line.startswith("#")))
+    seen: dict[tuple[str, str], dict[str, float]] = {}
+    goals: dict[str, int] = {}
+    for g in games:
+        for side in ("home", "away"):
+            club = g["clubs"][side]
+            goals[club] = goals.get(club, 0) + g[side]["goals"]
+            for name, stats in g[side].get("players", {}).items():
+                total = seen.setdefault((club, name), dict.fromkeys(stats, 0.0))
+                for key, value in stats.items():
+                    total[key] += value
+    if not seen:
+        return []
+    keys = ("shots", "dribbles", "key_passes")
+    lines, pairs = [], {k: [] for k in (*keys, "goal_share")}
+    for r in rows:
+        sim = seen.get((r["club"], r["player"]))
+        if not sim or sim["played"] < 0.9:
+            continue
+        values = {k: sim[k] / sim["played"] for k in keys}
+        values["goal_share"] = 100.0 * sim["goals"] / max(1, goals[r["club"]])
+        for k, v in values.items():
+            if r[k]:
+                pairs[k].append((float(r[k]), v))
+        lines.append(f"{r['club']:16s}{r['player']:18s}" + "".join(
+            f"{(r[k] or '-') + '/' + format(v, '.1f'):>14s}" for k, v in values.items()))
+    head = [f"{'influential players':34s}" + "".join(f"{k:>14s}" for k in pairs)]
+    for name, pick in (("real", 0), ("simulated", 1)):
+        head.append(f"{name:34s}" + "".join(f"{statistics.mean(p[pick] for p in v):14.2f}" if v else f"{'-':>14s}"
+                                            for v in pairs.values()))
+    head.append(f"{'correlation':34s}" + "".join(
+        f"{reality_check._corr([a for a, _ in v], [b for _, b in v]):14.2f}" for v in pairs.values()))
+    return ["", *head, "", *lines]
+
+
 def report(games: list[dict]) -> str:
     real, sim = real_season(), averages(games)
     clubs = [c for c in real if c in sim]
@@ -161,6 +199,7 @@ def report(games: list[dict]) -> str:
                  ("possession", "shots", "shots_against", "corners", "fouls", "offsides", "pass_completion", "inside_box")]
         lines.append(f"{c:18s}" + "".join(f"{x:>14s}" for x in cells)
                      + f"{sim[c]['goals']:9.1f}-{sim[c]['goals_against']:.1f}")
+    lines += _stars(games)
     return "\n".join(lines)
 
 
