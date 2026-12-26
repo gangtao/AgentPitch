@@ -147,7 +147,7 @@ def main() -> None:
     parser.add_argument("command", choices=("play", "fit"))
     parser.add_argument("--rounds", type=int, default=3, help="round robins per league (91 matches each)")
     parser.add_argument("--first-seed", type=int, default=1000)
-    parser.add_argument("--minutes", type=int, default=16)
+    parser.add_argument("--minutes", type=int, default=18)
     parser.add_argument("--out", required=True)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--part", metavar="N/OF", help="play only this share of the matches")
