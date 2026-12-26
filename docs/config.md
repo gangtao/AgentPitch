@@ -217,33 +217,35 @@ Each row in the list shows the slug, display name, and roster size. Use **Edit**
 
 | Field | Description |
 |-------|-------------|
-| Team ID (slug) | Filename stem. Must match `^[a-z0-9_-]+$`. Read-only when editing an existing team. |
-| Display name | 1–64 character free-text name shown in the live and replay viewers, match list, and cup pages. |
-| Home / away color | Shirt colors as `#rrggbb`, both optional. When two teams would look alike, the visitors change first. Goalkeepers get their own color automatically. |
+| Name | 1–64 character name shown in the live and replay viewers, match list, and cup pages. |
+| Team ID | Filename stem. Must match `^[a-z0-9_-]+$`. Read-only when editing an existing team. |
+| Home shirt / Away shirt | Shirt colors as `#rrggbb` or from the picker, both optional. When two teams would look alike, the visitors change first. Goalkeepers get their own color automatically. |
 
-Below the team header, the roster grid lists 5–11 players. Use **+ Add Player** to grow the squad and the × button to remove a row (disabled when only five players remain). The **Bench** grid below it holds up to 15 substitutes; leave it empty for a team that makes no changes.
+Below them is the squad. The list on the left holds 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. Leave the bench empty for a team that makes no changes. Click a player, or walk through the list with the arrow keys, to edit him on the right. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
 
-Each player row has:
+Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribute is dimmed and shows the value the engine will use instead, because it follows another attribute; × makes a value blank again. A line below the attributes explains the one you point at.
 
-| Column | Range | Description |
-|--------|-------|-------------|
-| Name | up to 64 chars | Display name shown above the dot in the live viewer and in the event feed. Blank → defaults to `Player {N}`. |
-| # | 0–99 | Jersey number. Blank → auto-numbered from the row index at match start. |
-| Role | GK / DEF / MID / FWD | Position on the pitch. Exactly one GK per team. |
-| SPD (Speed) | 1–20 | Movement speed per tick. |
-| SKL (Skill) | 1–20 | Reduces error on passes and shots. |
-| STR (Strength) | 1–20 | Tackle success rate and physical duels. |
-| SAV (Save) | 0–20 | Goalkeeper-only. Save success probability. Disabled and shows `—` for outfield rows. |
-| DIS (Discipline) | 1–20 | Reduces chance of conceding fouls. |
-| DRB (Dribbling) | 1–20 | Ball retention while moving. |
-| PAS (Passing) | 1–20 | Pass accuracy. Blank → falls back to SKL. |
-| SHO (Shooting) | 1–20 | Shot power and accuracy. Blank → falls back to SKL. |
-| STA (Stamina) | 1–20 | Rate of health drain. Blank → defaults to 10. |
-| CM (Height) | 150–215 | Body height in cm. Taller players reach higher balls and are heavier; a tall keeper covers more of the goal. Blank → average for the role (GK 188, DEF 184, MID 179, FWD 181). |
-| JMP (Jumping) | 1–20 | Jump height and aerial duels. Blank → falls back to STR. |
-| HEA (Heading) | 1–20 | Clean contact and accuracy of headers. Blank → falls back to SKL. |
+| Group | Attribute (field) | Description | Blank |
+|-------|-------------------|-------------|-------|
+| | Name, Number | Shown above the player and on his shirt. | `Player {N}`, place in the squad |
+| | Position (`role`) | GK, DEF, MID or FWD. Exactly one GK per team. | |
+| Technical | Saving (`save`) | Goalkeepers only: reach and reliability. | position |
+| | Technique (`skill`) | Ball control, tackling and everything without a rating of its own. | position |
+| | Passing (`passing`) | Accuracy of passes, crosses and clearances. | technique |
+| | Shooting (`shooting`) | Accuracy of shots. | technique |
+| | Dribbling (`dribbling`) | Getting past an opponent with the ball. | position |
+| | Heading (`heading`) | Clean contact and accuracy of headers. | technique |
+| | Penalties (`penalty`) | Converting penalty kicks. | shooting |
+| Physical | Speed (`speed`) | Top speed. | position |
+| | Stamina (`stamina`) | How slowly he tires and how long he can sprint. | 10 |
+| | Strength (`strength`) | Holding off opponents and winning duels. | position |
+| | Jumping (`jumping`) | Jump height and aerial duels. | strength |
+| | Height (`height_cm`) | 150–215 cm. Taller players reach higher balls and are heavier; a tall keeper covers more of the goal. | GK 188, DEF 184, MID 179, FWD 181 |
+| Mental | Vision, Decisions, Composure, Anticipation, Off the ball, Positioning, Flair | See [mental attributes](strategies.md). | another attribute |
+| | Discipline (`discipline`) | Keeps his place in the formation. | position |
+| | Aggression (`offensive`) | Wins more tackles, and commits more fouls. | 10 |
 
-Leaving any numeric field blank falls back to the role-based default from `ROLE_DEFAULTS` (GK=10 skill, DEF=8 skill, MID=16 skill, FWD=14 skill, etc.), so the bundled teams ship with only `name` and `role` per player and rely on those defaults.
+"Position" means the usual value for a goalkeeper, defender, midfielder or forward (`ROLE_DEFAULTS`). The bundled teams have only a name and a position per player and rely on these.
 
 Click **Save** to write the team to disk. Click **Back to list** (top-right) to return without saving.
 
