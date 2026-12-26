@@ -53,7 +53,9 @@ A player's job changes with the phase, so branch on it before anything else.
 8. **Pass where the value rises.** Compare chance of arriving x value there with the loss if it fails. Losing the ball near your own goal costs most.
 9. **Make chances from cut-backs and passes behind the defence.** They score about five times as often as an ordinary pass before a shot *(data)*. Outside the box shoot only when free and central.
 10. **Stop to pass, slow down under pressure.** Sprint only to press, recover or run behind.
-11. **Let the best players decide.** Compare `dribbling`, `shooting` and `passing` of all team-mates (17+ is a star). Look for him in the last third, let him take on his man and shoot from distance; give the opponent's star a marker and a second man.
+11. **Nothing is certain.** Add a small error to every score, larger for players with low `decisions` or `composure` under pressure, so that players choose well most of the time but not always.
+12. **In your own box with opponents near: out or away.** A safe pass out of the box, otherwise a long clearance to the side. Never across your own goal.
+13. **Let the best players decide.** Compare `dribbling`, `shooting` and `passing` of all team-mates (17+ is a star). Look for him in the last third, let him take on his man and shoot from distance; give the opponent's star a marker and a second man.
 
 ### Styles at a glance
 

@@ -27,6 +27,7 @@ Read this only to check or extend the skill; it is not needed to write a strateg
 - Cover while attacking: [Coaches' Voice](https://learning.coachesvoice.com/?p=71763), [Spielverlagerung](https://spielverlagerung.com/2021/07/05/tactical-theory-the-various-forms-of-rest-defence/)
 - Libero: [Coaches' Voice](https://learning.coachesvoice.com/?p=48272); false nine: [FourFourTwo](https://www.fourfourtwo.com/features/false-nine-football-tactics-explained)
 - Overview of roles: [Guide to Football](https://guidetofootball.pages.dev/tactics/roles/)
+- Passes by position: 21,000 passes of 15 Premier League teams, 2019/20, [IJEMS](https://ojs.lib.unideb.hu/IJEMS/article/download/10784/9703/21851)
 
 ## Football Manager
 
