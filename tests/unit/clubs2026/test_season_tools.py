@@ -179,3 +179,27 @@ def test_movement_of_a_team():
     assert runs["team_a"]["metres_per_minute"] == pytest.approx(240.0)
     assert runs["team_a"]["walking"] == runs["team_a"]["high_speed"] == pytest.approx(50.0)
     assert runs["team_b"]["line_height"] == pytest.approx(40.0 * 10 / 11)
+
+
+def test_influential_players_are_known_to_the_club_set():
+    rows = [r for r in (build.HERE / "data/stars.csv").read_text(encoding="utf-8").splitlines() if not r.startswith("#")]
+    for row in rows[1:]:
+        club, player = row.split(",")[:2]
+        assert player in build.pool()[club]
+
+
+def test_statistics_follow_the_player_not_the_slot():
+    act = lambda pid, action="Hold", **details: {  # noqa: E731
+        "player_id": pid, "team": pid[:6], "action": action, "result": "ok", "details": details}
+    roster = [{"player_id": f"team_a_{i}", "name": n} for i, n in ((9, "Star"), (10, "Maker"), (11, "Sub"))]
+    meta = {"teams": {"team_a": {"roster": roster}, "team_b": {"roster": [{"player_id": "team_b_1", "name": "Rival"}]}}}
+    steps = [[act("team_a_10", "Pass")], [act("team_a_9", "Shoot")],
+             [{**act("system"), "details": {"substitution": True, "slot": "team_a_9", "player_on": "team_a_11"}}],
+             [act("team_a_10", "Pass")], [act("team_b_1", ball_pickup="success")],
+             [act("team_a_9", "Shoot", dribble_result="success")],
+             [act("team_b_1", goal_scored="team_a", scored_by="team_a_9")]]
+    ticks = [{"actions": s, "player_positions": {"team_a_9": [0, 0], "team_a_10": [0, 0], "team_b_1": [0, 0]}} for s in steps]
+    people = reality_check.players(ticks, meta)["team_a"]
+    assert (people["Star"]["shots"], people["Star"]["goals"]) == (1, 0)
+    assert (people["Sub"]["shots"], people["Sub"]["goals"], people["Sub"]["dribbles"]) == (1, 1, 1)
+    assert (people["Maker"]["passes"], people["Maker"]["key_passes"]) == (2, 1), "the lost pass made no chance"

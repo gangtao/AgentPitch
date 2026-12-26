@@ -22,6 +22,7 @@ To use a team in the app, copy `teams/<club>.yaml` to `data/configs/teams/` and 
 | `data/shirt_numbers.yaml` | Real shirt numbers of 2026-27, with sources. Six players of the opponents could not be found and have a free number. |
 | `data/season_averages.csv` | Averages per match of all 23 clubs in 2026-27 up to 24 December 2026, with sources |
 | `data/season_details.csv` | Crosses, long balls, dribbles, tackles, clearances, blocked shots and shot location of the same season, where a source was found |
+| `data/stars.csv` | Goals, assists, shots, dribbles and key passes of 53 influential players per 90 minutes, with sources |
 | `data/tactics.yaml` | Formation and tactical settings of each club |
 | `strategies/club.py.tmpl` | The strategy all clubs share; the settings make them play differently |
 | `teams/`, `strategies/*.py` | Built from the files above by `build.py` |
