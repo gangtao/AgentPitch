@@ -373,7 +373,7 @@ def decide(game_state, player_state, history):
         slide = 0.22
     else:
         lo, hi = {"CB": (0.07, 0.47), "FB": (0.07, 0.48), "WB": (0.08, 0.5), "DM": (0.13, 0.50),
-                  "CM": (0.14, 0.53), "AM": (0.22, 0.62), "WM": (0.15, 0.55), "WG": (0.18, 0.60), "ST": (0.45, 0.68)}[line]
+                  "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
         wide, slide = 0.72, 0.42
     a = lo + (hi - lo) * ba
@@ -532,6 +532,8 @@ def decide(game_state, player_state, history):
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
                 MEM[2] = MEM[1] + REST * (1.5 if line == "ST" else 0.8)
+        if own_ball and adv(pos) > off + 0.03:
+            MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.0)
     if own_ball and line in ("FB", "WB") and 0.45 < ba < 0.8 and T["overlap"] > 0.35 and side * d * (bp[1] - cy) > 6.0:
@@ -572,7 +574,12 @@ def decide(game_state, player_state, history):
         MEM[4] = best
     best = MEM[4] or home
     if line in RUNNERS and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
-        return go(best, min(0.8, 0.35 + 4.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
-    if helper and dist(pos, best) > (2.0 if pressed else 4.0) or ba > 0.55 and adv(best) > adv(pos) + 0.05:
-        return go(best, 0.5)   # a team-mate needs him, or the attack leaves him behind
+        return go(best, min(0.68, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
+    late = adv(best) - adv(pos)
+    if ba > 0.5 and late > 0.06 and line != "CB":
+        return go(best, min(0.68, 0.4 + 2.5 * late))   # the attack must not leave him behind
+    if helper and dist(pos, best) > (2.0 if pressed else 4.0):
+        return go(best, 0.5)
+    if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
+        return go(best, 0.7)     # a quick step away from his marker
     return shift(best, burst)
