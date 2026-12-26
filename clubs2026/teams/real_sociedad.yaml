@@ -104,7 +104,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 13
-  offensive: 18
+  offensive: 19
   penalty: 8
 - name: Gorrotxategi
   number: 4
@@ -121,7 +121,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 13
-  offensive: 18
+  offensive: 19
   penalty: 8
 - name: Sučić
   number: 24
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 18
+  offensive: 19
   penalty: 13
 - name: Kubo
   number: 14
@@ -155,7 +155,7 @@ players:
   heading: 5
   jumping: 8
   discipline: 10
-  offensive: 13
+  offensive: 14
   penalty: 13
 - name: Oyarzabal
   number: 10
@@ -172,7 +172,7 @@ players:
   heading: 11
   jumping: 12
   discipline: 10
-  offensive: 13
+  offensive: 14
   penalty: 16
 - name: Guedes
   number: 11
@@ -189,5 +189,5 @@ players:
   heading: 9
   jumping: 12
   discipline: 10
-  offensive: 13
+  offensive: 14
   penalty: 14

@@ -86,72 +86,120 @@ Simulated matches last 18 minutes, which gives about as many goals and shots as 
 
 ### Against whole seasons
 
-Three round robins per league: each of the 20 Premier League and La Liga clubs plays every other club of its league in the set three times. The block in the middle shows how goals come about and how players run, the last one real / simulated averages per club and match.
+Three round robins per league: each of the 20 Premier League and La Liga clubs plays every other club of its league in the set three times. Below the statistics follow the way goals come about, how players run, real / simulated averages per club and match, and influential players per 90 minutes.
 
 ```
 273 simulated matches, 20 clubs
 
 per club and match      real     sim  sim/real    spread r/s  correlation
-possession             51.58   50.00      0.97    8.14/6.68          0.96
-shots                  14.11   14.05      1.00    3.10/2.29          0.72
-shots_against          13.32   14.05      1.06    2.52/5.14          0.80
-on_target               4.83    4.38      0.91    1.27/0.96          0.57
-on_target_against       4.55    4.38      0.96    0.96/1.69          0.63
-corners                 5.25    4.66      0.89    1.22/0.89          0.51
-fouls                  11.74   11.19      0.95    1.46/2.08          0.68
-offsides                2.01    2.19      1.09    0.57/0.78          0.90
-yellow                  2.10    2.22      1.06    0.39/0.53          0.36
-xg                      1.60    1.44      0.90    0.53/0.34          0.45
-xg_against              1.43    1.44      1.01    0.31/0.59          0.54
-passes                403.81  256.88      0.64   98.94/67.63         0.87
-pass_completion        83.95   85.30      1.02    4.95/6.25          0.76
-crosses                17.28   12.93      0.75    3.03/3.95          0.14
-inside_box              9.42    7.96      0.85    1.64/1.40          0.24
-blocked                 4.21    3.50      0.83    1.27/0.54          0.14
-long_balls             48.95   21.85      0.45    7.69/8.63          0.57
-dribbles               15.20   33.57      2.21    3.44/6.94         -0.54
-tackles                16.58   51.73      3.12    1.80/11.65         0.32
-clearances             23.32    9.22      0.40    4.39/5.48          0.68
+possession             51.58   50.00      0.97    8.14/6.76          0.97
+shots                  14.11   13.30      0.94    3.10/4.03          0.89
+shots_against          13.32   13.30      1.00    2.52/5.18          0.82
+on_target               4.83    4.08      0.85    1.27/1.29          0.79
+on_target_against       4.55    4.08      0.90    0.96/1.78          0.73
+corners                 5.25    4.61      0.88    1.22/1.43          0.62
+fouls                  11.74   10.24      0.87    1.46/1.72          0.75
+offsides                2.01    2.00      1.00    0.57/0.54          0.87
+yellow                  2.10    2.09      1.00    0.39/0.39          0.25
+xg                      1.60    1.29      0.81    0.53/0.38          0.56
+xg_against              1.43    1.29      0.91    0.31/0.56          0.55
+passes                403.81  258.79      0.64   98.94/52.33         0.87
+pass_completion        83.95   84.57      1.01    4.95/5.96          0.77
+crosses                17.28   12.95      0.75    3.03/3.87          0.06
+inside_box              9.42    7.37      0.78    1.64/1.64          0.60
+blocked                 4.21    3.54      0.84    1.27/1.22          0.66
+long_balls             48.95   20.76      0.42    7.69/7.39          0.54
+dribbles               15.20   31.64      2.08    3.44/4.76         -0.43
+tackles                16.58   47.64      2.87    1.80/10.10         0.30
+clearances             23.32    9.28      0.40    4.39/6.13          0.71
 
-goals per club and match                  1.36
-headed goals %                    17.8    17.7
-goals after corners %             16.0    20.2
-goals per 100 corners              3.5     5.9
-goals per 100 shots on target     32.6    31.1
-metres per minute                115.0   156.1
-standing or walking %             65.0    52.9
-faster than 5.5 m/s %              2.6    10.8
-last defender to goal line        37.0    28.4
+goals per club and match                  1.22
+headed goals %                    17.8    14.3
+goals after corners %             16.0    17.0
+goals per 100 corners              3.5     4.5
+goals per 100 shots on target     32.6    30.1
+metres per minute                115.0   157.5
+standing or walking %             65.0    52.1
+faster than 5.5 m/s %              2.6    11.2
+last defender to goal line        37.0    28.8
 
 real/sim              possession         shots       against       corners         fouls      offsides    completion        in box     goals sim
-barcelona              68.9/62.4     20.5/18.5       7.4/7.4       6.3/6.8      10.4/9.5       2.2/2.2     91.0/90.9             -      1.9-0.6
-atletico_madrid        57.2/55.9     15.9/15.0     11.3/10.8       5.6/5.6     11.8/10.4       2.2/2.9     88.1/89.1             -      1.7-0.7
-real_madrid            55.2/54.2     18.1/18.9      11.7/8.2       7.1/5.2       8.6/9.5       2.5/2.6     89.5/86.8             -      1.6-0.5
-real_sociedad          52.8/51.8     15.0/13.5     14.8/12.2       6.7/4.7     11.5/12.0       1.7/1.5     87.1/89.0             -      1.0-1.3
-malaga                 48.2/46.6     11.2/12.2     16.3/19.0       4.9/4.5     11.7/12.1       2.1/2.5     85.3/86.4             -      0.7-2.4
-celta                  48.1/47.1     10.8/11.6     14.3/15.2       3.5/3.7     12.7/14.0       3.1/3.5     86.2/83.5             -      0.7-1.3
-deportivo              45.2/47.2     11.1/15.6     15.2/17.5       5.1/5.7     11.8/12.3       1.2/1.1     84.0/80.8             -      1.8-1.3
-valencia               43.3/44.4      9.7/11.9     15.8/23.5       3.9/3.7     13.7/14.7       2.6/3.0     81.4/79.6             -      1.6-2.1
-osasuna                43.2/40.4     11.3/14.3     14.5/18.0       3.4/4.2     14.5/15.8       2.0/2.0     81.1/74.3             -      1.2-2.0
-man_city               62.4/62.5     15.5/11.4      10.0/7.8       6.2/4.9      11.2/6.9       1.4/1.2     88.2/91.9      11.8/8.3      1.6-0.7
-tottenham              62.1/57.4     15.4/14.7      12.1/9.8       7.1/5.1     13.5/10.5       2.1/2.2     88.1/91.6       9.7/8.8      1.7-0.8
-arsenal                58.3/54.8     13.4/14.0     12.3/10.1       5.0/4.9      10.2/8.6       3.1/3.9     85.6/88.1       9.6/9.6      1.2-1.1
-man_united             54.7/48.9     19.1/15.1     12.4/12.1       6.0/4.0     11.2/10.6       1.8/1.8     83.6/90.3      11.2/7.0      1.2-1.4
-liverpool              54.4/52.1     17.8/18.0     13.5/10.8       6.6/5.4     13.6/10.5       1.9/1.9     83.8/88.1      11.4/9.2      1.9-0.8
-chelsea                53.1/52.6     14.4/13.1      12.2/9.4       5.8/4.1       9.4/8.6       1.4/1.9     85.5/88.7       9.3/7.0      0.9-0.9
-bournemouth            50.8/45.5     15.6/13.7     10.7/11.9       5.6/4.5     13.1/11.8       1.4/2.1     80.0/88.6       9.8/7.6      1.1-0.8
-aston_villa            49.9/48.0     13.8/13.7     14.9/14.3       4.7/5.4     11.9/11.2       1.1/1.4     83.7/85.8       9.1/8.8      1.4-1.9
-leeds                  48.8/49.2     13.1/12.2     12.1/16.8       4.4/3.3     12.4/12.3       2.5/3.3     80.0/88.8       8.4/5.7      1.6-1.2
-crystal_palace         43.6/44.1     10.1/13.0     18.6/20.7       2.9/4.7     10.8/11.7       2.2/1.7     79.0/74.8       6.9/9.9      1.8-2.4
-hull                   31.4/34.9     10.3/10.3     16.1/25.5       4.2/2.9     10.8/10.9       1.4/1.1     67.7/68.8       6.4/5.7      0.6-2.7
+barcelona              68.9/61.8     20.5/21.0       7.4/7.5       6.3/6.0      10.4/9.7       2.2/2.3     91.0/89.9             -      2.2-0.6
+atletico_madrid        57.2/57.0     15.9/17.2     11.3/10.2       5.6/6.7     11.8/10.3       2.2/2.0     88.1/88.5             -      2.1-0.8
+real_madrid            55.2/52.5     18.1/19.9      11.7/8.2       7.1/6.9       8.6/7.2       2.5/1.9     89.5/85.1             -      1.9-0.4
+real_sociedad          52.8/54.4     15.0/15.1     14.8/10.8       6.7/5.6     11.5/10.4       1.7/1.4     87.1/88.1             -      1.1-1.0
+malaga                 48.2/48.3      11.2/8.7     16.3/17.2       4.9/4.1     11.7/11.2       2.1/1.9     85.3/85.3             -      0.8-2.3
+celta                  48.1/46.8     10.8/10.7     14.3/13.8       3.5/2.7     12.7/11.5       3.1/3.1     86.2/82.8             -      0.7-1.5
+deportivo              45.2/43.6      11.1/6.8     15.2/18.6       5.1/3.0     11.8/10.8       1.2/1.3     84.0/79.8             -      1.1-1.8
+valencia               43.3/44.8      9.7/12.2     15.8/18.4       3.9/4.8     13.7/13.7       2.6/2.2     81.4/75.4             -      1.9-2.0
+osasuna                43.2/41.0     11.3/11.5     14.5/18.6       3.4/3.4     14.5/14.5       2.0/1.8     81.1/77.0             -      1.0-2.1
+man_city               62.4/59.6     15.5/11.8      10.0/8.5       6.2/4.2      11.2/8.5       1.4/1.4     88.2/90.5      11.8/7.5      1.3-0.7
+tottenham              62.1/57.7     15.4/13.4      12.1/8.6       7.1/4.2      13.5/9.8       2.1/2.2     88.1/91.1       9.7/7.0      1.4-0.5
+arsenal                58.3/54.5     13.4/13.2      12.3/9.0       5.0/5.4      10.2/8.1       3.1/3.0     85.6/86.8       9.6/9.3      1.2-0.7
+man_united             54.7/51.0     19.1/17.9     12.4/11.6       6.0/4.9      11.2/9.9       1.8/1.9     83.6/89.3      11.2/8.1      1.3-1.1
+liverpool              54.4/51.8     17.8/16.8      13.5/9.7       6.6/4.8      13.6/9.4       1.9/1.6     83.8/86.8      11.4/8.3      1.3-0.8
+chelsea                53.1/52.1     14.4/16.2      12.2/9.8       5.8/7.0       9.4/8.0       1.4/2.1     85.5/87.4       9.3/9.4      1.1-1.1
+bournemouth            50.8/47.8     15.6/14.7      10.7/9.2       5.6/4.6      13.1/9.7       1.4/1.6     80.0/88.7       9.8/7.2      1.0-0.8
+aston_villa            49.9/49.5     13.8/13.6     14.9/12.8       4.7/6.0     11.9/11.0       1.1/1.2     83.7/85.7       9.1/9.2      1.1-1.4
+leeds                  48.8/51.0     13.1/10.7     12.1/14.7       4.4/2.6     12.4/11.4       2.5/2.9     80.0/87.4       8.4/4.8      0.8-1.2
+crystal_palace         43.6/42.0      10.1/6.3     18.6/23.4       2.9/2.6     10.8/10.4       2.2/2.4     79.0/78.7       6.9/5.1      0.8-1.8
+hull                   31.4/33.1      10.3/8.2     16.1/25.5       4.2/2.6      10.8/9.3       1.4/1.4     67.7/67.1       6.4/5.1      0.7-2.1
+
+influential players                        shots      dribbles    key_passes    goal_share
+real                                        3.05          1.17          1.66         22.29
+simulated                                   3.97          2.91          2.07         24.89
+correlation                                 0.52          0.17          0.12          0.46
+
+arsenal         Ødegaard                1.66/1.5      0.55/2.3      2.28/2.6      17.9/0.0
+arsenal         Havertz                    -/5.6      0.24/1.6      0.55/0.9     21.4/47.2
+arsenal         Rice                       -/1.6         -/2.9         -/1.1      0.0/13.9
+man_united      Bruno Fernandes         3.73/1.9      0.47/2.0      3.27/3.6     33.3/10.0
+man_united      Mbeumo                  3.10/5.6      0.51/3.4      1.95/2.3     23.8/15.0
+liverpool       Isak                    3.06/5.8      0.80/3.0      0.87/2.5     30.4/71.1
+liverpool       Wirtz                   2.64/2.3      1.29/2.5      3.51/2.5     13.0/15.8
+liverpool       Szoboszlai              2.86/0.1      0.49/1.3      2.86/0.6      13.0/0.0
+liverpool       Gakpo                   2.99/4.4      1.61/2.8      2.19/2.1      13.0/0.0
+chelsea         Rogers                  2.59/3.9      1.71/2.4      1.90/2.4     20.0/42.4
+chelsea         Neto                    1.85/2.6      1.85/3.1      2.00/1.7      10.0/6.1
+tottenham       Maddison                   -/1.8      0.31/1.6      1.11/2.0      23.5/9.8
+man_city        Haaland                 3.72/5.0      0.56/1.5      0.56/1.5     46.9/59.0
+man_city        Cherki                     -/1.7      1.56/1.8      3.26/1.8      15.6/2.6
+real_madrid     Mbappé                  5.30/7.1      2.60/3.2      2.07/1.8     36.2/51.1
+real_madrid     Bellingham                 -/3.6      2.46/2.6      2.40/2.5      12.8/6.7
+real_madrid     Güler                      -/3.4      2.25/2.8      5.00/3.4      10.6/2.2
+barcelona       Raphinha                4.09/7.3      1.50/2.5      2.35/2.2     33.8/65.4
+barcelona       Fermín López            3.21/7.1      1.60/2.3      2.26/1.4     14.1/13.5
+barcelona       Gordon                  3.20/1.7      2.14/2.6      1.89/3.7       4.2/3.8
+atletico_madrid Grimaldo                   -/0.2      1.23/1.0      1.23/0.5      20.5/2.0
+bournemouth     Evanilson               2.51/4.5      0.75/2.9      1.36/1.5     27.3/32.3
+bournemouth     Tavernier               2.31/2.4      1.12/2.9      2.18/2.3      27.3/9.7
+crystal_palace  Mateta                     -/2.0      0.73/3.7      0.37/2.9     22.7/76.0
+crystal_palace  Pino                       -/2.2      0.91/3.4      1.66/0.7      13.6/4.0
+leeds           Calvert-Lewin           2.46/4.4      0.52/3.8      0.78/2.6     45.5/24.0
+aston_villa     Jackson                 3.02/5.3      2.03/3.5      1.36/1.1     31.0/60.6
+aston_villa     Manzambi                3.57/2.8      1.63/3.0      1.63/2.8     10.3/15.2
+aston_villa     Alysson                    -/2.7      1.60/2.8      1.20/2.0      27.6/6.1
+hull            Belloumi                3.17/3.6      2.34/4.6      1.25/1.2     18.2/28.6
+deportivo       Aubameyang                 -/2.5      0.43/5.7      1.10/2.3     35.0/26.9
+deportivo       Nsongo                     -/2.4      1.51/5.1      0.52/1.5     15.0/65.4
+osasuna         Budimir                    -/2.7      0.75/4.4      0.40/4.2     58.8/43.5
+osasuna         Oroz                       -/2.2      1.15/5.4      1.63/2.4     11.8/26.1
+real_sociedad   Oyarzabal                  -/4.5      0.57/2.2      1.56/3.2     14.3/57.7
+real_sociedad   Sučić                      -/0.5      0.82/2.2      1.44/1.6     21.4/11.5
+malaga          Adrián Niño                -/2.6      1.01/2.5      0.71/1.2     60.0/38.9
+malaga          Pablo Martínez             -/0.3      0.62/1.6      2.90/1.1       6.7/0.0
+celta           Durán                      -/2.5      0.53/3.4      0.63/2.1     21.4/29.4
+celta           Moriba                     -/0.2      0.43/2.3      0.57/0.3      14.3/0.0
+valencia        Danjuma                    -/1.2      1.55/3.1      0.82/1.0      20.0/8.7
+valencia        Sadiq                      -/3.0      1.36/4.6      0.41/4.6     20.0/43.5
 ```
 
 `tools/reality_check.py` replays the 22 fixtures of `real_matches.json` with their real line-ups in the same way.
 
 What still differs from reality:
 
-- **Barcelona and Manchester City** have less of the ball than in reality, **crosses** are a quarter too rare.
-- **Corners** lead to a goal too often.
+- **Expected goals** and **crosses** are a fifth to a quarter too low, Barcelona and Manchester City have a little less of the ball than in reality.
+- **Strikers** take too many of the shots, defenders and holding midfielders too few. Dribblers do not stand out enough.
 - **Fast running** takes four times its real share, and the last line stands about 9 m deeper.
 - **Throw-ins, goal kicks and passes** are fewer, because a match is packed into 18 minutes. Dribbles and tackles are counted per duel and cannot be compared one to one.
 - **The result of a single match** cannot be predicted.

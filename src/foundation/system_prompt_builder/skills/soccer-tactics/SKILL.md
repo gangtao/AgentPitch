@@ -53,6 +53,7 @@ A player's job changes with the phase, so branch on it before anything else.
 8. **Pass where the value rises.** Compare chance of arriving x value there with the loss if it fails. Losing the ball near your own goal costs most.
 9. **Make chances from cut-backs and passes behind the defence.** They score about five times as often as an ordinary pass before a shot *(data)*. Outside the box shoot only when free and central.
 10. **Stop to pass, slow down under pressure.** Sprint only to press, recover or run behind.
+11. **Let the best players decide.** Compare `dribbling`, `shooting` and `passing` of all team-mates (17+ is a star). Look for him in the last third, let him take on his man and shoot from distance; give the opponent's star a marker and a second man.
 
 ### Styles at a glance
 
