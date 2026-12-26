@@ -3,7 +3,7 @@
 T = {'press': 0.76, 'line': 0.8, 'keep': 0.92, 'direct': 1, 'width': 1.0, 'overlap': 0.7, 'cross': 0.6, 'commit': 0.98, 'behind': 0.68, 'mark': 0.65, 'left': 0.0, 'shoot': 0.0118, 'long': 0}
 # Slot: line, tactical side (+ = left). The list follows the roster order.
 S = [('GK', 0.0), ('CB', -0.2), ('CB', 0.0), ('CB', 0.2), ('WB', -0.42), ('DM', -0.1), ('CM', 0.1), ('WB', 0.42), ('AM', -0.2), ('AM', 0.2), ('ST', 0.0)]
-MEM = [None, 0, 0]   # we attack, my run ends, my next run starts
+MEM = [None, 0, 0, 0]   # we attack, my run ends, my next run starts, I wait to take a corner until
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
 STARS = 0.02   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
@@ -33,6 +33,14 @@ def decide(game_state, player_state, history):
     ready = player_state["cooldown_remaining"] <= 0
     idx = int(me_id.split("_")[-1])
     line, side = S[idx] if idx < len(S) else ("DM", 0.0)
+    if line == "DM":
+        # of two holding midfielders the better attacker goes forward
+        for k, slot in enumerate(S):
+            other = game_state["players"].get(me_id[:7] + str(k))
+            if slot[0] == "DM" and k != idx and other:
+                mine_, his = [p["shooting"] + p["passing"] + 0.01 * p["stamina"] for p in (player_state, other)]
+                if mine_ > his or mine_ == his and idx < k:
+                    line = "CM"
 
     def adv(p):
         return (p[0] - own_x) * d / W
@@ -214,6 +222,12 @@ def decide(game_state, player_state, history):
         r = dist(pos, (opp_x, gy))
         corner = ba > 0.96 and abs(bp[1] - cy) > H * 0.4
         if corner:
+            tick = game_state["tick"]
+            if tick > MEM[3] + 100:
+                MEM[3] = tick + 55
+            there = sum([1 for q, p in mates if adv(p["position"]) > 0.84 and abs(p["position"][1] - gy) < 15])
+            if there < 5 and tick < MEM[3]:
+                return Hold()       # the tall ones are still on their way
             best, bs = None, -9.0
             for q, p in mates:
                 t = p["position"]
