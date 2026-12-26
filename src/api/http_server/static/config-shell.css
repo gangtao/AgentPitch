@@ -325,6 +325,10 @@
   border-bottom: 1px solid var(--line);
 }
 .player-row:last-child { border-bottom: none; }
+/* Mental attributes: a second, quieter line that wraps on narrow screens. */
+.player-mental { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 6px; }
+.player-mental label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-dim); }
+.player-row .player-mental .ipt-cell { width: 44px; padding-inline: 4px; text-align: center; }
 .player-row:hover { background: rgba(255, 255, 255, 0.02); }
 
 .hdr-attr { text-align: center; }

@@ -80,6 +80,14 @@ SHORT_PASS_SETUP_SPEED = 3.0
 SHOT_SETUP_SPEED = 4.5
 SHORT_PASS = 10.0
 RUSHED_RADIUS = 1.8
+# Seconds a player reacts sooner per point of anticipation above his skill.
+ANTICIPATION = 0.03
+# A moment of genius: a kick or a trick nobody expects. Chance per kick and point
+# of flair above ordinary, and the seconds by which opponents react later.
+FLAIR_ORDINARY = 10
+FLAIR_CHANCE = 0.02
+FLAIR_SURPRISE = 0.3
+FLAIR_DUEL = 1.3
 
 # Defending. Players stretch further to block a shot than to control a ball.
 BLOCK_RANGE = 1.5
@@ -123,6 +131,8 @@ class Physics3D:
         self._ricochet = False
         # Team-mate the ball was played to, until somebody touches it.
         self._receiver: str | None = None
+        # Seconds by which the last kick took the opponents by surprise.
+        self._surprise = 0.0
         # (carrier, defender) → tick at which the defender was beaten.
         self._beaten: dict[tuple[str, str], int] = {}
         # Per player: direction of the last move and where it was reversed.
@@ -194,6 +204,7 @@ class Physics3D:
         self._ricochet = False
         self._receiver = None
         self._penalty = None
+        self._surprise = 0.0
 
     # ── player movement ──────────────────────────────────────────────
 
@@ -339,6 +350,11 @@ class Physics3D:
     def recovering(self, carrier: str, defender: str, tick: int) -> bool:
         """A beaten defender must stop and turn before he can challenge again."""
         return tick - self._beaten.get((carrier, defender), -10**9) < BEATEN_SECONDS / self._dt
+
+    def inspired(self, pid: str, tick: int) -> bool:
+        """Does this player do something nobody expects right now?"""
+        flair = self.gsm.state.players[pid].get("flair", FLAIR_ORDINARY)
+        return self._draw(tick, pid, "flair") < FLAIR_CHANCE * (flair - FLAIR_ORDINARY)
 
     def beat(self, carrier: str, defender: str, tick: int) -> None:
         self._beaten[(carrier, defender)] = tick
@@ -555,6 +571,7 @@ class Physics3D:
         self._touched(tick, self.gsm.state.players[kicker]["position"])
         self._dead = None
         self._receiver = launch.get("receiver")
+        self._surprise = FLAIR_SURPRISE if self.inspired(kicker, tick) else 0.0
         # Stays set through a rebound off the frame, cleared by a touch.
         self._is_shot = "aim_height" in launch
         self._penalty = launch.get("penalty")
@@ -742,15 +759,17 @@ class Physics3D:
         found.sort()
         return found
 
-    def _alertness(self, tick: int, team: str) -> float:
+    def _alertness(self, tick: int, player: dict) -> float:
         """Share of a player's skill that counts this soon after the touch.
 
         Team-mates expect the ball; opponents must first see where it goes. A
-        ball that glanced off somebody takes both teams by surprise.
+        ball that glanced off somebody takes both teams by surprise. A player
+        who anticipates better than his skill suggests starts earlier.
         """
-        if team == self.are._last_touching_team and not self._ricochet:
+        if player["team"] == self.are._last_touching_team and not self._ricochet:
             return 1.0
-        seconds = (tick - self._touch_tick) * self._dt
+        early = ANTICIPATION * (player.get("anticipation", player["skill"]) - player["skill"])
+        seconds = (tick - self._touch_tick) * self._dt + early - self._surprise
         return max(0.05, min(1.0, (seconds - 0.2) / 1.3))
 
     def _shielded(self, ball: BallState, player: dict, on_pitch: dict) -> bool:
@@ -775,7 +794,7 @@ class Physics3D:
         ratio = min(1.0, distance / reach)
         factor = self.are._injury_factor(player)
         skill = max(player["skill"], player["save"] if player["role"] == "GK" else 0) * factor
-        alert = self._alertness(tick, player["team"])
+        alert = self._alertness(tick, player)
         if self._shielded(ball, player, on_pitch):
             alert *= 0.5
         # Trapping a ball meant for you is far easier than intercepting one.
@@ -1013,7 +1032,7 @@ class Physics3D:
             return None
         rating = ((2.0 * player["save"] + player["skill"]) / 3.0
                   * self.are._health_factor(player))
-        elapsed = max(0.0, (tick - self._touch_tick) * self._dt - KEEPER_REACTION)
+        elapsed = max(0.0, (tick - self._touch_tick) * self._dt - KEEPER_REACTION - 0.5 * self._surprise)
         stretch = KEEPER_FULL_STRETCH * player["height_cm"] / 100.0 / KEEPER_HEIGHT
         reach = min(stretch,
                     KEEPER_BODY_REACH + elapsed * (KEEPER_DIVE_SPEED + 0.08 * rating))

@@ -69,6 +69,17 @@ class PlayerConfig(BaseModel):
     jumping: Optional[int] = Field(default=None, ge=1, le=20)
     heading: Optional[int] = Field(default=None, ge=1, le=20)
 
+    # Mental attributes (issue #216). None means: vision like `passing`, decisions,
+    # anticipation and off_ball like `skill`, composure halfway between `skill`
+    # and `discipline`, positioning like `discipline`, flair like `dribbling`.
+    vision: Optional[int] = Field(default=None, ge=1, le=20)
+    decisions: Optional[int] = Field(default=None, ge=1, le=20)
+    composure: Optional[int] = Field(default=None, ge=1, le=20)
+    anticipation: Optional[int] = Field(default=None, ge=1, le=20)
+    off_ball: Optional[int] = Field(default=None, ge=1, le=20)
+    positioning: Optional[int] = Field(default=None, ge=1, le=20)
+    flair: Optional[int] = Field(default=None, ge=1, le=20)
+
     @model_validator(mode="after")
     def validate_save_gk_only(self) -> "PlayerConfig":
         """save is GK-only — non-GK players must have save == 0."""

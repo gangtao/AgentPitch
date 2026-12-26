@@ -370,6 +370,17 @@ function renderEditorForm(slug, isNew) {
 }
 
 const MAX_BENCH = 15;
+// Second line of every player: [key, label, hint]. Blank = derived from the other attributes.
+const MENTAL = [
+  ['vision', 'Vision', 'Sees passes into space and through balls (blank = passing)'],
+  ['decisions', 'Decisions', 'Picks the right one of his options (blank = skill)'],
+  ['composure', 'Composure', 'Stays accurate under pressure (blank = between skill and discipline)'],
+  ['anticipation', 'Anticipation', 'Reacts early to passes and loose balls (blank = skill)'],
+  ['off_ball', 'Off the ball', 'Runs, support and timing without the ball (blank = skill)'],
+  ['positioning', 'Positioning', 'Marking and cover (blank = discipline)'],
+  ['flair', 'Flair', 'Now and then does something nobody expects, and it comes off (blank = dribbling)'],
+];
+
 // Mirrors ROLE_HEIGHT_CM in src/foundation/player_attribute.py.
 const ROLE_HEIGHT_CM = { GK: 188, DEF: 184, MID: 179, FWD: 181 };
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -417,6 +428,9 @@ function _renderRows(tableId, players, minimum) {
         ${attrHtml(p, 'jumping', 1, 20, '—')}
         ${attrHtml(p, 'heading', 1, 20, '—')}
         <button class="btn btn-icon btn-danger p-del" ${delDisabled} aria-label="Remove player">×</button>
+        <div class="player-mental">
+          ${MENTAL.map(([key, label, hint]) => `<label title="${hint}">${label}${attrHtml(p, key, 1, 20, '—')}</label>`).join('')}
+        </div>
       </div>
     `;
   }).join('');
@@ -472,6 +486,7 @@ function _renderRows(tableId, players, minimum) {
     wireAttr('height_cm');
     wireAttr('jumping');
     wireAttr('heading');
+    MENTAL.forEach(([key]) => wireAttr(key));
 
     row.querySelector('.p-del').onclick = () => {
       if (players.length <= minimum) {
@@ -528,6 +543,7 @@ async function save() {
       if (p.height_cm !== undefined) out.height_cm = +p.height_cm;
       if (p.jumping !== undefined) out.jumping = +p.jumping;
       if (p.heading !== undefined) out.heading = +p.heading;
+      for (const [key] of MENTAL) if (p[key] !== undefined) out[key] = +p[key];
       // Not editable here, but must survive a save.
       if (p.offensive !== undefined) out.offensive = +p.offensive;
       if (p.penalty !== undefined) out.penalty = +p.penalty;

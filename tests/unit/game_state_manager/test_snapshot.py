@@ -126,6 +126,7 @@ class TestAC4PlayerStateShape:
             # the player's caution count.
             "offensive", "penalty", "yellow_cards",
             "height_cm", "jumping", "heading",
+            "vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair",
             # Cooldown feedback per ADR-0015 amendment (2026-04-22) —
             # unified single-timer model.
             "cooldown_remaining",

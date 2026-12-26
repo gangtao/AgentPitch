@@ -1,4 +1,4 @@
-{# version: 1.12 #}
+{# version: 1.13 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -116,6 +116,19 @@ BALL FLIGHT AND MOMENTUM (3D physics):
     crosses and long passes at tall, strong headers of the ball.
     PlayerState and every Player also carry height_cm, jumping and heading (i32);
     add the fields to the structs to use them.
+  - They also carry mental attributes (i32, 1-20), to be added the same way:
+      vision: sees passes into space and through balls that others miss.
+      decisions: how often he picks the best of his options.
+      composure: how little an opponent close to him spoils accuracy and choice.
+      anticipation: reacts early to passes and loose balls (done by the engine).
+      off_ball: when and where he runs and offers himself.
+      positioning: marking and cover; low values lose their man now and then.
+      flair: now and then tries what nobody expects. The engine lets such a kick
+        or trick surprise the opponents, so it often comes off.
+      Football is chance, not law. Turn scores into probabilities: take the best
+      option most of the time, a clever, calm player more often than a poor one or
+      one under pressure. For repeatable chance use the tick and the player's
+      number, for example ((tick // 10) * 7919 + index * 104729) % 1000 / 1000.
   - Players have momentum (ps.velocity, units per tick). Reaching full
     speed takes over a second and stopping from it about 5 units, so ease off
     (Move with a lower speed) before you reach your spot.

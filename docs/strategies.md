@@ -126,7 +126,21 @@ A dict with the following structure:
 
 #### `player_state` — this player's attributes
 
-Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `height_cm`, `jumping`, `heading`, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.
+Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `height_cm`, `jumping`, `heading`, the mental attributes below, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.
+
+Mental attributes (1-20, blank in the team editor = derived from the others):
+
+| Attribute | Meaning | Who uses it | Blank |
+|---|---|---|---|
+| `vision` | Sees passes into space and through balls | strategy | `passing` |
+| `decisions` | Picks the best of his options | strategy | `skill` |
+| `composure` | Accuracy with an opponent within 3 m | engine, strategy | halfway between `skill` and `discipline` |
+| `anticipation` | Reacts early to passes and loose balls | engine | `skill` |
+| `off_ball` | Runs, support and timing without the ball | strategy | `skill` |
+| `positioning` | Marking and cover | strategy | `discipline` |
+| `flair` | Now and then does something nobody expects | engine, strategy | `dribbling` |
+
+With `flair` above 10 a kick or a trick sometimes takes the opponents by surprise: 2% of the time per point, so one in five for a player with 20. Defenders then react 0.3 s later and the goalkeeper 0.15 s; in a duel the dribbler is 30% stronger. It can still go wrong.
 
 #### `history` — recent action log
 
