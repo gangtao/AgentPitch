@@ -62,11 +62,11 @@ CLEAR_ANGLE = 36.0
 # Shots.
 DEFAULT_SHOT_HEIGHT = 0.9
 SHOT_TRAP_SHARE = 0.2            # stopping a shot dead is much rarer than blocking it
-SHOT_HEIGHT_SPREAD = 0.36        # rad at zero skill, before the spread exponent
+SHOT_HEIGHT_SPREAD = 0.25        # rad at zero skill, before the spread exponent
 
 # Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
 KEEPER_REACTION = 0.25
-KEEPER_DIVE_SPEED = 3.5
+KEEPER_DIVE_SPEED = 4.02
 KEEPER_FULL_VIEW = 0.25          # seconds after his reaction in which pace still surprises him
 KEEPER_BODY_REACH = 0.8
 KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT

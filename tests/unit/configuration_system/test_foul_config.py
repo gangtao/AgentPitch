@@ -50,8 +50,8 @@ class TestFoulSimulationKnobs:
     def test_defaults(self):
         sim = SimulationConfig()
         assert sim.fouls_enabled is True
-        assert sim.tackle_foul_base == 0.39
-        assert sim.foul_yellow_share == 0.20
+        assert sim.tackle_foul_base == 0.44
+        assert sim.foul_yellow_share == 0.18
         assert sim.foul_red_share == 0.006
         assert sim.penalty_goal_base == 0.60
         assert sim.penalty_goal_per_point == 0.015

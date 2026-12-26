@@ -811,10 +811,10 @@ class ActionResolutionEngine:
         return getattr(sim, "fouls_enabled", False) is True
 
     def _tackle_foul_base(self) -> float:
-        return self._sim_float("tackle_foul_base", 0.39)
+        return self._sim_float("tackle_foul_base", 0.44)
 
     def _foul_yellow_share(self) -> float:
-        return self._sim_float("foul_yellow_share", 0.20)
+        return self._sim_float("foul_yellow_share", 0.18)
 
     def _foul_red_share(self) -> float:
         return self._sim_float("foul_red_share", 0.006)
@@ -1941,7 +1941,7 @@ class ActionResolutionEngine:
         """A defender who has just been dribbled past sometimes brings the man down."""
         if not self._fouls_enabled() or not self._physics_3d():
             return
-        base = self._sim_float("beaten_foul_base", 0.28)
+        base = self._sim_float("beaten_foul_base", 0.32)
         teams = {p["player_id"]: p["team"] for p in snap["players"].values()}
         for carrier, record in self._dribble_records.items():
             if record.get("dribble_result") != "success" or self._pending_kick is not None:
