@@ -4,7 +4,10 @@
 
 // ── State ───────────────────────────────────────────────────────
 let isActive = false;
-let currentTab = 'game';
+let currentTab = 'match';
+
+// Setup has tabs. Teams and Models are pages of their own (issue #237).
+const SETUP_TABS = ['match', 'game', 'storage'];
 
 // Global config cache - fetched once on first activation
 let configData = null;
@@ -66,14 +69,14 @@ function parseConfigRoute() {
   const hash = window.location.hash.slice(1); // Remove #
   const parts = hash.split('/').filter(p => p);
 
-  // Expect format: /config/tab or /config/match/name or /config/match/new
+  // Expected: /config/tab or /config/match/name or /config/match/new
   if (parts.length >= 2 && parts[0] === 'config') {
     const tab = parts[1];
     const subtab = parts[2] || null; // For match sub-routes
     return { tab, subtab };
   }
 
-  return { tab: 'game', subtab: null }; // Default
+  return { tab: 'match', subtab: null }; // Default
 }
 
 function activateTab(tab, subtab = null) {
@@ -110,35 +113,24 @@ function activateTab(tab, subtab = null) {
     const matchListView = tab === 'match' && (!subtab || subtab === '');
     const teamsListView = tab === 'teams' && (!subtab || subtab === '');
     actionRow.style.display = (matchListView || teamsListView) ? 'none' : 'flex';
+    tabBody.classList.toggle('is-list', matchListView || teamsListView);
   }
 
   // Render tab body content
   renderTabBody(tab, subtab);
 
   // Update subtitle
-  const subtitles = {
-    game: 'CONFIG · GAME',
-    llm: 'CONFIG · LLM',
-    storage: 'CONFIG · STORAGE',
-    match: 'CONFIG · MATCH',
-    teams: 'CONFIG · TEAMS'
-  };
+  const subtitles = { game: 'SETUP · GAME', storage: 'SETUP · STORAGE', match: 'SETUP · MATCH', llm: 'MODELS', teams: 'TEAMS' };
+  if (tabStrip) tabStrip.hidden = !SETUP_TABS.includes(tab);
 
   window.dispatchEvent(new CustomEvent('shell:subtitleChanged', {
-    detail: { subtitle: subtitles[tab] || 'CONFIG' }
+    detail: { subtitle: subtitles[tab] || 'SETUP' }
   }));
 
   // Fire config tab change event
   window.dispatchEvent(new CustomEvent('config:tabChanged', {
     detail: { tab }
   }));
-
-  // Store last active tab
-  try {
-    localStorage.setItem('ap_config_lastTab', tab);
-  } catch (e) {
-    console.warn('[config-shell] Could not save last tab to localStorage');
-  }
 }
 
 function renderTabBody(tab, subtab = null) {
@@ -196,15 +188,11 @@ function renderConfigShell() {
 
   sectionConfig.innerHTML = `
     <div class="config-shell">
-      <div class="tabs config-tab-strip" id="config-tab-strip" role="tablist" aria-label="Config tabs">
-        <button class="tab" id="config-game-tab" data-tab="game"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">Game</button>
+      <div class="tabs config-tab-strip" id="config-tab-strip" role="tablist" aria-label="Setup">
         <button class="tab" id="config-match-tab" data-tab="match"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">Match</button>
-        <button class="tab" id="config-teams-tab" data-tab="teams"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">Teams</button>
-        <button class="tab" id="config-llm-tab" data-tab="llm"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">LLM</button>
+                role="tab" aria-selected="false" aria-controls="config-tab-body">Match configs</button>
+        <button class="tab" id="config-game-tab" data-tab="game"
+                role="tab" aria-selected="false" aria-controls="config-tab-body">Game rules</button>
         <button class="tab" id="config-storage-tab" data-tab="storage"
                 role="tab" aria-selected="false" aria-controls="config-tab-body">Storage</button>
       </div>
@@ -306,19 +294,7 @@ async function activate({ section, subsection } = {}) {
 
   // Determine initial tab from route or localStorage
   const route = parseConfigRoute();
-  let initialTab = route.tab;
-
-  // If no specific route, try to restore last tab
-  if (initialTab === 'game' && !subsection) {
-    try {
-      const lastTab = localStorage.getItem('ap_config_lastTab');
-      if (lastTab && ['game', 'llm', 'storage', 'match', 'teams'].includes(lastTab)) {
-        initialTab = lastTab;
-      }
-    } catch (e) {
-      // Ignore localStorage errors
-    }
-  }
+  const initialTab = route.tab;
 
   // Activate the initial tab
   activateTab(initialTab, route.subtab);
@@ -757,7 +733,7 @@ async function handleGameSaved() {
 }
 
 // ── Module Exports ──────────────────────────────────────────────
-window.configShellSection = {
+window.configSection = {
   activate,
   deactivate
 };

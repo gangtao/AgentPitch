@@ -374,7 +374,7 @@ function renderConfigForm(config) {
             <select id="match-team-b" class="sel" style="grid-column: 2 / -1;"></select>
           </div>
           <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
-            Manage team rosters in the <a href="#/config/teams" style="color: var(--a); text-decoration: none;">Teams</a> tab.
+            Manage team rosters in the <a href="#/config/teams" style="color: var(--a); text-decoration: none;">Teams</a> in Design.
           </p>
         </section>
       </div>

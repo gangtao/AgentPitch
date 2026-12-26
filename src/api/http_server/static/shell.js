@@ -1,10 +1,10 @@
 // Agent Pitch — App Shell JavaScript
 // Implements hash router, nav pin toggle, connection monitoring, and section dispatch
-// Coordinates with section-specific modules (matches.js, placeholders.js, etc.)
+// Coordinates with section-specific modules (matches.js, strategies.js, etc.)
 
 // ── State ───────────────────────────────────────────────────────
-let currentSection = 'matches';
-let navPinned = false;
+let currentSection = null;
+let navPinned = true;      // icons with names; the button at the top hides the names
 let connectionLostCount = 0;
 let healthCheckInterval = null;
 let tooltipTimer = null;
@@ -13,6 +13,7 @@ let tooltipTimer = null;
 const bodyGrid = document.querySelector('.body-grid');
 const pinToggle = document.getElementById('pin-toggle');
 const navItems = document.querySelectorAll('.nav-item');
+const workspaceButtons = document.querySelectorAll('.workspace-switch button');
 const sectionBody = document.getElementById('section-body');
 const sectionTitle = document.getElementById('section-title');
 const shellSubtitle = document.getElementById('shell-subtitle');
@@ -23,6 +24,30 @@ const tooltip = document.getElementById('nav-tooltip');
 const sbApi = document.getElementById('sb-api');
 const sbVersion = document.getElementById('sb-version');
 let versionUpdated = false;
+
+// ── Pages ───────────────────────────────────────────────────────
+// Two workspaces, like design time and run time of a program (issue #237).
+// Design produces teams and strategies; Play only uses them.
+// `section` names the module (window.<section>Section) and its #section- element.
+const PAGES = [
+  { id: 'matches', workspace: 'play', section: 'matches', title: 'MATCHES' },
+  { id: 'arena', workspace: 'play', section: 'arena', title: 'ARENA' },
+  { id: 'cup', workspace: 'play', section: 'cup', title: 'CUP' },
+  { id: 'league', workspace: 'play', section: 'league', title: 'LEAGUE' },
+  { id: 'teams', workspace: 'design', section: 'config', subsection: 'teams', title: 'TEAMS' },
+  { id: 'strategies', workspace: 'design', section: 'strategies', title: 'STRATEGIES' },
+  { id: 'models', workspace: 'design', section: 'config', subsection: 'llm', title: 'MODELS' },
+  { id: 'config', workspace: 'play', section: 'config', title: 'SETUP' },
+];
+const HOME = { play: '#/matches', design: '#/config/teams' };
+
+const pageOf = (section, subsection) => PAGES.find((page) =>
+  page.section === section && (!page.subsection || page.subsection === subsection));
+
+/** The page a workspace showed last, so that switching back and forth keeps your place. */
+function lastPage(workspace) {
+  try { return localStorage.getItem(`ap_last_${workspace}`) || HOME[workspace]; } catch { return HOME[workspace]; }
+}
 
 // ── Router ──────────────────────────────────────────────────────
 function parseRoute() {
@@ -36,141 +61,53 @@ function parseRoute() {
   return { section, subsection };
 }
 
-function navigateToSection(section, subsection = null) {
-  const route = subsection ? `#/${section}/${subsection}` : `#/${section}`;
-  if (window.location.hash !== route) {
-    window.location.hash = route;
-  }
-  activateSection(section, subsection);
-}
-
 function activateSection(section, subsection = null) {
-  // Re-dispatch even when staying on the same section — sub-routes
-  // (e.g., #/matches → #/matches/new) need the section module to
-  // re-render the correct sub-view. Skip ONLY the chrome updates
-  // (nav active state, title) when section is unchanged.
-  const sectionUnchanged = currentSection === section;
-  if (sectionUnchanged) {
-    // Section module still needs to know about the sub-route change
-    loadSectionContent(section, subsection);
-    return;
+  const page = pageOf(section, subsection);
+  if (section !== currentSection) {
+    window[`${currentSection}Section`]?.deactivate?.();
+    rightCap.textContent = '';
   }
-
-  // Call deactivate on the outgoing section before switching
-  const outgoingSection = window[`${currentSection}Section`];
-  if (outgoingSection && typeof outgoingSection.deactivate === 'function') {
-    outgoingSection.deactivate();
-  }
-
-  // Update active nav item
-  navItems.forEach(item => {
-    item.classList.remove('active');
-    item.removeAttribute('aria-current');
-  });
-
-  const targetNavItem = document.querySelector(`[data-section="${section}"]`);
-  if (targetNavItem) {
-    targetNavItem.classList.add('active');
-    targetNavItem.setAttribute('aria-current', 'page');
-  }
-
-  // Update section title and subtitle
-  const sectionNames = {
-    matches: 'MATCHES',
-    strategies: 'STRATEGIES',
-    arena: 'ARENA',
-    cup: 'CUP',
-    league: 'LEAGUE',
-    config: 'CONFIG'
-  };
-
-  const sectionName = sectionNames[section] || section.toUpperCase();
-  sectionTitle.textContent = sectionName;
-  shellSubtitle.textContent = sectionName;
-
-  // Clear right cap
-  rightCap.textContent = '';
-
-  // Update document title
-  document.title = `Agent Pitch — ${sectionName}`;
-
-  // Load section content
-  loadSectionContent(section, subsection);
-
-  // Emit section changed event
-  window.dispatchEvent(new CustomEvent('app:sectionChanged', {
-    detail: { section, subsection }
-  }));
-
   currentSection = section;
+
+  const title = page ? page.title : section.toUpperCase();
+  sectionTitle.textContent = shellSubtitle.textContent = title;
+  document.title = `Agent Pitch — ${title}`;
+  if (page) {
+    try { localStorage.setItem(`ap_last_${page.workspace}`, window.location.hash); } catch { /* private mode */ }
+    for (const button of workspaceButtons) {
+      const active = button.dataset.workspace === page.workspace;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    for (const item of navItems) {
+      item.hidden = item.dataset.workspace !== page.workspace;
+      const active = item.id === `nav-${page.id}`;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+  }
+
+  loadSectionContent(section, subsection);
+  window.dispatchEvent(new CustomEvent('app:sectionChanged', { detail: { section, subsection } }));
 }
 
 function loadSectionContent(section, subsection = null) {
   for (const el of document.querySelectorAll('#section-body > [id^="section-"]')) {
     el.hidden = el.id !== `section-${section}`;
   }
+  const module = window[`${section}Section`];
+  if (!module) {
+    // A mistyped address, or a script that did not load.
+    sectionBody.dataset.problem = `There is no page "${section}".`;
+    return;
+  }
+  delete sectionBody.dataset.problem;
   try {
-    switch (section) {
-      case 'matches':
-        if (typeof window.matchesSection !== 'undefined') {
-          window.matchesSection.activate({ section, subsection });
-        } else {
-          console.error('matches.js not loaded - matchesSection not found');
-          sectionBody.innerHTML = '<div class="section-placeholder">Failed to load matches section</div>';
-        }
-        break;
-
-      case 'strategies':
-        if (typeof window.strategiesSection !== 'undefined') {
-          window.strategiesSection.activate({ section, subsection });
-        } else {
-          console.error('placeholders.js not loaded - strategiesSection not found');
-          sectionBody.innerHTML = '<div class="section-placeholder">Failed to load strategies section</div>';
-        }
-        break;
-
-      case 'arena':
-        if (typeof window.arenaSection !== 'undefined') {
-          window.arenaSection.activate({ section, subsection });
-        } else {
-          console.error('placeholders.js not loaded - arenaSection not found');
-          sectionBody.innerHTML = '<div class="section-placeholder">Failed to load arena section</div>';
-        }
-        break;
-
-      case 'cup':
-        if (typeof window.cupSection !== 'undefined') {
-          window.cupSection.activate({ section, subsection });
-        } else {
-          console.error('cup.js not loaded - cupSection not found');
-          sectionBody.innerHTML = '<div class="section-placeholder">Failed to load cup section</div>';
-        }
-        break;
-
-      case 'league':
-        if (typeof window.leagueSection !== 'undefined') {
-          window.leagueSection.activate({ section, subsection });
-        } else {
-          console.error('league.js not loaded - leagueSection not found');
-          sectionBody.innerHTML = '<div class="section-placeholder">Failed to load league section</div>';
-        }
-        break;
-
-      case 'config':
-        if (typeof window.configSection !== 'undefined') {
-          window.configSection.activate({ section, subsection });
-        } else {
-          console.error('placeholders.js not loaded - configSection not found');
-          sectionBody.innerHTML = '<div class="section-placeholder">Failed to load config section</div>';
-        }
-        break;
-
-      default:
-        sectionBody.innerHTML = '<div class="section-placeholder">Section not found</div>';
-    }
+    module.activate({ section, subsection });
   } catch (error) {
     console.error('Failed to load section:', section, error);
-    sectionBody.innerHTML = '<div class="section-placeholder">Failed to load section</div>';
+    sectionBody.dataset.problem = 'This page could not be loaded. Reload to try again.';
   }
 }
 
@@ -304,10 +241,8 @@ function setupEventHandlers() {
 
   // Nav items
   navItems.forEach(item => {
-    const section = item.dataset.section;
-
     item.addEventListener('click', () => {
-      navigateToSection(section);
+      window.location.hash = `#/${item.dataset.route}`;
     });
 
     // Tooltip on hover (collapsed mode only). Source of truth for the
@@ -318,7 +253,7 @@ function setupEventHandlers() {
 
       tooltipTimer = setTimeout(() => {
         if (!navPinned) {
-          showTooltip(item, item.getAttribute('aria-label') || section);
+          showTooltip(item, item.getAttribute('aria-label'));
         }
       }, 300);
     });
@@ -334,7 +269,7 @@ function setupEventHandlers() {
     item.addEventListener('focus', () => {
       // Show tooltip immediately on focus (no 300ms delay for keyboard users)
       if (!navPinned) {
-        showTooltip(item, item.getAttribute('aria-label') || section);
+        showTooltip(item, item.getAttribute('aria-label'));
       }
     });
 
@@ -342,6 +277,10 @@ function setupEventHandlers() {
       hideTooltip();
     });
   });
+
+  for (const button of workspaceButtons) {
+    button.addEventListener('click', () => { window.location.hash = lastPage(button.dataset.workspace); });
+  }
 
   // Hash change
   window.addEventListener('hashchange', () => {
@@ -410,7 +349,6 @@ function cleanup() {
 
 // ── Exports for section modules ────────────────────────────────
 window.shell = {
-  navigateToSection,
   updateSubtitle: (subtitle) => {
     window.dispatchEvent(new CustomEvent('shell:subtitleChanged', {
       detail: { subtitle }

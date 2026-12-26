@@ -1,20 +1,26 @@
-# Config
+# Teams, models and setup
 
-The **Config** section is the central control panel for AgentPitch. It is divided into five tabs — **Game**, **Match**, **Teams**, **LLM**, and **Storage** — each governing a distinct aspect of the simulation.
+The switch at the top chooses between two workspaces. **Design** is where you prepare: teams, strategies, models. **Play** is where matches run. The settings are on the side where you need them:
 
-Navigate to Config from the left sidebar at any time. Changes take effect on the next match start unless otherwise noted. Every tab has **Discard** and **Save** buttons; use **Reset to Defaults** to restore factory values.
+| Page | Contents |
+|---|---|
+| Play → Setup | [Match configs](#match-configs), [Game rules](#game-rules), [Storage](#storage) |
+| Design → Teams | [Teams and players](#teams) |
+| Design → Models | [LLM providers](#models) |
+
+Changes take effect on the next match unless otherwise noted. Every form has **Discard** and **Save** buttons; use **Reset to Defaults** to restore factory values.
 
 ---
 
-## Game tab
+## Game rules
 
 ![Game config](imgs/config/config_game.png)
 
-The Game tab controls simulation physics and rules for every match. These values are loaded from `data/global-defaults.yaml` and saved back there on **Save**.
+The Game rules page controls simulation physics and rules for every match. These values are loaded from `data/global-defaults.yaml` and saved back there on **Save**.
 
 ### A. Match defaults
 
-> These values do not change matches. Tick rate, duration, field size, and seed come from the match configuration ([Match tab](#match-tab)), and the goal is always 7.32 units wide unless its YAML sets `goal_height`. Sections B to J apply to every match.
+> These values do not change matches. Tick rate, duration, field size, and seed come from the match configuration ([Match configs](#match-configs)), and the goal is always 7.32 units wide unless its YAML sets `goal_height`. Sections B to J apply to every match.
 
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
@@ -50,7 +56,7 @@ These knobs govern how player actions resolve during each tick.
 | Tackle Blocked Floor | `0.15` | fraction | Minimum deflection probability even on a failed tackle. |
 | Tackle Block Speed Min | `1` | u/tick | Minimum speed of a deflected ball after a blocked tackle. |
 
-The Game tab also exposes additional sections (C–F) for goalkeeper physics, stamina, match-flow timing, and formation snap — all scrollable below the visible area.
+The page also exposes additional sections (C–F) for goalkeeper physics, stamina, match-flow timing, and formation snap — all scrollable below the visible area.
 
 ### C. Goalkeeper / ball physics
 
@@ -154,11 +160,11 @@ The performance multiplier applies to shooting, passing, movement speed, ball co
 
 ---
 
-## Match tab
+## Match configs
 
 ![Match list](imgs/config/config_match.png)
 
-The Match tab manages named match configurations. Each configuration is a reusable preset that defines match parameters and references two teams by slug. Configurations are stored as YAML files under `data/configs/`.
+This page manages named match configurations. Each configuration is a reusable preset that defines match parameters and references two teams by slug. Configurations are stored as YAML files under `data/configs/`.
 
 Two built-in configurations ship out of the box:
 
@@ -187,19 +193,19 @@ Give the configuration a unique **Name**. Then set the match parameters:
 
 ![Team selection](imgs/config/config_match_team_selection.png)
 
-Below the match parameters, pick the two teams that will play. **Team A** and **Team B** are dropdowns populated from the team configs managed in the **Teams** tab — pick any pair from the list. Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
+Below the match parameters, pick the two teams that will play. **Team A** and **Team B** are dropdowns populated from the team configs managed under **Design → Teams** — pick any pair from the list. Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
 
-To create, edit, or delete teams, switch to the **Teams** tab (next section).
+To create, edit, or delete teams, open **Design → Teams** (next section).
 
 Click **Save** to write the configuration to disk. Click **Back to list** (top-right) to return without saving.
 
 ---
 
-## Teams tab
+## Teams
 
 ![Teams list](imgs/config/config_teams.png)
 
-The Teams tab manages named team configurations. Each team is a reusable roster that can be referenced from any match config. Team configs are stored as YAML files under `data/configs/teams/<slug>.yaml`.
+The Teams page manages named team configurations. Each team is a reusable roster that can be referenced from any match config. Team configs are stored as YAML files under `data/configs/teams/<slug>.yaml`.
 
 Four built-in teams ship out of the box:
 
@@ -252,11 +258,11 @@ Click **Save** to write the team to disk. Click **Back to list** (top-right) to 
 
 ---
 
-## LLM tab
+## Models
 
 ![LLM config](imgs/config/config_llm.png)
 
-The LLM tab configures the AI providers that can write strategies. Each provider panel exposes:
+The Models page configures the AI providers that can write strategies. Each provider panel exposes:
 
 | Field | Description |
 |-------|-------------|
@@ -280,14 +286,14 @@ Built-in providers configured out of the box:
 
 ![Custom provider](imgs/config/config_llm_customer_config.png)
 
-Click **+ Add Custom Provider** at the bottom of the LLM tab to add any OpenAI-compatible endpoint (e.g. vLLM, LM Studio, Azure OpenAI). Custom providers have the same fields as built-in ones and include a **Remove** button to delete them.
+Click **+ Add Custom Provider** at the bottom of the page to add any OpenAI-compatible endpoint (e.g. vLLM, LM Studio, Azure OpenAI). Custom providers have the same fields as built-in ones and include a **Remove** button to delete them.
 
 API keys are resolved in this priority order: UI field → environment variable → secrets file.
 
 ---
 
-## Storage tab
+## Storage
 
-The Storage tab shows the **data home** directory — the root folder where AgentPitch persists strategies, match configs, logs, and provider settings.
+The Storage page shows the **data home** directory — the root folder where AgentPitch persists strategies, match configs, logs, and provider settings.
 
 The directory is fixed when the server starts and cannot be changed here. Use `agent-pitch serve --data-dir PATH` to choose another one (default: `./data`).

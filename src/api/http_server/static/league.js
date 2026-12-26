@@ -492,21 +492,6 @@ function showLeagueFormError(msg) {
 // ── Route Handler (called by shell.js) ──────────────────────────
 
 function leagueHandleRoute(route = {}) {
-  // Show league section, hide all others
-  const allSectionIds = [
-    'section-matches', 'section-strategies', 'section-arena',
-    'section-cup', 'section-config', 'section-league'
-  ];
-  allSectionIds.forEach(sectionId => {
-    const el = document.getElementById(sectionId);
-    if (!el) return;
-    if (sectionId === 'section-league') {
-      el.removeAttribute('hidden');
-    } else {
-      el.setAttribute('hidden', '');
-    }
-  });
-
   const { subView, leagueId } = parseRoute(route);
   if (subView === 'detail' && leagueId) {
     renderLeagueDetailSubView(leagueId);

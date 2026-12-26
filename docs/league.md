@@ -2,7 +2,7 @@
 
 The **League** is a round-robin tournament where multiple strategies play against each other across a series of matchdays. Every team meets every other team either once (single round-robin) or twice — home and away (double round-robin). Points accumulate in a standings table, and the strategy with the most points at the end of all matchdays wins the league.
 
-Navigate to League from the left sidebar.
+Find it under **Play → League**.
 
 ---
 
