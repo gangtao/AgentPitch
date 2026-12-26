@@ -124,48 +124,51 @@ def _repair_prompt(prompt: str, code: str, error: str) -> str:
     )
 
 
-def _smoke_inputs() -> tuple:
-    """Mock (game_state, player_state, history) matching the prompt template's
-    SECTION 2-4 schemas — minimal but typed so the strategy's first call doesn't
-    trip on missing keys. Used only by the post-compile smoke test."""
-    gs = {
-        "tick": 0, "ticks_remaining": 1000, "match_phase": "in_play", "half": 1,
-        "score": {"team_a": 0, "team_b": 0},
-        "team_phase": {"team_a": "transitioning", "team_b": "transitioning"},
-        "ball": {
-            "position": (50.0, 30.0), "velocity": (0.0, 0.0),
-            "height": 0.0, "vertical_velocity": 0.0,
-            "possession": None, "carrier_id": None,
-        },
-        "players": {
-            "team_a_0": {
-                "team": "team_a", "role": "GK", "number": 0,
-                "position": (5.0, 30.0), "velocity": (0.0, 0.0),
-                "formation_position": (5.0, 30.0),
-                "has_ball": False,
-            },
-        },
-        "field": {
-            "width": 100.0, "height": 60.0,
-            "team_a_goal_x": 0.0, "team_b_goal_x": 100.0,
-            "goal_top": 35.0, "goal_bottom": 25.0, "crossbar_height": 2.44,
-        },
-        "my_team": "team_a", "my_player_id": "team_a_0",
-    }
-    ps = {
-        "player_id": "team_a_0", "team": "team_a", "role": "GK", "number": 0,
-        "position": (5.0, 30.0), "velocity": (0.0, 0.0), "has_ball": False,
-        "formation_position": (5.0, 30.0),
-        "formation_zone": {"x": (0.0, 10.0), "y": (20.0, 40.0)},
-        "formation_zone_phase": "transitioning",
-        "speed": 8, "skill": 10, "strength": 8, "save": 16,
-        "discipline": 14, "dribbling": 4, "passing": 10, "shooting": 10,
-        "stamina": 15, "height_cm": 188, "jumping": 8, "heading": 10,
-        "vision": 10, "decisions": 12, "composure": 13, "anticipation": 12, "off_ball": 5,
-        "positioning": 14, "flair": 5,
-        "current_health": 100.0, "sprint_energy": 100.0, "cooldown_remaining": 0,
-    }
-    return (gs, ps, [])
+def _smoke_situations() -> list[tuple]:
+    """What decide() gets at the kick-off of a real 11v11 match, once per player.
+
+    The input comes from the engine, not from a list kept here: such a list
+    missed fields that the prompt promises, so correct strategies were rejected
+    (issue #242). The kicker has the ball and must play it; the other 21 do not.
+    """
+    from src.core.game_state_manager import GameStateManager
+    from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, PlayerConfig, TeamConfig
+    from src.foundation.formation_and_role_system import compute_anchors
+
+    def team(team_id: str) -> TeamConfig:
+        return TeamConfig(team_id=team_id, name=team_id, players=[
+            PlayerConfig(player_id=f"{team_id}_{i}", role=role, speed=12, skill=12, strength=12,
+                         save=15 if role == "GK" else 0, discipline=12, dribbling=12)
+            for i, role in enumerate(["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3)])
+
+    config = MatchConfig(
+        match=MatchParams(seed=1, tick_rate=10, duration_minutes=5, field_width=100.0, field_height=60.0, match_id="smoke"),
+        output=OutputConfig(log_dir="."), team_a=team("team_a"), team_b=team("team_b"))
+    gsm = GameStateManager(config, compute_anchors(config))
+    gsm.start_match()
+    situations = []
+    for player_id in sorted(gsm.build_tick_snapshot()["players"]):
+        state = gsm.build_tick_snapshot()
+        state.update(my_player_id=player_id, my_team=player_id[:6], restart_kicker=state["ball"]["carrier_id"])
+        situations.append((state, gsm.build_player_state(player_id), []))
+    return situations
+
+
+def _smoke_test(sandbox):
+    """First result that would also fail in a match, or None.
+
+    Every role is tried, because an error is often in the branch of one role.
+    A single slow call may be the computer's fault; many are the strategy's.
+    """
+    slow = []
+    situations = _smoke_situations()
+    for situation in situations:
+        result = sandbox.execute("standalone", *situation)
+        if result.status == ExecutionStatus.TIMEOUT:
+            slow.append(result)
+        elif result.status != ExecutionStatus.SUCCESS:
+            return result
+    return slow[0] if len(slow) > len(situations) // 2 else None
 
 
 _ProviderResult = tuple[str, int, int]  # (text, input_tokens, output_tokens)
@@ -392,15 +395,15 @@ async def _generate(args: argparse.Namespace) -> dict:
             active_prompt = _repair_prompt(prompt_result.text, code, last_err)
             continue
 
-        # Smoke-execute with mock data. Catches runtime issues (e.g., bare
+        # Run it once per player. Catches runtime issues (e.g., bare
         # `import math`) that compile cleanly under RestrictedPython but blow
         # up on first call — without this check, every tick at match time
         # would silently substitute Hold() and the strategy looks frozen.
-        smoke_result = sandbox.execute("standalone", *_smoke_inputs())
-        if smoke_result.status != ExecutionStatus.SUCCESS:
+        smoke_result = _smoke_test(sandbox)
+        if smoke_result is not None:
             last_err = (
-                f"{_describe('runtime_error', smoke_result)} on smoke-test "
-                f"(common cause: forbidden import or use of restricted builtin)"
+                f"{_describe('runtime_error', smoke_result)} in a test call "
+                f"(common causes: a field that does not exist, a forbidden import)"
             )
             active_prompt = _repair_prompt(prompt_result.text, code, last_err)
             continue
