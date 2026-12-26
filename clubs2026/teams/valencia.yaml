@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 6
+  offensive: 7
   penalty: 5
 - name: Arnau Martínez
   number: 26
@@ -36,7 +36,7 @@ players:
   heading: 11
   jumping: 13
   discipline: 14
-  offensive: 18
+  offensive: 20
   penalty: 8
 - name: Tárrega
   number: 5
@@ -53,7 +53,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 18
+  offensive: 20
   penalty: 5
 - name: Copete
   number: 3
@@ -70,7 +70,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 18
+  offensive: 20
   penalty: 5
 - name: Gayà
   number: 14
@@ -87,7 +87,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 14
-  offensive: 18
+  offensive: 20
   penalty: 7
 - name: Rioja
   number: 11
@@ -104,7 +104,7 @@ players:
   heading: 6
   jumping: 9
   discipline: 10
-  offensive: 12
+  offensive: 14
   penalty: 11
 - name: Guido Rodríguez
   number: 2
@@ -121,7 +121,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 13
-  offensive: 17
+  offensive: 19
   penalty: 8
 - name: Ugrinic
   number: 23
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 17
+  offensive: 19
   penalty: 11
 - name: Danjuma
   number: 7
@@ -155,7 +155,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 10
-  offensive: 12
+  offensive: 14
   penalty: 13
 - name: Javi Guerra
   number: 8
@@ -172,7 +172,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 17
+  offensive: 19
   penalty: 13
 - name: Sadiq
   number: 6
@@ -189,5 +189,5 @@ players:
   heading: 14
   jumping: 16
   discipline: 10
-  offensive: 12
+  offensive: 14
   penalty: 13

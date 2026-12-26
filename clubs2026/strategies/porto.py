@@ -5,7 +5,7 @@ T = {'press': 0.6, 'line': 0.5, 'keep': 0.17, 'direct': 0.6, 'width': 1.0, 'over
 S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('CM', -0.16), ('DM', 0.0), ('CM', 0.16), ('WG', -0.38), ('ST', 0.0), ('WG', 0.38)]
 MEM = [None, 0, 0]   # we attack, my run ends, my next run starts
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
-CAUTION = 0.6 + 1.4 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
+CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
 PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
@@ -309,7 +309,7 @@ def decide(game_state, player_state, history):
             pace = 1.0 if ahead > 8 else 0.75 if ahead > 4.5 else 0.5
             if adv(pos) < 0.72 and press > 4.0:
                 # nobody attacks the ball: a possession side takes its time
-                pace *= max(0.12, 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
+                pace *= max(0.3, 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
             return go(step, pace)
         # not allowed to kick yet: protect the ball and turn towards space
         if press > 6.0:

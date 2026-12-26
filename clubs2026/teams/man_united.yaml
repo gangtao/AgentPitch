@@ -104,7 +104,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 12
 - name: Mainoo
   number: 37
@@ -121,7 +121,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 12
 - name: Mbeumo
   number: 19
@@ -155,7 +155,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 16
 - name: Mount
   number: 7
@@ -172,7 +172,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 13
 - name: Rashford
   number: 9
@@ -241,7 +241,7 @@ bench:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 14
 - name: Tyler Fletcher
   number: 39
@@ -258,7 +258,7 @@ bench:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 10
 - name: Cunha
   number: 10
@@ -326,7 +326,7 @@ bench:
   heading: 7
   jumping: 9
   discipline: 13
-  offensive: 20
+  offensive: 19
   penalty: 12
 - name: Amad
   number: 16
