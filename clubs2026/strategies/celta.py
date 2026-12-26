@@ -562,7 +562,7 @@ def decide(game_state, player_state, history):
     # chooses first. He keeps it for a second only, so they move while the pass to him is on its way.
     # The others look for space around their place.
     helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:3]
-    helper = me_id in helpers and not asleep
+    helper = me_id in helpers and not asleep and not burst      # with the ball near the box the attackers stay in it
     if man != MEM[8]:
         MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
     if tick >= MEM[5]:
@@ -578,7 +578,7 @@ def decide(game_state, player_state, history):
             if t[1] < 1.5 or t[1] > H - 1.5 or m > (16.0 if helper else 12.0) or m > 0.1 and adv(t) > max(edge, adv(home)):
                 continue
             room, away = min(9.0, near_opp(t)), dist(t, hub)
-            s = 0.4 * room + 50.0 * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.12 * dist(t, pos)
+            s = 0.4 * room + 50.0 * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.2 * dist(t, pos)
             s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
             s += 10.0 * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
@@ -593,12 +593,12 @@ def decide(game_state, player_state, history):
         MEM[4] = best
     best = MEM[4] or home
     if line in RUNNERS and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
-        return go(best, min(0.68, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
+        return go(best, min(0.8 if burst else 0.65, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
     late = adv(best) - adv(pos)
-    if ba > 0.5 and late > 0.06 and line != "CB" and not quiet:
-        return go(best, min(0.68, 0.4 + 2.5 * late))   # the attack must not leave him behind
-    if helper and dist(pos, best) > 2.5:
-        return go(best, 0.5)
+    if ba > 0.5 and late > 0.08 and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
+        return go(best, min(0.62, 0.35 + 2.0 * late))   # the attack must not leave him behind
+    if helper and dist(pos, best) > 3.5:
+        return go(best, 0.45)
     if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
         return go(best, 0.7)     # a quick step away from his marker
     return shift(best, burst)
