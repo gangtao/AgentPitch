@@ -98,6 +98,14 @@ class TestKeeperAngle:
         assert self._fix(Hold(), x=4.0, y=28.0, ball=(20.0, 20.0)) == {}
         assert self._fix(Hold(), x=4.0, y=30.0, ball=(20.0, 20.0))["team_a_0"].dy < 0
 
+    @pytest.mark.parametrize("ball", [(0.5, 0.5), (3.0, 5.0)])
+    def test_a_ball_at_the_goal_line_does_not_pull_him_out_of_the_goal(self, ball):
+        # Corner or cross: from the middle to just inside the near post is fine ...
+        assert self._fix(Hold(), x=1.0, y=30.0, ball=ball) == {}
+        assert self._fix(Hold(), x=1.0, y=27.0, ball=ball) == {}
+        # ... but not outside the goal, where the straight line would put him.
+        assert self._fix(Hold(), x=1.0, y=21.0, ball=ball)["team_a_0"].dy > 0
+
     def test_depth_remains_the_strategys_choice(self):
         move = self._fix(Move(dx=1.0, dy=-1.0, speed=1.0))["team_a_0"]
         assert move.dx > 0 and move.dy > 0
