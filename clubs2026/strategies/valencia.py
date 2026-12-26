@@ -18,7 +18,7 @@ RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and fro
 PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 0.7, 0.0),
           "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
 SPACES = ((9, 0), (17, 0), (8, 7), (8, -7), (0, 9), (0, -9))   # where a pass can go next to a team-mate: forward, sideways
-OUT = 0.002 * (0.6 + 0.8 * T["direct"]) * (1.25 - 0.5 * T["keep"])   # what it is worth to take one opponent out of the game
+OUT = 0.002 * (0.6 + 0.8 * T["direct"]) * (1.1 - 0.35 * T["keep"])   # what it is worth to take one opponent out of the game
 REST = 40.0 + 160.0 * (1.0 - T["behind"])   # ticks between two runs of a forward
 
 
@@ -158,7 +158,7 @@ def decide(game_state, player_state, history):
         n = (n ^ (n >> 13)) * 3266489917 % 4294967296
         return (n ^ (n >> 16)) / 4294967296.0
 
-    press_me = near_opp(pos)
+    press_me = near_opp(pos) if player_state["has_ball"] else 9.0
     decisions = player_state.get("decisions", player_state["skill"])
     composure = player_state.get("composure", (player_state["skill"] + player_state["discipline"]) / 2.0)
     vision = player_state.get("vision", player_state["passing"])
@@ -173,7 +173,7 @@ def decide(game_state, player_state, history):
     spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
 
     # ---------- danger in front of our own goal ----------
-    crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 else 0.0
+    crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 and player_state["has_ball"] else 0.0
 
     def peril(p):
         """What it costs, in goals, to lose the ball here with opponents in our box."""
@@ -384,13 +384,13 @@ def decide(game_state, player_state, history):
             u = o[0] if found else -9.0
             r = dist(pos, (opp_x, gy))
             if dice(900) < 0.01 * (flair - 10.0) * min(1.0, 3.0 * max(0.0, ba - 0.42)):
-                # A flash of genius: something no one expects, and he least of all could explain.
+                # A flash of genius: the option nobody expects. Almost never in the own half.
                 bold = sorted([x for x in found if x[7] > 1 and x[5] > 0.12], key=lambda x: -x[7] * x[5] ** 0.5)
                 if r < 32.0 and block < 3 and dice(901) < 0.4:
-                    return Shoot(angle=57.3 * (2.6 if near_side() else -2.6) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.7, curve=0.6)   # FLASH
+                    return Shoot(angle=57.3 * (2.6 if near_side() else -2.6) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.7, curve=0.6)   # unorthodox
                 if bold and dice(902) < 0.7:
-                    return play(bold[0])   # FLASH
-                return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # FLASH
+                    return play(bold[0])   # unorthodox
+                return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # unorthodox
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
