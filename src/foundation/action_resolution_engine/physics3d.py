@@ -112,7 +112,8 @@ CROSS_DEPTH = 20.0               # a cross comes from this close to the goal lin
 CROSS_WIDE = 11.0                # ... and at least this far from the middle
 CROSS_BLOCK_EFFORT = 0.85        # share of his ability a defender has ready for it
 CROSS_BEHIND = 0.6               # share of blocked crosses that go straight behind
-LINE_ZONE = 8.0
+LINE_ZONE = 12.0
+POKED_OUT = 0.8                  # share of balls won right at a sideline that the winner cannot keep in
 
 
 class Physics3D:
@@ -885,9 +886,20 @@ class Physics3D:
         if not pitch.goal_bottom - 5.0 < y < pitch.goal_top + 5.0:
             lines += [(x, math.pi), (pitch.width - x, 0.0)]
         distance, outward = min(lines)
-        if self._draw(tick, pid, "over_the_line") >= 0.9 * (1.0 - distance / LINE_ZONE):
+        if self._draw(tick, pid, "over_the_line") >= 0.9 * (1.0 - (distance / LINE_ZONE) ** 2):
             return angle
         return outward + math.radians(45.0) * math.sin(angle)
+
+    def poked_out(self, spot: tuple[float, float], pid: str, tick: int) -> tuple[float, float] | None:
+        """Velocity of a ball that `pid` wins near a sideline but only knocks into touch."""
+        height = self._pitch().height
+        distance = min(spot[1], height - spot[1])
+        if self._draw(tick, pid, "poked_out") >= POKED_OUT * (1.0 - distance / LINE_ZONE):
+            return None
+        turn = math.radians(100.0) * (self._draw(tick, pid, "poked_out_angle") - 0.5)
+        pace = self._dt * (7.0 + 6.0 * self._draw(tick, pid, "poked_out_pace"))
+        outward = -1.0 if spot[1] < height / 2.0 else 1.0
+        return math.sin(turn) * pace, outward * math.cos(turn) * pace
 
     def _redirect(self, ball: BallState, velocity: tuple[float, float, float], tick: int) -> None:
         self._store_ball(BallState(ball.x, ball.y, ball.z, *velocity))

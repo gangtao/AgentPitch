@@ -1422,7 +1422,13 @@ class ActionResolutionEngine:
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
-                self.gsm.transfer_possession(pid, dribble_target)
+                poked = (self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
+                         if self._physics_3d() else None)
+                self.gsm.transfer_possession(pid, None if poked else dribble_target)
+                if poked:
+                    self.gsm.update_ball_velocity(poked)
+                    self.gsm.set_pass_landing_zone(None)
+                    self._last_touching_team = defender["team"]
                 self._dribble_records[pid] = {
                     "dribble_result": "failed",
                     "dribble_target": dribble_target,
