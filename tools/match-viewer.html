@@ -1988,7 +1988,7 @@
 </head>
 <body>
 
-<!-- ── Loader overlay (hidden when BUNDLED_MATCH present or after folder selected) ── -->
+<!-- ── Loader overlay (hidden once a bundled match or a folder is loaded) ── -->
 <div id="loader-screen">
   <div class="loader-brand">A<span class="dot">·</span>P  AGENT PITCH</div>
   <div class="loader-heading">Match Viewer</div>
@@ -4834,9 +4834,9 @@ function _deriveSeed(matchId) {
 
 /**
  * Load match data from parsed meta + ticks arrays.
- * Called by: file loader (after folder pick), or directly from bootstrap() when BUNDLED_MATCH is set.
+ * Called by: file loader (after folder pick), or from bootstrap() when the file contains a match.
  */
-function startFromData(meta, ticks, strategies) {
+function startFromData(meta, ticks) {
   // ── Meta ──────────────────────────────────────────────────────────────
   _matchId = meta.match_id || '';
   _seed = (meta.seed !== undefined && meta.seed !== null)
@@ -4925,15 +4925,30 @@ function startFromData(meta, ticks, strategies) {
   if (loaderScreen) loaderScreen.classList.add('hidden');
 }
 
-function bootstrap() {
-  if (window.BUNDLED_MATCH) {
-    startFromData(
-      window.BUNDLED_MATCH.meta,
-      window.BUNDLED_MATCH.ticks,
-      window.BUNDLED_MATCH.strategies || null
-    );
+/** The match that tools/bundle_match.py has put into this file: base64 of gzipped JSON. */
+async function readBundle(element) {
+  const bytes = Uint8Array.from(atob(element.textContent), (c) => c.charCodeAt(0));
+  element.remove();
+  const plain = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(plain).json();
+}
+
+async function bootstrap() {
+  const element = document.getElementById('bundled-match');
+  if (!element) return;   // the loader screen stays; the file loader calls startFromData()
+  const pick = document.getElementById('loader-drop-zone');
+  pick.style.display = 'none';
+  try {
+    const { meta, ticks } = await readBundle(element);
+    startFromData(meta, ticks);
+  } catch (error) {
+    pick.style.display = '';
+    const el = document.getElementById('loader-error');
+    el.textContent = typeof DecompressionStream === 'undefined'
+      ? 'This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.'
+      : `This replay could not be read: ${error.message}`;
+    el.classList.add('visible');
   }
-  // If no BUNDLED_MATCH, the loader screen stays visible — file loader calls startFromData()
 }
 
 window.startFromData = startFromData;
@@ -4959,9 +4974,7 @@ function extractMatchFiles(fileList) {
   const files = Array.from(fileList);
   const meta = files.find(f => f.name === 'meta.json');
   const events = files.find(f => f.name === 'events.jsonl');
-  const stratA = files.find(f => f.name.startsWith('strategy_team_a'));
-  const stratB = files.find(f => f.name.startsWith('strategy_team_b'));
-  return { meta, events, stratA, stratB };
+  return { meta, events };
 }
 
 function readFileText(file) {
@@ -4979,7 +4992,7 @@ function showLoaderError(msg) {
 }
 
 async function loadMatchFromFiles(fileList) {
-  const { meta: metaFile, events: eventsFile, stratA, stratB } = extractMatchFiles(fileList);
+  const { meta: metaFile, events: eventsFile } = extractMatchFiles(fileList);
 
   if (!metaFile) { showLoaderError('meta.json not found in selected folder'); return; }
   if (!eventsFile) { showLoaderError('events.jsonl not found in selected folder'); return; }
@@ -4992,11 +5005,8 @@ async function loadMatchFromFiles(fileList) {
     const meta = JSON.parse(metaText);
     const ticks = parseJsonl(eventsText);
 
-    const strategies = {};
-    if (stratA) strategies.team_a = await readFileText(stratA);
-    if (stratB) strategies.team_b = await readFileText(stratB);
 
-    window.startFromData(meta, ticks, Object.keys(strategies).length ? strategies : null);
+    window.startFromData(meta, ticks);
   } catch (err) {
     showLoaderError(`Error loading match: ${err.message}`);
   }

@@ -382,7 +382,7 @@ function _getDefaultValue(key) {
   // Hard-coded defaults matching GameConfig Pydantic model defaults
   const defaults = {
     tick_rate: 10,
-    duration_minutes: 5,
+    duration_minutes: 18,
     field_width: 100.0,
     field_height: 60.0,
     goal_height: 7.32,

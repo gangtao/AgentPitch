@@ -429,7 +429,7 @@ def _create_config_summary(data: dict, data_home: Path | None = None) -> dict:
 
         # Extract basic params (defaults match GameConfig — see game_config.py)
         tick_rate = match_data.get("tick_rate", 10)
-        duration_min = match_data.get("duration_minutes", 5)
+        duration_min = match_data.get("duration_minutes", 18)
         field_w = match_data.get("field_width", 100.0)
         field_h = match_data.get("field_height", 60.0)
 
@@ -487,7 +487,7 @@ def _create_config_summary(data: dict, data_home: Path | None = None) -> dict:
         # Fallback summary for malformed configs (defaults match GameConfig)
         return {
             "tick_rate": 10,
-            "duration_min": 5,
+            "duration_min": 18,
             "field_w": 100.0,
             "field_h": 60.0,
             "formation": {
@@ -583,7 +583,7 @@ def _seed_5v5_config() -> dict:
         "match": {
             "seed": 42,
             "tick_rate": 10,
-            "duration_minutes": 5,
+            "duration_minutes": 18,
             "field_width": 60.0,   # smaller pitch for 5v5
             "field_height": 40.0,
         },
@@ -609,7 +609,7 @@ def _seed_11v11_config() -> dict:
         "match": {
             "seed": 42,
             "tick_rate": 10,
-            "duration_minutes": 5,
+            "duration_minutes": 18,
             "field_width": 100.0,
             "field_height": 60.0,
         },
@@ -2755,7 +2755,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             with open(config_path, 'r') as f:
                 cfg_data = yaml.safe_load(f) or {}
             mp = cfg_data.get("match", {}) or {}
-            total_ticks = int(mp.get("tick_rate", 10)) * int(mp.get("duration_minutes", 5)) * 60
+            total_ticks = int(mp.get("tick_rate", 10)) * int(mp.get("duration_minutes", 18)) * 60
         except Exception:
             total_ticks = 0
 
