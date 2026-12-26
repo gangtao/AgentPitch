@@ -184,7 +184,10 @@ def decide(game_state, player_state, history):
         bd = max(1.0, abs(bp[0] - own_x))
         if ba < 0.25:
             out = min(4.0, bd * 0.3)
-        t = (own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / bd))
+        aside = max(-2.6, min(2.6, (bp[1] - gy) * min(1.0, out / bd)))
+        if ba < 0.2 and abs(bp[1] - gy) > 16:
+            out, aside = 2.0, aside * 0.3   # a cross is coming: near the middle, ready to come out
+        t = (own_x + d * out, gy + aside)
         # no small steps all the time: he moves when he is well off his spot
         MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.5)
         return go(t) if MEM[1] else Hold()
