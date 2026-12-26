@@ -120,12 +120,12 @@ def decide(game_state, player_state, history):
     # Eighteen minutes hold as many attacks as a real match. In a longer one both
     # teams take turns between quiet possession and attacking, on the same clock.
     tempo = 10800.0 / max(1.0, game_state["tick"] + game_state["ticks_remaining"])
-    quiet = tempo < 0.95 and game_state["tick"] % CYCLE > CYCLE * tempo ** 1.35 and 0.1 < ba < 0.78
+    quiet = tempo < 0.95 and game_state["tick"] % CYCLE > CYCLE * tempo ** 1.5 and 0.1 < ba < 0.78
     # near the box it is time to take risks
     near = max(0.0, min(1.0, (ba - 0.6) / 0.22))
     hold = HOLD * (1.0 - 0.65 * near)
     if quiet:
-        MEM[2] = max(MEM[2], game_state["tick"] + 10 + 13 * idx % 70)   # not all runs start at once afterwards
+        MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
     off = max(0.5, ba, depth[1] if len(depth) > 1 else 0.9)
