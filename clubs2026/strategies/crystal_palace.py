@@ -5,6 +5,7 @@ T = {'press': 0.18, 'line': 0.3, 'keep': 0.02, 'direct': 0.28, 'width': 1.0, 'ov
 S = [('GK', 0.0), ('CB', -0.2), ('CB', 0.0), ('CB', 0.2), ('WB', -0.42), ('DM', -0.1), ('CM', 0.1), ('WB', 0.42), ('AM', -0.2), ('AM', 0.2), ('ST', 0.0)]
 MEM = [None, 0, 0]   # we attack, my run ends, my next run starts
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
+CAUTION = 0.6 + 1.4 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
 PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
@@ -287,7 +288,7 @@ def decide(game_state, player_state, history):
                 if target:
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
                     return Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0)
-            carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * HOLD) - (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
+            carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * HOLD) - CAUTION * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
             if adv(pos) < 0.13 and press < 3.0 and (o is None or o[3] < 0.9):
                 # facing his own goal with a man on him: behind, for a corner
                 away = abs(pos[1] - gy)
