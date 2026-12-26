@@ -163,7 +163,7 @@ players:
   heading: 7
   jumping: 10
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 8
   vision: 14
   decisions: 14
@@ -187,7 +187,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 10
   vision: 13
   decisions: 13
