@@ -29,29 +29,53 @@ players:
   off_ball: 3
   positioning: 15
   flair: 4
-- name: Dalot
-  number: 2
+- name: Shaw
+  number: 23
   role: DEF
-  speed: 16
-  skill: 14
+  speed: 13
+  skill: 15
   strength: 14
   save: 0
   dribbling: 14
-  stamina: 17
+  stamina: 12
+  passing: 15
+  shooting: 9
+  height_cm: 185
+  heading: 12
+  jumping: 14
+  discipline: 14
+  offensive: 20
+  penalty: 8
+  vision: 13
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 10
+- name: Mazraoui
+  number: 3
+  role: DEF
+  speed: 14
+  skill: 15
+  strength: 14
+  save: 0
+  dribbling: 14
+  stamina: 15
   passing: 14
-  shooting: 11
+  shooting: 8
   height_cm: 183
   heading: 11
   jumping: 13
   discipline: 14
   offensive: 20
-  penalty: 10
+  penalty: 7
   vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
   flair: 10
 - name: Maguire
   number: 5
@@ -77,78 +101,30 @@ players:
   off_ball: 15
   positioning: 15
   flair: 9
-- name: Mazraoui
-  number: 3
+- name: Dalot
+  number: 2
   role: DEF
-  speed: 14
-  skill: 15
+  speed: 16
+  skill: 14
   strength: 14
   save: 0
   dribbling: 14
-  stamina: 15
+  stamina: 17
   passing: 14
-  shooting: 8
+  shooting: 11
   height_cm: 183
   heading: 11
   jumping: 13
   discipline: 14
   offensive: 20
-  penalty: 7
+  penalty: 10
   vision: 12
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
-  flair: 10
-- name: Shaw
-  number: 23
-  role: DEF
-  speed: 13
-  skill: 15
-  strength: 14
-  save: 0
-  dribbling: 14
-  stamina: 12
-  passing: 15
-  shooting: 9
-  height_cm: 185
-  heading: 12
-  jumping: 14
-  discipline: 14
-  offensive: 20
-  penalty: 8
-  vision: 13
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
-  flair: 10
-- name: Andrey Santos
-  number: 17
-  role: MID
-  speed: 14
-  skill: 15
-  strength: 15
-  save: 0
-  dribbling: 14
-  stamina: 17
-  passing: 14
-  shooting: 13
-  height_cm: 180
-  heading: 12
-  jumping: 14
-  discipline: 13
-  offensive: 20
-  penalty: 12
-  vision: 14
-  decisions: 15
-  composure: 15
+  decisions: 14
+  composure: 14
   anticipation: 15
-  off_ball: 15
-  positioning: 13
-  flair: 13
+  off_ball: 10
+  positioning: 15
+  flair: 10
 - name: Mainoo
   number: 37
   role: MID
@@ -172,30 +148,6 @@ players:
   anticipation: 15
   off_ball: 13
   positioning: 14
-  flair: 15
-- name: Mbeumo
-  number: 19
-  role: FWD
-  speed: 17
-  skill: 16
-  strength: 14
-  save: 0
-  dribbling: 16
-  stamina: 17
-  passing: 15
-  shooting: 17
-  height_cm: 171
-  heading: 11
-  jumping: 13
-  discipline: 10
-  offensive: 14
-  penalty: 16
-  vision: 16
-  decisions: 17
-  composure: 17
-  anticipation: 16
-  off_ball: 18
-  positioning: 10
   flair: 15
 - name: Bruno Fernandes
   number: 8
@@ -221,6 +173,30 @@ players:
   off_ball: 17
   positioning: 11
   flair: 18
+- name: Andrey Santos
+  number: 17
+  role: MID
+  speed: 14
+  skill: 15
+  strength: 15
+  save: 0
+  dribbling: 14
+  stamina: 17
+  passing: 14
+  shooting: 13
+  height_cm: 180
+  heading: 12
+  jumping: 14
+  discipline: 13
+  offensive: 20
+  penalty: 12
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 13
 - name: Mount
   number: 7
   role: FWD
@@ -269,6 +245,30 @@ players:
   off_ball: 15
   positioning: 5
   flair: 16
+- name: Mbeumo
+  number: 19
+  role: FWD
+  speed: 17
+  skill: 16
+  strength: 14
+  save: 0
+  dribbling: 16
+  stamina: 17
+  passing: 15
+  shooting: 17
+  height_cm: 171
+  heading: 11
+  jumping: 13
+  discipline: 10
+  offensive: 14
+  penalty: 16
+  vision: 16
+  decisions: 17
+  composure: 17
+  anticipation: 16
+  off_ball: 18
+  positioning: 10
+  flair: 15
 bench:
 - name: De Ligt
   number: 4

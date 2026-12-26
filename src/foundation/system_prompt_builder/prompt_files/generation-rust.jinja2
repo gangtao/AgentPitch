@@ -1,4 +1,4 @@
-{# version: 1.13 #}
+{# version: 1.14 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -219,6 +219,11 @@ half-time — read them every tick. Never assume a fixed attacking direction.
 Goal mouth: goal_top > goal_bottom (max/min y); the mouth spans y in [goal_bottom, goal_top].
 Mouth height is (goal_top - goal_bottom) and is POSITIVE — never write (goal_bottom - goal_top);
 it is negative and silently breaks shot/aim gates. Center y = (goal_top + goal_bottom) / 2.0.
+LEFT and RIGHT: x grows to the right and y grows DOWN, as on the screen. Seen by
+your team, left is at SMALL y while you attack towards larger x, and at LARGE y
+while you attack towards smaller x. So the side of a point is
+(y - height / 2) * d with d = +1 or -1 for the direction of attack: negative =
+left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 7: SANDBOX CONSTRAINTS ===
 You compile to wasm32-wasip1 inside a Wasmtime sandbox. Constraints:

@@ -29,54 +29,30 @@ players:
   off_ball: 3
   positioning: 14
   flair: 4
-- name: Javi Rodríguez
-  number: 20
+- name: Carreira
+  number: 5
   role: DEF
-  speed: 14
+  speed: 15
   skill: 13
-  strength: 14
+  strength: 11
   save: 0
-  dribbling: 10
-  stamina: 14
-  passing: 13
-  shooting: 7
-  height_cm: 183
-  heading: 12
-  jumping: 14
-  discipline: 14
-  offensive: 20
-  penalty: 6
-  vision: 11
-  decisions: 13
-  composure: 13
-  anticipation: 14
-  off_ball: 9
-  positioning: 14
-  flair: 6
-- name: Starfelt
-  number: 2
-  role: DEF
-  speed: 11
-  skill: 13
-  strength: 16
-  save: 0
-  dribbling: 8
-  stamina: 13
+  dribbling: 12
+  stamina: 16
   passing: 12
-  shooting: 5
-  height_cm: 186
-  heading: 15
-  jumping: 16
+  shooting: 8
+  height_cm: 170
+  heading: 6
+  jumping: 9
   discipline: 14
   offensive: 20
-  penalty: 4
+  penalty: 7
   vision: 10
   decisions: 13
   composure: 13
   anticipation: 14
   off_ball: 9
   positioning: 14
-  flair: 4
+  flair: 8
 - name: Lago
   number: 29
   role: DEF
@@ -101,6 +77,54 @@ players:
   off_ball: 8
   positioning: 13
   flair: 5
+- name: Starfelt
+  number: 2
+  role: DEF
+  speed: 11
+  skill: 13
+  strength: 16
+  save: 0
+  dribbling: 8
+  stamina: 13
+  passing: 12
+  shooting: 5
+  height_cm: 186
+  heading: 15
+  jumping: 16
+  discipline: 14
+  offensive: 20
+  penalty: 4
+  vision: 10
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 4
+- name: Javi Rodríguez
+  number: 20
+  role: DEF
+  speed: 14
+  skill: 13
+  strength: 14
+  save: 0
+  dribbling: 10
+  stamina: 14
+  passing: 13
+  shooting: 7
+  height_cm: 183
+  heading: 12
+  jumping: 14
+  discipline: 14
+  offensive: 20
+  penalty: 6
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 6
 - name: Rueda
   number: 17
   role: DEF
@@ -125,29 +149,29 @@ players:
   off_ball: 9
   positioning: 14
   flair: 9
-- name: Burcio
-  number: 30
+- name: Durán
+  number: 11
   role: MID
-  speed: 13
+  speed: 14
   skill: 13
-  strength: 11
+  strength: 13
   save: 0
   dribbling: 13
-  stamina: 14
-  passing: 14
-  shooting: 9
-  height_cm: 180
-  heading: 8
-  jumping: 10
-  discipline: 13
-  offensive: 18
-  penalty: 8
-  vision: 14
-  decisions: 13
+  stamina: 15
+  passing: 12
+  shooting: 13
+  height_cm: 179
+  heading: 10
+  jumping: 12
+  discipline: 10
+  offensive: 13
+  penalty: 12
+  vision: 12
+  decisions: 12
   composure: 13
   anticipation: 13
   off_ball: 13
-  positioning: 11
+  positioning: 6
   flair: 12
 - name: Moriba
   number: 6
@@ -173,30 +197,30 @@ players:
   off_ball: 13
   positioning: 11
   flair: 12
-- name: Carreira
-  number: 5
-  role: DEF
-  speed: 15
+- name: Burcio
+  number: 30
+  role: MID
+  speed: 13
   skill: 13
   strength: 11
   save: 0
-  dribbling: 12
-  stamina: 16
-  passing: 12
-  shooting: 8
-  height_cm: 170
-  heading: 6
-  jumping: 9
-  discipline: 14
-  offensive: 20
-  penalty: 7
-  vision: 10
+  dribbling: 13
+  stamina: 14
+  passing: 14
+  shooting: 9
+  height_cm: 180
+  heading: 8
+  jumping: 10
+  discipline: 13
+  offensive: 18
+  penalty: 8
+  vision: 14
   decisions: 13
   composure: 13
-  anticipation: 14
-  off_ball: 9
-  positioning: 14
-  flair: 8
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 12
 - name: Hugo Álvarez
   number: 23
   role: MID
@@ -221,30 +245,6 @@ players:
   off_ball: 14
   positioning: 12
   flair: 13
-- name: Durán
-  number: 11
-  role: MID
-  speed: 14
-  skill: 13
-  strength: 13
-  save: 0
-  dribbling: 13
-  stamina: 15
-  passing: 12
-  shooting: 13
-  height_cm: 179
-  heading: 10
-  jumping: 12
-  discipline: 10
-  offensive: 13
-  penalty: 12
-  vision: 12
-  decisions: 12
-  composure: 13
-  anticipation: 13
-  off_ball: 13
-  positioning: 6
-  flair: 12
 - name: Arcos
   number: 26
   role: FWD

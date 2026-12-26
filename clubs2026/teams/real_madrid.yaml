@@ -29,29 +29,53 @@ players:
   off_ball: 3
   positioning: 19
   flair: 4
-- name: Valverde
-  number: 8
+- name: Cucurella
+  number: 17
   role: DEF
-  speed: 18
+  speed: 15
   skill: 16
-  strength: 16
+  strength: 14
   save: 0
   dribbling: 14
-  stamina: 20
-  passing: 16
-  shooting: 16
-  height_cm: 182
-  heading: 11
-  jumping: 14
-  discipline: 13
+  stamina: 19
+  passing: 15
+  shooting: 10
+  height_cm: 173
+  heading: 10
+  jumping: 13
+  discipline: 14
   offensive: 20
-  penalty: 15
-  vision: 16
-  decisions: 17
+  penalty: 9
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 15
+  positioning: 14
+  flair: 10
+- name: Rüdiger
+  number: 22
+  role: DEF
+  speed: 16
+  skill: 14
+  strength: 19
+  save: 0
+  dribbling: 11
+  stamina: 14
+  passing: 14
+  shooting: 8
+  height_cm: 190
+  heading: 15
+  jumping: 18
+  discipline: 14
+  offensive: 20
+  penalty: 7
+  vision: 12
+  decisions: 14
   composure: 16
   anticipation: 16
-  off_ball: 16
-  positioning: 15
+  off_ball: 8
+  positioning: 16
   flair: 13
 - name: Konaté
   number: 16
@@ -77,78 +101,30 @@ players:
   off_ball: 7
   positioning: 15
   flair: 8
-- name: Rüdiger
-  number: 22
+- name: Valverde
+  number: 8
   role: DEF
-  speed: 16
-  skill: 14
-  strength: 19
-  save: 0
-  dribbling: 11
-  stamina: 14
-  passing: 14
-  shooting: 8
-  height_cm: 190
-  heading: 15
-  jumping: 18
-  discipline: 14
-  offensive: 20
-  penalty: 7
-  vision: 12
-  decisions: 14
-  composure: 16
-  anticipation: 16
-  off_ball: 8
-  positioning: 16
-  flair: 13
-- name: Cucurella
-  number: 17
-  role: DEF
-  speed: 15
+  speed: 18
   skill: 16
-  strength: 14
+  strength: 16
   save: 0
   dribbling: 14
-  stamina: 19
-  passing: 15
-  shooting: 10
-  height_cm: 173
-  heading: 10
-  jumping: 13
-  discipline: 14
-  offensive: 20
-  penalty: 9
-  vision: 14
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 15
-  positioning: 14
-  flair: 10
-- name: Tchouaméni
-  number: 14
-  role: MID
-  speed: 14
-  skill: 16
-  strength: 17
-  save: 0
-  dribbling: 13
-  stamina: 17
+  stamina: 20
   passing: 16
-  shooting: 13
-  height_cm: 187
-  heading: 16
-  jumping: 17
+  shooting: 16
+  height_cm: 182
+  heading: 11
+  jumping: 14
   discipline: 13
   offensive: 20
-  penalty: 12
-  vision: 15
-  decisions: 16
+  penalty: 15
+  vision: 16
+  decisions: 17
   composure: 16
-  anticipation: 18
-  off_ball: 11
-  positioning: 17
-  flair: 8
+  anticipation: 16
+  off_ball: 16
+  positioning: 15
+  flair: 13
 - name: Camavinga
   number: 6
   role: MID
@@ -173,30 +149,6 @@ players:
   off_ball: 12
   positioning: 13
   flair: 16
-- name: Güler
-  number: 15
-  role: FWD
-  speed: 13
-  skill: 18
-  strength: 9
-  save: 0
-  dribbling: 16
-  stamina: 14
-  passing: 18
-  shooting: 17
-  height_cm: 175
-  heading: 7
-  jumping: 9
-  discipline: 10
-  offensive: 14
-  penalty: 16
-  vision: 19
-  decisions: 16
-  composure: 17
-  anticipation: 13
-  off_ball: 14
-  positioning: 9
-  flair: 19
 - name: Bellingham
   number: 5
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 19
   positioning: 12
   flair: 18
+- name: Tchouaméni
+  number: 14
+  role: MID
+  speed: 14
+  skill: 16
+  strength: 17
+  save: 0
+  dribbling: 13
+  stamina: 17
+  passing: 16
+  shooting: 13
+  height_cm: 187
+  heading: 16
+  jumping: 17
+  discipline: 13
+  offensive: 20
+  penalty: 12
+  vision: 15
+  decisions: 16
+  composure: 16
+  anticipation: 18
+  off_ball: 11
+  positioning: 17
+  flair: 8
 - name: Diomande
   number: 25
   role: FWD
@@ -268,6 +244,30 @@ players:
   anticipation: 17
   off_ball: 20
   positioning: 4
+  flair: 19
+- name: Güler
+  number: 15
+  role: FWD
+  speed: 13
+  skill: 18
+  strength: 9
+  save: 0
+  dribbling: 16
+  stamina: 14
+  passing: 18
+  shooting: 17
+  height_cm: 175
+  heading: 7
+  jumping: 9
+  discipline: 10
+  offensive: 14
+  penalty: 16
+  vision: 19
+  decisions: 16
+  composure: 17
+  anticipation: 13
+  off_ball: 14
+  positioning: 9
   flair: 19
 bench:
 - name: Alexander-Arnold

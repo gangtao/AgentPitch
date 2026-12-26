@@ -1,4 +1,4 @@
-{# version: 2.20 #}
+{# version: 2.21 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -141,6 +141,11 @@ Pick your defending goal from the field by team: team_a → field["team_a_goal_x
 team_b → field["team_b_goal_x"]; you attack the OPPOSITE goal. These x-values SWAP at
 half-time — read them every tick. Never assume team_a attacks +x or any fixed direction.
 Never hardcode 100×60 or any specific coordinate.
+LEFT and RIGHT: x grows to the right and y grows DOWN, as on the screen. Seen by
+your team, left is at SMALL y while you attack towards larger x, and at LARGE y
+while you attack towards smaller x. So the side of a point is
+(y - height / 2) * d with d = +1 or -1 for the direction of attack: negative =
+left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 8: ACTION SPACE ===
 6 action types: Move(dx, dy, speed), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold().

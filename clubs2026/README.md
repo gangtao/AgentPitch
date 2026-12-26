@@ -25,7 +25,7 @@ To use a team in the app, copy `teams/<club>.yaml` to `data/configs/teams/` and 
 | `data/stars.csv` | Goals, assists, shots, dribbles and key passes of 53 influential players per 90 minutes, with sources |
 | `data/tactics.yaml` | Formation and tactical settings of each club |
 | `strategies/club.py.tmpl` | The strategy all clubs share; the settings make them play differently |
-| `teams/`, `strategies/*.py` | Built from the files above by `build.py` |
+| `teams/`, `strategies/*.py` | Built from the files above by `build.py`. A squad lists each line from left to right. |
 
 ## How the nine clubs play
 

@@ -105,6 +105,20 @@ def real_matches() -> list[dict]:
     return json.loads((HERE / "data/real_matches.json").read_text(encoding="utf-8"))["matches"]
 
 
+def _left_to_right(formation: list[tuple[str, float]]) -> list[int]:
+    """Places of the keeper and the formation in squad order: line by line, each from
+    left to right. The line-ups above start at the right-back, the engine expects the left."""
+    slots = [("GK", 0.0)] + formation
+    line = ["GK", "DEF", "MID", "FWD"]
+    return sorted(range(len(slots)), key=lambda i: (line.index(ROLE.get(slots[i][0], "GK")), -slots[i][1]))
+
+
+def slots_of(club: str) -> list[tuple[str, float]]:
+    """Slot of each starting player: line, and side of the pitch (+ = left)."""
+    formation = FORMATIONS[tactics()[club]["formation"]]
+    return [([("GK", 0.0)] + formation)[i] for i in _left_to_right(formation)]
+
+
 def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = None) -> dict:
     """Team dict with the starting eleven in slot order. Default: the club's latest real line-up."""
     t, players = tactics()[club], pool()[club]
@@ -114,7 +128,8 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
         lineup = latest["lineups"][side]
     order = REORDER.get((club, ",".join(lineup)))
     names = order.split(",") if order else lineup
-    slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
+    slots = slots_of(club)
+    names = [names[i] for i in _left_to_right(FORMATIONS[t["formation"]])]
     # Hard-tackling clubs foul more: the rating drives both.
     players = {n: {"number": shirt_numbers()[club][n], **p, "offensive": max(1, min(20, round(p["offensive"] * t.get("aggression", 1.0))))}
                for n, p in players.items()}
@@ -133,7 +148,7 @@ def strategy(club: str, **override) -> str:
     t = {**tactics()[club], **override}
     keys = ("press", "line", "keep", "direct", "width", "overlap", "cross", "commit", "behind", "mark", "left", "shoot", "long")
     title = f"{t['name']}, {t['formation']}." + (f" {t['style']}" if t.get("style") else "")
-    slots = [("GK", 0.0)] + FORMATIONS[t["formation"]]
+    slots = slots_of(club)
     return ((HERE / "strategies/club.py.tmpl").read_text(encoding="utf-8")
             .replace("@@TITLE@@", title)
             .replace("@@PARAMS@@", repr({k: t[k] for k in keys}))

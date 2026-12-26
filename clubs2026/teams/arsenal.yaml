@@ -29,53 +29,29 @@ players:
   off_ball: 3
   positioning: 17
   flair: 4
-- name: White
-  number: 4
-  role: DEF
-  speed: 15
-  skill: 15
-  strength: 14
-  save: 0
-  dribbling: 13
-  stamina: 16
-  passing: 16
-  shooting: 9
-  height_cm: 186
-  heading: 12
-  jumping: 14
-  discipline: 14
-  offensive: 20
-  penalty: 8
-  vision: 13
-  decisions: 16
-  composure: 15
-  anticipation: 15
-  off_ball: 13
-  positioning: 15
-  flair: 9
-- name: Konsa
-  number: 15
+- name: Hincapié
+  number: 5
   role: DEF
   speed: 16
-  skill: 15
+  skill: 14
   strength: 16
   save: 0
   dribbling: 13
   stamina: 16
-  passing: 14
-  shooting: 6
-  height_cm: 183
+  passing: 13
+  shooting: 8
+  height_cm: 184
   heading: 13
   jumping: 15
   discipline: 14
   offensive: 20
-  penalty: 5
-  vision: 12
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
+  penalty: 7
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
   flair: 9
 - name: Gabriel
   number: 6
@@ -101,54 +77,54 @@ players:
   off_ball: 14
   positioning: 17
   flair: 6
-- name: Hincapié
-  number: 5
+- name: Konsa
+  number: 15
   role: DEF
   speed: 16
-  skill: 14
+  skill: 15
   strength: 16
   save: 0
   dribbling: 13
   stamina: 16
-  passing: 13
-  shooting: 8
-  height_cm: 184
+  passing: 14
+  shooting: 6
+  height_cm: 183
   heading: 13
   jumping: 15
   discipline: 14
   offensive: 20
-  penalty: 7
-  vision: 11
-  decisions: 14
-  composure: 14
+  penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 9
+- name: White
+  number: 4
+  role: DEF
+  speed: 15
+  skill: 15
+  strength: 14
+  save: 0
+  dribbling: 13
+  stamina: 16
+  passing: 16
+  shooting: 9
+  height_cm: 186
+  heading: 12
+  jumping: 14
+  discipline: 14
+  offensive: 20
+  penalty: 8
+  vision: 13
+  decisions: 16
+  composure: 15
   anticipation: 15
-  off_ball: 10
+  off_ball: 13
   positioning: 15
   flair: 9
-- name: Rice
-  number: 41
-  role: MID
-  speed: 16
-  skill: 17
-  strength: 17
-  save: 0
-  dribbling: 15
-  stamina: 19
-  passing: 17
-  shooting: 15
-  height_cm: 188
-  heading: 14
-  jumping: 16
-  discipline: 13
-  offensive: 20
-  penalty: 14
-  vision: 16
-  decisions: 17
-  composure: 16
-  anticipation: 18
-  off_ball: 16
-  positioning: 17
-  flair: 11
 - name: Guimarães
   number: 39
   role: MID
@@ -173,30 +149,6 @@ players:
   off_ball: 13
   positioning: 14
   flair: 15
-- name: Madueke
-  number: 20
-  role: FWD
-  speed: 18
-  skill: 16
-  strength: 12
-  save: 0
-  dribbling: 18
-  stamina: 15
-  passing: 13
-  shooting: 14
-  height_cm: 182
-  heading: 9
-  jumping: 11
-  discipline: 10
-  offensive: 14
-  penalty: 13
-  vision: 13
-  decisions: 12
-  composure: 13
-  anticipation: 12
-  off_ball: 14
-  positioning: 8
-  flair: 17
 - name: Ødegaard
   number: 8
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 15
   positioning: 11
   flair: 17
+- name: Rice
+  number: 41
+  role: MID
+  speed: 16
+  skill: 17
+  strength: 17
+  save: 0
+  dribbling: 15
+  stamina: 19
+  passing: 17
+  shooting: 15
+  height_cm: 188
+  heading: 14
+  jumping: 16
+  discipline: 13
+  offensive: 20
+  penalty: 14
+  vision: 16
+  decisions: 17
+  composure: 16
+  anticipation: 18
+  off_ball: 16
+  positioning: 17
+  flair: 11
 - name: Tzolis
   number: 17
   role: FWD
@@ -269,6 +245,30 @@ players:
   off_ball: 18
   positioning: 11
   flair: 13
+- name: Madueke
+  number: 20
+  role: FWD
+  speed: 18
+  skill: 16
+  strength: 12
+  save: 0
+  dribbling: 18
+  stamina: 15
+  passing: 13
+  shooting: 14
+  height_cm: 182
+  heading: 9
+  jumping: 11
+  discipline: 10
+  offensive: 14
+  penalty: 13
+  vision: 13
+  decisions: 12
+  composure: 13
+  anticipation: 12
+  off_ball: 14
+  positioning: 8
+  flair: 17
 bench:
 - name: Kepa
   number: 13

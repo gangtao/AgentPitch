@@ -231,7 +231,7 @@ Each row in the list shows the name, the tactics, and the size of the squad. Use
 
 **Write tactics for this team** opens the form for a new [strategy](strategies.md#creating-a-strategy). The model gets the squad with the roles and attributes of all players, and the team plays the strategy as soon as you save it.
 
-Below them is the squad. The list on the left holds 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. Leave the bench empty for a team that makes no changes. Click a player, or walk through the list with the arrow keys, to edit him on the right. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
+Below them is the squad. The list on the left holds 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. The order matters: the players of a position stand side by side **from left to right**, as the team sees it, unless the strategy places them itself. Leave the bench empty for a team that makes no changes. Click a player, or walk through the list with the arrow keys, to edit him on the right. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
 
 Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribute is dimmed and shows the value the engine will use instead, because it follows another attribute; × makes a value blank again. A line below the attributes explains the one you point at.
 

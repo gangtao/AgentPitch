@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 12
   flair: 4
-- name: Puga
-  number: 3
-  role: DEF
-  speed: 14
-  skill: 11
-  strength: 12
-  save: 0
-  dribbling: 11
-  stamina: 14
-  passing: 11
-  shooting: 6
-  height_cm: 178
-  heading: 8
-  jumping: 11
-  discipline: 14
-  offensive: 19
-  penalty: 5
-  vision: 9
-  decisions: 11
-  composure: 11
-  anticipation: 12
-  off_ball: 7
-  positioning: 12
-  flair: 7
-- name: Recio
-  number: 15
-  role: DEF
-  speed: 12
-  skill: 12
-  strength: 14
-  save: 0
-  dribbling: 8
-  stamina: 13
-  passing: 11
-  shooting: 5
-  height_cm: 185
-  heading: 12
-  jumping: 14
-  discipline: 14
-  offensive: 19
-  penalty: 4
-  vision: 9
-  decisions: 12
-  composure: 12
-  anticipation: 13
-  off_ball: 8
-  positioning: 13
-  flair: 4
-- name: Berrocal
-  number: 26
-  role: DEF
-  speed: 12
-  skill: 12
-  strength: 15
-  save: 0
-  dribbling: 8
-  stamina: 13
-  passing: 11
-  shooting: 6
-  height_cm: 186
-  heading: 14
-  jumping: 15
-  discipline: 14
-  offensive: 19
-  penalty: 5
-  vision: 9
-  decisions: 12
-  composure: 12
-  anticipation: 13
-  off_ball: 8
-  positioning: 13
-  flair: 4
 - name: Óscar
   number: 27
   role: DEF
@@ -125,32 +53,80 @@ players:
   off_ball: 7
   positioning: 12
   flair: 6
-- name: Juan Cruz
-  number: 19
-  role: MID
-  speed: 15
-  skill: 13
-  strength: 10
+- name: Berrocal
+  number: 26
+  role: DEF
+  speed: 12
+  skill: 12
+  strength: 15
   save: 0
-  dribbling: 14
+  dribbling: 8
   stamina: 13
-  passing: 12
-  shooting: 11
-  height_cm: 178
-  heading: 7
-  jumping: 9
-  discipline: 10
-  offensive: 13
-  penalty: 10
-  vision: 12
+  passing: 11
+  shooting: 6
+  height_cm: 186
+  heading: 14
+  jumping: 15
+  discipline: 14
+  offensive: 19
+  penalty: 5
+  vision: 9
   decisions: 12
   composure: 12
   anticipation: 13
-  off_ball: 13
-  positioning: 6
-  flair: 13
-- name: Rafa Rodríguez
-  number: 14
+  off_ball: 8
+  positioning: 13
+  flair: 4
+- name: Recio
+  number: 15
+  role: DEF
+  speed: 12
+  skill: 12
+  strength: 14
+  save: 0
+  dribbling: 8
+  stamina: 13
+  passing: 11
+  shooting: 5
+  height_cm: 185
+  heading: 12
+  jumping: 14
+  discipline: 14
+  offensive: 19
+  penalty: 4
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 4
+- name: Puga
+  number: 3
+  role: DEF
+  speed: 14
+  skill: 11
+  strength: 12
+  save: 0
+  dribbling: 11
+  stamina: 14
+  passing: 11
+  shooting: 6
+  height_cm: 178
+  heading: 8
+  jumping: 11
+  discipline: 14
+  offensive: 19
+  penalty: 5
+  vision: 9
+  decisions: 11
+  composure: 11
+  anticipation: 12
+  off_ball: 7
+  positioning: 12
+  flair: 7
+- name: Dani Lorenzo
+  number: 22
   role: MID
   speed: 12
   skill: 13
@@ -197,8 +173,8 @@ players:
   off_ball: 13
   positioning: 11
   flair: 11
-- name: Dani Lorenzo
-  number: 22
+- name: Rafa Rodríguez
+  number: 14
   role: MID
   speed: 12
   skill: 13
@@ -220,6 +196,54 @@ players:
   anticipation: 13
   off_ball: 13
   positioning: 11
+  flair: 11
+- name: Juan Cruz
+  number: 19
+  role: MID
+  speed: 15
+  skill: 13
+  strength: 10
+  save: 0
+  dribbling: 14
+  stamina: 13
+  passing: 12
+  shooting: 11
+  height_cm: 178
+  heading: 7
+  jumping: 9
+  discipline: 10
+  offensive: 13
+  penalty: 10
+  vision: 12
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 13
+  positioning: 6
+  flair: 13
+- name: Chupete
+  number: 9
+  role: FWD
+  speed: 14
+  skill: 12
+  strength: 13
+  save: 0
+  dribbling: 12
+  stamina: 14
+  passing: 10
+  shooting: 13
+  height_cm: 184
+  heading: 12
+  jumping: 13
+  discipline: 10
+  offensive: 13
+  penalty: 12
+  vision: 10
+  decisions: 11
+  composure: 12
+  anticipation: 12
+  off_ball: 13
+  positioning: 6
   flair: 11
 - name: Adrián Niño
   number: 21
@@ -245,27 +269,3 @@ players:
   off_ball: 13
   positioning: 6
   flair: 10
-- name: Chupete
-  number: 9
-  role: FWD
-  speed: 14
-  skill: 12
-  strength: 13
-  save: 0
-  dribbling: 12
-  stamina: 14
-  passing: 10
-  shooting: 13
-  height_cm: 184
-  heading: 12
-  jumping: 13
-  discipline: 10
-  offensive: 13
-  penalty: 12
-  vision: 10
-  decisions: 11
-  composure: 12
-  anticipation: 12
-  off_ball: 13
-  positioning: 6
-  flair: 11

@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 17
   flair: 4
-- name: Khusanov
-  number: 45
-  role: DEF
-  speed: 19
-  skill: 14
-  strength: 17
-  save: 0
-  dribbling: 12
-  stamina: 16
-  passing: 13
-  shooting: 5
-  height_cm: 186
-  heading: 13
-  jumping: 16
-  discipline: 14
-  offensive: 20
-  penalty: 4
-  vision: 9
-  decisions: 13
-  composure: 14
-  anticipation: 16
-  off_ball: 6
-  positioning: 14
-  flair: 7
-- name: Rúben Dias
-  number: 3
-  role: DEF
-  speed: 12
-  skill: 16
-  strength: 18
-  save: 0
-  dribbling: 10
-  stamina: 15
-  passing: 16
-  shooting: 6
-  height_cm: 187
-  heading: 16
-  jumping: 18
-  discipline: 14
-  offensive: 20
-  penalty: 5
-  vision: 14
-  decisions: 17
-  composure: 17
-  anticipation: 18
-  off_ball: 6
-  positioning: 18
-  flair: 6
-- name: Guéhi
-  number: 6
-  role: DEF
-  speed: 15
-  skill: 16
-  strength: 16
-  save: 0
-  dribbling: 12
-  stamina: 16
-  passing: 16
-  shooting: 7
-  height_cm: 182
-  heading: 15
-  jumping: 16
-  discipline: 14
-  offensive: 20
-  penalty: 6
-  vision: 14
-  decisions: 16
-  composure: 17
-  anticipation: 16
-  off_ball: 8
-  positioning: 17
-  flair: 9
 - name: Gvardiol
   number: 24
   role: DEF
@@ -125,30 +53,78 @@ players:
   off_ball: 15
   positioning: 15
   flair: 13
-- name: Enzo Fernández
-  number: 17
-  role: MID
-  speed: 13
-  skill: 17
-  strength: 14
+- name: Guéhi
+  number: 6
+  role: DEF
+  speed: 15
+  skill: 16
+  strength: 16
   save: 0
-  dribbling: 14
+  dribbling: 12
   stamina: 16
-  passing: 18
-  shooting: 16
-  height_cm: 178
-  heading: 12
-  jumping: 14
-  discipline: 13
+  passing: 16
+  shooting: 7
+  height_cm: 182
+  heading: 15
+  jumping: 16
+  discipline: 14
   offensive: 20
-  penalty: 15
-  vision: 18
+  penalty: 6
+  vision: 14
   decisions: 16
-  composure: 15
+  composure: 17
   anticipation: 16
-  off_ball: 17
-  positioning: 12
-  flair: 15
+  off_ball: 8
+  positioning: 17
+  flair: 9
+- name: Rúben Dias
+  number: 3
+  role: DEF
+  speed: 12
+  skill: 16
+  strength: 18
+  save: 0
+  dribbling: 10
+  stamina: 15
+  passing: 16
+  shooting: 6
+  height_cm: 187
+  heading: 16
+  jumping: 18
+  discipline: 14
+  offensive: 20
+  penalty: 5
+  vision: 14
+  decisions: 17
+  composure: 17
+  anticipation: 18
+  off_ball: 6
+  positioning: 18
+  flair: 6
+- name: Khusanov
+  number: 45
+  role: DEF
+  speed: 19
+  skill: 14
+  strength: 17
+  save: 0
+  dribbling: 12
+  stamina: 16
+  passing: 13
+  shooting: 5
+  height_cm: 186
+  heading: 13
+  jumping: 16
+  discipline: 14
+  offensive: 20
+  penalty: 4
+  vision: 9
+  decisions: 13
+  composure: 14
+  anticipation: 16
+  off_ball: 6
+  positioning: 14
+  flair: 7
 - name: Anderson
   number: 5
   role: MID
@@ -173,30 +149,6 @@ players:
   off_ball: 13
   positioning: 16
   flair: 13
-- name: Ndiaye
-  number: 7
-  role: FWD
-  speed: 16
-  skill: 16
-  strength: 13
-  save: 0
-  dribbling: 17
-  stamina: 16
-  passing: 14
-  shooting: 15
-  height_cm: 180
-  heading: 9
-  jumping: 12
-  discipline: 10
-  offensive: 14
-  penalty: 14
-  vision: 14
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 16
-  positioning: 6
-  flair: 16
 - name: Cherki
   number: 10
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 15
   positioning: 6
   flair: 20
+- name: Enzo Fernández
+  number: 17
+  role: MID
+  speed: 13
+  skill: 17
+  strength: 14
+  save: 0
+  dribbling: 14
+  stamina: 16
+  passing: 18
+  shooting: 16
+  height_cm: 178
+  heading: 12
+  jumping: 14
+  discipline: 13
+  offensive: 20
+  penalty: 15
+  vision: 18
+  decisions: 16
+  composure: 15
+  anticipation: 16
+  off_ball: 17
+  positioning: 12
+  flair: 15
 - name: Doku
   number: 11
   role: FWD
@@ -269,6 +245,30 @@ players:
   off_ball: 20
   positioning: 5
   flair: 14
+- name: Ndiaye
+  number: 7
+  role: FWD
+  speed: 16
+  skill: 16
+  strength: 13
+  save: 0
+  dribbling: 17
+  stamina: 16
+  passing: 14
+  shooting: 15
+  height_cm: 180
+  heading: 9
+  jumping: 12
+  discipline: 10
+  offensive: 14
+  penalty: 14
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 16
+  positioning: 6
+  flair: 16
 bench:
 - name: Matheus Nunes
   number: 27
