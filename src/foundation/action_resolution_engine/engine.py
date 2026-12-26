@@ -811,7 +811,7 @@ class ActionResolutionEngine:
         return getattr(sim, "fouls_enabled", False) is True
 
     def _tackle_foul_base(self) -> float:
-        return self._sim_float("tackle_foul_base", 0.35)
+        return self._sim_float("tackle_foul_base", 0.39)
 
     def _foul_yellow_share(self) -> float:
         return self._sim_float("foul_yellow_share", 0.20)
@@ -1422,7 +1422,13 @@ class ActionResolutionEngine:
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
-                self.gsm.transfer_possession(pid, dribble_target)
+                poked = (self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
+                         if self._physics_3d() else None)
+                self.gsm.transfer_possession(pid, None if poked else dribble_target)
+                if poked:
+                    self.gsm.update_ball_velocity(poked)
+                    self.gsm.set_pass_landing_zone(None)
+                    self._last_touching_team = defender["team"]
                 self._dribble_records[pid] = {
                     "dribble_result": "failed",
                     "dribble_target": dribble_target,
@@ -1935,7 +1941,7 @@ class ActionResolutionEngine:
         """A defender who has just been dribbled past sometimes brings the man down."""
         if not self._fouls_enabled() or not self._physics_3d():
             return
-        base = self._sim_float("beaten_foul_base", 0.25)
+        base = self._sim_float("beaten_foul_base", 0.28)
         teams = {p["player_id"]: p["team"] for p in snap["players"].values()}
         for carrier, record in self._dribble_records.items():
             if record.get("dribble_result") != "success" or self._pending_kick is not None:

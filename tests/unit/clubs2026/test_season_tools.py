@@ -16,7 +16,7 @@ import calibrate_clubs  # noqa: E402
 import reality_check  # noqa: E402
 import season_check  # noqa: E402
 
-KEYS = ("possession", "shots", "on_target", "corners", "fouls", "offsides", "yellow", "xg", "passes", "goals")
+KEYS = ("possession", "shots", "on_target", "corners", "fouls", "offsides", "yellow", "xg", "passes", "goals", "throw_ins")
 
 
 def _game(home, away, seed, value):

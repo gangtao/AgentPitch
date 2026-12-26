@@ -277,7 +277,8 @@ def decide(game_state, player_state, history):
                 gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + OUT * drive * out * (0.7 + 2.0 * near)
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
-                loss = cost(lead) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
+                # a ball that misses its man near the line mostly goes out, and everybody is back in place
+                loss = cost(lead) * (1.0 - 0.5 * max(0.0, 1.0 - min(lead[1], H - lead[1]) / 10.0)) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
                 u = prob * (gain + hold) - (1.0 - prob) * loss - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (T["left"] * (cy - lead[1]) * d + wing * abs(lead[1] - cy)) / H
                 if a > 0.4:
