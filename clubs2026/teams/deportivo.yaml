@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 5
   penalty: 5
+  vision: 10
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 3
+  positioning: 14
+  flair: 4
 - name: Altimira
   number: 2
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 15
   penalty: 6
+  vision: 10
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 8
 - name: Noubi
   number: 4
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 15
   penalty: 5
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 5
 - name: Loureiro
   number: 15
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 15
   penalty: 5
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 5
 - name: Quagliata
   number: 12
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 15
   penalty: 7
+  vision: 10
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 8
 - name: Mella
   number: 11
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 10
   offensive: 10
   penalty: 11
+  vision: 12
+  decisions: 12
+  composure: 12
+  anticipation: 12
+  off_ball: 14
+  positioning: 7
+  flair: 16
 - name: Amatucci
   number: 16
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 14
   penalty: 8
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 12
 - name: Villares
   number: 8
   role: MID
@@ -140,6 +189,13 @@ players:
   discipline: 13
   offensive: 14
   penalty: 10
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 10
 - name: Carreño
   number: 26
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 10
   offensive: 10
   penalty: 11
+  vision: 12
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 13
+  positioning: 6
+  flair: 13
 - name: Aubameyang
   number: 7
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 10
   penalty: 15
+  vision: 13
+  decisions: 14
+  composure: 15
+  anticipation: 15
+  off_ball: 17
+  positioning: 3
+  flair: 14
 - name: Nsongo
   number: 32
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 10
   penalty: 12
+  vision: 9
+  decisions: 11
+  composure: 12
+  anticipation: 12
+  off_ball: 13
+  positioning: 6
+  flair: 11

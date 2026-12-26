@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 4
   penalty: 5
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 3
+  positioning: 14
+  flair: 4
 - name: Dest
   number: 8
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 12
   penalty: 8
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 13
 - name: Geertruida
   number: 2
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 12
   penalty: 9
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 8
 - name: Obispo
   number: 4
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 12
   penalty: 7
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 5
 - name: Gasiorowski
   number: 3
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 12
   penalty: 5
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 7
 - name: Sano
   number: 24
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 11
   penalty: 9
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 12
 - name: Til
   number: 20
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 11
   penalty: 14
+  vision: 13
+  decisions: 15
+  composure: 14
+  anticipation: 15
+  off_ball: 18
+  positioning: 11
+  flair: 9
 - name: Wanner
   number: 10
   role: MID
@@ -140,6 +189,13 @@ players:
   discipline: 13
   offensive: 11
   penalty: 12
+  vision: 16
+  decisions: 14
+  composure: 15
+  anticipation: 13
+  off_ball: 14
+  positioning: 8
+  flair: 17
 - name: Perišić
   number: 5
   role: FWD
@@ -157,6 +213,13 @@ players:
   discipline: 10
   offensive: 8
   penalty: 13
+  vision: 16
+  decisions: 16
+  composure: 17
+  anticipation: 15
+  off_ball: 16
+  positioning: 9
+  flair: 14
 - name: Pepi
   number: 9
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 8
   penalty: 15
+  vision: 10
+  decisions: 12
+  composure: 14
+  anticipation: 13
+  off_ball: 16
+  positioning: 6
+  flair: 11
 - name: Van Bommel
   number: 7
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 8
   penalty: 13
+  vision: 12
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 6
+  flair: 14

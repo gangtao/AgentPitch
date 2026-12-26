@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 6
   penalty: 5
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 11
+  off_ball: 3
+  positioning: 12
+  flair: 4
 - name: Puga
   number: 3
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 5
+  vision: 9
+  decisions: 11
+  composure: 11
+  anticipation: 12
+  off_ball: 7
+  positioning: 12
+  flair: 7
 - name: Recio
   number: 15
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 4
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 4
 - name: Berrocal
   number: 26
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 5
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 4
 - name: Óscar
   number: 27
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 5
+  vision: 9
+  decisions: 11
+  composure: 11
+  anticipation: 12
+  off_ball: 7
+  positioning: 12
+  flair: 6
 - name: Juan Cruz
   number: 19
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 10
+  vision: 12
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 13
+  positioning: 6
+  flair: 13
 - name: Rafa Rodríguez
   number: 14
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 9
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 11
 - name: Pablo Martínez
   number: 18
   role: MID
@@ -140,6 +189,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 10
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 11
 - name: Dani Lorenzo
   number: 22
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 16
   penalty: 9
+  vision: 13
+  decisions: 13
+  composure: 13
+  anticipation: 13
+  off_ball: 13
+  positioning: 11
+  flair: 11
 - name: Adrián Niño
   number: 21
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 12
+  vision: 9
+  decisions: 11
+  composure: 12
+  anticipation: 12
+  off_ball: 13
+  positioning: 6
+  flair: 10
 - name: Chupete
   number: 9
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 11
   penalty: 12
+  vision: 10
+  decisions: 11
+  composure: 12
+  anticipation: 12
+  off_ball: 13
+  positioning: 6
+  flair: 11

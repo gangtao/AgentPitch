@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 9
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 3
+  positioning: 14
+  flair: 4
 - name: Arnau Martínez
   number: 26
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Tárrega
   number: 5
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 6
 - name: Copete
   number: 3
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 9
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 8
+  positioning: 13
+  flair: 4
 - name: Gayà
   number: 14
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 7
+  vision: 14
+  decisions: 15
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 14
+  flair: 10
 - name: Rioja
   number: 11
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 11
+  vision: 13
+  decisions: 12
+  composure: 12
+  anticipation: 13
+  off_ball: 13
+  positioning: 6
+  flair: 13
 - name: Guido Rodríguez
   number: 2
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 19
   penalty: 8
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 8
 - name: Ugrinic
   number: 23
   role: MID
@@ -140,6 +189,13 @@ players:
   discipline: 13
   offensive: 19
   penalty: 11
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 12
 - name: Danjuma
   number: 7
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 12
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 6
+  flair: 14
 - name: Javi Guerra
   number: 8
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 13
   offensive: 19
   penalty: 13
+  vision: 15
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 16
+  positioning: 11
+  flair: 14
 - name: Sadiq
   number: 6
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 9
+  decisions: 12
+  composure: 13
+  anticipation: 13
+  off_ball: 14
+  positioning: 6
+  flair: 12
