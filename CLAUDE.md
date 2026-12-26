@@ -11,7 +11,7 @@ Agent Pitch is an LLM-powered soccer simulation where each player is an AI agent
 This open-source repository holds the platform: engine, design tools, viewer. Real clubs, national teams, their tactics and recorded matches are content and live in a separate repository, which depends on this one in a pinned version. So:
 
 - Never add real teams, players, or replays here, also not in tests, docs, or screenshots. Use invented ones.
-- Nothing here may need the content. Changes to the engine that shift match statistics are checked from the content repository.
+- Nothing here may need the content. Changes to the engine that shift match statistics are checked from the content repository; the *Simulate* workflow plays those seasons here, because public machines are free. Its logs are public: never print what a tool has written.
 
 ## Commands
 
