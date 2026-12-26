@@ -442,7 +442,7 @@ def decide(game_state, player_state, history):
                         s = s * xg(t)
                         if s > bs:
                             best, bs = (t, loft), s
-                if best is not None and bs > 0.075 - 0.07 * T["cross"] - 0.02 * (press < 3.0):
+                if best is not None and bs > 0.065 - 0.07 * T["cross"] - 0.02 * (press < 3.0):
                     return Pass(target_pos=best[0], power=17 if best[1] else 15, loft=best[1])
             step = (pos[0] + d * (6.0 if adv(pos) < 0.93 else 1.5), pos[1] + (gy - pos[1]) * tilt)
             ahead, rival = 9.0, None
