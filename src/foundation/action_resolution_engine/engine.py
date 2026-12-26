@@ -1246,6 +1246,11 @@ class ActionResolutionEngine:
         # cannot be tackled until the ball is in play.
         self._pending_kick = (kicker_id, tick)
 
+    def _dead_ball_wait(self, restart_type: str) -> int:
+        """Ticks until a ball that went out is played again: at corners the tall players come forward."""
+        ticks = int(self._sim_float("ball_out_ticks", 15))
+        return max(ticks, set_pieces.CORNER_TICKS) if restart_type == "corner_kick" and ticks else ticks
+
     def _advance_restart_walk(self, tick: int) -> None:
         """After movement: give the taker the ball once they reach it."""
         walk = self._restart_walk
@@ -2947,7 +2952,7 @@ class ActionResolutionEngine:
             kicker_id, restart_spot, receiving_team, tick, offside_exempt=True,
             exclusion_radius={"corner_kick": CORNER_EXCLUSION_RADIUS,
                               "throw_in": THROW_IN_EXCLUSION_RADIUS}.get(restart_type, 0.0),
-            wait=int(self._sim_float("ball_out_ticks", 15)) if self._physics_3d() else 0,
+            wait=self._dead_ball_wait(restart_type) if self._physics_3d() else 0,
         )
 
         ball_physics_records["system"] = {

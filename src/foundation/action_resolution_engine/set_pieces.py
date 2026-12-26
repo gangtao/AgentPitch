@@ -17,6 +17,7 @@ WALL_DISTANCE = 9.4              # Law 13 asks for 9.15 m
 WALL_SPACING = 0.65
 
 PENALTY_TICKS = 45               # everyone leaves the area, the taker walks up
+CORNER_TICKS = 55                # before a corner: time for everybody to take up a place
 PENALTY_CLEAR_DEPTH = 17.0       # distance from the goal line the others must keep
 PENALTY_SPEED = 24.0             # m/s
 PENALTY_XG = 0.76
