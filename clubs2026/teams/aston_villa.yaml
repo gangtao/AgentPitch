@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 15
   flair: 4
-- name: Cash
-  number: 2
-  role: DEF
-  speed: 16
-  skill: 14
-  strength: 14
-  save: 0
-  dribbling: 13
-  stamina: 17
-  passing: 14
-  shooting: 12
-  height_cm: 185
-  heading: 10
-  jumping: 13
-  discipline: 14
-  offensive: 20
-  penalty: 11
-  vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 9
-- name: Harwood-Bellis
-  number: 4
-  role: DEF
-  speed: 13
-  skill: 14
-  strength: 16
-  save: 0
-  dribbling: 10
-  stamina: 15
-  passing: 14
-  shooting: 9
-  height_cm: 188
-  heading: 16
-  jumping: 17
-  discipline: 14
-  offensive: 20
-  penalty: 8
-  vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 6
-- name: Pau Torres
-  number: 14
-  role: DEF
-  speed: 12
-  skill: 15
-  strength: 14
-  save: 0
-  dribbling: 13
-  stamina: 14
-  passing: 17
-  shooting: 7
-  height_cm: 192
-  heading: 13
-  jumping: 14
-  discipline: 14
-  offensive: 20
-  penalty: 6
-  vision: 17
-  decisions: 15
-  composure: 16
-  anticipation: 15
-  off_ball: 7
-  positioning: 14
-  flair: 11
 - name: Maatsen
   number: 22
   role: DEF
@@ -125,29 +53,77 @@ players:
   off_ball: 10
   positioning: 15
   flair: 11
-- name: Kamara
-  number: 8
-  role: MID
-  speed: 13
+- name: Pau Torres
+  number: 14
+  role: DEF
+  speed: 12
   skill: 15
-  strength: 15
+  strength: 14
   save: 0
   dribbling: 13
-  stamina: 15
-  passing: 15
-  shooting: 8
-  height_cm: 184
-  heading: 11
+  stamina: 14
+  passing: 17
+  shooting: 7
+  height_cm: 192
+  heading: 13
   jumping: 14
-  discipline: 13
+  discipline: 14
   offensive: 20
-  penalty: 7
-  vision: 14
-  decisions: 17
+  penalty: 6
+  vision: 17
+  decisions: 15
   composure: 16
-  anticipation: 17
-  off_ball: 9
-  positioning: 17
+  anticipation: 15
+  off_ball: 7
+  positioning: 14
+  flair: 11
+- name: Harwood-Bellis
+  number: 4
+  role: DEF
+  speed: 13
+  skill: 14
+  strength: 16
+  save: 0
+  dribbling: 10
+  stamina: 15
+  passing: 14
+  shooting: 9
+  height_cm: 188
+  heading: 16
+  jumping: 17
+  discipline: 14
+  offensive: 20
+  penalty: 8
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 6
+- name: Cash
+  number: 2
+  role: DEF
+  speed: 16
+  skill: 14
+  strength: 14
+  save: 0
+  dribbling: 13
+  stamina: 17
+  passing: 14
+  shooting: 12
+  height_cm: 185
+  heading: 10
+  jumping: 13
+  discipline: 14
+  offensive: 20
+  penalty: 11
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
   flair: 9
 - name: João Gomes
   number: 35
@@ -173,30 +149,6 @@ players:
   off_ball: 14
   positioning: 12
   flair: 12
-- name: Alysson
-  number: 47
-  role: FWD
-  speed: 18
-  skill: 14
-  strength: 11
-  save: 0
-  dribbling: 16
-  stamina: 14
-  passing: 12
-  shooting: 14
-  height_cm: 180
-  heading: 9
-  jumping: 11
-  discipline: 10
-  offensive: 14
-  penalty: 13
-  vision: 12
-  decisions: 12
-  composure: 13
-  anticipation: 12
-  off_ball: 14
-  positioning: 6
-  flair: 16
 - name: McGinn
   number: 7
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 15
   positioning: 13
   flair: 14
+- name: Kamara
+  number: 8
+  role: MID
+  speed: 13
+  skill: 15
+  strength: 15
+  save: 0
+  dribbling: 13
+  stamina: 15
+  passing: 15
+  shooting: 8
+  height_cm: 184
+  heading: 11
+  jumping: 14
+  discipline: 13
+  offensive: 20
+  penalty: 7
+  vision: 14
+  decisions: 17
+  composure: 16
+  anticipation: 17
+  off_ball: 9
+  positioning: 17
+  flair: 9
 - name: Manzambi
   number: 44
   role: FWD
@@ -269,3 +245,27 @@ players:
   off_ball: 14
   positioning: 6
   flair: 13
+- name: Alysson
+  number: 47
+  role: FWD
+  speed: 18
+  skill: 14
+  strength: 11
+  save: 0
+  dribbling: 16
+  stamina: 14
+  passing: 12
+  shooting: 14
+  height_cm: 180
+  heading: 9
+  jumping: 11
+  discipline: 10
+  offensive: 14
+  penalty: 13
+  vision: 12
+  decisions: 12
+  composure: 13
+  anticipation: 12
+  off_ball: 14
+  positioning: 6
+  flair: 16

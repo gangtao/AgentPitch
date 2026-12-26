@@ -133,6 +133,8 @@ A dict with the following structure:
 | `my_team` | `"team_a" \| "team_b"` | This player's team. |
 | `my_player_id` | `str` | This player's own ID, e.g. `"team_a_0"`. |
 
+**Left and right.** x grows to the right and y grows **down**, as in the match view. A team that attacks towards larger x has its left at small y; a team that attacks towards smaller x has it at large y. The side of a point is `(y - height / 2) * d`, with `d` = +1 or -1 for the direction of attack: negative is left, positive is right. Goals and shape change ends at half-time, so a left-back stays a left-back.
+
 #### `player_state` — this player's attributes
 
 Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `height_cm`, `jumping`, `heading`, the mental attributes below, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.

@@ -29,29 +29,53 @@ players:
   off_ball: 3
   positioning: 15
   flair: 4
-- name: Richards
-  number: 26
+- name: Chilwell
+  number: 33
   role: DEF
-  speed: 15
+  speed: 14
   skill: 14
-  strength: 16
+  strength: 12
   save: 0
-  dribbling: 11
-  stamina: 15
-  passing: 13
-  shooting: 7
-  height_cm: 188
-  heading: 15
-  jumping: 16
+  dribbling: 13
+  stamina: 12
+  passing: 14
+  shooting: 11
+  height_cm: 178
+  heading: 9
+  jumping: 11
   discipline: 14
   offensive: 18
-  penalty: 6
-  vision: 11
+  penalty: 10
+  vision: 12
   decisions: 14
   composure: 14
   anticipation: 15
   off_ball: 10
   positioning: 15
+  flair: 9
+- name: Canvot
+  number: 6
+  role: DEF
+  speed: 15
+  skill: 13
+  strength: 15
+  save: 0
+  dribbling: 11
+  stamina: 14
+  passing: 13
+  shooting: 5
+  height_cm: 188
+  heading: 13
+  jumping: 15
+  discipline: 14
+  offensive: 18
+  penalty: 4
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
   flair: 7
 - name: Disasi
   number: 5
@@ -77,29 +101,29 @@ players:
   off_ball: 9
   positioning: 14
   flair: 6
-- name: Canvot
-  number: 6
+- name: Richards
+  number: 26
   role: DEF
   speed: 15
-  skill: 13
-  strength: 15
+  skill: 14
+  strength: 16
   save: 0
   dribbling: 11
-  stamina: 14
+  stamina: 15
   passing: 13
-  shooting: 5
+  shooting: 7
   height_cm: 188
-  heading: 13
-  jumping: 15
+  heading: 15
+  jumping: 16
   discipline: 14
   offensive: 18
-  penalty: 4
+  penalty: 6
   vision: 11
-  decisions: 13
-  composure: 13
-  anticipation: 14
-  off_ball: 9
-  positioning: 14
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
   flair: 7
 - name: Mingueza
   number: 30
@@ -125,30 +149,30 @@ players:
   off_ball: 11
   positioning: 16
   flair: 10
-- name: Kamada
-  number: 18
+- name: Pino
+  number: 10
   role: MID
-  speed: 13
+  speed: 16
   skill: 15
-  strength: 12
+  strength: 11
   save: 0
-  dribbling: 14
-  stamina: 15
-  passing: 15
-  shooting: 13
-  height_cm: 184
-  heading: 11
-  jumping: 12
-  discipline: 13
-  offensive: 16
-  penalty: 12
-  vision: 15
-  decisions: 16
+  dribbling: 15
+  stamina: 16
+  passing: 14
+  shooting: 14
+  height_cm: 172
+  heading: 9
+  jumping: 11
+  discipline: 10
+  offensive: 12
+  penalty: 13
+  vision: 14
+  decisions: 14
   composure: 14
-  anticipation: 15
+  anticipation: 13
   off_ball: 15
-  positioning: 13
-  flair: 12
+  positioning: 9
+  flair: 15
 - name: Wharton
   number: 20
   role: MID
@@ -173,30 +197,30 @@ players:
   off_ball: 10
   positioning: 14
   flair: 14
-- name: Chilwell
-  number: 33
-  role: DEF
-  speed: 14
-  skill: 14
+- name: Kamada
+  number: 18
+  role: MID
+  speed: 13
+  skill: 15
   strength: 12
   save: 0
-  dribbling: 13
-  stamina: 12
-  passing: 14
-  shooting: 11
-  height_cm: 178
-  heading: 9
-  jumping: 11
-  discipline: 14
-  offensive: 18
-  penalty: 10
-  vision: 12
-  decisions: 14
+  dribbling: 14
+  stamina: 15
+  passing: 15
+  shooting: 13
+  height_cm: 184
+  heading: 11
+  jumping: 12
+  discipline: 13
+  offensive: 16
+  penalty: 12
+  vision: 15
+  decisions: 16
   composure: 14
   anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 9
+  off_ball: 15
+  positioning: 13
+  flair: 12
 - name: Osorio
   number: 24
   role: MID
@@ -220,30 +244,6 @@ players:
   anticipation: 14
   off_ball: 14
   positioning: 6
-  flair: 15
-- name: Pino
-  number: 10
-  role: MID
-  speed: 16
-  skill: 15
-  strength: 11
-  save: 0
-  dribbling: 15
-  stamina: 16
-  passing: 14
-  shooting: 14
-  height_cm: 172
-  heading: 9
-  jumping: 11
-  discipline: 10
-  offensive: 12
-  penalty: 13
-  vision: 14
-  decisions: 14
-  composure: 14
-  anticipation: 13
-  off_ball: 15
-  positioning: 9
   flair: 15
 - name: Mateta
   number: 14

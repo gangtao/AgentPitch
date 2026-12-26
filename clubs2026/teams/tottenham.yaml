@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 12
   flair: 4
-- name: Porro
-  number: 23
-  role: DEF
-  speed: 16
-  skill: 15
-  strength: 12
-  save: 0
-  dribbling: 14
-  stamina: 17
-  passing: 17
-  shooting: 13
-  height_cm: 176
-  heading: 8
-  jumping: 11
-  discipline: 14
-  offensive: 20
-  penalty: 12
-  vision: 17
-  decisions: 14
-  composure: 14
-  anticipation: 13
-  off_ball: 16
-  positioning: 11
-  flair: 14
-- name: Van Hecke
-  number: 6
-  role: DEF
-  speed: 14
-  skill: 15
-  strength: 16
-  save: 0
-  dribbling: 13
-  stamina: 15
-  passing: 16
-  shooting: 7
-  height_cm: 189
-  heading: 15
-  jumping: 16
-  discipline: 14
-  offensive: 20
-  penalty: 6
-  vision: 14
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
-  flair: 9
-- name: Van de Ven
-  number: 37
-  role: DEF
-  speed: 19
-  skill: 15
-  strength: 16
-  save: 0
-  dribbling: 13
-  stamina: 14
-  passing: 14
-  shooting: 8
-  height_cm: 193
-  heading: 14
-  jumping: 16
-  discipline: 14
-  offensive: 20
-  penalty: 7
-  vision: 12
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 13
-  positioning: 15
-  flair: 13
 - name: Robertson
   number: 3
   role: DEF
@@ -125,30 +53,78 @@ players:
   off_ball: 16
   positioning: 13
   flair: 11
-- name: Tonali
-  number: 16
-  role: MID
-  speed: 17
-  skill: 16
-  strength: 15
+- name: Van de Ven
+  number: 37
+  role: DEF
+  speed: 19
+  skill: 15
+  strength: 16
+  save: 0
+  dribbling: 13
+  stamina: 14
+  passing: 14
+  shooting: 8
+  height_cm: 193
+  heading: 14
+  jumping: 16
+  discipline: 14
+  offensive: 20
+  penalty: 7
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 13
+  positioning: 15
+  flair: 13
+- name: Van Hecke
+  number: 6
+  role: DEF
+  speed: 14
+  skill: 15
+  strength: 16
+  save: 0
+  dribbling: 13
+  stamina: 15
+  passing: 16
+  shooting: 7
+  height_cm: 189
+  heading: 15
+  jumping: 16
+  discipline: 14
+  offensive: 20
+  penalty: 6
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 9
+- name: Porro
+  number: 23
+  role: DEF
+  speed: 16
+  skill: 15
+  strength: 12
   save: 0
   dribbling: 14
-  stamina: 19
-  passing: 16
+  stamina: 17
+  passing: 17
   shooting: 13
-  height_cm: 181
-  heading: 11
-  jumping: 14
-  discipline: 13
+  height_cm: 176
+  heading: 8
+  jumping: 11
+  discipline: 14
   offensive: 20
   penalty: 12
-  vision: 16
-  decisions: 17
-  composure: 16
-  anticipation: 18
-  off_ball: 14
-  positioning: 17
-  flair: 11
+  vision: 17
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 16
+  positioning: 11
+  flair: 14
 - name: Mateus Fernandes
   number: 18
   role: MID
@@ -173,30 +149,6 @@ players:
   off_ball: 16
   positioning: 14
   flair: 15
-- name: Kudus
-  number: 20
-  role: FWD
-  speed: 16
-  skill: 16
-  strength: 16
-  save: 0
-  dribbling: 19
-  stamina: 15
-  passing: 14
-  shooting: 15
-  height_cm: 177
-  heading: 11
-  jumping: 14
-  discipline: 13
-  offensive: 20
-  penalty: 14
-  vision: 14
-  decisions: 13
-  composure: 15
-  anticipation: 13
-  off_ball: 14
-  positioning: 9
-  flair: 19
 - name: Maddison
   number: 10
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 14
   positioning: 7
   flair: 18
+- name: Tonali
+  number: 16
+  role: MID
+  speed: 17
+  skill: 16
+  strength: 15
+  save: 0
+  dribbling: 14
+  stamina: 19
+  passing: 16
+  shooting: 13
+  height_cm: 181
+  heading: 11
+  jumping: 14
+  discipline: 13
+  offensive: 20
+  penalty: 12
+  vision: 16
+  decisions: 17
+  composure: 16
+  anticipation: 18
+  off_ball: 14
+  positioning: 17
+  flair: 11
 - name: Tel
   number: 11
   role: FWD
@@ -269,6 +245,30 @@ players:
   off_ball: 17
   positioning: 8
   flair: 11
+- name: Kudus
+  number: 20
+  role: FWD
+  speed: 16
+  skill: 16
+  strength: 16
+  save: 0
+  dribbling: 19
+  stamina: 15
+  passing: 14
+  shooting: 15
+  height_cm: 177
+  heading: 11
+  jumping: 14
+  discipline: 13
+  offensive: 20
+  penalty: 14
+  vision: 14
+  decisions: 13
+  composure: 15
+  anticipation: 13
+  off_ball: 14
+  positioning: 9
+  flair: 19
 bench:
 - name: Adarabioyo
   number: 4

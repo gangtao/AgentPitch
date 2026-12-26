@@ -711,7 +711,8 @@ class GameStateManager:
     def swap_attack_direction(self) -> None:
         """Mirror attack directions at half-time.
 
-        Formula 4: new_anchor_x = field_width − old_anchor_x; y unchanged.
+        Formula 4: new_anchor = (field_width − x, field_height − y). Turning the
+        shape by 180 degrees keeps a left-back on the left (issue #245).
         Applies to: field.team_a_goal_x, field.team_b_goal_x, every player's
         formation_position, and the internal _anchors dict.
 
@@ -730,7 +731,7 @@ class GameStateManager:
                 self._swap_call_count,
             )
 
-        fw = self.state.field_width
+        fw, fh = self.state.field_width, self.state.field_height
 
         # Field goals
         self.state.field["team_a_goal_x"] = fw - self.state.field["team_a_goal_x"]
@@ -738,12 +739,12 @@ class GameStateManager:
 
         # Player formation positions
         for pid, pstate in self.state.players.items():
-            old_x, y = pstate["formation_position"]
-            pstate["formation_position"] = (fw - old_x, y)
+            old_x, old_y = pstate["formation_position"]
+            pstate["formation_position"] = (fw - old_x, fh - old_y)
 
         # Internal anchors
-        for pid, (old_x, y) in self.state._anchors.items():
-            self.state._anchors[pid] = (fw - old_x, y)
+        for pid, (old_x, old_y) in self.state._anchors.items():
+            self.state._anchors[pid] = (fw - old_x, fh - old_y)
 
     def set_pass_landing_zone(self, pos: tuple[float, float] | None) -> None:
         """Set or clear the pass landing zone.

@@ -3,12 +3,12 @@ Tests for GameStateManager.swap_attack_direction() method (Story 005).
 
 Covers all 9 acceptance criteria from the story implementation notes:
 AC-1: Single swap mirrors goal_x (both team_a_goal_x and team_b_goal_x)
-AC-2: Single swap mirrors formation_position for all 10 players, y unchanged
+AC-2: Single swap turns formation_position by 180 degrees for all 10 players (issue #245)
 AC-3: _anchors mirrored too
 AC-4: Live position UNCHANGED (only formation targets mirror)
 AC-5: Double-call returns to original + WARNING with "called 2 times"
 AC-6: Triple-call ends in mirrored state, WARNING only on even calls
-AC-7: y-coordinates never mirrored across any number of calls
+AC-7: y is mirrored together with x, so a left-back stays a left-back
 AC-8: Snapshot reflects swap (integration with Story 002)
 AC-9: Symmetry of mirror (midline = fixed point)
 """
@@ -18,6 +18,7 @@ import logging
 import pytest
 
 from src.core.game_state_manager import GameStateManager
+from src.foundation.formation_and_role_system import compute_anchors
 from tests.unit.game_state_manager.conftest import (
     _create_test_config,
     _create_test_anchors,
@@ -76,7 +77,7 @@ class TestAC1SingleSwapMirrorsGoalX:
 
 
 class TestAC2SingleSwapMirrorsFormationPositions:
-    """AC-2: Single swap mirrors formation_position for all 10 players, y unchanged."""
+    """AC-2: Single swap turns formation_position by 180 degrees for all 10 players (issue #245)."""
 
     def test_single_swap_mirrors_team_a_0_formation_position(self):
         """team_a_0 at (8.0, 30.0) should mirror to (92.0, 30.0)."""
@@ -124,27 +125,8 @@ class TestAC2SingleSwapMirrorsFormationPositions:
         for pid, original_pos in original_positions.items():
             current_pos = gsm.state.players[pid]["formation_position"]
             expected_x = 100.0 - original_pos[0]
-            expected_y = original_pos[1]  # y unchanged
+            expected_y = 60.0 - original_pos[1]
             assert current_pos == (expected_x, expected_y)
-
-    def test_single_swap_y_coordinates_unchanged_for_all_players(self):
-        """Y coordinates should remain unchanged for all 10 players."""
-        config = _create_test_config(field_width=100.0)
-        anchors = _create_test_anchors()
-        gsm = GameStateManager(config, anchors)
-
-        # Record original y coordinates
-        original_y_coords = {
-            pid: pstate["formation_position"][1]
-            for pid, pstate in gsm.state.players.items()
-        }
-
-        gsm.swap_attack_direction()
-
-        # Verify all y coordinates unchanged
-        for pid, original_y in original_y_coords.items():
-            current_y = gsm.state.players[pid]["formation_position"][1]
-            assert current_y == original_y
 
 
 class TestAC3AnchorsMirrored:
@@ -179,7 +161,7 @@ class TestAC3AnchorsMirrored:
         for pid, original_anchor in original_anchors.items():
             current_anchor = gsm.state._anchors[pid]
             expected_x = 100.0 - original_anchor[0]
-            expected_y = original_anchor[1]  # y unchanged
+            expected_y = 60.0 - original_anchor[1]
             assert current_anchor == (expected_x, expected_y)
 
 
@@ -371,68 +353,23 @@ class TestAC6TripleCallEndsInMirrored:
         assert len(warnings) == 1  # Still just the one from call 2
 
 
-class TestAC7YCoordinatesNeverMirrored:
-    """AC-7: y-coordinates never mirrored across any number of calls."""
+class TestAC7LeftStaysLeft:
+    """AC-7: y is mirrored together with x (issue #245)."""
 
-    def test_y_coordinates_invariant_across_multiple_swaps(self):
-        """Y coordinates should remain unchanged after any number of swaps."""
+    def test_order_from_the_left_survives_half_time(self):
         config = _create_test_config()
-        anchors = _create_test_anchors()
-        gsm = GameStateManager(config, anchors)
+        gsm = GameStateManager(config, compute_anchors(config))
 
-        # Record original y coordinates
-        original_y_coords = {
-            pid: pstate["formation_position"][1]
-            for pid, pstate in gsm.state.players.items()
-        }
+        def from_the_left(team):
+            """Defenders as the team sees them; y grows downwards."""
+            attacks_right = gsm.state.field[f"{team}_goal_x"] == 0.0
+            backs = [f"{team}_1", f"{team}_2"]
+            return sorted(backs, key=lambda pid: gsm.state.players[pid]["formation_position"][1], reverse=not attacks_right)
 
-        # Apply varying numbers of swaps to different test runs
-        for num_swaps in [1, 2, 3, 4, 5]:
-            # Reset GSM
-            gsm = GameStateManager(config, anchors)
-
-            # Apply swaps
-            for _ in range(num_swaps):
-                gsm.swap_attack_direction()
-
-            # Verify y coordinates unchanged
-            for pid, original_y in original_y_coords.items():
-                current_y = gsm.state.players[pid]["formation_position"][1]
-                assert current_y == original_y, f"Y changed after {num_swaps} swaps for {pid}"
-
-    def test_varied_y_coordinates_stay_unchanged(self):
-        """Test with non-standard y coordinates to ensure they're preserved."""
-        config = _create_test_config()
-
-        # Create anchors with varied y coordinates
-        varied_anchors = {
-            "team_a_0": (10.0, 5.0),
-            "team_a_1": (25.0, 15.0),
-            "team_a_2": (25.0, 45.0),
-            "team_a_3": (50.0, 10.0),
-            "team_a_4": (75.0, 55.0),
-            "team_b_0": (90.0, 50.0),
-            "team_b_1": (75.0, 40.0),
-            "team_b_2": (75.0, 20.0),
-            "team_b_3": (50.0, 35.0),
-            "team_b_4": (25.0, 25.0),
-        }
-
-        gsm = GameStateManager(config, varied_anchors)
-
-        # Record y coordinates
-        original_y_coords = {
-            pid: pstate["formation_position"][1]
-            for pid, pstate in gsm.state.players.items()
-        }
-
-        # Single swap
-        gsm.swap_attack_direction()
-
-        # Verify all y coordinates unchanged
-        for pid, original_y in original_y_coords.items():
-            current_y = gsm.state.players[pid]["formation_position"][1]
-            assert current_y == original_y
+        for _ in range(2):
+            assert from_the_left("team_a") == ["team_a_1", "team_a_2"]
+            assert from_the_left("team_b") == ["team_b_1", "team_b_2"]
+            gsm.swap_attack_direction()
 
 
 class TestAC8SnapshotReflectsSwap:
@@ -535,5 +472,5 @@ class TestAC9SymmetryOfMirror:
 
             gsm.swap_attack_direction()
 
-            # Should remain at midline
-            assert gsm.state.players["team_a_2"]["formation_position"] == (midline_x, 25.0)
+            # Stays at the midline, on the other side of the pitch
+            assert gsm.state.players["team_a_2"]["formation_position"] == (midline_x, 35.0)

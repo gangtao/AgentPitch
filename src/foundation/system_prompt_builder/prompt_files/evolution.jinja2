@@ -1,4 +1,4 @@
-{# version: 2.13 #}
+{# version: 2.14 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() callback used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -14,6 +14,11 @@ Goal mouth convention: goal_top > goal_bottom. Mouth height is (goal_top - goal_
 POSITIVE — never write (goal_bottom - goal_top); it is negative and silently breaks shot/aim
 gates. Center y = (goal_top + goal_bottom)/2. If the prior strategy contains
 (goal_bottom - goal_top), treat it as a bug and fix it.
+LEFT and RIGHT: x grows to the right and y grows DOWN, as on the screen. Seen by
+your team, left is at SMALL y while you attack towards larger x, and at LARGE y
+while you attack towards smaller x. So the side of a point is
+(y - height / 2) * d with d = +1 or -1 for the direction of attack: negative =
+left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 2: PRIOR STRATEGY ===
 Current strategy:

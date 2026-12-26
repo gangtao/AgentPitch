@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 18
   flair: 4
-- name: Szoboszlai
-  number: 8
-  role: DEF
-  speed: 16
-  skill: 17
-  strength: 15
-  save: 0
-  dribbling: 15
-  stamina: 19
-  passing: 17
-  shooting: 17
-  height_cm: 187
-  heading: 12
-  jumping: 14
-  discipline: 13
-  offensive: 20
-  penalty: 16
-  vision: 17
-  decisions: 16
-  composure: 16
-  anticipation: 16
-  off_ball: 16
-  positioning: 14
-  flair: 16
-- name: Araújo
-  number: 33
-  role: DEF
-  speed: 17
-  skill: 14
-  strength: 18
-  save: 0
-  dribbling: 11
-  stamina: 15
-  passing: 12
-  shooting: 8
-  height_cm: 188
-  heading: 17
-  jumping: 18
-  discipline: 14
-  offensive: 20
-  penalty: 7
-  vision: 9
-  decisions: 13
-  composure: 13
-  anticipation: 15
-  off_ball: 11
-  positioning: 15
-  flair: 6
-- name: Jacquet
-  number: 5
-  role: DEF
-  speed: 15
-  skill: 14
-  strength: 16
-  save: 0
-  dribbling: 12
-  stamina: 15
-  passing: 14
-  shooting: 6
-  height_cm: 188
-  heading: 15
-  jumping: 16
-  discipline: 14
-  offensive: 20
-  penalty: 5
-  vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 8
 - name: Kerkez
   number: 6
   role: DEF
@@ -125,30 +53,78 @@ players:
   off_ball: 10
   positioning: 15
   flair: 10
-- name: Mac Allister
-  number: 10
-  role: MID
-  speed: 13
+- name: Jacquet
+  number: 5
+  role: DEF
+  speed: 15
+  skill: 14
+  strength: 16
+  save: 0
+  dribbling: 12
+  stamina: 15
+  passing: 14
+  shooting: 6
+  height_cm: 188
+  heading: 15
+  jumping: 16
+  discipline: 14
+  offensive: 20
+  penalty: 5
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 8
+- name: Araújo
+  number: 33
+  role: DEF
+  speed: 17
+  skill: 14
+  strength: 18
+  save: 0
+  dribbling: 11
+  stamina: 15
+  passing: 12
+  shooting: 8
+  height_cm: 188
+  heading: 17
+  jumping: 18
+  discipline: 14
+  offensive: 20
+  penalty: 7
+  vision: 9
+  decisions: 13
+  composure: 13
+  anticipation: 15
+  off_ball: 11
+  positioning: 15
+  flair: 6
+- name: Szoboszlai
+  number: 8
+  role: DEF
+  speed: 16
   skill: 17
-  strength: 13
+  strength: 15
   save: 0
   dribbling: 15
-  stamina: 16
+  stamina: 19
   passing: 17
-  shooting: 15
-  height_cm: 176
+  shooting: 17
+  height_cm: 187
   heading: 12
-  jumping: 13
+  jumping: 14
   discipline: 13
   offensive: 20
-  penalty: 14
-  vision: 18
-  decisions: 18
-  composure: 17
-  anticipation: 18
-  off_ball: 15
-  positioning: 15
-  flair: 14
+  penalty: 16
+  vision: 17
+  decisions: 16
+  composure: 16
+  anticipation: 16
+  off_ball: 16
+  positioning: 14
+  flair: 16
 - name: Nyoni
   number: 42
   role: MID
@@ -173,30 +149,6 @@ players:
   off_ball: 15
   positioning: 13
   flair: 14
-- name: Gakpo
-  number: 18
-  role: FWD
-  speed: 16
-  skill: 16
-  strength: 15
-  save: 0
-  dribbling: 16
-  stamina: 16
-  passing: 15
-  shooting: 17
-  height_cm: 193
-  heading: 14
-  jumping: 15
-  discipline: 10
-  offensive: 14
-  penalty: 16
-  vision: 15
-  decisions: 15
-  composure: 15
-  anticipation: 14
-  off_ball: 16
-  positioning: 7
-  flair: 15
 - name: Wirtz
   number: 7
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 17
   positioning: 9
   flair: 19
+- name: Mac Allister
+  number: 10
+  role: MID
+  speed: 13
+  skill: 17
+  strength: 13
+  save: 0
+  dribbling: 15
+  stamina: 16
+  passing: 17
+  shooting: 15
+  height_cm: 176
+  heading: 12
+  jumping: 13
+  discipline: 13
+  offensive: 20
+  penalty: 14
+  vision: 18
+  decisions: 18
+  composure: 17
+  anticipation: 18
+  off_ball: 15
+  positioning: 15
+  flair: 14
 - name: Barcola
   number: 29
   role: FWD
@@ -269,6 +245,30 @@ players:
   off_ball: 19
   positioning: 5
   flair: 17
+- name: Gakpo
+  number: 18
+  role: FWD
+  speed: 16
+  skill: 16
+  strength: 15
+  save: 0
+  dribbling: 16
+  stamina: 16
+  passing: 15
+  shooting: 17
+  height_cm: 193
+  heading: 14
+  jumping: 15
+  discipline: 10
+  offensive: 14
+  penalty: 16
+  vision: 15
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 16
+  positioning: 7
+  flair: 15
 bench:
 - name: Gomez
   number: 2

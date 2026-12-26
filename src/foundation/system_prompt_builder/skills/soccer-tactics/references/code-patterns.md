@@ -39,28 +39,28 @@ ROLES = {
     "target_man": ((0.28, 0.50, 0.93, 0.08), (0.42, 0.62, 0.06), "top"),
     "false_nine": ((0.10, 0.45, 0.88, 0.08), (0.42, 0.64, 0.05), "between late"),
 }
-# by position group and size, from one touchline to the other: (role, side)
+# by position group and size, from left to right like the squad: (role, side); -1 = left
 PLAN = {
     ("DEF", 1): [("covering_cb", 0)],
-    ("DEF", 2): [("ball_cb", 1), ("covering_cb", -1)],
-    ("DEF", 3): [("ball_cb", 1), ("covering_cb", 0), ("ball_cb", -1)],
-    ("DEF", 4): [("attacking_fb", 1), ("ball_cb", 1), ("covering_cb", -1), ("full_back", -1)],
-    ("DEF", 5): [("wing_back", 1), ("man_marker", 1), ("libero", 0), ("man_marker", -1), ("wing_back", -1)],
+    ("DEF", 2): [("ball_cb", -1), ("covering_cb", 1)],
+    ("DEF", 3): [("ball_cb", -1), ("covering_cb", 0), ("ball_cb", 1)],
+    ("DEF", 4): [("attacking_fb", -1), ("ball_cb", -1), ("covering_cb", 1), ("full_back", 1)],
+    ("DEF", 5): [("wing_back", -1), ("man_marker", -1), ("libero", 0), ("man_marker", 1), ("wing_back", 1)],
     ("MID", 1): [("box_to_box", 0)],
-    ("MID", 2): [("anchor", 1), ("box_to_box", -1)],
-    ("MID", 3): [("mezzala", 1), ("anchor", 0), ("box_to_box", -1)],
-    ("MID", 4): [("winger", 1), ("playmaker", 1), ("box_to_box", -1), ("winger", -1)],
-    ("MID", 5): [("inside_forward", 1), ("playmaker", 1), ("number_10", 0), ("anchor", -1), ("winger", -1)],
+    ("MID", 2): [("anchor", -1), ("box_to_box", 1)],
+    ("MID", 3): [("mezzala", -1), ("anchor", 0), ("box_to_box", 1)],
+    ("MID", 4): [("winger", -1), ("playmaker", -1), ("box_to_box", 1), ("winger", 1)],
+    ("MID", 5): [("inside_forward", -1), ("playmaker", -1), ("number_10", 0), ("anchor", 1), ("winger", 1)],
     ("FWD", 1): [("advanced_forward", 0)],
-    ("FWD", 2): [("target_man", 1), ("advanced_forward", -1)],
-    ("FWD", 3): [("inside_forward", 1), ("advanced_forward", 0), ("winger", -1)],
+    ("FWD", 2): [("target_man", -1), ("advanced_forward", 1)],
+    ("FWD", 3): [("inside_forward", -1), ("advanced_forward", 0), ("winger", 1)],
 }
 # small teams (7 or fewer) need width from everybody
 SMALL = {
-    ("DEF", 2): [("full_back", 1), ("covering_cb", -1)],
-    ("MID", 2): [("wide_all_round", 1), ("wide_all_round", -1)],
-    ("MID", 3): [("wide_all_round", 1), ("anchor", 0), ("wide_all_round", -1)],
-    ("FWD", 2): [("inside_forward", 1), ("advanced_forward", 0)],
+    ("DEF", 2): [("full_back", -1), ("covering_cb", 1)],
+    ("MID", 2): [("wide_all_round", -1), ("wide_all_round", 1)],
+    ("MID", 3): [("wide_all_round", -1), ("anchor", 0), ("wide_all_round", 1)],
+    ("FWD", 2): [("inside_forward", -1), ("advanced_forward", 0)],
 }
 # team settings, see styles.md
 STYLE = {"press": 0.70, "line": 0.03, "keep": 0.03, "direct": 0.05, "width": 1.0, "shoot": 0.045, "mark": 2.0}

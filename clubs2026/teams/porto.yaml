@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 17
   flair: 4
-- name: Alberto Costa
-  number: 20
-  role: DEF
-  speed: 16
-  skill: 14
-  strength: 14
-  save: 0
-  dribbling: 14
-  stamina: 16
-  passing: 13
-  shooting: 9
-  height_cm: 186
-  heading: 11
-  jumping: 13
-  discipline: 14
-  offensive: 11
-  penalty: 8
-  vision: 11
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 10
-- name: Bednarek
-  number: 5
-  role: DEF
-  speed: 12
-  skill: 14
-  strength: 17
-  save: 0
-  dribbling: 9
-  stamina: 15
-  passing: 12
-  shooting: 7
-  height_cm: 189
-  heading: 16
-  jumping: 17
-  discipline: 14
-  offensive: 11
-  penalty: 6
-  vision: 10
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 5
-- name: Kiwior
-  number: 4
-  role: DEF
-  speed: 13
-  skill: 14
-  strength: 15
-  save: 0
-  dribbling: 12
-  stamina: 14
-  passing: 14
-  shooting: 8
-  height_cm: 189
-  heading: 14
-  jumping: 15
-  discipline: 14
-  offensive: 11
-  penalty: 7
-  vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 8
 - name: Zaidu
   number: 12
   role: DEF
@@ -125,53 +53,77 @@ players:
   off_ball: 9
   positioning: 14
   flair: 9
-- name: Froholdt
-  number: 8
-  role: MID
-  speed: 16
-  skill: 15
-  strength: 14
-  save: 0
-  dribbling: 14
-  stamina: 19
-  passing: 14
-  shooting: 14
-  height_cm: 187
-  heading: 11
-  jumping: 13
-  discipline: 13
-  offensive: 10
-  penalty: 13
-  vision: 14
-  decisions: 15
-  composure: 15
-  anticipation: 15
-  off_ball: 15
-  positioning: 13
-  flair: 13
-- name: Rosario
-  number: 13
-  role: MID
-  speed: 12
+- name: Kiwior
+  number: 4
+  role: DEF
+  speed: 13
   skill: 14
   strength: 15
   save: 0
-  dribbling: 11
-  stamina: 15
-  passing: 13
-  shooting: 9
-  height_cm: 188
-  heading: 13
+  dribbling: 12
+  stamina: 14
+  passing: 14
+  shooting: 8
+  height_cm: 189
+  heading: 14
   jumping: 15
-  discipline: 13
-  offensive: 10
-  penalty: 8
-  vision: 13
+  discipline: 14
+  offensive: 11
+  penalty: 7
+  vision: 12
   decisions: 14
   composure: 14
-  anticipation: 14
-  off_ball: 14
-  positioning: 12
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 8
+- name: Bednarek
+  number: 5
+  role: DEF
+  speed: 12
+  skill: 14
+  strength: 17
+  save: 0
+  dribbling: 9
+  stamina: 15
+  passing: 12
+  shooting: 7
+  height_cm: 189
+  heading: 16
+  jumping: 17
+  discipline: 14
+  offensive: 11
+  penalty: 6
+  vision: 10
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 5
+- name: Alberto Costa
+  number: 20
+  role: DEF
+  speed: 16
+  skill: 14
+  strength: 14
+  save: 0
+  dribbling: 14
+  stamina: 16
+  passing: 13
+  shooting: 9
+  height_cm: 186
+  heading: 11
+  jumping: 13
+  discipline: 14
+  offensive: 11
+  penalty: 8
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
   flair: 10
 - name: Gabri Veiga
   number: 10
@@ -197,28 +149,76 @@ players:
   off_ball: 16
   positioning: 9
   flair: 15
-- name: Pepê
-  number: 11
-  role: FWD
-  speed: 17
-  skill: 15
-  strength: 12
+- name: Rosario
+  number: 13
+  role: MID
+  speed: 12
+  skill: 14
+  strength: 15
   save: 0
-  dribbling: 16
-  stamina: 17
+  dribbling: 11
+  stamina: 15
   passing: 13
-  shooting: 13
-  height_cm: 175
-  heading: 8
-  jumping: 11
-  discipline: 10
-  offensive: 7
-  penalty: 12
+  shooting: 9
+  height_cm: 188
+  heading: 13
+  jumping: 15
+  discipline: 13
+  offensive: 10
+  penalty: 8
   vision: 13
   decisions: 14
   composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 10
+- name: Froholdt
+  number: 8
+  role: MID
+  speed: 16
+  skill: 15
+  strength: 14
+  save: 0
+  dribbling: 14
+  stamina: 19
+  passing: 14
+  shooting: 14
+  height_cm: 187
+  heading: 11
+  jumping: 13
+  discipline: 13
+  offensive: 10
+  penalty: 13
+  vision: 14
+  decisions: 15
+  composure: 15
   anticipation: 15
   off_ball: 15
+  positioning: 13
+  flair: 13
+- name: William Gomes
+  number: 7
+  role: FWD
+  speed: 17
+  skill: 14
+  strength: 11
+  save: 0
+  dribbling: 16
+  stamina: 14
+  passing: 12
+  shooting: 14
+  height_cm: 174
+  heading: 7
+  jumping: 10
+  discipline: 10
+  offensive: 7
+  penalty: 13
+  vision: 12
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 14
   positioning: 6
   flair: 15
 - name: Samu
@@ -245,27 +245,27 @@ players:
   off_ball: 17
   positioning: 4
   flair: 10
-- name: William Gomes
-  number: 7
+- name: Pepê
+  number: 11
   role: FWD
   speed: 17
-  skill: 14
-  strength: 11
+  skill: 15
+  strength: 12
   save: 0
   dribbling: 16
-  stamina: 14
-  passing: 12
-  shooting: 14
-  height_cm: 174
-  heading: 7
-  jumping: 10
+  stamina: 17
+  passing: 13
+  shooting: 13
+  height_cm: 175
+  heading: 8
+  jumping: 11
   discipline: 10
   offensive: 7
-  penalty: 13
-  vision: 12
-  decisions: 13
+  penalty: 12
+  vision: 13
+  decisions: 14
   composure: 14
-  anticipation: 14
-  off_ball: 14
+  anticipation: 15
+  off_ball: 15
   positioning: 6
   flair: 15

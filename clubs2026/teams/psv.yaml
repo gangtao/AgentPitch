@@ -29,78 +29,6 @@ players:
   off_ball: 3
   positioning: 14
   flair: 4
-- name: Dest
-  number: 8
-  role: DEF
-  speed: 17
-  skill: 15
-  strength: 11
-  save: 0
-  dribbling: 17
-  stamina: 14
-  passing: 14
-  shooting: 9
-  height_cm: 175
-  heading: 7
-  jumping: 10
-  discipline: 14
-  offensive: 12
-  penalty: 8
-  vision: 12
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
-  flair: 13
-- name: Geertruida
-  number: 2
-  role: DEF
-  speed: 15
-  skill: 15
-  strength: 15
-  save: 0
-  dribbling: 12
-  stamina: 16
-  passing: 14
-  shooting: 10
-  height_cm: 185
-  heading: 14
-  jumping: 15
-  discipline: 14
-  offensive: 12
-  penalty: 9
-  vision: 12
-  decisions: 15
-  composure: 15
-  anticipation: 16
-  off_ball: 11
-  positioning: 16
-  flair: 8
-- name: Obispo
-  number: 4
-  role: DEF
-  speed: 14
-  skill: 13
-  strength: 15
-  save: 0
-  dribbling: 9
-  stamina: 14
-  passing: 13
-  shooting: 8
-  height_cm: 185
-  heading: 13
-  jumping: 15
-  discipline: 14
-  offensive: 12
-  penalty: 7
-  vision: 11
-  decisions: 13
-  composure: 13
-  anticipation: 14
-  off_ball: 9
-  positioning: 14
-  flair: 5
 - name: Gasiorowski
   number: 3
   role: DEF
@@ -125,54 +53,78 @@ players:
   off_ball: 9
   positioning: 14
   flair: 7
-- name: Sano
-  number: 24
-  role: MID
+- name: Obispo
+  number: 4
+  role: DEF
+  speed: 14
+  skill: 13
+  strength: 15
+  save: 0
+  dribbling: 9
+  stamina: 14
+  passing: 13
+  shooting: 8
+  height_cm: 185
+  heading: 13
+  jumping: 15
+  discipline: 14
+  offensive: 12
+  penalty: 7
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 5
+- name: Geertruida
+  number: 2
+  role: DEF
   speed: 15
   skill: 15
-  strength: 13
-  save: 0
-  dribbling: 13
-  stamina: 18
-  passing: 14
-  shooting: 10
-  height_cm: 176
-  heading: 9
-  jumping: 12
-  discipline: 13
-  offensive: 11
-  penalty: 9
-  vision: 14
-  decisions: 15
-  composure: 15
-  anticipation: 15
-  off_ball: 15
-  positioning: 13
-  flair: 12
-- name: Til
-  number: 20
-  role: MID
-  speed: 13
-  skill: 14
-  strength: 14
+  strength: 15
   save: 0
   dribbling: 12
   stamina: 16
-  passing: 13
-  shooting: 15
-  height_cm: 186
+  passing: 14
+  shooting: 10
+  height_cm: 185
   heading: 14
   jumping: 15
-  discipline: 13
-  offensive: 11
-  penalty: 14
-  vision: 13
+  discipline: 14
+  offensive: 12
+  penalty: 9
+  vision: 12
   decisions: 15
-  composure: 14
-  anticipation: 15
-  off_ball: 18
-  positioning: 11
-  flair: 9
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 8
+- name: Dest
+  number: 8
+  role: DEF
+  speed: 17
+  skill: 15
+  strength: 11
+  save: 0
+  dribbling: 17
+  stamina: 14
+  passing: 14
+  shooting: 9
+  height_cm: 175
+  heading: 7
+  jumping: 10
+  discipline: 14
+  offensive: 12
+  penalty: 8
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 13
 - name: Wanner
   number: 10
   role: MID
@@ -197,29 +149,77 @@ players:
   off_ball: 14
   positioning: 8
   flair: 17
-- name: Perišić
-  number: 5
-  role: FWD
-  speed: 12
+- name: Til
+  number: 20
+  role: MID
+  speed: 13
+  skill: 14
+  strength: 14
+  save: 0
+  dribbling: 12
+  stamina: 16
+  passing: 13
+  shooting: 15
+  height_cm: 186
+  heading: 14
+  jumping: 15
+  discipline: 13
+  offensive: 11
+  penalty: 14
+  vision: 13
+  decisions: 15
+  composure: 14
+  anticipation: 15
+  off_ball: 18
+  positioning: 11
+  flair: 9
+- name: Sano
+  number: 24
+  role: MID
+  speed: 15
   skill: 15
   strength: 13
   save: 0
   dribbling: 13
-  stamina: 13
-  passing: 16
+  stamina: 18
+  passing: 14
+  shooting: 10
+  height_cm: 176
+  heading: 9
+  jumping: 12
+  discipline: 13
+  offensive: 11
+  penalty: 9
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 12
+- name: Van Bommel
+  number: 7
+  role: FWD
+  speed: 15
+  skill: 14
+  strength: 13
+  save: 0
+  dribbling: 15
+  stamina: 14
+  passing: 12
   shooting: 14
   height_cm: 186
-  heading: 14
-  jumping: 14
+  heading: 9
+  jumping: 12
   discipline: 10
   offensive: 8
   penalty: 13
-  vision: 16
-  decisions: 16
-  composure: 17
-  anticipation: 15
-  off_ball: 16
-  positioning: 9
+  vision: 12
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 6
   flair: 14
 - name: Pepi
   number: 9
@@ -245,27 +245,27 @@ players:
   off_ball: 16
   positioning: 6
   flair: 11
-- name: Van Bommel
-  number: 7
+- name: Perišić
+  number: 5
   role: FWD
-  speed: 15
-  skill: 14
+  speed: 12
+  skill: 15
   strength: 13
   save: 0
-  dribbling: 15
-  stamina: 14
-  passing: 12
+  dribbling: 13
+  stamina: 13
+  passing: 16
   shooting: 14
   height_cm: 186
-  heading: 9
-  jumping: 12
+  heading: 14
+  jumping: 14
   discipline: 10
   offensive: 8
   penalty: 13
-  vision: 12
-  decisions: 13
-  composure: 14
-  anticipation: 14
-  off_ball: 14
-  positioning: 6
+  vision: 16
+  decisions: 16
+  composure: 17
+  anticipation: 15
+  off_ball: 16
+  positioning: 9
   flair: 14

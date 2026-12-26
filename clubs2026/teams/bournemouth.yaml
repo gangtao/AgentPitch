@@ -29,29 +29,53 @@ players:
   off_ball: 3
   positioning: 15
   flair: 4
-- name: Smith
-  number: 15
+- name: Truffert
+  number: 3
   role: DEF
-  speed: 12
-  skill: 13
+  speed: 17
+  skill: 14
   strength: 13
   save: 0
-  dribbling: 11
-  stamina: 13
-  passing: 13
-  shooting: 8
-  height_cm: 174
+  dribbling: 14
+  stamina: 18
+  passing: 14
+  shooting: 9
+  height_cm: 175
   heading: 9
   jumping: 12
   discipline: 14
   offensive: 20
-  penalty: 7
-  vision: 11
-  decisions: 13
-  composure: 13
-  anticipation: 14
-  off_ball: 9
-  positioning: 14
+  penalty: 8
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 10
+- name: António Silva
+  number: 14
+  role: DEF
+  speed: 13
+  skill: 14
+  strength: 15
+  save: 0
+  dribbling: 11
+  stamina: 15
+  passing: 14
+  shooting: 6
+  height_cm: 187
+  heading: 14
+  jumping: 15
+  discipline: 14
+  offensive: 20
+  penalty: 5
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
   flair: 7
 - name: Hill
   number: 5
@@ -77,78 +101,30 @@ players:
   off_ball: 9
   positioning: 14
   flair: 7
-- name: António Silva
-  number: 14
+- name: Smith
+  number: 15
   role: DEF
-  speed: 13
-  skill: 14
-  strength: 15
-  save: 0
-  dribbling: 11
-  stamina: 15
-  passing: 14
-  shooting: 6
-  height_cm: 187
-  heading: 14
-  jumping: 15
-  discipline: 14
-  offensive: 20
-  penalty: 5
-  vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 7
-- name: Truffert
-  number: 3
-  role: DEF
-  speed: 17
-  skill: 14
+  speed: 12
+  skill: 13
   strength: 13
   save: 0
-  dribbling: 14
-  stamina: 18
-  passing: 14
-  shooting: 9
-  height_cm: 175
+  dribbling: 11
+  stamina: 13
+  passing: 13
+  shooting: 8
+  height_cm: 174
   heading: 9
   jumping: 12
   discipline: 14
   offensive: 20
-  penalty: 8
-  vision: 12
-  decisions: 14
-  composure: 14
-  anticipation: 15
-  off_ball: 10
-  positioning: 15
-  flair: 10
-- name: Adams
-  number: 12
-  role: MID
-  speed: 15
-  skill: 14
-  strength: 14
-  save: 0
-  dribbling: 12
-  stamina: 17
-  passing: 13
-  shooting: 9
-  height_cm: 175
-  heading: 10
-  jumping: 13
-  discipline: 13
-  offensive: 20
-  penalty: 8
-  vision: 13
-  decisions: 14
-  composure: 14
+  penalty: 7
+  vision: 11
+  decisions: 13
+  composure: 13
   anticipation: 14
-  off_ball: 14
-  positioning: 12
-  flair: 11
+  off_ball: 9
+  positioning: 14
+  flair: 7
 - name: Scott
   number: 8
   role: MID
@@ -173,30 +149,6 @@ players:
   off_ball: 13
   positioning: 13
   flair: 13
-- name: Rayan
-  number: 37
-  role: FWD
-  speed: 17
-  skill: 14
-  strength: 14
-  save: 0
-  dribbling: 15
-  stamina: 15
-  passing: 12
-  shooting: 15
-  height_cm: 185
-  heading: 12
-  jumping: 14
-  discipline: 10
-  offensive: 14
-  penalty: 14
-  vision: 12
-  decisions: 12
-  composure: 14
-  anticipation: 13
-  off_ball: 15
-  positioning: 5
-  flair: 16
 - name: Kluivert
   number: 19
   role: MID
@@ -221,6 +173,30 @@ players:
   off_ball: 16
   positioning: 7
   flair: 14
+- name: Adams
+  number: 12
+  role: MID
+  speed: 15
+  skill: 14
+  strength: 14
+  save: 0
+  dribbling: 12
+  stamina: 17
+  passing: 13
+  shooting: 9
+  height_cm: 175
+  heading: 10
+  jumping: 13
+  discipline: 13
+  offensive: 20
+  penalty: 8
+  vision: 13
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 11
 - name: Tavernier
   number: 16
   role: FWD
@@ -269,3 +245,27 @@ players:
   off_ball: 17
   positioning: 6
   flair: 13
+- name: Rayan
+  number: 37
+  role: FWD
+  speed: 17
+  skill: 14
+  strength: 14
+  save: 0
+  dribbling: 15
+  stamina: 15
+  passing: 12
+  shooting: 15
+  height_cm: 185
+  heading: 12
+  jumping: 14
+  discipline: 10
+  offensive: 14
+  penalty: 14
+  vision: 12
+  decisions: 12
+  composure: 14
+  anticipation: 13
+  off_ball: 15
+  positioning: 5
+  flair: 16
