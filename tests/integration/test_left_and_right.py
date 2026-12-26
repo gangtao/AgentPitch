@@ -42,7 +42,7 @@ def ticks(tmp_path_factory):
 def test_wingers_and_full_backs_play_on_their_side(ticks, slot, club, half):
     config, log = ticks
     names = {p.name: p.player_id for p in getattr(config, slot).players}
-    records = [t for t in log.ticks if (t.tick >= len(log.ticks) // 2) == bool(half)]
+    records = [t for t in log._ticks if (t.tick >= len(log._ticks) // 2) == bool(half)]
     attacks_right = (slot == "team_a") != bool(half)
 
     def side(name):
