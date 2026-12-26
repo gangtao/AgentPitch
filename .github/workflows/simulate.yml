@@ -68,6 +68,7 @@ jobs:
 
   report:
     needs: play
+    if: ${{ !cancelled() }}   # one lost part does not spoil the rest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
