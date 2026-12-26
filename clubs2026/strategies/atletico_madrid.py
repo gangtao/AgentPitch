@@ -242,13 +242,13 @@ def decide(game_state, player_state, history):
                 behind = 0.6 if adv(lead) > off else 0.0
                 lead_, gap, late = race(fly)
                 if k:
-                    prob, power = chance(-1.9 + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
+                    prob, power = chance(-1.7 + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
                 else:
                     prob = chance(0.0 + 0.04 * player_state["passing"] + 0.18 * m + 0.1 * press + 0.66 * lead_ + 0.26 * gap - 2.0 * late
-                                  - behind - 0.05 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5 + 0.06 * (r - 6.0) - 0.025 * (D - 12.0))
+                                  - behind - 0.05 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5 + (1.0 - 0.6 * near) * (0.06 * (r - 6.0) - 0.025 * (D - 12.0)))
                 if D > 14.0:
                     lead_, gap, late = race(high)
-                    pl = chance(-1.2 + 0.11 * m + 0.01 * D + 0.12 * lead_ + 0.32 * gap - 2.0 * late - behind + 0.05 * (r - 5.0))
+                    pl = chance(-1.8 + 0.11 * m + 0.01 * D + 0.12 * lead_ + 0.32 * gap - 2.0 * late - behind + 0.05 * (r - 5.0))
                     if adv(lead) > 0.84 and abs(lead[1] - gy) < 11:
                         pl += 0.012 * (p.get("heading", 10) - 8)
                     if pl > prob:
@@ -257,7 +257,7 @@ def decide(game_state, player_state, history):
                     prob *= 0.93
                 a1 = adv(lead)
                 out = len([1 for o in ahead_ if ba < o < a1])
-                gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + OUT * drive * out
+                gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + OUT * drive * out * (0.7 + 2.0 * near)
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 loss = cost(lead) + max(peril(lead), peril(pos) * 0.5)
