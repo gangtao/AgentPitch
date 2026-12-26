@@ -139,7 +139,7 @@ players:
   heading: 10
   jumping: 13
   discipline: 13
-  offensive: 16
+  offensive: 17
   penalty: 8
   vision: 16
   decisions: 16
@@ -163,7 +163,7 @@ players:
   heading: 12
   jumping: 15
   discipline: 13
-  offensive: 16
+  offensive: 17
   penalty: 12
   vision: 14
   decisions: 17
@@ -211,7 +211,7 @@ players:
   heading: 14
   jumping: 16
   discipline: 13
-  offensive: 16
+  offensive: 17
   penalty: 15
   vision: 15
   decisions: 15
@@ -308,7 +308,7 @@ bench:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 16
+  offensive: 17
   penalty: 10
   vision: 16
   decisions: 17
@@ -332,7 +332,7 @@ bench:
   heading: 6
   jumping: 9
   discipline: 13
-  offensive: 16
+  offensive: 17
   penalty: 10
   vision: 15
   decisions: 15
@@ -356,7 +356,7 @@ bench:
   heading: 9
   jumping: 11
   discipline: 13
-  offensive: 16
+  offensive: 17
   penalty: 17
   vision: 19
   decisions: 17

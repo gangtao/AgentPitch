@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 5
+  offensive: 6
   penalty: 5
   vision: 10
   decisions: 14
@@ -43,7 +43,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 14
-  offensive: 16
+  offensive: 17
   penalty: 6
   vision: 11
   decisions: 13
@@ -67,7 +67,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 14
-  offensive: 16
+  offensive: 17
   penalty: 4
   vision: 10
   decisions: 13
@@ -91,7 +91,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 16
+  offensive: 17
   penalty: 4
   vision: 10
   decisions: 12
@@ -115,7 +115,7 @@ players:
   heading: 7
   jumping: 10
   discipline: 14
-  offensive: 16
+  offensive: 17
   penalty: 8
   vision: 10
   decisions: 13
@@ -139,7 +139,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 8
   vision: 14
   decisions: 13
@@ -163,7 +163,7 @@ players:
   heading: 11
   jumping: 14
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 10
   vision: 12
   decisions: 13
@@ -187,7 +187,7 @@ players:
   heading: 6
   jumping: 9
   discipline: 14
-  offensive: 16
+  offensive: 17
   penalty: 7
   vision: 10
   decisions: 13
@@ -211,7 +211,7 @@ players:
   heading: 7
   jumping: 9
   discipline: 13
-  offensive: 15
+  offensive: 16
   penalty: 11
   vision: 13
   decisions: 14
