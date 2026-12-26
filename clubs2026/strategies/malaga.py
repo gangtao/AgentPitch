@@ -14,6 +14,7 @@ WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cr
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
 GAP = 3.0   # how open the way and the gap must be for it, in metres
+HELP = 3 if T["keep"] > 0.5 else 2   # how many help the man on the ball
 NEAR = 9.0 + 4.0 * max(0.0, 1.0 - T["keep"])   # how close the helpers of the man on the ball come
 UP = {"CB": 0.33, "FB": 0.12, "WB": 0.08, "DM": 0.18, "CM": 0.12}   # how far behind the ball they are then
 JOIN = 0.4 + 0.5 * T["commit"]   # how strictly
@@ -386,7 +387,7 @@ def decide(game_state, player_state, history):
         slide = 0.22
     else:
         lo, hi = {"CB": (0.07, 0.47), "FB": (0.07, 0.48), "WB": (0.08, 0.5), "DM": (0.13, 0.50),
-                  "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
+                  "CM": (0.14, 0.53), "AM": (0.24, 0.63), "WM": (0.16, 0.55), "WG": (0.21, 0.61), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
         wide, slide = 0.72, 0.42
     if quiet:
@@ -507,7 +508,7 @@ def decide(game_state, player_state, history):
         return shift(home, adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
-    edge = off - 0.05 + 0.04 * T["behind"]
+    edge = off - 0.055 + 0.045 * T["behind"]
     if ba > 0.25:
         # the striker plays on the shoulder of the last defender, the wingers just behind
         if line == "ST":
@@ -548,7 +549,7 @@ def decide(game_state, player_state, history):
                         best, bs = t, s
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
-                MEM[2] = MEM[1] + REST * (1.0 if line == "ST" else 0.6)
+                MEM[2] = MEM[1] + REST * (1.2 if line == "ST" else 0.7)
         if own_ball and adv(pos) > off + 0.05:
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
@@ -558,10 +559,10 @@ def decide(game_state, player_state, history):
         near = P[cid]["position"]
         if abs(near[1] - cy) > 8.0 and cid != me_id and adv(pos) < ba + 0.12 and tick % 80 < 80 * T["overlap"]:
             return go(at(min(ba + 0.16, off - 0.006), cy + d * H * 0.45 * (1 if side > 0 else -1)), 1.0)
-    # Offer yourself: the three nearest to the man on the ball come close, each at another angle, the nearest
+    # Offer yourself: the two or three nearest to the man on the ball come close, each at another angle, the nearest
     # chooses first. He keeps it for a second only, so they move while the pass to him is on its way.
     # The others look for space around their place.
-    helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:3]
+    helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:HELP]
     helper = me_id in helpers and not asleep and not burst and line != "ST"     # near the box the attackers stay in it
     if man != MEM[8]:
         MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
@@ -591,7 +592,7 @@ def decide(game_state, player_state, history):
             room, away = min(9.0, near_opp(t)), dist(t, hub)
             s = 0.4 * room + (80.0 if line in RUNNERS else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.2 * dist(t, pos)
             s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
-            s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+            s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 1.5 * max(0.0, 7.0 - away)
             for q, p in mates:
                 if q != man:
                     s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
@@ -604,10 +605,10 @@ def decide(game_state, player_state, history):
         MEM[4] = best
     best = MEM[4] or home
     if line in RUNNERS and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
-        return go(best, 0.8)   # the forwards get up with the attack
+        return go(best, 0.8 if ba > 0.6 else 0.6)   # the forwards get up with the attack
     late = adv(best) - adv(pos)
     if ba > 0.5 and late > 0.08 and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
         return go(best, min(0.62, 0.35 + 2.0 * late))   # the attack must not leave him behind
-    if helper and dist(pos, best) > 3.5:
+    if helper and (dist(pos, best) > 3.5 or dist(pos, hub) < 6.0):
         return go(best, 0.45)
     return shift(best, burst)
