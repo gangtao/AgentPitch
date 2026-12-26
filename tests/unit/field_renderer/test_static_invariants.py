@@ -1,6 +1,7 @@
 """Tests for FR Story 001: static file invariants."""
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -83,3 +84,25 @@ def test_scripts_parse(script, tmp_path):
     copy.write_text((STATIC / script).read_text())
     run = subprocess.run(["node", "--check", str(copy)], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
+
+
+def _stop_notice_code(path):
+    text = path.read_text()
+    start = text.index("// ── Stoppage notices")
+    return text[start:text.index("// ── Scrub markers (goal pips)", start)]
+
+
+def test_stoppage_notices_are_the_same_in_both_viewers():
+    viewer = STATIC.parents[3] / "tools" / "match-viewer.html"
+    assert _stop_notice_code(STATIC / "app.js") == _stop_notice_code(viewer)
+    for page in (STATIC / "index.html", viewer):
+        assert 'id="stop-notice"' in page.read_text()
+
+
+def test_every_restart_type_of_the_engine_has_a_notice():
+    engine = STATIC.parents[2] / "foundation" / "action_resolution_engine"
+    source = "".join(p.read_text() for p in engine.rglob("*.py"))
+    kinds = set(re.findall(r'restart_type"?\s*[:=]\s*"(\w+)"', source))
+    assert "throw_in" in kinds and "free_kick_foul" in kinds
+    names = _stop_notice_code(STATIC / "app.js")
+    assert [k for k in sorted(kinds) if f"{k}:" not in names] == []

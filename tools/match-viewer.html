@@ -1357,6 +1357,69 @@
       100% { opacity: 0; transform: translate(-50%, -50%) scale(1.0); }
     }
 
+    /* Stoppage notice: the cause first, then the restart in the colour of the team that takes it */
+    .stop-notice {
+      position: absolute;
+      left: 50%;
+      top: 16%;
+      transform: translateX(-50%);
+      max-width: 90%;
+      pointer-events: none;
+      font-family: var(--font-disp);
+      text-align: center;
+      z-index: 4;
+      animation: stopFade 2.6s ease-out both;
+    }
+    .stop-notice.low { top: auto; bottom: 16%; }
+    .stop-notice[hidden], .stop-notice .card[hidden] { display: none; }
+    .stop-notice .cause {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 10px 22px;
+      background: #000;
+      color: #fff;
+    }
+    .stop-notice .what { font-weight: 700; font-size: 30px; line-height: 1.1; white-space: nowrap; }
+    .stop-notice .who { font-size: 16px; line-height: 1.2; color: #d5dae2; }
+    .stop-notice .who:empty { display: none; }
+    .stop-notice .card { width: 16px; height: 23px; border-radius: 2px; transform: rotate(8deg); flex: none; }
+    .stop-notice .card.yellow { background: #ffd60a; }
+    .stop-notice .card.red { background: #e5202b; }
+    .stop-notice .next {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 10px;
+      padding: 7px 22px;
+      color: #000;
+      font-size: 18px;
+      animation: stopNext 2.6s ease-out both;
+    }
+    .stop-notice .next.a { background: var(--a); }
+    .stop-notice .next.b { background: var(--b); }
+    .stop-notice .restart { font-weight: 700; }
+    @keyframes stopFade {
+      0%   { opacity: 0; }
+      6%   { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes stopNext {
+      0%, 24% { clip-path: inset(0 50%); }
+      34%, 100% { clip-path: inset(0); }
+    }
+    @media (max-width: 700px) {
+      .stop-notice .what { font-size: 20px; }
+      .stop-notice .who { font-size: 13px; }
+      .stop-notice .next { font-size: 14px; }
+      .stop-notice .cause, .stop-notice .next { padding-left: 14px; padding-right: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .stop-notice, .stop-notice .next { animation: none; }
+    }
+
     /* ── Scrubber ────────────────────────────────────────────── */
     .scrub {
       display: grid;
@@ -2010,6 +2073,10 @@
         <div id="goal-chyron" class="goal-chyron" hidden>
           <div class="word"></div>
           <div class="sub"></div>
+        </div>
+        <div id="stop-notice" class="stop-notice" role="status" hidden>
+          <div class="cause"><span class="card" role="img" hidden></span><span class="what"></span><span class="who"></span></div>
+          <div class="next"><span class="restart"></span><span class="team"></span></div>
         </div>
         <div id="match-waiting-overlay" class="match-waiting-overlay" hidden></div>
       </div>
@@ -3323,6 +3390,7 @@ const bugPossession = document.getElementById("bug-possession");
 const bugCarrier = document.getElementById("bug-carrier");
 const goalFlash = document.getElementById("goal-flash");
 const goalChyron = document.getElementById("goal-chyron");
+const stopNotice = document.getElementById("stop-notice");
 const scrub = document.getElementById("scrub-bar");
 const scrubFill = document.getElementById("scrub-fill");
 const scrubMarkers = document.getElementById("scrub-markers");
@@ -4156,7 +4224,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash",
+  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -4194,6 +4262,8 @@ function _holdAfterAdvance(from, to, now) {
     if (!reduced) _spawnConfetti(_goalTicks.get(to), now);
   } else if (_goalTicks.has(from)) {
     _holdUntil = now + KICKOFF_HOLD_MS;
+  } else if (_stops.some((s) => s.whistle && s.tick === to)) {
+    _holdUntil = now + WHISTLE_HOLD_MS / Math.max(1, playSpeed);
   }
 }
 
@@ -4296,6 +4366,7 @@ function extractEventRows(allTicksData) {
   _refreshPlayerLabels(allTicksData);
   _ingestSubstitutions(allTicksData);
   _indexGoals(allTicksData);
+  _indexStops(allTicksData);
   const rows = [];
   for (const t of allTicksData) {
     _labelTick = t.tick;
@@ -4659,6 +4730,80 @@ function _showGoalFx(ev) {
   goalChyron.style.animation = "none"; void goalChyron.offsetWidth;
   goalChyron.style.animation = "";
   setTimeout(() => { goalFlash.hidden = true; goalChyron.hidden = true; }, 1900);
+}
+
+// ── Stoppage notices (issue #246) ───────────────────────────────────
+// What stopped play, then what follows and for whom, on the pitch itself.
+const STOP_SHOW_MS = 2600;
+const WHISTLE_HOLD_MS = 900;   // the taker is quick: hold so the notice is read
+const RESTART_NAMES = {
+  free_kick_foul: "Free kick", free_kick_offside: "Free kick", penalty_kick: "Penalty",
+  throw_in: "Throw-in", corner_kick: "Corner", goal_kick: "Goal kick",
+  dropped_ball: "Dropped ball",
+};
+let _stops = [];
+let _stopTimer = 0;
+let _lastStopTick = -1;
+
+function _indexStops(ticks) {
+  _stops = [];
+  for (const t of ticks) {
+    const actions = t.actions || [];
+    for (const a of actions) {
+      const d = a.details || {};
+      const next = RESTART_NAMES[d.restart_type];
+      if (!next || !d.restart_team) continue;
+      const stop = { tick: t.tick, team: d.restart_team, next, what: "", who: "", card: null, whistle: true,
+        spot: d.restart_spot || d.position };
+      _labelTick = t.tick;
+      if (d.foul) {
+        const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
+        stop.what = "Foul";
+        stop.who = _label(d.offender_id) + (offence ? ` on ${_label(offence.details.fouled_player)}` : "");
+        stop.card = d.card || null;
+        if (d.sent_off) stop.who += ", sent off";
+      } else if (d.offside) {
+        stop.what = "Offside";
+        stop.who = _label(d.offender_id);
+      } else if (d.out_of_bounds) {
+        stop.what = d.over_bar ? "Over the bar" : "Out of play";
+        stop.whistle = false;
+      } else if (d.injury_stoppage) {
+        stop.what = "Injury";
+        stop.who = _label(d.injured_player);
+      } else continue;
+      _stops.push(stop);
+    }
+  }
+}
+
+window.addEventListener("renderer:tickChanged", () => {
+  const now = Math.floor(currentTick);
+  // As with goals, stoppages that a jump along the timeline skips stay silent.
+  const since = Math.max(_lastStopTick, now - 20);
+  const stop = _stops.findLast((s) => s.tick <= now && s.tick > since);
+  if (stop) _showStop(stop);
+  else if (now < _lastStopTick || now > _lastStopTick + 20) stopNotice.hidden = true;
+  _lastStopTick = now;
+});
+
+function _showStop(stop) {
+  const side = stop.team === "team_a" ? "a" : "b";
+  stopNotice.querySelector(".what").textContent = stop.what;
+  stopNotice.querySelector(".who").textContent = stop.who;
+  const card = stopNotice.querySelector(".card");
+  card.hidden = !stop.card;
+  card.className = `card ${stop.card || ""}`;
+  card.setAttribute("aria-label", `${stop.card} card`);
+  stopNotice.querySelector(".next").className = `next ${side}`;
+  stopNotice.querySelector(".restart").textContent = stop.next;
+  stopNotice.querySelector(".team").textContent = (side === "a" ? teamAName : teamBName).textContent;
+  // Flat view: stay off the half of the pitch where play stopped.
+  stopNotice.classList.toggle("low", !_view3D && !!stop.spot && stop.spot[1] < FIELD_H / 2);
+  stopNotice.hidden = false;
+  stopNotice.getAnimations({ subtree: true }).forEach((an) => { an.cancel(); an.play(); });
+  clearTimeout(_stopTimer);
+  _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, STOP_SHOW_MS);
 }
 
 // ── Scrub markers (goal pips) ───────────────────────────────────────
