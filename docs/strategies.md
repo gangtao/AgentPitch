@@ -80,7 +80,7 @@ The model uses the `generation.jinja2` prompt template (version and size shown u
 | `references/principles.md` | Build-up, pass selection, movement, block, pressing, marking, transitions, cover while attacking |
 | `references/set-pieces.md`, `code-patterns.md`, `evidence.md` | Set pieces; a complete example strategy; studies and articles used |
 
-The generation prompt always contains the playbook and, for Python, the example. It adds the entries that your prompt names; a formation brings its usual roles. The evolution prompt does the same with the comment at the top of the previous strategy. The folder is an ordinary skill, so assistants that support skills can also use it when you write a strategy together with them.
+The generation prompt always contains the playbook and, for Python, the example. It adds the entries that your prompt names; a formation brings its usual roles. The folder is an ordinary skill, so assistants that support skills can also use it when you write a strategy together with them.
 
 ## The `decide()` contract
 
@@ -210,7 +210,7 @@ data/strategies/
 
 The sidecar records who created the strategy (`"manual"` or `"llm"`), which provider and model were used, the original prompt, and token usage for LLM-generated strategies. It is written automatically — you do not need to manage it by hand.
 
-During a match, evolved copies are archived under the match log directory (`data/logs/<match-id>/strategies/`) so the full generation history is preserved for review.
+A match never changes a strategy. It keeps a copy of both strategies in its own directory (`data/matches/match_<match-id>/strategy_team_a.py`), so a replay shows what was played even if you edit the strategy later.
 
 ---
 

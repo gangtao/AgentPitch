@@ -1925,13 +1925,12 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "generation":      "generation.jinja2",
             "generation-js":   "generation-js.jinja2",
             "generation-rust": "generation-rust.jinja2",
-            "evolution":       "evolution.jinja2",
         }
         filename = template_filenames.get(mode)
         if filename is None:
             raise HTTPException(
                 status_code=400,
-                detail=f"Unknown mode '{mode}'. Use 'generation', 'generation-js', 'generation-rust', or 'evolution'.",
+                detail=f"Unknown mode '{mode}'. Use 'generation', 'generation-js' or 'generation-rust'.",
             )
 
         # src/api/http_server/app.py → up 2 levels = src/ → into foundation/...
@@ -2424,83 +2423,6 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         _settle("series", app.state.arena_dir, app.state.running_series)
         return JSONResponse(_list_series(arena_dir))
 
-    @app.get("/api/arena/{series_id}/diff/{team}/{match_n}")
-    async def get_series_strategy_diff(
-        series_id: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,128}$"),
-        team: str = PathParam(...),
-        match_n: int = PathParam(..., ge=1),
-    ):
-        """Compute unified diff between consecutive strategy versions for a team.
-
-        strategy_v(N) lives at arena/series_<id>/strategies/<team>/strategy_v{N}.py.
-        strategy_v(N-1) is the previous version (empty string for N=1, i.e. no prior).
-
-        Returns: { team, from_version: N-1, to_version: N, diff_text: str }
-        404 if series or strategy file not found.
-        422 if team is not 'team_a' or 'team_b'.
-        """
-        import difflib
-
-        if team not in ("team_a", "team_b"):
-            raise HTTPException(status_code=422, detail=f"team must be 'team_a' or 'team_b', got {team!r}")
-
-        log_dir = app.state.log_dir
-        storage_settings = _load_storage_config(log_dir)
-        data_home = Path(storage_settings["data_home"])
-        arena_dir = data_home / "arena"
-        s_dir = _series_dir(arena_dir, series_id)
-
-        if not s_dir.is_dir():
-            raise HTTPException(status_code=404, detail=f"Series '{series_id}' not found")
-
-        strat_dir = s_dir / "strategies" / team
-        _EXTS = (".py", ".js", ".rs")
-        current_path = next(
-            (strat_dir / f"strategy_v{match_n}{ext}" for ext in _EXTS
-             if (strat_dir / f"strategy_v{match_n}{ext}").exists()),
-            None,
-        )
-        if current_path is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Strategy file strategy_v{match_n} not found for {team} in series '{series_id}'",
-            )
-
-        current_lines = current_path.read_text(encoding="utf-8").splitlines(keepends=True)
-
-        from_version = match_n - 1
-        if from_version == 0:
-            prev_lines = []
-            prev_name = "(none)"
-        else:
-            prev_path = next(
-                (strat_dir / f"strategy_v{from_version}{ext}" for ext in _EXTS
-                 if (strat_dir / f"strategy_v{from_version}{ext}").exists()),
-                None,
-            )
-            if prev_path is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Prior strategy file strategy_v{from_version} not found for {team} in series '{series_id}'",
-                )
-            prev_lines = prev_path.read_text(encoding="utf-8").splitlines(keepends=True)
-            prev_name = prev_path.name
-
-        diff_lines = list(difflib.unified_diff(
-            prev_lines,
-            current_lines,
-            fromfile=prev_name,
-            tofile=current_path.name,
-        ))
-        diff_text = "".join(diff_lines)
-
-        return JSONResponse({
-            "team":         team,
-            "from_version": from_version,
-            "to_version":   match_n,
-            "diff_text":    diff_text,
-        })
-
     @app.get("/api/arena/{series_id}/stream")
     async def stream_series_events(series_id: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,128}$")):
         """Stream Arena series lifecycle events via Server-Sent Events.
@@ -2552,18 +2474,11 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
     @app.post("/api/arena")
     async def start_series(payload: StartSeriesPayload):
-        """Start a new Arena series by spawning agent-pitch run as a background subprocess.
+        """Start a series: two saved strategies play 3 or 5 matches.
 
-        Per ADR-0006 the API layer cannot import simulation modules — we shell
-        out to the CLI with --arena-id so the orchestrator handles PMEP and
-        strategy evolution across the series matches.
-
-        Steps:
-        1. Validate config_name exists on disk.
-        2. Generate series_id (timestamp-based).
-        3. Create arena/series_<id>/ directory + initial series.json.
-        4. Spawn subprocess: agent-pitch run --season-length N --arena-id <id>.
-        5. Return 201 { series_id }.
+        The API layer cannot import simulation modules (ADR-0006), so this
+        spawns `agent-pitch run` with --arena-id. It writes the results to
+        arena/series_<id>/series.json. Returns 201 { series_id }.
         """
         import subprocess
 
@@ -2577,6 +2492,11 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 status_code=404,
                 detail=f"Match config '{payload.config_name}' not found",
             )
+
+        strategy_paths = {
+            "team_a": _strategy_path(data_home, payload.strategy_a),
+            "team_b": _strategy_path(data_home, payload.strategy_b),
+        }
 
         # Determine season length from format
         season_length = 3 if payload.format == "3-match" else 5
@@ -2601,14 +2521,6 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         s_dir.mkdir(parents=True, exist_ok=True)
 
-        # Build human-readable model labels for series.json display
-        def _model_label(provider: "str | None", model: "str | None") -> str:
-            if provider and model:
-                return f"{provider}/{model}"
-            if provider:
-                return provider
-            return "global config"
-
         initial_series_json = {
             "series_id":     series_id,
             "format":        payload.format,
@@ -2618,12 +2530,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "completed_iso": None,
             "matches":       [],
             "score":         {"team_a": 0, "team_b": 0, "ties": 0},
-            "models": {
-                "team_a": _model_label(payload.team_a_provider, payload.team_a_model),
-                "team_b": _model_label(payload.team_b_provider, payload.team_b_model),
-                "team_a_language": payload.team_a_language or "python",
-                "team_b_language": payload.team_b_language or "python",
-            },
+            "strategies": {"team_a": payload.strategy_a, "team_b": payload.strategy_b},
         }
         _write_series_json(s_dir, initial_series_json)
 
@@ -2631,22 +2538,14 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             sys.executable, "-m", "src.cli", "run",
             "--config", str(config_path),
             "--season-length", str(season_length),
+            "--strategy-a", str(strategy_paths["team_a"]),
+            "--strategy-b", str(strategy_paths["team_b"]),
             "--arena-id", series_id,
             "--arena-dir", str(arena_dir),
             "--log-dir", str(matches_dir),
         ]
-        if payload.team_a_provider:
-            cmd.extend(["--provider-a", payload.team_a_provider])
-        if payload.team_a_model:
-            cmd.extend(["--model-a", payload.team_a_model])
-        if payload.team_b_provider:
-            cmd.extend(["--provider-b", payload.team_b_provider])
-        if payload.team_b_model:
-            cmd.extend(["--model-b", payload.team_b_model])
-        if payload.team_a_language:
-            cmd.extend(["--language-a", payload.team_a_language])
-        if payload.team_b_language:
-            cmd.extend(["--language-b", payload.team_b_language])
+        if payload.seed_override is not None:
+            cmd.extend(["--seed", str(payload.seed_override)])
         global_defaults_path = data_home / "global-defaults.yaml"
         if global_defaults_path.exists():
             cmd.extend(["--global-defaults", str(global_defaults_path)])
@@ -2750,25 +2649,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         # Resolve strategy paths via the library so the correct extension
         # (.py or .js) is used based on each strategy's recorded language.
-        def _resolve_strategy(name: str) -> Path:
-            try:
-                meta = lib_read_meta(data_home, name)
-            except (InvalidStrategyNameError, StrategyLibraryError):
-                meta = UNKNOWN_META
-            return lib_source_path(data_home, name, language=meta.language)
-
-        strategy_a_path = _resolve_strategy(payload.strategy_a)
-        strategy_b_path = _resolve_strategy(payload.strategy_b)
-        if not strategy_a_path.exists():
-            raise HTTPException(
-                status_code=404,
-                detail=f"Strategy '{payload.strategy_a}' not found",
-            )
-        if not strategy_b_path.exists():
-            raise HTTPException(
-                status_code=404,
-                detail=f"Strategy '{payload.strategy_b}' not found",
-            )
+        strategy_a_path = _strategy_path(data_home, payload.strategy_a)
+        strategy_b_path = _strategy_path(data_home, payload.strategy_b)
 
         # Refuse if a match dir with this id already exists
         match_dir = data_home / "matches" / f"match_{payload.match_id}"
@@ -3455,6 +3337,18 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         return JSONResponse(status_code=201, content={"league_id": league_id})
 
     return app
+
+
+def _strategy_path(data_home: Path, name: str) -> Path:
+    """File of a saved strategy, whatever its language. 404 when there is none."""
+    try:
+        language = lib_read_meta(data_home, name).language
+    except (InvalidStrategyNameError, StrategyLibraryError):
+        language = UNKNOWN_META.language
+    path = lib_source_path(data_home, name, language=language)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"Strategy '{name}' not found")
+    return path
 
 
 def _load_llm_config(data_home: Path) -> dict:

@@ -11,8 +11,6 @@
 #arena-new-view[hidden],
 #arena-live-section[hidden],
 #arena-result-banner[hidden],
-.arena-expandable-body[hidden],
-.arena-diff-body[hidden],
 #arena-form-error[hidden] {
   display: none !important;
 }
@@ -38,9 +36,6 @@
   overflow: hidden;
 }
 
-/* ── Action bar (List sub-view) ─────────────────────────────────*/
-/* ── Series list ────────────────────────────────────────────────*/
-/* ── Series row ─────────────────────────────────────────────────*/
 /* ── Status badge ───────────────────────────────────────────────*/
 .arena-running-dot {
   color: var(--amber, #f2c14b);
@@ -78,15 +73,6 @@
 }
 
 /* ── Breadcrumb ─────────────────────────────────────────────────*/
-.arena-breadcrumb {
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  height: 32px;
-  border-bottom: 1px solid var(--line, #242c34);
-  flex-shrink: 0;
-}
-
 .breadcrumb-link {
   background: none;
   border: none;
@@ -119,22 +105,6 @@
   background: var(--bg, #0a0d10);
 }
 
-.arena-series-header-models {
-  font-size: 11px;
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-model-label {
-  color: var(--ink, #e8edf1);
-}
-
-.arena-lang-tag {
-  font-size: 10px;
-  opacity: 0.75;
-  letter-spacing: 0.03em;
-}
-
 .arena-series-header-inner {
   display: flex;
   flex-wrap: wrap;
@@ -143,25 +113,10 @@
   font-size: 12px;
 }
 
-.arena-header-format {
-  font-size: 11px;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-header-sep {
-  color: var(--ink-dim, #9aa4ad);
-}
-
 .arena-header-score {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink, #e8edf1);
-}
-
-.arena-header-dash {
-  color: var(--ink-dim, #9aa4ad);
 }
 
 .arena-header-status {
@@ -169,14 +124,6 @@
   font-weight: 500;
   text-transform: uppercase;
   color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-status-running {
-  color: var(--ink, #e8edf1);
-}
-
-.arena-status-errored {
-  color: var(--amber, #f2c14b);
 }
 
 .arena-error-banner {
@@ -297,21 +244,7 @@
   font-size: 11px;
   color: var(--ink-dim, #9aa4ad);
   padding: 10px 16px;
-  display: flex;
-  flex-direction: column;
   gap: 4px;
-}
-
-.arena-live-line {
-  font-size: 12px;
-  color: var(--ink, #e8edf1);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.arena-live-sub {
-  font-size: 11px;
-  color: var(--ink-dim, #9aa4ad);
-  font-family: 'JetBrains Mono', monospace;
 }
 
 .arena-live-match-link {
@@ -347,13 +280,6 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-.arena-banner-subline {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-dim, #9aa4ad);
-  margin-top: 8px;
-}
-
 .arena-banner-sequence {
   font-size: 11px;
   font-weight: 400;
@@ -377,214 +303,6 @@
   background: rgba(255,255,255,0.20);
 }
 
-/* ── Expandable match row ───────────────────────────────────────*/
-.arena-expandable-row {
-  border-bottom: 1px solid rgba(255,255,255,0.15);
-}
-
-.arena-expandable-row-header {
-  display: flex;
-  align-items: center;
-  background: var(--panel, #11161b);
-  padding-right: 12px;
-}
-
-.arena-expandable-row-header:hover {
-  background: rgba(255,255,255,0.06);
-}
-
-.arena-expandable-header {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px;
-  height: 48px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--ink, #e8edf1);
-  text-align: left;
-  box-sizing: border-box;
-}
-
-.arena-view-match-btn {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.arena-expandable-header:focus {
-  outline: 2px solid #e8edf1;
-  outline-offset: -2px;
-}
-
-.arena-disclosure {
-  font-size: 11px;
-  color: var(--ink-dim, #9aa4ad);
-  flex-shrink: 0;
-}
-
-.arena-expandable-header[aria-expanded="true"] .arena-disclosure {
-  color: var(--ink, #e8edf1);
-}
-
-.arena-match-label {
-  font-size: 12px;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-.arena-match-result {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.arena-match-date {
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.arena-match-actions {
-  margin-left: auto;
-}
-
-.arena-expandable-body {
-  background: var(--bg, #0a0d10);
-  border-top: 1px solid rgba(255,255,255,0.06);
-}
-
-/* ── Strategy diff sub-row ──────────────────────────────────────*/
-.arena-diff-subrow {
-  border-bottom: 1px solid rgba(255,255,255,0.06);
-}
-
-.arena-diff-subrow:last-child {
-  border-bottom: none;
-}
-
-.arena-diff-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 24px;
-  height: 36px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--ink-dim, #9aa4ad);
-  text-align: left;
-  box-sizing: border-box;
-}
-
-.arena-diff-trigger:hover {
-  color: var(--ink, #e8edf1);
-}
-
-.arena-diff-trigger:focus {
-  outline: 2px solid #e8edf1;
-  outline-offset: -2px;
-}
-
-.arena-disclosure-inner {
-  font-size: 11px;
-  color: var(--ink-dimer, #5b6872);
-  flex-shrink: 0;
-}
-
-.arena-diff-trigger[aria-expanded="true"] .arena-disclosure-inner {
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-diff-label {
-  font-size: 11px;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-diff-body {
-  padding: 0 24px 8px;
-}
-
-/* ── Diff Viewer ────────────────────────────────────────────────*/
-.arena-diff-viewer {
-  background: #0f1117;
-  border: 1px solid rgba(255,255,255,0.10);
-  padding: 12px;
-  font-family: 'JetBrains Mono', 'Fira Mono', 'Consolas', monospace;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.5;
-  overflow-x: auto;
-  overflow-y: auto;
-  max-height: 320px;
-  margin: 0;
-  white-space: pre;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.20) transparent;
-}
-
-.arena-diff-viewer::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-
-.arena-diff-viewer::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.20);
-}
-
-.arena-diff-add {
-  display: block;
-  background: rgba(100,180,100,0.12);
-  color: #7ec98c;
-}
-
-.arena-diff-remove {
-  display: block;
-  background: rgba(220,100,80,0.12);
-  color: #e08070;
-}
-
-.arena-diff-context {
-  display: block;
-  color: var(--ink-dim, #9aa4ad);
-}
-
-.arena-diff-hunk {
-  display: block;
-  background: rgba(255,255,255,0.04);
-  color: var(--ink-dimer, #5b6872);
-}
-
-.arena-diff-loading {
-  padding: 8px 12px;
-  font-size: 11px;
-}
-
-.arena-diff-err {
-  padding: 8px 12px;
-  font-size: 11px;
-  color: var(--amber, #f2c14b);
-}
-
-.arena-diff-retry-link {
-  background: none;
-  border: none;
-  color: var(--amber, #f2c14b);
-  cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  text-decoration: underline;
-  padding: 0;
-}
-
-.arena-diff-retry-link:hover {
-  color: var(--ink, #e8edf1);
-}
-
 /* ── Config / provider footer ───────────────────────────────────*/
 .arena-config-footer {
   padding: 8px 16px;
@@ -596,18 +314,6 @@
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-}
-
-.arena-footer-line {
-  font-size: 11px;
-  font-weight: 400;
-  text-transform: uppercase;
-  color: var(--ink-dim, #9aa4ad);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.arena-footer-sep {
-  color: var(--ink-dimer, #5b6872);
 }
 
 /* ── New sub-view form ──────────────────────────────────────────*/
@@ -661,21 +367,12 @@
   color: var(--ink, #e8edf1);
 }
 
-/* ── Provider + model row ───────────────────────────────────────*/
 
 /* ── Help text ──────────────────────────────────────────────────*/
 #arena-new-view .field-help {
   font-size: 10px;
   color: var(--ink-dimer, #5b6872);
   font-family: 'JetBrains Mono', monospace;
-}
-
-/* ── Estimated time ─────────────────────────────────────────────*/
-.arena-est-value {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-dimer, #5b6872);
 }
 
 /* ── Form error ─────────────────────────────────────────────────*/
@@ -696,7 +393,6 @@
   border-top: 1px solid var(--line, #242c34);
 }
 
-/* ── Delete button color in list rows (matches .btn-danger from design-system) ─*/
 /* ── Dim text helper ────────────────────────────────────────────*/
 .dimer {
   color: var(--ink-dimer, #5b6872);
@@ -720,80 +416,9 @@
   overflow-x: auto;
 }
 
-.arena-stage-pipeline {
-  display: flex;
-  align-items: stretch;
-  min-width: fit-content;
-  gap: 0;
-}
-
-.arena-stage-arrow {
-  display: flex;
-  align-items: center;
-  padding: 0 3px;
-  color: var(--ink-dimer, #5b6872);
-  font-size: 0.7rem;
-  flex-shrink: 0;
-  align-self: center;
-}
-
-.arena-stage-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 10px;
-  min-width: 60px;
-  border: 1px solid var(--line, #242c34);
-  background: var(--panel, #11161b);
-  font-family: 'JetBrains Mono', monospace;
-  gap: 2px;
-}
-
-.arena-stage-label {
-  font-size: 0.65rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-dimer, #5b6872);
-}
-
-.arena-stage-time {
-  font-size: 0.7rem;
-  color: var(--ink-dimer, #5b6872);
-  white-space: nowrap;
-}
-
 /* Done state */
-.arena-stage-step.done .arena-stage-label,
-.arena-stage-step.done .arena-stage-time {
-  color: var(--ink-dim, #9aa4ad);
-}
-
 /* Active state */
-.arena-stage-step.active {
-  border-color: var(--ink-dim, #9aa4ad);
-  background: var(--panel, #11161b);
-}
-.arena-stage-step.active .arena-stage-label {
-  color: var(--ink, #e8edf1);
-}
-.arena-stage-step.active .arena-stage-time {
-  color: var(--ink, #e8edf1);
-}
-
 /* Pending state */
-.arena-stage-step.pending {
-  opacity: 0.4;
-}
-
 /* Current stage callout */
-.arena-current-callout {
-  margin-top: 6px;
-  font-size: 11px;
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--ink-dim, #9aa4ad);
-  line-height: 1.6;
-}
 
-.arena-stage-step.failed { color: var(--err); border-color: var(--err); opacity: 1; }
+.arena-no-matches { padding: 14px 16px; }

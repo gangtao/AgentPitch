@@ -1,125 +1,107 @@
-"""Tests for CLI Story 003: season loop + match execution."""
+"""`agent-pitch run` plays the given strategies and never changes them (issue #236)."""
 from __future__ import annotations
+
 import asyncio
+import json
 import sys
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-from src.orchestration.cli import _run_season
-
-
-def _make_config():
-    """Create mock config with team configurations."""
-    cfg = MagicMock()
-    cfg.team_a.llm_provider = "openai"
-    cfg.team_b.llm_provider = "anthropic"
-    return cfg
+from src.orchestration.cli import _run_season, main
+from tests.unit.game_state_manager.conftest import _create_test_config
 
 
 @pytest.fixture
-def patched_subsystems(monkeypatch):
-    """Patch CGP + TickEngine."""
-    # Patch CGP to succeed
-    cgp_spy = AsyncMock(return_value="def decide(s, c, h): return Hold()")
-    import src.foundation.code_generation_pipeline as cgp_mod
-    monkeypatch.setattr(cgp_mod, "generate_strategy", cgp_spy)
-
-    # Patch TickEngine
-    te_cls = MagicMock()
-    te_inst = MagicMock()
-    te_inst.run_match.return_value = MagicMock(name="MatchLog")
-    te_cls.return_value = te_inst
-
-    # Patch the import in the CLI module
-    import src.orchestration.tick_engine as te_mod
-    monkeypatch.setattr(te_mod, "TickEngine", te_cls)
-
-    return {"cgp": cgp_spy, "te_cls": te_cls, "te_inst": te_inst}
+def strategies(tmp_path):
+    paths = {}
+    for side, name in (("a", "press.py"), ("b", "block.js")):
+        path = tmp_path / "strategies" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"// {side}")
+        paths[f"strategy_{side}_path"] = str(path)
+    return paths
 
 
-def test_ac_cli_07_loop_runs_season_length_times(patched_subsystems):
-    """Season loop iterates exactly season_length times."""
-    cfg = _make_config()
-    asyncio.run(_run_season("x.yaml", 5, cfg))
-    assert patched_subsystems["te_inst"].run_match.call_count == 5
+@pytest.fixture
+def engine(monkeypatch):
+    """TickEngine whose matches end 2:1."""
+    instance = MagicMock()
+    instance.run_match.return_value._final_state = {"final_score": {"team_a": 2, "team_b": 1}}
+    monkeypatch.setattr("src.orchestration.tick_engine.TickEngine", MagicMock(return_value=instance))
+    return instance
 
 
-def test_ac_cli_08_tick_engine_called_per_match(patched_subsystems):
-    """TickEngine().run_match(config) called once per match."""
-    cfg = _make_config()
-    asyncio.run(_run_season("x.yaml", 3, cfg))
-    assert patched_subsystems["te_inst"].run_match.call_count == 3
+@pytest.fixture
+def config(tmp_path):
+    return _create_test_config(seed=42, log_dir=str(tmp_path), match_id="m")
 
 
-def test_match_start_line_printed(patched_subsystems, capsys):
-    """[season] match N/N starting printed at top of each iteration."""
-    cfg = _make_config()
-    asyncio.run(_run_season("x.yaml", 2, cfg))
-    captured = capsys.readouterr()
-    assert "match 1/2 starting" in captured.out
-    assert "match 2/2 starting" in captured.out
+def play(config, matches, **kwargs):
+    asyncio.run(_run_season("x.yaml", matches, config, **kwargs))
 
 
-def test_match_evolving_line_printed(patched_subsystems, capsys):
-    """[season] match N/N evolving... printed after run_match (requires ≥2 matches)."""
-    cfg = _make_config()
-    asyncio.run(_run_season("x.yaml", 2, cfg))
-    captured = capsys.readouterr()
-    assert "evolving" in captured.out
+def test_every_match_plays_the_same_strategies(engine, config, strategies, capsys):
+    play(config, 3, **strategies)
+    calls = engine.run_match.call_args_list
+    assert len(calls) == 3
+    for call in calls:
+        assert call.kwargs["team_codes"] == {"team_a": "// a", "team_b": "// b"}
+        assert call.kwargs["team_languages"] == {"team_a": "python", "team_b": "javascript"}
+    out = capsys.readouterr().out
+    assert "match 1/3 starting" in out and "match 3/3 complete | team_a 2 - team_b 1" in out
+    assert "season complete | 3 matches played" in out
 
 
-def test_tick_engine_exception_propagates(patched_subsystems):
-    """If TickEngine.run_match raises, the exception propagates (NOT caught)."""
-    cfg = _make_config()
-    patched_subsystems["te_inst"].run_match.side_effect = RuntimeError("fatal sim error")
+def test_every_match_has_its_own_seed(engine, config, strategies):
+    """With one seed for all, the matches of a series would be copies."""
+    play(config, 3, **strategies)
+    assert [c.args[0].match.seed for c in engine.run_match.call_args_list] == [42, 43, 44]
+
+
+def test_baseline_is_used_by_both_teams(engine, config, strategies):
+    play(config, 1, baseline_path=strategies["strategy_a_path"])
+    assert engine.run_match.call_args.kwargs["team_codes"] == {"team_a": "// a", "team_b": "// a"}
+
+
+def test_series_file_records_results_and_seeds(engine, config, strategies, tmp_path):
+    folder = tmp_path / "arena" / "series_s1"
+    folder.mkdir(parents=True)
+    (folder / "series.json").write_text(json.dumps({"status": "running", "matches": []}))
+    play(config, 3, arena_id="s1", arena_dir=str(tmp_path / "arena"), **strategies)
+
+    series = json.loads((folder / "series.json").read_text())
+    assert series["status"] == "complete" and series["score"]["team_a"] == 3
+    assert [(m["match_id"], m["seed"]) for m in series["matches"]] == [("s1-m1", 42), ("s1-m2", 43), ("s1-m3", 44)]
+    events = [json.loads(line)["event"] for line in (folder / "events.jsonl").read_text().splitlines()]
+    assert events == ["match-started", "match-completed"] * 3
+
+
+def test_engine_errors_are_not_hidden(engine, config, strategies):
+    engine.run_match.side_effect = RuntimeError("fatal sim error")
     with pytest.raises(RuntimeError, match="fatal sim error"):
-        asyncio.run(_run_season("x.yaml", 1, cfg))
+        play(config, 1, **strategies)
 
 
-def test_season_loop_uses_1_indexed_match_numbers(patched_subsystems, capsys):
-    """Match numbers are 1-indexed (1, 2, 3...) not 0-indexed."""
-    cfg = _make_config()
-    asyncio.run(_run_season("x.yaml", 3, cfg))
-    captured = capsys.readouterr()
-    assert "match 1/3" in captured.out
-    assert "match 2/3" in captured.out
-    assert "match 3/3" in captured.out
-    # Should not have match 0
-    assert "match 0/3" not in captured.out
+def test_match_modules_do_not_load_the_llm_pipelines():
+    """A match must not need a model: importing the season loop loads no provider."""
+    import subprocess
+    code = ("import sys, src.orchestration.cli, src.orchestration.tick_engine; "
+            "print([m for m in sys.modules if 'provider_abstraction.' in m or 'code_generation' in m or 'evolution' in m])")
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == "[]"
 
 
-def test_tick_engine_instantiated_per_match(patched_subsystems):
-    """TickEngine() is instantiated once per match (new instance each time)."""
-    cfg = _make_config()
-    asyncio.run(_run_season("x.yaml", 2, cfg))
-    # Should have been called twice (once per match)
-    assert patched_subsystems["te_cls"].call_count == 2
+@pytest.mark.parametrize("stop, code", [(KeyboardInterrupt, 130)])
+def test_stopping_a_season(monkeypatch, config, stop, code, capsys):
+    monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "x.yaml", "--season-length", "1", "--baseline", "s.py"])
+    monkeypatch.setattr("src.orchestration.cli.load_config", lambda p: config)
 
-
-def test_match_log_variable_created_but_unused(patched_subsystems):
-    """match_log variable is created per iteration (for Story 004)."""
-    cfg = _make_config()
-    # This test verifies the code structure compiles and runs without error
-    # The match_log variable is created but not used until Story 004
-    asyncio.run(_run_season("x.yaml", 1, cfg))
-    # If we get here without syntax/runtime errors, the variable creation works
-    assert patched_subsystems["te_inst"].run_match.call_count == 1
-
-
-def test_season_loop_after_cgp_success_only(patched_subsystems):
-    """Season loop only runs when CGP succeeds (not when CGP fails)."""
-    cfg = _make_config()
-
-    # First test: CGP succeeds → season loop runs
-    asyncio.run(_run_season("x.yaml", 2, cfg))
-    assert patched_subsystems["te_inst"].run_match.call_count == 2
-
-    # Reset for second test
-    patched_subsystems["te_inst"].run_match.reset_mock()
-    patched_subsystems["cgp"].side_effect = RuntimeError("CGP failed")
-
-    # Second test: CGP fails → season loop should not run
-    with pytest.raises(SystemExit):
-        asyncio.run(_run_season("x.yaml", 2, cfg))
-    assert patched_subsystems["te_inst"].run_match.call_count == 0
+    def interrupted(coroutine):
+        coroutine.close()
+        raise stop
+    monkeypatch.setattr("src.orchestration.cli.asyncio.run", interrupted)
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == code
+    assert "[agent_pitch] Season aborted." in capsys.readouterr().out

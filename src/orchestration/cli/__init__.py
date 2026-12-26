@@ -21,29 +21,22 @@ def _build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run")
     run.add_argument("--config", required=True)
     run.add_argument("--season-length", type=_positive_int, required=True)
-    # Dev-time bypass: use a fixed hand-written strategy for both teams.
-    # Skips CGP and PMEP entirely — no LLM calls. The same file is installed
-    # as `current.py` for team_a and team_b so the simulation framework can
-    # be validated without LLM-introduced variance.
+    # A match only plays strategies that exist; it never calls an LLM (issue #236).
+    # Writing them is a separate step: `generate-strategy` or the Tactics pages.
     run.add_argument(
         "--baseline",
         default=None,
-        help="Path to a hand-written strategy .py file. Bypasses CGP/PMEP "
-             "and uses this file for both teams (no LLM calls).",
+        help="Path to one strategy file that both teams use.",
     )
-    # Per-team baselines: same effect as --baseline but lets you pick a different
-    # strategy file per team. Used by the UI (POST /api/matches) when the user
-    # picks two different strategies in the Start sub-view. If BOTH are provided,
-    # CGP is bypassed; PMEP is also bypassed (treated as a single-match run).
     run.add_argument(
         "--strategy-a",
         default=None,
-        help="Path to team_a's strategy file. Use with --strategy-b. Bypasses CGP/PMEP.",
+        help="Path to team_a's strategy file (.py, .js or .rs). Use with --strategy-b.",
     )
     run.add_argument(
         "--strategy-b",
         default=None,
-        help="Path to team_b's strategy file. Use with --strategy-a. Bypasses CGP/PMEP.",
+        help="Path to team_b's strategy file (.py, .js or .rs). Use with --strategy-a.",
     )
     # Override the config's match_id at runtime. ADR-0021 removed match_id
     # from saved configs — it's per-run, supplied here.
@@ -74,7 +67,8 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Override config.match.seed at runtime. Allows running the "
-             "same config with a different RNG seed (different match outcome).",
+             "same config with a different RNG seed (different match outcome). "
+             "Further matches of a season use the seeds that follow it.",
     )
     run.add_argument(
         "--global-defaults",
@@ -89,53 +83,12 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--arena-id",
         default=None,
-        help="Optional. When provided, the orchestrator operates in Arena mode "
-             "for this series ID. Strategy evolution files are written to "
-             "<arena_dir>/series_<arena_id>/strategies/<team>/strategy_v<N>.py "
-             "after each PMEP step so the Arena section can diff them.",
+        help="Series ID. The matches are recorded in <arena-dir>/series_<arena-id>/.",
     )
     run.add_argument(
         "--arena-dir",
         default=None,
-        help="Base arena directory (e.g. data/arena). Required when --arena-id "
-             "is set so the CLI can update series.json after each match and write "
-             "strategies to the correct series directory.",
-    )
-    run.add_argument(
-        "--provider-a",
-        default=None,
-        help="Override LLM provider for Team A (e.g. 'openai', 'anthropic'). "
-             "Overrides llm-providers.yaml global settings for this team only.",
-    )
-    run.add_argument(
-        "--model-a",
-        default=None,
-        help="Override LLM model for Team A (e.g. 'gpt-4o'). "
-             "Requires --provider-a to be set.",
-    )
-    run.add_argument(
-        "--provider-b",
-        default=None,
-        help="Override LLM provider for Team B (e.g. 'anthropic'). "
-             "Overrides llm-providers.yaml global settings for this team only.",
-    )
-    run.add_argument(
-        "--model-b",
-        default=None,
-        help="Override LLM model for Team B (e.g. 'claude-sonnet-4-6'). "
-             "Requires --provider-b to be set.",
-    )
-    run.add_argument(
-        "--language-a",
-        default=None,
-        choices=["python", "javascript", "rust"],
-        help="Strategy language for Team A CGP generation (default: python).",
-    )
-    run.add_argument(
-        "--language-b",
-        default=None,
-        choices=["python", "javascript", "rust"],
-        help="Strategy language for Team B CGP generation (default: python).",
+        help="Base arena directory (e.g. data/arena). Required with --arena-id.",
     )
     return parser
 
@@ -148,10 +101,9 @@ def _load_team_baseline(team_id: str, baseline_path: str) -> tuple[str, dict]:
     `provider="unknown"` only when no sidecar exists (legacy library files
     saved before ADR-0023).
 
-    No disk writes — for single-match / per-team-baseline mode, the engine
-    receives the code directly via TickEngine.run_match(team_codes=...) and
-    MatchLog.serialize() snapshots it into <match_dir>/strategy_<team>.py.
-    The global <log_dir>/strategies/ archive is only used by season/PMEP.
+    No disk writes: the engine receives the code directly via
+    TickEngine.run_match(team_codes=...) and MatchLog.serialize() snapshots it
+    into <match_dir>/strategy_<team>.py.
 
     Returns:
         (code, meta) where meta matches the shape published via
@@ -212,96 +164,32 @@ async def _run_season(
     baseline_path: str | None = None,
     strategy_a_path: str | None = None,
     strategy_b_path: str | None = None,
-    language_a: str | None = None,
-    language_b: str | None = None,
     arena_id: str | None = None,
     arena_dir: str | None = None,
 ) -> None:
-    """GDD Rules 4-5 — pre-season CGP + abort policy.
+    """Play `season_length` matches with the given strategies.
 
-    When `baseline_path` is provided, CGP and PMEP are bypassed: the file is
-    installed as v1 for both teams once, and the same strategy is used for
-    every match in the season (no evolution). This is for framework testing
-    without LLM-introduced variance.
-
-    When BOTH `strategy_a_path` and `strategy_b_path` are provided (UI-driven
-    single match start), CGP is bypassed: each team uses its specified file.
-    PMEP is also bypassed (this code path is for one-off matches, not seasons).
+    The strategies stay the same for the whole season, so the results belong to
+    the tactics. Every match has its own seed: the config's seed for the first
+    match and the numbers that follow it for the others.
     """
-    per_team_baselines = (strategy_a_path is not None and strategy_b_path is not None)
-    bypass_pmep = baseline_path is not None or per_team_baselines
-
-    # Arena mode: resolve the series directory used for series.json updates and
-    # for strategy file writes (so they land in arena/series_{id}/strategies/
-    # instead of matches/strategies/).
     import json as _json
     import os as _os
     import datetime as _dt
-    arena_s_dir: Path | None = None
-    strategy_log_dir: Path | None = None
-    if arena_id and arena_dir:
-        arena_s_dir = Path(arena_dir) / f"series_{arena_id}"
-        strategy_log_dir = arena_s_dir
 
-    # Explicit-strategy modes hand the engine the code + provenance directly
-    # so single-match runs don't write to <log_dir>/strategies/. Stays None
-    # for the LLM/season path (TickEngine falls back to read_current()).
-    explicit_team_codes: dict[str, str] | None = None
-    explicit_team_meta: dict | None = None
-    explicit_team_languages: dict[str, str] | None = None
+    path_a, path_b = strategy_a_path or baseline_path, strategy_b_path or baseline_path
+    if path_a is None or path_b is None:
+        raise ValueError("a match needs a strategy for each team")
 
-    if per_team_baselines:
-        print(f"[season] per-team baseline mode — A={strategy_a_path}, B={strategy_b_path}", flush=True)
-        code_a, meta_a, lang_a = _load_team_baseline("team_a", strategy_a_path)
-        code_b, meta_b, lang_b = _load_team_baseline("team_b", strategy_b_path)
-        explicit_team_codes = {"team_a": code_a, "team_b": code_b}
-        explicit_team_meta = {"team_a": meta_a, "team_b": meta_b}
-        explicit_team_languages = {"team_a": lang_a, "team_b": lang_b}
-    elif baseline_path is not None:
-        # Baseline bypass — no LLM calls, no template loading needed.
-        print(f"[season] baseline mode — loading {baseline_path} for both teams", flush=True)
-        code_a, meta_a, lang_a = _load_team_baseline("team_a", baseline_path)
-        code_b, meta_b, lang_b = _load_team_baseline("team_b", baseline_path)
-        explicit_team_codes = {"team_a": code_a, "team_b": code_b}
-        explicit_team_meta = {"team_a": meta_a, "team_b": meta_b}
-        explicit_team_languages = {"team_a": lang_a, "team_b": lang_b}
-    else:
-        from src.foundation.code_generation_pipeline import generate_strategy
-        from src.foundation.system_prompt_builder import load_templates
+    # Arena mode: the series directory with series.json and events.jsonl.
+    arena_s_dir = Path(arena_dir) / f"series_{arena_id}" if arena_id and arena_dir else None
 
-        # SPB requires its template cache populated before CGP/PMEP run any prompt build.
-        # Failure here aborts before any LLM call (atomic — cache is left empty on error).
-        load_templates()
-
-        print("[season] generating initial strategies...", flush=True)
-        lang_a = language_a or "python"
-        lang_b = language_b or "python"
-        cgp_results = await asyncio.gather(
-            generate_strategy(config, "team_a", language=lang_a,
-                              strategy_log_dir=strategy_log_dir),
-            generate_strategy(config, "team_b", language=lang_b,
-                              strategy_log_dir=strategy_log_dir),
-            return_exceptions=True,
-        )
-        team_ids = ["team_a", "team_b"]
-        any_failed = False
-        for team_id, result in zip(team_ids, cgp_results):
-            if isinstance(result, Exception):
-                print(f"[CGP-ERROR] {team_id}: {type(result).__name__}: {result}", file=sys.stderr)
-                any_failed = True
-            else:
-                team_cfg = config.team_a if team_id == "team_a" else config.team_b
-                provider = team_cfg.llm_provider
-                print(f"  [CGP] {team_id}: strategy_v1.py written ({provider})", flush=True)
-
-        if any_failed:
-            _record_series_failure(arena_dir, arena_id, "; ".join(
-                f"Team {team_id[-1].upper()}: no strategy ({getattr(result, 'cause', None) or result})"
-                for team_id, result in zip(("team_a", "team_b"), cgp_results) if isinstance(result, Exception)))
-            sys.exit(1)
-
-        # Track languages for TickEngine so the correct sandbox is selected per team.
-        explicit_team_languages = {"team_a": lang_a, "team_b": lang_b}
+    print(f"[season] strategies: team_a={path_a}, team_b={path_b}", flush=True)
+    code_a, meta_a, lang_a = _load_team_baseline("team_a", path_a)
+    code_b, meta_b, lang_b = _load_team_baseline("team_b", path_b)
+    team_codes = {"team_a": code_a, "team_b": code_b}
+    team_meta = {"team_a": meta_a, "team_b": meta_b}
+    team_languages = {"team_a": lang_a, "team_b": lang_b}
 
     def _append_event(event_name: str, data: dict) -> None:
         """Append a typed event line to events.jsonl in the series dir."""
@@ -312,7 +200,7 @@ async def _run_season(
         with open(events_path, "a", encoding="utf-8") as f:
             f.write(line + "\n")
 
-    def _update_series_json(match_number: int, match_id: str, final_score_dict: dict) -> None:
+    def _update_series_json(match_number: int, match_id: str, seed: int, final_score_dict: dict) -> None:
         """Append match result to series.json after each match."""
         if arena_s_dir is None:
             return
@@ -326,6 +214,7 @@ async def _run_season(
         data.setdefault("matches", []).append({
             "match_number": match_number,
             "match_id": match_id,
+            "seed": seed,
             "result": result,
             "final_score": final_score_dict,
         })
@@ -370,55 +259,25 @@ async def _run_season(
             per_match_id = args_match_id
         else:
             per_match_id = _dt.datetime.now(_dt.timezone.utc).strftime("match-%Y%m%d-%H%M%S")
+        seed = config.match.seed + match_number - 1
         match_config = config.model_copy(
-            update={"match": config.match.model_copy(update={"match_id": per_match_id})}
+            update={"match": config.match.model_copy(update={"match_id": per_match_id, "seed": seed})}
         )
-
-        # In arena mode, pre-read strategies from the series dir and pass them
-        # directly so TickEngine doesn't try to read from matches/strategies/.
-        # This also keeps match events.jsonl/meta.json in data/matches/ so the
-        # normal match viewer can find them.
-        run_team_codes = explicit_team_codes
-        run_team_meta = explicit_team_meta
-        run_team_languages = explicit_team_languages
-        if strategy_log_dir is not None and explicit_team_codes is None:
-            from src.foundation.strategy_storage import read_current as _read_current, strategy_dir as _strategy_dir
-            from src.orchestration.tick_engine.engine import _parse_strategy_header as _parse_header
-            run_team_codes = {
-                "team_a": _read_current(strategy_log_dir, "team_a"),
-                "team_b": _read_current(strategy_log_dir, "team_b"),
-            }
-            # Parse provenance headers so the match list shows provider/model
-            # instead of "unknown vs unknown".
-            run_team_meta = {}
-            for _tid in ("team_a", "team_b"):
-                _team_dir = _strategy_dir(strategy_log_dir, _tid)
-                _cur = next(
-                    (p for ext in (".py", ".js", ".rs")
-                     if (p := _team_dir / f"current{ext}").exists()),
-                    _team_dir / "current.py",  # fallback → _parse_header returns blank
-                )
-                run_team_meta[_tid] = _parse_header(_cur)
-            # Derive language from header or file extension.
-            if run_team_languages is None:
-                run_team_languages = {
-                    _tid: run_team_meta[_tid].get("language", "python")
-                    for _tid in ("team_a", "team_b")
-                }
 
         # Emit match-started event so UI updates immediately.
         _append_event("match-started", {
             "match_number": match_number,
             "season_length": season_length,
             "match_id": per_match_id,
+            "seed": seed,
             "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
         })
 
         match_log = TickEngine().run_match(  # sync, blocking
             match_config,
-            team_codes=run_team_codes,
-            team_meta=run_team_meta,
-            team_languages=run_team_languages,
+            team_codes=team_codes,
+            team_meta=team_meta,
+            team_languages=team_languages,
         )
 
         # Read final score defensively from match_log.
@@ -431,8 +290,7 @@ async def _run_season(
 
         a, b = final_score_dict.get("team_a", 0), final_score_dict.get("team_b", 0)
 
-        # Update series.json and emit match-completed BEFORE PMEP runs.
-        _update_series_json(match_number, per_match_id, final_score_dict)
+        _update_series_json(match_number, per_match_id, seed, final_score_dict)
         _append_event("match-completed", {
             "match_number": match_number,
             "match_id": per_match_id,
@@ -440,61 +298,6 @@ async def _run_season(
             "completed_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
         })
         print(f"[season] match {match_number}/{season_length} complete | team_a {a} - team_b {b}", flush=True)
-
-        if bypass_pmep:
-            # Baseline mode (either --baseline or --strategy-a/--strategy-b):
-            # no PMEP, no evolution. Strategy stays stable.
-            print(f"[season] match {match_number}/{season_length} (baseline — no evolution)", flush=True)
-        elif match_number >= season_length:
-            # Last match — no next match to evolve for, skip PMEP.
-            print(f"[season] match {match_number}/{season_length} complete — final match, no evolution needed", flush=True)
-        else:
-            print(f"[season] match {match_number}/{season_length} evolving...", flush=True)
-            _append_event("pmep-running", {
-                "match_number": match_number,
-                "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
-            })
-
-            # Story 004: PMEP gather + result inspection
-            from src.foundation.post_match_evolution_pipeline import evolve_strategy, EvolutionFailedError
-            from src.foundation.strategy_storage import WriteFailedError
-
-            # Pass `config` (not match_config) to PMEP so data_home derivation
-            # still points at data/ (where llm-providers.yaml lives). Strategy
-            # reads/writes use strategy_log_dir directly.
-            _lang_a = (run_team_languages or {}).get("team_a", "python")
-            _lang_b = (run_team_languages or {}).get("team_b", "python")
-            pmep_results = await asyncio.gather(
-                evolve_strategy(config, "team_a", match_log, match_number,
-                                strategy_log_dir=strategy_log_dir,
-                                on_event=_append_event,
-                                language=_lang_a),
-                evolve_strategy(config, "team_b", match_log, match_number,
-                                strategy_log_dir=strategy_log_dir,
-                                on_event=_append_event,
-                                language=_lang_b),
-                return_exceptions=True,
-            )
-            team_ids = ["team_a", "team_b"]
-            failure_count = 0
-            for team_id, result in zip(team_ids, pmep_results):
-                if isinstance(result, EvolutionFailedError):
-                    print(f"[PMEP-ERROR] {team_id}: EvolutionFailedError ({result.last_failure})", file=sys.stderr)
-                    print(f"  [PMEP] {team_id}: FAILED ({result.last_failure}) — running prior strategy", flush=True)
-                    failure_count += 1
-                elif isinstance(result, WriteFailedError):
-                    print(f"[PMEP-ERROR] {team_id}: WriteFailedError ({result})", file=sys.stderr)
-                    print(f"  [PMEP] {team_id}: FAILED (write_error) — running prior strategy", flush=True)
-                    failure_count += 1
-                elif isinstance(result, Exception):
-                    # Unexpected — propagate
-                    raise result
-                else:
-                    next_version = match_number + 1
-                    print(f"  [PMEP] {team_id}: strategy_v{next_version}.py written", flush=True)
-
-            if failure_count == 2:
-                print("[PMEP-ERROR] both teams failed evolution — possible systemic issue", file=sys.stderr)
 
     # Finalize series.json with winner/status (arena mode only).
     if arena_s_dir is not None:
@@ -609,43 +412,12 @@ def main() -> None:
         else:
             print(f"[cli] --global-defaults path does not exist: {gd_path}", file=sys.stderr)
 
-    # Arena mode: log the series ID so the arena events.jsonl can be correlated.
-    # The actual strategy-file-copy behaviour (writing strategy_v<N>.py to the
-    # arena series strategies dir) is a follow-up task; this flag is accepted
-    # and forwarded so the subprocess contract is stable.
-    if args.arena_id is not None:
-        print(f"[cli] arena mode: series_id={args.arena_id}", flush=True)
-
-    # Per-team provider/model overrides (from Arena New-series form).
-    # These override the global llm-providers.yaml via the deprecated
-    # llm_provider/llm_model TeamConfig fields — which get_team_llm_settings()
-    # still honours when explicitly set (ADR-0021 graceful migration path).
-    if args.provider_a is not None or args.provider_b is not None:
-        from src.secrets_store import get_api_key as _get_api_key
-        _data_home = Path(config.output.log_dir).parent
-
-    if args.provider_a is not None:
-        _api_key_a = _get_api_key(_data_home, args.provider_a) or ""
-        new_team_a = config.team_a.model_copy(
-            update={"llm_provider": args.provider_a,
-                    "llm_model": args.model_a or config.team_a.llm_model,
-                    "api_key": _api_key_a}
-        )
-        config = config.model_copy(update={"team_a": new_team_a})
-        print(f"[cli] --provider-a override: {args.provider_a}/{args.model_a}", flush=True)
-    if args.provider_b is not None:
-        _api_key_b = _get_api_key(_data_home, args.provider_b) or ""
-        new_team_b = config.team_b.model_copy(
-            update={"llm_provider": args.provider_b,
-                    "llm_model": args.model_b or config.team_b.llm_model,
-                    "api_key": _api_key_b}
-        )
-        config = config.model_copy(update={"team_b": new_team_b})
-        print(f"[cli] --provider-b override: {args.provider_b}/{args.model_b}", flush=True)
-
     # Per-team strategies must be both-or-neither
     if (args.strategy_a is None) != (args.strategy_b is None):
         parser.error("--strategy-a and --strategy-b must be used together")
+    if args.strategy_a is None and args.baseline is None:
+        parser.error("a match needs strategies: --strategy-a and --strategy-b, or --baseline for both teams. "
+                     "To write one with an LLM: agent-pitch generate-strategy")
 
     try:
         asyncio.run(_run_season(
@@ -653,8 +425,6 @@ def main() -> None:
             baseline_path=args.baseline,
             strategy_a_path=args.strategy_a,
             strategy_b_path=args.strategy_b,
-            language_a=args.language_a,
-            language_b=args.language_b,
             arena_id=args.arena_id,
             arena_dir=args.arena_dir,
         ))

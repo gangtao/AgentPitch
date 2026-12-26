@@ -106,6 +106,9 @@ function activateSection(section, subsection = null) {
 }
 
 function loadSectionContent(section, subsection = null) {
+  for (const el of document.querySelectorAll('#section-body > [id^="section-"]')) {
+    el.hidden = el.id !== `section-${section}`;
+  }
   try {
     switch (section) {
       case 'matches':
