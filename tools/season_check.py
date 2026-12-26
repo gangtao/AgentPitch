@@ -123,6 +123,16 @@ REAL_MOVEMENT = {"metres_per_minute": ("metres per minute", 115.0), "walking": (
                  "high_speed": ("faster than 5.5 m/s %", 2.6), "line_height": ("last defender to goal line", 37.0)}
 
 
+# 13,615 in the 380 matches of the Premier League 2025/26 (Opta, premierleague.com/news/4729254). A simulated
+# match has about 0.6 times the real number of passes, so about 0.6 times the throw-ins is as real.
+REAL_THROW_INS = 35.8
+
+
+def _throw_ins(games: list[dict]) -> str:
+    total = sum(g[s]["throw_ins"] for g in games for s in ("home", "away"))
+    return f"{'throw-ins per match':30s}{REAL_THROW_INS:8.1f}{total / len(games):8.1f}"
+
+
 def _movement(games: list[dict]) -> list[str]:
     sides = [g[s] for g in games for s in ("home", "away") if "walking" in g[s]]
     return [f"{name:30s}{real:8.1f}{statistics.mean(s[key] for s in sides):8.1f}"
@@ -191,7 +201,7 @@ def report(games: list[dict]) -> str:
         lines.append(f"{key:20s}{statistics.mean(r):8.2f}{statistics.mean(s):8.2f}"
                      f"{statistics.mean(s) / statistics.mean(r):10.2f}"
                      f"{statistics.pstdev(r):8.2f}/{statistics.pstdev(s):<5.2f}{reality_check._corr(r, s):13.2f}")
-    lines += _goals(games) + _movement(games)
+    lines += _goals(games) + [_throw_ins(games)] + _movement(games)
     lines += ["", f"{'real/sim':18s}" + "".join(f"{k:>14s}" for k in
               ("possession", "shots", "against", "corners", "fouls", "offsides", "completion", "in box", "goals sim"))]
     for c in sorted(clubs, key=lambda c: (real[c]["league"], -real[c]["possession"])):
