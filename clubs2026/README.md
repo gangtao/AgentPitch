@@ -11,7 +11,7 @@ python tools/season_check.py --rounds 1                  # round robins against 
 python clubs2026/build.py                                # after editing data/ or the template
 ```
 
-To use a team in the app, copy `teams/<club>.yaml` to `data/configs/teams/` and `strategies/<club>.py` to `data/strategies/`.
+To use a team in the app, copy `teams/<club>.yaml` to `data/configs/teams/` and `strategies/<club>.py` to `data/strategies/`. The team names its strategy, so choosing the team in a match is enough.
 
 ## Files
 

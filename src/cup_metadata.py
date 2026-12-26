@@ -11,7 +11,7 @@ cup.json schema (written inside each cup directory):
   "completed_iso": null,
   "winner": null | "<strategy_name>",
   "teams": [
-    {"slot": 1, "strategy_name": "<name>"},
+    {"slot": 1, "strategy_name": "<name>", "team": "<slug>", "name": "<to show>"},  # team and name: issue #239
     ...
   ],
   "rounds": [
@@ -48,6 +48,8 @@ import json
 import os
 import random
 from pathlib import Path
+
+from src.team_library import as_entrant
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -232,7 +234,7 @@ def generate_bracket(bracket_size: int, strategies: list[str], cup_id: str) -> d
     rng.shuffle(shuffled)
 
     # Build teams array: slot 1..N maps to shuffled strategy names
-    teams = [{"slot": i + 1, "strategy_name": shuffled[i]} for i in range(bracket_size)]
+    teams = [{"slot": i + 1, **as_entrant(shuffled[i])} for i in range(bracket_size)]
 
     # Compute seeded pairings for round 1
     pairings = _seeded_pairings(bracket_size)

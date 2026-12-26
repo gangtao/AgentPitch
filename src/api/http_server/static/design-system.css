@@ -908,6 +908,8 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .form-page .ipt, .form-page .sel { width: 100%; }
 .form-page .config-picker-group { display: flex; align-items: center; gap: 12px; }
 .form-page .config-picker-group .sel { flex: 1; }
+.form-page .field-help { font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
+.form-page .side-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-page .arena-model-row { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; }
 .form-page .action-row { display: flex; justify-content: flex-end; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
 .form-page input[type=radio], .form-page input[type=checkbox] { accent-color: var(--a); }

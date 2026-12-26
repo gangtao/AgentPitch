@@ -369,12 +369,6 @@
 
 
 /* ── Help text ──────────────────────────────────────────────────*/
-#arena-new-view .field-help {
-  font-size: 10px;
-  color: var(--ink-dimer, #5b6872);
-  font-family: 'JetBrains Mono', monospace;
-}
-
 /* ── Form error ─────────────────────────────────────────────────*/
 .form-error {
   font-family: 'JetBrains Mono', monospace;

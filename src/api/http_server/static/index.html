@@ -337,25 +337,18 @@
                   </fieldset>
                 </div>
 
+                <div class="form-section" id="arena-side-a"></div>
+                <div class="form-section" id="arena-side-b"></div>
+
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="arena-config-select">CONFIG</label>
+                  <label class="section-label" for="arena-config-select">MATCH CONFIG</label>
                   <div class="config-picker-group">
                     <select id="arena-config-select" class="sel" required aria-required="true">
                       <option value="">— select a config —</option>
                     </select>
                     <a class="btn-link" href="#/config/match">Edit configs</a>
                   </div>
-                </div>
-
-                <div class="form-section">
-                  <label class="section-label" for="arena-strategy-a">TEAM A STRATEGY</label>
-                  <select id="arena-strategy-a" class="sel" required aria-required="true"></select>
-                </div>
-
-                <div class="form-section">
-                  <label class="section-label" for="arena-strategy-b">TEAM B STRATEGY</label>
-                  <select id="arena-strategy-b" class="sel" required aria-required="true"></select>
                 </div>
 
                 <div class="form-section">
@@ -415,7 +408,7 @@
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-config-select">CONFIG</label>
+                  <label class="section-label" for="cup-config-select">MATCH CONFIG</label>
                   <select id="cup-config-select" class="sel" required aria-required="true">
                     <option value="">— select a config —</option>
                   </select>
@@ -434,7 +427,7 @@
 
                 <!-- Team Slots (dynamic) -->
                 <div class="form-section">
-                  <label class="section-label">TEAM STRATEGIES</label>
+                  <label class="section-label">WHO PLAYS</label>
                   <div id="cup-team-slots" class="cup-team-slots-grid"></div>
                 </div>
 
@@ -486,7 +479,7 @@
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="league-config-select">CONFIG</label>
+                  <label class="section-label" for="league-config-select">MATCH CONFIG</label>
                   <select id="league-config-select" class="sel" required aria-required="true">
                     <option value="">— select a config —</option>
                   </select>
@@ -502,10 +495,9 @@
                   </fieldset>
                 </div>
 
-                <!-- Teams (multi-select from strategy library) -->
                 <div class="form-section">
-                  <label class="section-label">TEAM STRATEGIES</label>
-                  <div class="league-team-picker-help">Choose 2 to 16 strategies, an even number.</div>
+                  <label class="section-label">WHO PLAYS</label>
+                  <div class="league-team-picker-help">Choose 2 to 32, an even number.</div>
                   <div id="league-team-picker" class="league-team-picker"></div>
                   <div id="league-team-count-label" class="league-team-count-label dimer">0 selected</div>
                 </div>

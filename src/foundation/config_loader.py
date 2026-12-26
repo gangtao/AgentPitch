@@ -65,7 +65,7 @@ def _extract_yaml_line(exc: yaml.YAMLError) -> int | None:
 REQUIRED_SECTIONS = ("match", "output", "team_a", "team_b")
 
 
-def load_config(path: str) -> "MatchConfig":
+def load_config(path: str, teams: dict[str, str] | None = None) -> "MatchConfig":
     """Single public entry point. Loads, validates, returns immutable MatchConfig.
 
     Orchestrates the three-phase configuration loading pipeline:
@@ -78,6 +78,7 @@ def load_config(path: str) -> "MatchConfig":
 
     Args:
         path: Filesystem path to YAML configuration file
+        teams: Teams that play instead of those in the file, e.g. {"team_a": "liverpool"}
 
     Returns:
         Immutable MatchConfig instance ready for simulation use
@@ -86,7 +87,7 @@ def load_config(path: str) -> "MatchConfig":
     from src.foundation.config_models import MatchConfig
 
     # Phase 1: Parse YAML
-    raw = parse_yaml(path)
+    raw = {**parse_yaml(path), **{slot: slug for slot, slug in (teams or {}).items() if slug}}
 
     # Phase 2: Preprocess (section checks first, then per-team transformation)
     _check_required_sections(raw, path)

@@ -3,6 +3,7 @@ team_id: valencia
 name: Valencia
 color: '#f1f1f1'
 away_color: '#ee7a1c'
+strategy: valencia
 players:
 - name: Dimitrievski
   number: 1

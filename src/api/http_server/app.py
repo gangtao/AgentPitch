@@ -24,12 +24,12 @@ from pydantic import ValidationError
 # GameConfig, StorageConfig, and LLM models are API-layer-local (HTTP validation only) per ADR-0006:
 # the API must NOT import from src/foundation/. The constraints mirror
 # fields in foundation/config_models.py but live here independently.
-from src import tactics_library
+from src import tactics_library, team_library
 from src.api.http_server.game_config import GameConfig
 from src.api.http_server.storage_config import StorageConfig, validate_data_home
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
 from src.api.http_server.match_config_payload import MatchConfigPayload
-from src.api.http_server.team_config_payload import TeamConfigPayload
+from src.api.http_server.team_config_payload import TeamConfigPayload, TeamStrategyPayload
 from src.api.http_server.start_match_payload import StartMatchPayload
 from src.api.http_server.strategy_payload import StrategyPayload
 from src.api.http_server.strategy_create_payload import StrategyCreatePayload, StrategyGeneratePayload, TacticsMatchPayload
@@ -478,6 +478,7 @@ def _create_config_summary(data: dict, data_home: Path | None = None) -> dict:
                 "team_a": team_a_players,
                 "team_b": team_b_players
             },
+            "teams": {side: data.get(side) for side in ("team_a", "team_b") if isinstance(data.get(side), str)},
             "players_per_team": players_per_team
             # in_use_by is not implemented yet - would require checking active matches
         }
@@ -630,6 +631,7 @@ def _seed_team_red() -> dict:
         "name": "Red Lions",
         "color": "#d62839",
         "away_color": "#ffffff",
+        "strategy": "baseline",
         "players": [
             {"name": "Leo",   "role": "GK"},
             {"name": "Roar",  "role": "DEF"},
@@ -662,6 +664,7 @@ def _seed_team_blue() -> dict:
         "name": "Blue Sharks",
         "color": "#2f6fed",
         "away_color": "#f4d35e",
+        "strategy": "baseline",
         "players": [
             {"name": "Finn",   "role": "GK"},
             {"name": "Tide",   "role": "DEF"},
@@ -694,6 +697,7 @@ def _seed_team_red5() -> dict:
         "name": "Red Lions (5)",
         "color": "#d62839",
         "away_color": "#ffffff",
+        "strategy": "baseline",
         "players": [
             {"name": "Leo",   "role": "GK"},
             {"name": "Roar",  "role": "DEF"},
@@ -711,6 +715,7 @@ def _seed_team_blue5() -> dict:
         "name": "Blue Sharks (5)",
         "color": "#2f6fed",
         "away_color": "#f4d35e",
+        "strategy": "baseline",
         "players": [
             {"name": "Finn",   "role": "GK"},
             {"name": "Tide",   "role": "DEF"},
@@ -1516,7 +1521,25 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             except Exception:
                 # Tolerate malformed team files — skip them in the list
                 continue
-        return JSONResponse({"teams": out})
+        tactics = {slug: team_library.tactics_of(data_home, slug, team) for slug, team in out.items() if isinstance(team, dict)}
+        return JSONResponse({"teams": out, "tactics": tactics})
+
+    @app.put("/api/config/teams/{slug}/strategy")
+    async def put_team_strategy(payload: TeamStrategyPayload, slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
+        """Give a team its tactics without touching the squad."""
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        try:
+            team = team_library.read_team(data_home, slug)
+        except team_library.TeamLibraryError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        if payload.strategy:
+            _strategy_path(data_home, payload.strategy)
+        team = {**{k: v for k, v in team.items() if k != "strategy"}, **({"strategy": payload.strategy} if payload.strategy else {})}
+        path = team_library.teams_dir(data_home) / f"{slug}.yaml"
+        tmp = path.with_suffix(".yaml.tmp")
+        tmp.write_text(yaml.safe_dump(team, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        os.replace(tmp, path)
+        return JSONResponse({"slug": slug, "tactics": team_library.tactics_of(data_home, slug)})
 
     @app.get("/api/config/teams/{slug}")
     async def get_team(slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
@@ -2180,9 +2203,15 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         # Spawn the CLI subprocess. Inherits env so OPENAI_API_KEY /
         # ANTHROPIC_API_KEY propagate; CLI also reads <data-dir>/.secrets.json
         # as a fallback (mirrors ADR-0020 precedence).
+        prompt = payload.prompt
+        if payload.team:
+            try:
+                prompt = f"{prompt}\n\n{team_library.squad_text(data_home, payload.team)}".strip()
+            except team_library.TeamLibraryError as e:
+                raise HTTPException(status_code=404, detail=str(e))
         cmd = [
             sys.executable, "-m", "src.cli", "generate-strategy",
-            "--prompt", payload.prompt,
+            "--prompt", prompt,
             "--provider", payload.provider,
             "--model", payload.model,
             "--data-dir", str(data_home),
@@ -2515,10 +2544,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 detail=f"Match config '{payload.config_name}' not found",
             )
 
-        strategy_paths = {
-            "team_a": _strategy_path(data_home, payload.strategy_a),
-            "team_b": _strategy_path(data_home, payload.strategy_b),
-        }
+        sides = _sides(data_home, config_path, payload)
 
         # Determine season length from format
         season_length = 3 if payload.format == "3-match" else 5
@@ -2552,7 +2578,9 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "completed_iso": None,
             "matches":       [],
             "score":         {"team_a": 0, "team_b": 0, "ties": 0},
-            "strategies": {"team_a": payload.strategy_a, "team_b": payload.strategy_b},
+            "strategies": {side: entry["strategy_name"] for side, entry in sides.items()},
+            "teams": {side: entry["team"] for side, entry in sides.items()},
+            "names": {side: entry["name"] for side, entry in sides.items()},
         }
         _write_series_json(s_dir, initial_series_json)
 
@@ -2560,8 +2588,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             sys.executable, "-m", "src.cli", "run",
             "--config", str(config_path),
             "--season-length", str(season_length),
-            "--strategy-a", str(strategy_paths["team_a"]),
-            "--strategy-b", str(strategy_paths["team_b"]),
+            *_side_args(data_home, sides),
             "--arena-id", series_id,
             "--arena-dir", str(arena_dir),
             "--log-dir", str(matches_dir),
@@ -2671,8 +2698,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         # Resolve strategy paths via the library so the correct extension
         # (.py or .js) is used based on each strategy's recorded language.
-        strategy_a_path = _strategy_path(data_home, payload.strategy_a)
-        strategy_b_path = _strategy_path(data_home, payload.strategy_b)
+        sides = _sides(data_home, config_path, payload)
 
         # Refuse if a match dir with this id already exists
         match_dir = data_home / "matches" / f"match_{payload.match_id}"
@@ -2692,8 +2718,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "--config", str(config_path),
             "--season-length", "1",
             "--match-id", payload.match_id,
-            "--strategy-a", str(strategy_a_path),
-            "--strategy-b", str(strategy_b_path),
+            *_side_args(data_home, sides),
             "--log-dir", str(matches_dir),
         ]
         # Append --seed only when the UI explicitly supplied an override.
@@ -2921,19 +2946,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 detail=f"Match config '{payload.config_name}' not found",
             )
 
-        # 2. Validate all strategy files exist (probe .py / .js / .rs)
-        strategies_dir = data_home / "strategies"
-        _EXTS = (".py", ".js", ".rs")
-        for strategy_name in payload.strategies:
-            found = any(
-                (strategies_dir / f"{strategy_name}{ext}").exists()
-                for ext in _EXTS
-            )
-            if not found:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Strategy '{strategy_name}' not found",
-                )
+        # 2. Teams and strategies must exist
+        entrants = [_entrant(data_home, entry.team, entry.strategy) for entry in payload.entrants]
 
         # 3. Generate unique cup_id: timestamp + 6-char uuid fragment
         ts = _timestamp_compact()
@@ -2949,7 +2963,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         cup_d.mkdir(parents=True, exist_ok=True)
 
         # 5. Build initial cup.json using generate_bracket, then fill in meta fields
-        cup_data = _generate_bracket(payload.bracket_size, list(payload.strategies), cup_id)
+        cup_data = _generate_bracket(payload.bracket_size, entrants, cup_id)
         cup_data["name"] = payload.name
         cup_data["config_name"] = payload.config_name
         cup_data["created_iso"] = _now_iso()
@@ -3076,19 +3090,19 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except Exception:
             raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' cup.json unreadable")
 
-        # Reconstruct the original strategies list in slot order
+        # Reconstruct who took part, in slot order
         teams = cup_data.get("teams", [])
         teams_sorted = sorted(teams, key=lambda t: t.get("slot", 0))
         try:
-            strategies = [t["strategy_name"] for t in teams_sorted]
+            entrants = [{"team": t.get("team"), "strategy": t["strategy_name"]} for t in teams_sorted]
         except (KeyError, TypeError) as e:
             raise HTTPException(status_code=422, detail=f"Malformed cup.json: {e}")
 
         new_payload = StartCupPayload(
             name=cup_data.get("name", ""),
             config_name=cup_data.get("config_name", ""),
-            bracket_size=cup_data.get("bracket_size", len(strategies)),
-            strategies=strategies,
+            bracket_size=cup_data.get("bracket_size", len(entrants)),
+            entrants=entrants,
         )
         return await start_cup(new_payload)
 
@@ -3284,19 +3298,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 detail=f"Match config '{payload.config_name}' not found",
             )
 
-        # 2. Validate strategy files
-        strategies_dir = data_home / "strategies"
-        _EXTS = (".py", ".js", ".rs")
-        for strategy_name in payload.strategies:
-            found = any(
-                (strategies_dir / f"{strategy_name}{ext}").exists()
-                for ext in _EXTS
-            )
-            if not found:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Strategy '{strategy_name}' not found",
-                )
+        # 2. Teams and strategies must exist
+        entrants = [_entrant(data_home, entry.team, entry.strategy) for entry in payload.entrants]
 
         # 3. Generate unique league_id
         ts = _timestamp_compact()
@@ -3313,8 +3316,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         # 4. Build initial league.json
         league_data = _generate_schedule(
-            len(payload.strategies),
-            list(payload.strategies),
+            len(entrants),
+            entrants,
             league_id,
             num_rounds=payload.num_rounds,
         )
@@ -3359,6 +3362,38 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         return JSONResponse(status_code=201, content={"league_id": league_id})
 
     return app
+
+
+def _entrant(data_home: Path, team: str | None, strategy: str | None) -> dict:
+    """Who takes part, with the team's tactics filled in. 404 if something is missing."""
+    try:
+        return team_library.entrant(data_home, team, strategy)
+    except team_library.TeamLibraryError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+def _sides(data_home: Path, config_path: Path, payload) -> dict[str, dict]:
+    """Both sides of a match. A side without a team has the squad of the config; without a
+    strategy too, the config's team plays its own tactics."""
+    try:
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        config = {}
+    sides = {}
+    for side in ("team_a", "team_b"):
+        team, strategy = getattr(payload, side), getattr(payload, f"strategy_{side[-1]}")
+        sides[side] = _entrant(data_home, team or (None if strategy else config.get(side)), strategy)
+    return sides
+
+
+def _side_args(data_home: Path, sides: dict[str, dict]) -> list[str]:
+    """Options of `agent-pitch run` for both sides."""
+    args = []
+    for side, entry in sides.items():
+        args += [f"--strategy-{side[-1]}", str(_strategy_path(data_home, entry["strategy_name"]))]
+        if entry["team"]:
+            args += [f"--team-{side[-1]}", entry["team"]]
+    return args
 
 
 def _strategy_path(data_home: Path, name: str) -> Path:

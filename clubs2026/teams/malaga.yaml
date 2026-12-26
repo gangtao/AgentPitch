@@ -3,6 +3,7 @@ team_id: malaga
 name: Málaga
 color: '#5fa8dc'
 away_color: '#4c2a7a'
+strategy: malaga
 players:
 - name: Herrero
   number: 1

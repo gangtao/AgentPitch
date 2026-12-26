@@ -453,6 +453,9 @@
   gap: 12px;
 }
 
+.strategy-team { padding: 18px 24px 0; }
+.strategy-team .sel { width: 100%; }
+
 /* Choices from the tactics guide */
 .tactics-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 18px 0 20px; }
 .tactics-picks .sel { width: 100%; }

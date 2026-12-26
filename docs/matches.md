@@ -20,13 +20,12 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 
 | Field | Description |
 |-------|-------------|
-| **Config** | The match configuration to use — controls field size, duration, and team rosters. Select from any saved config (see [Match configs](config.md#match-configs)). Click **Edit configs** to open them. |
-| **Strategy (Team A)** | The strategy file assigned to Team A. All strategies in your library are available from the dropdown. |
-| **Strategy (Team B)** | The strategy file assigned to Team B. Each team gets an independent strategy. |
-| **Match ID** | A unique identifier for this run, auto-generated as `match_<timestamp>`. You can edit it to any alphanumeric string (dashes and underscores allowed). |
-| **Seed** | Optional integer seed. Leave blank to use the seed defined in the selected config. Setting a seed makes the match fully reproducible — the same seed with the same strategies and config produces identical results. |
+| **Team A / Team B** | The two teams. Each brings its own players and its own tactics. The second list shows the tactics of the team; choose another strategy there to try something else. A note appears if that strategy was written for another team, because roles are given to certain players. |
+| **Match config** | Pitch, duration and seed (see [Match configs](config.md#match-configs)). Its two teams are filled in if you have not chosen any. |
+| **Seed** | Optional. The same seed with the same teams, tactics and config gives the same match again. |
+| **Match ID** | Name of this match, filled in for you. Letters, digits, dashes and underscores. |
 
-A **Preview** panel at the bottom confirms the key parameters of the selected config (players per team, duration, field size) before you commit.
+The form remembers your choices for the next match.
 
 ---
 

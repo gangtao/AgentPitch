@@ -3,6 +3,7 @@ team_id: man_united
 name: Manchester United
 color: '#da291c'
 away_color: '#f4f4f4'
+strategy: man_united
 players:
 - name: Lammens
   number: 1

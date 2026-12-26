@@ -1,687 +1,141 @@
-// Agent Pitch — Matches Start Sub-view Module
-// Phase 3b: Form to launch a new match
-// Implements the Start sub-view for the Matches section
+// matches-start.js: the form for a new match (#/matches/new).
 
-// ── State ───────────────────────────────────────────────────────
-let rootElement = null;
-let configsData = [];
-let strategiesData = [];
-let isLoading = false;
-let _escapeKeyAttached = false;
+import { esc } from './list-row.js';
+import { loadLibrary, sidePicker, sideProblem } from './entrants.js';
 
-// ── Utility Functions ───────────────────────────────────────────
-function generateDefaultMatchId() {
-  return `match_${Date.now()}`;
-}
+const FORM_KEY = 'ap_match_lastForm';
+let root = null;
+let configs = [];
+let sides = {};
 
-function validateMatchId(value) {
-  return /^[A-Za-z0-9_-]{1,128}$/.test(value);
-}
+const $ = (id) => root?.querySelector(`#${id}`);
+const saved = () => { try { return JSON.parse(localStorage.getItem(FORM_KEY)) || {}; } catch { return {}; } };
 
-function validateSeed(value) {
-  if (value === '' || value === null || value === undefined) {
-    return true; // Optional field
-  }
-  const num = parseInt(value);
-  return !isNaN(num) && num >= 0 && num <= 2147483647;
-}
-
-function getApiBase() {
-  return window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
-}
-
-// ── Top-strip "Back to list" button ─────────────────────────────
-// Mounts a `.btn-link` button into the App Shell's #right-cap so the back
-// affordance lives in the top-right header, consistent with the matches
-// Replay sub-view and the config-match editor.
-function addBackButton() {
-  const rightCap = document.getElementById('right-cap');
-  if (!rightCap) return;
-  if (rightCap.querySelector('.matches-start-back-btn')) return;
-
-  const backBtn = document.createElement('button');
-  backBtn.className = 'btn-link matches-start-back-btn';
-  backBtn.textContent = 'Back to list';
-  backBtn.onclick = () => { window.location.hash = '#/matches'; };
-
-  rightCap.innerHTML = '';
-  rightCap.appendChild(backBtn);
-}
-
-function removeBackButton() {
-  const rightCap = document.getElementById('right-cap');
-  const backBtn = rightCap && rightCap.querySelector('.matches-start-back-btn');
-  if (backBtn) backBtn.remove();
-}
-
-// ── Local Storage Persistence ───────────────────────────────────
-function saveFormToStorage(formData) {
-  try {
-    localStorage.setItem('ap_match_lastForm', JSON.stringify(formData));
-  } catch (error) {
-    console.warn('[matches-start] Failed to save form to localStorage:', error);
-  }
-}
-
-function loadFormFromStorage() {
-  try {
-    const saved = localStorage.getItem('ap_match_lastForm');
-    return saved ? JSON.parse(saved) : null;
-  } catch (error) {
-    console.warn('[matches-start] Failed to load form from localStorage:', error);
-    return null;
-  }
-}
-
-function clearFormFromStorage() {
-  try {
-    localStorage.removeItem('ap_match_lastForm');
-  } catch (error) {
-    console.warn('[matches-start] Failed to clear form from localStorage:', error);
-  }
-}
-
-// ── API Functions ───────────────────────────────────────────────
-async function fetchConfigs() {
-  const apiBase = getApiBase();
-  const response = await fetch(`${apiBase}/api/config/match`);
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch configs: ${response.status}`);
-  }
-
-  return await response.json();
-}
-
-async function fetchStrategies() {
-  const apiBase = getApiBase();
-  const response = await fetch(`${apiBase}/api/strategies`);
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch strategies: ${response.status}`);
-  }
-
-  return await response.json();
-}
-
-async function fetchConfigDetails(configName) {
-  const apiBase = getApiBase();
-  const response = await fetch(`${apiBase}/api/config/match/${encodeURIComponent(configName)}`);
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch config details: ${response.status}`);
-  }
-
-  return await response.json();
-}
-
-async function startMatch(payload) {
-  const apiBase = getApiBase();
-  const response = await fetch(`${apiBase}/api/matches`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload)
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.detail || `HTTP ${response.status}`);
-  }
-
-  return await response.json();
-}
-
-// ── Form Rendering ──────────────────────────────────────────────
-function renderStartForm(initialData = {}) {
-  if (!rootElement) return;
-
-  const defaultMatchId = generateDefaultMatchId();
-  const savedData = loadFormFromStorage() || {};
-
-  const formData = {
-    config_name: savedData.config_name || initialData.config_name || '',
-    strategy_a: savedData.strategy_a || initialData.strategy_a || '',
-    strategy_b: savedData.strategy_b || initialData.strategy_b || '',
-    match_id: savedData.match_id || initialData.match_id || defaultMatchId,
-    seed_override: savedData.seed_override || initialData.seed_override || ''
+function readForm() {
+  return {
+    config_name: $('config-select').value,
+    match_id: $('match-id-input').value.trim(),
+    seed: $('seed-input').value.trim(),
+    a: sides.a.read(),
+    b: sides.b.read(),
   };
+}
 
-  const configOptions = configsData.map(config => `
-    <option value="${config.name}" ${config.name === formData.config_name ? 'selected' : ''}>
-      ${config.name}
-    </option>
-  `).join('');
+function keepForm() {
+  try { localStorage.setItem(FORM_KEY, JSON.stringify(readForm())); } catch { /* private mode */ }
+}
 
-  const strategyOptions = strategiesData.map(strategy => `
-    <option value="${strategy.name}" ${strategy.name === formData.strategy_a || strategy.name === formData.strategy_b ? 'selected' : ''}>
-      ${strategy.name}
-    </option>
-  `).join('');
+function problem({ config_name: config, match_id: id, seed, a, b }) {
+  return sideProblem('team A', a) || sideProblem('team B', b)
+    || (!config && 'Choose a match config.')
+    || (!/^[A-Za-z0-9_-]{1,128}$/.test(id) && 'The match ID can have letters, digits, - and _.')
+    || (seed && !(/^\d+$/.test(seed) && Number(seed) <= 2147483647) && 'The seed is a whole number, 0 or higher.') || '';
+}
 
-  rootElement.innerHTML = `
-    <div class="matches-start-view">
-      <form class="start-form" id="start-form">
-        <div class="form-column">
-
-          <!-- Config Section -->
-          <div class="form-section">
-            <label class="section-label">CONFIG</label>
-            <div class="config-picker-group">
-              <select class="sel" id="config-select" name="config_name" required>
-                <option value="">Select configuration...</option>
-                ${configOptions}
-              </select>
-              <a href="#/config/match" class="btn-link" id="edit-configs-link">Edit configs</a>
-            </div>
-          </div>
-
-          <!-- Strategy Sections -->
-          <div class="form-section">
-            <label class="section-label">STRATEGY (TEAM A)</label>
-            <select class="sel" id="strategy-a-select" name="strategy_a" required>
-              <option value="">Select strategy...</option>
-              ${strategyOptions}
+function render() {
+  const form = saved();
+  root.innerHTML = `
+    <form class="form-page" id="start-form" novalidate>
+      <div class="form-column">
+        <div class="form-section" id="side-a"></div>
+        <div class="form-section" id="side-b"></div>
+        <div class="form-section">
+          <label class="section-label" for="config-select">MATCH CONFIG</label>
+          <div class="config-picker-group">
+            <select class="sel" id="config-select">
+              <option value="">Choose a config</option>
+              ${configs.map(({ name }) => `<option value="${esc(name)}"${name === form.config_name ? ' selected' : ''}>${esc(name)}</option>`).join('')}
             </select>
+            <a href="#/config/match" class="btn-link">Edit configs</a>
           </div>
-
-          <div class="form-section">
-            <label class="section-label">STRATEGY (TEAM B)</label>
-            <select class="sel" id="strategy-b-select" name="strategy_b" required>
-              <option value="">Select strategy...</option>
-              ${strategyOptions}
-            </select>
-          </div>
-
-          <!-- Match ID Section -->
-          <div class="form-section">
-            <label class="section-label">MATCH ID</label>
-            <input
-              type="text"
-              class="ipt"
-              id="match-id-input"
-              name="match_id"
-              value="${formData.match_id}"
-              pattern="[A-Za-z0-9_-]{1,128}"
-              maxlength="128"
-              required
-              spellcheck="false"
-              autocapitalize="none"
-              autocorrect="off"
-            />
-            <div class="field-error" id="match-id-error"></div>
-          </div>
-
-          <!-- Seed Override Section -->
-          <div class="form-section">
-            <label class="section-label">SEED</label>
-            <input
-              type="number"
-              class="ipt"
-              id="seed-input"
-              name="seed_override"
-              value="${formData.seed_override}"
-              min="0"
-              max="2147483647"
-              step="1"
-              placeholder="as in the config"
-            />
-            <div class="field-error" id="seed-error"></div>
-          </div>
-
-          <!-- Preview Section -->
-          <div class="preview-block" id="preview-block">
-            <div class="preview-header">PREVIEW</div>
-            <div class="preview-content" id="preview-content">
-              <div class="preview-message">Select a configuration to see match preview</div>
-            </div>
-          </div>
-
-          <!-- Action Row -->
-          <div class="action-row">
-            <button type="button" class="btn" id="cancel-btn">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="start-match-btn" disabled>Start match</button>
-          </div>
-
+          <div class="field-help" id="config-help"></div>
         </div>
-      </form>
-    </div>
-  `;
-
-  setupFormEventHandlers(formData);
-  updateFormFromSaved(formData);
-  validateForm();
-}
-
-function updateFormFromSaved(formData) {
-  if (!rootElement) return;
-
-  const configSelect = rootElement.querySelector('#config-select');
-  const strategyASelect = rootElement.querySelector('#strategy-a-select');
-  const strategyBSelect = rootElement.querySelector('#strategy-b-select');
-
-  if (configSelect && formData.config_name) {
-    configSelect.value = formData.config_name;
-    updatePreview();
-  }
-
-  if (strategyASelect && formData.strategy_a) {
-    strategyASelect.value = formData.strategy_a;
-  }
-
-  if (strategyBSelect && formData.strategy_b) {
-    strategyBSelect.value = formData.strategy_b;
-  }
-}
-
-function setupFormEventHandlers(initialData) {
-  if (!rootElement) return;
-
-  const form = rootElement.querySelector('#start-form');
-  const configSelect = rootElement.querySelector('#config-select');
-  const matchIdInput = rootElement.querySelector('#match-id-input');
-  const seedInput = rootElement.querySelector('#seed-input');
-  const cancelBtn = rootElement.querySelector('#cancel-btn');
-  const startBtn = rootElement.querySelector('#start-match-btn');
-  const editConfigsLink = rootElement.querySelector('#edit-configs-link');
-
-  // Config selection change
-  if (configSelect) {
-    configSelect.addEventListener('change', () => {
-      updatePreview();
-      validateForm();
-      saveCurrentFormState();
-    });
-  }
-
-  // Strategy selection changes
-  const strategySelects = rootElement.querySelectorAll('[name="strategy_a"], [name="strategy_b"]');
-  strategySelects.forEach(select => {
-    select.addEventListener('change', () => {
-      validateForm();
-      saveCurrentFormState();
-    });
-  });
-
-  // Match ID validation
-  if (matchIdInput) {
-    matchIdInput.addEventListener('input', () => {
-      validateMatchIdField(matchIdInput);
-      validateForm();
-      saveCurrentFormState();
-    });
-  }
-
-  // Seed validation
-  if (seedInput) {
-    seedInput.addEventListener('input', () => {
-      validateSeedField(seedInput);
-      validateForm();
-      saveCurrentFormState();
-    });
-  }
-
-  // Cancel button
-  if (cancelBtn) {
-    cancelBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      navigateToMatchList();
-    });
-  }
-
-  // Edit configs link - persist form state before navigating
-  if (editConfigsLink) {
-    editConfigsLink.addEventListener('click', () => {
-      saveCurrentFormState();
-    });
-  }
-
-  // Form submission
-  if (form) {
-    form.addEventListener('submit', handleFormSubmit);
-  }
-
-  // Listen for Esc key — guard prevents stacking on re-renders.
-  if (!_escapeKeyAttached) {
-    document.addEventListener('keydown', handleEscapeKey);
-    _escapeKeyAttached = true;
-  }
-}
-
-function saveCurrentFormState() {
-  if (!rootElement) return;
-
-  const form = rootElement.querySelector('#start-form');
-  if (!form) return;
-
-  const formData = new FormData(form);
-  const data = {
-    config_name: formData.get('config_name') || '',
-    strategy_a: formData.get('strategy_a') || '',
-    strategy_b: formData.get('strategy_b') || '',
-    match_id: formData.get('match_id') || '',
-    seed_override: formData.get('seed_override') || ''
-  };
-
-  saveFormToStorage(data);
-}
-
-function validateMatchIdField(input) {
-  const value = input.value.trim();
-  const errorElement = rootElement.querySelector('#match-id-error');
-  const isValid = validateMatchId(value);
-
-  if (value && !isValid) {
-    input.classList.add('field-error-state');
-    errorElement.textContent = '⚠ Use letters, numbers, hyphens, underscores only (1-128 chars)';
-    errorElement.style.display = 'block';
-  } else {
-    input.classList.remove('field-error-state');
-    errorElement.textContent = '';
-    errorElement.style.display = 'none';
-  }
-
-  return isValid;
-}
-
-function validateSeedField(input) {
-  const value = input.value.trim();
-  const errorElement = rootElement.querySelector('#seed-error');
-  const isValid = validateSeed(value);
-
-  if (value && !isValid) {
-    input.classList.add('field-error-state');
-    errorElement.textContent = '⚠ Must be a number between 0 and 2,147,483,647';
-    errorElement.style.display = 'block';
-  } else {
-    input.classList.remove('field-error-state');
-    errorElement.textContent = '';
-    errorElement.style.display = 'none';
-  }
-
-  return isValid;
-}
-
-function validateForm() {
-  if (!rootElement) return false;
-
-  const form = rootElement.querySelector('#start-form');
-  const startBtn = rootElement.querySelector('#start-match-btn');
-
-  if (!form || !startBtn) return false;
-
-  const formData = new FormData(form);
-  const configName = formData.get('config_name');
-  const strategyA = formData.get('strategy_a');
-  const strategyB = formData.get('strategy_b');
-  const matchId = formData.get('match_id');
-  const seedValue = formData.get('seed_override');
-
-  const isValid = configName &&
-                  strategyA &&
-                  strategyB &&
-                  matchId &&
-                  validateMatchId(matchId) &&
-                  validateSeed(seedValue);
-
-  startBtn.disabled = !isValid;
-  return isValid;
-}
-
-async function updatePreview() {
-  if (!rootElement) return;
-
-  const configSelect = rootElement.querySelector('#config-select');
-  const previewContent = rootElement.querySelector('#preview-content');
-
-  if (!configSelect || !previewContent) return;
-
-  const configName = configSelect.value;
-
-  if (!configName) {
-    previewContent.innerHTML = '<div class="preview-message">Select a configuration to see match preview</div>';
-    return;
-  }
-
-  try {
-    previewContent.innerHTML = '<div class="preview-message">Loading preview...</div>';
-
-    const configDetails = await fetchConfigDetails(configName);
-
-    // Rosters live in the team files; the list of configs has the head count.
-    const summary = (await fetchConfigs()).find((c) => c.name === configName)?.summary || {};
-    const { team_a: a, team_b: b } = summary.player_count || {};
-    const minutes = configDetails.match?.duration_minutes || 5;
-    const rows = [
-      ['Teams', `${configDetails.team_a} vs ${configDetails.team_b}${a ? `, ${a} against ${b}` : ''}`],
-      ['Length', `${minutes} simulated ${minutes === 1 ? 'minute' : 'minutes'} for 90`],
-      ['Pitch', `${configDetails.match?.field_width || 100} × ${configDetails.match?.field_height || 60} m`],
-    ];
-    previewContent.replaceChildren(...rows.map(([label, value]) => {
-      const row = document.createElement('div');
-      row.className = 'preview-row';
-      row.textContent = `${label}: ${value}`;
-      return row;
-    }));
-
-  } catch (error) {
-    console.error('[matches-start] Failed to load config preview:', error);
-    previewContent.innerHTML = '<div class="preview-error">Failed to load configuration details</div>';
-  }
-}
-
-async function handleFormSubmit(event) {
-  event.preventDefault();
-
-  if (!validateForm()) {
-    return;
-  }
-
-  const startBtn = rootElement.querySelector('#start-match-btn');
-  const originalText = startBtn.textContent;
-
-  try {
-    // Show loading state
-    startBtn.disabled = true;
-    startBtn.textContent = 'Starting...';
-
-    const formData = new FormData(event.target);
-    const payload = {
-      config_name: formData.get('config_name'),
-      strategy_a: formData.get('strategy_a'),
-      strategy_b: formData.get('strategy_b'),
-      match_id: formData.get('match_id'),
-      seed_override: formData.get('seed_override') ? parseInt(formData.get('seed_override')) : null
-    };
-
-    const result = await startMatch(payload);
-
-    // Success - clear saved form and navigate to replay
-    clearFormFromStorage();
-    const matchId = result.match_id || payload.match_id;
-    window.location.hash = `#/matches/${matchId}`;
-
-  } catch (error) {
-    console.error('[matches-start] Failed to start match:', error);
-
-    // Show error banner
-    showErrorBanner(error.message);
-
-    // Reset button
-    startBtn.disabled = false;
-    startBtn.textContent = originalText;
-  }
-}
-
-function showErrorBanner(message) {
-  // Remove any existing error banner
-  const existingBanner = rootElement.querySelector('.error-banner');
-  if (existingBanner) {
-    existingBanner.remove();
-  }
-
-  const banner = document.createElement('div');
-  banner.className = 'banner err error-banner';
-
-  const mark = document.createElement('span');
-  mark.className = 'b-mark';
-  mark.textContent = 'ERR ·';
-
-  const msg = document.createElement('div');
-  msg.style.flex = '1';
-  msg.textContent = `Could not start match: ${message}`;
-
-  const dismiss = document.createElement('button');
-  dismiss.className = 'btn-link error-dismiss';
-  dismiss.setAttribute('aria-label', 'Dismiss error');
-  dismiss.style.color = 'var(--ink-dim)';
-  dismiss.textContent = 'dismiss';
-
-  banner.appendChild(mark);
-  banner.appendChild(msg);
-  banner.appendChild(dismiss);
-
-  // Insert at top of form
-  const form = rootElement.querySelector('#start-form');
-  if (form) {
-    form.insertBefore(banner, form.firstChild);
-  }
-
-  // Auto-dismiss after 10 seconds
-  setTimeout(() => {
-    if (banner.parentNode) {
-      banner.remove();
-    }
-  }, 10000);
-
-  // Manual dismiss
-  const dismissBtn = banner.querySelector('.error-dismiss');
-  if (dismissBtn) {
-    dismissBtn.addEventListener('click', () => {
-      banner.remove();
-    });
-  }
-}
-
-function handleEscapeKey(event) {
-  if (event.key === 'Escape') {
-    navigateToMatchList();
-  }
-}
-
-function navigateToMatchList() {
-  window.location.hash = '#/matches';
-}
-
-// ── Config Event Listeners ──────────────────────────────────────
-function setupConfigEventListeners() {
-  // Listen for config changes from Config section
-  window.addEventListener('config:matchConfigSaved', handleConfigSaved);
-  window.addEventListener('config:matchConfigDeleted', handleConfigDeleted);
-}
-
-function handleConfigSaved(event) {
-  // Refresh config picker
-  loadDataAndRender();
-}
-
-function handleConfigDeleted(event) {
-  // Refresh config picker and check if current selection was deleted
-  const deletedName = event.detail?.name;
-  const configSelect = rootElement?.querySelector('#config-select');
-
-  if (configSelect && configSelect.value === deletedName) {
-    configSelect.value = '';
-    updatePreview();
-    validateForm();
-  }
-
-  loadDataAndRender();
-}
-
-// ── Data Loading ────────────────────────────────────────────────
-async function loadDataAndRender() {
-  if (isLoading) return;
-
-  isLoading = true;
-
-  try {
-    // Load configs and strategies in parallel
-    const [configs, strategies] = await Promise.all([
-      fetchConfigs(),
-      fetchStrategies()
-    ]);
-
-    configsData = configs;
-    strategiesData = strategies;
-
-    renderStartForm();
-
-  } catch (error) {
-    console.error('[matches-start] Failed to load data:', error);
-    renderErrorState(error.message);
-  } finally {
-    isLoading = false;
-  }
-}
-
-function renderErrorState(errorMessage) {
-  if (!rootElement) return;
-
-  rootElement.innerHTML = `
-    <div class="matches-start-view">
-      <div class="error-state">
-        <div class="error-icon">⚠</div>
-        <div class="error-title">Failed to load match configuration</div>
-        <div class="error-message">${errorMessage}</div>
-        <div class="error-actions">
-          <button class="btn" onclick="window.matchesStartView.mount(this.closest('.matches-start-view'))">Retry</button>
-          <a href="#/matches" class="btn">Back to list</a>
+        <div class="form-section">
+          <label class="section-label" for="seed-input">SEED (OPTIONAL)</label>
+          <input type="number" class="ipt" id="seed-input" value="${esc(form.seed || '')}" min="0" step="1" placeholder="from the config">
+          <div class="field-help">The same seed, teams and tactics give the same match again.</div>
+        </div>
+        <div class="form-section">
+          <label class="section-label" for="match-id-input">MATCH ID</label>
+          <input type="text" class="ipt" id="match-id-input" value="${esc(form.match_id || `match_${Date.now()}`)}" maxlength="128" spellcheck="false" autocapitalize="none" autocorrect="off">
+        </div>
+        <div class="form-error" id="start-error" role="alert" hidden></div>
+        <div class="action-row">
+          <button type="button" class="btn btn-ghost" id="cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="start-match-btn">Start match</button>
         </div>
       </div>
-    </div>
-  `;
+    </form>`;
+  const changed = () => { showError(''); keepForm(); };
+  sides = {
+    a: sidePicker($('side-a'), 'TEAM A', form.a, changed),
+    b: sidePicker($('side-b'), 'TEAM B', form.b, changed),
+  };
+  const config = () => {
+    const chosen = configs.find(({ name }) => name === $('config-select').value);
+    const { teams, duration_min: minutes, field_w: width, field_h: height } = chosen?.summary || {};
+    sides.a.teamIfEmpty(teams?.team_a);
+    sides.b.teamIfEmpty(teams?.team_b);
+    $('config-help').textContent = chosen && minutes ? `${minutes} simulated ${minutes === 1 ? 'minute' : 'minutes'} for 90, pitch ${width} × ${height} m` : '';
+  };
+  config();
+  $('start-form').onchange = (event) => { if (event.target.id === 'config-select') config(); changed(); };
+  $('start-form').onsubmit = start;
+  $('cancel-btn').onclick = () => { window.location.hash = '#/matches'; };
 }
 
-// ── Public API ──────────────────────────────────────────────────
-function mount(element) {
-  rootElement = element;
-
-  // Set up event listeners
-  setupConfigEventListeners();
-
-  // Mount top-right back button
-  addBackButton();
-
-  // Load data and render
-  loadDataAndRender();
-
-  console.log('[matches-start] Mounted Start sub-view');
+function showError(text) {
+  $('start-error').hidden = !text;
+  $('start-error').textContent = text;
 }
 
-function unmount() {
-  // Clean up event listeners
-  window.removeEventListener('config:matchConfigSaved', handleConfigSaved);
-  window.removeEventListener('config:matchConfigDeleted', handleConfigDeleted);
-  document.removeEventListener('keydown', handleEscapeKey);
-  _escapeKeyAttached = false;
-
-  // Remove top-right back button
-  removeBackButton();
-
-  rootElement = null;
-  configsData = [];
-  strategiesData = [];
-  isLoading = false;
-
-  console.log('[matches-start] Unmounted Start sub-view');
+async function start(event) {
+  event.preventDefault();
+  const form = readForm();
+  const wrong = problem(form);
+  if (wrong) return showError(wrong);
+  showError('');
+  $('start-match-btn').disabled = true;
+  try {
+    const response = await fetch('/api/matches', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        config_name: form.config_name, match_id: form.match_id, seed_override: form.seed ? Number(form.seed) : null,
+        team_a: form.a.team, strategy_a: form.a.strategy || null, team_b: form.b.team, strategy_b: form.b.strategy || null,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(Array.isArray(result.detail) ? result.detail.map((d) => d.msg).join('; ') : result.detail || `Server returned ${response.status}`);
+    }
+    // Keep teams, tactics and config for the next match; the ID is used up.
+    try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...form, match_id: '' })); } catch { /* private mode */ }
+    window.location.hash = `#/matches/${result.match_id || form.match_id}`;
+  } catch (error) {
+    showError(`Could not start the match: ${error.message}`);
+    $('start-match-btn').disabled = false;
+  }
 }
 
-// ── Export ──────────────────────────────────────────────────────
+const leave = (event) => { if (event.key === 'Escape') window.location.hash = '#/matches'; };
+
 window.matchesStartView = {
-  mount,
-  unmount
+  async mount(element) {
+    root = element;
+    window.shell?.updateRightCap('<button class="btn-link matches-start-back-btn" onclick="location.hash=\'#/matches\'">Back to list</button>');
+    document.addEventListener('keydown', leave);
+    try {
+      const [list] = await Promise.all([fetch('/api/config/match').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Server returned ${r.status}`)))), loadLibrary()]);
+      configs = list;
+      if (root === element) render();
+    } catch (error) {
+      console.error('[matches-start]', error);
+      element.innerHTML = '<div class="section-placeholder">Could not load teams and configs. Is the server running?</div>';
+    }
+  },
+  unmount() {
+    document.removeEventListener('keydown', leave);
+    document.querySelector('.matches-start-back-btn')?.remove();
+    root = null;
+  },
 };
-
-console.log('[matches-start] Matches Start sub-view module loaded');

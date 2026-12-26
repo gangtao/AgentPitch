@@ -3,6 +3,7 @@ team_id: rb_leipzig
 name: RB Leipzig
 color: '#f3f3f3'
 away_color: '#dd0741'
+strategy: rb_leipzig
 players:
 - name: Vandevoordt
   number: 26

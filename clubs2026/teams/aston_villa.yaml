@@ -3,6 +3,7 @@ team_id: aston_villa
 name: Aston Villa
 color: '#670e36'
 away_color: '#e9eef2'
+strategy: aston_villa
 players:
 - name: Suzuki
   number: 1

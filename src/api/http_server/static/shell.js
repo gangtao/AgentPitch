@@ -4,7 +4,8 @@
 
 // ── State ───────────────────────────────────────────────────────
 let currentSection = null;
-let navPinned = true;      // icons with names; the button at the top hides the names
+let navPinned = true;      // icons with names
+let navChosen = false;     // the reader used the button; until then a replay gets the room
 let connectionLostCount = 0;
 let healthCheckInterval = null;
 let tooltipTimer = null;
@@ -89,6 +90,10 @@ function activateSection(section, subsection = null) {
     }
   }
 
+  if (!navChosen) {
+    navPinned = !(section === 'matches' && subsection && subsection !== 'new');
+    updateNavPinState();
+  }
   loadSectionContent(section, subsection);
   window.dispatchEvent(new CustomEvent('app:sectionChanged', { detail: { section, subsection } }));
 }
@@ -123,18 +128,13 @@ function updateNavPinState() {
     pinToggle.setAttribute('aria-label', 'Pin navigation');
     pinToggle.setAttribute('aria-pressed', 'false');
   }
-
-  // Store in localStorage
-  try {
-    localStorage.setItem('ap_nav_pinned', navPinned.toString());
-  } catch (e) {
-    console.warn('Could not save nav pin state to localStorage');
-  }
 }
 
 function toggleNavPin() {
   navPinned = !navPinned;
+  navChosen = true;
   updateNavPinState();
+  try { localStorage.setItem('ap_nav_pinned', String(navPinned)); } catch { /* private mode */ }
 
   window.dispatchEvent(new CustomEvent('app:navPinChanged', {
     detail: { pinned: navPinned }
@@ -310,6 +310,7 @@ function initializeShell() {
   try {
     const stored = localStorage.getItem('ap_nav_pinned');
     if (stored !== null) {
+      navChosen = true;
       navPinned = stored === 'true';
     }
   } catch (e) {

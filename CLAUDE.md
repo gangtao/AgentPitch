@@ -26,7 +26,7 @@ make docker-image && make docker-run  # build + run standalone image
 ```
 
 The CLI entry point `agent-pitch` dispatches to:
-- `agent-pitch run` — play one or more matches between two strategy files
+- `agent-pitch run` — play one or more matches between two teams (`--team-a`, `--team-b`, `--strategy-a`, `--strategy-b`)
 - `agent-pitch serve` — start the FastAPI HTTP server
 - `agent-pitch generate-strategy` — generate one strategy via LLM (used by the UI subprocess)
 - `agent-pitch cup-run` / `agent-pitch league-run` — tournament orchestration
@@ -36,7 +36,7 @@ The CLI entry point `agent-pitch` dispatches to:
 ### Data flow (per match)
 
 ```
-Config (YAML/API) → MatchConfig, plus a strategy file per team
+Two teams (squad + strategy file) and a match config → MatchConfig
   → Sandbox: compile + cache the decide() callback
   → Tick Engine: runs ticks until match ends
       each tick: GameStateManager.build_tick_snapshot()
@@ -49,7 +49,7 @@ Config (YAML/API) → MatchConfig, plus a strategy file per team
 
 ### Layer boundaries (ADR-0006)
 
-The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py` and `src/tactics_library.py` (pure file I/O, no engine code).
+The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py` and `src/tactics_library.py` (pure file I/O, no engine code).
 
 ### Key modules
 
@@ -63,6 +63,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
 | `src/foundation/post_match_evolution_pipeline/` | PMEP, currently not used by any command or page (issue #236): reads prior strategy + match log → builds evolution prompt → calls PAL → compiles (retry loop) |
 | `src/foundation/system_prompt_builder/` | Jinja2 templates for generation and evolution prompts |
+| `src/team_library.py` | Teams and the strategy each one plays (`tactics_of`); `entrant()` resolves who takes part in a match, series, cup or league |
 | `src/tactics_library.py` | Reads the soccer-tactics skill (`system_prompt_builder/skills/soccer-tactics/`): picks the parts that a strategy request names, and serves the tactics guide |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |
 | `src/core/game_state_manager.py` | Holds authoritative match state; builds per-tick snapshots |

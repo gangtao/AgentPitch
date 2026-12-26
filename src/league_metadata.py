@@ -10,7 +10,7 @@ league.json schema:
   "created_iso": "<ISO timestamp>",
   "completed_iso": null | "<ISO timestamp>",
   "champion": null | "<strategy_name>",
-  "teams": [{"slot": 1, "strategy_name": "<name>"}, ...],
+  "teams": [{"slot": 1, "strategy_name": "<name>", "team": "<slug>", "name": "<to show>"}, ...],
   "matchdays": [
     {
       "matchday_number": 1,
@@ -44,6 +44,8 @@ import json
 import os
 import random
 from pathlib import Path
+
+from src.team_library import as_entrant, entrant_name
 
 LEAGUE_DIR_PREFIX = "league_"
 
@@ -182,7 +184,7 @@ def generate_schedule(
     shuffled = list(strategies)
     rng.shuffle(shuffled)
 
-    teams = [{"slot": i + 1, "strategy_name": shuffled[i]} for i in range(num_teams)]
+    teams = [{"slot": i + 1, **as_entrant(shuffled[i])} for i in range(num_teams)]
     slot_list = [t["slot"] for t in teams]
 
     # Build matchday pairings via circle method
@@ -240,6 +242,7 @@ def _build_empty_standings(teams: list[dict]) -> list[dict]:
         {
             "slot":           t["slot"],
             "strategy_name":  t["strategy_name"],
+            "name":           entrant_name(t),
             "played":         0,
             "won":            0,
             "drawn":          0,
@@ -265,6 +268,7 @@ def compute_standings(league_data: dict) -> list[dict]:
         t["slot"]: {
             "slot":           t["slot"],
             "strategy_name":  t["strategy_name"],
+            "name":           entrant_name(t),
             "played":         0,
             "won":            0,
             "drawn":          0,

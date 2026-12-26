@@ -3,6 +3,7 @@ team_id: celta
 name: Celta Vigo
 color: '#8ac3ee'
 away_color: '#c43a55'
+strategy: celta
 players:
 - name: Radu
   number: 13

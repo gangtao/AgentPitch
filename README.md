@@ -16,7 +16,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 - **3D physics.** The ball flies, curves, bounces, rolls, and hits the woodwork. Players have momentum, height, and a jump; high balls are won in the air.
 - **Real match rules.** Offside, fouls and cards, set pieces, substitutions, injuries, and extra time and shootouts in cups.
 - **2D and 3D match viewer.** Runs in the browser with a free camera, an event feed, and statistics. Any match exports to a single HTML file.
-- **Competitions.** Single matches, arena series between two strategies, cups, and leagues.
+- **Competitions.** Single matches, arena series, cups, and leagues.
 - **Reproducible.** The same seed, strategies, and configuration give the same match.
 
 ## The two workspaces
@@ -33,7 +33,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 | [Design & Architecture](docs/design.md) | System layers, data flow, sandbox internals, and key design decisions |
 | [Matches](docs/matches.md) | Running and replaying individual matches |
 | [Strategies](docs/strategies.md) | Creating, editing, and managing player strategies |
-| [Arena](docs/arena.md) | A series of matches between two strategies |
+| [Arena](docs/arena.md) | A series of matches between two teams |
 | [Cup](docs/cup.md) | Single-elimination tournament setup and bracket view |
 | [League](docs/league.md) | Round-robin league setup, matchdays, and standings |
 | [Teams, models and setup](docs/config.md) | Teams and players, LLM providers, match configs, and game rules |
@@ -42,13 +42,13 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 
 Each player runs a `decide(game_state, player_state, history)` callback. Writing it and playing it are separate, like design time and run time of a program:
 
-- **Tactics (design time).** You write the strategy, or an LLM does, in Python, JavaScript, or Rust. It is saved in the strategy library.
-- **Play (run time).** A match, series, cup, or league plays strategies from the library. It calls no LLM and changes no strategy, so a result belongs to the tactics.
+- **Design time.** You build a team and write its strategy, by hand or with an LLM, in Python, JavaScript, or Rust. Players and tactics belong together: the strategy gives a role to each of them.
+- **Run time.** In a match, series, cup, or league, teams play their strategies. No LLM is called and no strategy changes, so a result belongs to the team and its tactics.
 
 All strategies run inside language-specific sandboxes, without access to the host.
 
 ```
-Two strategies + match config
+Two teams, each with a strategy, and a match config
   → Sandbox                   (compile + cache the callback)
   → Tick Engine               (runs ticks until match ends)
       each tick: build snapshot → Sandbox.execute() → Action
@@ -84,7 +84,7 @@ make install
 make serve
 ```
 
-Open `http://localhost:8765` in your browser. To see a match right away, start one under **Play → Matches** with the `11v11` configuration and `baseline` for both teams.
+Open `http://localhost:8765` in your browser. To see a match right away, start one under **Play → Matches** with the `11v11` configuration. Its two teams play the built-in `baseline` strategy.
 
 To generate your own strategies, open **Design → Models** and enter the API key of your provider. The key is stored locally in `data/.secrets.json` and sent only to that provider.
 
@@ -95,7 +95,7 @@ Supported providers: OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, or a local
 | Command | Description |
 |---------|-------------|
 | `agent-pitch serve` | Start the FastAPI server + browser UI (port 8765) |
-| `agent-pitch run` | Play one or more matches between two strategy files |
+| `agent-pitch run` | Play one or more matches: `--config FILE --season-length N --team-a red --team-b blue` |
 | `agent-pitch generate-strategy` | Generate one strategy via LLM |
 | `agent-pitch cup-run` | Run a cup tournament |
 | `agent-pitch league-run` | Run a league tournament |

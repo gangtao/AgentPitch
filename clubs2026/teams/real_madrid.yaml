@@ -3,6 +3,7 @@ team_id: real_madrid
 name: Real Madrid
 color: '#fdfdfd'
 away_color: '#2b2b6b'
+strategy: real_madrid
 players:
 - name: Courtois
   number: 1

@@ -3,6 +3,7 @@ team_id: leeds
 name: Leeds United
 color: '#f6f6f6'
 away_color: '#2a4cb0'
+strategy: leeds
 players:
 - name: Trafford
   number: 1

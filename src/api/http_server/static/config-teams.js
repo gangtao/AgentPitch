@@ -6,6 +6,8 @@
 
 import { count as plural, esc, listRow, loadingRows } from './list-row.js';
 import { ATTRIBUTES, mountSquad } from './squad-editor.js';
+import { tacticsText } from './entrants.js';
+import { setPicks } from './tactics-picks.js';
 
 let rootElement = null;
 let currentSubView = 'list';
@@ -132,7 +134,7 @@ async function refreshList() {
   }
   body.innerHTML = entries.map(([slug, t]) => listRow({
     id: slug, tag: 'data-slug', title: esc(t.name || slug),
-    detail: [esc(slug), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
+    detail: [esc(tacticsText(data.tactics[slug])), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
     label: `Team ${t.name || slug}`, open: `window.configTeamsTab.edit('${slug}')`,
     actions: [{ name: 'Edit', run: `window.configTeamsTab.edit('${slug}')` }, { name: 'Delete', danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
   })).join('');
@@ -224,6 +226,14 @@ function renderEditorForm(slug, isNew) {
         </div>`).join('')}
       </div>
 
+      <div class="team-tactics">
+        <label class="team-field" for="team-strategy-select">Tactics
+          <select id="team-strategy-select" class="sel"></select>
+        </label>
+        <button class="btn" id="team-open-strategy">Open the strategy</button>
+        <button class="btn" id="team-write-strategy" title="The model gets the squad: roles and attributes of every player">Write tactics for this team</button>
+      </div>
+
       <section class="form-section team-section">
         <div id="squad-editor"></div>
       </section>
@@ -238,6 +248,7 @@ function renderEditorForm(slug, isNew) {
     currentFormData.name = e.target.value;
     markDirty();
   };
+  mountTactics(slug);
   for (const [key] of COLORS) {
     const text = document.getElementById(`team-${key}-input`);
     const picker = document.getElementById(`team-${key}-picker`);
@@ -256,6 +267,33 @@ function renderEditorForm(slug, isNew) {
   squad = mountSquad(document.getElementById('squad-editor'), currentFormData, {
     minPlayers: 5, maxPlayers: 11, maxBench: MAX_BENCH, onChange: markDirty,
   });
+}
+
+/** The strategy the team plays (issue #239). */
+async function mountTactics(slug) {
+  const select = document.getElementById('team-strategy-select');
+  const open = document.getElementById('team-open-strategy');
+  const write = document.getElementById('team-write-strategy');
+  write.disabled = !slug;           // a team needs a saved squad first
+  const update = () => { open.disabled = !select.value; };
+  select.onchange = () => {
+    if (select.value) currentFormData.strategy = select.value; else delete currentFormData.strategy;
+    update();
+    markDirty();
+  };
+  open.onclick = () => { window.location.hash = `#/strategies/${select.value}`; };
+  write.onclick = () => { setPicks({ team: slug }); window.location.hash = '#/strategies/new'; };
+  let names = [];
+  try {
+    names = (await (await fetch(`${apiBase()}/api/strategies`)).json()).map((s) => s.name).sort((a, b) => a.localeCompare(b));
+  } catch (error) { console.error('[config-teams] strategies:', error); }
+  const own = currentFormData.strategy || '';
+  if (own && !names.includes(own)) names.unshift(own);
+  // Without a name in the file, a strategy called like the team counts as its own.
+  const usual = names.includes(slug) ? slug : 'baseline';
+  select.innerHTML = `<option value="">None of its own, plays ${usual}</option>`
+    + names.map((name) => `<option${name === own ? ' selected' : ''}>${esc(name)}</option>`).join('');
+  update();
 }
 
 const MAX_BENCH = 15;
@@ -310,6 +348,7 @@ async function save() {
   };
   if (currentFormData.color) body.color = currentFormData.color;
   if (currentFormData.away_color) body.away_color = currentFormData.away_color;
+  if (currentFormData.strategy) body.strategy = currentFormData.strategy;
   if ((currentFormData.bench || []).length > 0) body.bench = currentFormData.bench.map(cleanPlayer);
   const res = await fetch(`${apiBase()}/api/config/teams/${slug}`, {
     method: 'PUT',

@@ -68,7 +68,9 @@
 /* New league */
 .league-radio-group { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
 .league-team-picker-help { font-size: 11px; color: var(--ink-dim); }
-.league-team-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; }
+.league-team-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 12px; max-height: 420px; overflow-y: auto; border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; }
 .league-team-checkbox { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; padding: 4px 0; }
+.league-team-picker h4 { grid-column: 1 / -1; margin: 8px 0 2px; font: 600 12px var(--font-disp); color: var(--ink-dim); }
+.league-team-picker small { display: block; font-size: 11px; color: var(--ink-dim); }
 .league-team-count-label { font-size: 11px; }
 .league-count-error { color: var(--err); }

@@ -2,6 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
+import { loadLibrary, tacticsText, toEntrant } from './entrants.js';
 import { count, listRow, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
@@ -292,7 +293,7 @@ function renderStandings(standings) {
   const rows = standings.map(s => `
     <tr class="league-standing-row ${s.rank === 1 ? 'league-leader' : ''}">
       <td class="league-rank">${s.rank}</td>
-      <td class="league-team-name">${escapeHtml(s.strategy_name)}</td>
+      <td class="league-team-name">${escapeHtml(s.name || s.strategy_name)}</td>
       <td>${s.played}</td>
       <td>${s.won}</td>
       <td>${s.drawn}</td>
@@ -322,7 +323,7 @@ function renderMatchdays(league) {
   if (!container) return;
   const matchdays = league.matchdays || [];
   const slotToName = {};
-  (league.teams || []).forEach(t => { slotToName[t.slot] = t.strategy_name; });
+  (league.teams || []).forEach(t => { slotToName[t.slot] = t.name || t.strategy_name; });
 
   const runningIdx = matchdays.findIndex(md => md.status === 'running');
   const firstPendingIdx = matchdays.findIndex(md => md.status === 'pending');
@@ -391,22 +392,22 @@ async function initLeagueNewForm() {
     } catch {}
   }
 
-  // Populate team picker from strategy library
   const pickerEl = document.getElementById('league-team-picker');
   if (pickerEl) {
     try {
-      const resp = await fetch('/api/strategies');
-      if (resp.ok) {
-        const strategies = await resp.json();
-        pickerEl.innerHTML = strategies.map(s => `
-          <label class="league-team-checkbox">
-            <input type="checkbox" name="league-team" value="${escapeHtml(s.name)}"
-                   onchange="window._leagueUpdateTeamCount()">
-            ${escapeHtml(s.name)}
-          </label>
-        `).join('');
-      }
-    } catch {}
+      const { teams, strategies } = await loadLibrary();
+      const box = (value, text, off = false) => `
+        <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(value)}"
+          onchange="window._leagueUpdateTeamCount()"${off ? ' disabled' : ''}>${text}</label>`;
+      pickerEl.innerHTML = `
+        <h4>Teams, each with its own players</h4>
+        ${teams.map((t) => box(`team:${t.slug}`, `<span>${escapeHtml(t.name)}<small>${t.players === 11 ? '' : `${t.players} players, `}${escapeHtml(tacticsText(t.tactics))}</small></span>`, t.tactics.source === 'missing')).join('')}
+        <h4>Strategies, all with the players of the config</h4>
+        ${strategies.map((name) => box(`strategy:${name}`, escapeHtml(name))).join('')}`;
+    } catch (error) {
+      console.error('[league.js] Failed to load teams:', error);
+      pickerEl.textContent = 'Could not load teams and strategies.';
+    }
   }
 
   // Form submission
@@ -449,9 +450,9 @@ async function submitLeagueForm() {
 
   if (!name) { showLeagueFormError('League name is required.'); return; }
   if (!configName) { showLeagueFormError('Please select a config.'); return; }
-  if (selectedTeams.length < 2) { showLeagueFormError('Select at least 2 strategies.'); return; }
-  if (selectedTeams.length % 2 !== 0) { showLeagueFormError('Number of strategies must be even.'); return; }
-  if (selectedTeams.length > 32) { showLeagueFormError('Maximum 32 strategies.'); return; }
+  if (selectedTeams.length < 2) { showLeagueFormError('Choose at least 2.'); return; }
+  if (selectedTeams.length % 2 !== 0) { showLeagueFormError('Choose an even number.'); return; }
+  if (selectedTeams.length > 32) { showLeagueFormError('Choose at most 32.'); return; }
 
   const submitBtn = document.getElementById('league-submit-btn');
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating…'; }
@@ -464,7 +465,7 @@ async function submitLeagueForm() {
         name,
         config_name: configName,
         num_rounds: numRounds,
-        strategies: selectedTeams,
+        entrants: selectedTeams.map(toEntrant),
       }),
     });
     if (!response.ok) {

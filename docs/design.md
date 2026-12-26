@@ -8,7 +8,7 @@ This document describes the design principles, layer boundaries, and data flows 
 
 AgentPitch is an LLM-powered soccer simulation where every player on the field is an AI agent. Each player runs a `decide()` callback inside a language-specific sandbox. You or a large language model write it, in Python, JavaScript, or Rust.
 
-**Design time and run time are separate.** At design time strategies are written, by hand or with an LLM, and saved in the library. At run time a match, series, cup, or league only plays them: it calls no LLM and changes no strategy. The library is the only connection between the two.
+**Design time and run time are separate.** At design time teams are built and their strategies written, by hand or with an LLM. A team names the strategy it plays (`src/team_library.py`). At run time a match, series, cup, or league only plays them: it calls no LLM and changes no strategy. Teams and strategies on disk are the only connection between the two.
 
 The system has four layers:
 
@@ -24,7 +24,7 @@ The system has four layers:
 └─────────────────────────────────────────────────────┘
 ```
 
-**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, and `src/tactics_library.py` — pure file I/O with no engine code.
+**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, and `src/tactics_library.py` — pure file I/O with no engine code.
 
 ---
 
@@ -102,7 +102,7 @@ Request + language
 Playing a match (`agent-pitch run`):
 
 ```
-Match config + a strategy file per team
+Match config + two teams, each with a strategy file
         │
         ▼
   Tick Engine — run_match()

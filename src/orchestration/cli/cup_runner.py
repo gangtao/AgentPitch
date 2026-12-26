@@ -26,10 +26,11 @@ from pathlib import Path
 
 
 # ---------------------------------------------------------------------------
-# Imports (only stdlib + src.cup_metadata + src.strategy_library)
+# Imports (only stdlib + src.cup_metadata + src.team_library)
 # ---------------------------------------------------------------------------
 
 from src.cup_metadata import read_cup_json, write_cup_json, propagate_winners
+from src.team_library import name_at, side_options
 
 
 # ---------------------------------------------------------------------------
@@ -83,30 +84,6 @@ def _append_cup_event(cup_dir: Path, event_name: str, data: dict) -> None:
     with open(events_path, "a", encoding="utf-8") as f:
         f.write(line + "\n")
         f.flush()
-
-
-def _resolve_strategy_path(data_dir: Path, name: str) -> Path:
-    """Probe for strategy file in data_dir/strategies/, trying .py/.js/.rs.
-
-    Returns the first match found. Raises FileNotFoundError if none exist.
-    """
-    for ext in [".py", ".js", ".rs"]:
-        p = data_dir / "strategies" / f"{name}{ext}"
-        if p.exists():
-            return p
-    raise FileNotFoundError(
-        f"Strategy '{name}' not found in {data_dir / 'strategies'}"
-    )
-
-
-def _slot_to_strategy_name(cup_data: dict, slot: int | None) -> str | None:
-    """Look up the strategy name for a given team slot number."""
-    if slot is None:
-        return None
-    for team in cup_data.get("teams", []):
-        if team["slot"] == slot:
-            return team["strategy_name"]
-    return None
 
 
 def _read_meta_json(log_dir: Path, match_id: str) -> dict | None:
@@ -225,8 +202,8 @@ async def _run_cup(args: argparse.Namespace) -> None:
                 team_b_slot = match["team_b_slot"]
 
                 # Resolve strategy names from slot numbers
-                strategy_a_name = _slot_to_strategy_name(cup_data, team_a_slot)
-                strategy_b_name = _slot_to_strategy_name(cup_data, team_b_slot)
+                strategy_a_name = name_at(cup_data, team_a_slot)
+                strategy_b_name = name_at(cup_data, team_b_slot)
 
                 # i. Emit cup-match-started
                 _append_cup_event(cup_dir_path, "cup-match-started", {
@@ -249,12 +226,11 @@ async def _run_cup(args: argparse.Namespace) -> None:
 
                 # iii. Resolve strategy file paths
                 match_failed = False
-                strategy_a_path: Path | None = None
-                strategy_b_path: Path | None = None
+                sides: list[str] = []
 
                 try:
-                    strategy_a_path = _resolve_strategy_path(data_dir, strategy_a_name or "")
-                    strategy_b_path = _resolve_strategy_path(data_dir, strategy_b_name or "")
+                    sides = [*side_options(cup_data, data_dir, "a", team_a_slot),
+                             *side_options(cup_data, data_dir, "b", team_b_slot)]
                 except FileNotFoundError as exc:
                     print(
                         f"[cup-runner]   ERROR: strategy file not found for {match_slot}: {exc}",
@@ -270,8 +246,7 @@ async def _run_cup(args: argparse.Namespace) -> None:
                         "--config", str(config_path),
                         "--season-length", "1",
                         "--match-id", match_id,
-                        "--strategy-a", str(strategy_a_path),
-                        "--strategy-b", str(strategy_b_path),
+                        *sides,
                         "--log-dir", str(log_dir),
                         "--knockout",          # issue #83 — cups are single-elimination
                     ]
@@ -330,7 +305,7 @@ async def _run_cup(args: argparse.Namespace) -> None:
                     shootout_meta = None
                     score_a, score_b = 0, 0
 
-                winner_strategy = _slot_to_strategy_name(cup_data, winner_slot)
+                winner_strategy = name_at(cup_data, winner_slot)
 
                 # vii. Update match in cup.json
                 match["status"] = "complete"
@@ -382,7 +357,7 @@ async def _run_cup(args: argparse.Namespace) -> None:
         final_round = cup_data["rounds"][-1]
         final_match = final_round["matches"][0] if final_round["matches"] else None
         overall_winner_slot = final_match["winner_slot"] if final_match else None
-        overall_winner_strategy = _slot_to_strategy_name(cup_data, overall_winner_slot)
+        overall_winner_strategy = name_at(cup_data, overall_winner_slot)
 
         cup_data["status"] = "complete"
         cup_data["winner"] = overall_winner_strategy

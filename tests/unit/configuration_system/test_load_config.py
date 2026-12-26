@@ -440,13 +440,13 @@ class TestAC6SinglePublicEntryPoint:
     """Test AC-6: Single public entry point."""
 
     def test_load_config_api_surface_signature(self):
-        """load_config should have exact signature (path: str) -> MatchConfig."""
+        """load_config should have exact signature (path: str, teams=None) -> MatchConfig."""
         # Act
         sig = inspect.signature(load_config)
 
         # Assert
         params = list(sig.parameters.keys())
-        assert params == ["path"]
+        assert params == ["path", "teams"]     # teams: who plays instead (issue #239)
 
         path_param = sig.parameters["path"]
         assert path_param.annotation == str or str(path_param.annotation) == "str"
