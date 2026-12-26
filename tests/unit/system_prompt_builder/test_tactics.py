@@ -4,7 +4,7 @@ import re
 import pytest
 
 from src import tactics_library as tactics
-from src.foundation.system_prompt_builder import build_evolution_prompt, build_generation_prompt, load_templates
+from src.foundation.system_prompt_builder import build_generation_prompt, load_templates
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -65,8 +65,6 @@ def test_prompts_contain_the_playbook(language):
     text = build_generation_prompt("false nine", language=language).text
     assert "FOOTBALL TACTICS" in text and "### False nine" in text and "Rules that hold for every team" in text
     assert ("Complete example" in text) == (language == "python")
-    evolved = build_evolution_prompt("# 3-5-2 with a libero\ncode", "lost 0-1", language=language).text
-    assert "### Libero" in evolved and "### 3-5-2" in evolved
 
 
 def test_tactics_can_be_left_out():

@@ -10,21 +10,18 @@ from src.foundation.system_prompt_builder import PromptMode, PromptResult
 
 
 # ---------------------------------------------------------------------------
-# AC-1: PromptMode exact membership (2 members)
+# AC-1: PromptMode exact membership (3 members)
 # ---------------------------------------------------------------------------
 
 
 class TestAC1PromptModeMembership:
     def test_exactly_three_members(self):
-        # Members grew to 4 with ADR-0026 (GENERATION_RUST), then 6 with
-        # language-aware evolution (EVOLUTION_JS, EVOLUTION_RUST). Test name kept.
-        assert len(PromptMode) == 6
+        assert len(PromptMode) == 3
 
     def test_member_names(self):
         names = set(PromptMode.__members__.keys())
         assert names == {
             "GENERATION", "GENERATION_JS", "GENERATION_RUST",
-            "EVOLUTION", "EVOLUTION_JS", "EVOLUTION_RUST",
         }
 
 
@@ -36,9 +33,6 @@ class TestAC1PromptModeMembership:
 class TestAC2PromptModeValues:
     def test_generation_value(self):
         assert PromptMode.GENERATION.value == "generation"
-
-    def test_evolution_value(self):
-        assert PromptMode.EVOLUTION.value == "evolution"
 
     @pytest.mark.parametrize("member", list(PromptMode))
     def test_value_is_lowercase_string(self, member):
@@ -87,7 +81,7 @@ class TestAC4PromptResultRoundTrip:
 class TestAC5PromptResultFrozen:
     @pytest.mark.parametrize("field_name,new_value", [
         ("text", "modified"),
-        ("mode", PromptMode.EVOLUTION),
+        ("mode", PromptMode.GENERATION_JS),
         ("estimated_tokens", 999),
         ("template_version", "2.0"),
     ])

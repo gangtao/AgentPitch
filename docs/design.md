@@ -20,7 +20,7 @@ The system has four layers:
 ├─────────────────────────────────────────────────────┤
 │  Core  (GameStateManager, movement & physics)        │
 ├─────────────────────────────────────────────────────┤
-│  Foundation  (PAL, sandboxes, CGP, PMEP, actions)   │
+│  Foundation  (PAL, sandboxes, CGP, actions)         │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -43,8 +43,7 @@ The lowest-level abstractions shared by every other layer.
 | `provider_abstraction/` | **PAL** — single async `generate()` entry point for all LLM calls. Adapter registry for OpenAI, Anthropic, Gemini, plus an `openai_compatible` type for custom endpoints. Lazy per-`(provider, api_key)` cache and retry/backoff logic. |
 | `sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox`. Backends for JS and Rust are optional extras, lazy-loaded on first use. |
 | `code_generation_pipeline/` | **CGP** — finds the `decide()` code in a model's answer (`extraction.py`, used by `generate-strategy`). Its `generate_strategy()` writes strategies through PAL without the UI; no command uses it at the moment (issue #236). |
-| `post_match_evolution_pipeline/` | **PMEP** — not used by any command or page at the moment (issue #236). Reads the prior strategy and match summary, builds a Jinja2 evolution prompt, calls PAL, compiles the result, and writes the new strategy. Falls back to generation if no prior strategy exists. |
-| `system_prompt_builder/` | Jinja2 templates for generation and evolution prompts. Separate template sets for Python, JavaScript, and Rust. `src/tactics_library.py` adds football knowledge from `skills/soccer-tactics/` |
+| `system_prompt_builder/` | Jinja2 templates for generation prompts. Separate template sets for Python, JavaScript, and Rust. `src/tactics_library.py` adds football knowledge from `skills/soccer-tactics/` |
 | `action_resolution_engine/` | 7-phase per-tick orchestrator (see [Tick loop](#tick-loop)). Stateless — tick-local state is re-initialised on every call. |
 
 ### Core (`src/core/`)

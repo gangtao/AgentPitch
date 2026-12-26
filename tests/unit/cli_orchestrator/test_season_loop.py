@@ -82,7 +82,7 @@ def test_match_modules_do_not_load_the_llm_pipelines():
     """A match must not need a model: importing the season loop loads no provider."""
     import subprocess
     code = ("import sys, src.orchestration.cli, src.orchestration.tick_engine; "
-            "print([m for m in sys.modules if 'provider_abstraction.' in m or 'code_generation' in m or 'evolution' in m])")
+            "print([m for m in sys.modules if 'provider_abstraction.' in m or 'code_generation' in m])")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "[]"
 

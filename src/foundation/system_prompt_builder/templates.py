@@ -36,9 +36,6 @@ _TEMPLATE_FILES: Dict[PromptMode, str] = {
     PromptMode.GENERATION: "generation.jinja2",
     PromptMode.GENERATION_JS: "generation-js.jinja2",
     PromptMode.GENERATION_RUST: "generation-rust.jinja2",
-    PromptMode.EVOLUTION: "evolution.jinja2",
-    PromptMode.EVOLUTION_JS: "evolution-js.jinja2",
-    PromptMode.EVOLUTION_RUST: "evolution-rust.jinja2",
 }
 
 # Prompt files ship inside the package so loading does not depend on cwd.
@@ -53,17 +50,11 @@ _template_cache: Dict[PromptMode, _LoadedTemplate] = {}
 def _make_dummy_context() -> dict:
     """Minimal context for the load-time test render.
 
-    Generation v2.5 uses one substitution (`user_intent`); evolution v2.0
-    uses two (`prev_strategy`, `match_summary`). Every kwarg is passed to
-    every template — Jinja silently ignores ones the template doesn't
-    reference, so this single dict satisfies both load-time renders.
     `user_intent` is empty so the load-time render exercises the
     fallback branch (catches a regression that breaks the {% else %}).
     """
     return {
         "user_intent": "",
-        "prev_strategy": "def decide(g, p, h): return Hold()",
-        "match_summary": "summary text",
     }
 
 
@@ -75,7 +66,7 @@ def load_templates(asset_dir: str | Path | None = None) -> None:
     to load alternate templates (e.g., researcher experiments).
 
     Test-renders each template with dummy data at load time so syntactic and
-    vacuous-render errors fire here (not mid-match). Atomic — if either
+    vacuous-render errors fire here (not mid-match). Atomic — if any
     template fails, the cache is left unchanged.
 
     Raises:

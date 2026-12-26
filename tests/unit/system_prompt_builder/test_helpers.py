@@ -1,7 +1,7 @@
 """Tests for SPB Story 003: helpers + token estimation + tuning constants.
 
 Note: tests for the removed `_build_team_context` helper were deleted in
-2026-04-25 alongside the function — generation v2.4 and evolution v2.0
+2026-04-25 alongside the function — generation v2.4
 dropped all per-team substitutions, so the helper had no callers.
 """
 
@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 
 from src.foundation.system_prompt_builder import (
-    SPB_MAX_KEY_EVENTS,
     SPB_TOKEN_CHARS_RATIO,
     SPB_WARN_TOKEN_THRESHOLD,
     estimate_tokens,
@@ -79,9 +78,6 @@ class TestAC3WarnSilentAtThreshold:
 class TestAC9ModuleConstants:
     def test_warn_token_threshold(self):
         assert SPB_WARN_TOKEN_THRESHOLD == 32000
-
-    def test_max_key_events(self):
-        assert SPB_MAX_KEY_EVENTS == 5
 
     def test_token_chars_ratio(self):
         assert SPB_TOKEN_CHARS_RATIO == 3.5

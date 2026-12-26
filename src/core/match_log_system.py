@@ -15,12 +15,10 @@ import json
 import logging
 import os
 import re
-from collections import Counter, deque
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
-
-from src.core import match_report
 
 # Tuning knob (default; loaded from config in production)
 HISTORY_MAX_TICKS = 10
@@ -29,25 +27,11 @@ HISTORY_MAX_TICKS = 10
 MLS_LOG_DIR = "logs/"
 MLS_STREAM_WRITE = True
 
-# Module-level constant (cross-system from System Prompt Builder GDD)
-SPB_MAX_KEY_EVENTS = 5
-
-# Key event selection tuning knobs
-MLS_KEY_EVENT_RECENCY_BIAS = True
-_NON_GOAL_PRIORITY = ["fallback", "tackle_success", "shot_on_target", "pass_interception"]
-
 # Match state machine
 MatchLogState = Literal["LIVE", "FINALIZED"]
 
 # Validation regex for match_id (path-injection guard per AC-MLS-15)
 _MATCH_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]+$")
-
-# Event types that say nothing about how the match went; left out of the summary.
-_ROUTINE_EVENTS = frozenset({
-    "pass", "clearance", "tackle", "tackle_blocked", "tackle_controlled",
-    "dribble", "dribble_failed", "dribble_success", "ball_control", "oob",
-    "pass_cooldown_blocked", "shot_cooldown_blocked", "tackle_cooldown_blocked",
-})
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +41,7 @@ class MatchAlreadyFinalizedError(Exception):
 
 
 class MatchNotFinalizedError(Exception):
-    """Raised when generate_summary() is called before finalize()."""
+    """Raised when serialize() is called before finalize()."""
 
 
 @dataclass(frozen=True)
@@ -236,7 +220,6 @@ class MatchLog:
 
         After finalize:
         - record_* methods raise MatchAlreadyFinalizedError (already enforced in Story 002)
-        - generate_summary() becomes available (Story 006 — this story stubs it)
         - Serialization to disk triggered (Story 007 — separate call from Tick Engine)
 
         EC-MLS-12: second call is a no-op + WARNING. Data not corrupted.
@@ -255,249 +238,6 @@ class MatchLog:
 
         self._final_state = final_state
         self._state = "FINALIZED"
-
-    def generate_summary(self, max_tokens: int = 1000, team_id: str | None = None) -> str:
-        """Produce structured-text match summary for the Post-Match Evolution Pipeline.
-
-        EC-MLS-10: raises MatchNotFinalizedError if state is LIVE.
-        EC-MLS-22: KEY EVENTS truncated from least-recent first if over max_tokens.
-
-        Args:
-            max_tokens: target token budget. Token estimation: len(text) / 4.
-            team_id: "team_a" or "team_b" — whose strategy is being improved.
-                Labels that team in the report and says how it did.
-
-        Returns:
-            Structured-text report per GDD Rule 7 template.
-        """
-        if self._state != "FINALIZED":
-            raise MatchNotFinalizedError(
-                f"generate_summary called on LIVE match {self.match_id!r} — call finalize() first"
-            )
-
-        # --- Compute formulas ---
-        T = len(self._ticks)
-        reports = match_report.analyse(self._ticks)
-        team_a_stats = self._compute_team_stats("team_a", T, reports["team_a"])
-        team_b_stats = self._compute_team_stats("team_b", T, reports["team_b"])
-
-        # --- Render template ---
-        final_score = self._final_state.get("final_score", {"team_a": 0, "team_b": 0})
-        final_tick = self._ticks[-1].tick if self._ticks else 0
-
-        lines = []
-        lines.append(f"MATCH SUMMARY | Tick {final_tick}")
-        lines.append("")
-        lines.append(f"RESULT: Team A {final_score['team_a']} – {final_score['team_b']} Team B")
-        if team_id in reports:
-            mine = final_score[team_id]
-            theirs = final_score["team_b" if team_id == "team_a" else "team_a"]
-            outcome = "won" if mine > theirs else "lost" if mine < theirs else "drew"
-            lines.append(f"The strategy to improve played as {team_id} and {outcome} {mine}–{theirs}.")
-        for slot, title, stats in (("team_a", "TEAM A:", team_a_stats), ("team_b", "TEAM B:", team_b_stats)):
-            lines.append("")
-            lines.append(title + ("" if team_id not in reports else
-                                  " (your strategy)" if slot == team_id else " (opponent)"))
-            if slot != team_id:
-                # Error text comes from the strategy; it is only for its own author.
-                stats = {**stats, "errors": [], "disabled": []}
-            lines.extend(self._render_team_section(stats))
-            lines.extend(match_report.render(reports[slot]))
-        goal_lines = sorted((line for r in reports.values() for line in r.goal_lines),
-                            key=lambda line: int(line[1:line.index("]")]))
-        if goal_lines:
-            lines.append("")
-            lines.append("GOALS:")
-            lines.extend(f"  {line}" for line in goal_lines)
-        lines.append("")
-        lines.append(f"KEY EVENTS (up to {SPB_MAX_KEY_EVENTS}):")
-
-        # Render key events (with truncation per EC-MLS-22)
-        key_event_indices = self.select_key_events(max_events=SPB_MAX_KEY_EVENTS, exclude=_ROUTINE_EVENTS)
-        if not key_event_indices:
-            lines.append("  (none)")
-        else:
-            for i in key_event_indices:
-                lines.append(f"  {self._render_key_event_line(i)}")
-
-        rendered = "\n".join(lines)
-
-        # EC-MLS-22: truncate KEY EVENTS if over budget
-        rendered = self._truncate_to_token_budget(rendered, max_tokens)
-        return rendered
-
-    def _compute_team_stats(self, team: str, T: int,
-                            report: match_report.TeamReport | None = None) -> dict:
-        """Compute Formula 2/3/4 stats for one team. Handles all edge cases."""
-        # Formula 3: Failure rate
-        F_team = sum(1 for fe in self._fallback_events if getattr(fe, "team", None) == team
-                     or (isinstance(fe, dict) and fe.get("team") == team))
-        # A disabled player emits one event but keeps failing on every tick.
-        records = [ar for tr in self._ticks for ar in tr.actions if ar.team == team]
-        failed = [ar for ar in records if ar.details.get("fallback_substituted")]
-        F_team = max(F_team, len(failed))
-        if T == 0:
-            failure_rate = "N/A"  # EC-MLS-01, EC-MLS-11
-        else:
-            failure_rate = (F_team / max(T, len(records))) * 100.0
-        errors = Counter(ar.details.get("error") or ar.details.get("failure_status", "?")
-                         for ar in failed if ar.details.get("failure_status") != "DISABLED")
-        disabled = sorted({ar.player_id for ar in failed if ar.details.get("failure_status") == "DISABLED"})
-
-        # Formula 2: Possession (computed from _ticks ball_possession field)
-        C_total = sum(1 for tr in self._ticks if tr.ball_possession is not None)
-        C_team = sum(1 for tr in self._ticks if tr.ball_possession == team)
-        if C_total == 0:
-            possession = "no_possession_data"  # EC-MLS-10
-        elif C_team > C_total:
-            possession = "possession_data_anomaly"  # EC-MLS-20
-        else:
-            possession = (C_team / C_total) * 100.0
-
-        # Formula 4: Pass success rate
-        A_pass = 0
-        S_pass = 0
-        for tr in self._ticks:
-            for ar in tr.actions:
-                if ar.team == team and ar.action == "pass":
-                    A_pass += 1
-                    if ar.result == "success":
-                        S_pass += 1
-        # Records written by the engine; the loop above only knows the spelling
-        # of the original design ("pass" / "success"). See issue #141.
-        report = report or match_report.TeamReport()
-        A_pass += report.passes
-        S_pass += report.completed
-        if A_pass == 0:
-            pass_success = "N/A"  # EC-MLS-11
-        elif S_pass > A_pass:
-            pass_success = "anomaly"  # EC-MLS-19 — sentinel; renderer formats specially
-        else:
-            pass_success = (S_pass / A_pass) * 100.0
-
-        # Tally other stats
-        shots = sum(1 for tr in self._ticks for ar in tr.actions if ar.team == team and ar.action == "shoot")
-        goals = sum(1 for tr in self._ticks for ar in tr.actions if ar.team == team and ar.action == "shoot" and ar.result == "goal")
-        on_target = sum(1 for tr in self._ticks for ar in tr.actions if ar.team == team and ar.action == "shoot" and ar.result in ("goal", "save"))
-        tackles = sum(1 for tr in self._ticks for ar in tr.actions if ar.team == team and ar.action == "tackle")
-        tackle_success_count = sum(1 for tr in self._ticks for ar in tr.actions if ar.team == team and ar.action == "tackle" and ar.result == "success")
-        # Issue #31: offsides conceded by this team. Keyed off the offender's
-        # side-channel record (details.offside_offence) so attribution holds
-        # regardless of action-name casing conventions.
-        offsides = sum(
-            1 for tr in self._ticks for ar in tr.actions
-            if ar.team == team and ar.details.get("offside_offence")
-        )
-
-        return {
-            "failure_rate": failure_rate,
-            "F_team": F_team,
-            "errors": errors.most_common(3),
-            "disabled": disabled,
-            "possession": possession,
-            "C_team": C_team,
-            "A_pass": A_pass,
-            "S_pass": S_pass,
-            "pass_success": pass_success,
-            "shots": shots + report.shots,
-            "goals": goals + report.goals,
-            "on_target": on_target + report.on_target,
-            "tackles": tackles + report.tackles,
-            "tackle_success": tackle_success_count + report.tackles_won,
-            "offsides": offsides,
-        }
-
-    def _render_team_section(self, stats: dict) -> list[str]:
-        """Render the per-team stats lines."""
-        lines = []
-        if stats["pass_success"] == "N/A":
-            lines.append(f"  Passes: {stats['A_pass']} attempted, {stats['S_pass']} success (N/A)")
-        elif stats["pass_success"] == "anomaly":
-            # EC-MLS-19 anomaly
-            lines.append(f"  Passes: {stats['A_pass']} attempted, {stats['S_pass']} success (100.0% — data anomaly: success count exceeded attempt count)")
-        else:
-            lines.append(f"  Passes: {stats['A_pass']} attempted, {stats['S_pass']} success ({stats['pass_success']:.1f}%)")
-
-        lines.append(f"  Shots: {stats['shots']} attempted, {stats['goals']} goals, {stats['on_target']} on target")
-        lines.append(f"  Tackles: {stats['tackles']} attempted, {stats['tackle_success']} success")
-        # Issue #31: free kicks conceded to the opponent — a high count means
-        # attackers are caught beyond the second-last defender at pass moments.
-        lines.append(f"  Offsides: {stats.get('offsides', 0)} (free kicks conceded)")
-
-        if stats["possession"] == "no_possession_data":
-            lines.append(f"  Possession: no_possession_data")
-        elif stats["possession"] == "possession_data_anomaly":
-            lines.append(f"  Possession: possession_data_anomaly (raw: C_team={stats.get('C_team', 0)})")
-        else:
-            lines.append(f"  Possession: {stats['possession']:.1f}%")
-
-        if stats["failure_rate"] == "N/A":
-            lines.append(f"  Callback failures: {stats['F_team']} (N/A)")
-        else:
-            lines.append(f"  Callback failures: {stats['F_team']} ({stats['failure_rate']:.1f}%)")
-        for error, count in stats.get("errors", ()):
-            lines.append(f"    {count}x {error} (the player stood still on those ticks)")
-        if stats.get("disabled"):
-            lines.append(f"    Out of the game after repeated errors: {', '.join(stats['disabled'])}")
-        return lines
-
-    def _render_key_event_line(self, tick_index: int) -> str:
-        """Render a single one-line description for a key event."""
-        tr = self._ticks[tick_index]
-        et = tr.event_type or "key"
-        if et == "goal":
-            return f"[{tr.tick}] goal: scored. Score: {tr.score['team_a']}–{tr.score['team_b']}."
-        elif et == "fallback":
-            return f"[{tr.tick}] fallback: callback substituted."
-        elif et == "tackle_success":
-            return f"[{tr.tick}] tackle_success: ball won."
-        elif et == "shot_on_target":
-            return f"[{tr.tick}] shot_on_target: saved by GK."
-        elif et == "pass_interception":
-            return f"[{tr.tick}] pass_interception: ball stolen mid-pass."
-        elif et == "offside":
-            # Issue #31: attribute the offence so PMEP can see WHO was
-            # caught offside and which team got the free kick.
-            for ar in tr.actions:
-                d = ar.details if isinstance(ar.details, dict) else {}
-                if d.get("offside"):
-                    offender = d.get("offender_id", "?")
-                    to_team = d.get("restart_team", "?")
-                    return (f"[{tr.tick}] offside: {offender} flagged — "
-                            f"free kick to {to_team}.")
-            return f"[{tr.tick}] offside: free kick conceded."
-        elif et == "injury":
-            hurt = ", ".join(f"{ar.player_id} ({ar.details['injury']})"
-                             for ar in tr.actions if ar.details.get("injury"))
-            return f"[{tr.tick}] injury: {hurt}."
-        elif et == "substitution":
-            changes = ", ".join(
-                f"{ar.details['player_on']} on for {ar.details['player_off']}"
-                for ar in tr.actions if ar.details.get("substitution"))
-            return f"[{tr.tick}] substitution: {changes}."
-        else:
-            return f"[{tr.tick}] {et}"
-
-    def _truncate_to_token_budget(self, text: str, max_tokens: int) -> str:
-        """EC-MLS-22: truncate KEY EVENTS from least-recent first if over budget."""
-        estimated = len(text) / 4
-        if estimated <= max_tokens:
-            return text
-
-        marker = f"KEY EVENTS (up to {SPB_MAX_KEY_EVENTS}):"
-        if marker not in text:
-            return text  # nothing to truncate
-        head, _, events_section = text.partition(marker)
-        event_lines = [line for line in events_section.split("\n") if line.startswith("  ")]
-
-        # Truncate events from least-recent (first in chronological-sorted output)
-        while event_lines and (len(head + marker + "\n" + "\n".join(event_lines)) / 4) > max_tokens:
-            event_lines.pop(0)
-
-        result = head + marker + ("\n" + "\n".join(event_lines) if event_lines else "")
-        if not event_lines:
-            result += "\n  (key events omitted: summary too long)"
-        return result
 
     def get_history(self) -> list[dict]:
         """Return the rolling history window as ASCI Rule 7 schema dicts.
@@ -544,58 +284,6 @@ class MatchLog:
                 for ar in tr.actions
             ],
         }
-
-    def select_key_events(self, max_events: int, exclude: frozenset[str] = frozenset()) -> list[int]:
-        """Select tick indices for the KEY EVENTS section of generate_summary().
-
-        Goals are cap-exempt — all goal indices always included (Rule 6).
-        Non-goal events selected per MLS_KEY_EVENT_RECENCY_BIAS:
-          - True (default): by tick number descending (most recent first)
-          - False: by event_type priority order (fallback > tackle_success > ...)
-
-        Args:
-            max_events: maximum non-goal events to include (SPB_MAX_KEY_EVENTS).
-                        Goals are NOT counted against this cap.
-            exclude: event types to skip.
-
-        Returns:
-            list[int]: tick indices into self._ticks, sorted ascending.
-
-        Performance: O(N_keys) where N_keys == len(self._key_events). Uses the
-        secondary index — never scans self._ticks (EC-MLS-05).
-        """
-        # Partition by goal vs non-goal using the secondary index
-        goal_indices = [
-            i for i in self._key_events
-            if self._ticks[i].event_type == "goal"
-        ]
-        non_goal_indices = [
-            i for i in self._key_events
-            if self._ticks[i].event_type != "goal" and self._ticks[i].event_type not in exclude
-        ]
-
-        # Select non-goal events per bias knob
-        if MLS_KEY_EVENT_RECENCY_BIAS:
-            # By tick number descending (most recent first)
-            non_goal_indices.sort(
-                key=lambda i: self._ticks[i].tick,
-                reverse=True,
-            )
-        else:
-            # By priority type order (then by tick descending within each type)
-            non_goal_indices.sort(
-                key=lambda i: (
-                    _NON_GOAL_PRIORITY.index(self._ticks[i].event_type)
-                    if self._ticks[i].event_type in _NON_GOAL_PRIORITY
-                    else len(_NON_GOAL_PRIORITY),
-                    -self._ticks[i].tick,
-                ),
-            )
-
-        selected_non_goal = non_goal_indices[:max_events]
-
-        # Combine goals + selected non-goal, sorted ascending for readable rendering
-        return sorted(goal_indices + selected_non_goal)
 
     def serialize(self, log_dir: str = MLS_LOG_DIR) -> Path:
         """Write events.jsonl + meta.json to {log_dir}/match_{match_id}/.

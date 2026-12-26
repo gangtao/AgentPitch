@@ -74,8 +74,8 @@ def test_a_goal_ends_in_the_net(build):
 
 
 def test_a_recorded_match_shows_the_flight(tmp_path):
-    from tests.integration.test_match_summary_feedback import MatchConfig, TickEngine
-    from src.foundation.config_models import MatchParams, OutputConfig
+    from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig
+    from src.orchestration.tick_engine import TickEngine
     from tests.integration.action_resolution_engine.test_realism_issue_30 import _team
     from pathlib import Path
 

@@ -66,7 +66,7 @@ def _parse_strategy_header(strategy_path: Path) -> dict:
         key, _, value = s.partition(":")
         fields[key.strip()] = value.strip()
     # `generated_by` is "--baseline:<path>" for hand-written strategies, or
-    # "code-generation-pipeline" / "post-match-evolution" for LLM ones.
+    # "code-generation-pipeline" for LLM ones.
     # For baseline: extract the strategy file basename. For LLM: use the
     # llm_model as the display name (model is what differentiates).
     gen_by = fields.get("generated_by", "")
@@ -127,7 +127,7 @@ class TickEngine:
             team_codes: Optional explicit strategy code per team ({"team_a": "...", "team_b": "..."}).
                 When supplied, bypasses ``read_current(log_dir, team_id)`` so single-match runs
                 don't need to write to the global ``<log_dir>/strategies/`` archive. None preserves
-                the season/PMEP behavior of reading the latest ``current.py`` from disk.
+                the season behavior of reading the latest ``current.py`` from disk.
             team_meta: Optional explicit provenance dict per team for ``meta.json``
                 ({"team_a": {"provider", "model", "name", "version"}, "team_b": {...}}).
                 Same semantics as team_codes — supplied for explicit-strategy runs, None falls
@@ -308,7 +308,7 @@ class TickEngine:
         #   1. team_meta kwarg (explicit-strategy / single-match mode) — caller
         #      hands us the provenance dict directly, no disk read.
         #   2. Fallback: parse the comment header of the installed current.py
-        #      under <log_dir>/strategies/<team>/ (season/PMEP path where the
+        #      under <log_dir>/strategies/<team>/ (season path where the
         #      pipeline wrote the file via strategy_storage.write_strategy).
         if hasattr(log, "set_strategies_meta"):
             try:
@@ -397,7 +397,7 @@ class TickEngine:
                 pass  # tolerant of mock variations
 
         # Persist match data to disk so downstream consumers (HTTP server,
-        # CLI orchestrator's next-match PMEP step) can read events.jsonl +
+        # CLI orchestrator) can read events.jsonl +
         # meta.json. Without this, the browser layer sees nothing and live
         # LLM seasons produce no observable history. Closes tech-debt #2.
         if hasattr(log, "serialize"):

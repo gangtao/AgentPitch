@@ -28,7 +28,7 @@ def _meta(**overrides) -> StrategyMetadata:
         "match_number": 2,
         "llm_provider": "openai",
         "llm_model": "gpt-4o",
-        "generated_by": "post-match-evolution",
+        "generated_by": "code-generation-pipeline",
     }
     base.update(overrides)
     return StrategyMetadata(**base)

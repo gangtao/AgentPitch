@@ -2,7 +2,7 @@
 
 `LLMResponse` is the immutable shape of a successful PAL call result.
 `LLMCallError` is the single normalized exception PAL raises; its
-`attempt_count` field is the retry discriminator CGP/PMEP branch on per
+`attempt_count` field is the retry discriminator CGP branches on per
 the Feature-layer control manifest rules.
 
 Per ADR-0007.
@@ -46,7 +46,7 @@ class LLMCallError(Exception):
 
     Wraps any SDK-specific exception via the `cause` field. Callers MUST NOT
     catch SDK-specific exceptions — `attempt_count` is the discriminator
-    CGP/PMEP use to decide retriable vs non-retriable per the Feature-layer
+    CGP uses to decide retriable vs non-retriable per the Feature-layer
     control manifest:
 
       - `attempt_count == 1`: non-retriable (auth, bad model, unrecognized

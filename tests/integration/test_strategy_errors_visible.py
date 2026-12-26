@@ -27,30 +27,16 @@ def played(tmp_path_factory):
         match=MatchParams(seed=5, tick_rate=10, duration_minutes=1, field_width=100.0, field_height=60.0,
                           match_id="errors"),
         output=OutputConfig(log_dir=str(out)), team_a=_team("team_a"), team_b=_team("team_b"))
-    log = TickEngine().run_match(config, team_codes={"team_a": CRASHES, "team_b": BASELINE})
+    TickEngine().run_match(config, team_codes={"team_a": CRASHES, "team_b": BASELINE})
     folder = next(out.iterdir())
     events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
-    return log, events, json.loads((folder / "meta.json").read_text())
+    return events, json.loads((folder / "meta.json").read_text())
 
 
 def test_match_statistics_count_the_failures(played):
-    _, events, meta = played
+    events, meta = played
     stats = compute_match_stats(events, meta)
     assert stats["teams"]["team_a"]["callback_failures"] > 100
     assert stats["players"]["team_a_2"]["callback_failures"] == stats["teams"]["team_a"]["callback_failures"]
     assert stats["teams"]["team_b"]["callback_failures"] == 0
     assert meta["fallback_count"] > 0
-
-
-def test_the_team_reads_its_own_error_in_the_summary(played):
-    log, _, _ = played
-    own = log.generate_summary(team_id="team_a")
-    assert "KeyError: 'cross'" in own
-
-
-def test_the_opponent_does_not_see_the_error_text(played):
-    """The message is text written by the other strategy: it stays out of this prompt."""
-    log, _, _ = played
-    other = log.generate_summary(team_id="team_b")
-    assert "KeyError" not in other
-    assert "Callback failures" in other

@@ -15,7 +15,7 @@ from src.foundation.system_prompt_builder import templates as templates_module
 
 
 _VALID_GENERATION = """{# version: 1.0 #}
-GEN: {{ prev_strategy }}
+GEN: {{ user_intent }}
 """
 
 _VALID_GENERATION_JS = """{# version: 1.0 #}
@@ -24,19 +24,6 @@ GEN-JS: {{ user_intent }}
 
 _VALID_GENERATION_RUST = """{# version: 1.0 #}
 GEN-RUST: {{ user_intent }}
-"""
-
-_VALID_EVOLUTION = """{# version: 1.0 #}
-PREV: {{ prev_strategy }}
-SUMMARY: {{ match_summary }}
-"""
-
-_VALID_EVOLUTION_JS = """{# version: 1.0 #}
-EVO-JS: {{ prev_strategy }} {{ match_summary }}
-"""
-
-_VALID_EVOLUTION_RUST = """{# version: 1.0 #}
-EVO-RUST: {{ prev_strategy }} {{ match_summary }}
 """
 
 
@@ -51,18 +38,12 @@ def _reset_cache():
 def _write_pair(
     tmp_path,
     gen_content: str = _VALID_GENERATION,
-    evo_content: str = _VALID_EVOLUTION,
     gen_js_content: str = _VALID_GENERATION_JS,
     gen_rust_content: str = _VALID_GENERATION_RUST,
-    evo_js_content: str = _VALID_EVOLUTION_JS,
-    evo_rust_content: str = _VALID_EVOLUTION_RUST,
 ):
     (tmp_path / "generation.jinja2").write_text(gen_content)
     (tmp_path / "generation-js.jinja2").write_text(gen_js_content)
     (tmp_path / "generation-rust.jinja2").write_text(gen_rust_content)
-    (tmp_path / "evolution.jinja2").write_text(evo_content)
-    (tmp_path / "evolution-js.jinja2").write_text(evo_js_content)
-    (tmp_path / "evolution-rust.jinja2").write_text(evo_rust_content)
 
 
 # ---------------------------------------------------------------------------
@@ -75,17 +56,11 @@ class TestAC1HappyPath:
         _write_pair(tmp_path)
         load_templates(str(tmp_path))
         assert PromptMode.GENERATION in templates_module._template_cache
-        assert PromptMode.EVOLUTION in templates_module._template_cache
-        assert PromptMode.EVOLUTION_JS in templates_module._template_cache
-        assert PromptMode.EVOLUTION_RUST in templates_module._template_cache
 
     def test_versions_extracted(self, tmp_path):
         _write_pair(tmp_path)
         load_templates(str(tmp_path))
         assert templates_module._template_cache[PromptMode.GENERATION].version == "1.0"
-        assert templates_module._template_cache[PromptMode.EVOLUTION].version == "1.0"
-        assert templates_module._template_cache[PromptMode.EVOLUTION_JS].version == "1.0"
-        assert templates_module._template_cache[PromptMode.EVOLUTION_RUST].version == "1.0"
 
 
 # ---------------------------------------------------------------------------
@@ -94,17 +69,11 @@ class TestAC1HappyPath:
 
 
 class TestAC2MissingFile:
-    def test_missing_generation_raises(self, tmp_path):
-        # Only write evolution
-        (tmp_path / "evolution.jinja2").write_text(_VALID_EVOLUTION)
-        with pytest.raises(TemplateLoadError, match="generation.jinja2"):
-            load_templates(str(tmp_path))
-
-    def test_missing_evolution_raises(self, tmp_path):
-        (tmp_path / "generation.jinja2").write_text(_VALID_GENERATION)
-        (tmp_path / "generation-js.jinja2").write_text(_VALID_GENERATION_JS)
-        (tmp_path / "generation-rust.jinja2").write_text(_VALID_GENERATION_RUST)
-        with pytest.raises(TemplateLoadError, match="evolution.jinja2"):
+    @pytest.mark.parametrize("name", ["generation", "generation-js", "generation-rust"])
+    def test_missing_template_raises(self, tmp_path, name):
+        _write_pair(tmp_path)
+        (tmp_path / f"{name}.jinja2").unlink()
+        with pytest.raises(TemplateLoadError, match=f"{name}.jinja2"):
             load_templates(str(tmp_path))
 
 
@@ -167,7 +136,7 @@ class TestAC5VersionExtraction:
 
 class TestAC6MissingVersion:
     def test_no_version_raises(self, tmp_path):
-        no_version = "GEN: {{ prev_strategy }}\n"  # no version comment
+        no_version = "GEN: {{ user_intent }}\n"  # no version comment
         _write_pair(tmp_path, gen_content=no_version)
         with pytest.raises(TemplateLoadError, match="missing"):
             load_templates(str(tmp_path))
@@ -236,7 +205,6 @@ class TestAC10IdempotentReload:
         load_templates(str(tmp_path))
         load_templates(str(tmp_path))
         assert PromptMode.GENERATION in templates_module._template_cache
-        assert PromptMode.EVOLUTION in templates_module._template_cache
 
 
 # ---------------------------------------------------------------------------
@@ -248,36 +216,33 @@ class TestRealProductionTemplatesLoad:
     def test_default_prompts_load(self):
         load_templates()
         assert PromptMode.GENERATION in templates_module._template_cache
-        assert PromptMode.EVOLUTION in templates_module._template_cache
         # 1.0 → 1.1: schema sync (cooldown_remaining, goal_top/goal_bottom).
         # 1.1 → 1.2: attribute rename (save_reach → save, position_sense → discipline).
         # 1.2 → 1.3: ADR-0022 — phase-aware zones, corrected snap formula,
         #            team_phase + formation_zone schema additions.
         # 1.3 → 2.0: dropped per-team bake-in (team_id, attack_direction,
         #            field dims, roster) so generated strategies are portable
-        #            across rosters and field sizes (5v5 ↔ 11v11). Evolution
-        #            jumped from 1.1 → 2.0 in the same change for symmetry.
-        # 2.0 → 2.1 (generation only): swapped sections 1 and 2 so callback
+        #            across rosters and field sizes (5v5 ↔ 11v11).
+        # 2.0 → 2.1: swapped sections 1 and 2 so callback
         #            contract precedes role declaration (which references the
         #            game_state parameter the contract introduces).
-        # 2.1 → 2.2 (generation only): added a goal-framing preamble above
+        # 2.1 → 2.2: added a goal-framing preamble above
         #            SECTION 1 so the LLM gets the "why" (win the match) before
         #            the "how" (callback contract).
-        # 2.2 → 2.3 (generation only): rewrote section 2 as RUNTIME IDENTITY
+        # 2.2 → 2.3: rewrote section 2 as RUNTIME IDENTITY
         #            (pure state access). Goal x-coords consolidated into
         #            section 4. Portability constraint moved to preamble.
-        # 2.3 → 2.4 (generation only): moved schemas right after contract;
+        # 2.3 → 2.4: moved schemas right after contract;
         #            added HISTORY SCHEMA section. 13 sections → 14.
-        # 2.4 → 2.5 (generation only): added SECTION 13: USER INTENT for the
+        # 2.4 → 2.5: added SECTION 13: USER INTENT for the
         #            UI New Strategy splice point. 14 sections → 15.
-        # 2.5 → 2.6 (generation only): strengthened SECTION 12 to spell out
+        # 2.5 → 2.6: strengthened SECTION 12 to spell out
         #            "no imports" with explicit math.* alternatives — Claude
         #            and gpt-5 had been ignoring the terse one-liner and
         #            generating import math, which compiles but blows up at
         #            runtime (every tick → silent Hold()).
-        # 2.8 → 2.9 (generation only): issue #38 — foul system (Law 12),
+        # 2.8 → 2.9: issue #38 — foul system (Law 12),
         #            offensive/penalty attributes, yellow_cards state.
-        # 2.9 → 2.10 (gen) / 2.1 → 2.2 (evo): issue #71 — SHOOTING DISCIPLINE
+        # 2.9 → 2.10: issue #71 — SHOOTING DISCIPLINE
         #            guidance against the zero-shot dead zone.
         assert templates_module._template_cache[PromptMode.GENERATION].version == "2.21"
-        assert templates_module._template_cache[PromptMode.EVOLUTION].version == "2.14"
