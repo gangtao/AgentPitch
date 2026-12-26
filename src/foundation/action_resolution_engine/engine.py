@@ -59,7 +59,7 @@ RESTART_ARRIVAL_RADIUS = 0.5
 PRESSURE_RADIUS = 3.0
 # A longer match has more challenges, but far from in proportion: teams keep the
 # ball more calmly. The foul chance falls with this power of the length.
-FOULS_BY_LENGTH = 0.35
+FOULS_BY_LENGTH = 0.15
 # Issue #135 — a pass of this length has the full error (3D physics only), and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0

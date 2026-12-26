@@ -325,7 +325,7 @@ function validateConfigName(name) {
 
 // id, field, label, unit, min, max, step
 const MATCH_FIELDS = [
-  ['duration', 'duration_minutes', 'DURATION', 'simulated minutes; 18 gives realistic totals', 1, 60, 1],
+  ['duration', 'duration_minutes', 'DURATION', 'simulated minutes; 18 = real totals, 45 = real running too', 1, 60, 1],
   ['seed', 'seed', 'SEED', 'the same seed gives the same match', 0, 2147483647, 1],
   ['tick-rate', 'tick_rate', 'TICK RATE', 'ticks per second', 1, 60, 1],
   ['field-width', 'field_width', 'PITCH LENGTH', 'm', 50, 200, 0.1],
