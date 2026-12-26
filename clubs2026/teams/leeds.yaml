@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 6
   penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Justin
   number: 24
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 8
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Elvedi
   number: 30
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 6
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 5
 - name: Muharemović
   number: 5
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 7
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 8
 - name: Bogle
   number: 2
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 9
+  vision: 10
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 10
 - name: Ampadu
   number: 4
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 15
   penalty: 8
+  vision: 14
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 11
 - name: Tanaka
   number: 22
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 15
   penalty: 12
+  vision: 15
+  decisions: 16
+  composure: 15
+  anticipation: 14
+  off_ball: 14
+  positioning: 13
+  flair: 12
 - name: Gudmundsson
   number: 3
   role: DEF
@@ -140,6 +189,13 @@ players:
   discipline: 14
   offensive: 17
   penalty: 6
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 9
 - name: Longstaff
   number: 8
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 15
   penalty: 12
+  vision: 13
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 11
 - name: Wilson
   number: 10
   role: MID
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 11
   penalty: 15
+  vision: 16
+  decisions: 14
+  composure: 15
+  anticipation: 15
+  off_ball: 16
+  positioning: 6
+  flair: 13
 - name: Calvert-Lewin
   number: 9
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 11
   penalty: 13
+  vision: 9
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 17
+  positioning: 6
+  flair: 7

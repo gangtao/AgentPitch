@@ -117,6 +117,7 @@ class GameConfig(BaseModel):
 
     # Source: SimulationConfig.half_time_pause_ticks
     half_time_pause_ticks: int = Field(default=60, ge=0, le=300, description="Ticks to pause at half-time")
+    reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0, description="Match length that stands for 90 minutes without scaling tiredness, injuries and fouls (0 = never scale)")
 
     # Source: SimulationConfig.min_player_separation
     min_player_separation: float = Field(default=1.0, ge=0.0, le=5.0, description="Minimum distance between players")

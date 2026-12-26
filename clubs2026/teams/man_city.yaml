@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 9
+  decisions: 18
+  composure: 17
+  anticipation: 17
+  off_ball: 3
+  positioning: 17
+  flair: 4
 - name: Khusanov
   number: 45
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 4
+  vision: 9
+  decisions: 13
+  composure: 14
+  anticipation: 16
+  off_ball: 6
+  positioning: 14
+  flair: 7
 - name: Rúben Dias
   number: 3
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 14
+  decisions: 17
+  composure: 17
+  anticipation: 18
+  off_ball: 6
+  positioning: 18
+  flair: 6
 - name: Guéhi
   number: 6
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 6
+  vision: 14
+  decisions: 16
+  composure: 17
+  anticipation: 16
+  off_ball: 8
+  positioning: 17
+  flair: 9
 - name: Gvardiol
   number: 24
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 12
+  vision: 15
+  decisions: 16
+  composure: 16
+  anticipation: 16
+  off_ball: 15
+  positioning: 15
+  flair: 13
 - name: Enzo Fernández
   number: 17
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 15
+  vision: 18
+  decisions: 16
+  composure: 15
+  anticipation: 16
+  off_ball: 17
+  positioning: 12
+  flair: 15
 - name: Anderson
   number: 5
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 11
+  vision: 16
+  decisions: 17
+  composure: 16
+  anticipation: 17
+  off_ball: 13
+  positioning: 16
+  flair: 13
 - name: Ndiaye
   number: 7
   role: FWD
@@ -140,6 +189,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 14
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 16
+  positioning: 6
+  flair: 16
 - name: Cherki
   number: 10
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 14
+  vision: 19
+  decisions: 15
+  composure: 17
+  anticipation: 13
+  off_ball: 15
+  positioning: 6
+  flair: 20
 - name: Doku
   number: 11
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 12
+  vision: 15
+  decisions: 13
+  composure: 15
+  anticipation: 13
+  off_ball: 14
+  positioning: 6
+  flair: 20
 - name: Haaland
   number: 9
   role: FWD
@@ -191,6 +261,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 19
+  vision: 12
+  decisions: 17
+  composure: 18
+  anticipation: 18
+  off_ball: 20
+  positioning: 5
+  flair: 14
 bench:
 - name: Matheus Nunes
   number: 27
@@ -209,6 +286,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 10
+  vision: 13
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 11
 - name: O'Reilly
   number: 33
   role: DEF
@@ -226,6 +310,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 12
+  vision: 13
+  decisions: 16
+  composure: 16
+  anticipation: 17
+  off_ball: 12
+  positioning: 17
+  flair: 11
 - name: Lewis
   number: 82
   role: DEF
@@ -243,6 +334,13 @@ bench:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 13
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 11
 - name: Bouaddi
   number: 32
   role: MID
@@ -260,6 +358,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 9
+  vision: 16
+  decisions: 16
+  composure: 16
+  anticipation: 16
+  off_ball: 16
+  positioning: 14
+  flair: 14
 - name: Foden
   number: 47
   role: MID
@@ -277,6 +382,13 @@ bench:
   discipline: 13
   offensive: 20
   penalty: 15
+  vision: 17
+  decisions: 16
+  composure: 16
+  anticipation: 15
+  off_ball: 17
+  positioning: 9
+  flair: 18
 - name: Semenyo
   number: 42
   role: FWD
@@ -294,3 +406,10 @@ bench:
   discipline: 10
   offensive: 14
   penalty: 15
+  vision: 13
+  decisions: 14
+  composure: 15
+  anticipation: 14
+  off_ball: 16
+  positioning: 9
+  flair: 15

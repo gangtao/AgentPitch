@@ -44,6 +44,7 @@ def _valid_player_state(**overrides) -> dict:
         "penalty": 10,
         "height_cm": 180,
         "jumping": 10,
+        **dict.fromkeys(("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair"), 10),
         "heading": 10,
         "yellow_cards": 0,
         "current_health": 100.0, "sprint_energy": 100.0,
@@ -98,6 +99,7 @@ class TestAC2PlayerStateMissingKey:
         "speed", "skill", "strength", "save", "discipline", "dribbling",
         "passing", "shooting", "stamina", "offensive", "penalty",
         "height_cm", "jumping", "heading",
+        "vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair",
         "yellow_cards", "current_health", "sprint_energy",
     ])
     def test_missing_required_key_rejected(self, key):

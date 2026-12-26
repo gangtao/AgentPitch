@@ -3839,10 +3839,15 @@ function seekToTick(realTick) {
   const span = lastRealTick - firstRealTick || 1;
   const pct = ((currentTick - firstRealTick) / span) * 100;
   scrubFill.style.width = `${pct}%`;
-  // Match clock
-  clockCur.textContent = _formatMMSS(currentTick);
-  clockTot.textContent = _formatMMSS(_totalTicks - 1 || lastRealTick);
+  // Match clock: always 90 minutes, whatever the simulated length; extra time runs on from there.
+  clockCur.textContent = _matchClock(currentTick);
+  clockTot.textContent = _matchClock(Math.max(_totalTicks, lastRealTick));
+  clockTot.title = `${_formatMMSS(Math.max(_totalTicks, lastRealTick))} simulated`;
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
+}
+
+function _matchClock(tick) {
+  return _formatMMSS(_totalTicks ? tick / _totalTicks * 5400 * _tickRate : tick);
 }
 
 function _formatMMSS(tick) {

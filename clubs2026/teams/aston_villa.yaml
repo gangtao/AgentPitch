@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Cash
   number: 2
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 11
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 9
 - name: Harwood-Bellis
   number: 4
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 6
 - name: Pau Torres
   number: 14
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 6
+  vision: 17
+  decisions: 15
+  composure: 16
+  anticipation: 15
+  off_ball: 7
+  positioning: 14
+  flair: 11
 - name: Maatsen
   number: 22
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 10
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 11
 - name: Kamara
   number: 8
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 7
+  vision: 14
+  decisions: 17
+  composure: 16
+  anticipation: 17
+  off_ball: 9
+  positioning: 17
+  flair: 9
 - name: João Gomes
   number: 35
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 9
+  vision: 13
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 12
 - name: Alysson
   number: 47
   role: FWD
@@ -140,6 +189,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 12
+  decisions: 12
+  composure: 13
+  anticipation: 12
+  off_ball: 14
+  positioning: 6
+  flair: 16
 - name: McGinn
   number: 7
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 13
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 14
 - name: Manzambi
   number: 44
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 12
+  vision: 15
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 15
 - name: Jackson
   number: 11
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 11
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 6
+  flair: 13

@@ -69,6 +69,17 @@ class PlayerConfig(BaseModel):
     jumping: Optional[int] = Field(default=None, ge=1, le=20)
     heading: Optional[int] = Field(default=None, ge=1, le=20)
 
+    # Mental attributes (issue #216). None means: vision like `passing`, decisions,
+    # anticipation and off_ball like `skill`, composure halfway between `skill`
+    # and `discipline`, positioning like `discipline`, flair like `dribbling`.
+    vision: Optional[int] = Field(default=None, ge=1, le=20)
+    decisions: Optional[int] = Field(default=None, ge=1, le=20)
+    composure: Optional[int] = Field(default=None, ge=1, le=20)
+    anticipation: Optional[int] = Field(default=None, ge=1, le=20)
+    off_ball: Optional[int] = Field(default=None, ge=1, le=20)
+    positioning: Optional[int] = Field(default=None, ge=1, le=20)
+    flair: Optional[int] = Field(default=None, ge=1, le=20)
+
     @model_validator(mode="after")
     def validate_save_gk_only(self) -> "PlayerConfig":
         """save is GK-only — non-GK players must have save == 0."""
@@ -170,6 +181,12 @@ class SimulationConfig(BaseModel):
 
     goal_reset_ticks: int = Field(default=30, ge=1, le=300)
     half_time_pause_ticks: int = Field(default=60, ge=1, le=600)
+
+    # Match length, in simulated minutes, at which the probabilities below
+    # give the numbers of a real 90-minute match. Matches of another length
+    # scale tiredness and injuries, and longer ones also fouls, so that the
+    # totals stay the same. Physics and success rates never change. 0 = off.
+    reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0)
 
     # Issue #83 — single-elimination (knockout) rules. When True, a match
     # level at full time plays extra time and, if still level, a penalty

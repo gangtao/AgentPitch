@@ -1,4 +1,4 @@
-{# version: 2.12 #}
+{# version: 2.13 #}
 === SECTION 1: ROLE DECLARATION ===
 You revise the decide() callback used by both teams in any roster or field
 size. The function must work without modification when called for team_a
@@ -150,7 +150,21 @@ BEFORE passing forward. Defenders — hold a coordinated high line to trap
 goal-hangers.
 
 === SECTION 6: ATTRIBUTE REFERENCE ===
-11 attributes (range 1-20): speed, skill, strength, save (GK-only), discipline, dribbling, passing, shooting, stamina, jumping, heading; plus height_cm. Pass / shoot formulas use effective_skill = (2 * specialised + skill) / 3 — specialist dominates, skill cushions. Every action other than Hold drains current_health by base_cost × (1 - stamina/20); all success formulas multiply by health_factor = 0.6 + 0.4 × current_health/100. Hold and low-speed Move recover; half-time restores fully.
+18 attributes (range 1-20): speed, skill, strength, save (GK-only), discipline, dribbling, passing, shooting, stamina, jumping, heading, and the mental ones below; plus height_cm. Pass / shoot formulas use effective_skill = (2 * specialised + skill) / 3 — specialist dominates, skill cushions. Every action other than Hold drains current_health by base_cost × (1 - stamina/20); all success formulas multiply by health_factor = 0.6 + 0.4 × current_health/100. Hold and low-speed Move recover; half-time restores fully.
+
+  Mental attributes (every player in game_state carries them too):
+  vision: sees passes into space and through balls that others miss.
+  decisions: how often he picks the best of his options.
+  composure: how little an opponent close to him spoils accuracy and choice.
+  anticipation: reacts early to passes and loose balls (done by the engine).
+  off_ball: when and where he runs and offers himself.
+  positioning: marking and cover; low values lose their man now and then.
+  flair: now and then tries what nobody expects. The engine lets such a kick
+    or trick surprise the opponents, so it often comes off.
+  Football is chance, not law. Turn scores into probabilities: take the best
+  option most of the time, a clever, calm player more often than a poor one or
+  one under pressure. For repeatable chance use the tick and the player's
+  number, for example ((tick // 10) * 7919 + index * 104729) % 1000 / 1000.
 
 === SECTION 7: ROSTER ACCESS ===
 Roster size and player IDs vary by config — 5v5 has 5 players per team

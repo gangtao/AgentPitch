@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 7
   penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Smith
   number: 15
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 7
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 7
 - name: Hill
   number: 5
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 6
+  vision: 11
+  decisions: 13
+  composure: 13
+  anticipation: 14
+  off_ball: 9
+  positioning: 14
+  flair: 7
 - name: António Silva
   number: 14
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 5
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 7
 - name: Truffert
   number: 3
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 20
   penalty: 8
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 10
 - name: Adams
   number: 12
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 8
+  vision: 13
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 11
 - name: Scott
   number: 8
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 11
+  vision: 15
+  decisions: 16
+  composure: 16
+  anticipation: 15
+  off_ball: 13
+  positioning: 13
+  flair: 13
 - name: Rayan
   number: 37
   role: FWD
@@ -140,6 +189,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 14
+  vision: 12
+  decisions: 12
+  composure: 14
+  anticipation: 13
+  off_ball: 15
+  positioning: 5
+  flair: 16
 - name: Kluivert
   number: 19
   role: MID
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 20
   penalty: 15
+  vision: 14
+  decisions: 14
+  composure: 15
+  anticipation: 14
+  off_ball: 16
+  positioning: 7
+  flair: 14
 - name: Tavernier
   number: 16
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 15
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 15
+  positioning: 6
+  flair: 13
 - name: Evanilson
   number: 9
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 14
   penalty: 13
+  vision: 12
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 17
+  positioning: 6
+  flair: 13

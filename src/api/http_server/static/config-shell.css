@@ -277,62 +277,135 @@
 .teams-new-view {
   width: 100%;
 }
-.teams-editor-view .match-form-column,
-.teams-new-view .match-form-column {
-  max-width: 720px;
-  width: 100%;
-  margin: 0 auto;
-}
+.teams-editor-view, .teams-new-view { padding-bottom: 24px; }
+.teams-editor-view .editor-header, .teams-new-view .editor-header { padding: 0; }
+.team-fields { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1.3fr) repeat(2, minmax(150px, 1fr)); gap: 16px; margin: 4px 0 20px; }
+.team-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); }
+.team-field .ipt { width: 100%; }
+.team-color { display: flex; }
+.team-color input[type=color] { flex: none; width: 36px; height: auto; padding: 3px; border: 1px solid var(--line); border-right: 0; background: var(--panel); cursor: pointer; }
 .teams-editor-view .team-section,
 .teams-new-view .team-section {
   max-width: none;
   width: 100%;
 }
 
-/* Roster panel — bordered card wrapping the header row, body rows
-   and "+ Add player" footer, mirroring .ap-panel + .tbl + .tbl-footer
-   from design-system.css. */
-.roster-panel {
+/* Squad editor (squad-editor.js): players on the left, the attributes of the
+   selected one on the right. */
+.squad {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  align-items: start;
   border: 1px solid var(--line);
   background: var(--panel);
   margin-bottom: 14px;
 }
-.roster-footer {
-  padding: 12px 14px;
-  border-top: 1px solid var(--line);
-}
-
-/* Inline 13-column roster grid. 13 columns are unavoidable for the
-   attribute editor; cell-level chrome comes from design-system tokens
-   (.ipt-cell, .sel-cell, .btn-icon) so the visual language matches. */
-.players-header-row,
-.player-row {
+.squad-list { border-right: 1px solid var(--line); align-self: stretch; }
+.squad-scroll { padding-bottom: 10px; }
+.squad-head {
   display: grid;
-  grid-template-columns: 1.5fr 0.5fr 0.7fr repeat(12, 0.5fr) 36px;
-  column-gap: 8px;
-  align-items: center;
-  padding: 8px 14px;
-}
-.players-header-row {
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  grid-template-columns: 1fr repeat(3, 30px);
+  gap: 6px;
+  align-items: baseline;
+  padding: 14px 14px 8px;
+  font-size: 11px;
   color: var(--ink-dim);
-  background: var(--panel-2);
-  border-bottom: 1px solid var(--line);
 }
-.player-row {
-  border-bottom: 1px solid var(--line);
+.squad-head abbr { text-decoration: none; text-align: right; }
+.squad-title { font-size: 13px; color: var(--ink); }
+.squad-title b { color: var(--ink-dim); font-weight: 400; margin-left: 4px; }
+.squad-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 34px repeat(3, 30px);
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
 }
-.player-row:last-child { border-bottom: none; }
-.player-row:hover { background: rgba(255, 255, 255, 0.02); }
+.squad-row:hover { background: var(--panel-2); }
+.squad-row.is-active { background: var(--panel-3); border-left-color: var(--a); }
+.squad-row:focus-visible { outline: 1px solid var(--a); outline-offset: -1px; }
+.squad-number { text-align: right; color: var(--ink-dim); }
+.squad-number.is-auto { color: var(--ink-dimer); }
+.squad-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
+.squad-role { font-size: 10px; color: var(--ink-dim); }
+.squad-role.role-GK { color: var(--warn); }
+.squad-avg { text-align: right; color: var(--grade); }
+.squad-add { margin: 10px 14px 6px; }
+.squad-empty, .squad-warning { margin: 0; padding: 4px 14px; font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
+.squad-warning { color: var(--err); padding-bottom: 8px; }
 
-.hdr-attr { text-align: center; }
-.player-row .p-attr { text-align: center; }
+.grade-top  { --grade: #6ee3a5; }
+.grade-good { --grade: #c9d77a; }
+.grade-mid  { --grade: #aeb8c1; }
+.grade-low  { --grade: #7c8893; }
 
-/* Inside the roster grid, .ipt-cell / .sel-cell drop their fixed widths
-   so they flex with the grid track instead of overflowing into neighbours. */
-.player-row .ipt-cell,
-.player-row .sel-cell { width: 100%; min-width: 0; }
-.player-row .p-name { width: 100%; min-width: 0; }
-.player-row .p-del { width: 100%; padding: 4px 0; }
+.squad-player { padding: 18px 22px; position: sticky; top: 0; }
+.player-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.player-shirt { width: 60px; height: 56px; flex: none; }
+.player-shirt path { fill: var(--shirt); stroke: rgba(255, 255, 255, 0.25); stroke-linejoin: round; }
+.player-shirt.is-auto text { opacity: 0.55; }
+.player-shirt text { fill: var(--shirt-ink); font: 700 21px var(--font-disp); }
+.player-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); border: 0; margin: 0; padding: 0; min-width: 0; }
+.player-field-name { flex: 1 1 200px; max-width: 320px; }
+.player-field-name .ipt { width: 100%; }
+.player-field-number .ipt { width: 70px; }
+.player-roles { display: block; }
+.player-roles legend { padding: 0; margin-bottom: 6px; }
+.player-roles div { display: flex; }
+.player-roles label { flex: none; margin: 0 -1px 0 0; cursor: pointer; }
+.player-roles input { position: absolute; opacity: 0; }
+.player-roles span { display: block; padding: 0 12px; line-height: 32px; border: 1px solid var(--line); font-size: 12px; color: var(--ink-dim); }
+.player-roles label:hover span { color: var(--ink); }
+.player-roles input:checked + span { background: var(--a); border-color: var(--a); color: var(--a-ink); font-weight: 600; }
+.player-roles input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
+.player-remove { margin-left: auto; }
+
+.player-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 36px; padding-top: 14px; }
+.player-group h3 { margin: 0 0 6px; font: 600 14px var(--font-disp); color: var(--ink); }
+.attr { display: grid; grid-template-columns: 96px minmax(60px, 1fr) 44px 18px; align-items: center; gap: 8px; height: 32px; font-size: 12px; }
+.attr-label { color: var(--ink); white-space: nowrap; }
+.attr-bar {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 20px; margin: 0; background: none; cursor: pointer;
+}
+.attr-bar::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(to right, var(--grade) var(--fill), var(--line) var(--fill)); }
+.attr-bar::-moz-range-track { height: 6px; background: linear-gradient(to right, var(--grade) var(--fill), var(--line) var(--fill)); }
+.attr-bar::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 14px; margin-top: -4px; background: var(--ink); opacity: 0; }
+.attr-bar::-moz-range-thumb { width: 4px; height: 14px; border: 0; border-radius: 0; background: var(--ink); opacity: 0; }
+.attr:hover .attr-bar::-webkit-slider-thumb { opacity: 1; }
+.attr:hover .attr-bar::-moz-range-thumb { opacity: 1; }
+.attr-value {
+  width: 100%; height: 26px; padding: 0 4px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--grade);
+  font: inherit; font-size: 13px; font-weight: 600; text-align: center;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.attr-value::-webkit-inner-spin-button, .attr-value::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.attr-value::placeholder { color: var(--ink-dim); opacity: 1; font-weight: 400; }
+.attr-value:focus { outline: none; border-color: var(--a); }
+.attr.is-blank .attr-label { color: var(--ink-dim); }
+.attr.is-blank .attr-bar { opacity: 0.35; }
+.attr.is-blank .attr-value { border-style: dashed; }
+.attr-clear { width: 18px; padding: 0; border: 0; background: none; color: var(--ink-dimer); font: inherit; font-size: 14px; cursor: pointer; }
+.attr-clear:hover, .attr-clear:focus-visible { color: var(--ink); }
+.attr-clear:disabled { visibility: hidden; }
+.player-hint { margin: 14px 0 0; min-height: 36px; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
+.player-hint b { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 960px) {
+  .team-fields { grid-template-columns: 1fr 1fr; }
+  .squad { grid-template-columns: 1fr; }
+  .squad-list { border-right: 0; border-bottom: 1px solid var(--line); }
+  .squad-scroll { max-height: 260px; overflow-y: auto; }
+  .squad-player { position: static; padding: 14px; }
+}
