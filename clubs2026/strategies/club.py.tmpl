@@ -163,7 +163,7 @@ def decide(game_state, player_state, history):
         x = 2.0 * dice(k) - 1.0
         return spread * x * (1.0 + 2.0 * x ** 4)
 
-    spread = 0.0012 * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
+    spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
 
     # ---------- danger in front of our own goal ----------
     crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 else 0.0
@@ -186,6 +186,9 @@ def decide(game_state, player_state, history):
         found = []
         press = min(8.0, press_me)
         ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
+        rivals = [(o["position"], o["velocity"], 0.45 * o["speed"]) for o in opps if o["role"] != "GK"]
+        goalie = [o["position"] for o in opps if o["role"] == "GK"]
+        goalie = goalie[0] if goalie else None
         for q, p in mates:
             t = p["position"]
             L = dist(pos, t)
@@ -205,36 +208,38 @@ def decide(game_state, player_state, history):
                     # to him: the engine plays it into his stride, he is there when it arrives
                     n = 7.0 + 0.36 * L
                     lead, aim, D = (t[0] + v[0] * n, t[1] + v[1] * n), t, L
-                    lead = (own_x + d * W * min(0.95, adv(lead)), max(2.0, min(H - 2.0, lead[1])))
-                    r = min(12.0, near_opp(lead))
-                    m = lane(pos, lead)
-                    # Fitted to 3800 simulated passes: is the ball still ours 1.5 s after it arrives?
-                    prob = chance(1.28 + 0.168 * m - 0.059 * L + 0.079 * r + 0.05 * press)
-                    if L > 14:
-                        pl = chance(-1.2 + 0.187 * m + 0.02 * L + 0.02 * r + 0.058 * press)
-                        if adv(lead) > 0.84 and abs(lead[1] - gy) < 11:
-                            pl += 0.012 * (p.get("heading", 10) - 8)
-                        if adv(lead) > off:
-                            pl *= 0.8   # a high ball behind the defence often runs on to the keeper
-                        if pl > prob:
-                            prob, loft = pl, 28.0
+                    lead = (own_x + d * W * max(0.01, min(0.97, adv(lead))), max(1.0, min(H - 1.0, lead[1])))
                 else:
-                    # into free space next to him: who is there first?
+                    # into free space next to him
                     lead = aim = (t[0] + d * x[0], t[1] + x[1])
                     D = dist(pos, lead)
                     if D < 7.0 or D > 42.0 or adv(lead) > 0.94 or lead[1] < 2.0 or lead[1] > H - 2.0:
                         continue
-                    his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.45 * p["speed"])
-                    theirs = min([0.4 + dist(o["position"], lead) / (0.45 * o["speed"]) for o in opps])
-                    if theirs < his + 0.2:
-                        continue
-                    m = lane(pos, lead)
-                    roll, fly = 0.2 + 0.12 * D, 0.9 + 0.035 * D
-                    ground = chance(-0.1 + 0.2 * m + 0.7 * min(2.0, theirs - max(his, roll)) - 0.3 * max(0.0, his - roll))
-                    high = chance(-0.5 + 0.9 * min(2.0, theirs - max(his, fly)) - 0.4 * max(0.0, his - fly)) if D > 14 else 0.0
-                    prob, power, r = ground, 3.4 + 0.18 * D, 4.0
-                    if high > ground:
-                        prob, loft, power = high, 32.0, 18
+                # Who is there first? Seconds of the receiver, their nearest man, their keeper and the ball.
+                his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.45 * p["speed"])
+                theirs = min([0.4 + dist((o[0] + ov[0] * 4, o[1] + ov[1] * 4), lead) / pace_ for o, ov, pace_ in rivals] or [9.0])
+                if k and theirs < his:
+                    continue
+                keeper = 0.4 + dist(goalie, lead) / 5.0 if goalie else 9.0
+                m = lane(pos, lead)
+                r = min(12.0, near_opp(lead))
+                late = 0.6 if adv(lead) > off else 0.0
+                # All three fitted to 5000 simulated passes: is a team-mate the next to touch it?
+                there = max(his, 0.2 + 0.12 * D if k else 0.4 + 0.045 * D)
+                race, race_gk = max(-1.0, min(2.0, theirs - there)), max(-1.0, min(2.0, keeper - there))
+                if k:
+                    prob, power = chance(-1.5 + 0.04 * m + 0.08 * D + 1.8 * race + 0.7 * race_gk - late), 3.4 + 0.18 * D
+                else:
+                    prob = chance(0.25 + 0.045 * player_state["passing"] + 0.17 * m + 0.1 * press + 0.76 * race + 0.28 * race_gk
+                                  - late - 0.06 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5)
+                if D > 14:
+                    there = max(his, 0.9 + 0.035 * D)
+                    pl = chance(-1.6 + 0.04 * player_state["passing"] + 0.15 * m + 0.04 * press + 0.15 * max(-1.0, min(2.0, theirs - there))
+                                + 0.4 * max(-1.0, min(2.0, keeper - there)) - 1.5 * max(0.0, his - 0.9 - 0.035 * D))
+                    if adv(lead) > 0.84 and abs(lead[1] - gy) < 11:
+                        pl += 0.012 * (p.get("heading", 10) - 8)
+                    if pl > prob:
+                        prob, loft, power = pl, 28.0, None
                 a1 = adv(lead)
                 out = len([1 for o in ahead_ if ba < o < a1])
                 gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + OUT * drive * out
@@ -418,7 +423,7 @@ def decide(game_state, player_state, history):
             carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * hold) - CAUTION * (2.3 - player_state["dribbling"] / 11.0) * (1.0 - 0.5 * near) * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
             crowded = len([1 for x in opos if dist(x, step) < 8.0])
             carry += slip(1) - 0.004 * max(0, crowded - 1) - 0.4 * peril(pos)
-            if adv(pos) < 0.4 or press < 2.6:
+            if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
                 away = clearance()
                 if away[0] > max(u, carry):
                     return away[1]
