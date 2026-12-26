@@ -1,0 +1,57 @@
+# Influential players of season 2026-27 up to 21 December 2026, league matches, per 90 minutes; goal_share = percent of the team's goals.
+# Sources: futboltotal.futbol (goals, assists, completed dribbles, key passes, minutes), playerstats.football (Premier League shots), fotmob.com (LaLiga shots).
+# foot is background knowledge, not from a page. Empty = no reliable source found.
+club,player,position,foot,minutes,goals,assists,shots,dribbles,key_passes,goal_share
+arsenal,Ødegaard,AM centre,left,1301,0.35,0.07,1.66,0.55,2.28,17.9
+arsenal,Havertz,ST,left,1158,0.47,0.08,,0.24,0.55,21.4
+arsenal,Rice,CM/DM,right,,,,,,,0.0
+man_united,Bruno Fernandes,AM centre,right,1350,0.47,0.27,3.73,0.47,3.27,33.3
+man_united,Mbeumo,RW,left,1249,0.36,0.07,3.10,0.51,1.95,23.8
+man_united,Cunha,LW/AM,right,892,0.30,0.20,2.62,0.80,1.62,14.3
+liverpool,Isak,ST,right,1236,0.51,0.00,3.06,0.80,0.87,30.4
+liverpool,Wirtz,AM centre,right,1333,0.20,0.41,2.64,1.29,3.51,13.0
+liverpool,Szoboszlai,CM / also RB,right,1101,0.25,0.08,2.86,0.49,2.86,13.0
+liverpool,Gakpo,LW / also RW,right,782,0.35,0.35,2.99,1.61,2.19,13.0
+chelsea,Palmer,RW/AM,left,1351,0.27,0.20,2.93,1.33,2.07,13.3
+chelsea,Rogers,AM centre / also LW,right,1423,0.38,0.13,2.59,1.71,1.90,20.0
+chelsea,João Pedro,ST,right,549,0.82,0.49,,1.15,1.15,16.7
+chelsea,Neto,LW / also RW,left,1214,0.22,0.37,1.85,1.85,2.00,10.0
+tottenham,Maddison,AM centre,right,571,0.63,0.00,,0.31,1.11,23.5
+man_city,Haaland,ST,left,1430,0.94,0.00,3.72,0.56,0.56,46.9
+man_city,Cherki,AM centre,both,690,0.65,0.26,,1.56,3.26,15.6
+real_madrid,Mbappé,ST,right,1521,1.01,0.24,5.30,2.60,2.07,36.2
+real_madrid,Bellingham,AM centre,right,1392,0.39,0.39,,2.46,2.40,12.8
+real_madrid,Güler,RW/AM,left,1205,0.37,0.60,,2.25,5.00,10.6
+real_madrid,Vinícius Júnior,LW,right,968,0.28,0.28,3.31,2.79,2.13,6.4
+barcelona,Raphinha,ST,left,1263,1.71,0.36,4.09,1.50,2.35,33.8
+barcelona,Fermín López,CM/AM,right,1074,0.84,0.50,3.21,1.60,2.26,14.1
+barcelona,Pedri,CM,right,1168,0.08,0.31,0.90,1.00,2.70,1.4
+barcelona,Gordon,LW,right,1094,0.25,0.41,3.20,2.14,1.89,4.2
+atletico_madrid,Grimaldo,LB,left,1394,0.52,0.13,,1.23,1.23,20.5
+atletico_madrid,Baena,LM/AM,right,1052,0.60,0.34,2.90,0.60,3.34,17.9
+atletico_madrid,Julián Álvarez,ST,right,709,0.25,0.76,4.20,2.54,2.92,5.1
+atletico_madrid,Jonathan David,ST,right,602,0.75,0.60,,0.45,2.24,12.8
+bournemouth,Evanilson,ST,right,1323,0.41,0.34,2.51,0.75,1.36,27.3
+bournemouth,Tavernier,LW,left,1282,0.42,0.07,2.31,1.12,2.18,27.3
+crystal_palace,Mateta,ST,right,493,0.91,0.00,,0.73,0.37,22.7
+crystal_palace,Pino,AM/W,right,1083,0.25,0.25,,0.91,1.66,13.6
+leeds,Calvert-Lewin,ST,right,1392,0.65,0.06,2.46,0.52,0.78,45.5
+porto,Gabri Veiga,AM/CM,right,,,,,,,17.3
+porto,Samu,ST,right,,,,,,,15.4
+aston_villa,Jackson,ST,right,1195,0.68,0.08,3.02,2.03,1.36,31.0
+aston_villa,Manzambi,LW/AM,right,881,0.31,0.72,3.57,1.63,1.63,10.3
+aston_villa,Alysson,RW,,675,1.07,0.00,,1.60,1.20,27.6
+hull,McBurnie,ST,,1208,0.52,0.22,,0.74,1.04,31.8
+hull,Belloumi,RW,left,1078,0.33,0.25,3.17,2.34,1.25,18.2
+deportivo,Aubameyang,ST,right,1062,0.59,0.17,,0.43,1.10,35.0
+deportivo,Nsongo,ST,,1198,0.23,0.00,,1.51,0.52,15.0
+osasuna,Budimir,ST,left,1331,0.68,0.00,,0.75,0.40,58.8
+osasuna,Oroz,AM centre,right,553,0.33,0.00,,1.15,1.63,11.8
+real_sociedad,Oyarzabal,ST,left,1265,0.28,0.36,,0.57,1.56,14.3
+real_sociedad,Sučić,CM,left,1319,0.41,0.00,,0.82,1.44,21.4
+malaga,Adrián Niño,ST,,892,0.91,0.10,,1.01,0.71,60.0
+malaga,Pablo Martínez,CM,,867,0.10,0.21,,0.62,2.90,6.7
+celta,Durán,ST,,863,0.31,0.00,,0.53,0.63,21.4
+celta,Moriba,CM,right,1258,0.14,0.00,,0.43,0.57,14.3
+valencia,Danjuma,LW,right,1219,0.22,0.07,,1.55,0.82,20.0
+valencia,Sadiq,ST,,660,0.41,0.00,,1.36,0.41,20.0

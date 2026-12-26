@@ -99,6 +99,44 @@ def pass_completion(ticks: list[dict]) -> dict[str, float]:
     return {team: 100.0 * completed[team] / max(1, played[team]) for team in played}
 
 
+def players(ticks: list[dict], meta: dict) -> dict[str, dict[str, dict[str, float]]]:
+    """Per team and player name: share of the match played, shots, goals, completed dribbles, key passes, passes."""
+    names = {p["player_id"]: p["name"] for team in meta["teams"].values() for p in team["roster"]}
+    on = dict(names)                                       # slot -> who plays there now
+    out: dict[str, dict] = {"team_a": {}, "team_b": {}}
+    feeder: tuple | None = None                            # who played the last pass, for which team
+    empty = {"played": 0.0, "shots": 0, "goals": 0, "dribbles": 0, "key_passes": 0, "passes": 0}
+
+    def row(team: str, slot: str) -> dict:
+        return out[team].setdefault(on.get(slot, slot), dict(empty))
+
+    for i, tick in enumerate(ticks):
+        for act in tick["actions"]:
+            details, team, slot = act["details"], act.get("team"), act["player_id"]
+            if details.get("substitution"):
+                on[details["slot"]] = names.get(details["player_on"], details["player_on"])
+            if details.get("goal_scored") in out and details.get("scored_by"):
+                row(details["goal_scored"], details["scored_by"])["goals"] += 1
+            if team not in out or slot == "system":
+                continue
+            kicked = act["result"] in ("ok", "power_capped")
+            if act["action"] == "Shoot" and kicked:
+                row(team, slot)["shots"] += 1
+                if feeder and feeder[0] == team and feeder[1] != slot:
+                    row(team, feeder[1])["key_passes"] += 1
+            if act["action"] == "Pass" and kicked:
+                row(team, slot)["passes"] += 1
+                feeder = (team, slot)
+            elif act["action"] in ("Shoot", "Clear") and kicked or feeder and feeder[0] != team and (
+                    details.get("ball_pickup") == "success" or details.get("dribble_result")):
+                feeder = None
+            row(team, slot)["dribbles"] += details.get("dribble_result") == "success"
+        if i % 10 == 0:
+            for slot in tick["player_positions"]:
+                row(slot[:6], slot)["played"] += 10.0 / len(ticks)
+    return out
+
+
 def movement(ticks: list[dict], width: float) -> dict[str, dict[str, float]]:
     """How the outfield players of each team run, and how high the last of them stands."""
     out = {}
@@ -163,6 +201,7 @@ def measure(folder: Path) -> dict:
                                                   and tick["tick"] - corner["tick"] <= AFTER_CORNER)
         before = tick["player_positions"]
     result, completion, runs = {}, pass_completion(ticks), movement(ticks, width)
+    people = players(ticks, meta)
     for side, slot in SIDES:
         t = teams[slot]
         result[side] = {
@@ -173,7 +212,7 @@ def measure(folder: Path) -> dict:
             "throw_ins": t["oob_throw_ins"], "penalty_goals": t["penalties_scored"],
             "penalties": t["penalties_awarded"], "xg": t["xg"], "passes": t["passes_attempted"],
             "failures": t["callback_failures"], "tackles": t["tackles_attempted"],
-            "pass_completion": completion[slot], "clearances": t["clearances"], "dribbles": t["dribbles_attempted"], **runs[slot], **extra[slot]}
+            "pass_completion": completion[slot], "clearances": t["clearances"], "dribbles": t["dribbles_attempted"], **runs[slot], **extra[slot], "players": people[slot]}
     return result
 
 
