@@ -215,19 +215,18 @@ function renderStartForm(initialData = {}) {
 
           <!-- Seed Override Section -->
           <div class="form-section">
-            <label class="section-label">SEED OVERRIDE</label>
+            <label class="section-label">SEED</label>
             <input
               type="number"
-              class="ipt ipt-num"
+              class="ipt"
               id="seed-input"
               name="seed_override"
               value="${formData.seed_override}"
               min="0"
               max="2147483647"
               step="1"
-              placeholder="Leave blank to use config seed"
+              placeholder="as in the config"
             />
-            <div class="field-help">(blank = use config seed)</div>
             <div class="field-error" id="seed-error"></div>
           </div>
 
@@ -450,25 +449,21 @@ async function updatePreview() {
 
     const configDetails = await fetchConfigDetails(configName);
 
-    const playersPerTeam = Math.max(
-      configDetails.team_a?.players?.length || 0,
-      configDetails.team_b?.players?.length || 0
-    );
-
-    previewContent.innerHTML = `
-      <div class="preview-row">
-        <span class="preview-label">Players per team:</span>
-        <span class="preview-value">${playersPerTeam}</span>
-      </div>
-      <div class="preview-row">
-        <span class="preview-label">Match duration:</span>
-        <span class="preview-value">${configDetails.match?.duration_minutes || 5} minutes</span>
-      </div>
-      <div class="preview-row">
-        <span class="preview-label">Field:</span>
-        <span class="preview-value">${configDetails.match?.field_width || 100} × ${configDetails.match?.field_height || 60}</span>
-      </div>
-    `;
+    // Rosters live in the team files; the list of configs has the head count.
+    const summary = (await fetchConfigs()).find((c) => c.name === configName)?.summary || {};
+    const { team_a: a, team_b: b } = summary.player_count || {};
+    const minutes = configDetails.match?.duration_minutes || 5;
+    const rows = [
+      ['Teams', `${configDetails.team_a} vs ${configDetails.team_b}${a ? `, ${a} against ${b}` : ''}`],
+      ['Length', `${minutes} simulated ${minutes === 1 ? 'minute' : 'minutes'} for 90`],
+      ['Pitch', `${configDetails.match?.field_width || 100} × ${configDetails.match?.field_height || 60} m`],
+    ];
+    previewContent.replaceChildren(...rows.map(([label, value]) => {
+      const row = document.createElement('div');
+      row.className = 'preview-row';
+      row.textContent = `${label}: ${value}`;
+      return row;
+    }));
 
   } catch (error) {
     console.error('[matches-start] Failed to load config preview:', error);

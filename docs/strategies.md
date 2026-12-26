@@ -20,13 +20,13 @@ The list shows every strategy saved in your library (`data/strategies/`). Each r
 | Tag | `BASELINE` for the initial hand-written default; LLM-generated strategies show the provider and model. |
 | Size | Line count and file size. |
 
-Click **Edit** to open the strategy in the editor, or **Del** to permanently remove it. Click **+ New Strategy** to create one.
+Click **Edit** to open the strategy in the editor, or **Delete** to permanently remove it. Click **+ New strategy** to create one.
 
 ---
 
 ## Creating a strategy
 
-Clicking **+ New Strategy** opens the creation form with two tabs: **Blank** and **LLM**.
+Clicking **+ New strategy** opens the creation form with two tabs: **Blank** and **LLM**.
 
 ### Blank tab — write code manually
 

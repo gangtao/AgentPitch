@@ -173,7 +173,7 @@
             </div>
 
             <div class="clock-bar">
-              <div class="live-pip"><span class="dot"></span> LIVE</div>
+              <div class="live-pip" id="match-state">WAITING</div>
               <div class="clock">
                 <span id="clock-cur">00:00</span>
                 <span class="total"> / <span id="clock-tot">00:00</span></span>
@@ -262,11 +262,11 @@
           <!-- List sub-view -->
           <section id="arena-list-view" aria-labelledby="arena-list-heading">
             <h2 id="arena-list-heading" class="sr-only">Arena series list</h2>
-            <div class="arena-action-bar">
-              <button class="btn btn-primary" id="arena-new-btn" onclick="window.arenaNavigateSubView('new')">+ Start a new series</button>
-              <span id="arena-count" class="dimer">0 series</span>
+            <div class="list-action-bar">
+              <button class="btn btn-primary" id="arena-new-btn" onclick="window.arenaNavigateSubView('new')">+ New series</button>
+              <span id="arena-count" class="list-count">0 series</span>
             </div>
-            <div id="arena-list" class="arena-list" role="list"></div>
+            <div id="arena-list" class="list-body" role="list"></div>
           </section>
 
           <!-- Series Detail sub-view -->
@@ -295,7 +295,7 @@
           <!-- New sub-view -->
           <div id="arena-new-view" hidden>
             <h2 id="arena-new-heading" class="sr-only">New series</h2>
-            <form id="arena-new-form" class="arena-new-form-body" novalidate aria-labelledby="arena-new-heading">
+            <form id="arena-new-form" class="form-page" novalidate aria-labelledby="arena-new-heading">
               <div class="form-column">
 
                 <!-- Series length -->
@@ -321,7 +321,7 @@
 
                 <!-- Team A model + language -->
                 <div class="form-section">
-                  <label class="section-label">TEAM A — LLM &amp; LANGUAGE</label>
+                  <label class="section-label">TEAM A</label>
                   <div class="arena-model-row">
                     <select id="arena-team-a-provider" class="sel arena-provider-sel" aria-label="Team A provider">
                       <option value="">— provider —</option>
@@ -335,12 +335,12 @@
                       <option value="rust">Rust</option>
                     </select>
                   </div>
-                  <div class="field-help">Provider/model blank = use global LLM config</div>
+                  <div class="field-help">Leave provider and model empty to use the default from Config, LLM.</div>
                 </div>
 
                 <!-- Team B model + language -->
                 <div class="form-section">
-                  <label class="section-label">TEAM B — LLM &amp; LANGUAGE</label>
+                  <label class="section-label">TEAM B</label>
                   <div class="arena-model-row">
                     <select id="arena-team-b-provider" class="sel arena-provider-sel" aria-label="Team B provider">
                       <option value="">— provider —</option>
@@ -354,12 +354,12 @@
                       <option value="rust">Rust</option>
                     </select>
                   </div>
-                  <div class="field-help">Provider/model blank = use global LLM config</div>
+                  <div class="field-help">Leave provider and model empty to use the default from Config, LLM.</div>
                 </div>
 
                 <!-- Estimated time -->
                 <div class="form-section">
-                  <label class="section-label">ESTIMATED TIME</label>
+                  <label class="section-label">EXPECTED DURATION</label>
                   <span id="arena-est-time" class="arena-est-value">—</span>
                 </div>
 
@@ -381,11 +381,11 @@
           <!-- List sub-view -->
           <section id="cup-list-view" aria-labelledby="cup-list-heading">
             <h2 id="cup-list-heading" class="cup-sr-only">Cup list</h2>
-            <div class="cup-action-bar">
-              <button class="btn btn-primary" id="cup-new-btn" onclick="window.cupNavigateSubView('new')">+ Create a new cup</button>
-              <span id="cup-count" class="dimer">0 cups</span>
+            <div class="list-action-bar">
+              <button class="btn btn-primary" id="cup-new-btn" onclick="window.cupNavigateSubView('new')">+ New cup</button>
+              <span id="cup-count" class="list-count">0 cups</span>
             </div>
-            <div id="cup-list" class="cup-list" role="list"></div>
+            <div id="cup-list" class="list-body" role="list"></div>
           </section>
 
           <!-- Cup Detail sub-view -->
@@ -403,7 +403,7 @@
           <!-- New Cup sub-view -->
           <div id="cup-new-view" hidden>
             <h2 id="cup-new-heading" class="cup-sr-only">New cup</h2>
-            <form id="cup-new-form" class="cup-new-form-body" novalidate aria-labelledby="cup-new-heading">
+            <form id="cup-new-form" class="form-page" novalidate aria-labelledby="cup-new-heading">
               <div class="form-column">
 
                 <!-- Cup Name -->
@@ -437,11 +437,11 @@
                   <div id="cup-team-slots" class="cup-team-slots-grid"></div>
                 </div>
 
-                <div id="cup-form-error" class="cup-form-error" hidden role="alert"></div>
+                <div id="cup-form-error" class="form-error" hidden role="alert"></div>
 
                 <div class="action-row">
                   <button type="button" class="btn btn-ghost" id="cup-cancel-btn">Cancel</button>
-                  <button type="submit" class="btn btn-primary" id="cup-submit-btn">Create Cup</button>
+                  <button type="submit" class="btn btn-primary" id="cup-submit-btn">Create cup</button>
                 </div>
 
               </div>
@@ -455,11 +455,11 @@
           <!-- List sub-view -->
           <section id="league-list-view" aria-labelledby="league-list-heading">
             <h2 id="league-list-heading" class="league-sr-only">League list</h2>
-            <div class="league-action-bar">
-              <button class="btn btn-primary" id="league-new-btn" onclick="window.leagueNavigateSubView('new')">+ Create a new league</button>
-              <span id="league-count" class="dimer">0 leagues</span>
+            <div class="list-action-bar">
+              <button class="btn btn-primary" id="league-new-btn" onclick="window.leagueNavigateSubView('new')">+ New league</button>
+              <span id="league-count" class="list-count">0 leagues</span>
             </div>
-            <div id="league-list" class="league-list" role="list"></div>
+            <div id="league-list" class="list-body" role="list"></div>
           </section>
 
           <!-- League Detail sub-view -->
@@ -474,7 +474,7 @@
           <!-- New League sub-view -->
           <div id="league-new-view" hidden>
             <h2 id="league-new-heading" class="league-sr-only">New league</h2>
-            <form id="league-new-form" class="league-new-form-body" novalidate aria-labelledby="league-new-heading">
+            <form id="league-new-form" class="form-page" novalidate aria-labelledby="league-new-heading">
               <div class="form-column">
 
                 <!-- League Name -->
@@ -496,24 +496,24 @@
                   <label class="section-label">ROUNDS</label>
                   <fieldset class="league-radio-group">
                     <legend class="sr-only">Number of rounds</legend>
-                    <label><input type="radio" name="league-rounds" value="1" checked> Single (×1) — each pair plays once</label>
-                    <label><input type="radio" name="league-rounds" value="2"> Double (×2) — each pair plays home &amp; away</label>
+                    <label><input type="radio" name="league-rounds" value="1" checked> Everyone plays everyone once</label>
+                    <label><input type="radio" name="league-rounds" value="2"> Everyone plays everyone twice, home and away</label>
                   </fieldset>
                 </div>
 
                 <!-- Teams (multi-select from strategy library) -->
                 <div class="form-section">
                   <label class="section-label">TEAM STRATEGIES</label>
-                  <div class="league-team-picker-help">Select strategies (must be an even number, 2–16)</div>
+                  <div class="league-team-picker-help">Choose 2 to 16 strategies, an even number.</div>
                   <div id="league-team-picker" class="league-team-picker"></div>
                   <div id="league-team-count-label" class="league-team-count-label dimer">0 selected</div>
                 </div>
 
-                <div id="league-form-error" class="league-form-error" hidden role="alert"></div>
+                <div id="league-form-error" class="form-error" hidden role="alert"></div>
 
                 <div class="action-row">
                   <button type="button" class="btn btn-ghost" id="league-cancel-btn">Cancel</button>
-                  <button type="submit" class="btn btn-primary" id="league-submit-btn">Create League</button>
+                  <button type="submit" class="btn btn-primary" id="league-submit-btn">Create league</button>
                 </div>
 
               </div>
@@ -530,7 +530,7 @@
     <footer class="status-bar" id="status-bar">
       <span><span class="status-dot"></span> SANDBOX OK</span>
       <span id="sb-api">API · —</span>
-      <span id="sb-log">LOG · —</span>
+      <span id="sb-log" class="sb-shrink">LOG · —</span>
       <span id="sb-field">FIELD · 100×60m</span>
       <span>TICK · <b id="bug-tick-rate">10/s</b></span>
       <span class="spacer"></span>

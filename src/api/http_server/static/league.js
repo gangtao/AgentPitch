@@ -2,6 +2,9 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
+import { count, listRow, loadingRows, statusPill } from './list-row.js';
+import { showDeleteConfirmModal } from './modals.js';
+
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';
 let currentLeagueId = null;
@@ -65,17 +68,8 @@ function updateSubtitle(text) {
   }));
 }
 
-// ── Status badge ────────────────────────────────────────────────
-
-function leagueStatusBadge(status) {
-  if (status === 'running') return `<span class="league-status-badge running"><span class="league-running-dot">●</span> RUNNING</span>`;
-  if (status === 'complete') return `<span class="league-status-badge complete">COMPLETE</span>`;
-  if (status === 'errored') return `<span class="league-status-badge errored">ERRORED</span>`;
-  return `<span class="league-status-badge pending">PENDING</span>`;
-}
-
 function escapeHtml(s) {
-  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // ── SSE ─────────────────────────────────────────────────────────
@@ -136,11 +130,10 @@ function updateMatchRow(data) {
   const rowEl = document.querySelector(`[data-match-slot="${escapeHtml(match_slot)}"]`);
   if (!rowEl) return;
   const scoreEl = rowEl.querySelector('.league-match-score');
-  const resultEl = rowEl.querySelector('.league-match-result');
   const linkEl = rowEl.querySelector('.league-match-link');
   if (scoreEl) scoreEl.textContent = score ? `${score.team_a}–${score.team_b}` : '—';
-  if (resultEl) resultEl.textContent = result ? result.replace('_', ' ').toUpperCase() : '';
-  if (linkEl) linkEl.textContent = '▶ replay';
+  rowEl.dataset.result = result || '';
+  if (linkEl) linkEl.textContent = 'Replay';
   rowEl.dataset.status = 'complete';
 }
 
@@ -151,18 +144,20 @@ function updateMatchRowStatus(matchSlot, matchId, status) {
   if (matchId) {
     const linkEl = rowEl.querySelector('.league-match-link');
     if (linkEl) {
-      linkEl.textContent = '▶ watching';
+      linkEl.textContent = 'Watch';
       linkEl.setAttribute('href', `#/matches/${encodeURIComponent(matchId)}`);
     }
   }
 }
+
+const MATCHDAY = { pending: 'Not played yet', running: 'Being played', complete: 'Played' };
 
 function updateMatchdayStatus(matchdayNumber, status) {
   const el = document.querySelector(`[data-matchday="${matchdayNumber}"]`);
   if (!el) return;
   el.dataset.status = status;
   const statusEl = el.querySelector('.league-matchday-status');
-  if (statusEl) statusEl.textContent = status.toUpperCase();
+  if (statusEl) statusEl.textContent = MATCHDAY[status] || status;
 }
 
 // ── List Sub-view ────────────────────────────────────────────────
@@ -180,7 +175,7 @@ function renderLeagueListSubView() {
 async function loadLeagueList() {
   const listEl = document.getElementById('league-list');
   const countEl = document.getElementById('league-count');
-  if (listEl) listEl.innerHTML = '<div class="league-list-row skeleton"><div class="dimer">Loading leagues…</div></div>';
+  if (listEl) listEl.innerHTML = '' + loadingRows(3) + '';
 
   try {
     const response = await fetch('/api/leagues');
@@ -198,33 +193,22 @@ async function loadLeagueList() {
     listEl.innerHTML = `
       <div class="league-empty-state">
         <div class="league-empty-heading">No leagues yet — create your first league</div>
-        <button class="btn btn-primary" onclick="window.leagueNavigateSubView('new')">+ Create a new league</button>
+        <button class="btn btn-primary" onclick="window.leagueNavigateSubView('new')">+ New league</button>
       </div>`;
     return;
   }
   listEl.innerHTML = leagueListData.map(renderLeagueRow).join('');
 }
 
-function renderLeagueRow(league) {
-  const { league_id, name, status, team_count, num_rounds, created_iso, champion } = league;
-  const date = created_iso ? new Date(created_iso).toLocaleDateString() : '—';
-  const championHtml = champion ? ` <span class="league-champion-badge">🏆 ${escapeHtml(champion)}</span>` : '';
-  return `
-    <div class="league-list-row" role="listitem" data-league-id="${escapeHtml(league_id)}">
-      <div class="league-row-content"
-           tabindex="0" role="button"
-           aria-label="League ${escapeHtml(name || league_id)}"
-           onclick="window.leagueOpenDetail('${escapeHtml(league_id)}')"
-           onkeydown="if (event.key==='Enter'||event.key===' '){event.preventDefault();window.leagueOpenDetail('${escapeHtml(league_id)}');}">
-        <div class="league-row-line-1">${escapeHtml(name || league_id)}${championHtml}</div>
-        <div class="league-row-line-2">${team_count} teams · ${num_rounds === 2 ? 'double' : 'single'} round-robin · ${date}</div>
-      </div>
-      <div class="league-row-meta">
-        ${leagueStatusBadge(status)}
-        <button class="btn btn-sm" onclick="window.leagueOpenDetail('${escapeHtml(league_id)}')" aria-label="View league ${escapeHtml(league_id)}">View</button>
-      </div>
-    </div>
-  `;
+function renderLeagueRow({ league_id: id, name, status, team_count: teams, num_rounds: rounds, created_iso: when, champion }) {
+  return listRow({
+    id, tag: 'data-league-id',
+    title: `<b>${escapeHtml(name || id)}</b>${champion ? ` <span class="dim">won by</span> ${escapeHtml(champion)}` : ''}`,
+    detail: `${count(teams, 'team')} · everyone plays everyone ${rounds === 2 ? 'twice' : 'once'}`,
+    when, status, label: `League ${name || id}`,
+    open: `window.leagueOpenDetail('${id}')`,
+    actions: [{ name: 'View', run: `window.leagueOpenDetail('${id}')` }, { name: 'Delete', danger: true, run: `window.leagueDelete('${id}')` }],
+  });
 }
 
 // ── Detail Sub-view ──────────────────────────────────────────────
@@ -275,13 +259,13 @@ function renderLeagueHeader(league) {
   const totalMatchdays = (league.matchdays || []).length;
   const completedMatchdays = (league.matchdays || []).filter(md => md.status === 'complete').length;
   const progressText = league.status === 'complete'
-    ? 'Complete'
+    ? ''
     : `Matchday ${completedMatchdays + 1} of ${totalMatchdays}`;
   headerEl.innerHTML = `
     <div class="league-detail-title">${escapeHtml(league.name || league.league_id)}</div>
     <div class="league-detail-meta">
-      ${leagueStatusBadge(league.status)}
-      <span class="dimer">${escapeHtml(league.config_name)} · ${(league.teams || []).length} teams · ${league.num_rounds === 2 ? 'double' : 'single'} round-robin</span>
+      ${statusPill(league.status)}
+      <span class="dimer">${escapeHtml(league.config_name)} · ${count((league.teams || []).length, 'team')} · everyone plays everyone ${league.num_rounds === 2 ? 'twice' : 'once'}</span>
       <span class="dimer">${escapeHtml(progressText)}</span>
     </div>
   `;
@@ -291,7 +275,7 @@ function renderLeagueResultBanner(league) {
   const bannerEl = document.getElementById('league-result-banner');
   if (!bannerEl) return;
   if (league.status === 'complete' && league.champion) {
-    bannerEl.innerHTML = `<span class="league-champion-text">🏆 Champion: ${escapeHtml(league.champion)}</span>`;
+    bannerEl.innerHTML = `<span class="league-champion-text">Champion: ${escapeHtml(league.champion)}</span>`;
     bannerEl.removeAttribute('hidden');
   } else {
     bannerEl.setAttribute('hidden', '');
@@ -315,7 +299,7 @@ function renderStandings(standings) {
       <td>${s.lost}</td>
       <td>${s.goals_for}</td>
       <td>${s.goals_against}</td>
-      <td>${s.goal_diff >= 0 ? '+' : ''}${s.goal_diff}</td>
+      <td>${s.goal_diff > 0 ? '+' : ''}${s.goal_diff}</td>
       <td class="league-pts"><strong>${s.points}</strong></td>
     </tr>
   `).join('');
@@ -350,16 +334,15 @@ function renderMatchdays(league) {
       const nameA = escapeHtml(slotToName[m.team_a_slot] || `Slot ${m.team_a_slot}`);
       const nameB = escapeHtml(slotToName[m.team_b_slot] || `Slot ${m.team_b_slot}`);
       const score = m.final_score ? `${m.final_score.team_a}–${m.final_score.team_b}` : '—';
-      const result = m.result ? m.result.replace('_', ' ').toUpperCase() : '';
-      const linkLabel = m.status === 'running' ? '▶ watching' : m.status === 'complete' ? '▶ replay' : '';
+      const linkLabel = m.status === 'running' ? 'Watch' : m.status === 'complete' ? 'Replay' : '';
       const linkHtml = (m.match_id && linkLabel)
         ? `<a href="#/matches/${encodeURIComponent(m.match_id)}" class="league-match-link">${linkLabel}</a>`
         : `<span class="league-match-link"></span>`;
       return `
-        <div class="league-match-row" data-match-slot="${escapeHtml(m.match_slot)}" data-status="${m.status}">
-          <span class="league-match-teams">${nameA} vs ${nameB}</span>
+        <div class="league-match-row" data-match-slot="${escapeHtml(m.match_slot)}" data-status="${m.status}" data-result="${m.result || ''}">
+          <span class="league-match-team is-a">${nameA}</span>
           <span class="league-match-score">${score}</span>
-          <span class="league-match-result">${result}</span>
+          <span class="league-match-team is-b">${nameB}</span>
           ${linkHtml}
         </div>
       `;
@@ -368,7 +351,7 @@ function renderMatchdays(league) {
       <details class="league-matchday" data-matchday="${md.matchday_number}" data-status="${md.status}" ${isOpen ? 'open' : ''}>
         <summary class="league-matchday-summary">
           Matchday ${md.matchday_number}
-          <span class="league-matchday-status">${md.status.toUpperCase()}</span>
+          <span class="league-matchday-status">${MATCHDAY[md.status] || md.status}</span>
         </summary>
         <div class="league-matchday-matches">${matchRows}</div>
       </details>
@@ -534,6 +517,20 @@ function leagueHandleRoute(route = {}) {
   }
 }
 
+function leagueDelete(leagueId) {
+  showDeleteConfirmModal({
+    title: 'Delete this league?',
+    body: 'The table is removed for good. Its matches stay in the list of matches.',
+    onConfirm: async (ctx) => {
+      ctx.setBusy('Deleting…');
+      const response = await fetch(`/api/leagues/${encodeURIComponent(leagueId)}`, { method: 'DELETE' });
+      if (!response.ok) { ctx.setError('Could not delete it'); return; }
+      ctx.close();
+      if (currentSubView === 'list') loadLeagueList(); else leagueNavigateSubView('list');
+    },
+  });
+}
+
 function leagueOnSectionEnter(route) {
   leagueHandleRoute(route);
 }
@@ -557,3 +554,5 @@ window.leagueOnSectionLeave = leagueOnSectionLeave;
 window.leagueNavigateSubView = leagueNavigateSubView;
 window.leagueOpenDetail = (id) => leagueNavigateSubView('detail', id);
 window.leagueRetryList  = loadLeagueList;
+window.leagueDelete     = leagueDelete;
+

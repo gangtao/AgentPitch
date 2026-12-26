@@ -10,7 +10,7 @@ Navigate to League from the left sidebar.
 
 ![League list](imgs/league/league_new.png)
 
-When no leagues have been run the page shows **No leagues yet — create your first league**. Completed and in-progress leagues appear here as a history list. Click **+ Create a New League** to set one up.
+When no leagues have been run the page shows **No leagues yet — create your first league**. Completed and in-progress leagues appear here as a history list. Click **+ New league** to set one up.
 
 ---
 
@@ -39,13 +39,13 @@ Once created, the league view lists all matchdays in order. Each matchday groups
 
 ### Matchday status
 
-| Badge | Meaning |
-|-------|---------|
-| **RUNNING** | The matchday is currently being played. |
-| **PENDING** | The matchday is queued and has not started yet. |
-| **COMPLETED** | All matches in the matchday have finished. |
+| Status | Meaning |
+|--------|---------|
+| Being played | The matchday is currently being played. |
+| Not played yet | The matchday is queued and has not started yet. |
+| Played | All matches in the matchday have finished. |
 
-The active matchday is expanded automatically to show its fixtures. Future matchdays appear collapsed with a **PENDING** badge.
+The active matchday is expanded automatically to show its fixtures. Future matchdays appear collapsed as "Not played yet".
 
 ---
 
@@ -55,10 +55,9 @@ The active matchday is expanded automatically to show its fixtures. Future match
 
 Expanding a matchday reveals every fixture with its result or current status:
 
-- **Score** — displayed as `TEAM A score – TEAM B score` once the match is complete (e.g. `7–0` or `0–5`).
-- **DRAW** — shown when both sides finish with equal goals.
-- **watching** badge — marks the match currently being simulated live.
-- **► replay** — appears on completed matches; click to open the full match view and statistics (see [Matches](matches.md)).
+- The score stands between the two teams once the match is over; the winner is in bold.
+- **Watch** — opens the match that is being simulated.
+- **Replay** — appears on finished matches; click to open the full match view and statistics (see [Matches](matches.md)).
 - **–** — shown for matches that have not yet run.
 
 ---

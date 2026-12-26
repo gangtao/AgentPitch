@@ -3,6 +3,7 @@
 // Route pattern: #/cup | #/cup/new | #/cup/<cup_id>
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
+import { count, esc, listRow, loadingRows, statusPill } from './list-row.js';
 
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';  // 'list' | 'detail' | 'new'
@@ -158,9 +159,7 @@ function renderListLoading() {
 
   if (!listEl) return;
   listEl.innerHTML = `
-    <div class="cup-list-row skeleton" role="listitem">
-      <div class="cup-row-content dimer">Loading cups…</div>
-    </div>
+    ${loadingRows(3)}
   `;
 }
 
@@ -195,7 +194,7 @@ function renderCupList() {
     listEl.innerHTML = `
       <div class="cup-empty-state">
         <div class="cup-empty-heading">No cups yet — create your first tournament</div>
-        <button class="btn btn-primary" onclick="window.cupNavigateSubView('new')">+ Create a new cup</button>
+        <button class="btn btn-primary" onclick="window.cupNavigateSubView('new')">+ New cup</button>
       </div>
     `;
     return;
@@ -204,39 +203,15 @@ function renderCupList() {
   listEl.innerHTML = cupListData.map(renderCupRow).join('');
 }
 
-function renderCupRow(cup) {
-  const {
-    cup_id, name, status, config_name, bracket_size, created_iso, winner
-  } = cup;
-
-  const date = created_iso
-    ? new Date(created_iso).toISOString().slice(0, 16).replace('T', ' ')
-    : '—';
-
-  const bracketLabel = bracket_size ? `${bracket_size} teams` : '—';
-  const badgeHtml = renderStatusBadge(status);
-  const winnerHtml = winner ? ` · Winner: <strong>${escapeHtml(winner)}</strong>` : '';
-
-  return `
-    <div class="cup-list-row" role="listitem" data-cup-id="${cup_id}">
-      <div class="cup-row-content"
-           role="button"
-           tabindex="0"
-           aria-label="Cup ${escapeHtml(name || cup_id)}"
-           onclick="window.cupOpenDetail('${escapeHtml(cup_id)}')"
-           onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.cupOpenDetail('${escapeHtml(cup_id)}'); }">
-        <div class="cup-row-line-1">${escapeHtml(name || cup_id)}${winnerHtml}</div>
-        <div class="cup-row-line-2">${bracketLabel} · ${escapeHtml(config_name || '—')} · ${date}</div>
-      </div>
-      <div class="cup-row-meta">
-        ${badgeHtml}
-        <div class="cup-row-actions">
-          <button class="btn btn-sm" onclick="window.cupOpenDetail('${escapeHtml(cup_id)}')" aria-label="View cup ${escapeHtml(cup_id)}">View</button>
-          <button class="btn btn-sm btn-danger" onclick="window.cupDeleteCup('${escapeHtml(cup_id)}')" aria-label="Delete cup ${escapeHtml(cup_id)}">Del</button>
-        </div>
-      </div>
-    </div>
-  `;
+function renderCupRow({ cup_id: id, name, status, config_name: config, bracket_size: size, created_iso: when, winner }) {
+  return listRow({
+    id, tag: 'data-cup-id',
+    title: `<b>${esc(name || id)}</b>${winner ? ` <span class="dim">won by</span> ${esc(winner)}` : ''}`,
+    detail: `${count(size || 0, 'team')} · ${esc(config || '—')}`,
+    when, status, label: `Cup ${name || id}`,
+    open: `window.cupOpenDetail('${id}')`,
+    actions: [{ name: 'View', run: `window.cupOpenDetail('${id}')` }, { name: 'Delete', danger: true, run: `window.cupDeleteCup('${id}')` }],
+  });
 }
 
 // ── Detail Sub-view ─────────────────────────────────────────────
@@ -373,7 +348,7 @@ function renderCupHeader(cup) {
   const name = escapeHtml(cup.name || cup.cup_id);
   const configName = escapeHtml(cup.config_name || '—');
   const bracketSize = cup.bracket_size ? `${cup.bracket_size} teams` : '—';
-  const badgeHtml = renderStatusBadge(cup.status);
+  const badgeHtml = statusPill(cup.status);
 
   el.innerHTML = `
     <div class="cup-detail-header-inner">
@@ -383,13 +358,13 @@ function renderCupHeader(cup) {
       <span class="cup-header-sep">·</span>
       <span class="cup-header-meta">${bracketSize}</span>
       <span class="cup-header-sep">·</span>
-      <span class="cup-header-meta">CONFIG: ${configName}</span>
+      <span class="cup-header-meta">Config: ${configName}</span>
     </div>
     <div class="cup-detail-actions">
       <button class="btn btn-sm btn-danger"
               onclick="window.cupDeleteCup('${escapeHtml(cup.cup_id)}')"
               aria-label="Delete cup ${escapeHtml(cup.cup_id)}">
-        Delete Cup
+        Delete cup
       </button>
     </div>
   `;
@@ -473,7 +448,9 @@ function renderBracketMatch(match, slotKey, slotNames) {
 
   // Winner from winner_slot; tiebreak from tiebreak field
   const winnerSlot = match.winner_slot != null ? match.winner_slot : null;
-  const isTiebreak = match.tiebreak || false;
+  const decided = match.shootout
+    ? `<div class="bracket-decided">${match.shootout.team_a}–${match.shootout.team_b} on penalties</div>`
+    : match.decided_by === 'extra_time' ? '<div class="bracket-decided">after extra time</div>' : '';
   const matchId = match.match_id || null;
 
   const team1IsWinner = winnerSlot != null && winnerSlot === slotA;
@@ -481,18 +458,15 @@ function renderBracketMatch(match, slotKey, slotNames) {
   const team1Class = team1IsWinner ? 'bracket-team winner' : 'bracket-team';
   const team2Class = team2IsWinner ? 'bracket-team winner' : 'bracket-team';
 
-  const winnerBadge1 = '';
-  const winnerBadge2 = '';
-
   const score1Html = score1 != null ? ` <span class="score">${score1}</span>` : '';
   const score2Html = score2 != null ? ` <span class="score">${score2}</span>` : '';
 
   let matchInfoHtml = '';
   if (matchId && (status === 'running' || status === 'complete')) {
-    const linkLabel = status === 'running' ? '▶ watching' : '▶ replay';
+    const linkLabel = status === 'running' ? 'Watch' : 'Replay';
     const statusLabel = status === 'running'
       ? '<span class="cup-match-status running">running</span>'
-      : '<span class="cup-match-status complete">completed</span>';
+      : '<span class="cup-match-status complete">finished</span>';
     const startTs = _cupMatchStartTimes[matchId];
     const elapsedHtml = (status === 'running' && startTs)
       ? `<span class="cup-elapsed" data-match-start="${startTs}">0:00</span>`
@@ -507,8 +481,9 @@ function renderBracketMatch(match, slotKey, slotNames) {
 
   return `
     <div class="bracket-match" data-slot="${slotKey}" data-status="${status}">
-      <div class="${team1Class}">${team1Name}${score1Html}${winnerBadge1}</div>
-      <div class="${team2Class}">${team2Name}${score2Html}${winnerBadge2}</div>
+      <div class="${team1Class}">${team1Name}${score1Html}</div>
+      <div class="${team2Class}">${team2Name}${score2Html}</div>
+      ${decided}
       ${matchInfoHtml}
     </div>
   `;
@@ -524,8 +499,8 @@ function renderResultBanner(cup) {
       <div class="cup-error-banner">
         <span class="cup-error-banner-icon">✕</span>
         <div>
-          <strong>Cup failed</strong>
-          <div class="cup-error-banner-detail">The cup pipeline encountered an error. Check server logs for details.</div>
+          <strong>The cup stopped</strong>
+          <div class="cup-error-banner-detail">${escapeHtml(cup.error || 'No reason was recorded. The server log has the details.')}</div>
         </div>
       </div>
     `;
@@ -543,7 +518,7 @@ function renderResultBanner(cup) {
   const winner = cup.winner ? escapeHtml(cup.winner) : '—';
   bannerEl.innerHTML = `
     <div class="cup-result-banner-inner">
-      🏆 Winner: <strong>${winner}</strong>
+      Winner: <strong>${winner}</strong>
     </div>
   `;
 }
@@ -893,13 +868,12 @@ function closeSseSource() {
   }
 }
 
-// ── Delete Cup ──────────────────────────────────────────────────
+// ── Delete cup ──────────────────────────────────────────────────
 
 function cupDeleteCup(cupId) {
   showDeleteConfirmModal({
-    title: `Delete cup ${cupId}?`,
-    body: 'This removes the cup permanently.',
-    expectedText: cupId,
+    title: 'Delete this cup?',
+    body: 'The bracket is removed for good. Its matches stay in the list of matches.',
     onConfirm: async (ctx) => {
       ctx.setBusy('Deleting…');
       try {
@@ -910,7 +884,7 @@ function cupDeleteCup(cupId) {
           return;
         }
         ctx.close();
-        cupNavigateSubView('list');
+        if (currentSubView === 'list') loadCupList(); else cupNavigateSubView('list');
       } catch (error) {
         ctx.setError('Delete Failed');
         console.error('[cup.js] Delete cup error:', error);

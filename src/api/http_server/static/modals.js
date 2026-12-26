@@ -14,7 +14,8 @@
  * @param {object}   opts
  * @param {string}   opts.title         Dialog title (e.g. "Delete strategy foo?")
  * @param {string}   opts.body          One-line explanation above the input
- * @param {string}   opts.expectedText  User must type this exactly to enable Delete
+ * @param {string}   [opts.expectedText] User must type this exactly to enable Delete;
+ *                                       without it one click confirms
  * @param {function} opts.onConfirm     async (ctx) => void; ctx exposes:
  *                                       - setBusy(label)  flip button to "Deleting…", disable inputs
  *                                       - setError(msg)   flash an error label on the button (auto-resets)
@@ -33,15 +34,13 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
       <div class="delete-modal-title" id="delete-modal-title"></div>
       <div class="delete-modal-body">
         <span class="delete-modal-body-text"></span>
-        <br><br>
-        Type the name to confirm:
-        <br>
-        <input type="text" class="ipt delete-confirm-input" autocomplete="off"
-               aria-label="Type the name to confirm deletion">
+        <label class="delete-confirm-label" ${expectedText ? '' : 'hidden'}>Type the name to confirm:
+          <input type="text" class="ipt delete-confirm-input" autocomplete="off">
+        </label>
       </div>
       <div class="delete-modal-actions">
         <button class="btn delete-modal-cancel">Cancel</button>
-        <button class="btn btn-danger delete-modal-confirm" disabled>Delete</button>
+        <button class="btn btn-danger delete-modal-confirm" ${expectedText ? 'disabled' : ''}>Delete</button>
       </div>
     </div>
   `;
@@ -51,7 +50,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
   modal.querySelector('.delete-modal-title').textContent = title;
   modal.querySelector('.delete-modal-body-text').textContent = body;
   const input = modal.querySelector('.delete-confirm-input');
-  input.placeholder = expectedText;
+  input.placeholder = expectedText || '';
 
   const cancelBtn  = modal.querySelector('.delete-modal-cancel');
   const confirmBtn = modal.querySelector('.delete-modal-confirm');
@@ -80,7 +79,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
       cancelBtn.disabled = false;
       input.disabled = false;
       // Re-validate — only enable confirm if input still matches.
-      confirmBtn.disabled = input.value !== expectedText;
+      confirmBtn.disabled = !!expectedText && input.value !== expectedText;
     }, 2000);
   }
 
@@ -88,7 +87,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
 
   // ── Wire interaction ─────────────────────────────────────────────────
   input.oninput = () => {
-    confirmBtn.disabled = input.value !== expectedText;
+    confirmBtn.disabled = !!expectedText && input.value !== expectedText;
   };
 
   cancelBtn.onclick = close;
@@ -134,7 +133,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
   document.body.appendChild(modal);
 
   // Focus the input on next tick (after layout).
-  setTimeout(() => input.focus(), 100);
+  setTimeout(() => (expectedText ? input : cancelBtn).focus(), 100);
 
   // Stash the close callback so external code (e.g. section deactivation)
   // can dismiss the modal without touching its internals.

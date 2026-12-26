@@ -10,7 +10,7 @@ Navigate to Cup from the left sidebar.
 
 ![Cup list](imgs/cup/cup.png)
 
-When no cups have been run the page shows **No cups yet — create your first tournament**. Completed and in-progress cups appear here as a history list. Click **+ Create a New Cup** to set one up.
+When no cups have been run the page shows **No cups yet — create your first tournament**. Completed and in-progress cups appear here as a history list. Click **+ New cup** to set one up.
 
 ---
 
@@ -48,11 +48,11 @@ Once started, the cup view displays a live bracket drawn left-to-right from the 
 
 ### Cup header
 
-The top bar shows the cup name, status badge (**RUNNING** in amber), bracket size, and config name. A **Delete Cup** button is available top-right to remove the cup and its data.
+The top bar shows the cup name, status (**Running** in amber), bracket size, and config name. A **Delete cup** button is available top-right to remove the cup and its data.
 
 ### Bracket view
 
-Each column is a round (Quarter-Finals, Semi-Finals, Final). Each match card shows the two competing strategies. The active match is highlighted with a **RUNNING** badge and an elapsed time counter, and is tagged **watching** to indicate it is currently being played.
+Each column is a round (Quarter-Finals, Semi-Finals, Final). Each match card shows the two competing strategies. The active match is highlighted with a **RUNNING** badge and an elapsed time counter, and is linked with **Watch** to indicate it is currently being played.
 
 Matches that have not yet been scheduled show **TBD** in the slot — their participants will be filled in as earlier rounds complete.
 
@@ -64,7 +64,7 @@ When a match finishes the winner's strategy name is carried forward into the nex
 
 ![Cup complete](imgs/cup/cup_complete.png)
 
-When the Final has been played the status changes to **COMPLETE** and a winner banner appears at the top of the bracket:
+When the Final has been played the status changes to **Finished** and a winner banner appears at the top of the bracket:
 
 ```
 🏆  Winner: python-anthropic-claude-opus-4-7
@@ -77,8 +77,8 @@ Match cards are colour-coded by result:
 | Colour | Meaning |
 |--------|---------|
 | Highlighted row | The winning strategy in that match. |
-| Score shown | Final goals for each side (e.g. `11` vs `0`). |
-| **COMPLETED** badge | Match is finished. |
+| Score shown | Final goals for each side. Below it: the score of the penalty shootout, or "after extra time". |
+| **FINISHED** badge | Match is finished. |
 
 The bracket remains fully navigable after completion — you can replay any match from any round.
 

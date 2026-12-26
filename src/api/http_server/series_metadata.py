@@ -104,6 +104,7 @@ def list_series(arena_dir: Path) -> List[dict]:
                 "completed_iso": data.get("completed_iso"),
                 "score":        data.get("score", {"team_a": 0, "team_b": 0, "ties": 0}),
                 "models":       data.get("models", {}),
+                "error":        data.get("error"),
             }
             results.append(summary)
     except (OSError, PermissionError):
