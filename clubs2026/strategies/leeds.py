@@ -112,7 +112,9 @@ def decide(game_state, player_state, history):
     quiet = game_state["tick"] % CYCLE > CYCLE * CALM * tempo and tempo < 0.95 and 0.1 < ba < 0.78
     # near the box it is time to take risks
     near = max(0.0, min(1.0, (ba - 0.6) / 0.22))
-    hold = HOLD * (1.0 - 0.65 * near)
+    hold = HOLD * (1.0 - 0.65 * near) / max(1.0, tempo) ** 2      # no time to waste in a short match
+    if quiet:
+        MEM[2] = max(MEM[2], game_state["tick"] + 10 + 13 * idx % 70)   # not all runs start at once afterwards
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
     off = max(0.5, ba, depth[1] if len(depth) > 1 else 0.9)
@@ -272,7 +274,7 @@ def decide(game_state, player_state, history):
                     ox, oy = o["position"][0] - pos[0], o["position"][1] - pos[1]
                     if ox * vx + oy * vy > 0 and abs(ox * vy - oy * vx) / L < 0.8:
                         block += 1
-            q = here * (0.55 + player_state["shooting"] / 30.0) * (0.75 ** block)
+            q = here * (0.55 + player_state["shooting"] / 30.0) * (0.75 ** block) * max(1.0, tempo)
             o, u = options(True)
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
@@ -333,6 +335,8 @@ def decide(game_state, player_state, history):
             if adv(pos) < 0.33 and press < 4.5 and (o is None or o[3] < 0.84 - 0.2 * T["keep"]):
                 # safety first: up the line, and out of play if need be
                 return Clear(angle=d * (50.0 if pos[1] > cy else -50.0), power=18)
+            if quiet and press > 6.0:
+                return go((pos[0] + d * 1.0, pos[1] + (cy - pos[1]) * 0.1), 0.2)     # nobody attacks the ball: no hurry
             # a man who is no dribbler lays the ball off when somebody is on his back
             if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[3] > 0.5):
                 return play(o)
@@ -512,7 +516,7 @@ def decide(game_state, player_state, history):
         free = near_opp(P[cid]["position"]) > 2.5 if own_ball else attacking
         if tick >= MEM[2] and free and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             MEM[1] = tick + RUN
-            MEM[2] = MEM[1] + REST * (1.5 if line == "ST" else 0.8) * (0.6 + 0.8 * ((tick * 7 + idx * 31) % 10) / 9.0)
+            MEM[2] = MEM[1] + REST / max(1.0, tempo) * (1.5 if line == "ST" else 0.8) * (0.6 + 0.8 * ((tick * 7 + idx * 31) % 10) / 9.0)
         if tick < MEM[1]:
             return go(at(max(off, adv(pos)) + 0.08, pos[1] + (y * 0.6 + gy * 0.4 - pos[1]) * 0.5), 1.0)
     if own_ball and line in ("FB", "WB") and 0.45 < ba < 0.8 and T["overlap"] > 0.35 and side * d * (bp[1] - cy) > 6.0:
