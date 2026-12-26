@@ -3,6 +3,7 @@ team_id: atletico_madrid
 name: Atlético Madrid
 color: '#cb3524'
 away_color: '#1d2a5c'
+strategy: atletico_madrid
 players:
 - name: Oblak
   number: 13

@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 # old 4096 cap rejected every tactical profile with a 422 before the endpoint
 # ran. Both the generate payload and the saved-sidecar meta payload use this
 # so a prompt that generates can also be persisted.
+from src.api.http_server.entrant_payload import TEAM
+
 MAX_PROMPT_CHARS = 32768
 
 
@@ -72,4 +74,5 @@ class StrategyGeneratePayload(BaseModel):
     language: Literal["python", "javascript", "rust"] = "python"
     # Optional fields for custom providers (e.g., ollama, vllm)
     provider_type: Optional[str] = None  # "openai_compatible" for custom providers
+    team: Optional[str] = Field(default=None, pattern=TEAM)  # the model gets this team's squad
     base_url: Optional[str] = None  # Custom API endpoint (e.g., http://localhost:11434/v1/)

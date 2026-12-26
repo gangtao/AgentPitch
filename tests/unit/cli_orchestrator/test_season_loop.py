@@ -59,11 +59,6 @@ def test_every_match_has_its_own_seed(engine, config, strategies):
     assert [c.args[0].match.seed for c in engine.run_match.call_args_list] == [42, 43, 44]
 
 
-def test_baseline_is_used_by_both_teams(engine, config, strategies):
-    play(config, 1, baseline_path=strategies["strategy_a_path"])
-    assert engine.run_match.call_args.kwargs["team_codes"] == {"team_a": "// a", "team_b": "// a"}
-
-
 def test_series_file_records_results_and_seeds(engine, config, strategies, tmp_path):
     folder = tmp_path / "arena" / "series_s1"
     folder.mkdir(parents=True)
@@ -95,7 +90,7 @@ def test_match_modules_do_not_load_the_llm_pipelines():
 @pytest.mark.parametrize("stop, code", [(KeyboardInterrupt, 130)])
 def test_stopping_a_season(monkeypatch, config, stop, code, capsys):
     monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "x.yaml", "--season-length", "1", "--baseline", "s.py"])
-    monkeypatch.setattr("src.orchestration.cli.load_config", lambda p: config)
+    monkeypatch.setattr("src.orchestration.cli.load_config", lambda p, teams=None: config)
 
     def interrupted(coroutine):
         coroutine.close()

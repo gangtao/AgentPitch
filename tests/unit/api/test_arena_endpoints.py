@@ -267,6 +267,22 @@ class TestPostArena:
         assert (data["status"], data["matches"], data["score"]) == ("running", [], {"team_a": 0, "team_b": 0, "ties": 0})
         assert client.get("/api/arena").json()[0]["strategies"] == data["strategies"]
 
+    def test_teams_bring_their_tactics(self, data_home: Path, client: TestClient, spawn):
+        teams = data_home / "configs" / "teams"
+        teams.mkdir()
+        (teams / "reds.yaml").write_text("team_id: reds\nname: Reds\nstrategy: press\nplayers: []\n")
+        (teams / "blues.yaml").write_text("team_id: blues\nname: Blues\nplayers: []\n")
+        body = {"config_name": "5v5", "format": "3-match", "team_a": "reds"}
+        response = client.post("/api/arena", json={**body, "team_b": "blues", "strategy_b": "block"})
+        assert response.status_code == 201
+        cmd = spawn.call_args[0][0]
+        assert (cmd[cmd.index("--team-a") + 1], cmd[cmd.index("--team-b") + 1]) == ("reds", "blues")
+        assert cmd[cmd.index("--strategy-a") + 1].endswith("press.py")
+        assert client.get("/api/arena").json()[0]["names"] == {"team_a": "Reds", "team_b": "Blues (block)"}
+        # Blues has no tactics, and there is no baseline here.
+        response = client.post("/api/arena", json={**body, "team_b": "blues"})
+        assert response.status_code == 404 and "Blues has no strategy" in response.json()["detail"]
+
     def test_length_and_seed(self, client: TestClient, spawn):
         assert client.post("/api/arena", json={**self.BODY, "format": "5-match", "seed_override": 7}).status_code == 201
         cmd = spawn.call_args[0][0]

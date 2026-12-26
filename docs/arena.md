@@ -1,8 +1,8 @@
 # Arena
 
-In the **Arena** two strategies play a **series** of 3 or 5 matches. One football match depends a lot on luck; a series shows better which strategy is stronger.
+In the **Arena** two teams play a **series** of 3 or 5 matches. One football match depends a lot on luck; a series shows better which team, or which tactics, are stronger.
 
-A series only plays. Both strategies stay the same from the first match to the last, and no LLM is called. Find it under **Play → Arena**. Write the strategies first (see [Strategies](strategies.md)).
+A series only plays. The tactics of both teams stay the same from the first match to the last, and no LLM is called. Find it under **Play → Arena**. Build the [teams](config.md#teams) and their [strategies](strategies.md) first.
 
 ---
 
@@ -10,7 +10,7 @@ A series only plays. Both strategies stay the same from the first match to the l
 
 ![Arena list](imgs/arena/arena_new.png)
 
-Each entry shows the two strategies, the score in matches, the number of matches, the config, the status (**Running**, **Finished** or **Failed**, with the reason) and the start time.
+Each entry shows the two teams, the score in matches, the number of matches, the config, the status (**Running**, **Finished** or **Failed**, with the reason) and the start time.
 
 ---
 
@@ -21,11 +21,11 @@ Each entry shows the two strategies, the score in matches, the number of matches
 | Field | Description |
 |-------|-------------|
 | **Series length** | 3 or 5 matches. The team that wins more matches wins the series. |
-| **Config** | The match configuration for every match of the series: field, duration, teams and players. |
-| **Team A / Team B strategy** | Two strategies from the library, in any language. Choose the same strategy twice to see what the players alone change. |
+| **Config** | Pitch and duration of every match of the series. |
+| **Team A / Team B** | The teams, with their own tactics or another strategy. To compare two strategies, choose the same team twice and give each side one of them. To compare two squads, give both the same strategy. |
 | **Seed** | Optional. Match 1 uses this seed, match 2 the next number, and so on. Without it, the seed of the config is used. |
 
-Every match has its own seed, so the matches of a series differ. The same strategies, config and seed give exactly the same series again. To compare two strategies more thoroughly, start several series with seeds that do not overlap, for example 100, 200 and 300.
+Every match has its own seed, so the matches of a series differ. The same teams, tactics, config and seed give exactly the same series again. To compare two strategies more thoroughly, start several series with seeds that do not overlap, for example 100, 200 and 300.
 
 ---
 
@@ -44,10 +44,10 @@ At the end the page shows who won the series and the goals over all matches. If 
 ## From the command line
 
 ```bash
-agent-pitch run --config data/configs/11v11.yaml --season-length 5 \
-  --strategy-a data/strategies/press.py --strategy-b data/strategies/low-block.py
+agent-pitch run --config data/configs/11v11.yaml --season-length 5 --team-a liverpool --team-b arsenal
 ```
 
+`--strategy-a FILE` and `--strategy-b FILE` replace the tactics of a team.
 Add `--seed 100` to choose the seed of the first match.
 
 ---
@@ -58,7 +58,7 @@ A series is saved in `data/arena/series_<series-id>/`:
 
 | File | Contents |
 |------|----------|
-| `series.json` | Strategies, config, status, start and end, and the result and seed of every match |
+| `series.json` | Teams, strategies, config, status, start and end, and the result and seed of every match |
 | `events.jsonl` | Start and end of the matches, streamed to the page while the series runs |
 
 The matches themselves are in `data/matches/match_<series-id>-m1/` and so on, with a copy of the strategies they played.

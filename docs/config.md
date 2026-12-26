@@ -205,9 +205,9 @@ Click **Save** to write the configuration to disk. Click **Back to list** (top-r
 
 ![Teams list](imgs/config/config_teams.png)
 
-The Teams page manages named team configurations. Each team is a reusable roster that can be referenced from any match config. Team configs are stored as YAML files under `data/configs/teams/<slug>.yaml`.
+A team is its players, their roles, and the tactics written for them. In a match, series, cup, or league you choose teams, and each plays its own tactics. Teams are stored as `data/configs/teams/<slug>.yaml`.
 
-Four built-in teams ship out of the box:
+Four built-in teams ship out of the box. They play the `baseline` strategy:
 
 | Slug | Display name | Size |
 |------|--------------|------|
@@ -216,7 +216,7 @@ Four built-in teams ship out of the box:
 | `red5` | Red Lions (5) | 5 |
 | `blue5` | Blue Sharks (5) | 5 |
 
-Each row in the list shows the slug, display name, and roster size. Use **Edit** to open the team in the editor, **Delete** to remove it (refused with an inline error if any match config still references the slug), or **+ New team** to create a new one.
+Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Delete** to remove it (refused with an inline error if any match config still references the slug), or **+ New team** to create a new one.
 
 ### Creating / editing a team
 
@@ -227,6 +227,9 @@ Each row in the list shows the slug, display name, and roster size. Use **Edit**
 | Name | 1–64 character name shown in the live and replay viewers, match list, and cup pages. |
 | Team ID | Filename stem. Must match `^[a-z0-9_-]+$`. Read-only when editing an existing team. |
 | Home shirt / Away shirt | Shirt colors as `#rrggbb` or from the picker, both optional. When two teams would look alike, the visitors change first. Goalkeepers get their own color automatically. |
+| Tactics | The strategy this team plays. A team without tactics of its own plays a strategy that is called like the team, otherwise `baseline`. |
+
+**Write tactics for this team** opens the form for a new [strategy](strategies.md#creating-a-strategy). The model gets the squad with the roles and attributes of all players, and the team plays the strategy as soon as you save it.
 
 Below them is the squad. The list on the left holds 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. Leave the bench empty for a team that makes no changes. Click a player, or walk through the list with the arrow keys, to edit him on the right. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
 

@@ -113,6 +113,9 @@ class TeamConfig(BaseModel):
     # worn when the home colours clash.
     color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     away_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    # The team's tactics: a strategy in the library (issue #239). The engine gets
+    # the code separately; the name is for whoever starts the match.
+    strategy: Optional[str] = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     # Substitutes (issue #101). Not on the pitch at kickoff; may be empty, in
     # which case the team makes no changes. 15 = the World Cup bench size.
     bench: list[PlayerConfig] = Field(default_factory=list, max_length=15)

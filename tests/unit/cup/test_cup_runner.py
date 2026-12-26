@@ -5,11 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.orchestration.cli.cup_runner import (
-    _determine_winner,
-    _resolve_strategy_path,
-    _slot_to_strategy_name,
-)
+from src.orchestration.cli.cup_runner import _determine_winner
 
 
 # ---------------------------------------------------------------------------
@@ -81,99 +77,3 @@ class TestDetermineWinner:
         # Assert — both are valid results (the two may or may not be equal, but both valid)
         assert result_a in ("team_a", "team_b")
         assert result_b in ("team_a", "team_b")
-
-
-# ---------------------------------------------------------------------------
-# _resolve_strategy_path
-# ---------------------------------------------------------------------------
-
-
-class TestResolveStrategyPath:
-    def test_resolve_finds_py_file(self, tmp_path: Path):
-        # Arrange
-        strategies_dir = tmp_path / "strategies"
-        strategies_dir.mkdir()
-        py_file = strategies_dir / "my_strategy.py"
-        py_file.write_text("# strategy")
-
-        # Act
-        result = _resolve_strategy_path(tmp_path, "my_strategy")
-
-        # Assert
-        assert result == py_file
-
-    def test_resolve_raises_when_file_missing(self, tmp_path: Path):
-        # Arrange
-        strategies_dir = tmp_path / "strategies"
-        strategies_dir.mkdir()
-        # No files created
-
-        # Act / Assert
-        with pytest.raises(FileNotFoundError):
-            _resolve_strategy_path(tmp_path, "nonexistent_strategy")
-
-    def test_resolve_prefers_py_over_js(self, tmp_path: Path):
-        # Arrange
-        strategies_dir = tmp_path / "strategies"
-        strategies_dir.mkdir()
-        py_file = strategies_dir / "dual.py"
-        js_file = strategies_dir / "dual.js"
-        py_file.write_text("# py strategy")
-        js_file.write_text("// js strategy")
-
-        # Act
-        result = _resolve_strategy_path(tmp_path, "dual")
-
-        # Assert — .py is tried first in the extension list
-        assert result == py_file
-
-
-# ---------------------------------------------------------------------------
-# _slot_to_strategy_name
-# ---------------------------------------------------------------------------
-
-
-class TestSlotToStrategyName:
-    CUP_DATA = {
-        "teams": [
-            {"slot": 1, "strategy_name": "alpha"},
-            {"slot": 2, "strategy_name": "beta"},
-            {"slot": 3, "strategy_name": "gamma"},
-            {"slot": 4, "strategy_name": "delta"},
-        ]
-    }
-
-    def test_returns_correct_strategy_name_for_slot(self):
-        # Arrange / Act
-        name = _slot_to_strategy_name(self.CUP_DATA, slot=3)
-
-        # Assert
-        assert name == "gamma"
-
-    def test_returns_none_for_missing_slot(self):
-        # Arrange / Act
-        name = _slot_to_strategy_name(self.CUP_DATA, slot=99)
-
-        # Assert
-        assert name is None
-
-    def test_returns_none_when_slot_is_none(self):
-        # Arrange / Act
-        name = _slot_to_strategy_name(self.CUP_DATA, slot=None)
-
-        # Assert
-        assert name is None
-
-    def test_returns_first_slot_strategy(self):
-        # Arrange / Act
-        name = _slot_to_strategy_name(self.CUP_DATA, slot=1)
-
-        # Assert
-        assert name == "alpha"
-
-    def test_returns_last_slot_strategy(self):
-        # Arrange / Act
-        name = _slot_to_strategy_name(self.CUP_DATA, slot=4)
-
-        # Assert
-        assert name == "delta"

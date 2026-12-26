@@ -3,6 +3,7 @@ team_id: tottenham
 name: Tottenham Hotspur
 color: '#f7f7f7'
 away_color: '#132257'
+strategy: tottenham
 players:
 - name: Kinský
   number: 31

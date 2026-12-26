@@ -29,6 +29,7 @@ from src.league_metadata import (
     write_league_json,
     compute_standings,
 )
+from src.team_library import name_at, side_options
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -57,27 +58,6 @@ def _append_league_event(league_dir: Path, event_name: str, data: dict) -> None:
     with open(events_path, "a", encoding="utf-8") as f:
         f.write(line + "\n")
         f.flush()
-
-
-def _resolve_strategy_path(data_dir: Path, name: str) -> Path:
-    """Probe for strategy file in data_dir/strategies/, trying .py/.js/.rs."""
-    for ext in [".py", ".js", ".rs"]:
-        p = data_dir / "strategies" / f"{name}{ext}"
-        if p.exists():
-            return p
-    raise FileNotFoundError(
-        f"Strategy '{name}' not found in {data_dir / 'strategies'}"
-    )
-
-
-def _slot_to_strategy_name(league_data: dict, slot: int | None) -> str | None:
-    """Look up the strategy name for a given team slot number."""
-    if slot is None:
-        return None
-    for team in league_data.get("teams", []):
-        if team["slot"] == slot:
-            return team["strategy_name"]
-    return None
 
 
 def _read_meta_json(log_dir: Path, match_id: str) -> dict | None:
@@ -143,8 +123,8 @@ async def _run_league(args: argparse.Namespace) -> None:
                 match_id = match["match_id"]
                 a_slot = match["team_a_slot"]
                 b_slot = match["team_b_slot"]
-                strategy_a = _slot_to_strategy_name(league_data, a_slot)
-                strategy_b = _slot_to_strategy_name(league_data, b_slot)
+                strategy_a = name_at(league_data, a_slot)
+                strategy_b = name_at(league_data, b_slot)
 
                 _append_league_event(league_dir_path, "league-match-started", {
                     "league_id": league_id,
@@ -160,11 +140,10 @@ async def _run_league(args: argparse.Namespace) -> None:
                 write_league_json(league_dir_path, league_data)
 
                 match_failed = False
-                strategy_a_path = None
-                strategy_b_path = None
+                sides: list[str] = []
                 try:
-                    strategy_a_path = _resolve_strategy_path(data_dir, strategy_a or "")
-                    strategy_b_path = _resolve_strategy_path(data_dir, strategy_b or "")
+                    sides = [*side_options(league_data, data_dir, "a", a_slot),
+                             *side_options(league_data, data_dir, "b", b_slot)]
                 except FileNotFoundError as exc:
                     print(f"[league-runner]   ERROR: strategy not found for {match_slot}: {exc}", file=sys.stderr)
                     match_failed = True
@@ -176,8 +155,7 @@ async def _run_league(args: argparse.Namespace) -> None:
                         "--config", str(config_path),
                         "--season-length", "1",
                         "--match-id", match_id,
-                        "--strategy-a", str(strategy_a_path),
-                        "--strategy-b", str(strategy_b_path),
+                        *sides,
                         "--log-dir", str(log_dir),
                     ]
                     if args.global_defaults:
@@ -240,7 +218,7 @@ async def _run_league(args: argparse.Namespace) -> None:
 
         # All matchdays done — set champion
         final_standings = league_data["standings"]
-        champion = final_standings[0]["strategy_name"] if final_standings else None
+        champion = final_standings[0]["name"] if final_standings else None
 
         league_data["status"] = "complete"
         league_data["champion"] = champion

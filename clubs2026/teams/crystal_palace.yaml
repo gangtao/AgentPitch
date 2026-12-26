@@ -3,6 +3,7 @@ team_id: crystal_palace
 name: Crystal Palace
 color: '#1b458f'
 away_color: '#f5e663'
+strategy: crystal_palace
 players:
 - name: Henderson
   number: 1

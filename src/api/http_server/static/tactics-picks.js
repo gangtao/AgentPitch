@@ -1,8 +1,8 @@
-// tactics-picks.js: formation, style and roles chosen for the next strategy.
+// tactics-picks.js: team, formation, style and roles chosen for the next strategy.
 // The tactics guide and the "With an LLM" form share them (issue #238).
 
 const KEY = 'ap_tactics_picks';
-const EMPTY = { formations: '', styles: '', roles: [] };
+const EMPTY = { team: '', formations: '', styles: '', roles: [] };
 
 export function picks() {
   try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { ...EMPTY }; }

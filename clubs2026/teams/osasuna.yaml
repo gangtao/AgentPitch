@@ -3,6 +3,7 @@ team_id: osasuna
 name: Osasuna
 color: '#b3202c'
 away_color: '#24324f'
+strategy: osasuna
 players:
 - name: Sergio Herrera
   number: 1

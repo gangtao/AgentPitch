@@ -3,6 +3,7 @@ team_id: man_city
 name: Manchester City
 color: '#6cabdd'
 away_color: '#1c2c5b'
+strategy: man_city
 players:
 - name: Donnarumma
   number: 1

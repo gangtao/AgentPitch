@@ -103,6 +103,7 @@ def list_series(arena_dir: Path) -> List[dict]:
                 "started_iso":  data.get("started_iso", ""),
                 "completed_iso": data.get("completed_iso"),
                 "score":        data.get("score", {"team_a": 0, "team_b": 0, "ties": 0}),
+                "names":        data.get("names", {}),
                 "strategies":   data.get("strategies", {}),
                 "models":       data.get("models", {}),      # series from before issue #236
                 "error":        data.get("error"),

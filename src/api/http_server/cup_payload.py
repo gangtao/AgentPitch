@@ -1,11 +1,10 @@
 """Pydantic model for POST /api/cups request body validation."""
 from __future__ import annotations
 import json
-import re
 from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-_STRATEGY_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+from src.api.http_server.entrant_payload import EntrantPayload
 
 
 class StartCupPayload(BaseModel):
@@ -13,7 +12,7 @@ class StartCupPayload(BaseModel):
 
     Starts a new Strategy Cup tournament by running a single-elimination
     bracket of N teams (4, 8, 16, or 32). Each match uses the specified
-    config and strategy files provided in the strategies list.
+    config; every team brings its own squad and tactics.
     """
     model_config = ConfigDict(frozen=True, strict=True)
 
@@ -30,8 +29,19 @@ class StartCupPayload(BaseModel):
     bracket_size: int
     """Number of teams: must be 4, 8, 16, or 32."""
 
-    strategies: list[str]
-    """Strategy names (without extension), one per team slot. len must equal bracket_size."""
+    entrants: tuple[EntrantPayload, ...] = Field(default=(), strict=False)
+    """Who takes part: teams, or strategies that share the squads of the config."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _strategies_are_entrants(cls, data):
+        """`strategies`, a list of names, was the only way before issue #239."""
+        if isinstance(data, dict) and "strategies" in data and "entrants" not in data:
+            names = data["strategies"]
+            if not isinstance(names, list):
+                raise ValueError("strategies must be a list")
+            data = {**{k: v for k, v in data.items() if k != "strategies"}, "entrants": [{"strategy": name} for name in names]}
+        return data
 
     @field_validator("bracket_size")
     @classmethod
@@ -47,23 +57,11 @@ class StartCupPayload(BaseModel):
             raise ValueError("name must be 1-64 characters")
         return v
 
-    @field_validator("strategies", mode="before")
-    @classmethod
-    def _validate_strategies(cls, v):
-        if not isinstance(v, list):
-            raise ValueError("strategies must be a list")
-        for name in v:
-            if not isinstance(name, str) or not _STRATEGY_NAME_RE.fullmatch(name):
-                raise ValueError(
-                    f"strategy name {name!r} must match ^[A-Za-z0-9_-]{{1,64}}$"
-                )
-        return v
-
     @model_validator(mode="after")
     def _check_strategy_count(self) -> "StartCupPayload":
-        if len(self.strategies) != self.bracket_size:
+        if len(self.entrants) != self.bracket_size:
             raise ValueError(
-                f"strategies list length {len(self.strategies)} must equal bracket_size {self.bracket_size}"
+                f"number of entrants {len(self.entrants)} must equal bracket_size {self.bracket_size}"
             )
         return self
 

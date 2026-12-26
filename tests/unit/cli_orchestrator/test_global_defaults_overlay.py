@@ -70,7 +70,7 @@ def captured_config(monkeypatch):
     """
     stash: dict = {}
 
-    def fake_load(_path: str) -> MatchConfig:
+    def fake_load(_path: str, teams=None) -> MatchConfig:
         return _baseline_config()
 
     async def fake_run_season(config_path, season_length, config, **_kw):

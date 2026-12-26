@@ -4,6 +4,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows } from './list-row.js';
+import { loadLibrary } from './entrants.js';
 import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
 
 // ── State ───────────────────────────────────────────────────────
@@ -801,6 +802,7 @@ function renderNewSubView() {
                   onclick="switchNewMode('llm')" aria-pressed="${newSubViewState.currentMode === 'llm'}">With an LLM</button>
         </div>
 
+        <div class="strategy-team" id="strategy-team"></div>
         <div class="new-mode-body">
           ${renderNewModeBody()}
         </div>
@@ -808,7 +810,36 @@ function renderNewSubView() {
     `;
 
     setupNewSubView();
+    renderTeamChoice();
   }
+}
+
+/** The team this strategy is for. It gets the strategy when it is saved (issue #239). */
+async function renderTeamChoice() {
+  const box = document.getElementById('strategy-team');
+  if (!box) return;
+  try {
+    const { teams } = await loadLibrary();
+    const { team } = picks();
+    box.innerHTML = `
+      <label class="field-label" for="strategy-team-select">For the team</label>
+      <select class="sel" id="strategy-team-select">
+        <option value="">Any team</option>
+        ${teams.map((t) => `<option value="${esc(t.slug)}"${t.slug === team ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
+      </select>
+      <div class="name-help">${team ? 'The model gets the players with their roles and attributes. The team plays this strategy once you save it.' : 'Choose a team to write tactics for its players.'}</div>`;
+    box.querySelector('select').onchange = (event) => { setPicks({ team: event.target.value }); renderTeamChoice(); };
+  } catch (error) { console.error('[strategies.js] teams:', error); }
+}
+
+/** Give the saved strategy to the team it was written for. */
+async function giveToTeam(name) {
+  const { team } = picks();
+  if (!team) return;
+  const response = await fetch(`/api/config/teams/${team}/strategy`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ strategy: name }),
+  });
+  if (!response.ok) console.error(`[strategies.js] could not give ${name} to ${team}: ${response.status}`);
 }
 
 function renderNewModeBody() {
@@ -1808,6 +1839,7 @@ async function handleBlankSave() {
 
     // Clear blank-form dirty flag — the strategy is now persisted, so the
     // "discard unsaved work?" prompt would be a lie if the user leaves.
+    await giveToTeam(name);
     resetNewSubViewState();
 
     // Navigate to the editor for the new strategy
@@ -1899,6 +1931,7 @@ async function handleLLMGenerate() {
       language: newSubViewState.llmForm.language
     };
     // Include provider_type and base_url for custom providers (ollama, vllm, etc.)
+    if (picks().team) payload.team = picks().team;
     if (providerType) payload.provider_type = providerType;
     if (baseUrl) payload.base_url = baseUrl;
 
@@ -2073,6 +2106,7 @@ async function handleLLMAccept() {
     // workflow should NOT trigger the "discard unsaved" modal. (The form
     // is destroyed when we navigate away anyway, but the dirty flag lives
     // on `newSubViewState` which outlives the DOM.)
+    await giveToTeam(name);
     resetNewSubViewState();
 
     // Navigate to the editor for the new strategy
@@ -2105,7 +2139,7 @@ function openStrategyEditor(strategyName) {
 function playStrategy(name) {
   try {
     const form = JSON.parse(localStorage.getItem('ap_match_lastForm') || '{}');
-    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, strategy_a: name }));
+    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, a: { ...form.a, strategy: name } }));
   } catch { /* the form opens without it */ }
   window.location.hash = '#/matches/new';
 }

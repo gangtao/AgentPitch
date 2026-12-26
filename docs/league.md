@@ -1,6 +1,6 @@
 # League
 
-The **League** is a round-robin tournament where multiple strategies play against each other across a series of matchdays. Every team meets every other team either once (single round-robin) or twice — home and away (double round-robin). Points accumulate in a standings table, and the strategy with the most points at the end of all matchdays wins the league.
+The **League** is a round-robin tournament in which teams play each other on a series of matchdays. Every team meets every other team either once (single round-robin) or twice — home and away (double round-robin). Points accumulate in a standings table, and the team with the most points at the end of all matchdays wins the league.
 
 Find it under **Play → League**.
 
@@ -23,11 +23,9 @@ Fill in the setup form and click **Create League**.
 | Field | Description |
 |-------|-------------|
 | **League Name** | A display name for the league, e.g. `Models League 1`. Up to 64 characters. |
-| **Config** | The match configuration applied to every match in the league (field size, duration, team rosters). |
+| **Config** | The match configuration applied to every match in the league (pitch, duration, seed). |
 | **Rounds** | **Single (+1)** — each pair plays once. **Double (+2)** — each pair plays home & away, doubling the total number of matches. |
-| **Team Strategies** | Select an even number of strategies (2–16) from your library. Each checked entry is one competing team. |
-
-Strategy names follow the pattern `<language>-<provider>-<model>`, making it easy to see which LLM and language each competitor represents (e.g. `python-anthropic-claude-opus-4-7`, `javascript-openai-gpt-5-5`).
+| **Who plays** | An even number, 2 to 32. **Teams** play with their own players and tactics. **Strategies** alone play with the players of the match config, which is useful to compare tactics with equal squads. |
 
 ---
 

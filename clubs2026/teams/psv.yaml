@@ -3,6 +3,7 @@ team_id: psv
 name: PSV Eindhoven
 color: '#d9262e'
 away_color: '#1e1e1e'
+strategy: psv
 players:
 - name: Kovář
   number: 32

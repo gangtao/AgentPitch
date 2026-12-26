@@ -3,6 +3,8 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 
+from src.api.http_server.entrant_payload import STRATEGY, TEAM
+
 
 class StartMatchPayload(BaseModel):
     """Validates the request body for POST /api/matches endpoint.
@@ -18,18 +20,10 @@ class StartMatchPayload(BaseModel):
         pattern=r"^[A-Za-z0-9_-]{1,64}$",
         description="Name of the match configuration file (without .yaml extension)"
     )
-    strategy_a: str = Field(
-        min_length=1,
-        max_length=64,
-        pattern=r"^[A-Za-z0-9_-]{1,64}$",
-        description="Name of Team A's strategy file (without .py extension)"
-    )
-    strategy_b: str = Field(
-        min_length=1,
-        max_length=64,
-        pattern=r"^[A-Za-z0-9_-]{1,64}$",
-        description="Name of Team B's strategy file (without .py extension)"
-    )
+    team_a: Optional[str] = Field(None, pattern=TEAM, description="Team A. None = the team of the config")
+    team_b: Optional[str] = Field(None, pattern=TEAM, description="Team B. None = the team of the config")
+    strategy_a: Optional[str] = Field(None, pattern=STRATEGY, description="Strategy of team A. None = the team's own")
+    strategy_b: Optional[str] = Field(None, pattern=STRATEGY, description="Strategy of team B. None = the team's own")
     match_id: str = Field(
         min_length=1,
         max_length=128,

@@ -3,6 +3,7 @@ team_id: real_sociedad
 name: Real Sociedad
 color: '#2261b5'
 away_color: '#efe3c2'
+strategy: real_sociedad
 players:
 - name: Remiro
   number: 1

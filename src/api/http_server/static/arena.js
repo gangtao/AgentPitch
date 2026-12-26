@@ -1,4 +1,4 @@
-// arena.js: series of matches between two saved strategies.
+// arena.js: series of matches between two teams.
 // Routes: #/arena (list), #/arena/new (form), #/arena/<series_id> (one series)
 //
 // A series only plays: the strategies stay the same from the first match to the
@@ -6,6 +6,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows } from './list-row.js';
+import { loadLibrary, sidePicker, sideProblem } from './entrants.js';
 
 const FORM_KEY = 'ap_arena_lastForm';
 const $ = (id) => document.getElementById(id);
@@ -22,8 +23,8 @@ let ticker = null;
 const matchesIn = (s) => (s.format === '5-match' ? 5 : 3);
 const totalScore = (s) => ({ team_a: 0, team_b: 0, ties: 0, ...s.score });
 
-/** What a side played with. Series from before issue #236 only know their model. */
-const sideName = (s, side) => s.strategies?.[side] || s.models?.[side] || 'unknown';
+/** Who played. Older series only know the strategy, or the model that wrote it. */
+const sideName = (s, side) => s.names?.[side] || s.strategies?.[side] || s.models?.[side] || 'unknown';
 
 function show(view, subtitle, back) {
 
@@ -56,7 +57,7 @@ async function openList() {
   $('arena-count').textContent = `${summaries.length} series`;
   list.innerHTML = summaries.length ? summaries.map(row).join('') : `
     <div class="arena-empty-state">
-      <div class="arena-empty-heading">No series yet. Let two strategies play each other a few times.</div>
+      <div class="arena-empty-heading">No series yet. Let two teams play each other a few times.</div>
       <button class="btn btn-primary" onclick="location.hash='#/arena/new'">+ New series</button>
     </div>`;
 }
@@ -216,14 +217,15 @@ function closeStream() {
 
 // ── New series ──────────────────────────────────────────────────
 
+let sides = {};
 const savedForm = () => { try { return JSON.parse(localStorage.getItem(FORM_KEY)) || {}; } catch { return {}; } };
 
 function readForm() {
   return {
     format: document.querySelector('input[name="series-format"]:checked')?.value || '3-match',
     config_name: $('arena-config-select').value,
-    strategy_a: $('arena-strategy-a').value,
-    strategy_b: $('arena-strategy-b').value,
+    a: sides.a?.read(),
+    b: sides.b?.read(),
     seed: $('arena-seed').value.trim(),
   };
 }
@@ -242,23 +244,25 @@ async function openForm() {
   form.onchange = () => { formError(''); keepForm(); };
   form.onsubmit = (event) => { event.preventDefault(); startSeries(); };
   $('arena-cancel-btn').onclick = () => { location.hash = '#/arena'; };
-  await Promise.all([
-    fill($('arena-config-select'), '/api/config/match', 'config', saved.config_name),
-    fill($('arena-strategy-a'), '/api/strategies', 'strategy', saved.strategy_a),
-    fill($('arena-strategy-b'), '/api/strategies', 'strategy', saved.strategy_b),
-  ]);
-}
-
-async function fill(select, url, what, chosen) {
   try {
-    const response = await fetch(url);
+    const [response] = await Promise.all([fetch('/api/config/match'), loadLibrary()]);
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
-    const names = (await response.json()).map((item) => item.name || item).sort((a, b) => a.localeCompare(b));
-    select.innerHTML = `<option value="">— select a ${what} —</option>`
-      + names.map((name) => `<option value="${esc(name)}"${name === chosen ? ' selected' : ''}>${esc(name)}</option>`).join('');
+    const configs = await response.json();
+    const select = $('arena-config-select');
+    select.innerHTML = '<option value="">Choose a config</option>'
+      + configs.map(({ name }) => `<option value="${esc(name)}"${name === saved.config_name ? ' selected' : ''}>${esc(name)}</option>`).join('');
+    const changed = () => { formError(''); keepForm(); };
+    sides = { a: sidePicker($('arena-side-a'), 'TEAM A', saved.a, changed), b: sidePicker($('arena-side-b'), 'TEAM B', saved.b, changed) };
+    const config = () => {
+      const teams = configs.find(({ name }) => name === select.value)?.summary.teams;
+      sides.a.teamIfEmpty(teams?.team_a);
+      sides.b.teamIfEmpty(teams?.team_b);
+    };
+    select.onchange = config;
+    config();
   } catch (error) {
-    console.error(`[arena] ${url}:`, error);
-    select.innerHTML = '<option value="">Could not load the list</option>';
+    console.error('[arena] form:', error);
+    formError('Could not load teams and configs. Is the server running?');
   }
 }
 
@@ -268,10 +272,11 @@ function formError(text) {
 }
 
 async function startSeries() {
-  const { seed, ...body } = readForm();
-  const missing = [['strategy_a', 'a strategy for team A'], ['strategy_b', 'a strategy for team B'], ['config_name', 'a match config']]
-    .filter(([key]) => !body[key]).map(([, text]) => text);
-  if (missing.length) return formError(`Choose ${missing.join(', ')}.`);
+  const { seed, a, b, ...body } = readForm();
+  if (!a || !b) return undefined;   // teams are still loading
+  const wrong = sideProblem('team A', a) || sideProblem('team B', b) || (!body.config_name && 'Choose a match config.');
+  if (wrong) return formError(wrong);
+  Object.assign(body, { team_a: a.team, strategy_a: a.strategy || null, team_b: b.team, strategy_b: b.strategy || null });
   if (seed) body.seed_override = Number(seed);
   if (seed && !(Number.isInteger(body.seed_override) && body.seed_override >= 0)) return formError('The seed is a whole number, 0 or higher.');
   formError('');

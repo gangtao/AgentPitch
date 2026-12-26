@@ -1,6 +1,6 @@
 # Cup
 
-The **Cup** is a single-elimination tournament where multiple strategies compete head-to-head through a bracket. Teams are seeded into Quarter-Finals, Semi-Finals, and a Final (or earlier rounds for larger brackets), and the winner of each match advances until one strategy is crowned champion.
+The **Cup** is a single-elimination tournament in which teams play each other through a bracket. Teams are seeded into Quarter-Finals, Semi-Finals, and a Final (or earlier rounds for larger brackets), and the winner of each match advances until one is the champion.
 
 Find it under **Play → Cup**.
 
@@ -23,9 +23,9 @@ Fill in the setup form and click **Start Cup** (scroll down past the team list t
 | Field | Description |
 |-------|-------------|
 | **Cup Name** | A display name for the tournament, e.g. `Python CUP 11vs11`. Up to 64 characters. |
-| **Config** | The match configuration applied to every match in the bracket (field size, duration, team rosters). |
+| **Config** | The match configuration applied to every match in the bracket (pitch, duration, seed). |
 | **Bracket Size** | Number of competing teams: **4**, **8**, **16**, or **32**. Determines how many rounds the bracket has. |
-| **Team Strategies** | One strategy per team slot. Each dropdown shows all strategies in your library. Every slot must be filled before the cup can start. |
+| **Who plays** | One entry per place. A **team** plays with its own players and tactics. A **strategy** alone plays with the players that the match config gives its side, which is useful to compare tactics with equal squads. |
 
 ### Bracket sizes and rounds
 
@@ -35,8 +35,6 @@ Fill in the setup form and click **Start Cup** (scroll down past the team list t
 | 8 teams | Quarter-Finals → Semi-Finals → Final |
 | 16 teams | Round of 16 → Quarter-Finals → Semi-Finals → Final |
 | 32 teams | Round of 32 → Round of 16 → Quarter-Finals → Semi-Finals → Final |
-
-Strategy names in the team slots follow the pattern `<language>-<provider>-<model>`, making it easy to see at a glance which LLM and language each competitor represents (e.g. `python-openai-gpt-5-5`, `python-anthropic-claude-opus-4-7`).
 
 ---
 
@@ -52,11 +50,11 @@ The top bar shows the cup name, status (**Running** in amber), bracket size, and
 
 ### Bracket view
 
-Each column is a round (Quarter-Finals, Semi-Finals, Final). Each match card shows the two competing strategies. The active match is highlighted with a **RUNNING** badge and an elapsed time counter, and is linked with **Watch** to indicate it is currently being played.
+Each column is a round (Quarter-Finals, Semi-Finals, Final). Each match card shows the two teams. The active match is highlighted with a **RUNNING** badge and an elapsed time counter, and is linked with **Watch** to indicate it is currently being played.
 
 Matches that have not yet been scheduled show **TBD** in the slot — their participants will be filled in as earlier rounds complete.
 
-When a match finishes the winner's strategy name is carried forward into the next round's slot automatically.
+When a match finishes the winner is carried forward into the next round's slot automatically.
 
 ---
 

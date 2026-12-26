@@ -3,6 +3,7 @@ team_id: barcelona
 name: Barcelona
 color: '#a50044'
 away_color: '#f2d544'
+strategy: barcelona
 players:
 - name: Joan García
   number: 1

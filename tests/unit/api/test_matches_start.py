@@ -154,7 +154,7 @@ class TestStartMatchEndpoint:
 
         # Check that all required fields are mentioned in validation errors
         error_fields = {error["loc"][-1] for error in error_detail}
-        expected_fields = {"config_name", "strategy_a", "strategy_b", "match_id"}
+        expected_fields = {"config_name", "match_id"}   # strategies come with the teams (issue #239)
         assert expected_fields.issubset(error_fields)
 
     def test_validates_request_body_bad_format(self, client):

@@ -3,6 +3,7 @@ team_id: arsenal
 name: Arsenal
 color: '#ef0107'
 away_color: '#1b2a4a'
+strategy: arsenal
 players:
 - name: Raya
   number: 1

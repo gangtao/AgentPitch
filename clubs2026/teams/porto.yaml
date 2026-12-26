@@ -3,6 +3,7 @@ team_id: porto
 name: FC Porto
 color: '#2456a6'
 away_color: '#e87722'
+strategy: porto
 players:
 - name: Diogo Costa
   number: 99

@@ -287,6 +287,8 @@
 .teams-editor-view, .teams-new-view { padding-bottom: 24px; }
 .teams-editor-view .editor-header, .teams-new-view .editor-header { padding: 0; }
 .team-fields { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1.3fr) repeat(2, minmax(150px, 1fr)); gap: 16px; margin: 4px 0 20px; }
+.team-tactics { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.team-tactics .team-field { flex: 0 1 360px; }
 .team-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); }
 .team-field .ipt { width: 100%; }
 .team-color { display: flex; }

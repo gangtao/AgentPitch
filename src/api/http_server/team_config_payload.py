@@ -7,6 +7,8 @@ from __future__ import annotations
 from typing import Literal, Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
+from src.api.http_server.entrant_payload import STRATEGY
+
 
 class TeamPlayerPayload(BaseModel):
     model_config = ConfigDict(frozen=True, populate_by_name=True)
@@ -53,3 +55,11 @@ class TeamConfigPayload(BaseModel):
     # Issue #101: substitutes. None (omitted) keeps the saved YAML free of an
     # empty key for teams without a bench.
     bench: Optional[list[TeamPlayerPayload]] = Field(default=None, max_length=15)
+    # Issue #239: the strategy this team plays.
+    strategy: Optional[str] = Field(default=None, pattern=STRATEGY)
+
+
+class TeamStrategyPayload(BaseModel):
+    """Payload for PUT /api/config/teams/<slug>/strategy. None = no tactics of its own."""
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    strategy: Optional[str] = Field(pattern=STRATEGY)

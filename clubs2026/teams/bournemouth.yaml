@@ -3,6 +3,7 @@ team_id: bournemouth
 name: Bournemouth
 color: '#b50e12'
 away_color: '#f0f0f0'
+strategy: bournemouth
 players:
 - name: Petrović
   number: 1

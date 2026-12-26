@@ -121,7 +121,8 @@ def squad(club: str, lineup: list[str] | None = None, bench: list[str] | None = 
     eleven = [{"name": n, **players[n], "role": ROLE.get(s[0], "GK")} for n, s in zip(names, slots, strict=True)]
     rest = [n for n in (bench if bench is not None else players) if n in players and n not in names]
     subs = [{"name": n, **players[n]} for n in rest][:12]
-    team = {"team_id": club, "name": t["name"], "color": t["color"], "away_color": t["away_color"], "players": eleven}
+    team = {"team_id": club, "name": t["name"], "color": t["color"], "away_color": t["away_color"],
+            "strategy": club, "players": eleven}
     if subs:
         team["bench"] = subs
     return team

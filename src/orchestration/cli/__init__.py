@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from src.foundation.config_loader import load_config
+from src.team_library import TeamLibraryError, entrant, strategy_file
 
 
 def _positive_int(value: str) -> int:
@@ -31,13 +32,20 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--strategy-a",
         default=None,
-        help="Path to team_a's strategy file (.py, .js or .rs). Use with --strategy-b.",
+        help="Path to team_a's strategy file (.py, .js or .rs). Default: the team's own.",
     )
     run.add_argument(
         "--strategy-b",
         default=None,
-        help="Path to team_b's strategy file (.py, .js or .rs). Use with --strategy-a.",
+        help="Path to team_b's strategy file (.py, .js or .rs). Default: the team's own.",
     )
+    for side in ("a", "b"):
+        run.add_argument(
+            f"--team-{side}",
+            default=None,
+            help=f"Team that plays as team_{side} instead of the one in the config, e.g. 'liverpool'. "
+                 "Without --strategy it plays its own tactics.",
+        )
     # Override the config's match_id at runtime. ADR-0021 removed match_id
     # from saved configs — it's per-run, supplied here.
     run.add_argument(
@@ -161,9 +169,8 @@ async def _run_season(
     config_path: str,
     season_length: int,
     config,
-    baseline_path: str | None = None,
-    strategy_a_path: str | None = None,
-    strategy_b_path: str | None = None,
+    strategy_a_path: str,
+    strategy_b_path: str,
     arena_id: str | None = None,
     arena_dir: str | None = None,
 ) -> None:
@@ -177,16 +184,12 @@ async def _run_season(
     import os as _os
     import datetime as _dt
 
-    path_a, path_b = strategy_a_path or baseline_path, strategy_b_path or baseline_path
-    if path_a is None or path_b is None:
-        raise ValueError("a match needs a strategy for each team")
-
     # Arena mode: the series directory with series.json and events.jsonl.
     arena_s_dir = Path(arena_dir) / f"series_{arena_id}" if arena_id and arena_dir else None
 
-    print(f"[season] strategies: team_a={path_a}, team_b={path_b}", flush=True)
-    code_a, meta_a, lang_a = _load_team_baseline("team_a", path_a)
-    code_b, meta_b, lang_b = _load_team_baseline("team_b", path_b)
+    print(f"[season] strategies: team_a={strategy_a_path}, team_b={strategy_b_path}", flush=True)
+    code_a, meta_a, lang_a = _load_team_baseline("team_a", strategy_a_path)
+    code_b, meta_b, lang_b = _load_team_baseline("team_b", strategy_b_path)
     team_codes = {"team_a": code_a, "team_b": code_b}
     team_meta = {"team_a": meta_a, "team_b": meta_b}
     team_languages = {"team_a": lang_a, "team_b": lang_b}
@@ -333,6 +336,12 @@ def _record_series_failure(arena_dir: str | None, arena_id: str | None, reason: 
         print(f"[cli] could not record the failure of series {arena_id}: {exc}", file=sys.stderr)
 
 
+def _team_strategy(config_path: str, slug: str) -> str:
+    """File of the strategy that a team plays. The config is <data>/configs/<name>.yaml."""
+    data_home = Path(config_path).resolve().parent.parent
+    return str(strategy_file(data_home, entrant(data_home, slug, None)["strategy_name"]))
+
+
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
@@ -340,7 +349,7 @@ def main() -> None:
         parser.error("only 'run' command is supported")
         return
     try:
-        config = load_config(args.config)
+        config = load_config(args.config, teams={"team_a": args.team_a, "team_b": args.team_b})
     except Exception as exc:
         print(f"[agent_pitch] config load failed: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -412,19 +421,22 @@ def main() -> None:
         else:
             print(f"[cli] --global-defaults path does not exist: {gd_path}", file=sys.stderr)
 
-    # Per-team strategies must be both-or-neither
-    if (args.strategy_a is None) != (args.strategy_b is None):
-        parser.error("--strategy-a and --strategy-b must be used together")
-    if args.strategy_a is None and args.baseline is None:
-        parser.error("a match needs strategies: --strategy-a and --strategy-b, or --baseline for both teams. "
-                     "To write one with an LLM: agent-pitch generate-strategy")
+    # A team brings its tactics (issue #239); --strategy and --baseline replace them.
+    paths = {}
+    for side in ("a", "b"):
+        path = getattr(args, f"strategy_{side}") or args.baseline
+        if path is None:
+            try:
+                path = _team_strategy(args.config, getattr(config, f"team_{side}").team_id)
+            except TeamLibraryError as exc:
+                parser.error(f"{exc}. Use --strategy-{side}, or write one: agent-pitch generate-strategy")
+        paths[side] = path
 
     try:
         asyncio.run(_run_season(
             args.config, args.season_length, config,
-            baseline_path=args.baseline,
-            strategy_a_path=args.strategy_a,
-            strategy_b_path=args.strategy_b,
+            strategy_a_path=paths["a"],
+            strategy_b_path=paths["b"],
             arena_id=args.arena_id,
             arena_dir=args.arena_dir,
         ))

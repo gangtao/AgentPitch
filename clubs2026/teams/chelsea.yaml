@@ -3,6 +3,7 @@ team_id: chelsea
 name: Chelsea
 color: '#034694'
 away_color: '#f2e9d0'
+strategy: chelsea
 players:
 - name: Martínez
   number: 1

@@ -3,6 +3,7 @@ team_id: hull
 name: Hull City
 color: '#f5971d'
 away_color: '#e6e6e6'
+strategy: hull
 players:
 - name: Tzolakis
   number: 19

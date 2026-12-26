@@ -3,6 +3,7 @@ team_id: liverpool
 name: Liverpool
 color: '#c8102e'
 away_color: '#e8e4d8'
+strategy: liverpool
 players:
 - name: Alisson
   number: 1

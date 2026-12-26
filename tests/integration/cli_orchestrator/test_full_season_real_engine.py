@@ -54,7 +54,7 @@ def test_series_plays_different_matches(tmp_path):
     (folder / "series.json").write_text(json.dumps({"status": "running", "matches": []}))
     config = _create_test_config(seed=42, tick_rate=10, duration_minutes=1, log_dir=str(tmp_path), match_id="x")
 
-    asyncio.run(_run_season("ignored.yaml", 3, config, baseline_path=str(strategy),
+    asyncio.run(_run_season("ignored.yaml", 3, config, strategy_a_path=str(strategy), strategy_b_path=str(strategy),
                             arena_id="s1", arena_dir=str(tmp_path / "arena")))
 
     for number in (1, 2, 3):

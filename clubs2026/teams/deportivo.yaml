@@ -3,6 +3,7 @@ team_id: deportivo
 name: Deportivo La Coruña
 color: '#3f7fc4'
 away_color: '#f3f3f3'
+strategy: deportivo
 players:
 - name: Leo Román
   number: 13

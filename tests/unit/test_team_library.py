@@ -1,0 +1,75 @@
+"""A team brings its tactics (issue #239)."""
+import pytest
+import yaml
+
+from src.cup_metadata import generate_bracket
+from src.league_metadata import compute_standings, generate_schedule
+from src.team_library import TeamLibraryError, entrant, name_at, side_options, squad_text, tactics_of
+
+
+@pytest.fixture
+def home(tmp_path):
+    def team(slug, **extra):
+        folder = tmp_path / "configs" / "teams"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{slug}.yaml").write_text(yaml.safe_dump({"team_id": slug, "name": slug.title(), "players": [
+            {"role": "GK", "name": "Ann", "save": 17}, {"role": "FWD", "name": "Bo", "number": 9, "shooting": 18}],
+            "bench": [{"role": "MID", "name": "Cy"}], **extra}))
+
+    (tmp_path / "strategies").mkdir()
+    for file in ("press.js", "lions.py", "baseline.py"):
+        (tmp_path / "strategies" / file).write_text("code")
+    team("sharks", strategy="press")
+    team("lions")
+    team("newcomers")
+    team("lost", strategy="deleted")
+    return tmp_path
+
+
+def test_which_tactics_a_team_plays(home):
+    assert tactics_of(home, "sharks") == {"strategy": "press", "source": "team"}
+    assert tactics_of(home, "lions") == {"strategy": "lions", "source": "name"}
+    assert tactics_of(home, "newcomers") == {"strategy": "baseline", "source": "baseline"}
+    assert tactics_of(home, "lost") == {"strategy": "deleted", "source": "missing"}
+
+
+def test_entrants(home):
+    assert entrant(home, "sharks", None) == {"team": "sharks", "strategy_name": "press", "name": "Sharks"}
+    assert entrant(home, "sharks", "press")["name"] == "Sharks"
+    assert entrant(home, "sharks", "lions") == {"team": "sharks", "strategy_name": "lions", "name": "Sharks (lions)"}
+    assert entrant(home, None, "press") == {"team": None, "strategy_name": "press", "name": "press"}
+    assert entrant(home, "lost", "press")["strategy_name"] == "press"
+
+
+@pytest.mark.parametrize("team, strategy, reason", [
+    ("ghosts", None, "Team 'ghosts' not found"), ("sharks", "ghost", "Strategy 'ghost' not found"),
+    ("lost", None, "plays the strategy 'deleted', which does not exist"), (None, None, "Choose"),
+    ("../secret", None, "not found")])
+def test_who_cannot_take_part(home, team, strategy, reason):
+    with pytest.raises(TeamLibraryError, match=reason):
+        entrant(home, team, strategy)
+
+
+def test_cup_and_league_keep_team_and_tactics(home):
+    entrants = [entrant(home, slug, None) for slug in ("sharks", "lions", "newcomers")] + [entrant(home, None, "press")]
+    for data in (generate_bracket(4, entrants, "c"), generate_schedule(4, entrants, "l")):
+        assert {name_at(data, slot) for slot in (1, 2, 3, 4)} == {"Sharks", "Lions", "Newcomers", "press"}
+        slot = next(t["slot"] for t in data["teams"] if t.get("team") == "sharks")
+        assert side_options(data, home, "b", slot) == ["--strategy-b", str(home / "strategies" / "press.js"), "--team-b", "sharks"]
+        alone = next(t["slot"] for t in data["teams"] if not t.get("team"))
+        assert side_options(data, home, "a", alone) == ["--strategy-a", str(home / "strategies" / "press.js")]
+        assert name_at(data, None) is None and name_at(data, 9) is None
+    assert {row["name"] for row in compute_standings(generate_schedule(4, entrants, "l"))} >= {"Sharks", "press"}
+
+
+def test_cups_from_before_have_only_strategies(home):
+    data = generate_bracket(4, ["press", "lions", "baseline", "press"], "c")
+    assert name_at(data, 1) in ("press", "lions", "baseline")
+    with pytest.raises(FileNotFoundError):
+        side_options({"teams": [{"slot": 1, "strategy_name": "deleted"}]}, home, "a", 1)
+
+
+def test_the_model_gets_the_squad(home):
+    text = squad_text(home, "sharks")
+    assert "0: GK Ann (save 17)" in text and "1: FWD Bo (shooting 18)" in text
+    assert "2: MID Cy" in text[text.index("Substitutes"):]
