@@ -357,11 +357,13 @@ class TestAC7AdvisoryWarning0PlayerRole:
         assert result["team_a_4"][1] == pytest.approx(48.0)  # Fourth FWD
 
 
-class TestAC8AdvisoryWarning4PlayerRole:
-    """AC-8: Advisory warning for 4-player role."""
+class TestAC8AdvisoryWarningCrowdedRole:
+    """AC-8: Advisory warning for a role with more than five players.
 
-    def test_warning_4_mid(self, caplog):
-        """Test 4 MID logs warning, function returns successfully."""
+    Four or five defenders or midfielders are normal in 11v11 (issue #242)."""
+
+    def test_4_mid_are_normal(self, caplog):
+        """Four players of a role are spread over the pitch without a warning."""
         config = _create_match_config(
             team_a_roles=["GK", "DEF", "DEF", "MID", "MID"],
             team_b_roles=["GK", "MID", "MID", "MID", "MID"],
@@ -372,9 +374,7 @@ class TestAC8AdvisoryWarning4PlayerRole:
         # Function returns successfully
         assert len(result) == 10
 
-        # Check log warning
-        log_messages = [record.message for record in caplog.records]
-        assert any("team_b has 4 MID" in msg for msg in log_messages)
+        assert not any("team_b has 4 MID" in record.message for record in caplog.records)
 
         # 4 MID anchors at y=12, 24, 36, 48
         assert result["team_b_1"][1] == pytest.approx(12.0)
@@ -382,36 +382,13 @@ class TestAC8AdvisoryWarning4PlayerRole:
         assert result["team_b_3"][1] == pytest.approx(36.0)
         assert result["team_b_4"][1] == pytest.approx(48.0)
 
-    def test_warning_4_def_and_4_fwd(self, caplog):
-        """Test warnings for both 4 DEF and 4 FWD."""
-        # Create configs that trigger both warnings
+    def test_warning_6_def_and_6_fwd(self, caplog):
         config = _create_match_config(
-            team_a_roles=["GK", "DEF", "DEF", "DEF", "DEF"],
-            team_b_roles=["GK", "FWD", "FWD", "FWD", "FWD"],
-        )
-
-        result = compute_anchors(config)
-
-        # Function returns successfully
-        assert len(result) == 10
-
-        # Check both warnings
+            team_a_roles=["GK"] + ["DEF"] * 6, team_b_roles=["GK"] + ["FWD"] * 6)
+        assert len(compute_anchors(config)) == 14
         log_messages = [record.message for record in caplog.records]
-        assert any("team_a has 4 DEF" in msg for msg in log_messages)
-        assert any("team_b has 4 FWD" in msg for msg in log_messages)
-
-    def test_no_warning_3_players(self, caplog):
-        """Test 3 players of same role does NOT warn."""
-        config = _create_match_config(
-            team_a_roles=["GK", "DEF", "DEF", "DEF", "MID"],
-            team_b_roles=["GK", "MID", "MID", "MID", "FWD"],
-        )
-
-        compute_anchors(config)
-
-        # Should have no warnings for 3-player roles
-        log_messages = [record.message for record in caplog.records]
-        assert not any("has 3" in msg for msg in log_messages)
+        assert any("team_a has 6 DEF" in msg for msg in log_messages)
+        assert any("team_b has 6 FWD" in msg for msg in log_messages)
 
 
 class TestAC9AnchorsImmutableAfterInit:
