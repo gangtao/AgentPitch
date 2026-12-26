@@ -415,9 +415,11 @@ def decide(game_state, player_state, history):
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
                 far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
-            need = T["shoot"] * far * (1.3 if line != "ST" and player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0 if line == "ST" else 1.5) if outside else T["shoot"]
+            need = T["shoot"] * far * (2.0 if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 1.5) if outside else T["shoot"]
             tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
-            if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > PATIENCE * (u - hold * o[5])):
+            if tight and line == "ST":
+                need *= 2.0
+            if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > (1.25 if line == "ST" else 1.0) * PATIENCE * (u - hold * o[5])):
                 return shot()
             tilt = 0.04
             if adv(pos) > 0.62:

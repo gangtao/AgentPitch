@@ -62,7 +62,7 @@ CLEAR_ANGLE = 36.0
 # Shots.
 DEFAULT_SHOT_HEIGHT = 0.9
 SHOT_TRAP_SHARE = 0.2            # stopping a shot dead is much rarer than blocking it
-SHOT_HEIGHT_SPREAD = 0.36        # rad at zero skill, before the spread exponent
+SHOT_HEIGHT_SPREAD = 0.30        # rad at zero skill, before the spread exponent
 
 # Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
 KEEPER_REACTION = 0.25
@@ -1112,4 +1112,4 @@ class Physics3D:
     @staticmethod
     def save_difficulty(pace: float) -> float:
         """Rating points a shot of `pace` (tens of m/s) takes off the keeper."""
-        return 0.4 * pace * pace
+        return 0.36 * pace * pace
