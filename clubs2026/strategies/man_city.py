@@ -3,7 +3,8 @@
 T = {'press': 0.49, 'line': 0.64, 'keep': 1.57, 'direct': 0.39, 'width': 1.1, 'overlap': 0.5, 'cross': 0.5, 'commit': 1, 'behind': 0.4, 'mark': 0.42, 'left': 0.3, 'shoot': 0.0125, 'long': 0.83}
 # Slot: line, tactical side (+ = left). The list follows the roster order.
 S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('DM', -0.1), ('DM', 0.1), ('WG', -0.38), ('AM', 0.0), ('WG', 0.38), ('ST', 0.0)]
-MEM = [None, 0, 0]   # we attack, my run ends, my next run starts
+# we attack, my run ends, my next run starts, its y, where I offer myself, when I look again, my form of the moment, until when
+MEM = [None, 0, 0, 0, None, 0, 0.5, 0]
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
 STARS = 0.02   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
@@ -11,6 +12,9 @@ PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a s
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
+GAP = 5.0   # how open the way and the gap must be for it, in metres
+NEAR = 9.0 + 4.0 * max(0.0, 1.0 - T["keep"])   # how close the helpers of the man on the ball come
+RING = ((1.0, 0.0), (0.7, 0.7), (0.7, -0.7), (0.0, 1.0), (0.0, -1.0), (-0.7, 0.7), (-0.7, -0.7), (-1.0, 0.0))
 RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and from how far behind the line
 REST = 40.0 + 160.0 * (1.0 - T["behind"])   # ticks between two runs of a forward
 
@@ -346,6 +350,16 @@ def decide(game_state, player_state, history):
                 best, bs = t, s
         return go(best, 0.5)
 
+    # ---------- awareness ----------
+    # Nobody is always awake and nobody finds the best place every time. Every four seconds a player draws anew;
+    # skill, discipline and fresh legs decide how much the draw matters.
+    tick = game_state["tick"]
+    if tick >= MEM[7]:
+        MEM[6], MEM[7] = ((bp[0] * 37.7 + bp[1] * 91.3 + pos[0] * 53.9 + idx * 0.618) * 43.7) % 1.0, tick + 40
+    luck = MEM[6]
+    sense = (player_state["skill"] + player_state["discipline"]) / 40.0 * (0.85 + 0.0015 * player_state["sprint_energy"])
+    asleep = luck > 0.8 + 0.2 * sense
+
     # ---------- team shape ----------
     if attacking:
         lo, hi = {"CB": (0.08, 0.61), "FB": (0.16, 0.61 + 0.2 * T["overlap"]), "WB": (0.2, 0.8), "DM": (0.22, 0.66),
@@ -446,7 +460,7 @@ def decide(game_state, player_state, history):
         # mark the nearest runner in my zone
         # a pressing team also takes away the short passes high up the pitch
         hunt = T["press"] > 0.55 and adv(cp) > 0.45
-        if hunt or line in ("CB", "FB", "WB", "DM", "CM"):
+        if not asleep and (hunt or line in ("CB", "FB", "WB", "DM", "CM")):   # asleep: he loses his man
             best, bs = None, T["mark"] * 9.0 + 3.0
             if hunt:
                 bs = max(bs, 16.0 * T["press"])
@@ -493,35 +507,64 @@ def decide(game_state, player_state, history):
             home = at(a, y)
     else:
         home = at(a, y)
+    pressed = own_ball and near_opp(P[cid]["position"]) < 3.0
     if line in RUNNERS and 0.25 < ba < 0.8:
-        # Run in behind when a team-mate has time on the ball or is about to get it.
+        # Run in behind when a team-mate has time on the ball, one at a time and into the widest gap.
         # Nobody knows when the pass comes: who starts too early is offside.
-        tick = game_state["tick"]
-        free = near_opp(P[cid]["position"]) > 2.5 if own_ball else attacking
-        if tick >= MEM[2] and free and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
-            MEM[1] = tick + RUN
-            MEM[2] = MEM[1] + REST * (1.5 if line == "ST" else 0.8) * (0.6 + 0.8 * ((tick * 7 + idx * 31) % 10) / 9.0)
+        if tick >= MEM[2] and own_ball and not pressed and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
+            best, bs = None, GAP
+            if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
+                MEM[2] = tick + 40      # he does not see it this time
+            elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12]:
+                for k in (0.0, 5.0, -5.0, 10.0, -10.0):
+                    t = at(off + 0.05, pos[1] + k)
+                    s = min(8.0, near_opp(t)) + 0.5 * min(4.0, lane(bp, t)) - 0.2 * abs(k)
+                    if s > bs:
+                        best, bs = t, s
+            if best is not None:
+                MEM[1], MEM[3] = tick + RUN, best[1]
+                MEM[2] = MEM[1] + REST * (1.5 if line == "ST" else 0.8)
         if tick < MEM[1]:
-            return go(at(max(off, adv(pos)) + 0.08, pos[1] + (y * 0.6 + gy * 0.4 - pos[1]) * 0.5), 1.0)
+            return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.0)
     if own_ball and line in ("FB", "WB") and 0.45 < ba < 0.8 and T["overlap"] > 0.35 and side * d * (bp[1] - cy) > 6.0:
         # overlap: the winger inside has the ball, the full-back runs past him
         near = P[cid]["position"]
-        if abs(near[1] - cy) > 8.0 and cid != me_id and adv(pos) < ba + 0.12 and game_state["tick"] % 80 < 80 * T["overlap"]:
+        if abs(near[1] - cy) > 8.0 and cid != me_id and adv(pos) < ba + 0.12 and tick % 80 < 80 * T["overlap"]:
             return go(at(min(ba + 0.16, off - 0.006), cy + d * H * 0.45 * (1 if side > 0 else -1)), 1.0)
-    best, bs = home, -9.0
-    for k in ((0, 0), (0, 4.5), (0, -4.5), (0 if line == "ST" else -4.0, 0)):
-        t = (home[0] + d * k[0], home[1] + k[1])
-        if t[1] < 1.5 or t[1] > H - 1.5:
-            continue
-        s = min(8.0, near_opp(t)) - 0.25 * (abs(k[0]) + abs(k[1]))
-        if own_ball:
-            away = dist(t, bp)
-            if away < 9.0:
-                s -= 9.0 - away
-            elif away < 30.0:
-                s += 0.7 * min(4.0, lane(bp, t))   # be available for a pass
-        if s > bs:
-            best, bs = t, s
-    if line in RUNNERS and attacking and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
-        return go(best, 0.8)   # the forwards get up with the attack
+    # Offer yourself: the three nearest to the man on the ball come close, each at another angle, the nearest
+    # chooses first. The others look for space around their place.
+    helpers = [q for _, q in sorted([(dist(p["position"], bp), q) for q, p in mates if p["role"] != "GK" and q != cid] + [(dist(pos, bp), me_id)])][:3]
+    helper = own_ball and me_id in helpers and not asleep
+    if tick >= MEM[5]:
+        MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
+        spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
+        if helper:
+            spots += [(bp[0] + r * x, bp[1] + r * z) for r in (NEAR, NEAR + 5.0) for x, z in RING]
+        first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]] if helper else []
+        k, best, bs = 0, home, -99.0
+        for t in spots:
+            k += 1
+            m = dist(t, home)
+            if t[1] < 1.5 or t[1] > H - 1.5 or m > 12.0 or m > 0.1 and adv(t) > max(edge, adv(home)):
+                continue
+            room, away = min(9.0, near_opp(t)), dist(t, bp)
+            s = 0.4 * room + 50.0 * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.12 * dist(t, pos)
+            s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
+            if own_ball:
+                s += 10.0 * chance(1.28 + 0.168 * lane(bp, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+            for q, p in mates:
+                if q != cid:
+                    s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
+            for o in first:
+                # not the same way as somebody who is nearer
+                if (o[0] - bp[0]) * (t[0] - bp[0]) + (o[1] - bp[1]) * (t[1] - bp[1]) > 0.75 * dist(o, bp) * away:
+                    s -= 2.0
+            if s > bs:
+                best, bs = t, s
+        MEM[4] = best
+    best = MEM[4] or home
+    if line in RUNNERS and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
+        return go(best, min(0.8, 0.35 + 4.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
+    if helper and pressed and dist(pos, best) > 2.0:
+        return go(best, 0.45)
     return shift(best, burst)
