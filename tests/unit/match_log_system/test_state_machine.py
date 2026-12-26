@@ -83,17 +83,6 @@ class TestAC3RecordPhaseTransitionAfterFinalizeRaises:
             ml.record_phase_transition(tick=10, old_phase="A", new_phase="B")
 
 
-class TestAC4GenerateSummaryBeforeFinalizeRaises:
-    """AC-4: generate_summary() before finalize() raises MatchNotFinalizedError."""
-
-    def test_generate_summary_before_finalize_raises_match_not_finalized_error(self):
-        """generate_summary should raise MatchNotFinalizedError when called before finalize."""
-        ml = MatchLog("test-match")
-
-        with pytest.raises(MatchNotFinalizedError, match="call finalize"):
-            ml.generate_summary()
-
-
 class TestAC5EmptyFinalizeSucceeds:
     """AC-5: finalize() called immediately after construction (T==0) succeeds."""
 

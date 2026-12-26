@@ -1,7 +1,7 @@
 """
 Global LLM settings management for Agent Pitch.
 
-This module provides the global LLM configuration source for CGP and PMEP
+This module provides the global LLM configuration source for CGP
 after the ADR-0021 migration that removes llm_provider/llm_model from TeamConfig.
 """
 

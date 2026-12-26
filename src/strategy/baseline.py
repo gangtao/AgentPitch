@@ -2,7 +2,7 @@
 # validate the simulation framework before bringing LLMs back in.
 #
 # Wire-up: pass via `agent-pitch run --baseline playtest/strategies/baseline.py`.
-# When that flag is set, CGP and PMEP are bypassed and the same file is used
+# When that flag is set, CGP is bypassed and the same file is used
 # for team_a and team_b. The two teams play identical logic — match outcomes
 # reveal asymmetries in the simulation, not strategy differences.
 #

@@ -1796,14 +1796,12 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if meta_path.exists():
             state = "completed"
             # Only drop the registry slot once the subprocess has ACTUALLY
-            # exited. The engine writes meta.json before PMEP (post-match
-            # evolution) finishes, and PMEP can run for several minutes.
-            # If we reap on meta.json existence alone, we lose the true
-            # exit code and subsequent polls report state="unknown" — which
-            # makes failed-PMEP debugging impossible.
+            # exited. The engine writes meta.json a little before that; if we
+            # reap on meta.json existence alone, we lose the true exit code
+            # and subsequent polls report state="unknown".
             if entry:
                 rc = entry["popen"].poll()
-                exit_code = rc                              # may still be None (PMEP running)
+                exit_code = rc                              # may still be None (not exited yet)
                 if rc is not None:
                     # Process actually exited — safe to free the registry
                     # slot. wait() with a tiny timeout is just to reap any

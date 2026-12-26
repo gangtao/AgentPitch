@@ -2,7 +2,7 @@
 
 Closes tech-debt #2 (resolved 2026-04-22): TickEngine.run_match() previously
 returned an in-memory MatchLog without serializing to disk. The HTTP server and
-CLI orchestrator's PMEP step both depend on disk artifacts existing — without
+CLI orchestrator both depend on disk artifacts existing — without
 the explicit serialize call, the browser saw nothing and live LLM seasons
 produced no observable history.
 

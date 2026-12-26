@@ -3,7 +3,7 @@
 One file per team. Plain `.py` files only — no compile/exec, no SQLite, no cache.
 Atomic writes via temp+os.replace. Self-healing reads via current.py + version archive.
 
-Per ADR-0008. CGP/PMEP own compilation through the sandbox before they call
+Per ADR-0008. CGP owns compilation through the sandbox before it calls
 write_strategy here; this module never executes the code it stores.
 """
 
@@ -59,7 +59,7 @@ class StrategyMetadata:
     match_number: int       # 0 = pre-season; N = after match N
     llm_provider: str       # "openai" or "anthropic"
     llm_model: str          # e.g. "gpt-4o"
-    generated_by: str       # "code-generation-pipeline" or "post-match-evolution"
+    generated_by: str       # e.g. "code-generation-pipeline"
     language: str = "python"  # "python" | "javascript" | "rust" — default keeps existing call sites valid
     # Generation performance — populated by CGP when LLM response data is available
     generation_latency_ms: float | None = None

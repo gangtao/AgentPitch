@@ -61,8 +61,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox` |
 | `src/foundation/provider_abstraction/` | `PAL` — single async `generate()` entry point for all LLM calls; adapters for OpenAI, Anthropic, Gemini |
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
-| `src/foundation/post_match_evolution_pipeline/` | PMEP, currently not used by any command or page (issue #236): reads prior strategy + match log → builds evolution prompt → calls PAL → compiles (retry loop) |
-| `src/foundation/system_prompt_builder/` | Jinja2 templates for generation and evolution prompts |
+| `src/foundation/system_prompt_builder/` | Jinja2 templates for generation prompts |
 | `src/team_library.py` | Teams and the strategy each one plays (`tactics_of`); `entrant()` resolves who takes part in a match, series, cup or league |
 | `src/tactics_library.py` | Reads the soccer-tactics skill (`system_prompt_builder/skills/soccer-tactics/`): picks the parts that a strategy request names, and serves the tactics guide |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |
@@ -83,7 +82,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 - The UI has two workspaces (`PAGES` in `static/shell.js`): Design produces teams and strategies, Play only uses them. Nothing in Play may call an LLM or change a strategy.
 - Game-rule settings (Play → Setup) only reach matches if they are fields of `SimulationConfig`; `MatchParams` fields come from the match config.
-- The prompt templates in `system_prompt_builder/prompt_files/` exist for Python, JavaScript and Rust, each for generation and evolution. A change to the `decide()` contract touches all six, the Rust crate template, and the version pinned in the tests.
+- The prompt templates in `system_prompt_builder/prompt_files/` exist for Python, JavaScript and Rust. A change to the `decide()` contract touches all three, the Rust crate template, and the version pinned in the tests.
 
 ### Left and right
 

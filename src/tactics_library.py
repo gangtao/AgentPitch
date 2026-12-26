@@ -120,13 +120,13 @@ def details(request: str, limit: int = MAX_DETAIL_CHARS) -> str:
     return "\n\n".join(topic.text for topic in chosen(request, limit))
 
 
-def for_prompt(request: str = "", language: str = "python", code: bool = True) -> str:
+def for_prompt(request: str = "", language: str = "python") -> str:
     """Tactics section of a strategy prompt."""
     parts = [playbook()]
     named = details(request)
     if named:
         parts.append("### Details for this request\n\n" + named)
-    if code and language == "python":
+    if language == "python":
         parts.append(code_patterns())
     return "\n\n".join(parts)
 
