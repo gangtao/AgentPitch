@@ -25,7 +25,7 @@ The Game rules page controls simulation physics and rules for every match. These
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
 | Tick Rate | `10` | ticks/sec | How many simulation steps run per real second. Higher values increase physics fidelity at the cost of CPU. |
-| Duration | `5` | minutes | Simulated length of a match. The match clock always shows 90 minutes; see [Match length](#match-length). |
+| Duration | `18` | minutes | Simulated length of a match. The match clock always shows 90 minutes; see [Match length](#match-length). |
 | Field Width | `100` | units | Horizontal span of the pitch. |
 | Field Height | `60` | units | Vertical span of the pitch. |
 | Goal Width | `7.32` | units | Distance between the posts. Stored as `goal_height` in config files, a name from the flat model. |

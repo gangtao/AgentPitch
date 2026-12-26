@@ -421,7 +421,7 @@ function createDefaultConfig() {
     match: {
       seed: 42,
       tick_rate: 10,
-      duration_minutes: 5,
+      duration_minutes: 18,
       field_width: 100.0,
       field_height: 60.0,
       // match_id intentionally absent — supplied at match-start time

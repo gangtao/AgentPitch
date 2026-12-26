@@ -31,7 +31,7 @@ class GameConfig(BaseModel):
     tick_rate: int = Field(default=10, ge=1, le=60, description="Simulation ticks per second")
 
     # Source: MatchParams.duration_minutes
-    duration_minutes: int = Field(default=5, ge=1, le=120, description="Match duration in minutes")
+    duration_minutes: int = Field(default=18, ge=1, le=120, description="Match duration in minutes")
 
     # Source: MatchParams.field_width
     field_width: float = Field(default=100.0, gt=0, le=200, description="Field width in game units")

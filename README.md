@@ -142,10 +142,10 @@ Open tools/match-viewer.html → click "Select Match Folder" → pick data/match
 
 ```bash
 python tools/bundle_match.py data/matches/<match_id>
-# → tools/match-viewer-bundled-<match_id>.html  (opens with no loader, ~11 MB)
+# → tools/match-viewer-bundled-<match_id>.html  (opens with no loader, about 2 MB for 18 minutes)
 ```
 
-The bundled file has no external dependencies beyond Google Fonts (degrades gracefully offline).
+The bundled file has no external dependencies beyond Google Fonts (degrades gracefully offline). It holds the match compressed, for browsers from 2023 on, and it does not contain the strategies, so you can share a match without giving away the tactics.
 
 ## Supported LLM providers
 

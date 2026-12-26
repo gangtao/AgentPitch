@@ -9,6 +9,8 @@ Output:
 """
 from __future__ import annotations
 import argparse
+import base64
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -46,21 +48,41 @@ def parse_match_dir(match_dir: Path) -> dict:
     return {"meta": meta, "ticks": ticks, "strategies": strategies}
 
 
-def bundle_match(viewer_html: str, match_data: dict) -> str:
-    """Inject match_data as window.BUNDLED_MATCH into viewer_html.
+# Details of a record that only says "he moved" or "he stood still".
+_ROUTINE = {"action", "result", "tick", "engine_move"}
 
-    The script tag is inserted immediately after the opening <body> tag.
+
+def _is_routine(record: dict) -> bool:
+    return (record.get("action") in ("Move", "Hold") and record.get("result") == "ok"
+            and set(record.get("details") or {}) <= _ROUTINE)
+
+
+def slim(tick: dict) -> dict:
+    """A tick without what the viewer does not show: routine movement, and digits below a centimetre."""
+    small = dict(tick)
+    small["actions"] = [a for a in tick.get("actions") or [] if not _is_routine(a)]
+    if tick.get("ball_position"):
+        small["ball_position"] = [round(v, 2) for v in tick["ball_position"]]
+    small["player_positions"] = {pid: [round(v, 2) for v in spot]
+                                 for pid, spot in (tick.get("player_positions") or {}).items()}
+    return small
+
+
+def bundle_match(viewer_html: str, match_data: dict) -> str:
+    """Put the match, compressed, right after the opening <body> tag of viewer_html.
+
+    The strategies stay out: a shared replay must not give away the tactics.
     """
     bundled_json = json.dumps(
         {
             "meta": match_data["meta"],
-            "ticks": match_data["ticks"],
-            "strategies": match_data["strategies"],
+            "ticks": [slim(tick) for tick in match_data["ticks"]],
         },
         separators=(",", ":"),
         ensure_ascii=False,
     )
-    inject = f"<script>window.BUNDLED_MATCH = {bundled_json};</script>"
+    packed = base64.b64encode(gzip.compress(bundled_json.encode("utf-8"), 9, mtime=0)).decode("ascii")
+    inject = f'<script type="application/octet-stream" id="bundled-match">{packed}</script>'
     return viewer_html.replace("<body>", f"<body>\n{inject}", 1)
 
 
