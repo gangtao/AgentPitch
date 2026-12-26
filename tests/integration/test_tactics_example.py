@@ -7,7 +7,7 @@ import pytest
 from src.foundation.config_models import (
     MatchConfig, MatchParams, OutputConfig, PlayerConfig, TeamConfig,
 )
-from src.foundation.system_prompt_builder import tactics
+from src import tactics_library as tactics
 from src.orchestration.tick_engine import TickEngine
 
 SHAPES = {5: ("GK", "DEF", "MID", "MID", "FWD"),

@@ -36,6 +36,7 @@ const PAGES = [
   { id: 'league', workspace: 'play', section: 'league', title: 'LEAGUE' },
   { id: 'teams', workspace: 'design', section: 'config', subsection: 'teams', title: 'TEAMS' },
   { id: 'strategies', workspace: 'design', section: 'strategies', title: 'STRATEGIES' },
+  { id: 'guide', workspace: 'design', section: 'guide', title: 'TACTICS GUIDE' },
   { id: 'models', workspace: 'design', section: 'config', subsection: 'llm', title: 'MODELS' },
   { id: 'config', workspace: 'play', section: 'config', title: 'SETUP' },
 ];

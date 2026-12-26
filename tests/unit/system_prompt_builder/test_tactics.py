@@ -3,9 +3,8 @@ import re
 
 import pytest
 
-from src.foundation.system_prompt_builder import (
-    build_evolution_prompt, build_generation_prompt, load_templates, tactics,
-)
+from src import tactics_library as tactics
+from src.foundation.system_prompt_builder import build_evolution_prompt, build_generation_prompt, load_templates
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -80,3 +79,30 @@ def test_skill_frontmatter_and_links():
     assert head and len(head[1]) <= 1024 and "<" not in head[1]
     for name in re.findall(r"references/[\w-]+\.md", text):
         assert (tactics.SKILL_DIR / name).exists(), name
+
+
+def test_guide_shows_the_whole_skill():
+    groups = {group["id"]: group["topics"] for group in tactics.guide()}
+    assert list(groups) == ["playbook", "formations", "styles", "roles", "principles", "set-pieces", "code-patterns", "evidence"]
+    ids = [topic["id"] for topics in groups.values() for topic in topics]
+    assert len(ids) == len(set(ids)) and all(re.fullmatch(r"[a-z0-9-]+", i) for i in ids)
+    shown = {topic["title"] for topics in groups.values() for topic in topics}
+    assert {topic.title for topic in tactics.topics()} <= shown
+
+
+def test_every_choice_of_the_form_reaches_the_prompt():
+    """The form sends titles; each must bring exactly its own page."""
+    for group in tactics.guide():
+        for topic in group["topics"]:
+            if topic["choice"]:
+                assert _titles(topic["title"]) == {topic["title"]}
+    choices = {group["id"]: [t["title"] for t in group["topics"] if t["choice"]] for group in tactics.guide()}
+    assert len(choices["roles"]) == 37 and "4-3-3" in choices["formations"] and "High press" in choices["styles"]
+    assert "Team settings" not in choices["styles"]
+
+
+def test_archive_is_a_complete_skill():
+    import io
+    import zipfile
+    names = zipfile.ZipFile(io.BytesIO(tactics.skill_archive())).namelist()
+    assert "soccer-tactics/SKILL.md" in names and "soccer-tactics/references/roles.md" in names

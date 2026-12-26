@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 
-from src.foundation.system_prompt_builder import tactics as playbook
+from src import tactics_library as playbook
 from src.foundation.system_prompt_builder.helpers import (
     estimate_tokens,
     warn_if_over_threshold,
@@ -40,7 +40,7 @@ def build_generation_prompt(user_intent: str = "", language: str = "python",
     default) renders the fallback "no specific user intent" line.
 
     `tactics` adds the soccer-tactics playbook with the formations, styles and
-    roles named in `user_intent` (see tactics.py).
+    roles named in `user_intent` (see src/tactics_library.py).
     """
     if language == "javascript":
         mode = PromptMode.GENERATION_JS

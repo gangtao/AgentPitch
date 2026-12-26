@@ -24,7 +24,7 @@ The system has four layers:
 └─────────────────────────────────────────────────────┘
 ```
 
-**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py` and `src/strategy_library.py` — pure file I/O with no engine code.
+**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, and `src/tactics_library.py` — pure file I/O with no engine code.
 
 ---
 
@@ -44,7 +44,7 @@ The lowest-level abstractions shared by every other layer.
 | `sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox`. Backends for JS and Rust are optional extras, lazy-loaded on first use. |
 | `code_generation_pipeline/` | **CGP** — finds the `decide()` code in a model's answer (`extraction.py`, used by `generate-strategy`). Its `generate_strategy()` writes strategies through PAL without the UI; no command uses it at the moment (issue #236). |
 | `post_match_evolution_pipeline/` | **PMEP** — not used by any command or page at the moment (issue #236). Reads the prior strategy and match summary, builds a Jinja2 evolution prompt, calls PAL, compiles the result, and writes the new strategy. Falls back to generation if no prior strategy exists. |
-| `system_prompt_builder/` | Jinja2 templates for generation and evolution prompts. Separate template sets for Python, JavaScript, and Rust. `tactics.py` adds football knowledge from `skills/soccer-tactics/` |
+| `system_prompt_builder/` | Jinja2 templates for generation and evolution prompts. Separate template sets for Python, JavaScript, and Rust. `src/tactics_library.py` adds football knowledge from `skills/soccer-tactics/` |
 | `action_resolution_engine/` | 7-phase per-tick orchestrator (see [Tick loop](#tick-loop)). Stateless — tick-local state is re-initialised on every call. |
 
 ### Core (`src/core/`)

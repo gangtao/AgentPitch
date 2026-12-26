@@ -46,6 +46,14 @@ class StrategyCreatePayload(BaseModel):
     language: Literal["python", "javascript", "rust"] = "python"
 
 
+class TacticsMatchPayload(BaseModel):
+    """Payload for POST /api/tactics/match - topics that a request names."""
+    model_config = ConfigDict(frozen=True)
+
+    prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
+    language: Literal["python", "javascript", "rust"] = "python"
+
+
 class StrategyGeneratePayload(BaseModel):
     """Payload for POST /api/strategies/generate - LLM strategy generation.
 

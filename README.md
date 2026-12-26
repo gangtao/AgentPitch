@@ -23,7 +23,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 
 | Workspace | What you do there |
 |---|---|
-| **Design** | Build teams and players, write strategies by hand or with an LLM, connect models |
+| **Design** | Build teams and players, write strategies by hand or with an LLM, read the tactics guide, connect models |
 | **Play** | Play matches, arena series, cups, and leagues with them; set up match configs and game rules |
 
 ## Documentation

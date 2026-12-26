@@ -26,13 +26,13 @@ Click **Edit** to open the strategy in the editor, or **Delete** to permanently 
 
 ## Creating a strategy
 
-Clicking **+ New strategy** opens the creation form with two tabs: **Blank** and **LLM**.
+Clicking **+ New strategy** opens the creation form with two tabs: **Write it yourself** and **With an LLM**. A draft stays in the form while you look something up on another page.
 
-### Blank tab — write code manually
+### Write it yourself
 
 ![Manual strategy editor](imgs/strategy/strategy_manual.png)
 
-Use the Blank tab to write a strategy from scratch or paste in existing code.
+Write a strategy from scratch or paste in existing code. To start from a strategy you have, open it and click **Save a copy**.
 
 1. Enter a **Strategy Name** — alphanumeric characters, dashes, and underscores only (e.g. `my-strategy`).
 2. Choose a **Language**: Python, JavaScript, or Rust.
@@ -48,28 +48,35 @@ def decide(game_state, player_state, history):
 
 Click **Save** (or scroll down to find it) to write the file to `data/strategies/<name>.<ext>`.
 
-### LLM tab — generate with an AI model
+### With an LLM
 
 ![LLM strategy generation](imgs/strategy/strategy_llm.png)
 
-Use the LLM tab to ask a language model to write the strategy for you.
+A language model writes the strategy. Connect one first under [Design → Models](config.md#models).
 
-1. Choose a **Language** (Python, JavaScript, or Rust).
-2. Write a **Prompt** describing the playing style you want — for example:
-   > *Write a strategy that focuses on dribbling through the midfield and shoots from outside the penalty area.*
-   Leave the prompt empty to let the model apply general best-practice tactics.
+1. Choose a **Language**: Python, JavaScript, or Rust.
+2. Choose a **Formation**, a **Style**, and **Roles** from the [tactics guide](#tactics-guide), or leave them to the model.
+3. Describe the rest in your own words, in English or Chinese, for example *Win the ball high and go straight for goal* or *左边锋内切，前腰多远射*. Formations, styles and roles that you name here are found too.
+4. The line below the text says which pages of the guide the model gets.
+5. Choose a **Provider** and a **Model** and click **Generate**. This takes from seconds to several minutes. You can look at other pages meanwhile.
 
-   Name formations, styles and roles, in English or Chinese: `4-3-3, high press, false nine` or `5-4-1 防守反击，自由人`. The model then also gets their description from the [tactics skill](#tactics-skill).
-3. Select a **Provider** and **Model** from the dropdowns (populated from your LLM Config).
-4. Click **Generating…** to start. A status bar shows the active provider and elapsed time.
+The new strategy is compiled and called once for each player at the kick-off of an 11v11 match. If that fails, the model gets one chance to correct it. Then check the code, give it a name, and save it.
 
-The model uses the `generation.jinja2` prompt template (version and size shown under the language picker) which injects the full `decide()` API contract, field dimensions, and player attribute schema before your prompt. Once generation completes the strategy is saved automatically and you are returned to the list.
+**The rest of the prompt** shows what the model gets with every request: the `decide()` contract, the physics, and the rules.
+
+### Try it
+
+**Play** in the list and **Play a match** in the editor open the form for a new match with the strategy as team A. For a more reliable comparison, let two strategies play a [series](arena.md).
 
 ---
 
-## Tactics skill
+## Tactics guide
 
-`src/foundation/system_prompt_builder/skills/soccer-tactics/` holds football knowledge written for programs: positions as fractions of the pitch, distances and conditions instead of slogans.
+![Tactics guide](imgs/strategy/tactics_guide.png)
+
+**Design → Guide** explains 11 formations, 8 styles, 37 roles, principles, and set pieces in terms that a program can follow, with drawings of the formations, example code, and sources. The search knows other names and Chinese ones, such as *gegenpress* or *伪9*. **Use in a new strategy** adds a formation, style, or role to the form for the LLM.
+
+The guide is the soccer-tactics skill in `src/foundation/system_prompt_builder/skills/soccer-tactics/`:
 
 | File | Content |
 |---|---|
@@ -80,7 +87,7 @@ The model uses the `generation.jinja2` prompt template (version and size shown u
 | `references/principles.md` | Build-up, pass selection, movement, block, pressing, marking, transitions, cover while attacking |
 | `references/set-pieces.md`, `code-patterns.md`, `evidence.md` | Set pieces; a complete example strategy; studies and articles used |
 
-The generation prompt always contains the playbook and, for Python, the example. It adds the entries that your prompt names; a formation brings its usual roles. The folder is an ordinary skill, so assistants that support skills can also use it when you write a strategy together with them.
+The generation prompt always contains the playbook and, for Python, the example. It adds the entries that your prompt names; a formation brings its usual roles. The folder is an ordinary skill. **Download as a skill** in the guide gives you a zip file for assistants that support skills, so that they know the same when you write a strategy with them.
 
 ## The `decide()` contract
 
