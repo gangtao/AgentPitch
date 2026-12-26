@@ -325,7 +325,8 @@ def decide(game_state, player_state, history):
             if adv(pos) < 0.33 and press < 4.5 and (o is None or o[3] < 0.84 - 0.2 * T["keep"]):
                 # safety first: up the line, and out of play if need be
                 return Clear(angle=d * (50.0 if pos[1] > cy else -50.0), power=18)
-            if o is not None and u > carry:
+            # a man who is no dribbler lays the ball off when somebody is on his back
+            if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[3] > 0.5):
                 return play(o)
             pace = 1.0 if ahead > 8 else 0.75 if ahead > 4.5 else 0.5
             if adv(pos) < 0.72 and press > 4.0:
