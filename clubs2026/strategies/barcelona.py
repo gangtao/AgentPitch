@@ -11,14 +11,14 @@ STARS = 0.02   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
 PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
-SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
+SLACK = 0.033 * T["behind"] - 0.003   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
 RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and from how far behind the line
 # How each line passes: fear of losing the ball, pull towards passes that take opponents out, towards the wing (+) or the middle (-)
 PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 0.7, 0.0),
           "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
 SPACES = ((9, 0), (17, 0), (8, 7), (8, -7), (0, 9), (0, -9))   # where a pass can go next to a team-mate: forward, sideways
-OUT = 0.0015 * (0.6 + 0.8 * T["direct"])   # what it is worth to take one opponent out of the game
+OUT = 0.002 * (0.6 + 0.8 * T["direct"]) * (1.25 - 0.5 * T["keep"])   # what it is worth to take one opponent out of the game
 REST = 40.0 + 160.0 * (1.0 - T["behind"])   # ticks between two runs of a forward
 
 
@@ -242,7 +242,7 @@ def decide(game_state, player_state, history):
                 behind = 0.6 if adv(lead) > off else 0.0
                 lead_, gap, late = race(fly)
                 if k:
-                    prob, power = chance(-1.7 + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
+                    prob, power = chance(-1.8 + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
                 else:
                     prob = chance(0.0 + 0.04 * player_state["passing"] + 0.18 * m + 0.1 * press + 0.66 * lead_ + 0.26 * gap - 2.0 * late
                                   - behind - 0.05 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5 + (1.0 - 0.6 * near) * (0.06 * (r - 6.0) - 0.025 * (D - 12.0)))
