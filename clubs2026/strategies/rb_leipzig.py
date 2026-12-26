@@ -303,9 +303,9 @@ def decide(game_state, player_state, history):
             win = (0.3 + 0.02 * min(8.0, near_opp(t))) * (1.0 - smothered(t))
             kinds.append((win * (value(t) + 0.5 * HOLD) - (1.0 - win) * 0.5 * cost(t) + 0.02 * alarm - smothered(t) * (0.03 + 0.7 * peril(pos)) + slip(2 + k), Clear(angle=s_ * wide_, power=18)))
         line_ = H / 2.0 - abs(pos[1] - cy)
-        if line_ < 16.0 and press_me < 4.0 and adv(pos) < 0.75:
+        if line_ < 8.0 and press_me < 2.6 and adv(pos) < 0.75:
             # trapped out wide: into touch, or off him
-            kinds.append((-0.1 * cost(pos) + slip(7), Clear(angle=78.0 * side_, power=11 if line_ < 8.0 else 15)))
+            kinds.append((-0.35 * cost(pos) + slip(7), Clear(angle=78.0 * side_, power=11 if line_ < 8.0 else 15)))
         if adv(pos) < 0.13 and press_me < 3.0:
             # facing his own goal with a man on him: behind, for a corner
             away = abs(pos[1] - gy)
