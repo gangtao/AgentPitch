@@ -66,7 +66,7 @@ SHOT_HEIGHT_SPREAD = 0.25        # rad at zero skill, before the spread exponent
 
 # Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
 KEEPER_REACTION = 0.25
-KEEPER_DIVE_SPEED = 3.5
+KEEPER_DIVE_SPEED = 4.02
 KEEPER_FULL_VIEW = 0.25          # seconds after his reaction in which pace still surprises him
 KEEPER_BODY_REACH = 0.8
 KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT
@@ -1112,4 +1112,4 @@ class Physics3D:
     @staticmethod
     def save_difficulty(pace: float) -> float:
         """Rating points a shot of `pace` (tens of m/s) takes off the keeper."""
-        return 0.3 * pace * pace
+        return 0.4 * pace * pace
