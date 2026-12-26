@@ -507,7 +507,7 @@ def decide(game_state, player_state, history):
         return shift(home, adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
-    edge = off - 0.06 + 0.05 * T["behind"]
+    edge = off - 0.05 + 0.04 * T["behind"]
     if ba > 0.25:
         # the striker plays on the shoulder of the last defender, the wingers just behind
         if line == "ST":
@@ -536,12 +536,23 @@ def decide(game_state, player_state, history):
     if line in RUNNERS and 0.25 < ba < 0.8 and not quiet:
         # Run in behind when a team-mate has time on the ball, into the widest gap, and not two side by side.
         # Nobody knows when the pass comes: who starts too early is offside.
-        free = near_opp(P[cid]["position"]) > 2.5 if own_ball else attacking
-        if tick >= MEM[2] and free and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
-            MEM[1] = tick + RUN
-            MEM[2] = MEM[1] + REST * (1.5 if line == "ST" else 0.8) * (0.6 + 0.8 * ((tick * 7 + idx * 31) % 10) / 9.0)
+        if tick >= MEM[2] and not pressed and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
+            best, bs = None, GAP
+            if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
+                MEM[2] = tick + 40      # he does not see it this time
+            elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12 and dist(p["position"], pos) < 15.0]:
+                for k in (0.0, 5.0, -5.0, 10.0, -10.0):
+                    t = at(off + 0.05, pos[1] + k)
+                    s = min(8.0, near_opp(t)) + 0.5 * min(4.0, lane(hub, t)) - 0.2 * abs(k)
+                    if s > bs:
+                        best, bs = t, s
+            if best is not None:
+                MEM[1], MEM[3] = tick + RUN, best[1]
+                MEM[2] = MEM[1] + REST * (1.0 if line == "ST" else 0.6)
+        if own_ball and adv(pos) > off + 0.05:
+            MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
-            return go(at(max(off, adv(pos)) + 0.08, pos[1] + (y * 0.6 + gy * 0.4 - pos[1]) * 0.5), 1.0)
+            return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.0)
     if own_ball and line in ("FB", "WB") and 0.45 < ba < 0.8 and T["overlap"] > 0.35 and side * d * (bp[1] - cy) > 6.0:
         # overlap: the winger inside has the ball, the full-back runs past him
         near = P[cid]["position"]
