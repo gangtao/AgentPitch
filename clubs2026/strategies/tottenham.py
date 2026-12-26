@@ -4,6 +4,7 @@ T = {'press': 0.62, 'line': 0.68, 'keep': 1.55, 'direct': 0.63, 'width': 1.0, 'o
 # Slot: line, tactical side (+ = left). The list follows the roster order.
 S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('DM', -0.1), ('DM', 0.1), ('WG', -0.38), ('AM', 0.0), ('WG', 0.38), ('ST', 0.0)]
 MEM = [None, 0, 0]   # we attack, my run ends, my next run starts
+MOMENT = [-9, 0, 0]   # last tick with the ball, when to think again, what decides chance until then
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
 STARS = 0.02   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
@@ -12,6 +13,11 @@ WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cr
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
 RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and from how far behind the line
+# How each line passes: fear of losing the ball, pull towards passes that take opponents out, towards the wing (+) or the middle (-)
+PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 1.0, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 1.0, 0.0),
+          "CM": (0.85, 0.8, 0.0), "AM": (0.65, 1.1, -0.3), "WM": (0.75, 1.1, 0.2), "WG": (0.7, 1.2, 0.0), "ST": (0.7, 0.9, -0.2)}
+SPACES = ((9, 0), (17, 0), (8, 7), (8, -7), (0, 9), (0, -9))   # where a pass can go next to a team-mate: forward, sideways
+OUT = 0.0025 * (0.6 + 0.8 * T["direct"])   # what it is worth to take one opponent out of the game
 REST = 40.0 + 160.0 * (1.0 - T["behind"])   # ticks between two runs of a forward
 
 
@@ -127,55 +133,144 @@ def decide(game_state, player_state, history):
     def chance(z):
         return 1.0 / (1.0 + 2.718 ** (-z))
 
-    def options(shots):
-        best, bv_ = None, -9.0
-        press = min(8.0, near_opp(pos))
+    # ---------- chance ----------
+    # Nobody always finds the best option. What the ball carrier misjudges stays the same for about
+    # a second, so he does not change his mind every tick. Better decisions: smaller errors;
+    # little composure: larger ones under pressure.
+    tick = game_state["tick"]
+    if player_state["has_ball"]:
+        if tick > MOMENT[0] + 1 or tick >= MOMENT[1]:
+            MOMENT[1] = tick + 12
+            MOMENT[2] = int(pos[0] * 9973) + int(pos[1] * 7919) * 1013 + tick * 31 + idx
+        MOMENT[0] = tick
+
+    def dice(k):
+        """0 to 1, the same for the same question `k` during one moment."""
+        n = (MOMENT[2] + 1 + k * 2654435761) % 4294967296
+        n = (n ^ (n >> 15)) * 2246822519 % 4294967296
+        n = (n ^ (n >> 13)) * 3266489917 % 4294967296
+        return (n ^ (n >> 16)) / 4294967296.0
+
+    press_me = near_opp(pos)
+    decisions = player_state.get("decisions", player_state["skill"])
+    composure = player_state.get("composure", (player_state["skill"] + player_state["discipline"]) / 2.0)
+    vision = player_state.get("vision", player_state["passing"])
+    flair = player_state.get("flair", player_state["dribbling"])
+    rush = max(0.0, 1.0 - press_me / 5.0) * (1.6 - composure / 14.0)
+
+    def slip(k):
+        """Error in the judgement of option `k`: mostly small, now and then large."""
+        x = 2.0 * dice(k) - 1.0
+        return spread * x * (1.0 + 2.0 * x ** 4)
+
+    spread = 0.0012 * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
+
+    # ---------- danger in front of our own goal ----------
+    crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 else 0.0
+
+    def peril(p):
+        """What it costs, in goals, to lose the ball here with opponents in our box."""
+        return crowd * 0.9 * 2.718 ** (-0.13 * dist(p, (own_x, gy))) if crowd > 0 and adv(p) < 0.3 else 0.0
+
+    # with opponents in our box and one of them near, keeping the ball counts for little
+    alarm = crowd * max(0.0, min(1.0, (0.24 - adv(pos)) / 0.08)) * max(0.0, min(1.0, (10.0 - press_me) / 6.0))
+    hold *= 1.0 - 0.8 * alarm
+    fear, drive, wing = PASSER[line]
+
+    def cost(p):
+        """What it costs to lose the ball at `p`."""
+        return (0.010 + 0.09 * (1.0 - adv(p)) ** 2) * (0.6 + T["keep"] * (1.0 - 0.7 * near)) * fear
+
+    def options():
+        """Every pass he sees, best first: (score as he judges it, true score, target, length, loft, chance, power, opponents taken out)."""
+        found = []
+        press = min(8.0, press_me)
+        ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
         for q, p in mates:
             t = p["position"]
             L = dist(pos, t)
-            if L < 4.0 or L > 55.0:
-                continue
             a = adv(t)
-            if a > off + SLACK and a > ba:
+            if L > 55.0 or a > off + SLACK and a > ba:
                 continue
-            vx = p["velocity"][0] * d
-            lead, far = t, a
-            if vx > 0.25 and L > 8:
-                # where he will be when the ball arrives, short of the keeper
-                n = 7.0 + 0.36 * L
-                far = max(a, min(0.92, a + vx * n / W))
-                lead = (own_x + d * W * far, max(2.0, min(H - 2.0, t[1] + p["velocity"][1] * n)))
-            r = min(12.0, near_opp(lead))
-            m = lane(pos, lead)
-            # Fitted to 3800 simulated passes: is the ball still ours 1.5 s after it arrives?
-            prob = chance(1.28 + 0.168 * m - 0.059 * L + 0.079 * r + 0.05 * press)
-            loft = None
-            if L > 14:
-                pl = chance(-0.86 + 0.187 * m + 0.02 * L + 0.02 * r + 0.058 * press)
-                box = adv(lead) > 0.84 and abs(lead[1] - gy) < 11
-                if box:
-                    pl += 0.012 * (p.get("heading", 10) - 8)
-                if far > off:
-                    pl *= 0.8   # a high ball behind the defence often runs on to the keeper
-                if pl > prob:
-                    prob, loft = pl, 28.0
-            if p["role"] == "GK":
-                prob *= 0.9
-            gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, adv(lead) - adv(pos))
-            loss = (0.010 + 0.09 * (1.0 - adv(lead)) ** 2) * (0.6 + T["keep"] * (1.0 - 0.7 * near))
-            u = prob * (gain + hold) - (1.0 - prob) * loss
-            u += 0.004 * T["left"] * (lead[1] - cy) * d / H
-            if a > 0.4:
-                u += STARS * star(p) * prob     # look for the man who makes the difference
-            if u > bv_:
-                best, bv_ = (lead, L, loft, prob), u
-        return best, bv_
+            key = int(q.split("_")[-1]) * 10
+            v = p["velocity"]
+            spots = [(0, 0)]
+            if p["role"] != "GK" and L < 40.0 and a > 0.2:
+                spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.2 + 0.04 * vision]
+            for k, x in enumerate(spots):
+                loft, power = None, None
+                if k == 0:
+                    if L < 4.0 or L > 28.0 and dice(key + 300) > 0.5 + 0.035 * vision:
+                        continue
+                    # to him: the engine plays it into his stride, he is there when it arrives
+                    n = 7.0 + 0.36 * L
+                    lead, aim, D = (t[0] + v[0] * n, t[1] + v[1] * n), t, L
+                    lead = (own_x + d * W * min(0.95, adv(lead)), max(2.0, min(H - 2.0, lead[1])))
+                    r = min(12.0, near_opp(lead))
+                    m = lane(pos, lead)
+                    # Fitted to 3800 simulated passes: is the ball still ours 1.5 s after it arrives?
+                    prob = chance(1.28 + 0.168 * m - 0.059 * L + 0.079 * r + 0.05 * press)
+                    if L > 14:
+                        pl = chance(-1.2 + 0.187 * m + 0.02 * L + 0.02 * r + 0.058 * press)
+                        if adv(lead) > 0.84 and abs(lead[1] - gy) < 11:
+                            pl += 0.012 * (p.get("heading", 10) - 8)
+                        if adv(lead) > off:
+                            pl *= 0.8   # a high ball behind the defence often runs on to the keeper
+                        if pl > prob:
+                            prob, loft = pl, 28.0
+                else:
+                    # into free space next to him: who is there first?
+                    lead = aim = (t[0] + d * x[0], t[1] + x[1])
+                    D = dist(pos, lead)
+                    if D < 7.0 or D > 42.0 or adv(lead) > 0.94 or lead[1] < 2.0 or lead[1] > H - 2.0:
+                        continue
+                    his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.45 * p["speed"])
+                    theirs = min([0.4 + dist(o["position"], lead) / (0.45 * o["speed"]) for o in opps])
+                    if theirs < his + 0.2:
+                        continue
+                    m = lane(pos, lead)
+                    roll, fly = 0.2 + 0.12 * D, 0.9 + 0.035 * D
+                    ground = chance(-0.1 + 0.2 * m + 0.7 * min(2.0, theirs - max(his, roll)) - 0.3 * max(0.0, his - roll))
+                    high = chance(-0.5 + 0.9 * min(2.0, theirs - max(his, fly)) - 0.4 * max(0.0, his - fly)) if D > 14 else 0.0
+                    prob, power, r = ground, 3.4 + 0.18 * D, 4.0
+                    if high > ground:
+                        prob, loft, power = high, 32.0, 18
+                a1 = adv(lead)
+                out = len([1 for o in ahead_ if ba < o < a1])
+                gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + OUT * drive * out
+                loss = cost(lead) + max(peril(lead), peril(pos) * 0.5)
+                u = prob * (gain + hold) - (1.0 - prob) * loss - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
+                u += 0.004 * (T["left"] * (lead[1] - cy) * d + wing * abs(lead[1] - cy)) / H
+                if a > 0.4:
+                    u += STARS * star(p) * prob     # look for the man who makes the difference
+                found.append((u + slip(key) + 0.4 * (slip(key + k) if k else 0.0), u, aim, D, loft, prob, power, out))
+        return sorted(found, key=lambda x: -x[0])
 
     def play(o):
-        lead, L, loft, _ = o
-        if loft is not None:
-            return Pass(target_pos=lead, power=18, loft=loft)
-        return Pass(target_pos=lead, power=max(9.0, min(18.0, 8.0 + 0.45 * L)))
+        if o[4] is not None:
+            return Pass(target_pos=o[2], power=18, loft=o[4])
+        return Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0 if o[6] else None)
+
+    def clearance():
+        """The best way to get rid of the ball: (score, Clear)."""
+        side_ = 1.0 if pos[1] > cy else -1.0
+        kinds = []
+        for k, (s_, wide_) in enumerate(((side_, 50.0), (side_, 30.0), (-side_, 30.0))):
+            # long and wide, where few opponents are
+            t = (pos[0] + d * 47.0 * (0.64 if wide_ > 40 else 0.87), pos[1] + s_ * 47.0 * (0.77 if wide_ > 40 else 0.5))
+            t = (t[0], max(0.0, min(H, t[1])))
+            win = 0.3 + 0.02 * min(8.0, near_opp(t))
+            kinds.append((win * (value(t) + 0.5 * HOLD) - (1.0 - win) * 0.5 * cost(t) + slip(2 + k), Clear(angle=s_ * wide_, power=18)))
+        line_ = H / 2.0 - abs(pos[1] - cy)
+        if line_ < 8.0 and press_me < 2.6 and adv(pos) < 0.75:
+            # trapped at the touchline: play it off him, into touch
+            kinds.append((-0.35 * cost(pos) + slip(5), Clear(angle=78.0 * side_, power=11)))
+        if adv(pos) < 0.13 and press_me < 3.0:
+            # facing his own goal with a man on him: behind, for a corner
+            away = abs(pos[1] - gy)
+            wide_ = 70.0 if away < 7 else 90.0 + min(50.0, 50.0 * adv(pos) * W / max(5.0, 16.0 - away))
+            kinds.append((-0.03 + slip(6), Clear(angle=wide_ if pos[1] > gy else -wide_, power=14)))
+        return sorted(kinds, key=lambda x: -x[0])[0]
 
     def shot():
         r = dist(pos, (opp_x, gy))
@@ -195,10 +290,10 @@ def decide(game_state, player_state, history):
         if player_state["has_ball"]:
             if not ready:
                 return Hold()
-            o, u = options(False)
-            if o is not None and o[3] > 0.88 - 0.25 * T["keep"]:
-                return play(o)
-            return Clear(angle=-d * 12.0 if pos[1] > cy else d * 12.0, power=20)
+            for o in options()[:3]:
+                if o[5] > 0.88 - 0.25 * T["keep"]:
+                    return play(o)
+            return Clear(angle=-12.0 if pos[1] > cy else 12.0, power=20)
         if cid is None and kicker is None and ba < 0.16 and abs(bp[1] - gy) < 16 and ball["height"] < 2.0:
             mine = dist(pos, bp)
             if mine < near_opp(bp) - 0.5:
@@ -245,15 +340,12 @@ def decide(game_state, player_state, history):
                         best, bs = t, s
             if best is not None:
                 return Pass(target_pos=(best[0] + d * 2.0, best[1]), power=18, loft=30.0)
-        o, u = options(False)
-        if o is not None:
-            return play(o)
-        return Clear(angle=0.0, power=18)
+        found = options()
+        return play(found[0]) if found else Clear(angle=0.0, power=18)
 
     # ---------- on the ball ----------
     if player_state["has_ball"]:
-        press = near_opp(pos)
-        goal = (opp_x, gy)
+        press = press_me
         here = xg(pos)
         if ready:
             block = 0
@@ -265,13 +357,24 @@ def decide(game_state, player_state, history):
                     if ox * vx + oy * vy > 0 and abs(ox * vy - oy * vx) / L < 0.8:
                         block += 1
             q = here * (0.55 + player_state["shooting"] / 30.0) * (0.75 ** block)
-            o, u = options(True)
+            found = options()
+            o = found[0] if found else None
+            u = o[0] if found else -9.0
+            r = dist(pos, (opp_x, gy))
+            if dice(900) < 0.01 * (flair - 10.0) * min(1.0, 3.0 * max(0.0, ba - 0.42)):
+                # A flash of genius: something no one expects, and he least of all could explain.
+                bold = sorted([x for x in found if x[7] > 1 and x[5] > 0.12], key=lambda x: -x[7] * x[5] ** 0.5)
+                if r < 32.0 and block < 3 and dice(901) < 0.4:
+                    return Shoot(angle=57.3 * (2.6 if near_side() else -2.6) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.7, curve=0.6)   # FLASH
+                if bold and dice(902) < 0.7:
+                    return play(bold[0])   # FLASH
+                return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # FLASH
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
                 far = 2.1 - T["long"]       # his place is in the box, others shoot from distance      # few clubs shoot on sight, others only from close range
             need = T["shoot"] * far * (1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0) if outside else 1.2 * T["shoot"]
-            if q > need and (not outside or o is None or q > PATIENCE * (u - hold * o[3])):
+            if q > need and (not outside or o is None or q > PATIENCE * (u - hold * o[5])):
                 return shot()
             tilt = 0.04
             if adv(pos) > 0.62:
@@ -313,20 +416,14 @@ def decide(game_state, player_state, history):
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
                     return Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0)
             carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * hold) - CAUTION * (2.3 - player_state["dribbling"] / 11.0) * (1.0 - 0.5 * near) * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
-            if adv(pos) < 0.13 and press < 3.0 and (o is None or o[3] < 0.9):
-                # facing his own goal with a man on him: behind, for a corner
-                away = abs(pos[1] - gy)
-                wide = 70.0 if away < 7 else 90.0 + min(50.0, 50.0 * adv(pos) * W / max(5.0, 16.0 - away))
-                return Clear(angle=wide * d * (1.0 if pos[1] > gy else -1.0), power=14)
-            near_line = H / 2.0 - abs(pos[1] - cy)
-            if near_line < 8.0 and press < 2.6 and adv(pos) < 0.75 and (o is None or o[3] < 0.72 - 0.15 * T["keep"]):
-                # trapped at the touchline: play it off him, into touch
-                return Clear(angle=d * (78.0 if pos[1] > cy else -78.0), power=11)
-            if adv(pos) < 0.33 and press < 4.5 and (o is None or o[3] < 0.84 - 0.2 * T["keep"]):
-                # safety first: up the line, and out of play if need be
-                return Clear(angle=d * (50.0 if pos[1] > cy else -50.0), power=18)
+            crowded = len([1 for x in opos if dist(x, step) < 8.0])
+            carry += slip(1) - 0.004 * max(0, crowded - 1) - 0.4 * peril(pos)
+            if adv(pos) < 0.4 or press < 2.6:
+                away = clearance()
+                if away[0] > max(u, carry):
+                    return away[1]
             # a man who is no dribbler lays the ball off when somebody is on his back
-            if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[3] > 0.5):
+            if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5):
                 return play(o)
             pace = 1.0 if ahead > 8 else 0.75 if ahead > 4.5 else 0.5
             if adv(pos) < 0.72 and press > 4.0:
