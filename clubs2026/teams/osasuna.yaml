@@ -104,7 +104,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 13
-  offensive: 19
+  offensive: 18
   penalty: 10
 - name: Torró
   number: 6
@@ -121,7 +121,7 @@ players:
   heading: 15
   jumping: 16
   discipline: 13
-  offensive: 19
+  offensive: 18
   penalty: 8
 - name: Rico
   number: 15
@@ -155,7 +155,7 @@ players:
   heading: 7
   jumping: 9
   discipline: 13
-  offensive: 19
+  offensive: 18
   penalty: 12
 - name: Raúl Moro
   number: 18
@@ -172,7 +172,7 @@ players:
   heading: 6
   jumping: 9
   discipline: 10
-  offensive: 14
+  offensive: 13
   penalty: 11
 - name: Budimir
   number: 17
@@ -189,5 +189,5 @@ players:
   heading: 18
   jumping: 18
   discipline: 10
-  offensive: 14
+  offensive: 13
   penalty: 15

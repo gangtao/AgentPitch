@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 6
+  offensive: 5
   penalty: 5
 - name: Puga
   number: 3
@@ -36,7 +36,7 @@ players:
   heading: 8
   jumping: 11
   discipline: 14
-  offensive: 17
+  offensive: 16
   penalty: 5
 - name: Recio
   number: 15
@@ -53,7 +53,7 @@ players:
   heading: 12
   jumping: 14
   discipline: 14
-  offensive: 17
+  offensive: 16
   penalty: 4
 - name: Berrocal
   number: 26
@@ -70,7 +70,7 @@ players:
   heading: 14
   jumping: 15
   discipline: 14
-  offensive: 17
+  offensive: 16
   penalty: 5
 - name: Óscar
   number: 27
@@ -87,7 +87,7 @@ players:
   heading: 9
   jumping: 12
   discipline: 14
-  offensive: 17
+  offensive: 16
   penalty: 5
 - name: Juan Cruz
   number: 19
@@ -121,7 +121,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 13
-  offensive: 16
+  offensive: 15
   penalty: 9
 - name: Pablo Martínez
   number: 18
@@ -138,7 +138,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 16
+  offensive: 15
   penalty: 10
 - name: Dani Lorenzo
   number: 22
@@ -155,7 +155,7 @@ players:
   heading: 8
   jumping: 10
   discipline: 13
-  offensive: 16
+  offensive: 15
   penalty: 9
 - name: Adrián Niño
   number: 21
