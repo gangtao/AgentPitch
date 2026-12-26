@@ -17,6 +17,7 @@
   background: #000;
   /* design-system .tabs supplies the bottom border + flex layout */
 }
+.config-tab-strip[hidden] { display: none; }
 .config-tab-strip .tab .modified-indicator {
   font-size: 12px;
   margin-left: 4px;
@@ -47,6 +48,8 @@
 .config-tab-body.storage { max-width: 720px; margin: 0 auto; }
 .config-tab-body.match,
 .config-tab-body.teams { max-width: none; width: 100%; }
+/* Lists reach the edges, like the lists of the other pages. */
+.config-tab-body.is-list { padding: 0; }
 
 /* ── Action Row (footer) ────────────────────────────────────────── */
 .config-action-row {

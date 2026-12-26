@@ -14,7 +14,7 @@ The system has four layers:
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  API  (FastAPI HTTP server + React browser UI)       │
+│  API  (FastAPI HTTP server + browser UI)             │
 ├─────────────────────────────────────────────────────┤
 │  Orchestration  (TickEngine, CLI runners)            │
 ├─────────────────────────────────────────────────────┤
@@ -71,7 +71,7 @@ Match execution and tournament coordination.
 
 ### API (`src/api/http_server/`)
 
-FastAPI HTTP server on port 8765 with a React browser UI.
+FastAPI HTTP server on port 8765 with a browser UI. The UI has two workspaces: Design (teams, strategies, models) and Play (matches, arena, cup, league, setup). `static/shell.js` lists the pages of each.
 
 - Accepts match/tournament creation requests, validates them against its own independent Pydantic models, and spawns CLI subprocesses for long-running work (strategy generation, cup/league runs).
 - Serves live match events over SSE for the browser viewer.

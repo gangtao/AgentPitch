@@ -80,7 +80,8 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 ### Settings and prompts
 
-- Game-tab settings only reach matches if they are fields of `SimulationConfig`; `MatchParams` fields come from the match config.
+- The UI has two workspaces (`PAGES` in `static/shell.js`): Design produces teams and strategies, Play only uses them. Nothing in Play may call an LLM or change a strategy.
+- Game-rule settings (Play → Setup) only reach matches if they are fields of `SimulationConfig`; `MatchParams` fields come from the match config.
 - The prompt templates in `system_prompt_builder/prompt_files/` exist for Python, JavaScript and Rust, each for generation and evolution. A change to the `decide()` contract touches all six, the Rust crate template, and the version pinned in the tests.
 
 ### Player ID convention (ADR-0004)

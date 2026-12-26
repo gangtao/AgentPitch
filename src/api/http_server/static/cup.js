@@ -902,18 +902,6 @@ function cupDeleteCup(cupId) {
 function cupHandleRoute(route = {}) {
   console.log('[cup.js] cupHandleRoute called with route:', route);
 
-  // Show cup section, hide all others
-  const allSectionIds = ['section-matches', 'section-strategies', 'section-arena', 'section-config', 'section-cup', 'section-league'];
-  allSectionIds.forEach(sectionId => {
-    const el = document.getElementById(sectionId);
-    if (!el) return;
-    if (sectionId === 'section-cup') {
-      el.removeAttribute('hidden');
-    } else {
-      el.setAttribute('hidden', '');
-    }
-  });
-
   const { subView, cupId } = parseRoute(route);
 
   if (subView === 'list') {

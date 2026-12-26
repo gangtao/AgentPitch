@@ -1,6 +1,6 @@
 // Agent Pitch — Strategies Section Module
 // Phase 3a: List sub-view with routing to Editor/New placeholders
-// Replaces the placeholder strategies section with full implementation
+// List, editor and new-strategy form
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows } from './list-row.js';
@@ -2073,21 +2073,6 @@ function updateSubtitle(subtitle) {
 // ── Main Section API ────────────────────────────────────────────
 function activate(route = {}) {
   console.log('[strategies.js] Activating with route:', route);
-
-  // Show strategies section, hide other sections
-  const sectionsToHide = ['section-matches', 'section-arena', 'section-config', 'section-cup', 'section-league'];
-  const strategiesSection = document.getElementById('section-strategies');
-
-  if (strategiesSection) {
-    strategiesSection.removeAttribute('hidden');
-  }
-
-  sectionsToHide.forEach(sectionId => {
-    const sectionEl = document.getElementById(sectionId);
-    if (sectionEl) {
-      sectionEl.setAttribute('hidden', '');
-    }
-  });
 
   // Parse route and render appropriate sub-view
   const { subView, strategyName } = parseRoute(route);

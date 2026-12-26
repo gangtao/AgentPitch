@@ -19,6 +19,13 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 - **Competitions.** Single matches, arena series between two strategies, cups, and leagues.
 - **Reproducible.** The same seed, strategies, and configuration give the same match.
 
+## The two workspaces
+
+| Workspace | What you do there |
+|---|---|
+| **Design** | Build teams and players, write strategies by hand or with an LLM, connect models |
+| **Play** | Play matches, arena series, cups, and leagues with them; set up match configs and game rules |
+
 ## Documentation
 
 | Doc | Description |
@@ -29,7 +36,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 | [Arena](docs/arena.md) | A series of matches between two strategies |
 | [Cup](docs/cup.md) | Single-elimination tournament setup and bracket view |
 | [League](docs/league.md) | Round-robin league setup, matchdays, and standings |
-| [Config](docs/config.md) | Match configuration, field settings, and LLM providers |
+| [Teams, models and setup](docs/config.md) | Teams and players, LLM providers, match configs, and game rules |
 
 ## How it works
 
@@ -77,9 +84,9 @@ make install
 make serve
 ```
 
-Open `http://localhost:8765` in your browser. To see a match right away, start one under **Matches** with the `11v11` configuration and `baseline` for both teams.
+Open `http://localhost:8765` in your browser. To see a match right away, start one under **Play → Matches** with the `11v11` configuration and `baseline` for both teams.
 
-To generate your own strategies, go to **Config → LLM** and enter the API key of your provider. The key is stored locally in `data/.secrets.json` and sent only to that provider.
+To generate your own strategies, open **Design → Models** and enter the API key of your provider. The key is stored locally in `data/.secrets.json` and sent only to that provider.
 
 Supported providers: OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, or a local Ollama instance (no key required).
 

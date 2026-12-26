@@ -1,6 +1,6 @@
 # Matches
 
-The **Matches** section is where you run individual matches, watch them, and review the results. Navigate to it from the left sidebar.
+The **Matches** section is where you run individual matches, watch them, and review the results. Find it under **Play**.
 
 ---
 
@@ -20,7 +20,7 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 
 | Field | Description |
 |-------|-------------|
-| **Config** | The match configuration to use — controls field size, duration, and team rosters. Select from any saved config (see [Config → Match tab](config.md#match-tab)). Click **Edit configs** to jump directly to the Config section. |
+| **Config** | The match configuration to use — controls field size, duration, and team rosters. Select from any saved config (see [Match configs](config.md#match-configs)). Click **Edit configs** to open them. |
 | **Strategy (Team A)** | The strategy file assigned to Team A. All strategies in your library are available from the dropdown. |
 | **Strategy (Team B)** | The strategy file assigned to Team B. Each team gets an independent strategy. |
 | **Match ID** | A unique identifier for this run, auto-generated as `match_<timestamp>`. You can edit it to any alphanumeric string (dashes and underscores allowed). |
@@ -60,7 +60,7 @@ The live view plays the finished match on a top-down pitch or in 3D.
 
 ### Pitch
 
-Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams-tab)); goalkeepers wear their own. The pitch renders goals at each end, the centre circle, and penalty areas.
+Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams)); goalkeepers wear their own. The pitch renders goals at each end, the centre circle, and penalty areas.
 
 ### 3D view
 

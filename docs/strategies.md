@@ -2,7 +2,7 @@
 
 A **strategy** is a file containing a single `decide()` function that every player on one team calls each simulation tick to choose their next action. The Strategies section is where you author, generate, and manage these files.
 
-Navigate to Strategies from the left sidebar.
+Find it under **Design → Strategies**.
 
 ---
 

@@ -446,21 +446,6 @@ function updateSubtitle(subtitle) {
 function activate(route = {}) {
   console.log('[matches.js] Activating with route:', route);
 
-  // Show matches section, hide other sections
-  const sectionsToHide = ['section-strategies', 'section-arena', 'section-config', 'section-cup', 'section-league'];
-  const matchesSection = document.getElementById('section-matches');
-
-  if (matchesSection) {
-    matchesSection.removeAttribute('hidden');
-  }
-
-  sectionsToHide.forEach(sectionId => {
-    const sectionEl = document.getElementById(sectionId);
-    if (sectionEl) {
-      sectionEl.setAttribute('hidden', '');
-    }
-  });
-
   // Parse route and render appropriate sub-view
   const { subView, matchId } = parseRoute(route);
 

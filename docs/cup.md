@@ -2,7 +2,7 @@
 
 The **Cup** is a single-elimination tournament where multiple strategies compete head-to-head through a bracket. Teams are seeded into Quarter-Finals, Semi-Finals, and a Final (or earlier rounds for larger brackets), and the winner of each match advances until one strategy is crowned champion.
 
-Navigate to Cup from the left sidebar.
+Find it under **Play → Cup**.
 
 ---
 

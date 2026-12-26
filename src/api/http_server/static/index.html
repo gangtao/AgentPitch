@@ -33,6 +33,10 @@
         </div>
       </div>
       <div class="section-header" id="section-header">
+        <nav class="workspace-switch" aria-label="Workspace">
+          <button data-workspace="play" title="Play matches with the teams and strategies you have">Play</button>
+          <button data-workspace="design" title="Build teams and write their tactics">Design</button>
+        </nav>
         <div class="section-title" id="section-title">MATCHES</div>
       </div>
       <div class="right-cap" id="right-cap"></div>
@@ -47,7 +51,7 @@
         <!-- Nav icons: Set B · Geometric (per design/ux/components/components_design.html
              "In context · left rail" exploration). 20×20 monoline, 1.4px stroke,
              stroke=currentColor so the active/idle/hover color theming flows through. -->
-        <button class="nav-item active" id="nav-matches" data-section="matches" aria-current="page" aria-label="Matches">
+        <button class="nav-item" id="nav-matches" data-workspace="play" data-route="matches" aria-label="Matches">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <path d="M3 5 l4 5 -4 5"/>
@@ -57,19 +61,7 @@
           </span>
           <span class="nav-label">MATCHES</span>
         </button>
-        <button class="nav-item" id="nav-strategies" data-section="strategies" aria-label="Strategies">
-          <span class="nav-icon">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
-              <rect x="8.5" y="2"  width="3" height="3"/>
-              <rect x="2"   y="13" width="3" height="3"/>
-              <rect x="8.5" y="13" width="3" height="3"/>
-              <rect x="15"  y="13" width="3" height="3"/>
-              <path d="M10 5 V9 H3.5 V13 M10 9 V13 M10 9 H16.5 V13"/>
-            </svg>
-          </span>
-          <span class="nav-label">STRATEGIES</span>
-        </button>
-        <button class="nav-item" id="nav-arena" data-section="arena" aria-label="Arena">
+        <button class="nav-item" id="nav-arena" data-workspace="play" data-route="arena" aria-label="Arena">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <rect x="2.5" y="2.5" width="15" height="15"/>
@@ -79,7 +71,7 @@
           </span>
           <span class="nav-label">ARENA</span>
         </button>
-        <button class="nav-item" id="nav-cup" data-section="cup" aria-label="Cup">
+        <button class="nav-item" id="nav-cup" data-workspace="play" data-route="cup" aria-label="Cup">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <path d="M6 2 H14 V9 C14 12.5 10 14 10 14 C10 14 6 12.5 6 9 Z"/>
@@ -91,7 +83,7 @@
           </span>
           <span class="nav-label">CUP</span>
         </button>
-        <button class="nav-item" id="nav-league" data-section="league" aria-label="League">
+        <button class="nav-item" id="nav-league" data-workspace="play" data-route="league" aria-label="League">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 3h18v4H3z"/>
@@ -102,7 +94,7 @@
           </span>
           <span class="nav-label">LEAGUE</span>
         </button>
-        <button class="nav-item" id="nav-config" data-section="config" aria-label="Config">
+        <button class="nav-item" id="nav-config" data-workspace="play" data-route="config/match" aria-label="Setup">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <line x1="2.5" y1="5"  x2="17.5" y2="5"/>
@@ -113,7 +105,36 @@
               <rect x="13" y="13" width="3" height="4" fill="currentColor" stroke="none"/>
             </svg>
           </span>
-          <span class="nav-label">CONFIG</span>
+          <span class="nav-label">SETUP</span>
+        </button>
+        <button class="nav-item" id="nav-teams" data-workspace="design" data-route="config/teams" aria-label="Teams">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
+              <path d="M7 3 L2.5 5.5 L4 9 L6 8 V17 H14 V8 L16 9 L17.5 5.5 L13 3 C12 5 8 5 7 3 Z"/>
+            </svg>
+          </span>
+          <span class="nav-label">TEAMS</span>
+        </button>
+        <button class="nav-item" id="nav-strategies" data-workspace="design" data-route="strategies" aria-label="Strategies">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
+              <rect x="8.5" y="2"  width="3" height="3"/>
+              <rect x="2"   y="13" width="3" height="3"/>
+              <rect x="8.5" y="13" width="3" height="3"/>
+              <rect x="15"  y="13" width="3" height="3"/>
+              <path d="M10 5 V9 H3.5 V13 M10 9 V13 M10 9 H16.5 V13"/>
+            </svg>
+          </span>
+          <span class="nav-label">STRATEGIES</span>
+        </button>
+        <button class="nav-item" id="nav-models" data-workspace="design" data-route="config/llm" aria-label="Models">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
+              <rect x="5" y="5" width="10" height="10"/>
+              <path d="M8 2 V5 M12 2 V5 M8 15 V18 M12 15 V18 M2 8 H5 M2 12 H5 M15 8 H18 M15 12 H18"/>
+            </svg>
+          </span>
+          <span class="nav-label">MODELS</span>
         </button>
         <div class="tooltip" id="nav-tooltip" role="tooltip" hidden></div>
       </nav>
@@ -253,11 +274,9 @@
         </div>
 
         <!-- ============================== -->
-        <!-- PLACEHOLDER SECTIONS (hidden by default) -->
+        <!-- OTHER SECTIONS (the shell shows one at a time) -->
         <!-- ============================== -->
-        <div id="section-strategies" class="section-placeholder-wrap" hidden>
-          <div class="section-placeholder">Coming soon — Strategies not implemented yet</div>
-        </div>
+        <div id="section-strategies" hidden></div>
         <div id="section-arena" hidden>
           <!-- List sub-view -->
           <section id="arena-list-view" aria-labelledby="arena-list-heading">
@@ -492,9 +511,7 @@
             </form>
           </div>
         </div>
-        <div id="section-config" class="section-placeholder-wrap" hidden>
-          <div class="section-placeholder">Coming soon — Config not implemented yet</div>
-        </div>
+        <div id="section-config" hidden></div>
       </main>
     </div>
 
@@ -528,7 +545,6 @@
   <script type="module" src="/static/arena.js"></script>
   <script type="module" src="/static/cup.js"></script>
   <script type="module" src="/static/league.js"></script>
-  <script type="module" src="/static/placeholders.js"></script>
   <script type="module" src="/static/config-game.js"></script>
   <script type="module" src="/static/config-storage.js"></script>
   <script type="module" src="/static/config-llm.js"></script>

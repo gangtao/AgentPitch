@@ -2,7 +2,7 @@
 
 In the **Arena** two strategies play a **series** of 3 or 5 matches. One football match depends a lot on luck; a series shows better which strategy is stronger.
 
-A series only plays. Both strategies stay the same from the first match to the last, and no LLM is called. Write the strategies first (see [Strategies](strategies.md)).
+A series only plays. Both strategies stay the same from the first match to the last, and no LLM is called. Find it under **Play → Arena**. Write the strategies first (see [Strategies](strategies.md)).
 
 ---
 

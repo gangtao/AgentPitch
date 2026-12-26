@@ -87,6 +87,34 @@
   background: linear-gradient(180deg, #0d1216, #05080a);
 }
 
+/* Play | Design: where you are, before which page. */
+.workspace-switch {
+  display: flex;
+  align-self: stretch;
+  margin: 0 22px 0 -18px;
+  border-right: 1px solid var(--line);
+}
+.workspace-switch button {
+  min-width: 112px;
+  padding: 0 22px;
+  background: none;
+  border: none;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-disp);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.workspace-switch button:hover { color: var(--ink); }
+.workspace-switch button:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--a); }
+.workspace-switch button.active {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom-color: var(--a);
+}
+
 .section-title {
   font-family: var(--font-disp);
   font-weight: 700;
@@ -268,28 +296,22 @@
 /* Each #section-* wrapper fills the section-body and lets ITS children
    handle scroll. Without this, the wrappers shrink to content and any
    `height: 100%` / `overflow: auto` rules on grandchildren collapse. */
-#section-matches,
-#section-strategies,
-#section-arena,
-#section-config,
-#section-cup,
-#section-league {
+#section-body > [id^="section-"] {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-
-/* `display: flex` above overrides the user-agent default `[hidden] { display: none }`
-   (same CSS gotcha that bit the connection-lost banner). Re-assert hidden so
-   inactive sections actually disappear instead of all rendering at once. */
-#section-matches[hidden],
-#section-strategies[hidden],
-#section-arena[hidden],
-#section-config[hidden],
-#section-cup[hidden],
-#section-league[hidden] {
+/* `display: flex` wins over the browser's rule for [hidden]. */
+#section-body > [id^="section-"][hidden],
+.nav-item[hidden] {
   display: none;
+}
+
+.section-body[data-problem]::before {
+  content: attr(data-problem);
+  padding: 40px;
+  color: var(--ink-dim);
 }
 
 .section-placeholder {
