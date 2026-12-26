@@ -76,7 +76,7 @@ def decide(game_state, player_state, history):
         m = dist(pos, t)
         if urgent and m > 4.0:
             # the longer the way, the harder the run
-            return go(t, min(1.0 if player_state["sprint_energy"] > 15 else 0.75, 0.5 + m / 40.0))
+            return go(t, min(1.0 if player_state["sprint_energy"] > 15 else 0.75, (0.5 + m / 40.0) * (0.75 + 0.3 * sense)))
         walk = 1.5 / (0.5 * player_state["speed"])
         return go(t, walk if m < 8.0 else min(0.5, walk + (m - 8.0) / 40.0))
 
@@ -488,7 +488,7 @@ def decide(game_state, player_state, history):
         return shift(home, adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
-    edge = off - 0.06 + 0.05 * T["behind"]
+    edge = off - 0.05 + 0.04 * T["behind"]
     if ba > 0.25:
         # the striker plays on the shoulder of the last defender, the wingers just behind
         if line == "ST":
@@ -517,7 +517,9 @@ def decide(game_state, player_state, history):
     if line in RUNNERS and 0.25 < ba < 0.8:
         # Run in behind when a team-mate has time on the ball, into the widest gap, and not two side by side.
         # Nobody knows when the pass comes: who starts too early is offside.
-        if tick >= MEM[2] and own_ball and not pressed and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
+        # A pass to a free man is as good a signal: the runner goes while it is on its way.
+        free = not pressed if own_ball else near_opp((bp[0] + 8.0 * bv[0], bp[1] + 8.0 * bv[1])) > 3.0
+        if tick >= MEM[2] and free and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             best, bs = None, GAP
             if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
                 MEM[2] = tick + 40      # he does not see it this time
@@ -571,6 +573,6 @@ def decide(game_state, player_state, history):
     best = MEM[4] or home
     if line in RUNNERS and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
         return go(best, min(0.8, 0.35 + 4.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
-    if helper and dist(pos, best) > (2.0 if pressed else 4.0):
-        return go(best, 0.45)
+    if helper and dist(pos, best) > (2.0 if pressed else 4.0) or ba > 0.55 and adv(best) > adv(pos) + 0.05:
+        return go(best, 0.5)   # a team-mate needs him, or the attack leaves him behind
     return shift(best, burst)
