@@ -62,6 +62,20 @@ To use a team in the app, copy `teams/<club>.yaml` to `data/configs/teams/` and 
 
 Osasuna normally play with a back four; their only line-up in the set is the back five of the match at Real Madrid. Where the reports say nothing about a setting, it was fitted to the season averages.
 
+## Players
+
+`data/players.txt` rates speed, technique, strength, dribbling, stamina, passing and shooting, and for 144 players also the mental attributes: vision, decisions, composure, anticipation, movement off the ball, positioning and flair. The others get values that are usual for their position. All ratings are estimates.
+
+## Longer matches
+
+A match that lasts longer than 18 simulated minutes would bring more of everything. The strategies then alternate attacking phases with calm possession, so that the totals stay close to those of a real match (per club and match, simulated / real):
+
+| Length | Shots | On target | Goals | Corners | Fouls | Offsides |
+|---|---|---|---|---|---|---|
+| 18 minutes, 182 matches | 0.94 | 0.83 | 0.94 | 0.86 | 0.88 | 0.95 |
+| 45 minutes, 91 matches | 1.11 | 0.92 | 0.98 | 1.26 | 0.93 | 0.83 |
+| 45 minutes, before | 2.34 | 2.14 | 2.34 | 2.20 | 1.95 | 2.37 |
+
 ## How the settings were found
 
 `tools/calibrate_clubs.py play` simulates round robins in which the settings of all clubs are shifted at random. `fit` estimates from these matches what each setting does and suggests the settings that bring every club closest to its season. Settings known from the reports above may only move a little. A setting whose effect is not significant stays where it is.
