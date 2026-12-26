@@ -639,7 +639,8 @@ def decide(game_state, player_state, history):
             a = max(a, edge - 0.13 + 0.1 * T["behind"])
     a = min(a, edge) if line not in ("CB", "DM") else a
     burst = False
-    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25):
+    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25
+                     or line in ("FB", "WB") and T["overlap"] > 0.3 and side * d * (bp[1] - cy) < 0):
         wide_ball = abs(bp[1] - gy) > 13
         far = 1.0 if bp[1] < gy else -1.0
         burst = ba > 0.72
@@ -651,6 +652,8 @@ def decide(game_state, player_state, history):
             home = at(min(edge, 0.88 if wide_ball else 0.84), gy + far * 1.5)
         elif line == "CM":
             home = at(0.8, gy + far * 5.0)
+        elif line in ("FB", "WB"):
+            home = at(0.8, gy + far * 13.0)      # the full-back away from the ball arrives at the far corner of the box
         else:
             home = at(a, y)
     else:
