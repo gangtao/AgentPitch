@@ -13,7 +13,7 @@ PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a s
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
-GAP = 4.0   # how open the way and the gap must be for it, in metres
+GAP = 3.0   # how open the way and the gap must be for it, in metres
 NEAR = 9.0 + 4.0 * max(0.0, 1.0 - T["keep"])   # how close the helpers of the man on the ball come
 UP = {"CB": 0.33, "FB": 0.12, "WB": 0.08, "DM": 0.18, "CM": 0.12}   # how far behind the ball they are then
 JOIN = 0.4 + 0.5 * T["commit"]   # how strictly
@@ -548,8 +548,8 @@ def decide(game_state, player_state, history):
                         best, bs = t, s
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
-                MEM[2] = MEM[1] + REST * (1.5 if line == "ST" else 0.8)
-        if own_ball and adv(pos) > off + 0.03:
+                MEM[2] = MEM[1] + REST * (1.0 if line == "ST" else 0.6)
+        if own_ball and adv(pos) > off + 0.05:
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.0)
@@ -562,7 +562,7 @@ def decide(game_state, player_state, history):
     # chooses first. He keeps it for a second only, so they move while the pass to him is on its way.
     # The others look for space around their place.
     helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:3]
-    helper = me_id in helpers and not asleep and not burst      # with the ball near the box the attackers stay in it
+    helper = me_id in helpers and not asleep and not burst and line != "ST"     # near the box the attackers stay in it
     if man != MEM[8]:
         MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
     if tick >= MEM[5]:
@@ -578,9 +578,9 @@ def decide(game_state, player_state, history):
             if t[1] < 1.5 or t[1] > H - 1.5 or m > (16.0 if helper else 12.0) or m > 0.1 and adv(t) > max(edge, adv(home)):
                 continue
             room, away = min(9.0, near_opp(t)), dist(t, hub)
-            s = 0.4 * room + 50.0 * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.2 * dist(t, pos)
+            s = 0.4 * room + (80.0 if line in RUNNERS else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.2 * dist(t, pos)
             s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
-            s += 10.0 * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+            s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
                 if q != man:
                     s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
