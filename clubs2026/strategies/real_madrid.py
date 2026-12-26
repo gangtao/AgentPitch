@@ -3,8 +3,8 @@
 T = {'press': 0, 'line': 0.42, 'keep': 1.02, 'direct': 0.08, 'width': 1.0, 'overlap': 0.6, 'cross': 0.5, 'commit': 0.99, 'behind': 0.46, 'mark': 0.37, 'left': 0.7, 'shoot': 0.0114, 'long': 1.29}
 # Slot: line, tactical side (+ = left). The list follows the roster order.
 S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('DM', -0.1), ('DM', 0.1), ('WG', -0.38), ('AM', 0.0), ('WG', 0.38), ('ST', 0.0)]
-# we attack, my run ends, my next run starts, its y, where I offer myself, when I look again, my form of the moment, until when
-MEM = [None, 0, 0, 0, None, 0, 0.5, 0]
+# we attack, my run ends, my next run starts, its y, where I offer myself, when I look again, my form of the moment, until when, whom I help
+MEM = [None, 0, 0, 0, None, 0, 0.5, 0, None]
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
 STARS = 0.02   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
@@ -428,12 +428,16 @@ def decide(game_state, player_state, history):
             k += 3
         return 36 + dist(p, (bx, by)), (bx, by)
 
+    hub, man = bp, cid      # where the ball is or arrives, and who has it then
     if cid is None:
         k, spot = reach(pos, 0.72)
-        rank = 0
+        rank, first = 0, 99.0
         for q, p in mates:
-            if p["role"] != "GK" and reach(p["position"], 0.72)[0] < k:
-                rank += 1
+            if p["role"] != "GK":
+                there = reach(p["position"], 0.72)
+                rank += there[0] < k
+                if there[0] < first:
+                    first, hub, man = there[0], there[1], q
         if rank == 0 or (rank == 1 and k < 15 and line not in ("CB",)):
             return go(spot)
 
@@ -513,20 +517,18 @@ def decide(game_state, player_state, history):
             home = at(a, y)
     else:
         home = at(a, y)
-    pressed = own_ball and near_opp(P[cid]["position"]) < 3.0
+    pressed = near_opp(hub) < 3.0
     if line in RUNNERS and 0.25 < ba < 0.8:
         # Run in behind when a team-mate has time on the ball, into the widest gap, and not two side by side.
         # Nobody knows when the pass comes: who starts too early is offside.
-        # A pass to a free man is as good a signal: the runner goes while it is on its way.
-        free = not pressed if own_ball else near_opp((bp[0] + 8.0 * bv[0], bp[1] + 8.0 * bv[1])) > 3.0
-        if tick >= MEM[2] and free and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
+        if tick >= MEM[2] and not pressed and adv(pos) > off - RUNNERS[line] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             best, bs = None, GAP
             if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
                 MEM[2] = tick + 40      # he does not see it this time
             elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12 and dist(p["position"], pos) < 15.0]:
                 for k in (0.0, 5.0, -5.0, 10.0, -10.0):
                     t = at(off + 0.05, pos[1] + k)
-                    s = min(8.0, near_opp(t)) + 0.5 * min(4.0, lane(bp, t)) - 0.2 * abs(k)
+                    s = min(8.0, near_opp(t)) + 0.5 * min(4.0, lane(hub, t)) - 0.2 * abs(k)
                     if s > bs:
                         best, bs = t, s
             if best is not None:
@@ -542,14 +544,17 @@ def decide(game_state, player_state, history):
         if abs(near[1] - cy) > 8.0 and cid != me_id and adv(pos) < ba + 0.12 and tick % 80 < 80 * T["overlap"]:
             return go(at(min(ba + 0.16, off - 0.006), cy + d * H * 0.45 * (1 if side > 0 else -1)), 1.0)
     # Offer yourself: the three nearest to the man on the ball come close, each at another angle, the nearest
-    # chooses first. The others look for space around their place.
-    helpers = [q for _, q in sorted([(dist(p["position"], bp), q) for q, p in mates if p["role"] != "GK" and q != cid] + [(dist(pos, bp), me_id)])][:3]
-    helper = own_ball and me_id in helpers and not asleep
+    # chooses first. He keeps it for a second only, so they move while the pass to him is on its way.
+    # The others look for space around their place.
+    helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:3]
+    helper = me_id in helpers and not asleep
+    if man != MEM[8]:
+        MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
     if tick >= MEM[5]:
         MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
         spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
         if helper:
-            spots += [(bp[0] + r * x, bp[1] + r * z) for r in (NEAR, NEAR + 5.0) for x, z in RING]
+            spots += [(hub[0] + r * x, hub[1] + r * z) for r in (NEAR, NEAR + 5.0) for x, z in RING]
         first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]] if helper else []
         k, best, bs = 0, home, -99.0
         for t in spots:
@@ -557,17 +562,16 @@ def decide(game_state, player_state, history):
             m = dist(t, home)
             if t[1] < 1.5 or t[1] > H - 1.5 or m > (16.0 if helper else 12.0) or m > 0.1 and adv(t) > max(edge, adv(home)):
                 continue
-            room, away = min(9.0, near_opp(t)), dist(t, bp)
+            room, away = min(9.0, near_opp(t)), dist(t, hub)
             s = 0.4 * room + 50.0 * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.12 * dist(t, pos)
             s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
-            if own_ball:
-                s += 10.0 * chance(1.28 + 0.168 * lane(bp, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+            s += 10.0 * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
-                if q != cid:
+                if q != man:
                     s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
             for o in first:
                 # not the same way as somebody who is nearer
-                if (o[0] - bp[0]) * (t[0] - bp[0]) + (o[1] - bp[1]) * (t[1] - bp[1]) > 0.75 * dist(o, bp) * away:
+                if (o[0] - hub[0]) * (t[0] - hub[0]) + (o[1] - hub[1]) * (t[1] - hub[1]) > 0.75 * dist(o, hub) * away:
                     s -= 2.0
             if s > bs:
                 best, bs = t, s
@@ -578,7 +582,7 @@ def decide(game_state, player_state, history):
     late = adv(best) - adv(pos)
     if ba > 0.5 and late > 0.06 and line != "CB":
         return go(best, min(0.68, 0.4 + 2.5 * late))   # the attack must not leave him behind
-    if helper and dist(pos, best) > (2.0 if pressed else 4.0):
+    if helper and dist(pos, best) > 2.5:
         return go(best, 0.5)
     if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
         return go(best, 0.7)     # a quick step away from his marker
