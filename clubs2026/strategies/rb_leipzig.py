@@ -14,7 +14,6 @@ WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cr
 SLACK = 0.01 + 0.035 * T["behind"]   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
 GAP = 3.0   # how open the way and the gap must be for it, in metres
-HELP = 3 if T["keep"] > 0.5 else 2   # how many help the man on the ball
 NEAR = 9.0 + 4.0 * max(0.0, 1.0 - T["keep"])   # how close the helpers of the man on the ball come
 UP = {"CB": 0.33, "FB": 0.12, "WB": 0.08, "DM": 0.18, "CM": 0.12}   # how far behind the ball they are then
 JOIN = 0.4 + 0.5 * T["commit"]   # how strictly
@@ -559,37 +558,29 @@ def decide(game_state, player_state, history):
         near = P[cid]["position"]
         if abs(near[1] - cy) > 8.0 and cid != me_id and adv(pos) < ba + 0.12 and tick % 80 < 80 * T["overlap"]:
             return go(at(min(ba + 0.16, off - 0.006), cy + d * H * 0.45 * (1 if side > 0 else -1)), 1.0)
-    # Offer yourself: the two or three nearest to the man on the ball come close, each at another angle, the nearest
+    # Offer yourself: the three nearest to the man on the ball come close, each at another angle, the nearest
     # chooses first. He keeps it for a second only, so they move while the pass to him is on its way.
-    helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:HELP]
+    # The others look for space around their place.
+    helpers = [q for _, q in sorted([(dist(p["position"], hub), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub), me_id)])][:3]
     helper = me_id in helpers and not asleep and not burst and line != "ST"     # near the box the attackers stay in it
     if man != MEM[8]:
         MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
-    if not helper:
-        # the others look for space around their place
-        best, bs = home, -9.0
-        for k in ((0, 0), (0, 4.5), (0, -4.5), (0 if line == "ST" else -4.0, 0)):
-            t = (home[0] + d * k[0], home[1] + k[1])
-            if 1.5 < t[1] < H - 1.5:
-                away = dist(t, hub)
-                s = min(8.0, near_opp(t)) - 0.25 * (abs(k[0]) + abs(k[1])) + (0.7 * min(4.0, lane(hub, t)) if 9.0 < away < 30.0 else min(0.0, away - 9.0))
-                if s > bs:
-                    best, bs = t, s
-        MEM[4], MEM[5] = best, 0
-    elif tick >= MEM[5]:
+    if tick >= MEM[5]:
         MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
-        spots = [home] + [(hub[0] + r * x, hub[1] + r * z) for r in (NEAR, NEAR + 5.0) for x, z in RING]
-        first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]]
+        spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
+        if helper:
+            spots += [(hub[0] + r * x, hub[1] + r * z) for r in (NEAR, NEAR + 5.0) for x, z in RING]
+        first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]] if helper else []
         k, best, bs = 0, home, -99.0
         for t in spots:
             k += 1
             m = dist(t, home)
-            if t[1] < 1.5 or t[1] > H - 1.5 or m > 16.0 or m > 0.1 and adv(t) > max(edge, adv(home)):
+            if t[1] < 1.5 or t[1] > H - 1.5 or m > (16.0 if helper else 12.0) or m > 0.1 and adv(t) > max(edge, adv(home)):
                 continue
             room, away = min(9.0, near_opp(t)), dist(t, hub)
-            s = 0.4 * room + (80.0 if line in RUNNERS else 50.0) * value(t, player_state) - 0.12 * m - 0.2 * dist(t, pos)
+            s = 0.4 * room + (80.0 if line in RUNNERS else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m - 0.2 * dist(t, pos)
             s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
-            s += 10.0 * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+            s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
                 if q != man:
                     s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
@@ -602,10 +593,12 @@ def decide(game_state, player_state, history):
         MEM[4] = best
     best = MEM[4] or home
     if line in RUNNERS and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
-        return go(best, 0.8)   # the forwards get up with the attack
+        return go(best, min(0.8 if burst else 0.65, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
     late = adv(best) - adv(pos)
     if ba > 0.5 and late > 0.08 and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
-        return go(best, min(0.58, 0.3 + 2.0 * late))   # the attack must not leave him behind
+        return go(best, min(0.62, 0.35 + 2.0 * late))   # the attack must not leave him behind
     if helper and dist(pos, best) > 3.5:
         return go(best, 0.45)
+    if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
+        return go(best, 0.7)     # a quick step away from his marker
     return shift(best, burst)
