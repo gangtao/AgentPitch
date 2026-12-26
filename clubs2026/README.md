@@ -92,7 +92,7 @@ Forty-five minutes come closest to real football, because players then also have
 | Metres per minute and player | 115 | 162 | 110 |
 | Standing or walking | 65% | 49% | 73% |
 | Faster than 5.5 m/s | 2.6% | 9.8% | 4.3% |
-| Passes per club | 404 | 236 | 363 |
+| Passes per club | 404 | 236 | 362 |
 
 ## How the settings were found
 
