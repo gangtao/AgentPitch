@@ -57,6 +57,19 @@ Players have the ball for about three minutes per match; what they do without it
 - **Late arrival** at the edge of the box when the ball reaches the goal line.
 - Do not stand within 8 of another team-mate, and do not run towards the carrier when he has space.
 
+## Stars
+
+Every record in `game_state["players"]` holds the attributes of that player, also of opponents. In reality the top scorer has about 30% of his team's goals and the main shooter 11-28% of the shots, the main creator plays the last pass before every fifth to eighth shot. Without its star a good team loses little: he changes who creates and finishes more than how much.
+
+- Star value: `max(0, min(1, (max(dribbling, shooting, passing) - 15) / 4))`.
+- Pass selection: past the halfway line add up to 0.02 x star value x chance of arriving. More makes the attack predictable.
+- Chance value of a receiver: x (0.4 + shooting / 25), and less with a defender within 4.5.
+- Dribbler (17+): halve his fear of a duel, isolate him on the wing. Below 14: lay the ball off when somebody is on his back.
+- Shooter (17+): accepts worse chances from distance. A striker shoots from inside the box; long shots belong to midfielders and wingers.
+- Creator (`passing` 17+): stands between the lines, gets the ball facing the goal, takes corners and free kicks.
+- Two holding midfielders: the better attacker goes forward, the other one stays.
+- Defending: let the marker of a star stay closer, never leave him to follow the ball; when a dribbler of 17+ has the ball the second man comes within 2.
+
 ## Defensive block
 Aliases: block, defensive shape, 防守阵型, 防守落位
 
