@@ -7,7 +7,7 @@ S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('WM
 MEM = [None, 0, 0, 0, None, 0, 0.5, 0, None]
 MOMENT = [-9, 0, 0]   # last tick with the ball, when to think again, what decides chance until then
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
-CYCLE = 400   # ticks from one attack to the next in a long match
+CYCLE = 550   # ticks from one attack to the next in a long match
 STARS = 0.005   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
 PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
@@ -125,7 +125,7 @@ def decide(game_state, player_state, history):
     near = max(0.0, min(1.0, (ba - 0.6) / 0.22))
     hold = HOLD * (1.0 - 0.65 * near)
     if quiet:
-        MEM[2] = max(MEM[2], game_state["tick"] + 10 + 13 * idx % 70)   # not all runs start at once afterwards
+        MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
     off = max(0.5, ba, depth[1] if len(depth) > 1 else 0.9)
@@ -669,7 +669,7 @@ def decide(game_state, player_state, history):
                         best, bs = t, s
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
-                MEM[2] = MEM[1] + REST * (1.0 if line == "ST" else 0.6)
+                MEM[2] = MEM[1] + REST * (1.0 if line == "ST" else 0.6) * min(1.0, 0.1 + tempo)
         if own_ball and adv(pos) > off + 0.05:
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:

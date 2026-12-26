@@ -82,8 +82,17 @@ A match that lasts longer than 18 simulated minutes would bring more of everythi
 | Length | Shots | On target | Goals | Corners | Fouls | Offsides |
 |---|---|---|---|---|---|---|
 | 18 minutes, 273 matches | 0.93 | 0.85 | 1.04 | 0.90 | 0.87 | 0.93 |
-| 45 minutes, 91 matches | 1.06 | 0.89 | 1.14 | 1.10 | 0.83 | 0.54 |
+| 45 minutes, 182 matches | 0.97 | 0.87 | 1.08 | 1.00 | 0.88 | 0.76 |
 | 45 minutes, before | 2.34 | 2.14 | 2.34 | 2.20 | 1.95 | 2.37 |
+
+Forty-five minutes come closest to real football, because players then also have time to walk and to pass:
+
+| | Real | 18 minutes | 45 minutes |
+|---|---|---|---|
+| Metres per minute and player | 115 | 162 | 110 |
+| Standing or walking | 65% | 49% | 73% |
+| Faster than 5.5 m/s | 2.6% | 9.8% | 4.3% |
+| Passes per club | 404 | 236 | 362 |
 
 ## How the settings were found
 
@@ -223,6 +232,6 @@ What still differs from reality:
 
 - **Shots, shots on target and expected goals** are 7 to 15% too low, **crosses** a fifth. Barcelona and Manchester City have a little less of the ball than in reality.
 - **Strikers** take too many of the shots, defenders and holding midfielders too few. Dribblers do not stand out enough.
-- **Fast running** takes four times its real share, and the last line stands about 9 m deeper.
+- **Fast running** takes four times its real share in 18-minute matches, less than twice in 45-minute ones. The last line stands about 9 m deeper.
 - **Throw-ins, goal kicks and passes** are fewer, because a match is packed into 18 minutes. Dribbles and tackles are counted per duel and cannot be compared one to one.
 - **The result of a single match** cannot be predicted.
