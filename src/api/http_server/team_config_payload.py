@@ -32,6 +32,13 @@ class TeamPlayerPayload(BaseModel):
     height_cm: Optional[int] = Field(default=None, ge=150, le=215)
     jumping: Optional[int] = Field(default=None, ge=1, le=20)
     heading: Optional[int] = Field(default=None, ge=1, le=20)
+    vision: Optional[int] = Field(default=None, ge=1, le=20)
+    decisions: Optional[int] = Field(default=None, ge=1, le=20)
+    composure: Optional[int] = Field(default=None, ge=1, le=20)
+    anticipation: Optional[int] = Field(default=None, ge=1, le=20)
+    off_ball: Optional[int] = Field(default=None, ge=1, le=20)
+    positioning: Optional[int] = Field(default=None, ge=1, le=20)
+    flair: Optional[int] = Field(default=None, ge=1, le=20)
 
 
 class TeamConfigPayload(BaseModel):

@@ -78,13 +78,14 @@ def test_a_defender_blocks_what_he_can_reach(build, spot, blocked):
 
 
 def test_a_ricochet_surprises_both_teams(build):
-    _, are, _ = build()
+    gsm, are, _ = build()
     physics = are.physics
+    a, b = gsm.state.players["team_a_4"], gsm.state.players["team_b_4"]
     are._last_touching_team, physics._touch_tick = "team_b", 10
     physics._ricochet = False
-    assert physics._alertness(12, "team_b") == 1.0 > physics._alertness(12, "team_a")
+    assert physics._alertness(12, b) == 1.0 > physics._alertness(12, a)
     physics._ricochet = True
-    assert physics._alertness(12, "team_b") == physics._alertness(12, "team_a") < 0.2
+    assert physics._alertness(12, b) == physics._alertness(12, a) < 0.2
 
 
 def test_a_defender_next_to_the_crosser_blocks_crosses_behind(build):

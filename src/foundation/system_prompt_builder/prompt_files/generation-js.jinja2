@@ -1,4 +1,4 @@
-{# version: 1.12 #}
+{# version: 1.13 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -58,6 +58,8 @@ player_state = {
     save: Number, discipline: Number, dribbling: Number,
     passing: Number, shooting: Number, stamina: Number,
     height_cm: Number, jumping: Number, heading: Number,  // play in the air
+    vision: Number, decisions: Number, composure: Number, anticipation: Number,
+    off_ball: Number, positioning: Number, flair: Number,  // mental attributes
     current_health: Number,
     sprint_energy: Number,      // 0-100, see BALL FLIGHT AND MOMENTUM
     cooldown_remaining: Number,
@@ -242,6 +244,20 @@ BEFORE passing forward. Defenders — hold a coordinated high line to trap
 goal-hangers.
 
 === SECTION 9: ATTRIBUTE REFERENCE ===
+  Mental attributes (every player in game_state carries them too):
+  vision: sees passes into space and through balls that others miss.
+  decisions: how often he picks the best of his options.
+  composure: how little an opponent close to him spoils accuracy and choice.
+  anticipation: reacts early to passes and loose balls (done by the engine).
+  off_ball: when and where he runs and offers himself.
+  positioning: marking and cover; low values lose their man now and then.
+  flair: now and then tries what nobody expects. The engine lets such a kick
+    or trick surprise the opponents, so it often comes off.
+  Football is chance, not law. Turn scores into probabilities: take the best
+  option most of the time, a clever, calm player more often than a poor one or
+  one under pressure. For repeatable chance use the tick and the player's
+  number, for example ((tick // 10) * 7919 + index * 104729) % 1000 / 1000.
+
 9 attributes (range 1-20): speed, skill, strength, save, discipline,
 dribbling, passing, shooting, stamina. Read from player_state.
 

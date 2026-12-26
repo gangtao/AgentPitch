@@ -28,6 +28,10 @@ if TYPE_CHECKING:
 Phase = Literal["PRE_MATCH", "KICK_OFF", "IN_PLAY", "GOAL_SCORED", "HALF_TIME", "FULL_TIME"]
 
 
+# Issue #216: what goes on in a player's head.
+MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair")
+
+
 @dataclass
 class GameState:
     """
@@ -270,6 +274,14 @@ class GameStateManager:
             "height_cm": rating("height_cm", ROLE_HEIGHT_CM[attr.role]),
             "jumping": rating("jumping", attr.strength),
             "heading": rating("heading", attr.skill),
+            # Issue #216: what goes on in his head.
+            "vision": rating("vision", rating("passing", attr.skill)),
+            "decisions": rating("decisions", attr.skill),
+            "composure": rating("composure", (attr.skill + attr.discipline + 1) // 2),
+            "anticipation": rating("anticipation", attr.skill),
+            "off_ball": rating("off_ball", attr.skill),
+            "positioning": rating("positioning", attr.discipline),
+            "flair": rating("flair", attr.dribbling),
             # Issue #38 (Law 12) card bookkeeping. sent_off players are
             # excluded from build_tick_snapshot — they stop receiving
             # callbacks and are invisible to every engine phase.
@@ -529,6 +541,7 @@ class GameStateManager:
             "height_cm": p["height_cm"],
             "jumping": p["jumping"],
             "heading": p["heading"],
+            **{key: p[key] for key in MENTAL if key in p},
             "yellow_cards": p.get("yellow_cards", 0),
             "current_health": p.get("current_health", 100.0),
             "sprint_energy": round(p.get("sprint_energy", 100.0), 1),
