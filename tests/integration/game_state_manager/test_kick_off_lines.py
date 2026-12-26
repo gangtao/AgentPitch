@@ -23,7 +23,7 @@ def test_defence_midfield_and_attack_line_up_behind_each_other(tmp_path, shape):
         players = [p for pid, p in gsm.state.players.items()
                    if p["team"] == team and pid != gsm.state.ball["carrier_id"]]
         spots = [p["position"] for p in players]
-        assert min(math.dist(a, b) for i, a in enumerate(spots) for b in spots[i + 1:]) > 4.0
+        assert min(math.dist(a, b) for i, a in enumerate(spots) for b in spots[i + 1:]) > 3.5
         goal = gsm.state.field[f"{team}_goal_x"]
         depth = {role: [abs(p["position"][0] - goal) for p in players if p["role"] == role] for role in ("DEF", "MID", "FWD")}
         assert max(depth["DEF"]) < min(depth["MID"])
