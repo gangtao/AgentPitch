@@ -182,6 +182,12 @@ class SimulationConfig(BaseModel):
     goal_reset_ticks: int = Field(default=30, ge=1, le=300)
     half_time_pause_ticks: int = Field(default=60, ge=1, le=600)
 
+    # Match length, in simulated minutes, at which the probabilities below
+    # give the numbers of a real 90-minute match. Matches of another length
+    # scale tiredness and injuries, and longer ones also fouls, so that the
+    # totals stay the same. Physics and success rates never change. 0 = off.
+    reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0)
+
     # Issue #83 — single-elimination (knockout) rules. When True, a match
     # level at full time plays extra time and, if still level, a penalty
     # shootout (cup_runner passes --knockout for knockout rounds only).
