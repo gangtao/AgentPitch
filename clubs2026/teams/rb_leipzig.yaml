@@ -21,6 +21,13 @@ players:
   discipline: 16
   offensive: 5
   penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 14
+  off_ball: 3
+  positioning: 15
+  flair: 4
 - name: Baku
   number: 17
   role: DEF
@@ -38,6 +45,13 @@ players:
   discipline: 14
   offensive: 14
   penalty: 11
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 10
 - name: Lukeba
   number: 23
   role: DEF
@@ -55,6 +69,13 @@ players:
   discipline: 14
   offensive: 14
   penalty: 5
+  vision: 12
+  decisions: 15
+  composure: 15
+  anticipation: 16
+  off_ball: 11
+  positioning: 16
+  flair: 9
 - name: Orbán
   number: 4
   role: DEF
@@ -72,6 +93,13 @@ players:
   discipline: 14
   offensive: 14
   penalty: 8
+  vision: 11
+  decisions: 14
+  composure: 14
+  anticipation: 15
+  off_ball: 10
+  positioning: 15
+  flair: 5
 - name: Raum
   number: 22
   role: DEF
@@ -89,6 +117,13 @@ players:
   discipline: 14
   offensive: 14
   penalty: 10
+  vision: 17
+  decisions: 14
+  composure: 14
+  anticipation: 13
+  off_ball: 15
+  positioning: 10
+  flair: 12
 - name: Banzuzi
   number: 6
   role: MID
@@ -106,6 +141,13 @@ players:
   discipline: 13
   offensive: 13
   penalty: 10
+  vision: 13
+  decisions: 14
+  composure: 14
+  anticipation: 14
+  off_ball: 14
+  positioning: 12
+  flair: 13
 - name: El Aynaoui
   number: 21
   role: MID
@@ -123,6 +165,13 @@ players:
   discipline: 13
   offensive: 13
   penalty: 11
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 13
 - name: Baumgartner
   number: 14
   role: MID
@@ -140,6 +189,13 @@ players:
   discipline: 13
   offensive: 13
   penalty: 14
+  vision: 13
+  decisions: 15
+  composure: 14
+  anticipation: 15
+  off_ball: 17
+  positioning: 11
+  flair: 12
 - name: Gruda
   number: 10
   role: FWD
@@ -157,6 +213,13 @@ players:
   discipline: 13
   offensive: 13
   penalty: 13
+  vision: 14
+  decisions: 15
+  composure: 15
+  anticipation: 15
+  off_ball: 15
+  positioning: 13
+  flair: 16
 - name: Rômulo
   number: 40
   role: FWD
@@ -174,6 +237,13 @@ players:
   discipline: 10
   offensive: 9
   penalty: 14
+  vision: 11
+  decisions: 13
+  composure: 14
+  anticipation: 14
+  off_ball: 15
+  positioning: 6
+  flair: 12
 - name: Nusa
   number: 7
   role: FWD
@@ -191,3 +261,10 @@ players:
   discipline: 10
   offensive: 9
   penalty: 12
+  vision: 12
+  decisions: 12
+  composure: 14
+  anticipation: 12
+  off_ball: 14
+  positioning: 6
+  flair: 18
