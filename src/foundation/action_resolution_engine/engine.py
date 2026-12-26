@@ -57,6 +57,9 @@ DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 RESTART_ARRIVAL_RADIUS = 0.5
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
+# A longer match has more challenges, but far from in proportion: teams keep the
+# ball more calmly. The foul chance falls with this power of the length.
+FOULS_BY_LENGTH = 0.35
 # Issue #135 — a pass of this length has the full error (3D physics only), and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
@@ -718,6 +721,18 @@ class ActionResolutionEngine:
         v = getattr(sim, name, default)
         return v if isinstance(v, (int, float)) and not isinstance(v, bool) else default
 
+    def _match_scale(self) -> float:
+        """Reference length / length of this match: 0.5 when it lasts twice as long, 1.0 when switched off.
+
+        Physics never changes. Only what should happen a certain number of
+        times in a match, however long it is, uses this factor.
+        """
+        reference = self._sim_float("reference_minutes", 0.0)
+        minutes = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "duration_minutes", None)
+        if reference <= 0.0 or not isinstance(minutes, (int, float)) or minutes <= 0:
+            return 1.0
+        return max(0.1, min(2.0, reference / minutes))
+
     def _pass_max_deviation(self) -> float:
         return self._sim_float("pass_max_deviation", 8.0)
 
@@ -965,8 +980,9 @@ class ActionResolutionEngine:
             return
         self.gsm.recover_knocks(tick)
         health_max = self._health_max()
-        tackle_prob = self._sim_float("injury_tackle_prob", 0.0)
-        base_rate = self._sim_float("injury_base_rate", 0.0)
+        scale = self._match_scale()
+        tackle_prob = self._sim_float("injury_tackle_prob", 0.0) * scale
+        base_rate = self._sim_float("injury_base_rate", 0.0) * scale
 
         risks: list[tuple[str, float, str, str | None]] = []
         for tackler_id in sorted(tackle_records):
@@ -1048,6 +1064,7 @@ class ActionResolutionEngine:
         if not hasattr(self.gsm, "adjust_health"):
             return  # mock GSM in tests
         drain_factor = self._health_drain_factor()
+        scale = self._match_scale()  # as tired after 90 minutes, whatever the length
         for pid, action in validated_actions.items():
             pstate = snap.get("players", {}).get(pid, {})
             stamina = pstate.get("stamina", 10)
@@ -1067,7 +1084,7 @@ class ActionResolutionEngine:
                 delta = 0.0
             if delta != 0.0:
                 try:
-                    self.gsm.adjust_health(pid, delta)
+                    self.gsm.adjust_health(pid, delta * scale)
                 except Exception:
                     pass  # defensive: mock GSM with non-functional adjust_health
 
@@ -1909,7 +1926,7 @@ class ActionResolutionEngine:
         offensive = self.gsm.build_player_state(pid).get("offensive", 10)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        probability = base * (offensive / 10.0)
+        probability = base * (offensive / 10.0) * min(1.0, self._match_scale()) ** FOULS_BY_LENGTH
         if self._is_in_penalty_area(spot, team, snap):
             probability *= self._sim_float("foul_box_caution", 0.25)
         return probability

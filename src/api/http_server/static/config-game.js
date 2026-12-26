@@ -72,6 +72,7 @@ const GAME_FIELDS = {
     fields: [
       { key: 'goal_reset_ticks', label: 'GOAL RESET TICKS', min: 0, max: 300, unit: 'ticks' },
       { key: 'half_time_pause_ticks', label: 'HALF TIME PAUSE TICKS', min: 0, max: 300, unit: 'ticks' },
+      { key: 'reference_minutes', label: 'REFERENCE LENGTH', min: 0, max: 120, step: 1, unit: 'minutes that stand for 90 (0 = off)' },
       { key: 'min_player_separation', label: 'MIN PLAYER SEPARATION', min: 0, max: 5, unit: 'units' }
     ]
   },
@@ -410,6 +411,7 @@ function _getDefaultValue(key) {
     health_floor: 0.6,
     goal_reset_ticks: 30,
     half_time_pause_ticks: 60,
+    reference_minutes: 18,
     min_player_separation: 1.0,
     formation_snap_enabled: false,
     offside_enabled: true,

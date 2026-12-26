@@ -19,11 +19,20 @@ The Game tab controls simulation physics and rules for every match. These values
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
 | Tick Rate | `10` | ticks/sec | How many simulation steps run per real second. Higher values increase physics fidelity at the cost of CPU. |
-| Duration | `5` | minutes | Length of a match (full 90 minutes = two halves of 45). |
+| Duration | `5` | minutes | Simulated length of a match. The match clock always shows 90 minutes; see [Match length](#match-length). |
 | Field Width | `100` | units | Horizontal span of the pitch. |
 | Field Height | `60` | units | Vertical span of the pitch. |
 | Goal Width | `7.32` | units | Distance between the posts. Stored as `goal_height` in config files, a name from the flat model. |
 | Default Seed | `42` | integer | Random seed used when a match config does not specify one, ensuring reproducible results. |
+
+### Match length
+
+A match is simulated in fewer minutes than the 90 it stands for. At **18 minutes** the 2026 clubs produce about as many shots, fouls, corners and goals as real matches. Ball and players always move at real speed, so the number of attacks depends on the length you choose:
+
+- **Reference Length** (`reference_minutes`, default `18`) is the length at which tiredness, injuries and fouls match a real game. In matches of another length the engine scales them: after 30 minutes players are as tired as after 18, and just as many get hurt. Set `0` to switch this off.
+- Success rates (passes, shots, duels, saves) never change with the length.
+- A strategy can do the same for its tempo: `tick + ticks_remaining` is the length of the match in ticks.
+- Matches shorter than 18 minutes have fewer chances and goals, in proportion to their length.
 
 ### B. Action mechanics
 
