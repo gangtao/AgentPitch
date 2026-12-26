@@ -958,7 +958,8 @@ class GameStateManager:
 
         Each non-kicker is moved minimally:
           1. Start from the player's formation anchor.
-          2. Clamp x into the player's own half (±0.5u margin from the line).
+          2. Clamp x into the player's own half (±0.5u margin from the line,
+             midfielders 13% of the field width behind it).
           3. If the result is still inside the center circle, push x further
              outward (along their own-half direction) to land exactly on the
              circle boundary at the same y.
@@ -980,7 +981,9 @@ class GameStateManager:
         # field that's 9.15u; scaling by field_width keeps the rule consistent
         # if the configured field is non-100m.
         circle_r = fw * 0.0915
-        margin = 0.5  # keep non-kickers off the literal halfway line
+        # Keep non-kickers off the literal halfway line. Midfielders line up
+        # behind the forwards: both roles are anchored at or beyond it.
+        margins = {"MID": 0.13 * fw}
 
         for pid, pstate in self.state.players.items():
             if pstate.get("sent_off", False):
@@ -996,6 +999,7 @@ class GameStateManager:
             own_half_low = team_goal_x < center_x
 
             ax, ay = pstate["formation_position"]
+            margin = margins.get(pstate["role"], 0.5)
             # Step 1: clamp x into own half.
             if own_half_low:
                 x = min(ax, center_x - margin)
