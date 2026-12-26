@@ -5,6 +5,7 @@ T = {'press': 0.36, 'line': 0.42, 'keep': 1.3, 'direct': 0.85, 'width': 1.0, 'ov
 S = [('GK', 0.0), ('FB', -0.37), ('CB', -0.12), ('CB', 0.12), ('FB', 0.37), ('WM', -0.36), ('DM', -0.1), ('CM', 0.1), ('WM', 0.36), ('ST', -0.12), ('ST', 0.1)]
 MEM = [None, 0, 0]   # we attack, my run ends, my next run starts
 HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
+STARS = 0.02   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
 PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
@@ -70,9 +71,17 @@ def decide(game_state, player_state, history):
         r = (dx * dx + (p[1] - gy) ** 2) ** 0.5 + 0.1
         return 0.9 * 2.718 ** (-0.144 * r) * (dx / r) ** 1.3
 
-    def value(p):
+    def star(p):
+        """0 for an ordinary player, 1 for one of the best in what he does with the ball."""
+        return max(0.0, min(1.0, (max(p["dribbling"], p["shooting"], p["passing"]) - 15.0) / 4.0))
+
+    def value(p, who=None):
         a, w = adv(p), abs(p[1] - gy)
-        v = 0.008 + 0.12 * a * a * a + 0.75 * xg(p)
+        chance_ = 0.75 * xg(p)
+        if who is not None:
+            # worth more at the feet of a finisher, less with a defender at his back
+            chance_ *= (0.4 + who["shooting"] / 25.0) * (0.55 + 0.45 * min(1.0, near_opp(p) / 4.0))
+        v = 0.008 + 0.12 * a * a * a + chance_
         if w > 12.0 and a > 0.62:
             v += WING * min(1.0, (a - 0.62) / 0.14)   # from here he can cross
         return v
@@ -144,10 +153,12 @@ def decide(game_state, player_state, history):
                     prob, loft = pl, 28.0
             if p["role"] == "GK":
                 prob *= 0.9
-            gain = value(lead) + T["direct"] * 0.05 * max(0.0, adv(lead) - adv(pos))
+            gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, adv(lead) - adv(pos))
             loss = (0.010 + 0.09 * (1.0 - adv(lead)) ** 2) * (0.6 + T["keep"] * (1.0 - 0.7 * near))
             u = prob * (gain + hold) - (1.0 - prob) * loss
             u += 0.004 * T["left"] * (lead[1] - cy) * d / H
+            if a > 0.4:
+                u += STARS * star(p) * prob     # look for the man who makes the difference
             if u > bv_:
                 best, bv_ = (lead, L, loft, prob), u
         return best, bv_
@@ -248,7 +259,7 @@ def decide(game_state, player_state, history):
             q = here * (0.55 + player_state["shooting"] / 30.0) * (0.75 ** block)
             o, u = options(True)
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
-            far = 1.7 - T["long"]      # few clubs shoot on sight, others only from close range
+            far = 1.75 - T["long"] - 0.4 * max(0.0, min(1.0, (player_state["shooting"] - 14.0) / 4.0))      # few clubs shoot on sight, others only from close range
             need = T["shoot"] * far * (1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0) if outside else 1.2 * T["shoot"]
             if q > need and (not outside or o is None or q > PATIENCE * (u - hold * o[3])):
                 return shot()
@@ -291,7 +302,7 @@ def decide(game_state, player_state, history):
                 if target:
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
                     return Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0)
-            carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * hold) - CAUTION * (1.0 - 0.5 * near) * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
+            carry = keepup * (value(step) + T["direct"] * 0.003 + 0.85 * hold) - CAUTION * (1.9 - player_state["dribbling"] / 14.0) * (1.0 - 0.5 * near) * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
             if adv(pos) < 0.13 and press < 3.0 and (o is None or o[3] < 0.9):
                 # facing his own goal with a man on him: behind, for a corner
                 away = abs(pos[1] - gy)
@@ -418,6 +429,8 @@ def decide(game_state, player_state, history):
                 return go((gx, cp[1] + (gy - cp[1]) * 0.05))
             if rank == 1 and line not in ("CB",) or rank == 1 and ba < 0.3:
                 close = 4.0 - 2.0 * T["press"]
+                if their_ball and P[cid]["dribbling"] >= 17:
+                    close = 1.8     # two against one
                 return go((cp[0] - d * close, cp[1] + (gy - cp[1]) * 0.18), 0.95 if mine > 9 else 0.65)
         # mark the nearest runner in my zone
         # a pressing team also takes away the short passes high up the pitch
@@ -430,7 +443,7 @@ def decide(game_state, player_state, history):
                 t = o["position"]
                 if o["role"] == "GK" or dist(t, cp) < 1.0:
                     continue
-                s = dist(t, home)
+                s = dist(t, home) - 3.0 * star(o)      # nobody leaves a star alone
                 if adv(t) < a + 0.03:
                     s -= 4.0
                 closer = sum([1 for q, p in mates if (p["role"] in ("DEF", "MID") or hunt and p["role"] != "GK") and dist(p["position"], t) < dist(pos, t) - 1.0])
