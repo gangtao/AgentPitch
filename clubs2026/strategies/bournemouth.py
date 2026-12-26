@@ -10,7 +10,7 @@ HOLD = 0.008 + 0.08 * T["keep"] ** 2   # what having the ball is worth, in goals
 CYCLE = 550   # ticks from one attack to the next in a long match
 STARS = 0.005   # how much the team looks for its best attackers
 CAUTION = 0.8 + 0.5 * T["keep"] ** 2   # how much the carrier shies away from taking on a defender
-PATIENCE = 0.33 * T["shoot"] / 0.027   # how much better a pass must be than a shot
+PATIENCE = 0.27 * T["shoot"] / 0.027   # how much better a pass must be than a shot
 WING = 0.03 + 0.06 * T["cross"]   # what it is worth to have the ball where a cross can be played
 SLACK = 0.033 * T["behind"] - 0.003   # how far beyond the last defender a runner still looks onside to the passer
 RUN = 24   # ticks of one run in behind
@@ -415,10 +415,8 @@ def decide(game_state, player_state, history):
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
                 far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
-            need = T["shoot"] * far * (1.3 if line != "ST" and player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0 if line == "ST" else 1.6) if outside else 1.2 * T["shoot"]
+            need = T["shoot"] * far * (1.3 if line != "ST" and player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 2.0 if line == "ST" else 1.5) if outside else T["shoot"]
             tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
-            if tight:
-                need *= 1.6
             if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > PATIENCE * (u - hold * o[5])):
                 return shot()
             tilt = 0.04
