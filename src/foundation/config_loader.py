@@ -78,7 +78,7 @@ def load_config(path: str, teams: dict[str, str] | None = None) -> "MatchConfig"
 
     Args:
         path: Filesystem path to YAML configuration file
-        teams: Teams that play instead of those in the file, e.g. {"team_a": "liverpool"}
+        teams: Teams that play instead of those in the file, e.g. {"team_a": "red"}
 
     Returns:
         Immutable MatchConfig instance ready for simulation use

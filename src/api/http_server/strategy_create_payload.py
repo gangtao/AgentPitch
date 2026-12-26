@@ -4,8 +4,7 @@ from typing import Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 # Upper bound on the user-supplied generation prompt, in characters. Sized to
-# fit the shipped FIFA-2026 tactical profiles (fifa2026/tactices/*.md run
-# ~8-11K chars) with generous headroom; still bounds abusive payloads. The
+# fit a detailed tactical profile of a team (~8-11K chars) with generous headroom; still bounds abusive payloads. The
 # old 4096 cap rejected every tactical profile with a 422 before the endpoint
 # ran. Both the generate payload and the saved-sidecar meta payload use this
 # so a prompt that generates can also be persisted.

@@ -44,7 +44,7 @@ At the end the page shows who won the series and the goals over all matches. If 
 ## From the command line
 
 ```bash
-agent-pitch run --config data/configs/11v11.yaml --season-length 5 --team-a liverpool --team-b arsenal
+agent-pitch run --config data/configs/11v11.yaml --season-length 5 --team-a red --team-b blue
 ```
 
 `--strategy-a FILE` and `--strategy-b FILE` replace the tactics of a team.

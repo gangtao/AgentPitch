@@ -163,7 +163,7 @@ def test_post_strategies_generate_validates_payload(tmp_path):
 
 
 def test_post_strategies_generate_accepts_long_tactical_prompt(tmp_path):
-    """A multi-KB tactical profile (e.g. fifa2026/tactices/*.md, ~8-11K chars)
+    """A multi-KB tactical profile (~8-11K chars)
     must pass schema validation. Regression: the old 4096 cap rejected every
     shipped tactical profile with a 422 before the endpoint ran.
 
