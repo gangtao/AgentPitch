@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-Agent Pitch is an LLM-powered soccer simulation where each player is an AI agent that writes its own `decide()` callback in Python, JavaScript, or Rust. Strategies are generated and evolved between matches by calling LLM APIs; all generated code runs inside language-specific sandboxes.
+Agent Pitch is an LLM-powered soccer simulation where each player is an AI agent that writes its own `decide()` callback in Python, JavaScript, or Rust. Strategies are written by hand or by an LLM and kept in a library; a match only plays them and never calls an LLM. All strategy code runs inside language-specific sandboxes.
 
 ## Commands
 
@@ -26,7 +26,7 @@ make docker-image && make docker-run  # build + run standalone image
 ```
 
 The CLI entry point `agent-pitch` dispatches to:
-- `agent-pitch run` — execute a season of matches
+- `agent-pitch run` — play one or more matches between two strategy files
 - `agent-pitch serve` — start the FastAPI HTTP server
 - `agent-pitch generate-strategy` — generate one strategy via LLM (used by the UI subprocess)
 - `agent-pitch cup-run` / `agent-pitch league-run` — tournament orchestration
@@ -36,8 +36,7 @@ The CLI entry point `agent-pitch` dispatches to:
 ### Data flow (per match)
 
 ```
-Config (YAML/API) → MatchConfig
-  → Code Generation Pipeline (CGP): LLM generates decide() code
+Config (YAML/API) → MatchConfig, plus a strategy file per team
   → Sandbox: compile + cache the decide() callback
   → Tick Engine: runs ticks until match ends
       each tick: GameStateManager.build_tick_snapshot()
@@ -45,7 +44,7 @@ Config (YAML/API) → MatchConfig
                → ActionResolutionEngine.resolve()
                → Physics3D (or the flat model) moves players and ball
                → MatchLog records tick
-  → Post-Match Evolution Pipeline (PMEP): LLM evolves strategy based on match log
+  → Replay (events.jsonl) and statistics (meta.json)
 ```
 
 ### Layer boundaries (ADR-0006)
@@ -62,7 +61,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox` |
 | `src/foundation/provider_abstraction/` | `PAL` — single async `generate()` entry point for all LLM calls; adapters for OpenAI, Anthropic, Gemini |
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
-| `src/foundation/post_match_evolution_pipeline/` | PMEP: reads prior strategy + match log → builds evolution prompt → calls PAL → compiles (retry loop) |
+| `src/foundation/post_match_evolution_pipeline/` | PMEP, currently not used by any command or page (issue #236): reads prior strategy + match log → builds evolution prompt → calls PAL → compiles (retry loop) |
 | `src/foundation/system_prompt_builder/` | Jinja2 templates for generation and evolution prompts |
 | `src/foundation/system_prompt_builder/tactics.py` | Picks the parts of the soccer-tactics skill (`skills/soccer-tactics/`) that a strategy request names |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |

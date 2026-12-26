@@ -256,7 +256,7 @@ Click **Save** to write the team to disk. Click **Back to list** (top-right) to 
 
 ![LLM config](imgs/config/config_llm.png)
 
-The LLM tab configures the AI providers that generate and evolve player strategies. Each provider panel exposes:
+The LLM tab configures the AI providers that can write strategies. Each provider panel exposes:
 
 | Field | Description |
 |-------|-------------|

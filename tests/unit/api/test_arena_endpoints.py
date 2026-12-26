@@ -235,82 +235,54 @@ class TestGetArenaSeries:
 # ───────────────────────────────────────────────────────────────────
 
 class TestPostArena:
-    def test_post_arena_returns_201_with_series_id(self, data_home: Path, client: TestClient):
-        """201 with series_id when config exists and subprocess spawns ok."""
+    BODY = {"config_name": "5v5", "format": "3-match", "strategy_a": "press", "strategy_b": "block"}
+
+    @pytest.fixture(autouse=True)
+    def files(self, data_home: Path):
         (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\n", encoding="utf-8")
+        (data_home / "strategies" / "press.py").write_text("def decide(g, p, h): return Hold()")
+        (data_home / "strategies" / "block.js").write_text("function decide(g, p, h) { return Hold(); }")
+        (data_home / "strategies" / "block.meta.json").write_text(json.dumps({
+            "provider": "manual", "model": "hand-written", "language": "javascript",
+            "created_by": "manual", "created_at": "2026-01-01T00:00:00Z", "last_modified_at": "2026-01-01T00:00:00Z"}))
 
-        fake_popen = mock.MagicMock()
-        fake_popen.pid = 12345
-        with mock.patch("subprocess.Popen", return_value=fake_popen):
-            response = client.post("/api/arena", json={"config_name": "5v5", "format": "3-match"})
+    @pytest.fixture
+    def spawn(self):
+        with mock.patch("subprocess.Popen", return_value=mock.MagicMock(pid=99)) as popen:
+            yield popen
 
+    def test_series_plays_the_two_strategies(self, data_home: Path, client: TestClient, spawn):
+        response = client.post("/api/arena", json=self.BODY)
         assert response.status_code == 201
-        body = response.json()
-        assert "series_id" in body
-        assert body["series_id"].startswith("series-")
-
-    def test_post_arena_creates_series_json(self, data_home: Path, client: TestClient):
-        """series.json is created on disk with status=running."""
-        (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\n", encoding="utf-8")
-
-        fake_popen = mock.MagicMock()
-        fake_popen.pid = 12345
-        with mock.patch("subprocess.Popen", return_value=fake_popen):
-            response = client.post("/api/arena", json={"config_name": "5v5", "format": "5-match"})
-
         series_id = response.json()["series_id"]
-        s_dir = series_dir(data_home / "arena", series_id)
-        data = read_series_json(s_dir)
+        cmd = spawn.call_args[0][0]
+        given = {flag: cmd[cmd.index(flag) + 1] for flag in ("--strategy-a", "--strategy-b", "--season-length", "--arena-id")}
+        assert given["--strategy-a"].endswith("press.py")
+        assert given["--strategy-b"].endswith("block.js")
+        assert (given["--season-length"], given["--arena-id"]) == ("3", series_id)
+        assert "--seed" not in cmd
 
-        assert data["series_id"] == series_id
-        assert data["status"] == "running"
-        assert data["format"] == "5-match"
-        assert data["config_name"] == "5v5"
-        assert data["matches"] == []
-        assert data["score"] == {"team_a": 0, "team_b": 0, "ties": 0}
+        data = read_series_json(series_dir(data_home / "arena", series_id))
+        assert data["strategies"] == {"team_a": "press", "team_b": "block"}
+        assert (data["status"], data["matches"], data["score"]) == ("running", [], {"team_a": 0, "team_b": 0, "ties": 0})
+        assert client.get("/api/arena").json()[0]["strategies"] == data["strategies"]
 
-    def test_post_arena_returns_404_when_config_missing(self, client: TestClient):
-        """404 when config_name does not resolve to a file on disk."""
-        response = client.post("/api/arena", json={"config_name": "ghost", "format": "3-match"})
-        assert response.status_code == 404
+    def test_length_and_seed(self, client: TestClient, spawn):
+        assert client.post("/api/arena", json={**self.BODY, "format": "5-match", "seed_override": 7}).status_code == 201
+        cmd = spawn.call_args[0][0]
+        assert (cmd[cmd.index("--season-length") + 1], cmd[cmd.index("--seed") + 1]) == ("5", "7")
 
-    def test_post_arena_rejects_invalid_format(self, data_home: Path, client: TestClient):
-        """422 when format is not '3-match' or '5-match'."""
-        (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\n", encoding="utf-8")
-        response = client.post("/api/arena", json={"config_name": "5v5", "format": "7-match"})
-        assert response.status_code == 422
-
-    def test_post_arena_spawns_subprocess_with_arena_id(self, data_home: Path, client: TestClient):
-        """subprocess.Popen is called with --arena-id flag."""
-        (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\n", encoding="utf-8")
-
-        fake_popen = mock.MagicMock()
-        fake_popen.pid = 99
-        with mock.patch("subprocess.Popen", return_value=fake_popen) as mock_popen:
-            response = client.post("/api/arena", json={"config_name": "5v5", "format": "3-match"})
-
-        assert response.status_code == 201
-        call_args = mock_popen.call_args
-        cmd = call_args[0][0]
-        assert "--arena-id" in cmd
-        assert "--season-length" in cmd
-        # Verify season length is 3 for 3-match format
-        idx = cmd.index("--season-length")
-        assert cmd[idx + 1] == "3"
-
-    def test_post_arena_season_length_5_for_5_match(self, data_home: Path, client: TestClient):
-        """--season-length is 5 for '5-match' format."""
-        (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\n", encoding="utf-8")
-
-        fake_popen = mock.MagicMock()
-        fake_popen.pid = 99
-        with mock.patch("subprocess.Popen", return_value=fake_popen) as mock_popen:
-            response = client.post("/api/arena", json={"config_name": "5v5", "format": "5-match"})
-
-        assert response.status_code == 201
-        cmd = mock_popen.call_args[0][0]
-        idx = cmd.index("--season-length")
-        assert cmd[idx + 1] == "5"
+    @pytest.mark.parametrize("change, status", [
+        ({"config_name": "ghost"}, 404),
+        ({"strategy_a": "ghost"}, 404),
+        ({"strategy_b": "../secret"}, 422),
+        ({"format": "7-match"}, 422),
+        ({"team_a_provider": "openai"}, 422),      # models write strategies, they do not play
+    ])
+    def test_bad_requests_start_nothing(self, data_home: Path, client: TestClient, spawn, change, status):
+        assert client.post("/api/arena", json={**self.BODY, **change}).status_code == status
+        assert not spawn.called
+        assert not list((data_home / "arena").iterdir())
 
 
 # ───────────────────────────────────────────────────────────────────
@@ -373,67 +345,3 @@ class TestDeleteArenaSeries:
         assert response.status_code == 204
         # Match dir should still exist
         assert match_dir.exists()
-
-
-# ───────────────────────────────────────────────────────────────────
-# GET /api/arena/{series_id}/diff/{team}/{match_n}
-# ───────────────────────────────────────────────────────────────────
-
-class TestGetStrategyDiff:
-    def _setup_strategy_files(self, data_home: Path, series_id: str, team: str,
-                               versions: dict[int, str]) -> None:
-        """Write strategy version files for a team in a series."""
-        strat_dir = series_dir(data_home / "arena", series_id) / "strategies" / team
-        strat_dir.mkdir(parents=True, exist_ok=True)
-        for version, content in versions.items():
-            (strat_dir / f"strategy_v{version}.py").write_text(content, encoding="utf-8")
-
-    def test_diff_match_1_returns_empty_diff_from_none(self, data_home: Path, client: TestClient):
-        """Match 1 diff has from_version=0 (no prior) and diff against empty."""
-        _make_series_json(data_home, "diff-series")
-        self._setup_strategy_files(data_home, "diff-series", "team_a", {
-            1: "def decide(g, p, h):\n    return Hold()\n"
-        })
-
-        response = client.get("/api/arena/diff-series/diff/team_a/1")
-        assert response.status_code == 200
-        body = response.json()
-        assert body["team"] == "team_a"
-        assert body["from_version"] == 0
-        assert body["to_version"] == 1
-        assert isinstance(body["diff_text"], str)
-
-    def test_diff_match_2_shows_changes(self, data_home: Path, client: TestClient):
-        """Match 2 diff is a real unified diff between v1 and v2."""
-        _make_series_json(data_home, "diff2-series")
-        self._setup_strategy_files(data_home, "diff2-series", "team_b", {
-            1: "def decide(g, p, h):\n    return Hold()\n",
-            2: "def decide(g, p, h):\n    return Move(1, 0, p['speed'])\n",
-        })
-
-        response = client.get("/api/arena/diff2-series/diff/team_b/2")
-        assert response.status_code == 200
-        body = response.json()
-        assert body["from_version"] == 1
-        assert body["to_version"] == 2
-        # Diff text must contain a removed line (-) and added line (+)
-        assert "-" in body["diff_text"]
-        assert "+" in body["diff_text"]
-
-    def test_diff_returns_404_for_missing_series(self, client: TestClient):
-        """404 when series doesn't exist."""
-        response = client.get("/api/arena/ghost/diff/team_a/1")
-        assert response.status_code == 404
-
-    def test_diff_returns_404_for_missing_strategy_file(self, data_home: Path, client: TestClient):
-        """404 when strategy_v<N>.py doesn't exist."""
-        _make_series_json(data_home, "missing-strat")
-        response = client.get("/api/arena/missing-strat/diff/team_a/3")
-        assert response.status_code == 404
-
-    def test_diff_returns_422_for_bad_team(self, data_home: Path, client: TestClient):
-        """422 when team is not 'team_a' or 'team_b'."""
-        _make_series_json(data_home, "bad-team-series")
-        self._setup_strategy_files(data_home, "bad-team-series", "team_a", {1: "pass\n"})
-        response = client.get("/api/arena/bad-team-series/diff/team_c/1")
-        assert response.status_code == 422

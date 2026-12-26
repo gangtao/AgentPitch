@@ -1527,9 +1527,8 @@ window._pollGen = window._pollGen || 0;
 
 async function _pollMatchStatus(matchId, showWaiting) {
   const POLL_MS = 1500;
-  // 30-min ceiling — bumped from 15 to cover LLM-generated 11v11 + PMEP
-  // runs that can take 10-15 min for the engine itself plus several minutes
-  // of post-match evolution. The user can always navigate away to abort.
+  // 30-min ceiling: a long 11v11 match can take 10-15 min.
+  // The user can always navigate away to abort.
   const MAX_POLLS = 1200;
   const myGen = window._pollGen;
   for (let i = 0; i < MAX_POLLS; i++) {

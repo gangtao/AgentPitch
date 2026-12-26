@@ -263,7 +263,7 @@
           <section id="arena-list-view" aria-labelledby="arena-list-heading">
             <h2 id="arena-list-heading" class="sr-only">Arena series list</h2>
             <div class="list-action-bar">
-              <button class="btn btn-primary" id="arena-new-btn" onclick="window.arenaNavigateSubView('new')">+ New series</button>
+              <button class="btn btn-primary" id="arena-new-btn" onclick="location.hash='#/arena/new'">+ New series</button>
               <span id="arena-count" class="list-count">0 series</span>
             </div>
             <div id="arena-list" class="list-body" role="list"></div>
@@ -285,7 +285,7 @@
             </section>
             <div id="arena-result-banner" class="arena-result-banner" hidden></div>
             <section aria-label="Completed matches">
-              <div id="arena-matches-list" class="arena-matches-list"></div>
+              <div id="arena-matches-list" class="arena-matches-list" role="list"></div>
             </section>
             <section aria-label="Series configuration">
               <div id="arena-config-footer" class="arena-config-footer"></div>
@@ -315,52 +315,24 @@
                     <select id="arena-config-select" class="sel" required aria-required="true">
                       <option value="">— select a config —</option>
                     </select>
-                    <a class="btn-link" id="arena-edit-configs-link" href="#/config/match">Edit configs</a>
+                    <a class="btn-link" href="#/config/match">Edit configs</a>
                   </div>
                 </div>
 
-                <!-- Team A model + language -->
                 <div class="form-section">
-                  <label class="section-label">TEAM A</label>
-                  <div class="arena-model-row">
-                    <select id="arena-team-a-provider" class="sel arena-provider-sel" aria-label="Team A provider">
-                      <option value="">— provider —</option>
-                    </select>
-                    <select id="arena-team-a-model" class="sel" aria-label="Team A model">
-                      <option value="">— model —</option>
-                    </select>
-                    <select id="arena-team-a-language" class="sel arena-language-sel" aria-label="Team A strategy language">
-                      <option value="python">Python</option>
-                      <option value="javascript">JavaScript</option>
-                      <option value="rust">Rust</option>
-                    </select>
-                  </div>
-                  <div class="field-help">Leave provider and model empty to use the default from Config, LLM.</div>
+                  <label class="section-label" for="arena-strategy-a">TEAM A STRATEGY</label>
+                  <select id="arena-strategy-a" class="sel" required aria-required="true"></select>
                 </div>
 
-                <!-- Team B model + language -->
                 <div class="form-section">
-                  <label class="section-label">TEAM B</label>
-                  <div class="arena-model-row">
-                    <select id="arena-team-b-provider" class="sel arena-provider-sel" aria-label="Team B provider">
-                      <option value="">— provider —</option>
-                    </select>
-                    <select id="arena-team-b-model" class="sel" aria-label="Team B model">
-                      <option value="">— model —</option>
-                    </select>
-                    <select id="arena-team-b-language" class="sel arena-language-sel" aria-label="Team B strategy language">
-                      <option value="python">Python</option>
-                      <option value="javascript">JavaScript</option>
-                      <option value="rust">Rust</option>
-                    </select>
-                  </div>
-                  <div class="field-help">Leave provider and model empty to use the default from Config, LLM.</div>
+                  <label class="section-label" for="arena-strategy-b">TEAM B STRATEGY</label>
+                  <select id="arena-strategy-b" class="sel" required aria-required="true"></select>
                 </div>
 
-                <!-- Estimated time -->
                 <div class="form-section">
-                  <label class="section-label">EXPECTED DURATION</label>
-                  <span id="arena-est-time" class="arena-est-value">—</span>
+                  <label class="section-label" for="arena-seed">SEED (OPTIONAL)</label>
+                  <input id="arena-seed" class="ipt" type="number" min="0" step="1" placeholder="from the config">
+                  <div class="field-help">Every match gets its own seed: this one, then the numbers after it. The same seeds give the same series again.</div>
                 </div>
 
                 <div id="arena-form-error" class="form-error" hidden role="alert"></div>

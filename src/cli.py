@@ -67,7 +67,7 @@ def main() -> None:
         print(_USAGE)
         print()
         print("Subcommands:")
-        print("  run                 Execute a season of matches (CGP -> TickEngine -> PMEP)")
+        print("  run                 Play one or more matches between two strategies")
         print("  serve               Start the FastAPI HTTP server for the browser frontend")
         print("  generate-strategy   Generate one strategy via LLM (used by the UI subprocess)")
         print("  cup-run             Orchestrate a single-elimination cup tournament")

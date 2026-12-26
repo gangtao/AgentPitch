@@ -99,7 +99,7 @@ def test_global_defaults_overlay_valid_values_replace_simulation(
     monkeypatch.setattr(sys, "argv", [
         "agent_pitch", "run",
         "--config", "ignored.yaml",
-        "--season-length", "1",
+        "--season-length", "1", "--baseline", "s.py",
         "--global-defaults", str(gd),
     ])
 
@@ -130,7 +130,7 @@ def test_global_defaults_overlay_invalid_value_keeps_simulation(
     monkeypatch.setattr(sys, "argv", [
         "agent_pitch", "run",
         "--config", "ignored.yaml",
-        "--season-length", "1",
+        "--season-length", "1", "--baseline", "s.py",
         "--global-defaults", str(gd),
     ])
 
@@ -167,7 +167,7 @@ def test_global_defaults_overlay_filters_match_level_keys(
     monkeypatch.setattr(sys, "argv", [
         "agent_pitch", "run",
         "--config", "ignored.yaml",
-        "--season-length", "1",
+        "--season-length", "1", "--baseline", "s.py",
         "--global-defaults", str(gd),
     ])
 
@@ -192,7 +192,7 @@ def test_ball_physics_from_the_game_tab_reach_the_match(monkeypatch, tmp_path, c
     gd = tmp_path / "global-defaults.yaml"
     gd.write_text(yaml.safe_dump(values))
     monkeypatch.setattr(sys, "argv", [
-        "agent_pitch", "run", "--config", "ignored.yaml", "--season-length", "1",
+        "agent_pitch", "run", "--config", "ignored.yaml", "--season-length", "1", "--baseline", "s.py",
         "--global-defaults", str(gd)])
     main()
     simulation = captured_config["config"].simulation

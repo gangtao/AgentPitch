@@ -58,7 +58,7 @@ def test_load_config_failure_exits_1(monkeypatch, capsys):
 
 def test_no_async_before_load_config(monkeypatch):
     """asyncio.run called only AFTER load_config succeeds."""
-    monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "ok.yaml", "--season-length", "1"])
+    monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "ok.yaml", "--season-length", "1", "--baseline", "s.py"])
     monkeypatch.setattr("src.orchestration.cli.load_config", lambda p: MagicMock())
     asyncio_run_spy = MagicMock()
     monkeypatch.setattr("src.orchestration.cli.asyncio.run", asyncio_run_spy)
@@ -67,28 +67,26 @@ def test_no_async_before_load_config(monkeypatch):
 
 
 def test_run_season_invoked_with_args(monkeypatch):
-    """_run_season receives (config_path, season_length, config, baseline_path=None)."""
-    monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "x.yaml", "--season-length", "5"])
-    fake_config = MagicMock()
-    monkeypatch.setattr("src.orchestration.cli.load_config", lambda p: fake_config)
-    captured = {}
-    async def fake_run_season(
-        config_path,
-        season_length,
-        config,
-        baseline_path=None,
-        strategy_a_path=None,
-        strategy_b_path=None,
-        language_a=None,
-        language_b=None,
-        arena_id=None,
-        arena_dir=None,
-    ):
-        captured["args"] = (config_path, season_length, config)
-        captured["baseline_path"] = baseline_path
-        captured["strategy_a_path"] = strategy_a_path
-        captured["strategy_b_path"] = strategy_b_path
+    """The strategies of both teams reach the season loop."""
+    monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "x.yaml", "--season-length", "5",
+                                      "--strategy-a", "a.py", "--strategy-b", "b.js"])
+    config, seen = MagicMock(), {}
+    monkeypatch.setattr("src.orchestration.cli.load_config", lambda p: config)
+
+    async def fake_run_season(*args, **kwargs):
+        seen.update(kwargs, args=args)
     monkeypatch.setattr("src.orchestration.cli._run_season", fake_run_season)
     main()
-    assert captured["args"] == ("x.yaml", 5, fake_config)
-    assert captured["baseline_path"] is None  # default — bypass not active
+    assert seen["args"] == ("x.yaml", 5, config)
+    assert (seen["strategy_a_path"], seen["strategy_b_path"], seen["baseline_path"]) == ("a.py", "b.js", None)
+
+
+@pytest.mark.parametrize("given", [[], ["--strategy-a", "a.py"]])
+def test_a_match_needs_strategies(monkeypatch, capsys, given):
+    """Without strategies for both teams there is nothing to play (issue #236)."""
+    monkeypatch.setattr(sys, "argv", ["agent_pitch", "run", "--config", "x.yaml", "--season-length", "1", *given])
+    monkeypatch.setattr("src.orchestration.cli.load_config", lambda p: MagicMock())
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "--strategy-a and --strategy-b" in capsys.readouterr().err

@@ -449,22 +449,12 @@ def test_get_llm_template_default_returns_generation(app_client):
     assert body["size_bytes"] > 0
     assert "{# version:" in body["content"]
     # Section headers are the stable structural anchors that researchers
-    # see when the panel is expanded. Generic v2.0+ template no longer
-    # has {{...}} substitutions in generation; evolution still has two.
+    # see when the panel is expanded.
     assert "=== SECTION 1: CALLBACK CONTRACT ===" in body["content"]
 
 
-def test_get_llm_template_evolution_mode(app_client):
-    """Mode=evolution returns the evolution template."""
-    response = app_client.get("/api/strategies/llm-template?mode=evolution")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["mode"] == "evolution"
-    assert body["filename"] == "evolution.jinja2"
-
-
 def test_get_llm_template_unknown_mode_returns_400(app_client):
-    """Mode that isn't generation/evolution → 400, not 500."""
+    """Mode that isn't a generation prompt → 400, not 500."""
     response = app_client.get("/api/strategies/llm-template?mode=garbage")
     assert response.status_code == 400
     assert "garbage" in response.json()["detail"]
