@@ -15,8 +15,8 @@ name: Simulate
 #   ARGS=--rounds 2 --first-seed 20001
 #   CONTENT_REF=main
 #
-# Secrets: CONTENT_TOKEN (read and write the content repository) and RESULTS_KEY
-# (any long random text). Forks do not have them and cannot run this.
+# Needs the secret CONTENT_TOKEN: a token that may read and write the contents of
+# the content repository, and nothing else. Forks do not have it and cannot run this.
 on:
   push:
     branches: ["sim/**"]
@@ -54,7 +54,7 @@ jobs:
       - name: Play
         env:
           PART: ${{ matrix.part }}
-          RESULTS_KEY: ${{ secrets.RESULTS_KEY }}
+          CONTENT_TOKEN: ${{ secrets.CONTENT_TOKEN }}
         run: .github/scripts/simulate.sh play
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -85,5 +85,4 @@ jobs:
       - name: Report to the content repository
         env:
           CONTENT_TOKEN: ${{ secrets.CONTENT_TOKEN }}
-          RESULTS_KEY: ${{ secrets.RESULTS_KEY }}
         run: .github/scripts/simulate.sh report

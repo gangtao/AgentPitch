@@ -11,6 +11,9 @@ if [ -f .github/simulate.env ]; then
 fi
 case "$TOOL" in season_check|calibrate_clubs) ;; *) echo "unknown tool"; exit 1 ;; esac
 read -ra args <<< "$ARGS"
+[ -n "${CONTENT_TOKEN:-}" ] || { echo "The secret CONTENT_TOKEN is missing."; exit 1; }
+# Password of the files that travel between the jobs; it cannot lead back to the token.
+KEY=$(printf 'agent-pitch-results:%s' "$CONTENT_TOKEN" | sha256sum | cut -d' ' -f1)
 
 content_git() {   # the token goes into a header, not into an address or a file
   local auth
@@ -22,17 +25,16 @@ content_git() {   # the token goes into a header, not into an address or a file
 
 seal() {          # seal FOLDER FILE
   tar -czf - -C "$1" . | gpg --batch --quiet --yes --symmetric --cipher-algo AES256 \
-    --passphrase-fd 3 --output "$2" 3<<< "$RESULTS_KEY" 2> /dev/null
+    --passphrase-fd 3 --output "$2" 3<<< "$KEY" 2> /dev/null
 }
 
 unseal() {        # unseal FILE FOLDER
   mkdir -p "$2"
-  gpg --batch --quiet --decrypt --passphrase-fd 3 "$1" 3<<< "$RESULTS_KEY" 2> /dev/null | tar -xzf - -C "$2" 2> /dev/null
+  gpg --batch --quiet --decrypt --passphrase-fd 3 "$1" 3<<< "$KEY" 2> /dev/null | tar -xzf - -C "$2" 2> /dev/null
 }
 
 case "$1" in
 fetch)
-  [ -n "${CONTENT_TOKEN:-}" ] || { echo "The secret CONTENT_TOKEN is missing."; exit 1; }
   # Recorded matches are large and not needed here.
   content_git clone --filter=blob:none --no-checkout --depth 1 --branch "$CONTENT_REF" \
       "https://github.com/$CONTENT_REPO" content \
@@ -41,7 +43,6 @@ fetch)
   content_git -C content checkout
   echo "Content fetched." ;;
 play)
-  [ -n "${RESULTS_KEY:-}" ] || { echo "The secret RESULTS_KEY is missing."; exit 1; }
   mkdir -p out sealed
   command=(); [ "$TOOL" = calibrate_clubs ] && command=(play)
   status=0
@@ -52,7 +53,7 @@ play)
   [ $status = 0 ] && echo "Part $PART of $PARTS played." \
     || { echo "Part $PART failed. Its log is in the results of the content repository."; exit 1; } ;;
 report)
-  mkdir -p parts result
+  mkdir -p sealed parts result
   for file in $(find sealed -name '*.gpg'); do
     unseal "$file" "parts/$(basename "$file" .gpg)" || echo "One part could not be opened."
   done
