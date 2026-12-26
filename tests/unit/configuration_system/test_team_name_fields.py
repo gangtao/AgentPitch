@@ -25,8 +25,8 @@ def _player_kwargs(**overrides):
 
 def _team_kwargs(**overrides):
     base = dict(
-        team_id="manchester",
-        name="Manchester United",
+        team_id="harbour",
+        name="Harbour Town",
         players=[PlayerConfig(**_player_kwargs())] + [
             PlayerConfig(**_player_kwargs(
                 player_id=f"team_a_{i}",
@@ -69,12 +69,12 @@ class TestTeamConfigDisplay:
             TeamConfig(**kwargs)
 
     def test_team_id_regex_lowercase_alnum_dash_underscore(self):
-        ok_ids = ["manchester", "real-madrid", "team_b", "fc1893", "a"]
+        ok_ids = ["harbour", "real-madrid", "team_b", "fc1893", "a"]
         for slug in ok_ids:
             t = TeamConfig(**_team_kwargs(team_id=slug))
             assert t.team_id == slug
 
-        for bad in ["Manchester", "Real Madrid", "manch*ester", ""]:
+        for bad in ["Harbour", "Costa Verde", "harb*our", ""]:
             with pytest.raises(ValidationError):
                 TeamConfig(**_team_kwargs(team_id=bad))
 
@@ -90,5 +90,5 @@ class TestTeamConfigDisplay:
         with pytest.raises(ValidationError):
             TeamConfig(**_team_kwargs(name="x" * 65))
 
-        t = TeamConfig(**_team_kwargs(name="Manchester United"))
-        assert t.name == "Manchester United"
+        t = TeamConfig(**_team_kwargs(name="Harbour Town"))
+        assert t.name == "Harbour Town"

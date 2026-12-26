@@ -35,4 +35,4 @@ The table of team settings and the split between roles with and without the ball
 
 ## Measured in Agent Pitch
 
-Pass and shot success: 66 simulated matches of the 23 clubs in `clubs2026/`, December 2026, 3D physics.
+Pass and shot success: 66 simulated matches between 23 clubs, December 2026, 3D physics.

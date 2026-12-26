@@ -28,7 +28,7 @@ Click **Edit** to open the strategy in the editor, or **Delete** to permanently 
 
 Clicking **+ New strategy** opens the creation form with two tabs: **Write it yourself** and **With an LLM**. A draft stays in the form while you look something up on another page.
 
-**For the team** says who will play it. Tactics and players belong together: a strategy gives roles to certain players, so one that suits Liverpool rarely suits Arsenal. The team plays the strategy as soon as you save it. Choose **Any team** for a strategy that only looks at positions and attributes.
+**For the team** says who will play it. Tactics and players belong together: a strategy gives roles to certain players, so one that suits one team rarely suits another. The team plays the strategy as soon as you save it. Choose **Any team** for a strategy that only looks at positions and attributes.
 
 ### Write it yourself
 

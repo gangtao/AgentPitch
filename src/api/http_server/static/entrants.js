@@ -86,7 +86,7 @@ export function entrantOptions(chosen) {
       option(`strategy:${s}`, s, chosen)).join('')}</optgroup>`;
 }
 
-/** 'team:arsenal' to { team: 'arsenal' }. */
+/** 'team:red' to { team: 'red' }. */
 export function toEntrant(value) {
   const [kind, name] = value.split(':');
   return { [kind]: name };

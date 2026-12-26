@@ -50,7 +50,7 @@ These knobs govern how player actions resolve during each tick.
 | Action Cooldown | `10` | ticks | Minimum ticks between successive actions per player (1 second at the default tick rate). |
 | First Touch | `4` | ticks | Ticks a player needs after receiving or winning a loose ball before he can kick it. Never longer than the action cooldown. |
 | Pass Max Deviation | `8` | units | Maximum positional error of a 25-unit pass at skill = 1. Error scales down as skill rises, and up with distance and with an opponent close to the passer. |
-| Shot Max Angle | `0.3` | radians | Maximum angular deviation for a shot at minimum skill. |
+| Shot Max Angle | `0.25` | radians | Maximum angular deviation for a shot at minimum skill. |
 | Duel Contrast | `2.5` | exponent | How strongly the better player wins tackles and dribbles. `1` = plain ratio of the ratings (18 beats 14 in 56% of duels), `2.5` = 65%. |
 | Tackle Clean Share | `0.55` | fraction | Probability that a successful tackle cleanly wins the ball (vs. a loose deflection). |
 | Tackle Blocked Floor | `0.15` | fraction | Minimum deflection probability even on a failed tackle. |
@@ -103,7 +103,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Yellow Card Share | `0.18` | Share of fouls that bring a yellow card. |
 | Straight Red Share | `0.006` | Share of fouls that bring a red card. Two yellow cards also send a player off. |
 
-The defaults give about 13 fouls, 3 yellow cards and 0.3 penalties in a nine-minute match, which has about as many goals and shots as a real one. A real match has about 25-29 fouls; a shorter match cannot fit them all without spending most of its time on free kicks.
+With these defaults an 18-minute match has about 23 fouls and 4 yellow cards, as many as a real one. Shorter matches have fewer of both.
 
 ### H. Realism
 

@@ -43,7 +43,7 @@ def _build_parser() -> argparse.ArgumentParser:
         run.add_argument(
             f"--team-{side}",
             default=None,
-            help=f"Team that plays as team_{side} instead of the one in the config, e.g. 'liverpool'. "
+            help=f"Team that plays as team_{side} instead of the one in the config, e.g. 'red'. "
                  "Without --strategy it plays its own tactics.",
         )
     # Override the config's match_id at runtime. ADR-0021 removed match_id

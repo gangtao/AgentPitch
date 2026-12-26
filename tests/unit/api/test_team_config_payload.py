@@ -6,8 +6,8 @@ from src.api.http_server.team_config_payload import TeamConfigPayload
 
 def _minimal(**overrides):
     base = dict(
-        team_id="manchester",
-        name="Manchester United",
+        team_id="harbour",
+        name="Harbour Town",
         players=[
             {"role": "GK", "save": 16, "name": "Onana"},
             {"role": "DEF"},
@@ -26,7 +26,7 @@ def test_minimal_valid():
 
 def test_rejects_invalid_team_id():
     with pytest.raises(ValidationError):
-        TeamConfigPayload(**_minimal(team_id="Manchester"))
+        TeamConfigPayload(**_minimal(team_id="Harbour"))
 
 
 def test_rejects_too_few_players():

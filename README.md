@@ -26,6 +26,17 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 | **Design** | Build teams and players, write strategies by hand or with an LLM, read the tactics guide, connect models |
 | **Play** | Play matches, arena series, cups, and leagues with them; set up match configs and game rules |
 
+## Platform and content
+
+This repository is the platform: the engine, the design tools, and the viewer. Teams, tactics, and recorded matches are content. You make your own, or put somebody else's into the data folder:
+
+| Content | Where |
+|---|---|
+| Teams with their players | `data/configs/teams/<team>.yaml` |
+| Strategies | `data/strategies/<strategy>.py`, `.js` or `.rs` |
+
+A team file names its strategy, so choosing the team is enough. Two invented 11-a-side teams and two 5-a-side teams come with the platform, and the `baseline` strategy plays for them.
+
 ## Documentation
 
 | Doc | Description |

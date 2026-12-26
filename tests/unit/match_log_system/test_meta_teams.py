@@ -14,15 +14,15 @@ def test_meta_json_carries_team_display_and_player_names():
     ml.set_teams_meta(
         {
             "team_a": {
-                "team_id": "manchester",
-                "name": "Manchester United",
+                "team_id": "harbour",
+                "name": "Harbour Town",
                 "roster": [
                     {"player_id": "team_a_0", "name": "Onana", "number": 1, "role": "GK"},
                 ],
             },
             "team_b": {
-                "team_id": "barcelona",
-                "name": "FC Barcelona",
+                "team_id": "costa",
+                "name": "Costa Verde FC",
                 "roster": [
                     {"player_id": "team_b_0", "name": "TerStegen", "number": 1, "role": "GK"},
                 ],
@@ -33,7 +33,7 @@ def test_meta_json_carries_team_display_and_player_names():
 
     meta = ml._build_meta()
 
-    assert meta["teams"]["team_a"]["name"] == "Manchester United"
-    assert meta["teams"]["team_a"]["team_id"] == "manchester"
+    assert meta["teams"]["team_a"]["name"] == "Harbour Town"
+    assert meta["teams"]["team_a"]["team_id"] == "harbour"
     assert meta["teams"]["team_a"]["roster"][0]["name"] == "Onana"
-    assert meta["teams"]["team_b"]["name"] == "FC Barcelona"
+    assert meta["teams"]["team_b"]["name"] == "Costa Verde FC"

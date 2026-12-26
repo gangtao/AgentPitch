@@ -39,9 +39,8 @@ def test_every_player_is_tried():
     assert len(kickers) == 1 and kickers[0]["has_ball"]
 
 
-@pytest.mark.parametrize("path", ["src/strategy/baseline.py", "clubs2026/strategies/liverpool.py"])
-def test_strategies_that_work_are_accepted(path):
-    assert check(Path(path).read_text(encoding="utf-8")) is None
+def test_a_strategy_that_works_is_accepted():
+    assert check(Path("src/strategy/baseline.py").read_text(encoding="utf-8")) is None
 
 
 def test_an_error_in_one_role_is_found():

@@ -12,15 +12,15 @@ def test_team_names_passed_through_from_meta():
     ticks: list = []
     meta = {
         "teams": {
-            "team_a": {"team_id": "manchester", "name": "Manchester United"},
-            "team_b": {"team_id": "barcelona", "name": "FC Barcelona"},
+            "team_a": {"team_id": "harbour", "name": "Harbour Town"},
+            "team_b": {"team_id": "costa", "name": "Costa Verde FC"},
         }
     }
     stats = compute_match_stats(ticks, meta)
-    assert stats["teams"]["team_a"]["name"] == "Manchester United"
-    assert stats["teams"]["team_a"]["team_id"] == "manchester"
-    assert stats["teams"]["team_b"]["name"] == "FC Barcelona"
-    assert stats["teams"]["team_b"]["team_id"] == "barcelona"
+    assert stats["teams"]["team_a"]["name"] == "Harbour Town"
+    assert stats["teams"]["team_a"]["team_id"] == "harbour"
+    assert stats["teams"]["team_b"]["name"] == "Costa Verde FC"
+    assert stats["teams"]["team_b"]["team_id"] == "costa"
 
 
 def test_team_names_fallback_when_meta_missing():

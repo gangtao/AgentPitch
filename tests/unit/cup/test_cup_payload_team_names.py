@@ -7,12 +7,12 @@ from src.api.http_server.cup_payload import team_names_for_match
 def test_returns_names_when_meta_present(tmp_path: Path):
     (tmp_path / "meta.json").write_text(json.dumps({
         "teams": {
-            "team_a": {"team_id": "manchester", "name": "Manchester United"},
-            "team_b": {"team_id": "barcelona", "name": "FC Barcelona"},
+            "team_a": {"team_id": "harbour", "name": "Harbour Town"},
+            "team_b": {"team_id": "costa", "name": "Costa Verde FC"},
         }
     }))
     names = team_names_for_match(tmp_path)
-    assert names == {"team_a": "Manchester United", "team_b": "FC Barcelona"}
+    assert names == {"team_a": "Harbour Town", "team_b": "Costa Verde FC"}
 
 
 def test_returns_fallback_when_meta_missing(tmp_path: Path):
