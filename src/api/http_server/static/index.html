@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/static/config-shell.css">
   <link rel="stylesheet" href="/static/matches-list.css">
   <link rel="stylesheet" href="/static/strategies.css">
+  <link rel="stylesheet" href="/static/guide.css">
   <link rel="stylesheet" href="/static/arena.css">
   <link rel="stylesheet" href="/static/cup.css">
   <link rel="stylesheet" href="/static/league.css">
@@ -126,6 +127,14 @@
             </svg>
           </span>
           <span class="nav-label">STRATEGIES</span>
+        </button>
+        <button class="nav-item" id="nav-guide" data-workspace="design" data-route="guide" aria-label="Tactics guide">
+          <span class="nav-icon">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
+              <path d="M10 5 C8 3.5 5 3.5 2.5 4 V16 C5 15.5 8 15.5 10 17 C12 15.5 15 15.5 17.5 16 V4 C15 3.5 12 3.5 10 5 Z M10 5 V17"/>
+            </svg>
+          </span>
+          <span class="nav-label">GUIDE</span>
         </button>
         <button class="nav-item" id="nav-models" data-workspace="design" data-route="config/llm" aria-label="Models">
           <span class="nav-icon">
@@ -277,6 +286,7 @@
         <!-- OTHER SECTIONS (the shell shows one at a time) -->
         <!-- ============================== -->
         <div id="section-strategies" hidden></div>
+        <div id="section-guide" hidden></div>
         <div id="section-arena" hidden>
           <!-- List sub-view -->
           <section id="arena-list-view" aria-labelledby="arena-list-heading">
@@ -542,6 +552,7 @@
   <script type="module" src="/static/matches-start.js"></script>
   <script type="module" src="/static/matches.js"></script>
   <script type="module" src="/static/strategies.js"></script>
+  <script type="module" src="/static/guide.js"></script>
   <script type="module" src="/static/arena.js"></script>
   <script type="module" src="/static/cup.js"></script>
   <script type="module" src="/static/league.js"></script>

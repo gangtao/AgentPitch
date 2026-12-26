@@ -24,6 +24,7 @@ from pydantic import ValidationError
 # GameConfig, StorageConfig, and LLM models are API-layer-local (HTTP validation only) per ADR-0006:
 # the API must NOT import from src/foundation/. The constraints mirror
 # fields in foundation/config_models.py but live here independently.
+from src import tactics_library
 from src.api.http_server.game_config import GameConfig
 from src.api.http_server.storage_config import StorageConfig, validate_data_home
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
@@ -31,7 +32,7 @@ from src.api.http_server.match_config_payload import MatchConfigPayload
 from src.api.http_server.team_config_payload import TeamConfigPayload
 from src.api.http_server.start_match_payload import StartMatchPayload
 from src.api.http_server.strategy_payload import StrategyPayload
-from src.api.http_server.strategy_create_payload import StrategyCreatePayload, StrategyGeneratePayload
+from src.api.http_server.strategy_create_payload import StrategyCreatePayload, StrategyGeneratePayload, TacticsMatchPayload
 from src.api.http_server.series_payload import StartSeriesPayload
 from src.api.http_server.series_metadata import (
     series_dir as _series_dir,
@@ -1900,6 +1901,27 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         for s in strategies:
             s.pop("_mtime", None)
         return JSONResponse(strategies)
+
+    @app.get("/api/tactics")
+    async def get_tactics_guide():
+        """The soccer-tactics skill as groups of topics, for the tactics guide."""
+        return JSONResponse({"groups": tactics_library.guide()})
+
+    @app.post("/api/tactics/match")
+    async def match_tactics(payload: TacticsMatchPayload):
+        """Which topics of the skill the model gets for this request."""
+        named = {topic.title for topic in tactics_library.find(payload.prompt)}
+        return JSONResponse({
+            "topics": [{"group": topic.file, "title": topic.title, "named": topic.title in named}
+                       for topic in tactics_library.chosen(payload.prompt)],
+            "chars": len(tactics_library.for_prompt(payload.prompt, payload.language)),
+        })
+
+    @app.get("/api/tactics/skill.zip")
+    async def download_tactics_skill():
+        """The skill folder, for assistants that support skills."""
+        return Response(tactics_library.skill_archive(), media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="soccer-tactics.zip"'})
 
     @app.get("/api/strategies/llm-template")
     async def get_llm_template(mode: str = "generation"):

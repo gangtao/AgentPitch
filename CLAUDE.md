@@ -49,7 +49,7 @@ Config (YAML/API) → MatchConfig, plus a strategy file per team
 
 ### Layer boundaries (ADR-0006)
 
-The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py` and `src/strategy_library.py` (pure file I/O, no engine code).
+The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py` and `src/tactics_library.py` (pure file I/O, no engine code).
 
 ### Key modules
 
@@ -63,7 +63,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
 | `src/foundation/post_match_evolution_pipeline/` | PMEP, currently not used by any command or page (issue #236): reads prior strategy + match log → builds evolution prompt → calls PAL → compiles (retry loop) |
 | `src/foundation/system_prompt_builder/` | Jinja2 templates for generation and evolution prompts |
-| `src/foundation/system_prompt_builder/tactics.py` | Picks the parts of the soccer-tactics skill (`skills/soccer-tactics/`) that a strategy request names |
+| `src/tactics_library.py` | Reads the soccer-tactics skill (`system_prompt_builder/skills/soccer-tactics/`): picks the parts that a strategy request names, and serves the tactics guide |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |
 | `src/core/game_state_manager.py` | Holds authoritative match state; builds per-tick snapshots |
 | `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum. Pure functions, no randomness |

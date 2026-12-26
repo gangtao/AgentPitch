@@ -1,0 +1,42 @@
+/* guide.css: reader for the soccer-tactics skill. */
+.guide { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100%; }
+
+.guide-index { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.guide-index .ipt { margin: 14px; width: auto; }
+.guide-index nav { flex: 1; overflow-y: auto; padding-bottom: 14px; }
+.guide-index h2 { margin: 14px 18px 4px; font: 600 12px var(--font-disp); color: var(--ink-dim); }
+.guide-index ul { margin: 0; padding: 0; list-style: none; }
+.guide-index li a { display: block; padding: 5px 18px 5px 16px; border-left: 2px solid transparent; font-size: 12px; color: var(--ink); text-decoration: none; }
+.guide-index li a:hover { background: rgba(255, 255, 255, 0.04); }
+.guide-index li a[aria-current] { border-left-color: var(--a); background: rgba(242, 164, 75, 0.08); color: var(--a); }
+.guide-none { margin: 14px 18px; font-size: 12px; color: var(--ink-dim); }
+.guide-download { padding: 12px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-dim); }
+.guide-download:hover { color: var(--ink); }
+
+.guide-article { overflow-y: auto; padding: 32px 40px 64px; font-family: var(--font-disp); font-size: 15px; line-height: 1.6; color: var(--ink); }
+.guide-article:focus { outline: none; }
+.guide-article > * { max-width: 760px; }
+.guide-article header { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.guide-article h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+.guide-article h3 { margin: 28px 0 8px; font-size: 17px; }
+.guide-article p, .guide-article ul, .guide-article ol, .guide-article table { margin: 0 0 14px; }
+.guide-article header + *, .guide-article > h1 + p { margin-top: 14px; }
+.guide-article ul, .guide-article ol { padding-left: 22px; }
+.guide-article li { margin-bottom: 5px; }
+.guide-article a { color: var(--a); }
+.guide-article code { font: 13px var(--font-mono); color: var(--a); }
+.guide-article pre { max-width: 980px; overflow-x: auto; padding: 16px; border: 1px solid var(--line); line-height: 1.5; }
+.guide-article pre code { color: inherit; }
+.guide-article table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.guide-article th, .guide-article td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.guide-article th { color: var(--ink-dim); font-weight: 600; }
+.guide-pitch { display: flex; gap: 32px; margin: 6px 0 24px; }
+.guide-pitch figure { margin: 0; width: 180px; }
+.guide-pitch svg { display: block; width: 100%; }
+.guide-pitch figcaption { margin-top: 6px; font-size: 13px; color: var(--ink-dim); text-align: center; }
+.guide-aliases { color: var(--ink-dim); font-size: 13px; }
+
+.guide-start { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 28px; background: var(--line); border: 1px solid var(--line); }
+.guide-start a { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: var(--panel); color: var(--ink); text-decoration: none; }
+.guide-start a:hover { background: #1b232a; }
+.guide-start span { font-size: 13px; color: var(--ink-dim); }

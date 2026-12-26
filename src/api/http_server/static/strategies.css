@@ -170,11 +170,13 @@
    background to .hljs / code.hljs for stand-alone code blocks. In the
    overlay setup we own positioning + background ourselves, so neutralize
    those — otherwise the highlighted text drifts away from the caret. */
-.code-highlight.hljs,
-.code-highlight .hljs,
-.code-highlight code.hljs {
-  background: transparent;
+.code-highlight.hljs { background: transparent; }
+.code-highlight code {
+  display: block;
   padding: 0;
+  overflow: visible;
+  background: transparent;
+  font: inherit;
 }
 
 .code-source {
@@ -450,6 +452,18 @@
   justify-content: flex-end;
   gap: 12px;
 }
+
+/* Choices from the tactics guide */
+.tactics-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 18px 0 20px; }
+.tactics-picks .sel { width: 100%; }
+.tactics-roles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.tactics-roles:empty { display: none; }
+.tactics-role { padding: 5px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 12px var(--font-mono); cursor: pointer; }
+.tactics-role:hover { border-color: var(--err); }
+.prompt-help b { color: var(--ink); font-weight: 600; }
+.llm-template-panel { border: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-dim); }
+.llm-template-panel summary { cursor: pointer; }
+.llm-template-panel pre { max-height: 400px; overflow: auto; margin: 10px 0; padding: 10px; background: var(--panel); font: 11px/1.4 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
 
 /* ── LLM Mode ───────────────────────────────────────────────────── */
 .llm-mode { width: 100%; }

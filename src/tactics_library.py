@@ -1,11 +1,15 @@
-"""Tactical knowledge for the strategy prompts: the soccer-tactics skill.
+"""Tactical knowledge for writing strategies: the soccer-tactics skill.
 
-The skill in `skills/soccer-tactics/` is an ordinary skill folder (SKILL.md plus
+The skill in `foundation/system_prompt_builder/skills/soccer-tactics/` is an ordinary skill folder (SKILL.md plus
 reference files), so assistants that support skills can use it directly. A model
 that writes a strategy for a match gets a single prompt and cannot open files.
 For it, this module picks what the request is about: the playbook always, plus
 the formations, styles, roles and set pieces the user names, in English or
 Chinese.
+
+The UI shows the same topics in the tactics guide. Like the strategy library, this
+module only reads files and loads no engine code, so the API layer may use it
+(ADR-0006).
 """
 from __future__ import annotations
 
@@ -14,10 +18,12 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-SKILL_DIR = Path(__file__).parent / "skills" / "soccer-tactics"
+SKILL_DIR = Path(__file__).parent / "foundation" / "system_prompt_builder" / "skills" / "soccer-tactics"
 # Which references are searched, in order of importance when space is short.
 SEARCHED = ("formations", "styles", "roles", "principles", "set-pieces")
 MAX_DETAIL_CHARS = 16_000        # about 4,500 tokens of named topics
+# What makes a topic of these files a choice for a team, not advice.
+CHOICE = {"formations": r"^Roles:", "styles": r"^Settings:", "roles": r"^Needs:"}
 _CJK = re.compile(r"[\u3400-\u9fff]")
 
 
@@ -91,22 +97,27 @@ def find(request: str) -> list[Topic]:
     return sorted(hits, key=order.index)
 
 
-def details(request: str, limit: int = MAX_DETAIL_CHARS) -> str:
-    """Text of the topics named in `request`, at most `limit` characters.
+def chosen(request: str, limit: int = MAX_DETAIL_CHARS) -> list[Topic]:
+    """Topics that go into the prompt for `request`, at most `limit` characters.
 
     A formation brings the roles it usually has, unless the request names roles.
     """
-    chosen = find(request)
-    if not any(topic.file == "roles" for topic in chosen):
-        wanted = [role for topic in chosen for role in topic.roles]
-        chosen += [t for role in dict.fromkeys(wanted) for t in topics()
+    named = find(request)
+    if not any(topic.file == "roles" for topic in named):
+        wanted = [role for topic in named for role in topic.roles]
+        named += [t for role in dict.fromkeys(wanted) for t in topics()
                    if t.file == "roles" and t.title.lower() == role]
-    texts, used = [], 0
-    for topic in chosen:
+    fits, used = [], 0
+    for topic in named:
         if used + len(topic.text) <= limit:
-            texts.append(topic.text)
+            fits.append(topic)
             used += len(topic.text)
-    return "\n\n".join(texts)
+    return fits
+
+
+def details(request: str, limit: int = MAX_DETAIL_CHARS) -> str:
+    """Text of the topics that go into the prompt for `request`."""
+    return "\n\n".join(topic.text for topic in chosen(request, limit))
 
 
 def for_prompt(request: str = "", language: str = "python", code: bool = True) -> str:
@@ -118,3 +129,50 @@ def for_prompt(request: str = "", language: str = "python", code: bool = True) -
     if code and language == "python":
         parts.append(code_patterns())
     return "\n\n".join(parts)
+
+
+@lru_cache(maxsize=1)
+def guide() -> tuple[dict, ...]:
+    """The whole skill as groups of topics, for people to read.
+
+    `choice` marks the formations, styles and roles that a team can choose. The
+    other topics are advice.
+    """
+    known = {(topic.file, topic.title): topic for topic in topics()}
+
+    def group(file: str, title: str, sections: list[tuple[str, str]]) -> dict:
+        return {"id": file, "title": title, "topics": [{
+            "id": f"{file}-{_slug(heading)}", "title": heading,
+            "aliases": list(known[file, heading].names[1:]) if (file, heading) in known else [],
+            "choice": file in CHOICE and bool(re.search(CHOICE[file], body, re.MULTILINE)),
+            "text": re.sub(r"^(Aliases|Roles):.*\n", "", body, flags=re.MULTILINE).strip(),
+        } for heading, body in sections]}
+
+    book = [(part.split("\n", 1)[0].strip(), part.split("\n", 1)[1].strip())
+            for part in re.split(r"^### ", playbook(), flags=re.MULTILINE) if part.strip()]
+    return (
+        group("playbook", "Playbook", book),
+        group("formations", "Formations", _sections("formations")),
+        group("styles", "Styles", _sections("styles")),
+        group("roles", "Roles", _sections("roles")),
+        group("principles", "Principles", _sections("principles")),
+        group("set-pieces", "Set pieces", _sections("set-pieces")),
+        group("code-patterns", "Example code", _sections("code-patterns")),
+        group("evidence", "Sources", _sections("evidence")),
+    )
+
+
+def _slug(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+
+
+def skill_archive() -> bytes:
+    """The skill as a zip file, for assistants that support skills."""
+    import io
+    import zipfile
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(SKILL_DIR.rglob("*.md")):
+            archive.write(path, Path(SKILL_DIR.name) / path.relative_to(SKILL_DIR))
+    return out.getvalue()

@@ -4,6 +4,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows } from './list-row.js';
+import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
 
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';  // 'list' | 'editor' | 'new'
@@ -15,6 +16,7 @@ let isLoading = false;
 let editorData = null;
 let isDirty = false;
 let lastSavedSource = '';
+let unsaved = null;   // { name, source } of an editor left with changes
 
 // ── Sub-view Routing ────────────────────────────────────────────
 // Map a language identifier to the highlight.js class name + hljs language id.
@@ -205,7 +207,7 @@ function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified
       size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].join(' · '),
     when, label: `Strategy ${name}`,
     open: `openStrategyEditor('${name}')`,
-    actions: [{ name: 'Edit', run: `openStrategyEditor('${name}')` }, { name: 'Delete', danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
+    actions: [{ name: 'Play', run: `playStrategy('${name}')` }, { name: 'Edit', run: `openStrategyEditor('${name}')` }, { name: 'Delete', danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
   });
 }
 
@@ -248,7 +250,9 @@ async function loadStrategyForEditor(strategyName) {
     editorData = await response.json();
     editorData.language = editorData.language || (editorData.meta && editorData.meta.language) || 'python';
     lastSavedSource = editorData.source;
-    isDirty = false;
+    isDirty = unsaved?.name === strategyName && unsaved.source !== lastSavedSource;
+    if (isDirty) editorData.source = unsaved.source;
+    unsaved = null;
 
     renderEditor();
 
@@ -312,7 +316,7 @@ function renderEditor() {
                   spellcheck="false"
                   autocapitalize="off"
                   autocorrect="off"
-                >${editorData.source}</textarea>
+                >${esc(editorData.source)}</textarea>
               </div>
             </div>
             <div class="editor-escape-hint" id="editor-escape-hint" style="display: none;">
@@ -332,7 +336,8 @@ function renderEditor() {
 
       <div class="editor-action-row">
         <button class="btn" onclick="handleEditorCancel()">Cancel</button>
-        <button class="btn" onclick="handleSaveAs()">Save as...</button>
+        <button class="btn" onclick="handleSaveAs()">Save a copy</button>
+        <button class="btn" onclick="playStrategy('${editorData.name}')">Play a match</button>
         <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>Save</button>
       </div>
     </div>
@@ -692,7 +697,7 @@ function showSavedFeedback() {
   }, 5000);
 }
 
-function showSaveError() {
+function showSaveError(text = 'Failed to save strategy — check server connection') {
   // Create error banner
   const editor = document.querySelector('.editor-container');
   if (!editor) return;
@@ -705,16 +710,27 @@ function showSaveError() {
   banner.className = 'banner err save-error-banner';
   banner.innerHTML = `
     <span class="b-mark">ERR ·</span>
-    <div style="flex:1">Failed to save strategy — check server connection</div>
+    <div style="flex:1">${esc(text)}</div>
     <button class="btn-link" onclick="this.parentElement.remove()" style="color:var(--ink-dim)">dismiss</button>
   `;
 
   editor.insertBefore(banner, editor.firstChild);
 }
 
-function handleSaveAs() {
-  // TODO: Implement Save As functionality
-  console.log('[strategies.js] Save As not yet implemented');
+async function handleSaveAs() {
+  const textarea = document.getElementById('editor-textarea');
+  if (!textarea || !editorData) return;
+  const name = (window.prompt('Name of the copy', `${editorData.name}-2`) || '').trim();
+  if (!name) return;
+  const { valid, error } = validateStrategyName(name);
+  if (!valid) return showSaveError(error);
+  const response = await fetch('/api/strategies', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, source: textarea.value, language: editorData.language }),
+  }).catch(() => null);
+  if (!response?.ok) return showSaveError(response?.status === 409 ? `There is already a strategy "${name}".` : 'The copy could not be saved.');
+  isDirty = false;
+  navigateToSubView('editor', name);
 }
 
 // ── New Sub-view Implementation ────────────────────────────────
@@ -722,6 +738,7 @@ let newSubViewState = {
   currentMode: 'llm', // 'blank' | 'llm'
   blankForm: {
     name: '',
+    source: null,
     language: 'python',
     isDirty: false
   },
@@ -743,12 +760,15 @@ let newSubViewState = {
   }
 };
 
+// A draft stays while you look something up; saving or discarding it resets the form.
 function resetNewSubViewState() {
   // Wipe user-entered content. Keep currentMode (driven by localStorage)
   // and provider/model selectors (driven by /api/config) so the form lands
   // pre-populated with the user's default LLM, not blank dropdowns.
   newSubViewState.blankForm.name = '';
   newSubViewState.blankForm.isDirty = false;
+  newSubViewState.blankForm.source = null;
+  clearPicks();
   newSubViewState.llmForm.name = '';
   newSubViewState.llmForm.prompt = '';
   newSubViewState.llmForm.isDirty = false;
@@ -759,17 +779,9 @@ function resetNewSubViewState() {
   newSubViewState.llmForm.language = 'python';
 }
 
-function renderNewSubView({ freshEntry = true } = {}) {
+function renderNewSubView() {
   currentSubView = 'new';
   currentStrategyName = null;
-
-  // Fresh entry (user opened "+ New Strategy" from list / nav) wipes any
-  // leftover form state from a previous visit. Mode-switch re-renders pass
-  // freshEntry=false so the in-progress form survives the switch (the
-  // dirty-prompt flow handles that case explicitly).
-  if (freshEntry) {
-    resetNewSubViewState();
-  }
 
   hideListViewContainer();
   updateSubtitle('STRATEGIES · NEW');
@@ -784,9 +796,9 @@ function renderNewSubView({ freshEntry = true } = {}) {
       <div class="new-container">
         <div class="tabs new-mode-tabs">
           <button class="tab ${newSubViewState.currentMode === 'blank' ? 'active' : ''}"
-                  onclick="switchNewMode('blank')" aria-pressed="${newSubViewState.currentMode === 'blank'}">Blank</button>
+                  onclick="switchNewMode('blank')" aria-pressed="${newSubViewState.currentMode === 'blank'}">Write it yourself</button>
           <button class="tab ${newSubViewState.currentMode === 'llm' ? 'active' : ''}"
-                  onclick="switchNewMode('llm')" aria-pressed="${newSubViewState.currentMode === 'llm'}">LLM</button>
+                  onclick="switchNewMode('llm')" aria-pressed="${newSubViewState.currentMode === 'llm'}">With an LLM</button>
         </div>
 
         <div class="new-mode-body">
@@ -843,7 +855,7 @@ function renderBlankModeBody() {
               spellcheck="false"
               autocapitalize="off"
               autocorrect="off"
-            >${getBlankTemplate()}</textarea>
+            >${esc(getBlankTemplate())}</textarea>
           </div>
         </div>
       </div>
@@ -876,26 +888,17 @@ function renderLLMPreGenerateBody() {
         </select>
       </div>
 
-      <details class="llm-template-panel" style="margin-bottom:14px;border:1px solid var(--rule);border-radius:4px;padding:8px 12px">
-        <summary style="cursor:pointer;color:var(--ink-dim);font-size:12px;user-select:none">
-          <span id="llm-template-summary">Show LLM template (loading…)</span>
-        </summary>
-        <pre id="llm-template-content"
-             style="margin-top:10px;max-height:400px;overflow:auto;font-family:var(--mono,monospace);font-size:11px;line-height:1.4;color:var(--ink-dim);background:var(--panel,#1a1f24);padding:10px;border-radius:3px;white-space:pre-wrap;word-break:break-word">Loading template…</pre>
-        <div style="font-size:11px;color:var(--ink-faint);margin-top:6px">
-          This is the system context the LLM receives. Your prompt below is appended as supplemental guidance.
-        </div>
-      </details>
+      <div class="tactics-picks" id="tactics-picks"></div>
 
       <div class="llm-prompt-container">
-        <label for="llm-prompt-textarea" class="field-label">Prompt</label>
+        <label for="llm-prompt-textarea" class="field-label">In your words</label>
         <textarea
           id="llm-prompt-textarea"
           class="ipt llm-prompt-textarea"
-          placeholder="4-3-3, high press, a false nine and an inverted left full-back. Name formations, styles and roles: the model knows them."
+          placeholder="Win the ball high and go straight for goal. The left winger cuts inside. Shoot from distance when nobody is near."
           aria-describedby="llm-prompt-help"
-        >${newSubViewState.llmForm.prompt}</textarea>
-        <div id="llm-prompt-help" class="prompt-help">Describe what you want the strategy to do</div>
+        >${esc(newSubViewState.llmForm.prompt)}</textarea>
+        <div id="llm-prompt-help" class="prompt-help" role="status">The model always gets the playbook of the tactics guide.</div>
       </div>
 
       <div class="llm-model-row">
@@ -932,6 +935,18 @@ function renderLLMPreGenerateBody() {
           <button class="btn-link" onclick="clearGenerationError()" style="color:var(--ink-dim)">dismiss</button>
         </div>
       ` : ''}
+
+      <details class="llm-template-panel">
+        <summary>
+          <span id="llm-template-summary">The rest of the prompt</span>
+        </summary>
+        <pre id="llm-template-content"
+            >Loading template…</pre>
+        <div>
+          The contract of decide(), the physics and the rules. The model gets this with every request.
+        </div>
+      </details>
+
     </div>
   `;
 }
@@ -1120,7 +1135,7 @@ def decide(game_state, player_state, history):
 }
 
 function getBlankTemplate() {
-  return getBlankTemplateForLanguage(newSubViewState.blankForm.language);
+  return newSubViewState.blankForm.source ?? getBlankTemplateForLanguage(newSubViewState.blankForm.language);
 }
 
 function setupNewSubView() {
@@ -1307,8 +1322,9 @@ function setupLLMMode() {
   if (promptTextarea) {
     promptTextarea.oninput = () => {
       newSubViewState.llmForm.prompt = promptTextarea.value;
-      updateLLMGenerateButton();
+      previewTopics();
     };
+    renderPicks();
     updateLLMGenerateButton(); // Initial state
   }
 
@@ -1324,6 +1340,64 @@ function setupLLMMode() {
       validateLLMAcceptForm(); // Initial validation
     }
   }
+}
+
+// ── What the model learns from the tactics guide (issue #238) ───
+const PICK_FIELDS = [['formations', 'Formation'], ['styles', 'Style'], ['roles', 'Roles']];
+
+async function renderPicks() {
+  const box = document.getElementById('tactics-picks');
+  if (!box) return;
+  let groups;
+  try { groups = await loadGuide(); } catch (error) { console.error('[strategies.js] tactics guide:', error); return; }
+  const chosen = picks();
+  const options = (id, value) => groups.find((g) => g.id === id).topics
+    .filter((t) => t.choice && !chosen.roles.includes(t.title))
+    .map((t) => `<option${t.title === value ? ' selected' : ''}>${esc(t.title)}</option>`).join('');
+  box.innerHTML = `
+    ${PICK_FIELDS.map(([id, label]) => `
+      <div>
+        <label class="field-label" for="pick-${id}">${label}</label>
+        <select class="sel" id="pick-${id}" data-group="${id}">
+          <option value="">${id === 'roles' ? 'Add a role' : 'Let the model choose'}</option>${options(id, chosen[id])}
+        </select>
+      </div>`).join('')}
+    <div class="tactics-roles">${chosen.roles.map((role) => `
+      <button type="button" class="tactics-role" data-role="${esc(role)}" aria-label="Remove ${esc(role)}">${esc(role)} ×</button>`).join('')}</div>`;
+  box.onchange = (event) => {
+    const { group } = event.target.dataset;
+    if (event.target.value) pick(group, event.target.value);
+    else setPicks({ [group]: '' });
+    renderPicks();
+  };
+  box.onclick = (event) => {
+    const { role } = event.target.dataset;
+    if (!role) return;
+    setPicks({ roles: picks().roles.filter((r) => r !== role) });
+    renderPicks();
+  };
+  previewTopics();
+}
+
+let previewTimer = null;
+/** Say which topics of the guide go to the model with this request. */
+function previewTopics() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    const help = document.getElementById('llm-prompt-help');
+    if (!help) return;
+    const { language, prompt } = newSubViewState.llmForm;
+    try {
+      const response = await fetch('/api/tactics/match', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: requestText(prompt), language }),
+      });
+      if (!response.ok) return;
+      const { topics } = await response.json();
+      const names = (named) => topics.filter((t) => t.named === named).map((t) => esc(t.title)).join(', ');
+      help.innerHTML = !topics.length ? 'The model gets the playbook of the tactics guide. Name a formation, a style or a role to add its page.'
+        : `The model gets the playbook and the pages <b>${names(true)}</b>${names(false) ? `, with the usual roles ${names(false)}` : ''}.`;
+    } catch { /* the hint is not essential */ }
+  }, 250);
 }
 
 async function loadLLMTemplate() {
@@ -1342,11 +1416,11 @@ async function loadLLMTemplate() {
     }
     const body = await response.json();
     const kb = (body.size_bytes / 1024).toFixed(1);
-    summary.textContent = `Show LLM template (${body.filename} · v${body.version} · ${kb} KB)`;
+    summary.textContent = `The rest of the prompt (version ${body.version}, ${kb} KB)`;
     content.textContent = body.content;  // textContent escapes Jinja braces safely
   } catch (error) {
     console.warn('[strategies.js] Failed to load LLM template:', error);
-    summary.textContent = 'LLM template (failed to load)';
+    summary.textContent = 'The rest of the prompt could not be loaded';
     content.textContent = `Error: ${error.message}`;
   }
 }
@@ -1462,6 +1536,7 @@ function updateLLMGenerateButton() {
 }
 
 function markBlankFormDirty() {
+  newSubViewState.blankForm.source = document.getElementById('blank-editor-textarea')?.value ?? null;
   newSubViewState.blankForm.isDirty = true;
 }
 
@@ -1513,10 +1588,7 @@ function completeModeSwitch(mode) {
   newSubViewState.currentMode = mode;
   localStorage.setItem('ap_strategy_lastNewMode', mode);
 
-  // Re-render the entire sub-view. freshEntry=false preserves the
-  // already-entered form state for the OTHER mode (the discard prompt
-  // upstream handled clearing the previous mode's state when needed).
-  renderNewSubView({ freshEntry: false });
+  renderNewSubView();
 }
 
 function showModeDiscardModal(targetMode) {
@@ -1593,21 +1665,7 @@ function closeModeDiscardModal() {
 function confirmModeSwitch(targetMode) {
   closeModeDiscardModal();
 
-  // Reset state for current mode
-  if (newSubViewState.currentMode === 'blank') {
-    newSubViewState.blankForm = { name: '', language: 'python', isDirty: false };
-  } else {
-    newSubViewState.llmForm = {
-      name: '',
-      prompt: '',
-      language: 'python',
-      isDirty: false,
-      isGenerating: false,
-      generatedCode: null,
-      generationError: null
-    };
-  }
-
+  resetNewSubViewState();
   completeModeSwitch(targetMode);
 }
 
@@ -1706,6 +1764,7 @@ function closeNewExitDiscardModal() {
 
 function confirmNewExit() {
   closeNewExitDiscardModal();
+  resetNewSubViewState();
   navigateToSubView('list');
 }
 
@@ -1749,7 +1808,7 @@ async function handleBlankSave() {
 
     // Clear blank-form dirty flag — the strategy is now persisted, so the
     // "discard unsaved work?" prompt would be a lie if the user leaves.
-    newSubViewState.blankForm.isDirty = false;
+    resetNewSubViewState();
 
     // Navigate to the editor for the new strategy
     navigateToSubView('editor', name);
@@ -1804,7 +1863,7 @@ async function handleLLMGenerate() {
 
   // Empty prompt is OK — backend uses USER INTENT fallback prose. Only
   // block re-entry while an in-flight generation hasn't returned yet.
-  const prompt = promptTextarea.value.trim();
+  const prompt = requestText(promptTextarea.value);
   if (newSubViewState.llmForm.isGenerating) return;
 
   const provider = newSubViewState.llmForm.provider;
@@ -2014,8 +2073,7 @@ async function handleLLMAccept() {
     // workflow should NOT trigger the "discard unsaved" modal. (The form
     // is destroyed when we navigate away anyway, but the dirty flag lives
     // on `newSubViewState` which outlives the DOM.)
-    newSubViewState.llmForm.generatedCode = null;
-    newSubViewState.llmForm.isDirty = false;
+    resetNewSubViewState();
 
     // Navigate to the editor for the new strategy
     navigateToSubView('editor', name);
@@ -2041,6 +2099,15 @@ async function handleLLMAccept() {
 // ── Strategy Actions ────────────────────────────────────────────
 function openStrategyEditor(strategyName) {
   navigateToSubView('editor', strategyName);
+}
+
+/** From Design to Play: a new match with this strategy for team A. */
+function playStrategy(name) {
+  try {
+    const form = JSON.parse(localStorage.getItem('ap_match_lastForm') || '{}');
+    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, strategy_a: name }));
+  } catch { /* the form opens without it */ }
+  window.location.hash = '#/matches/new';
 }
 
 function openDeleteStrategyConfirm(strategyName) {
@@ -2129,11 +2196,9 @@ function removeBackButton() {
 }
 
 function deactivate() {
-  // Hide the strategies section
-  const strategiesSection = document.getElementById('section-strategies');
-  if (strategiesSection) {
-    strategiesSection.setAttribute('hidden', '');
-  }
+  // Looking something up in the guide or watching a match must not cost your changes.
+  const editor = document.getElementById('editor-textarea');
+  if (currentSubView === 'editor' && isDirty && editor) unsaved = { name: currentStrategyName, source: editor.value };
 
   // Clean up any modals
   dismissOpenDeleteConfirmModal();
@@ -2156,6 +2221,7 @@ window.strategiesSection = {
 window.navigateStrategiesSubView = navigateToSubView;
 window.loadStrategies = loadStrategies;
 window.openStrategyEditor = openStrategyEditor;
+window.playStrategy = playStrategy;
 window.openDeleteStrategyConfirm = openDeleteStrategyConfirm;
 // closeDeleteStrategyModal / confirmDeleteStrategy removed 2026-04-25 — the
 // shared modals.js helper wires its own event listeners; no inline onclick
