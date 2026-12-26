@@ -327,10 +327,10 @@ class SimulationConfig(BaseModel):
     # foul_prob = tackle_foul_base * offensive / 10.
     # Calibrated in issue #145: real matches have almost as many fouls as
     # tackles (about 29 and 35 per match).
-    tackle_foul_base: float = Field(default=0.35, ge=0.0, le=1.0)
+    tackle_foul_base: float = Field(default=0.39, ge=0.0, le=1.0)
     # Chance that a defender who has just been dribbled past fouls the carrier,
     # at offensive=10 (3D physics only).
-    beaten_foul_base: float = Field(default=0.25, ge=0.0, le=1.0)
+    beaten_foul_base: float = Field(default=0.28, ge=0.0, le=1.0)
     # Players are more careful in their own penalty area: the foul probability
     # there is multiplied by this.
     foul_box_caution: float = Field(default=0.25, ge=0.0, le=1.0)
