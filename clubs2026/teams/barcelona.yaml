@@ -19,7 +19,7 @@ players:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 6
   penalty: 5
 - name: Koundé
   number: 23
@@ -36,7 +36,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 8
 - name: Cubarsí
   number: 5
@@ -53,7 +53,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 5
 - name: Eric García
   number: 24
@@ -70,7 +70,7 @@ players:
   heading: 13
   jumping: 14
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 7
 - name: Gerard Martín
   number: 18
@@ -87,7 +87,7 @@ players:
   heading: 13
   jumping: 15
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 7
 - name: Rodri
   number: 16
@@ -104,7 +104,7 @@ players:
   heading: 15
   jumping: 17
   discipline: 13
-  offensive: 11
+  offensive: 16
   penalty: 13
 - name: Olmo
   number: 20
@@ -121,7 +121,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 13
-  offensive: 11
+  offensive: 16
   penalty: 16
 - name: Adeyemi
   number: 14
@@ -138,7 +138,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 10
-  offensive: 8
+  offensive: 12
   penalty: 14
 - name: Fermín López
   number: 7
@@ -155,7 +155,7 @@ players:
   heading: 12
   jumping: 13
   discipline: 13
-  offensive: 11
+  offensive: 16
   penalty: 16
 - name: Gordon
   number: 17
@@ -172,7 +172,7 @@ players:
   heading: 9
   jumping: 11
   discipline: 10
-  offensive: 8
+  offensive: 12
   penalty: 15
 - name: Raphinha
   number: 11
@@ -189,7 +189,7 @@ players:
   heading: 10
   jumping: 12
   discipline: 10
-  offensive: 8
+  offensive: 12
   penalty: 17
 bench:
 - name: Livaković
@@ -207,7 +207,7 @@ bench:
   heading: 8
   jumping: 14
   discipline: 16
-  offensive: 4
+  offensive: 6
   penalty: 5
 - name: Balde
   number: 3
@@ -224,7 +224,7 @@ bench:
   heading: 7
   jumping: 10
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 6
 - name: Cancelo
   number: 2
@@ -241,7 +241,7 @@ bench:
   heading: 9
   jumping: 11
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 12
 - name: Espart
   number: 12
@@ -258,7 +258,7 @@ bench:
   heading: 8
   jumping: 10
   discipline: 14
-  offensive: 12
+  offensive: 18
   penalty: 7
 - name: Bernal
   number: 22
@@ -275,7 +275,7 @@ bench:
   heading: 13
   jumping: 14
   discipline: 13
-  offensive: 11
+  offensive: 16
   penalty: 9
 - name: Gavi
   number: 6
@@ -292,7 +292,7 @@ bench:
   heading: 7
   jumping: 11
   discipline: 13
-  offensive: 11
+  offensive: 16
   penalty: 10
 - name: Pedri
   number: 8
@@ -309,7 +309,7 @@ bench:
   heading: 7
   jumping: 10
   discipline: 13
-  offensive: 11
+  offensive: 16
   penalty: 13
 - name: Gabriel Jesus
   number: 9
@@ -326,5 +326,5 @@ bench:
   heading: 11
   jumping: 13
   discipline: 10
-  offensive: 8
+  offensive: 12
   penalty: 14

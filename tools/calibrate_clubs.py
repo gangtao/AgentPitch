@@ -33,7 +33,7 @@ import reality_check  # noqa: E402
 import season_check  # noqa: E402
 
 SETTINGS = ("press", "line", "keep", "direct", "overlap", "cross", "commit", "behind", "mark", "shoot", "long")
-HIGHEST = {"keep": 1.3, "long": 1.3}   # every other setting ends at 1
+HIGHEST = {"keep": 1.6, "long": 1.3}   # every other setting ends at 1
 # Statistics to match, with their weight.
 TARGETS = {"possession": 2.0, "shots": 1.0, "shots_against": 1.0, "on_target": 0.5, "corners": 0.5, "offsides": 0.3}
 SPREAD = 0.3          # largest random shift of a setting
@@ -147,7 +147,7 @@ def main() -> None:
     parser.add_argument("command", choices=("play", "fit"))
     parser.add_argument("--rounds", type=int, default=3, help="round robins per league (91 matches each)")
     parser.add_argument("--first-seed", type=int, default=1000)
-    parser.add_argument("--minutes", type=int, default=16)
+    parser.add_argument("--minutes", type=int, default=18)
     parser.add_argument("--out", required=True)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--part", metavar="N/OF", help="play only this share of the matches")
