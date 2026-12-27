@@ -15,7 +15,7 @@ from src.orchestration.tick_engine import TickEngine
 from tests.integration.action_resolution_engine.test_realism_issue_30 import ScriptedSandbox
 from tests.integration.test_substitutions_match import _config, _play
 
-QUIET = {"defensive_shape_enabled": False, "injury_base_rate": 0.0, "fouls_enabled": False}
+QUIET = {"injury_base_rate": 0.0, "fouls_enabled": False}
 
 
 @pytest.fixture

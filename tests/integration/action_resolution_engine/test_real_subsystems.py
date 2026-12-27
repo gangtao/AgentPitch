@@ -276,7 +276,6 @@ def test_player_separation_disabled_when_zero(tmp_path):
         # isolate that one variable.
         simulation=SimulationConfig(
             min_player_separation=0.0,
-            defensive_shape_enabled=False,
         ),
         output=OutputConfig(log_dir=str(tmp_path)),
         team_a=TeamConfig(
