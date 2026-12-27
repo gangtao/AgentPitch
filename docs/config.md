@@ -193,7 +193,7 @@ Give the configuration a unique **Name**. Then set the match parameters:
 
 ![Team selection](imgs/config/config_match_team_selection.png)
 
-Below the match parameters, pick the two teams that will play. **Team A** and **Team B** are dropdowns populated from the team configs managed under **Design → Teams** — pick any pair from the list. Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
+Below the match parameters, pick the two teams that will play. **Home** and **Away** are dropdowns populated from the team configs managed under **Design → Teams** — pick any pair from the list. Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
 
 To create, edit, or delete teams, open **Design → Teams** (next section).
 

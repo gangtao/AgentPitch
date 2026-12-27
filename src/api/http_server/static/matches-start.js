@@ -26,7 +26,7 @@ function keepForm() {
 }
 
 function problem({ config_name: config, match_id: id, seed, a, b }) {
-  return sideProblem('team A', a) || sideProblem('team B', b)
+  return sideProblem('the home team', a) || sideProblem('the away team', b)
     || (!config && 'Choose a match config.')
     || (!/^[A-Za-z0-9_-]{1,128}$/.test(id) && 'The match ID can have letters, digits, - and _.')
     || (seed && !(/^\d+$/.test(seed) && Number(seed) <= 2147483647) && 'The seed is a whole number, 0 or higher.') || '';
@@ -68,8 +68,8 @@ function render() {
     </form>`;
   const changed = () => { showError(''); keepForm(); };
   sides = {
-    a: sidePicker($('side-a'), 'TEAM A', form.a, changed),
-    b: sidePicker($('side-b'), 'TEAM B', form.b, changed),
+    a: sidePicker($('side-a'), 'HOME', form.a, changed),
+    b: sidePicker($('side-b'), 'AWAY', form.b, changed),
   };
   const config = () => {
     const chosen = configs.find(({ name }) => name === $('config-select').value);

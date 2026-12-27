@@ -366,11 +366,11 @@ function renderConfigForm(config) {
             <span class="section-title">── TEAMS ──</span>
           </div>
           <div class="form-field-row">
-            <label class="field-label" for="match-team-a">TEAM A</label>
+            <label class="field-label" for="match-team-a">HOME</label>
             <select id="match-team-a" class="sel" style="grid-column: 2 / -1;"></select>
           </div>
           <div class="form-field-row">
-            <label class="field-label" for="match-team-b">TEAM B</label>
+            <label class="field-label" for="match-team-b">AWAY</label>
             <select id="match-team-b" class="sel" style="grid-column: 2 / -1;"></select>
           </div>
           <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
@@ -706,7 +706,7 @@ function showSaveAsModal(configData) {
     if (newName && validateConfigName(newName)) {
       // Same payload shape as the global Save — slug strings, not nested teams.
       if (!currentFormData.team_a || !currentFormData.team_b) {
-        alert('Both Team A and Team B must be selected.');
+        alert('Choose a home team and an away team.');
         return;
       }
       saveNewConfig(newName, _buildSavePayload());
@@ -803,7 +803,7 @@ async function save() {
   // Refuse to save unless both teams are selected — MatchConfigPayload
   // requires non-empty slugs and the API would 422 otherwise.
   if (!currentFormData.team_a || !currentFormData.team_b) {
-    alert('Both Team A and Team B must be selected.');
+    alert('Choose a home team and an away team.');
     return;
   }
 

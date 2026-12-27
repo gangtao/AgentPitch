@@ -22,7 +22,7 @@ Each entry shows the two teams, the score in matches, the number of matches, the
 |-------|-------------|
 | **Series length** | 3 or 5 matches. The team that wins more matches wins the series. |
 | **Config** | Pitch and duration of every match of the series. |
-| **Team A / Team B** | The teams, with their own tactics or another strategy. To compare two strategies, choose the same team twice and give each side one of them. To compare two squads, give both the same strategy. |
+| **Home / Away** | The teams, with their own tactics or another strategy. To compare two strategies, choose the same team twice and give each side one of them. To compare two squads, give both the same strategy. |
 | **Seed** | Optional. Match 1 uses this seed, match 2 the next number, and so on. Without it, the seed of the config is used. |
 
 Every match has its own seed, so the matches of a series differ. The same teams, tactics, config and seed give exactly the same series again. To compare two strategies more thoroughly, start several series with seeds that do not overlap, for example 100, 200 and 300.
