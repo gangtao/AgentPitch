@@ -87,6 +87,20 @@ pip install -e .
 
 ## Quickstart
 
+One line, without cloning anything. With Docker:
+
+```bash
+docker run --rm -p 8765:8765 -v "$PWD/data:/app/data" ghcr.io/gangtao/agentpitch:latest
+```
+
+Or with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uvx --python 3.12 --from "agent-pitch[all] @ git+https://github.com/gangtao/AgentPitch" agent-pitch serve
+```
+
+Both keep teams, strategies, and matches in the folder `data` where you run them. From a checkout:
+
 ```bash
 # 1. Install
 make install
