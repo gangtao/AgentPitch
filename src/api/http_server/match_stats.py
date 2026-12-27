@@ -112,7 +112,7 @@ def compute_match_stats(events: list[dict], meta: dict) -> dict:
 
 
 def _slot_default(slot: str) -> str:
-    return "Team A" if slot == "team_a" else "Team B"
+    return "Home" if slot == "team_a" else "Away"
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

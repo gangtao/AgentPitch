@@ -273,7 +273,7 @@ function renderMatchRow(match) {
   const played = ['team_a', 'team_b'].map((t) => strategyLabel(strategies[t], models[t]));
   // In a cup or league the strategies are the contestants, whatever shirts they wear.
   const contest = /^(cup|league)-/.test(id) && played[0] && played[1];
-  const [a, b] = contest ? played : [names.team_a || 'Team A', names.team_b || 'Team B'];
+  const [a, b] = contest ? played : [names.team_a || 'Home', names.team_b || 'Away'];
   const winner = shootout ? shootout.winner : score.team_a > score.team_b ? 'team_a' : score.team_b > score.team_a ? 'team_b' : null;
   const side = (name, team) => (winner === team ? `<b>${esc(name)}</b>` : esc(name));
   const pens = shootout ? ` <span class="dim">(${shootout.team_a}–${shootout.team_b} on penalties)</span>` : '';

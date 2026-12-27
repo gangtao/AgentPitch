@@ -195,8 +195,8 @@
           <thead>
             <tr>
               <th></th>
-              <th class="col-a">TEAM A</th>
-              <th class="col-b">TEAM B</th>
+              <th class="col-a">${_esc((ta.name || 'Home').toUpperCase())}</th>
+              <th class="col-b">${_esc((tb.name || 'Away').toUpperCase())}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -216,8 +216,8 @@
     return `
       <div class="stats-players-section">
         <div class="stats-section-label">Per Player</div>
-        ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'TEAM A', teamAPlayers)}
-        ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'TEAM B', teamBPlayers)}
+        ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'Home', teamAPlayers)}
+        ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'Away', teamBPlayers)}
       </div>
     `;
   }

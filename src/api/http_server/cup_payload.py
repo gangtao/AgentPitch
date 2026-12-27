@@ -69,10 +69,10 @@ class StartCupPayload(BaseModel):
 def team_names_for_match(match_dir: Path) -> dict:
     """Read meta.json from a match dir and return team display names.
 
-    Returns {"team_a": str, "team_b": str}. Falls back to "Team A" / "Team B"
+    Returns {"team_a": str, "team_b": str}. Falls back to "Home" / "Away"
     when meta.json is missing, unreadable, or lacks the new teams block.
     """
-    fallback = {"team_a": "Team A", "team_b": "Team B"}
+    fallback = {"team_a": "Home", "team_b": "Away"}
     meta_path = match_dir / "meta.json"
     if not meta_path.exists():
         return fallback
@@ -90,6 +90,6 @@ def team_names_for_match(match_dir: Path) -> dict:
         return default
 
     return {
-        "team_a": _name("team_a", "Team A"),
-        "team_b": _name("team_b", "Team B"),
+        "team_a": _name("team_a", "Home"),
+        "team_b": _name("team_b", "Away"),
     }

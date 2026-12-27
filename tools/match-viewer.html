@@ -1594,7 +1594,7 @@
     }
     /* Event-feed segmented filter — sized down to fit the 320px column.
        Inherits chrome from .seg in design-system.css. */
-    .events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; }
+    .events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .events-list {
       overflow-y: auto;
@@ -2013,7 +2013,7 @@
       <div class="team-block home">
         <div class="team-ident">
           <div class="badge">HOME</div>
-          <div class="name" id="team-a-name">TEAM A</div>
+          <div class="name" id="team-a-name">—</div>
           <div class="model" id="team-a-model">strategy</div>
         </div>
         <div class="team-swatch a"></div>
@@ -2026,7 +2026,7 @@
       <div class="team-block away">
         <div class="team-ident">
           <div class="badge">AWAY</div>
-          <div class="name" id="team-b-name">TEAM B</div>
+          <div class="name" id="team-b-name">—</div>
           <div class="model" id="team-b-model">strategy</div>
         </div>
         <div class="team-swatch b"></div>
@@ -2102,8 +2102,8 @@
         <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" aria-label="Hide the event feed (E)" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed">EVENT FEED</span></button>
         <div class="seg filter-pills" id="filter-pills">
           <button data-filter="all" class="active">ALL</button>
-          <button data-filter="team_a">A</button>
-          <button data-filter="team_b">B</button>
+          <button data-filter="team_a">Home</button>
+          <button data-filter="team_b">Away</button>
         </div>
       </div>
       <div class="events-list" id="event-log-list">
@@ -2250,10 +2250,10 @@ function computeMatchStats(events, meta) {
     const td = (meta.teams || {})[slot];
     if (td && !Array.isArray(td)) {
       teamStats[slot].team_id = td.team_id || slot;
-      teamStats[slot].name = td.name || (slot === 'team_a' ? 'Team A' : 'Team B');
+      teamStats[slot].name = td.name || (slot === 'team_a' ? 'Home' : 'Away');
     } else {
       teamStats[slot].team_id = slot;
-      teamStats[slot].name = slot === 'team_a' ? 'Team A' : 'Team B';
+      teamStats[slot].name = slot === 'team_a' ? 'Home' : 'Away';
     }
   }
 
@@ -2744,8 +2744,8 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
           <thead>
             <tr>
               <th></th>
-              <th class="col-a">${_esc((ta.name || 'TEAM A').toUpperCase())}</th>
-              <th class="col-b">${_esc((tb.name || 'TEAM B').toUpperCase())}</th>
+              <th class="col-a">${_esc((ta.name || 'Home').toUpperCase())}</th>
+              <th class="col-b">${_esc((tb.name || 'Away').toUpperCase())}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -2765,8 +2765,8 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
     return `
       <div class="stats-players-section">
         <div class="stats-section-label">Per Player</div>
-        ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'TEAM A', teamAPlayers)}
-        ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'TEAM B', teamBPlayers)}
+        ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'Home', teamAPlayers)}
+        ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'Away', teamBPlayers)}
       </div>
     `;
   }
@@ -3284,8 +3284,8 @@ let _phaseTransitions = [];
 let _playerLabels = {};          // player_id → "A #4"
 let _playerNumbers = {};         // player_id → jersey number
 let _playerNames = {};           // player_id → display name (empty if absent)
-let _teamADisplay = "TEAM A";    // populated from meta.teams.team_a.name
-let _teamBDisplay = "TEAM B";    // populated from meta.teams.team_b.name
+let _teamADisplay = "HOME";    // populated from meta.teams.team_a.name
+let _teamBDisplay = "AWAY";    // populated from meta.teams.team_b.name
 let _eventRows = [];             // cached extracted event rows
 let _activeFx = [];              // [{kind, startTick, lifetime, ...}]
 let _lastFxScannedTick = -1;     // newest tick we've already extracted fx for
@@ -4322,18 +4322,23 @@ function _label(pid) {
   return _playerLabels[who] || who;
 }
 
+/** The name to show for a side; "Home" and "Away" only where a recording has no names. */
+function _teamName(slot) {
+  return slot === "team_a" ? _teamADisplay : slot === "team_b" ? _teamBDisplay : "?";
+}
+
 function ingestRosters(teams) {
   _applyKits(teams);
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
-    const teamLetter = teamId === "team_a" ? "A" : "B";
     const teamData = teams[teamId];
+    const teamName = (teamData && teamData.name) || _teamName(teamId);
     const players = Array.isArray(teamData)
       ? teamData : [...(teamData?.roster || []), ...(teamData?.bench || [])];
     for (const p of players) {
       const num = p.number;
       const numTag = num ? `#${num}` : "";
-      _playerLabels[p.player_id] = p.name ? `${p.name} ${numTag}`.trim() : `${teamLetter} ${numTag}`.trim();
+      _playerLabels[p.player_id] = p.name ? `${p.name} ${numTag}`.trim() : `${teamName} ${numTag}`.trim();
       _playerNumbers[p.player_id] = p.number;
       _playerNames[p.player_id] = p.name || "";
     }
@@ -4346,20 +4351,23 @@ function _setTeamDisplayNames(teams) {
     if (td && !Array.isArray(td) && td.name) return td.name;
     return fallback;
   }
-  _teamADisplay = nameFor("team_a", "TEAM A");
-  _teamBDisplay = nameFor("team_b", "TEAM B");
+  _teamADisplay = nameFor("team_a", "HOME");
+  _teamBDisplay = nameFor("team_b", "AWAY");
   if (teamAName) teamAName.textContent = _teamADisplay;
   if (teamBName) teamBName.textContent = _teamBDisplay;
+  for (const slot of ["team_a", "team_b"]) {
+    const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
+    if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
+  }
 }
 
 function _refreshPlayerLabels(allTicksData) {
   for (const t of allTicksData) {
     for (const pid of Object.keys(t.player_positions || {})) {
       if (_playerLabels[pid]) continue;
-      const teamLetter = pid.startsWith("team_a") ? "A" : "B";
       const idx = parseInt(pid.split("_").pop(), 10);
       const number = isNaN(idx) ? "?" : (idx + 1);
-      _playerLabels[pid] = `${teamLetter} #${number}`;
+      _playerLabels[pid] = `${_teamName(pid.slice(0, 6))} #${number}`;
       _playerNumbers[pid] = number;
     }
   }
@@ -4411,9 +4419,8 @@ function extractEventRows(allTicksData) {
       if (details.goal_scored) {
         const scoredBy = details.scored_by || "?";
         const scoringTeam = details.goal_scored;
-        const teamLetter = scoringTeam === "team_a" ? "A" : "B";
         rows.push({ tick: t.tick, team: scoringTeam, icon: "⚽",
-          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (Team ${teamLetter})`, cls: "ev-goal" });
+          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (${_teamName(scoringTeam)})`, cls: "ev-goal" });
         continue;
       }
       if (details.goal_frame) {
@@ -4427,8 +4434,7 @@ function extractEventRows(allTicksData) {
         const offender = details.offender_id;
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
-        const teamLetter = restartTeam === "team_a" ? "A" : restartTeam === "team_b" ? "B" : "?";
-        const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : ` — free kick to Team ${teamLetter}`;
+        const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : ` — free kick to ${_teamName(restartTeam)}`;
         rows.push({ tick: t.tick, team: restartTeam, icon: "🚫",
           label: `OFFSIDE on ${_label(offender)}${kTxt}`, cls: "ev-offside" });
         continue;
@@ -4438,8 +4444,7 @@ function extractEventRows(allTicksData) {
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
         if (restart) {
-          const teamLetter = restartTeam === "team_a" ? "A" : restartTeam === "team_b" ? "B" : "?";
-          const kTxt = kicker ? ` by ${_label(kicker)}` : ` (Team ${teamLetter})`;
+          const kTxt = kicker ? ` by ${_label(kicker)}` : ` (${_teamName(restartTeam)})`;
           let icon = "🚩"; let label = "";
           if (restart === "throw_in") {
             const spot = details.restart_spot || details.position;
@@ -4482,15 +4487,14 @@ function extractEventRows(allTicksData) {
         const restart = details.restart_type;
         const rTeam = details.restart_team;
         const kicker = details.kicker_id;
-        const teamLetter = rTeam === "team_a" ? "A" : rTeam === "team_b" ? "B" : "?";
         if (restart === "penalty_kick") {
           const kTxt = kicker ? ` — ${_label(kicker)} to take` : "";
           const outcome = details.penalty_outcome
             ? ` [${String(details.penalty_outcome).toUpperCase()}]` : "";
           rows.push({ tick: t.tick, team: rTeam, icon: "⚠️",
-            label: `PENALTY to Team ${teamLetter}${kTxt}${outcome}`, cls: "ev-penalty" });
+            label: `PENALTY to ${_teamName(rTeam)}${kTxt}${outcome}`, cls: "ev-penalty" });
         } else {
-          const kTxt = kicker ? ` by ${_label(kicker)}` : ` to Team ${teamLetter}`;
+          const kTxt = kicker ? ` by ${_label(kicker)}` : ` to ${_teamName(rTeam)}`;
           rows.push({ tick: t.tick, team: rTeam, icon: "🟩",
             label: `FREE KICK${kTxt}`, cls: "ev-freekick" });
         }
@@ -4861,8 +4865,8 @@ function startFromData(meta, ticks) {
     scoreTeamA.textContent = meta.final_score.team_a;
     scoreTeamB.textContent = meta.final_score.team_b;
   }
-  ingestRosters(meta.teams);
   _setTeamDisplayNames(meta.teams);
+  ingestRosters(meta.teams);
   _phaseTransitions = meta.phase_transitions || [];
   if (typeof meta.tick_rate === 'number') {
     _tickRate = meta.tick_rate;

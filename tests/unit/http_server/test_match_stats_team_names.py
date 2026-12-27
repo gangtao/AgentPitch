@@ -25,9 +25,9 @@ def test_team_names_passed_through_from_meta():
 
 def test_team_names_fallback_when_meta_missing():
     stats = compute_match_stats([], {})
-    assert stats["teams"]["team_a"]["name"] == "Team A"
+    assert stats["teams"]["team_a"]["name"] == "Home"
     assert stats["teams"]["team_a"]["team_id"] == "team_a"
-    assert stats["teams"]["team_b"]["name"] == "Team B"
+    assert stats["teams"]["team_b"]["name"] == "Away"
     assert stats["teams"]["team_b"]["team_id"] == "team_b"
 
 
@@ -40,7 +40,7 @@ def test_legacy_bare_list_meta_does_not_crash():
         }
     }
     stats = compute_match_stats(ticks, meta)
-    assert stats["teams"]["team_a"]["name"] == "Team A"
+    assert stats["teams"]["team_a"]["name"] == "Home"
     assert stats["teams"]["team_a"]["team_id"] == "team_a"
-    assert stats["teams"]["team_b"]["name"] == "Team B"
+    assert stats["teams"]["team_b"]["name"] == "Away"
     assert stats["teams"]["team_b"]["team_id"] == "team_b"

@@ -655,7 +655,7 @@ html, body {
 }
 /* Event-feed segmented filter — sized down to fit the 320px column.
    Inherits chrome from .seg in design-system.css. */
-.events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; }
+.events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .events-list {
   overflow-y: auto;

@@ -1676,8 +1676,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                         if isinstance(td, dict) and td.get("name"):
                             return td["name"]
                         return fallback
-                    team_a_name = _team_name("team_a", "Team A")
-                    team_b_name = _team_name("team_b", "Team B")
+                    team_a_name = _team_name("team_a", "Home")
+                    team_b_name = _team_name("team_b", "Away")
 
                     # Prefer meta.seed (engine writes it as of 2026-04-24).
                     # Legacy matches without it fall back to extracting from

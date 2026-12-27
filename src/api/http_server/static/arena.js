@@ -252,7 +252,7 @@ async function openForm() {
     select.innerHTML = '<option value="">Choose a config</option>'
       + configs.map(({ name }) => `<option value="${esc(name)}"${name === saved.config_name ? ' selected' : ''}>${esc(name)}</option>`).join('');
     const changed = () => { formError(''); keepForm(); };
-    sides = { a: sidePicker($('arena-side-a'), 'TEAM A', saved.a, changed), b: sidePicker($('arena-side-b'), 'TEAM B', saved.b, changed) };
+    sides = { a: sidePicker($('arena-side-a'), 'HOME', saved.a, changed), b: sidePicker($('arena-side-b'), 'AWAY', saved.b, changed) };
     const config = () => {
       const teams = configs.find(({ name }) => name === select.value)?.summary.teams;
       sides.a.teamIfEmpty(teams?.team_a);
@@ -274,7 +274,7 @@ function formError(text) {
 async function startSeries() {
   const { seed, a, b, ...body } = readForm();
   if (!a || !b) return undefined;   // teams are still loading
-  const wrong = sideProblem('team A', a) || sideProblem('team B', b) || (!body.config_name && 'Choose a match config.');
+  const wrong = sideProblem('the home team', a) || sideProblem('the away team', b) || (!body.config_name && 'Choose a match config.');
   if (wrong) return formError(wrong);
   Object.assign(body, { team_a: a.team, strategy_a: a.strategy || null, team_b: b.team, strategy_b: b.strategy || null });
   if (seed) body.seed_override = Number(seed);

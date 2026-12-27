@@ -37,8 +37,8 @@ let _lastFxScannedTick = -1;     // newest tick we've already extracted fx for
 let _matchId = "";
 let _seed = "—";
 let _logDir = "—";
-let _teamADisplay = "TEAM A";
-let _teamBDisplay = "TEAM B";
+let _teamADisplay = "HOME";
+let _teamBDisplay = "AWAY";
 
 // ── DOM handles ─────────────────────────────────────────────────────
 const canvas = document.getElementById("field-canvas");
@@ -1070,12 +1070,17 @@ function _label(pid) {
   return _playerLabels[who] || who;
 }
 
+/** The name to show for a side; "Home" and "Away" only where a recording has no names. */
+function _teamName(slot) {
+  return slot === "team_a" ? _teamADisplay : slot === "team_b" ? _teamBDisplay : "?";
+}
+
 function ingestRosters(teams) {
   _applyKits(teams);
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
-    const teamLetter = teamId === "team_a" ? "A" : "B";
     const teamData = teams[teamId];
+    const teamName = (teamData && teamData.name) || _teamName(teamId);
     const players = Array.isArray(teamData)
       ? teamData : [...(teamData?.roster || []), ...(teamData?.bench || [])];
     for (const p of players) {
@@ -1083,7 +1088,7 @@ function ingestRosters(teams) {
       const numTag = num ? `#${num}` : "";
       _playerLabels[p.player_id] = p.name
         ? `${p.name} ${numTag}`.trim()
-        : `${teamLetter} ${numTag}`.trim();
+        : `${teamName} ${numTag}`.trim();
       _playerNumbers[p.player_id] = p.number;
       _playerNames[p.player_id] = p.name || "";
     }
@@ -1096,20 +1101,23 @@ function _setTeamDisplayNames(teams) {
     if (td && !Array.isArray(td) && td.name) return td.name;
     return fallback;
   }
-  _teamADisplay = nameFor("team_a", "TEAM A");
-  _teamBDisplay = nameFor("team_b", "TEAM B");
+  _teamADisplay = nameFor("team_a", "HOME");
+  _teamBDisplay = nameFor("team_b", "AWAY");
   if (teamAName) teamAName.textContent = _teamADisplay;
   if (teamBName) teamBName.textContent = _teamBDisplay;
+  for (const slot of ["team_a", "team_b"]) {
+    const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
+    if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
+  }
 }
 
 function _refreshPlayerLabels(allTicksData) {
   for (const t of allTicksData) {
     for (const pid of Object.keys(t.player_positions || {})) {
       if (_playerLabels[pid]) continue;
-      const teamLetter = pid.startsWith("team_a") ? "A" : "B";
       const idx = parseInt(pid.split("_").pop(), 10);
       const number = isNaN(idx) ? "?" : (idx + 1);
-      _playerLabels[pid] = `${teamLetter} #${number}`;
+      _playerLabels[pid] = `${_teamName(pid.slice(0, 6))} #${number}`;
       _playerNumbers[pid] = number;
     }
   }
@@ -1187,9 +1195,8 @@ function extractEventRows(allTicksData) {
       if (details.goal_scored) {
         const scoredBy = details.scored_by || "?";
         const scoringTeam = details.goal_scored;
-        const teamLetter = scoringTeam === "team_a" ? "A" : "B";
         rows.push({ tick: t.tick, team: scoringTeam, icon: "⚽",
-          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (Team ${teamLetter})`, cls: "ev-goal" });
+          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (${_teamName(scoringTeam)})`, cls: "ev-goal" });
         continue;
       }
       if (details.goal_frame) {
@@ -1203,8 +1210,7 @@ function extractEventRows(allTicksData) {
         const offender = details.offender_id;
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
-        const teamLetter = restartTeam === "team_a" ? "A" : restartTeam === "team_b" ? "B" : "?";
-        const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : ` — free kick to Team ${teamLetter}`;
+        const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : ` — free kick to ${_teamName(restartTeam)}`;
         rows.push({ tick: t.tick, team: restartTeam, icon: "🚫",
           label: `OFFSIDE on ${_label(offender)}${kTxt}`, cls: "ev-offside" });
         continue;
@@ -1214,8 +1220,7 @@ function extractEventRows(allTicksData) {
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
         if (restart) {
-          const teamLetter = restartTeam === "team_a" ? "A" : restartTeam === "team_b" ? "B" : "?";
-          const kTxt = kicker ? ` by ${_label(kicker)}` : ` (Team ${teamLetter})`;
+          const kTxt = kicker ? ` by ${_label(kicker)}` : ` (${_teamName(restartTeam)})`;
           let icon = "🚩"; let label = "";
           if (restart === "throw_in") {
             const spot = details.restart_spot || details.position;
@@ -1726,8 +1731,8 @@ async function bootstrap() {
         scoreTeamA.textContent = meta.final_score.team_a;
         scoreTeamB.textContent = meta.final_score.team_b;
       }
-      ingestRosters(meta.teams);
       _setTeamDisplayNames(meta.teams);
+      ingestRosters(meta.teams);
       _phaseTransitions = meta.phase_transitions || [];
       if (typeof meta.tick_rate === "number") {
         _tickRate = meta.tick_rate;
@@ -1941,10 +1946,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   bugSeed.textContent = "—";
   scoreTeamA.textContent = "—";
   scoreTeamB.textContent = "—";
-  _teamADisplay = "TEAM A";
-  _teamBDisplay = "TEAM B";
-  if (teamAName)   teamAName.textContent   = "TEAM A";
-  if (teamBName)   teamBName.textContent   = "TEAM B";
+  _setTeamDisplayNames(null);
   if (teamAModel)  teamAModel.textContent  = "—";
   if (teamBModel)  teamBModel.textContent  = "—";
   if (clockCur)    clockCur.textContent    = "00:00";

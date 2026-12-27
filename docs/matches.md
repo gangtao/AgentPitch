@@ -20,7 +20,7 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 
 | Field | Description |
 |-------|-------------|
-| **Team A / Team B** | The two teams. Each brings its own players and its own tactics. The second list shows the tactics of the team; choose another strategy there to try something else. A note appears if that strategy was written for another team, because roles are given to certain players. |
+| **Home / Away** | The two teams. Each brings its own players and its own tactics. The second list shows the tactics of the team; choose another strategy there to try something else. A note appears if that strategy was written for another team, because roles are given to certain players. |
 | **Match config** | Pitch, duration and seed (see [Match configs](config.md#match-configs)). Its two teams are filled in if you have not chosen any. |
 | **Seed** | Optional. The same seed with the same teams, tactics and config gives the same match again. |
 | **Match ID** | Name of this match, filled in for you. Letters, digits, dashes and underscores. |
@@ -50,7 +50,7 @@ The live view plays the finished match on a top-down pitch or in 3D.
 | Element | Description |
 |---------|-------------|
 | Match ID / Seed | Identifies the match and the random seed used. |
-| Score | Current score for Home (Team A) and Away (Team B). |
+| Score | Current score for the two teams, under their names. |
 | Possession | Which team currently holds the ball. |
 | Carrier | Player ID of the ball carrier (e.g. `#4`). |
 | State | **LIVE** while the match is being simulated, **REPLAY** once it is finished. |
@@ -111,22 +111,22 @@ The control bar at the bottom lets you scrub through the match timeline.
 
 The event feed next to the pitch lists every event of the match in order, with its minute, and follows the playback.
 
-Each entry shows the minute (point at it for the tick), the acting team and player, the action taken, and any notable outcome. Example events:
+Each entry shows the minute (point at it for the tick), the acting team and player, the action taken, and any notable outcome. Players without a name appear as team and number. Example events:
 
 | Example | Meaning |
 |---------|---------|
-| `PASS by A #3 → (63.7, 19.4)` | Player 3 of Team A passed to that field coordinate. |
-| `TACKLE by B #3` | Player 3 of Team B attempted a tackle. |
-| `DRIBBLE by B #1 stolen by A #2` | A dribble attempt that was intercepted. |
-| `CHALLENGE by A #2 wins the ball from B #1` | A challenge within half a second after a player got the ball. It counts as a tackle, not as a dribble. |
-| `PARRY by B #1 from A #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
-| `HEADER by A #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
-| `OFF THE CROSSBAR — shot by A #9` | The ball hit the goal frame and stayed in play. |
-| `FOUL by B #4 → PENALTY: A #9 to take` | Everyone leaves the area, then `PENALTY by A #9` follows. |
-| `CORNER by A #3 from bottom-right` | A corner kick awarded to Team A. |
-| `GOAL KICK by B #1` | Goal kick taken by Team B's goalkeeper. |
+| `PASS by Riverside #3 → (63.7, 19.4)` | Player 3 of Riverside passed to that field coordinate. |
+| `TACKLE by Hillcrest #3` | Player 3 of Hillcrest attempted a tackle. |
+| `DRIBBLE by Hillcrest #1 stolen by Riverside #2` | A dribble attempt that was intercepted. |
+| `CHALLENGE by Riverside #2 wins the ball from Hillcrest #1` | A challenge within half a second after a player got the ball. It counts as a tackle, not as a dribble. |
+| `PARRY by Hillcrest #1 from Riverside #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
+| `HEADER by Riverside #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
+| `OFF THE CROSSBAR — shot by Riverside #9` | The ball hit the goal frame and stayed in play. |
+| `FOUL by Hillcrest #4 → PENALTY: Riverside #9 to take` | Everyone leaves the area, then `PENALTY by Riverside #9` follows. |
+| `CORNER by Riverside #3 from bottom-right` | A corner kick awarded to Riverside. |
+| `GOAL KICK by Hillcrest #1` | Goal kick taken by Hillcrest's goalkeeper. |
 
-The filter buttons at the top of the feed (**ALL**, **A**, **B**) let you focus on events for one team only. The counter shows how many events are loaded out of the total (e.g. `1157 / 1157`).
+The filter buttons at the top of the feed (**ALL** and the names of the two teams) let you focus on events for one team only. The counter shows how many events are loaded out of the total (e.g. `1157 / 1157`).
 
 ---
 

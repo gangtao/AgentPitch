@@ -17,13 +17,13 @@ def test_returns_names_when_meta_present(tmp_path: Path):
 
 def test_returns_fallback_when_meta_missing(tmp_path: Path):
     names = team_names_for_match(tmp_path)
-    assert names == {"team_a": "Team A", "team_b": "Team B"}
+    assert names == {"team_a": "Home", "team_b": "Away"}
 
 
 def test_returns_fallback_when_meta_unreadable(tmp_path: Path):
     (tmp_path / "meta.json").write_text("not valid json {")
     names = team_names_for_match(tmp_path)
-    assert names == {"team_a": "Team A", "team_b": "Team B"}
+    assert names == {"team_a": "Home", "team_b": "Away"}
 
 
 def test_legacy_bare_list_meta_returns_fallback(tmp_path: Path):
@@ -34,4 +34,4 @@ def test_legacy_bare_list_meta_returns_fallback(tmp_path: Path):
         }
     }))
     names = team_names_for_match(tmp_path)
-    assert names == {"team_a": "Team A", "team_b": "Team B"}
+    assert names == {"team_a": "Home", "team_b": "Away"}
