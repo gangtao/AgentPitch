@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
-import { loadLibrary, tacticsText, toEntrant } from './entrants.js';
+import { loadLibrary, tacticsText, teamGroups, toEntrant } from './entrants.js';
 import { count, listRow, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
@@ -395,15 +395,24 @@ async function initLeagueNewForm() {
   const pickerEl = document.getElementById('league-team-picker');
   if (pickerEl) {
     try {
-      const { teams, strategies } = await loadLibrary();
+      const { strategies } = await loadLibrary();
       const box = (value, text, off = false) => `
         <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(value)}"
           onchange="window._leagueUpdateTeamCount()"${off ? ' disabled' : ''}>${text}</label>`;
       pickerEl.innerHTML = `
-        <h4>Teams, each with its own players</h4>
-        ${teams.map((t) => box(`team:${t.slug}`, `<span>${escapeHtml(t.name)}<small>${t.players === 11 ? '' : `${t.players} players, `}${escapeHtml(tacticsText(t.tactics))}</small></span>`, t.tactics.source === 'missing')).join('')}
+        ${teamGroups().map(({ pack, teams }) => `
+        <h4>${escapeHtml(pack || 'Teams, each with its own players')}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">Choose all ${teams.length}</button>` : ''}</h4>
+        ${teams.map((t) => box(`team:${t.slug}`, `<span>${escapeHtml(t.name)}<small>${t.players === 11 ? '' : `${t.players} players, `}${escapeHtml(tacticsText(t.tactics))}</small></span>`, t.tactics.source === 'missing')).join('')}`).join('')}
         <h4>Strategies, all with the players of the config</h4>
         ${strategies.map((name) => box(`strategy:${name}`, escapeHtml(name))).join('')}`;
+      // The teams of a pack, and nobody else
+      pickerEl.querySelectorAll('button[data-pack]').forEach((button) => {
+        button.onclick = () => {
+          const slugs = teamGroups().find((g) => g.pack === button.dataset.pack).teams.map((t) => `team:${t.slug}`);
+          pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && slugs.includes(el.value); });
+          window._leagueUpdateTeamCount();
+        };
+      });
     } catch (error) {
       console.error('[league.js] Failed to load teams:', error);
       pickerEl.textContent = 'Could not load teams and strategies.';

@@ -418,3 +418,16 @@
   .squad-scroll { max-height: 260px; overflow-y: auto; }
   .squad-player { position: static; padding: 14px; }
 }
+
+/* ── Tactics packs in the team list ─────────────────────────────── */
+.teams-actions { display: flex; gap: 10px; }
+.teams-actions .btn { height: auto; padding: 10px 16px; }
+.pack-message { padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; line-height: 1.5; }
+.pack-message.err { color: var(--err); }
+.pack-message p { margin: 0; }
+.pack-message ul { margin: 6px 0 10px; padding-left: 20px; max-height: 180px; overflow-y: auto; }
+.pack-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.pack-tag { margin-left: 8px; font-size: 11px; color: var(--ink-dim); }
+.list-group { margin: 0; padding: 16px 24px 6px; font: 600 13px var(--font-disp); color: var(--ink-dim); }
+.cup-draw { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.cup-draw[hidden] { display: none; }

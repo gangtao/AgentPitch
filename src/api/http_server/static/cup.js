@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/cup | #/cup/new | #/cup/<cup_id>
 
-import { entrantOptions, loadLibrary, toEntrant } from './entrants.js';
+import { entrantOptions, loadLibrary, teamGroups, toEntrant } from './entrants.js';
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows, statusPill } from './list-row.js';
 
@@ -607,6 +607,22 @@ function renderTeamSlots(count) {
       <label class="cup-team-slot-label" for="cup-team-slot-${i}">${i + 1}</label>
       <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${entrantOptions(saved[i] || '')}</select>
     </div>`).join('');
+
+  // Draw the places from the teams of a pack
+  const draw = document.getElementById('cup-draw');
+  const packs = teamGroups().filter((g) => g.pack && g.teams.length >= count);
+  draw.innerHTML = packs.map((g) => `<button type="button" class="btn btn-sm" data-pack="${escapeHtml(g.pack)}">Draw ${count} from ${escapeHtml(g.pack)}</button>`).join('');
+  draw.hidden = packs.length === 0;
+  draw.onclick = (event) => {
+    const group = packs.find((g) => g.pack === event.target.dataset.pack);
+    if (!group) return;
+    const urn = group.teams.filter((t) => t.tactics.source !== 'missing').map((t) => t.slug);
+    container.querySelectorAll('.cup-team-select').forEach((sel) => {
+      const [slug] = urn.splice(Math.floor(Math.random() * urn.length), 1);
+      sel.value = slug ? `team:${slug}` : '';
+    });
+    persistCupNewForm();
+  };
 
   // Wire change events for persistence
   container.querySelectorAll('.cup-team-select').forEach(sel => {

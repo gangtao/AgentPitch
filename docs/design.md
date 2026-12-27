@@ -24,7 +24,7 @@ The system has four layers:
 └─────────────────────────────────────────────────────┘
 ```
 
-**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, and `src/tactics_library.py` — pure file I/O with no engine code.
+**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py`, and `src/tactics_pack.py` — pure file I/O with no engine code.
 
 ---
 

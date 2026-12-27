@@ -216,7 +216,7 @@ Four built-in teams ship out of the box. They play the `baseline` strategy:
 | `red5` | Red Lions (5) | 5 |
 | `blue5` | Blue Sharks (5) | 5 |
 
-Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Delete** to remove it (refused with an inline error if any match config still references the slug), or **+ New team** to create a new one.
+Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Delete** to remove it (refused with an inline error if any match config still references the slug), **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
 
 ### Creating / editing a team
 

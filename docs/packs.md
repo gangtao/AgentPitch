@@ -1,0 +1,99 @@
+# Tactics packs
+
+A **tactics pack** is one file with teams and the tactics written for them: a single club, a whole league, or any other collection. Import it, and its teams can be chosen in matches, cups, and leagues at once.
+
+Agent Pitch itself comes with four invented teams only. Packs are how everything else gets in, and how you pass your own teams on.
+
+---
+
+## Import a pack
+
+In the app, open **Design → Teams** and click **Import a pack**. On the command line:
+
+```bash
+agent-pitch pack install river-league-1.0.pitchpack --data-dir ./data
+```
+
+The list of teams then starts with the installed packs. Click one to see its teams.
+
+- **Play.** Wherever you choose a team, the teams of a pack stand together under its name. A new league has **Choose all** for each pack, a new cup draws its places from one. If the pack brings a match config, use it: the teams were made for its pitch and match length.
+- **Update.** Import the newer version. Teams and tactics that the new version no longer has are removed.
+- **Remove.** Click **Remove**, or run `agent-pitch pack remove <id>`. This is refused while one of your match configs or teams still needs something from the pack.
+
+### Your own files are safe
+
+Nothing you have made or changed is overwritten or deleted unasked. If a team or strategy of the same name is yours, or you have changed one of the pack, the import stops and lists it:
+
+| Choice | Command line | Result |
+|---|---|---|
+| Keep mine, import the rest | `--on-conflict keep` | Your version stays. |
+| Replace them | `--on-conflict replace` | The version of the pack takes its place. |
+| Cancel | | Nothing changes. |
+
+Removing a pack leaves what you have changed. A team that came with two packs stays until both are gone.
+
+### Packs from strangers
+
+A pack contains code: the strategies. They run in the same [sandbox](design.md) as all strategies, without access to your files or the network. An import only accepts the files listed below, limits their size, and checks teams and configs like the editor does. A pack with anything wrong in it is refused as a whole.
+
+---
+
+## Make a pack
+
+```bash
+agent-pitch pack build otters herons \
+  --id river-league --name "River League" --version 1.0 --kind league \
+  --config river-pitch --data-dir ./data
+```
+
+This takes the teams `otters` and `herons` from the data folder, each with the strategy it plays, and writes `river-league-1.0.pitchpack`. The same content always gives the same file.
+
+| Option | Meaning |
+|---|---|
+| `--id` | Identifies the pack for updates. Lower-case letters, digits, `_` and `-`. |
+| `--name`, `--version` | What people see. |
+| `--kind` | `club`, `league`, `tournament` or `collection` (default). |
+| `--config` | Also include this match config. Both of its teams have to be in the pack. Can be repeated. |
+| `--season`, `--author`, `--description`, `--license` | Optional. |
+| `--out` | File to write. |
+
+---
+
+## Format
+
+A zip file with the ending `.pitchpack`:
+
+```
+pack.yaml
+teams/<slug>.yaml           required, at least one
+strategies/<name>.py        .py, .js or .rs
+configs/<name>.yaml         optional
+```
+
+```yaml
+# pack.yaml
+format: 1
+id: river-league
+name: River League
+version: '1.0'
+kind: league
+season: 2026-27             # this and the rest are optional
+author: Jane
+description: Two teams from the river.
+license: CC-BY-4.0
+```
+
+- Teams and match configs are the files that the app saves in `data/configs/`. `team_id` equals the file name.
+- A strategy that a team names has to be in the pack. A team without one plays `baseline`.
+- `README.md` and `LICENSE` may be included and are ignored. Any other file makes the pack invalid.
+- Limits: 1 MB for each file, 30 MB and 1000 files for the pack.
+
+The data folder records what came from a pack in `data/packs/<id>.json`.
+
+## HTTP
+
+| Request | Does |
+|---|---|
+| `GET /api/packs` | Installed packs with their teams and what you have changed |
+| `POST /api/packs` | Installs the pack in the body (`Content-Type: application/zip`). `409` lists conflicts; repeat with `?on_conflict=keep` or `replace`. |
+| `DELETE /api/packs/<id>` | Removes a pack |

@@ -24,12 +24,13 @@ from pydantic import ValidationError
 # GameConfig, StorageConfig, and LLM models are API-layer-local (HTTP validation only) per ADR-0006:
 # the API must NOT import from src/foundation/. The constraints mirror
 # fields in foundation/config_models.py but live here independently.
-from src import tactics_library, team_library
+from src import tactics_library, tactics_pack, team_library
 from src.api.http_server.game_config import GameConfig
 from src.api.http_server.storage_config import StorageConfig, validate_data_home
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
 from src.api.http_server.match_config_payload import MatchConfigPayload
 from src.api.http_server.team_config_payload import TeamConfigPayload, TeamStrategyPayload
+from src.api.http_server.pack_payload import check_file
 from src.api.http_server.start_match_payload import StartMatchPayload
 from src.api.http_server.strategy_payload import StrategyPayload
 from src.api.http_server.strategy_create_payload import StrategyCreatePayload, StrategyGeneratePayload, TacticsMatchPayload
@@ -1624,6 +1625,48 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             return JSONResponse({"slug": slug, "deleted": True})
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"File delete error: {str(e)}")
+
+    @app.get("/api/packs")
+    async def list_packs():
+        """Installed tactics packs (issue #281)."""
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        return JSONResponse({"packs": tactics_pack.installed(data_home)})
+
+    @app.post("/api/packs", status_code=201)
+    async def install_pack(request: Request, on_conflict: Optional[Literal["replace", "keep"]] = Query(None)):
+        """Install or update a tactics pack; the request body is the file.
+
+        409 with the list of conflicts when teams or strategies of the same name
+        are the user's own; send it again with `on_conflict`. Only
+        application/zip is accepted, so no other web site can post one unasked.
+        """
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/zip":
+            raise HTTPException(status_code=415, detail="Send the pack as application/zip")
+        data = bytearray()
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > tactics_pack.MAX_BYTES:
+                raise HTTPException(status_code=413, detail=f"The file is larger than {tactics_pack.MAX_BYTES // 1_000_000} MB")
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        try:
+            pack = tactics_pack.read_pack(bytes(data), check_file)
+            done = tactics_pack.install(data_home, pack, on_conflict)
+        except tactics_pack.PackConflict as conflict:
+            return JSONResponse(status_code=409, content={"detail": str(conflict), "conflicts": conflict.items})
+        except tactics_pack.PackError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+        return JSONResponse(status_code=201, content={"pack": pack.info, "teams": pack.names("team"), **done})
+
+    @app.delete("/api/packs/{pack_id}")
+    async def remove_pack(pack_id: str = PathParam(..., pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")):
+        """Remove what a pack brought; what the user changed stays."""
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        if not any(p["id"] == pack_id for p in tactics_pack.installed(data_home)):
+            raise HTTPException(status_code=404, detail=f"The pack {pack_id} is not installed")
+        try:
+            return JSONResponse(tactics_pack.remove(data_home, pack_id))
+        except tactics_pack.PackError as error:
+            raise HTTPException(status_code=409, detail=str(error))
 
     @app.get("/api/matches")
     async def get_matches():
