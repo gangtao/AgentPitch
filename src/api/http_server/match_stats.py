@@ -315,7 +315,8 @@ def _update_assist_state(
             assist_state["open_pass"] = None
             assist_state["armed"] = None
     elif action == "move":
-        if details.get("dribble_result") is not None:
+        if details.get("dribble_result") is not None and not (
+                details.get("first_touch") and details["dribble_result"] == "success"):
             # A dribble = the player took the ball himself, not a clean assist.
             assist_state["open_pass"] = None
             assist_state["armed"] = None
@@ -504,15 +505,13 @@ def _process_action(
     elif action == "move":
         dribble_result = details.get("dribble_result")
         if dribble_result is not None:
-            if ts:
-                ts["dribbles_attempted"] += 1
-            if ps:
-                ps["dribbles_attempted"] += 1
-            if dribble_result == "success":
-                if ts:
-                    ts["dribbles_successful"] += 1
-                if ps:
-                    ps["dribbles_successful"] += 1
+            # Challenged at his first touch he does not take anybody on; the
+            # duel counts for the defender only.
+            if not details.get("first_touch"):
+                for stats in (ts, ps):
+                    if stats:
+                        stats["dribbles_attempted"] += 1
+                        stats["dribbles_successful"] += dribble_result == "success"
             # The same duel from the defender's side: the targeted
             # defender was challenging for the ball — a tackle attempt.
             # A FAILED dribble means the defender stole it: tackle won.

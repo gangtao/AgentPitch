@@ -2336,7 +2336,7 @@ function _updateAssistState(rec, st, teamStats, playerStats, roster) {
       st.open_pass = null; st.armed = null;
     }
   } else if (action === 'move') {
-    if (details.dribble_result != null) {
+    if (details.dribble_result != null && !(details.first_touch && details.dribble_result === 'success')) {
       st.open_pass = null; st.armed = null;
     }
   }
@@ -2475,11 +2475,14 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       }
     }
   } else if (action === 'move' && details.dribble_result != null) {
-    if (ts) ts.dribbles_attempted++;
-    if (ps) ps.dribbles_attempted++;
-    if (details.dribble_result === 'success') {
-      if (ts) ts.dribbles_successful++;
-      if (ps) ps.dribbles_successful++;
+    // Challenged at his first touch he does not take anybody on; the duel
+    // counts for the defender only.
+    if (!details.first_touch) {
+      for (const stats of [ts, ps]) {
+        if (!stats) continue;
+        stats.dribbles_attempted++;
+        if (details.dribble_result === 'success') stats.dribbles_successful++;
+      }
     }
     // The same duel from the defender's side: the targeted defender was
     // challenging for the ball — a tackle attempt. A FAILED dribble means
@@ -4495,7 +4498,13 @@ function extractEventRows(allTicksData) {
       }
       if (details.dribble_result) {
         const target = details.dribble_target;
-        if (details.dribble_result === "success") {
+        if (details.first_touch) {
+          const won = details.dribble_result === "success";
+          rows.push({ tick: t.tick, team, icon: "⚔",
+            label: won ? `CHALLENGE by ${_label(target)}: ${_label(pid)} keeps the ball`
+              : `CHALLENGE by ${_label(target)} wins the ball from ${_label(pid)}`,
+            cls: won ? "ev-dribble-good" : "ev-dribble-bad" });
+        } else if (details.dribble_result === "success") {
           rows.push({ tick: t.tick, team, icon: "💨",
             label: `DRIBBLE by ${_label(pid)} past ${_label(target)} ✓`, cls: "ev-dribble-good" });
         } else {

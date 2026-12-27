@@ -1253,7 +1253,13 @@ function extractEventRows(allTicksData) {
       }
       if (details.dribble_result) {
         const target = details.dribble_target;
-        if (details.dribble_result === "success") {
+        if (details.first_touch) {
+          const won = details.dribble_result === "success";
+          rows.push({ tick: t.tick, team, icon: "⚔",
+            label: won ? `CHALLENGE by ${_label(target)}: ${_label(pid)} keeps the ball`
+              : `CHALLENGE by ${_label(target)} wins the ball from ${_label(pid)}`,
+            cls: won ? "ev-dribble-good" : "ev-dribble-bad" });
+        } else if (details.dribble_result === "success") {
           rows.push({ tick: t.tick, team, icon: "💨",
             label: `DRIBBLE by ${_label(pid)} past ${_label(target)} ✓`, cls: "ev-dribble-good" });
         } else {
