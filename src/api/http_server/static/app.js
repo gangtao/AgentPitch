@@ -165,12 +165,11 @@ let _goalHeight = 7.32;   // distance between the posts, despite the name
 let _crossbar = 2.44;     // metres above the grass (issue #131)
 const NET_DEPTH_PX = 10;
 
-// FIFA pitch markings (center circle, penalty area, etc.) are specified in
-// real-world meters at the standard 100×60 pitch. On smaller configs they
-// must shrink proportionally or they overflow the field. Scale by FIELD_W/100
-// so a 60×40 pitch gets markings ~60% the size of a real one — preserves
-// the visual layout of a "downsized real pitch" without cluttering it.
-function _markingScale() { return FIELD_W / 100; }
+// Circle, boxes and spots are given in metres. A small pitch gets smaller ones,
+// or they would not fit; on every full pitch they have their real size.
+function _markingScale() {
+  return Math.min(1, FIELD_W / 90);
+}
 
 // Returns the half (1 or 2) the given REAL tick falls in.
 function getHalfForTick(realTick) {
@@ -225,7 +224,7 @@ function paintTick(tickIdx, fraction = 0) {
   ctx.strokeStyle = "rgba(232, 237, 241, 0.85)";
   ctx.lineWidth = 1.5;
 
-  // Scale FIFA-meter constants to the actual pitch size (100×60 reference).
+  // The markings have the same size on every full pitch; only small pitches shrink them.
   const scale = _markingScale();
   const centerCircleR = 9.15 * scale;
   const goalAreaDepth = 5.5 * scale;
@@ -303,7 +302,8 @@ function paintTick(tickIdx, fraction = 0) {
 
   // Players
   const positions = t.player_positions || {};
-  const PLAYER_RADIUS = 13;
+  // About two metres across: larger than a man, so that the number can be read, but no more than needed.
+  const PLAYER_RADIUS = Math.max(8, Math.min(16, 1.05 * cssW / FIELD_W));
   // `ball_possession` is the TEAM id ("team_a"/"team_b"), not a player id.
   // The carrying player is the one whose position equals ball_position
   // (per BPS: while carried, ball position is snapped to carrier's pos).
@@ -347,7 +347,7 @@ function paintTick(tickIdx, fraction = 0) {
       ctx.translate(cx, cy);
       ctx.rotate(poses[playerId].pose.heading);
       ctx.beginPath();
-      ctx.moveTo(PLAYER_RADIUS + 6, 0); ctx.lineTo(PLAYER_RADIUS - 2, -6); ctx.lineTo(PLAYER_RADIUS - 2, 6);
+      ctx.moveTo(PLAYER_RADIUS + 5, 0); ctx.lineTo(PLAYER_RADIUS - 2, -5); ctx.lineTo(PLAYER_RADIUS - 2, 5);
       ctx.closePath();
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       ctx.fill();
@@ -369,7 +369,7 @@ function paintTick(tickIdx, fraction = 0) {
       ? _playerNumbers[who]
       : (parseInt(playerId.split("_").pop(), 10) + 1);
     ctx.fillStyle = _inkOn(shirt);
-    ctx.font = "bold 13px 'Space Grotesk', -apple-system, sans-serif";
+    ctx.font = `bold ${Math.round(PLAYER_RADIUS * 1.15)}px 'Space Grotesk', -apple-system, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(num), cx, cy);

@@ -13,9 +13,12 @@ window.Pitch3D = (function () {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const PRESETS = {
     // yaw 90° looks across the pitch from the near touchline.
-    tv:     { yaw: 90, pitch: 20, distance: 32, follow: 1 },
-    behind: { yaw: 0,  pitch: 17, distance: 30, follow: 1 },
-    high:   { yaw: 90, pitch: 50, distance: 74, follow: 0 },
+    // Far away and high up with a long lens, like the main camera in a stadium: the
+    // players near the camera are then hardly larger than those on the far side.
+    tv:     { yaw: 90, pitch: 24, distance: 80, follow: 1, lens: 2.1 },
+    close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
+    behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
+    high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
   };
   const DEFAULT_PRESET = "tv";
 
@@ -38,7 +41,7 @@ window.Pitch3D = (function () {
     }
 
     function zoom(factor) {
-      view.distance = Math.max(8, Math.min(140, view.distance * factor));
+      view.distance = Math.max(8, Math.min(240, view.distance * factor));
     }
 
     // ── Camera ─────────────────────────────────────────────────────
@@ -46,7 +49,7 @@ window.Pitch3D = (function () {
       const { width, height } = scene.field;
       const scale = width / 100;
       // Keep the picture on the pitch when the ball is near an edge.
-      const inset = 14 * scale;
+      const inset = (view.lens > 1.8 ? 26 : 14) * scale;
       const want = view.follow
         ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
            height / 2 + (scene.ball.y - height / 2) * 0.8]
@@ -67,7 +70,7 @@ window.Pitch3D = (function () {
       const flat = Math.hypot(f[0], f[1]) || 1e-6;
       const right = [-f[1] / flat, f[0] / flat, 0];
       const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
-      cam = { eye, f, right, up, w, h, zoom: 1.15 * Math.max(h, w * 0.5) };
+      cam = { eye, f, right, up, w, h, zoom: 1.15 * view.lens * Math.max(h, w * 0.5) };
     }
 
     // World → camera space: [sideways, upward, depth].
@@ -142,7 +145,8 @@ window.Pitch3D = (function () {
     // ── Pitch ──────────────────────────────────────────────────────
     function drawPitch(ctx, field) {
       const { width: W, height: H, goalWidth } = field;
-      const k = W / 100, m = 5 * k;
+      // Circle, boxes and spots have the same size on every full pitch; only small ones shrink them.
+      const k = Math.min(1, W / 90), m = 5 * k;
       const sky = ctx.createLinearGradient(0, 0, 0, cam.h);
       sky.addColorStop(0, "#0a1014"); sky.addColorStop(1, "#16211b");
       ctx.fillStyle = sky;

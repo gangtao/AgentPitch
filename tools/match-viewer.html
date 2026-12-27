@@ -2064,6 +2064,7 @@
         <div class="view-controls">
           <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" hidden>
             <button data-camera="tv" class="active">TV</button>
+            <button data-camera="close">CLOSE</button>
             <button data-camera="behind">BEHIND GOAL</button>
             <button data-camera="high">HIGH</button>
           </div>
@@ -2871,9 +2872,12 @@ window.Pitch3D = (function () {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const PRESETS = {
     // yaw 90° looks across the pitch from the near touchline.
-    tv:     { yaw: 90, pitch: 20, distance: 32, follow: 1 },
-    behind: { yaw: 0,  pitch: 17, distance: 30, follow: 1 },
-    high:   { yaw: 90, pitch: 50, distance: 74, follow: 0 },
+    // Far away and high up with a long lens, like the main camera in a stadium: the
+    // players near the camera are then hardly larger than those on the far side.
+    tv:     { yaw: 90, pitch: 24, distance: 80, follow: 1, lens: 2.1 },
+    close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
+    behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
+    high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
   };
   const DEFAULT_PRESET = "tv";
 
@@ -2896,7 +2900,7 @@ window.Pitch3D = (function () {
     }
 
     function zoom(factor) {
-      view.distance = Math.max(8, Math.min(140, view.distance * factor));
+      view.distance = Math.max(8, Math.min(240, view.distance * factor));
     }
 
     // ── Camera ─────────────────────────────────────────────────────
@@ -2904,7 +2908,7 @@ window.Pitch3D = (function () {
       const { width, height } = scene.field;
       const scale = width / 100;
       // Keep the picture on the pitch when the ball is near an edge.
-      const inset = 14 * scale;
+      const inset = (view.lens > 1.8 ? 26 : 14) * scale;
       const want = view.follow
         ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
            height / 2 + (scene.ball.y - height / 2) * 0.8]
@@ -2925,7 +2929,7 @@ window.Pitch3D = (function () {
       const flat = Math.hypot(f[0], f[1]) || 1e-6;
       const right = [-f[1] / flat, f[0] / flat, 0];
       const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
-      cam = { eye, f, right, up, w, h, zoom: 1.15 * Math.max(h, w * 0.5) };
+      cam = { eye, f, right, up, w, h, zoom: 1.15 * view.lens * Math.max(h, w * 0.5) };
     }
 
     // World → camera space: [sideways, upward, depth].
@@ -3000,7 +3004,8 @@ window.Pitch3D = (function () {
     // ── Pitch ──────────────────────────────────────────────────────
     function drawPitch(ctx, field) {
       const { width: W, height: H, goalWidth } = field;
-      const k = W / 100, m = 5 * k;
+      // Circle, boxes and spots have the same size on every full pitch; only small ones shrink them.
+      const k = Math.min(1, W / 90), m = 5 * k;
       const sky = ctx.createLinearGradient(0, 0, 0, cam.h);
       sky.addColorStop(0, "#0a1014"); sky.addColorStop(1, "#16211b");
       ctx.fillStyle = sky;
@@ -3786,12 +3791,11 @@ let _goalHeight = 7.32;   // distance between the posts, despite the name
 let _crossbar = 2.44;     // metres above the grass (issue #131)
 const NET_DEPTH_PX = 10;
 
-// FIFA pitch markings (center circle, penalty area, etc.) are specified in
-// real-world meters at the standard 100×60 pitch. On smaller configs they
-// must shrink proportionally or they overflow the field. Scale by FIELD_W/100
-// so a 60×40 pitch gets markings ~60% the size of a real one — preserves
-// the visual layout of a "downsized real pitch" without cluttering it.
-function _markingScale() { return FIELD_W / 100; }
+// Circle, boxes and spots are given in metres. A small pitch gets smaller ones,
+// or they would not fit; on every full pitch they have their real size.
+function _markingScale() {
+  return Math.min(1, FIELD_W / 90);
+}
 
 // Returns the half (1 or 2) the given REAL tick falls in.
 function getHalfForTick(realTick) {
@@ -3846,7 +3850,7 @@ function paintTick(tickIdx, fraction = 0) {
   ctx.strokeStyle = "rgba(232, 237, 241, 0.85)";
   ctx.lineWidth = 1.5;
 
-  // Scale FIFA-meter constants to the actual pitch size (100×60 reference).
+  // The markings have the same size on every full pitch; only small pitches shrink them.
   const scale = _markingScale();
   const centerCircleR = 9.15 * scale;
   const goalAreaDepth = 5.5 * scale;
@@ -3924,7 +3928,8 @@ function paintTick(tickIdx, fraction = 0) {
 
   // Players
   const positions = t.player_positions || {};
-  const PLAYER_RADIUS = 13;
+  // About two metres across: larger than a man, so that the number can be read, but no more than needed.
+  const PLAYER_RADIUS = Math.max(8, Math.min(16, 1.05 * cssW / FIELD_W));
   // `ball_possession` is the TEAM id ("team_a"/"team_b"), not a player id.
   // The carrying player is the one whose position equals ball_position
   // (per BPS: while carried, ball position is snapped to carrier's pos).
@@ -3968,7 +3973,7 @@ function paintTick(tickIdx, fraction = 0) {
       ctx.translate(cx, cy);
       ctx.rotate(poses[playerId].pose.heading);
       ctx.beginPath();
-      ctx.moveTo(PLAYER_RADIUS + 6, 0); ctx.lineTo(PLAYER_RADIUS - 2, -6); ctx.lineTo(PLAYER_RADIUS - 2, 6);
+      ctx.moveTo(PLAYER_RADIUS + 5, 0); ctx.lineTo(PLAYER_RADIUS - 2, -5); ctx.lineTo(PLAYER_RADIUS - 2, 5);
       ctx.closePath();
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       ctx.fill();
@@ -3990,7 +3995,7 @@ function paintTick(tickIdx, fraction = 0) {
       ? _playerNumbers[who]
       : (parseInt(playerId.split("_").pop(), 10) + 1);
     ctx.fillStyle = _inkOn(shirt);
-    ctx.font = "bold 13px 'Space Grotesk', -apple-system, sans-serif";
+    ctx.font = `bold ${Math.round(PLAYER_RADIUS * 1.15)}px 'Space Grotesk', -apple-system, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(num), cx, cy);
