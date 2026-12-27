@@ -71,3 +71,21 @@ def test_nobody_turns_round_in_an_instant():
     ticks = [_tick(n, 40.0 + 0.5 * min(n, 20) - 0.5 * max(0, n - 20)) for n in range(40)]
     headings = [f["players"]["team_a_9"]["pose"]["heading"] for f in _frames(ticks, [t / 4 for t in range(40, 140)])]
     assert max(abs(b - a) for a, b in zip(headings, headings[1:])) < 0.3
+
+
+def test_a_man_who_stands_on_the_ball_does_not_spin():
+    ticks = [_tick(n, 40.0) for n in range(40)]
+    balls = [(40.0 + 0.3 * (-1) ** n, 30.0 + 0.3 * (-1) ** (n // 2), 0.0) for n in range(20, 36)]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Pitch3D.createMotion({tallOf: () => 1.8});")
+    turned = json.loads(context.eval(
+        f"""(() => {{ const ticks = {json.dumps(ticks)}, balls = {json.dumps(balls)};
+            return JSON.stringify(balls.map((b, i) => motion.frame(ticks, 20 + i, 0, b, "team_a_9").players.team_a_9.pose.heading)); }})()"""))
+    assert max(turned) - min(turned) < 0.1
+
+
+def test_raised_arms_bend_inwards():
+    ticks = [_tick(n, 40.0) for n in range(40)]
+    ticks[10]["actions"] = [_act("team_b_0", "Move", goalkeeper_save="failed", goal_scored="team_a", scored_by="team_a_9")]
+    for arm in _frames(ticks, [24])[0]["players"]["team_a_9"]["pose"]["arms"]:
+        assert arm["fore"] > arm["out"] + 0.14
