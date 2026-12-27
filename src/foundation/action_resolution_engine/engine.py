@@ -1318,6 +1318,11 @@ class ActionResolutionEngine:
         sim_cfg = getattr(getattr(self.gsm, "config", None), "simulation", None)
         snap_enabled = getattr(sim_cfg, "formation_snap_enabled", True)
 
+        # Players reach every part of the pitch, whatever its size.
+        field = snap.get("field")
+        pitch_w = field.get("width", 100.0) if isinstance(field, dict) else 100.0
+        pitch_h = field.get("height", 60.0) if isinstance(field, dict) else 60.0
+
         # Compute all moves first
         move_results: dict[str, tuple[tuple[float, float], str | None]] = {}
         for pid, action in validated_actions.items():
@@ -1332,6 +1337,7 @@ class ActionResolutionEngine:
                 player_state = self._movement_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
+                    field_width=pitch_w, field_height=pitch_h,
                     snap_enabled=snap_enabled,
                 )
                 move_results[pid] = (final_pos, dribble_target)
@@ -1348,6 +1354,7 @@ class ActionResolutionEngine:
                 player_state = self.gsm.build_player_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
+                    field_width=pitch_w, field_height=pitch_h,
                     snap_enabled=snap_enabled,
                 )
                 # Only record the result if it actually changed — when snap

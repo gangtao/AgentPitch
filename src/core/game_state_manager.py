@@ -968,7 +968,7 @@ class GameStateManager:
         - Kicker is placed at the center spot.
         - Every other player is placed within their own half (the side of the
           halfway line their goal is on) AND outside the center circle
-          (radius = 9.15% of field width — the FIFA-spec 9.15m on a 100m field).
+          (radius 9.15 m, less on small pitches).
 
         Each non-kicker is moved minimally:
           1. Start from the player's formation anchor.
@@ -991,10 +991,9 @@ class GameStateManager:
         fh = self.state.field_height
         center_x = fw / 2.0
         center_y = fh / 2.0
-        # FIFA Law 8: center circle radius is 9.15m (10 yards). On our 100m
-        # field that's 9.15u; scaling by field_width keeps the rule consistent
-        # if the configured field is non-100m.
-        circle_r = fw * 0.0915
+        # FIFA Law 8: center circle radius is 9.15m (10 yards), whatever the size
+        # of a full pitch. Only small pitches get a smaller circle.
+        circle_r = 9.15 * min(1.0, fw / 90.0)
         # Keep non-kickers off the literal halfway line. Midfielders line up
         # behind the forwards: both roles are anchored at or beyond it.
         margins = {"MID": 0.13 * fw}

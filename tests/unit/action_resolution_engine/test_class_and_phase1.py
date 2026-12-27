@@ -50,7 +50,7 @@ def engine():
     # engine's no-op short-circuit fires (no apply_move calls). Returning a
     # well-shaped tuple also prevents the MagicMock-default unpacking error.
     deps["pms"].resolve_movement.side_effect = (
-        lambda pid, action, ps, snap, snap_enabled=True: (ps["position"], None)
+        lambda pid, action, ps, snap, snap_enabled=True, **_: (ps["position"], None)
     )
 
     return ActionResolutionEngine(**deps), deps

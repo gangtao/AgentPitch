@@ -84,7 +84,7 @@ def test_ac_are_04_compute_all_then_commit_ordering(mock_dependencies, sample_sn
     # ALSO routed through PMS so the snap can drift idle players. Use a
     # callable side_effect so we can return current_pos for the Hold (no
     # drift → no apply_move call → counts stay at 2 movers).
-    def pms_side_effect(pid, action, ps, snap_dict, snap_enabled=True):
+    def pms_side_effect(pid, action, ps, snap_dict, snap_enabled=True, **_):
         if pid == "team_a_0":
             return ((50.0, 30.0), None)
         if pid == "team_a_1":
@@ -118,10 +118,10 @@ def test_ac_are_04_compute_all_then_commit_ordering(mock_dependencies, sample_sn
     expected_move_pms_calls = [
         call("team_a_0", {"type": "move", "dx": 1.0, "dy": 0.0, "speed": 0.5},
              mock_dependencies["gsm"].build_player_state.return_value, sample_snap,
-             snap_enabled=True),
+             field_width=100.0, field_height=60.0, snap_enabled=True),
         call("team_a_1", {"type": "move", "dx": 0.0, "dy": 1.0, "speed": 0.8},
              mock_dependencies["gsm"].build_player_state.return_value, sample_snap,
-             snap_enabled=True)
+             field_width=100.0, field_height=60.0, snap_enabled=True)
     ]
     assert move_pms_calls == expected_move_pms_calls
 
@@ -308,7 +308,7 @@ def test_ac_are_06_dribble_consumed_tracking(mock_dependencies, sample_snap):
     # Configure multiple dribble contests
     # ADR-0022 amendment d: ARE now passes snap_enabled kwarg to PMS, so the
     # mock side_effect must accept it.
-    def pms_side_effect(pid, action, player_state, snap, snap_enabled=True):
+    def pms_side_effect(pid, action, player_state, snap, snap_enabled=True, **_):
         if pid == "team_a_0":
             return ((55.0, 30.0), "team_b_0")
         elif pid == "team_a_1":
@@ -378,7 +378,7 @@ def test_no_moves_only_holds_pms_called_for_each_hold(mock_dependencies, sample_
     # PMS returns the same position it received (no-op — simulates either
     # snap_enabled=False or the player being a carrier, both of which make
     # PMS return final_pos == current_pos).
-    def no_drift(pid, action, ps, snapshot, snap_enabled=True):
+    def no_drift(pid, action, ps, snapshot, snap_enabled=True, **_):
         return (ps["position"], None)
     mock_dependencies["pms"].resolve_movement.side_effect = no_drift
 
