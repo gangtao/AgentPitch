@@ -83,7 +83,7 @@ def test_a_slow_pitch_stops_the_ball_sooner(build):
 def test_passes_still_arrive_on_a_slow_pitch(build):
     gsm, are, sandbox = build(ball_rolling_resistance=3.0)
     _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 30.0))
-    _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 18))
+    _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 18), chaser="team_a_3")
     assert gsm.state.ball["carrier_id"] == "team_a_3"
 
 

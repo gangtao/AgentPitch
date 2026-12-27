@@ -40,6 +40,9 @@ struct Ball {
     height: f64,
     #[serde(default)]
     vertical_velocity: f64,
+    /// Loose ball: (x, y, height) every 2 ticks from now. Empty while somebody has it.
+    #[serde(default)]
+    path: Vec<(f64, f64, f64)>,
     carrier_id: Option<String>,
 }
 

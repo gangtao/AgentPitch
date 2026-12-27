@@ -74,7 +74,7 @@ def decide(game_state, player_state, history):
     own_x, opp_x = f[team + "_goal_x"], f[foe + "_goal_x"]
     d = 1.0 if opp_x > own_x else -1.0
     mid, goal_y = H / 2.0, (f["goal_top"] + f["goal_bottom"]) / 2.0
-    pos, bp, bv, cid = player_state["position"], ball["position"], ball["velocity"], ball["carrier_id"]
+    pos, bp, cid = player_state["position"], ball["position"], ball["carrier_id"]
     ready = player_state["cooldown_remaining"] <= 0
 
     def adv(p):
@@ -149,8 +149,10 @@ def decide(game_state, player_state, history):
             length, a = dist(pos, t), adv(t)
             if length < 4 or length > 50 or (a > line + 0.03 and a > b):
                 continue
-            run = p["velocity"][0] * d
-            to = (t[0] + d * min(7.0, 8.0 * run), t[1]) if run > 0.25 and length > 8 else t
+            # play it to where he will be when it arrives
+            ticks = 3.5 + 0.55 * length
+            to = (t[0] + p["velocity"][0] * ticks, t[1] + p["velocity"][1] * ticks)
+            to = (max(1.0, min(W - 1.0, to[0])), max(1.0, min(H - 1.0, to[1])))
             if min([dist(to, k["position"]) for k in foes if k["role"] == "GK"] or [99.0]) < dist(to, t) + 3.0:
                 to = t      # the keeper would get there first
             ground = 1.0 / (1.0 + 2.718 ** (-1.4 - 0.17 * lane(pos, to) + 0.06 * length - 0.08 * min(12.0, space(to))))
@@ -163,6 +165,9 @@ def decide(game_state, player_state, history):
         return best, score
 
     def play(o):
+        pace = (player_state["velocity"][0] ** 2 + player_state["velocity"][1] ** 2) ** 0.5
+        if pace > 0.25 and o[1] > 10 and space(pos) > 2.0 and kicker != me:
+            return Hold()      # stop first: a long pass on the run goes astray
         return Pass(target_pos=o[0], power=18 if o[2] else max(9.0, min(18.0, 8.0 + 0.45 * o[1])), loft=o[2])
 
     # ---- 1. restarts
@@ -210,10 +215,19 @@ def decide(game_state, player_state, history):
 
     # ---- 3. loose ball: the two nearest go, to where it will be
     if cid is None and kicker is None:
-        soon = (bp[0] + 5.0 * bv[0], bp[1] + 5.0 * bv[1])
-        nearer = sum([1 for p in mates.values() if p["role"] != "GK" and dist(p["position"], soon) < dist(pos, soon)])
-        if nearer == 0 or (nearer == 1 and dist(pos, soon) < 10):
-            return go(soon, 1.0)
+        def meet(p):
+            """(ticks, spot): the first point of the ball's path this player reaches in time."""
+            pace, ticks, spot = 0.045 * p["speed"], 0, bp
+            for x, y, height in game_state["ball"]["path"]:
+                spot = (x, y)
+                if height < 2.2 and dist(p["position"], spot) <= 0.8 + pace * max(0, ticks - 2):
+                    return ticks, spot
+                ticks += 2
+            return ticks + dist(p["position"], spot) / pace, spot
+        ticks, spot = meet(player_state)
+        sooner = sum([1 for p in mates.values() if p["role"] != "GK" and meet(p)[0] < ticks])
+        if sooner == 0 or (sooner == 1 and dist(pos, spot) < 10):
+            return go(spot, 1.0)
 
     # ---- 4. defence
     if not attack:

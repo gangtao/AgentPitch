@@ -1,4 +1,4 @@
-{# version: 1.14 #}
+{# version: 1.15 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -22,7 +22,8 @@ fn decide_logic(gs: &GameState, ps: &PlayerState, hist: &[TickRecord]) -> Action
 // struct GameState {
 //     tick: u32,
 //     ball: Ball { position: (f64, f64), velocity: (f64, f64), height: f64,
-//                  vertical_velocity: f64, carrier_id: Option<String> },
+//                  vertical_velocity: f64, carrier_id: Option<String>,
+//                  path: Vec<(f64, f64, f64)> },  // loose ball: (x, y, height) every 2 ticks from now; empty while somebody has it
 //     field: Field { width: f64, height: f64, team_a_goal_x: f64, team_b_goal_x: f64,
 //                    goal_top: f64, goal_bottom: f64 },  // goal_top > goal_bottom (max/min y)
 //     my_team: String,
@@ -141,11 +142,20 @@ BALL FLIGHT AND MOMENTUM (3D physics):
     with poor ones. The faster you run, the easier you are tackled and the more
     often you push the ball too far. Slow down (0.4-0.6) when an opponent is
     within 5 units and run only into open space.
-  - Stop to play the ball. A player who asks to pass or shoot while he runs
-    first brakes for up to 5 ticks, unless an opponent is on top of him. Passes
-    and shots on the run are inaccurate, worst of all back across the body. Take
-    the pace off as soon as you have the ball and know you will pass.
-  - Send players to where a rolling ball is going, not to where it is now.
+  - Stop to play the ball. Passes and shots on the run are inaccurate, worst of all
+    back across the body. Nobody slows the player down for you: with nobody near,
+    order a slow Move or Hold for up to 5 ticks before a pass of more than 10 units
+    (until ps.velocity is below 0.2-0.3) and then kick. With an opponent
+    on top of him he plays it at once.
+  - The ball goes exactly where you aim, plus the kicker's error. To a team-mate who
+    is moving, aim at where he will be when it arrives: his position + his velocity x
+    ticks, with ticks = 3.5 + 0.55 x distance along the ground, 8 + 0.37 x distance
+    when lofted.
+  - Meet a loose ball, do not run after it. gs.ball.path lists where it
+    will be if nobody touches it, one (x, y, height) every 2 ticks, starting now
+    (empty while somebody has it). Go to the first point that you reach in time and
+    that is low enough. The team-mate a pass is meant for has to come to it too:
+    if he stands still, it runs past him.
 
 CLEARING AND DEFENDING:
   - Clear is a long upfield kick for relieving pressure near your own goal.
@@ -153,9 +163,9 @@ CLEARING AND DEFENDING:
     Never use Shoot to clear: it aims at the goal and counts as a shot.
   - When the opponent has the ball, defenders belong GOAL-SIDE of it (closer to
     your own goal than the ball) and the team should stay compact: about 25-40
-    units from the deepest defender to the highest forward. The engine bends the
-    movement of players caught too far upfield back toward their own goal, so
-    ignoring this costs you control of those players.
+    units from the deepest defender to the highest forward. Nobody runs back unless
+    your code tells him to: a defender who is beaten or too far upfield has to sprint
+    towards his own goal.
   - Goalkeeper: stand on the line between the ball and the CENTRE of the goal:
     y = goal_center_y + (ball_y - goal_center_y) * my_depth / ball_depth.
     Do not copy the ball's y; that leaves you at a post with the goal open.
@@ -277,6 +287,7 @@ struct Ball {
     #[serde(default)] velocity: (f64, f64),
     #[serde(default)] height: f64,
     #[serde(default)] vertical_velocity: f64,
+    #[serde(default)] path: Vec<(f64, f64, f64)>,
     carrier_id: Option<String>,
 }
 #[derive(Deserialize)]
