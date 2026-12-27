@@ -13,9 +13,12 @@ window.Pitch3D = (function () {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const PRESETS = {
     // yaw 90° looks across the pitch from the near touchline.
-    tv:     { yaw: 90, pitch: 20, distance: 32, follow: 1 },
-    behind: { yaw: 0,  pitch: 17, distance: 30, follow: 1 },
-    high:   { yaw: 90, pitch: 50, distance: 74, follow: 0 },
+    // Far away and high up with a long lens, like the main camera in a stadium: the
+    // players near the camera are then hardly larger than those on the far side.
+    tv:     { yaw: 90, pitch: 24, distance: 80, follow: 1, lens: 2.1 },
+    close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
+    behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
+    high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
   };
   const DEFAULT_PRESET = "tv";
 
@@ -38,7 +41,7 @@ window.Pitch3D = (function () {
     }
 
     function zoom(factor) {
-      view.distance = Math.max(8, Math.min(140, view.distance * factor));
+      view.distance = Math.max(8, Math.min(240, view.distance * factor));
     }
 
     // ── Camera ─────────────────────────────────────────────────────
@@ -46,7 +49,7 @@ window.Pitch3D = (function () {
       const { width, height } = scene.field;
       const scale = width / 100;
       // Keep the picture on the pitch when the ball is near an edge.
-      const inset = 14 * scale;
+      const inset = (view.lens > 1.8 ? 26 : 14) * scale;
       const want = view.follow
         ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
            height / 2 + (scene.ball.y - height / 2) * 0.8]
@@ -67,7 +70,7 @@ window.Pitch3D = (function () {
       const flat = Math.hypot(f[0], f[1]) || 1e-6;
       const right = [-f[1] / flat, f[0] / flat, 0];
       const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
-      cam = { eye, f, right, up, w, h, zoom: 1.15 * Math.max(h, w * 0.5) };
+      cam = { eye, f, right, up, w, h, zoom: 1.15 * view.lens * Math.max(h, w * 0.5) };
     }
 
     // World → camera space: [sideways, upward, depth].
@@ -142,7 +145,8 @@ window.Pitch3D = (function () {
     // ── Pitch ──────────────────────────────────────────────────────
     function drawPitch(ctx, field) {
       const { width: W, height: H, goalWidth } = field;
-      const k = W / 100, m = 5 * k;
+      // Circle, boxes and spots have the same size on every full pitch; only small ones shrink them.
+      const k = Math.min(1, W / 90), m = 5 * k;
       const sky = ctx.createLinearGradient(0, 0, 0, cam.h);
       sky.addColorStop(0, "#0a1014"); sky.addColorStop(1, "#16211b");
       ctx.fillStyle = sky;
@@ -316,7 +320,9 @@ window.Pitch3D = (function () {
         const side = i ? 1 : -1;
         const shoulder = trunk(0.5, turned([0, 0.2 * side]));
         const elbow = swing(shoulder, 0.29, a.up + pose.lean * 0.5, (0.14 + (a.out || 0)) * side);
-        const hand = swing(elbow, 0.27, a.up + a.elbow + pose.lean * 0.5, (a.inward ? -a.inward : (a.out || 0) * 0.6) * side);
+        // Above the shoulder an elbow bends inwards and up, never outwards.
+        const fore = a.fore !== undefined ? a.fore : a.inward ? -a.inward : (a.out || 0) * 0.6;
+        const hand = swing(elbow, 0.27, a.up + a.elbow + pose.lean * 0.5, fore * side);
         return { shoulder, elbow, hand };
       });
 
@@ -619,9 +625,15 @@ window.Pitch3D = (function () {
       if (act && act.kind === "dive") want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       if (act && act.kind === "block") want = looking;
       const st = state[pid] || (state[pid] = { heading: want, phase: 0, x: m.x, y: m.y, now });
+      // With the ball at his feet there is no direction to look for it: he faces the way he
+      // goes, and when he stands he stays as he is.
+      const atFeet = Math.hypot(ball[0] - m.x, ball[1] - m.y) < 1.3;
+      if (atFeet && !(act && act.aim)) want = speed > 0.8 ? moving : st.heading;
       const passed = now - st.now;
       if (passed < -0.01 || passed > 6) { st.heading = want; st.x = m.x; st.y = m.y; } else {
-        const most = 9 * passed / rate;                       // radians he can turn in that time
+        // Standing, half a turn takes him 0.6 s, with the ball nearly a second; at a run he needs a curve.
+        const quick = (act && off > -6 ? 6 : atFeet ? 3.4 : 5.2) / (1 + (atFeet ? 0.15 : 0.12) * speed);
+        const most = quick * passed / rate;                   // radians he can turn in that time
         st.heading += clamp(turn(st.heading, want), -most, most);
         const step = Math.min(2, Math.hypot(m.x - st.x, m.y - st.y));
         const forward = Math.cos(turn(st.heading, moving));
@@ -708,10 +720,18 @@ window.Pitch3D = (function () {
         limbs(legs, 0, w, { thigh: 0, knee: 0.5 }); limbs(legs, 1, w, { thigh: 0.4, knee: 1.1 });
       } else if (act.kind === "joy") {
         const hop = Math.abs(Math.sin(off * (act.scorer ? 0.85 : 0.7)));
-        for (const i of [0, 1]) limbs(arms, i, w, { up: 0, elbow: 0, out: 2.1 + 0.3 * hop });
+        const way = act.scorer ? 0 : (pid.charCodeAt(pid.length - 1) + 1) % 3;
+        if (way === 0) {                                    // both arms up in a V, elbows a little bent
+          for (const i of [0, 1]) limbs(arms, i, w, { up: 0.12, elbow: 0, out: 2.35 + 0.1 * hop, fore: 2.75 });
+        } else if (way === 1) {                             // one fist in the air, pumping
+          limbs(arms, 1, w, { up: 0.2, elbow: 0.1, out: 2.45, fore: 2.95 - 0.35 * hop });
+          limbs(arms, 0, w, { up: 0.1, elbow: 1.5, out: 0.25, fore: 0.1 });
+        } else {                                            // both fists clenched in front of the chest
+          for (const i of [0, 1]) limbs(arms, i, w, { up: 0.35, elbow: 1.75 + 0.25 * hop, out: 0.35, fore: 0 });
+        }
         for (const i of [0, 1]) limbs(legs, i, w * (1 - hop), { thigh: 0.3, knee: 0.6 });
         out.lift = (act.scorer ? 0.3 : 0.16) * hop * w * (1 - walk);
-        blend(out, "lean", -0.1, w);
+        blend(out, "lean", -0.08, w);
       } else if (act.kind === "gloom") {
         for (const i of [0, 1]) limbs(arms, i, w * (1 - run), { up: -0.35, elbow: 1.5, out: 0.55 });      // hands on his hips
         out.nod = 0.8 * w;

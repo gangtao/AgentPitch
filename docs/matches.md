@@ -71,7 +71,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 | Control | Function |
 |---------|----------|
-| TV / BEHIND GOAL / HIGH | Camera presets. TV and BEHIND GOAL follow the ball. |
+| TV / CLOSE / BEHIND GOAL / HIGH | Camera presets. All but HIGH follow the ball. TV looks from high up in the stand, as broadcasts do; CLOSE shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
 
