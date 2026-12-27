@@ -1332,6 +1332,7 @@ class ActionResolutionEngine:
                 player_state = self._movement_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
+                    snap["field"]["width"], snap["field"]["height"],
                     snap_enabled=snap_enabled,
                 )
                 move_results[pid] = (final_pos, dribble_target)
@@ -1348,6 +1349,7 @@ class ActionResolutionEngine:
                 player_state = self.gsm.build_player_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
+                    snap["field"]["width"], snap["field"]["height"],
                     snap_enabled=snap_enabled,
                 )
                 # Only record the result if it actually changed — when snap
