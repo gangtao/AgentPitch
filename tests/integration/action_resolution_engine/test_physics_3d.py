@@ -17,8 +17,7 @@ from tests.integration.action_resolution_engine.test_realism_issue_30 import (
     ScriptedSandbox, _team,
 )
 
-QUIET = dict(defensive_shape_enabled=False, keeper_positioning_enabled=False,
-             injuries_enabled=False)
+QUIET = dict(injuries_enabled=False)
 
 
 @pytest.fixture
@@ -45,8 +44,11 @@ def _place(gsm, **spots):
         gsm.state.players[pid]["position"] = pos
 
 
-def _kick(gsm, are, sandbox, pid, action, ticks=40, stop_on_control=True):
-    """Play `action`, then let the ball run. Returns the ball states per tick."""
+def _kick(gsm, are, sandbox, pid, action, ticks=40, stop_on_control=True, chaser=None):
+    """Play `action`, then let the ball run. Returns the ball states per tick.
+
+    `chaser` runs to the ball once it is played; everybody else stands still.
+    """
     gsm.transfer_possession(None, pid)
     gsm.update_ball_position(gsm.state.players[pid]["position"])
     sandbox.actions[pid] = action
@@ -54,6 +56,9 @@ def _kick(gsm, are, sandbox, pid, action, ticks=40, stop_on_control=True):
     del sandbox.actions[pid]
     trace = []
     for tick in range(2, ticks):
+        if chaser:
+            (x, y), (bx, by) = gsm.state.players[chaser]["position"], gsm.state.ball["position"]
+            sandbox.actions[chaser] = Move(bx - x, by - y, 0.6)
         records.append(are.resolve_tick(tick, []))
         trace.append(dict(gsm.state.ball))
         if stop_on_control and gsm.state.ball["carrier_id"]:
@@ -74,7 +79,7 @@ class TestKicks:
     def test_ground_pass_stays_down_and_reaches_the_receiver(self, build):
         gsm, are, sandbox = build()
         _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 30.0))
-        trace, records = _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 14))
+        trace, records = _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 14), chaser="team_a_3")
         assert records[0]["team_a_2"]["receiver"] == "team_a_3"
         assert max(b["height"] for b in trace) == 0.0
         assert gsm.state.ball["carrier_id"] == "team_a_3"
@@ -94,12 +99,15 @@ class TestKicks:
             trace, _ = _kick(gsm, are, sandbox, "team_a_2", Pass((50.0, 30.0), 14, loft=loft))
             assert (max(b["height"] for b in trace) > 2.0) is airborne
 
-    def test_pass_leads_a_running_receiver(self, build):
-        gsm, are, sandbox = build()
-        _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 20.0))
-        gsm.state.players["team_a_3"]["velocity"] = (0.7, 0.0)
-        _, records = _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 20.0), 14), ticks=2)
-        assert records[0]["team_a_2"]["landing_pos"][0] > 49.0
+    def test_a_pass_goes_where_the_strategy_aims(self, build):
+        for target in ((45.0, 20.0), (53.0, 20.0)):      # behind the runner, or into his path
+            gsm, are, sandbox = build()
+            _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 20.0))
+            gsm.state.players["team_a_3"]["velocity"] = (0.7, 0.0)
+            _, records = _kick(gsm, are, sandbox, "team_a_2", Pass(target, 14), ticks=2)
+            record = records[0]["team_a_2"]
+            assert math.dist(record["landing_pos"], target) < 3.0
+            assert record["receiver"] == "team_a_3"
 
     def test_a_missed_pass_runs_out_for_a_throw_in(self, build):
         gsm, are, sandbox = build()
@@ -233,18 +241,6 @@ class TestMovement:
             are.resolve_tick(tick, [])
         assert gsm.state.players["team_a_3"]["velocity"] == (0.0, 0.0)
         assert 2.5 < gsm.state.players["team_a_3"]["position"][0] - x < 5.0
-
-    def test_a_player_settles_on_his_mark(self, build):
-        """Strategies steer by direction only; that must not swing forever."""
-        gsm, are, sandbox = build()
-        _place(gsm, team_a_3=(30.0, 15.0))
-        for tick in range(1, 120):
-            x = gsm.state.players["team_a_3"]["position"][0]
-            sandbox.actions["team_a_3"] = Move(1.0 if x < 50.0 else -1.0, 0.0, 1.0)
-            are.resolve_tick(tick, [])
-            if tick > 80:
-                assert abs(gsm.state.players["team_a_3"]["position"][0] - 50.0) < 1.5
-
 
 class TestContract:
     def test_strategies_see_height_and_momentum_next_to_the_old_fields(self, build):

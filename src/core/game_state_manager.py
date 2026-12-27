@@ -412,6 +412,7 @@ class GameStateManager:
                 "vertical_velocity": s.ball["vertical_velocity"],
                 "carrier_id": s.ball["carrier_id"],
                 "possession": s.ball["possession"],
+                "path": [],     # filled in by the 3D engine while the ball is loose
             },
             "players": {
                 # Inject player_id into each snapshot dict so consumers (ARE,

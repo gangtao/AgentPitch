@@ -119,6 +119,7 @@ A dict with the following structure:
 | `ball.velocity` | `(float, float)` | Ball motion per tick. |
 | `ball.height` | `float` | Metres above the grass, `0.0` = on the ground. |
 | `ball.vertical_velocity` | `float` | Climb per tick; negative = coming down. |
+| `ball.path` | `[(float, float, float), ...]` | Where a loose ball will be if nobody touches it: `(x, y, height)` every 2 ticks from now, up to 5 seconds. Empty while somebody has the ball. |
 | `ball.possession` | `"team_a" \| "team_b" \| None` | Which team holds possession, or `None` for a loose ball. |
 | `ball.carrier_id` | `str \| None` | Player ID of the ball carrier, e.g. `"team_a_2"`, or `None`. |
 | `players` | `dict[str, PlayerRecord]` | All players keyed by ID (`"{team_id}_{index}"`). Each record has `team`, `role`, `position`, `velocity` (per tick), and `has_ball`. |
@@ -162,8 +163,8 @@ The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball
 | Action | Arguments | Description |
 |--------|-----------|-------------|
 | `Hold()` | — | Stay in place. With the ball: braces against tackles. Without the ball: no-op. The universal fallback. |
-| `Move(dx, dy, speed)` | `dx`, `dy`: direction vector; `speed`: `0.0`–`1.0` ratio | Move in the given direction. Only direction matters; the engine normalises the vector and scales by `player.speed × speed`. |
-| `Pass(target_pos, power, loft=None)` | `target_pos`: `(x, y)` field coordinate; `power`: `1`–`20`; `loft`: launch angle in degrees, `0`–`60` | Kick the ball toward a field position, just hard enough to get there; `power` is the upper limit and is capped by `player.strength`. A pass aimed at a running team-mate is played in front of them. Without `loft` the engine keeps it on the ground, or chips it when it is long or an opponent is in the lane. Accuracy degrades with low `player.passing` skill. |
+| `Move(dx, dy, speed)` | `dx`, `dy`: direction vector; `speed`: `0.0`–`1.0` ratio | Move in the given direction, wherever that leads: the engine never corrects a position. Only direction matters; the engine normalises the vector and scales by `player.speed × speed`. |
+| `Pass(target_pos, power, loft=None)` | `target_pos`: `(x, y)` field coordinate; `power`: `1`–`20`; `loft`: launch angle in degrees, `0`–`60` | Kick the ball toward a field position, just hard enough to get there; `power` is the upper limit and is capped by `player.strength`. The ball goes where you aim: for a running team-mate, aim at where he will be. Without `loft` the engine keeps it on the ground, or chips it when it is long or an opponent is in the lane. Accuracy degrades with low `player.passing` skill. |
 | `Shoot(angle, power, height=None, curve=0.0)` | `angle`: degrees from attack direction; `power`: `1`–`20`; `height`: metres at the goal line; `curve`: `-1`–`1` | Shoot at goal. `angle=0` aims straight at the centre. Error grows with distance and low `player.shooting`. `height` defaults to about waist-high (the bar is at 2.44). `curve` bends the flight onto the same target; positive turns it from +x toward +y. |
 | `Clear(angle, power)` | `angle`: degrees off straight upfield; `power`: `1`–`20` | Kick the ball long to relieve pressure. Not aimed at the goal and not counted as a shot. |
 | `Tackle(target_player_id)` | `target_player_id`: opponent player ID string | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` vs the opponent's; an invalid ID substitutes `Hold()`. |
@@ -187,7 +188,8 @@ With 3D physics on (the default, see [config](config.md)), the pitch behaves lik
 - **Aerial duels** favour reach, `strength` and `jumping`. `heading` decides how clean and accurate the header is.
 - **Headers** are played by the engine: whoever wins the duel heads at goal when close to it, away from danger near their own goal, and otherwise to a team-mate.
 - **Players** need more than a second to reach top speed and about 5 m to stop from it. Lower the `speed` of a `Move` before reaching the target.
-- **Loose balls:** a player who runs at the ball, or for whom a pass was meant, is steered to the point where he can meet it.
+- **Loose balls:** `ball.path` shows where the ball is going. Nobody goes there unless the strategy sends him, not even the team-mate a pass was meant for.
+- **Kicks on the run** are inaccurate, worst of all back across the body. Slow down before a long pass.
 - **Keepers** save by reaction time and reach: close shots into the corner are hard, long shots at the body are easy.
 
 Strategies written for the flat model still run unchanged; the new fields and parameters are optional.

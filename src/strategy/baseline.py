@@ -20,7 +20,7 @@
 #   - FWD off-ball: when we have the ball, run into space — away from the
 #     nearest defender, toward opp goal. When opp has it, stay high (counter
 #     threat) until ball comes loose.
-#   - Closest non-GK to a loose ball chases it.
+#   - The non-GK who can reach a loose ball first goes to meet it.
 
 
 def decide(game_state, player_state, history):
@@ -62,8 +62,31 @@ def decide(game_state, player_state, history):
         return (dx / m, dy / m)
 
     def move_toward(target, speed=1.0):
+        # Ease off on the last metres: a running player cannot stop on the spot.
         nx, ny = normalize(target[0] - my_pos[0], target[1] - my_pos[1])
-        return Move(dx=nx, dy=ny, speed=speed)
+        return Move(dx=nx, dy=ny, speed=max(0.1, min(speed, dist(my_pos, target) / 4.0)))
+
+    def meeting_point(p):
+        """(ticks, spot) at which player `p` can first play the loose ball."""
+        pace = 0.045 * p["speed"]      # metres per tick, a little below his top speed
+        ticks, spot = 0, ball_pos
+        for x, y, height in ball["path"]:      # one point every 2 ticks
+            spot = (x, y)
+            if height < 2.2 and dist(p["position"], spot) <= 0.8 + pace * max(0, ticks - 2):
+                return ticks, spot
+            ticks += 2
+        return ticks + dist(p["position"], spot) / pace, spot
+
+    def pass_to(p, power):
+        """Play it to where he will be when the ball arrives, not to where he is."""
+        x, y = p["position"]
+        vx, vy = p["velocity"]
+        ticks = 3.5 + 0.55 * dist(my_pos, (x, y))
+        target = (max(1.0, min(field_w - 1.0, x + vx * ticks)), max(1.0, min(field_h - 1.0, y + vy * ticks)))
+        vx, vy = player_state["velocity"]
+        if (vx * vx + vy * vy) ** 0.5 > 0.3 and dist(my_pos, target) > 10.0 and closest_opponent_to(my_pos)[1] > 2.0 and game_state.get("restart_kicker") != my_id:
+            return Hold()      # a long pass on the run goes astray: take the pace off first
+        return Pass(target_pos=target, power=power)
 
     def in_own_half(pos):
         return (pos[0] <= halfway_x) if own_half_low else (pos[0] >= halfway_x)
@@ -95,7 +118,7 @@ def decide(game_state, player_state, history):
     if my_role == "GK":
         if has_ball and not on_cooldown:
             # Punt to nearest non-GK teammate ahead of midfield.
-            best_tm_pos = None
+            best_mate = None
             best_d = 1e9
             for pid, p in teammates():
                 if p["role"] not in ("MID", "FWD"):
@@ -103,9 +126,9 @@ def decide(game_state, player_state, history):
                 d = dist(my_pos, p["position"])
                 if d < best_d:
                     best_d = d
-                    best_tm_pos = p["position"]
-            if best_tm_pos is not None:
-                return Pass(target_pos=best_tm_pos, power=18)
+                    best_mate = p
+            if best_mate is not None:
+                return pass_to(best_mate, 18)
             mid_x = (my_goal_x + opp_goal_x) / 2.0
             return Pass(target_pos=(mid_x, goal_y), power=18)
 
@@ -138,7 +161,7 @@ def decide(game_state, player_state, history):
     if has_ball and game_state.get("restart_kicker") == my_id:
         if on_cooldown:
             return Hold()
-        best_tm_pos = None
+        best_mate = None
         best_score = 1e9
         for pid, p in teammates():
             if p["role"] == "GK":
@@ -149,9 +172,9 @@ def decide(game_state, player_state, history):
             score = d + (15.0 if marked_d < 3.0 else 0.0) + (8.0 if behind else 0.0)
             if d > 4.0 and score < best_score:
                 best_score = score
-                best_tm_pos = p["position"]
-        if best_tm_pos is not None:
-            return Pass(target_pos=best_tm_pos, power=14)
+                best_mate = p
+        if best_mate is not None:
+            return pass_to(best_mate, 14)
 
     if has_ball:
         d_to_goal = dist(my_pos, (opp_goal_x, goal_y))
@@ -193,13 +216,13 @@ def decide(game_state, player_state, history):
                 and d_to_own_goal < 16.5
                 and closest_opp_d < 3.0
                 and not on_cooldown):
-            our_gk_pos = None
+            our_keeper = None
             for pid, p in teammates():
                 if p["role"] == "GK":
-                    our_gk_pos = p["position"]
+                    our_keeper = p
                     break
-            if our_gk_pos is not None:
-                return Pass(target_pos=our_gk_pos, power=14)
+            if our_keeper is not None:
+                return pass_to(our_keeper, 14)
 
         # PANIC CLEARANCE (DEF/MID under heavy pressure in own half).
         if (my_role in ("DEF", "MID")
@@ -213,7 +236,7 @@ def decide(game_state, player_state, history):
         # PRESSURE PASS (any role, opp within 5u). Pass to the most
         # advanced unmarked teammate.
         if closest_opp_d < 5.0 and not on_cooldown:
-            best_tm_pos = None
+            best_mate = None
             best_score = -1e9
             for pid, p in teammates():
                 if p["role"] == "GK":
@@ -224,16 +247,16 @@ def decide(game_state, player_state, history):
                 score = -tm_to_goal + marked_pen
                 if score > best_score:
                     best_score = score
-                    best_tm_pos = p["position"]
-            if best_tm_pos is not None:
-                return Pass(target_pos=best_tm_pos, power=14)
+                    best_mate = p
+            if best_mate is not None:
+                return pass_to(best_mate, 14)
 
         # PATIENT BUILD-UP (v2). Not under pressure → look for an
         # unmarked teammate ahead. If found, pass instead of dribbling.
         # Soccer reality: dribbling INTO pressure is bad; passing through
         # the lines is how possessions advance.
         if closest_opp_d > 6.0 and not on_cooldown:
-            best_tm_pos = None
+            best_mate = None
             best_progress = -1e9
             for pid, p in teammates():
                 if p["role"] == "GK":
@@ -250,9 +273,9 @@ def decide(game_state, player_state, history):
                     continue
                 if forward_progress > best_progress:
                     best_progress = forward_progress
-                    best_tm_pos = p["position"]
-            if best_tm_pos is not None:
-                return Pass(target_pos=best_tm_pos, power=12)
+                    best_mate = p
+            if best_mate is not None:
+                return pass_to(best_mate, 12)
 
         # CIRCULATE THE BALL (v4, 2026-04-23). When carrier has time AND no
         # forward pass option is available (above patient-build-up returned
@@ -263,7 +286,7 @@ def decide(game_state, player_state, history):
         # and producing the high possession-churn observed in the 10-round
         # iteration.
         if closest_opp_d > 6.0 and not on_cooldown:
-            best_tm_pos = None
+            best_mate = None
             best_clear_d = 4.0  # only consider teammates with ≥4u of space
             for pid, p in teammates():
                 if p["role"] == "GK":
@@ -271,28 +294,26 @@ def decide(game_state, player_state, history):
                 _, tm_marked_d = closest_opponent_to(p["position"])
                 if tm_marked_d > best_clear_d:
                     best_clear_d = tm_marked_d
-                    best_tm_pos = p["position"]
-            if best_tm_pos is not None:
-                return Pass(target_pos=best_tm_pos, power=10)
+                    best_mate = p
+            if best_mate is not None:
+                return pass_to(best_mate, 10)
 
         # Default: dribble straight at opp goal.
         return move_toward((opp_goal_x, goal_y))
 
-    # ---- Off-ball: closest non-GK teammate chases a LOOSE ball -------------
-    # Loose = nobody has it. Whoever is nearest gets it. Other players
-    # simultaneously play their role-specific positioning below.
-    if carrier_id is None:
-        closest_chaser_id = None
-        closest_chaser_d = 1e9
+    # ---- Off-ball: whoever can reach a LOOSE ball first goes to meet it ------
+    # He runs to where the ball will be, not to where it is. The others take
+    # their positions below.
+    if carrier_id is None and game_state.get("restart_kicker") is None:
+        first_id, first_ticks = None, 1e9
         for pid, p in players.items():
             if p["team"] != my_team or p["role"] == "GK":
                 continue
-            d = dist(p["position"], ball_pos)
-            if d < closest_chaser_d:
-                closest_chaser_d = d
-                closest_chaser_id = pid
-        if closest_chaser_id == my_id:
-            return move_toward(ball_pos)
+            ticks, spot = meeting_point(p)
+            if ticks < first_ticks:
+                first_id, first_ticks, first_spot = pid, ticks, spot
+        if first_id == my_id:
+            return Hold() if dist(my_pos, first_spot) < 0.3 else move_toward(first_spot)
 
     # ---- Role-aware off-ball positioning ------------------------------------
     # Per the 2026-04-22 rewrite: defenders close down attackers in own half;
