@@ -13,15 +13,26 @@ export async function loadLibrary() {
     if (!response.ok) throw new Error(`${url} returned ${response.status}`);
     return response.json();
   };
-  const [{ teams, tactics }, strategies] = await Promise.all([get('/api/config/teams'), get('/api/strategies')]);
+  const [{ teams, tactics }, strategies, { packs }] = await Promise.all([get('/api/config/teams'), get('/api/strategies'), get('/api/packs')]);
+  // A team can be in the pack of its club and in that of its league: the larger one names the group.
+  const packOf = (slug) => packs.filter((p) => p.teams.includes(slug)).sort((a, b) => b.teams.length - a.teams.length)[0]?.name || '';
   library = {
     teams: Object.entries(teams).map(([slug, team]) => ({
-      slug, name: team.name || slug, players: (team.players || []).length, tactics: tactics[slug] || { strategy: null, source: 'missing' },
+      slug, name: team.name || slug, players: (team.players || []).length, tactics: tactics[slug] || { strategy: null, source: 'missing' }, pack: packOf(slug),
     })).sort((a, b) => a.name.localeCompare(b.name)),
     strategies: strategies.map((s) => s.name).sort((a, b) => a.localeCompare(b)),
   };
   return library;
 }
+
+/** Teams by where they come from: [{ pack, teams }], the user's own first, with an empty `pack`. */
+export function teamGroups() {
+  const packs = [...new Set(library.teams.map((t) => t.pack))].sort((a, b) => a.localeCompare(b));
+  return packs.map((pack) => ({ pack, teams: library.teams.filter((t) => t.pack === pack) }));
+}
+
+const grouped = (row, own) => teamGroups().map(({ pack, teams }) =>
+  `<optgroup label="${esc(pack || own)}">${teams.map(row).join('')}</optgroup>`).join('');
 
 /** "own tactics: press", for lists and options. */
 export function tacticsText({ strategy, source }) {
@@ -52,7 +63,7 @@ export function sidePicker(root, label, value, onChange) {
       <div class="side-picker">
         <select class="sel" id="${id}-team" aria-label="${esc(label)}">
           ${option('', 'Choose a team', chosen.team)}
-          ${library.teams.map((t) => option(t.slug, t.name + size(t), chosen.team)).join('')}
+          ${grouped((t) => option(t.slug, t.name + size(t), chosen.team), 'Your teams')}
         </select>
         <select class="sel" id="${id}-strategy" aria-label="${esc(label)} tactics">
           ${option('', own[0].toUpperCase() + own.slice(1), chosen.strategy)}
@@ -80,8 +91,8 @@ export function sideProblem(label, { team, strategy }) {
 /** Options for one select that offers teams and strategies, as in a cup. */
 export function entrantOptions(chosen) {
   return `${option('', 'Choose who plays', chosen)}
-    <optgroup label="Teams, each with its own players">${library.teams.map((t) =>
-      option(`team:${t.slug}`, `${t.name}${size(t)}${['team', 'name'].includes(t.tactics.source) ? '' : ` (${tacticsText(t.tactics)})`}`, chosen, t.tactics.source === 'missing')).join('')}</optgroup>
+    ${grouped((t) => option(`team:${t.slug}`, `${t.name}${size(t)}${['team', 'name'].includes(t.tactics.source) ? '' : ` (${tacticsText(t.tactics)})`}`,
+      chosen, t.tactics.source === 'missing'), 'Teams, each with its own players')}
     <optgroup label="Strategies, all with the players of the config">${library.strategies.map((s) =>
       option(`strategy:${s}`, s, chosen)).join('')}</optgroup>`;
 }

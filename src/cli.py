@@ -15,7 +15,7 @@ import importlib.metadata
 import sys
 
 
-_USAGE = "usage: agent-pitch {run|serve|generate-strategy|cup-run|league-run|check-match|share-shots} [options]"
+_USAGE = "usage: agent-pitch {run|serve|generate-strategy|cup-run|league-run|pack|check-match|share-shots} [options]"
 
 
 def main() -> None:
@@ -55,6 +55,10 @@ def main() -> None:
         # league_runner.main() strips 'league-run' from argv before its own argparse.
         from src.orchestration.cli.league_runner import main as league_run_main
         league_run_main()
+    elif cmd == "pack":
+        # Reads sys.argv[2:] directly.
+        from src.api.http_server.pack_cli import main as pack_main
+        pack_main()
     elif cmd == "check-match":
         # check_runner.main() strips 'check-match' from argv before its own argparse.
         from src.orchestration.cli.check_runner import main as check_match_main
@@ -72,6 +76,7 @@ def main() -> None:
         print("  generate-strategy   Generate one strategy via LLM (used by the UI subprocess)")
         print("  cup-run             Orchestrate a single-elimination cup tournament")
         print("  league-run          Orchestrate a round-robin league tournament")
+        print("  pack                Make, install, list and remove tactics packs (teams with their tactics)")
         print("  check-match         Flag teams with high possession but near-zero shots (issue #71)")
         print("  share-shots         Spread a strategy's shots across its attackers (issue #92)")
         print()

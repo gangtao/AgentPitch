@@ -9,6 +9,7 @@ import { ATTRIBUTES, mountSquad } from './squad-editor.js';
 import { tacticsText } from './entrants.js';
 import { setPicks } from './tactics-picks.js';
 
+let installed = [];
 let rootElement = null;
 let currentSubView = 'list';
 let currentSlug = null;
@@ -83,9 +84,14 @@ async function renderListSubView() {
   rootElement.innerHTML = `
     <div class="teams-list-view">
       <div class="list-action-bar">
-        <button class="btn btn-primary" id="new-team-btn">+ New team</button>
+        <div class="teams-actions">
+          <button class="btn btn-primary" id="new-team-btn">+ New team</button>
+          <button class="btn" id="import-pack-btn" title="Teams with their tactics in one file, made by somebody else">Import a pack</button>
+          <input type="file" id="import-pack-file" hidden aria-label="Tactics pack">
+        </div>
         <div class="list-count" id="teams-list-count">…</div>
       </div>
+      <div id="pack-message" class="pack-message" role="status" hidden></div>
       <div class="list-body" id="teams-list-body">
         <div class="list-row skeleton">
           <div class="list-row-content">
@@ -96,8 +102,79 @@ async function renderListSubView() {
     </div>
   `;
   document.getElementById('new-team-btn').onclick = () => navigateToSubView('new');
+  const file = document.getElementById('import-pack-file');
+  document.getElementById('import-pack-btn').onclick = () => file.click();
+  file.onchange = async () => {
+    const [chosen] = file.files;
+    file.value = '';        // the same file can be chosen again
+    if (chosen) await importPack(chosen);
+  };
   await refreshList();
 }
+
+// ── Tactics packs (issue #281) ──────────────────────────────────
+function packMessage(html, kind = '') {
+  const box = document.getElementById('pack-message');
+  if (!box) return null;
+  box.className = `pack-message ${kind}`;
+  box.innerHTML = html;
+  box.hidden = !html;
+  return box;
+}
+
+const named = (items) => items.map((i) => `${i.kind} ${i.name}`).join(', ');
+
+/** Send the file; ask first when it would replace something of the user's. */
+async function importPack(file, onConflict = '') {
+  packMessage(`Importing ${esc(file.name)}…`);
+  let response, result;
+  try {
+    response = await fetch(`${apiBase()}/api/packs${onConflict ? `?on_conflict=${onConflict}` : ''}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file,
+    });
+    result = await response.json();
+  } catch (error) {
+    packMessage(`Could not import ${esc(file.name)}: ${esc(error.message)}`, 'err');
+    return;
+  }
+  if (response.status === 409 && result.conflicts) {
+    const box = packMessage(`
+      <p>These are already in your library. Nothing has been imported yet.</p>
+      <ul>${result.conflicts.slice(0, 12).map((c) => `<li>${esc(c.kind)} <b>${esc(c.name)}</b>, ${esc(c.why)}</li>`).join('')}
+        ${result.conflicts.length > 12 ? `<li>and ${result.conflicts.length - 12} more</li>` : ''}</ul>
+      <div class="pack-choices">
+        <button class="btn btn-primary" data-how="keep">Keep mine, import the rest</button>
+        <button class="btn" data-how="replace">Replace them</button>
+        <button class="btn btn-ghost" data-how="">Cancel</button>
+      </div>`, 'ask');
+    box.querySelectorAll('button').forEach((b) => { b.onclick = () => (b.dataset.how ? importPack(file, b.dataset.how) : packMessage('')); });
+    return;
+  }
+  if (!response.ok) {
+    packMessage(`Could not import ${esc(file.name)}: ${esc(typeof result.detail === 'string' ? result.detail : response.statusText)}`, 'err');
+    return;
+  }
+  const extra = [result.kept.length ? `Kept yours: ${named(result.kept)}.` : '', result.removed.length ? `No longer in the pack, removed: ${named(result.removed)}.` : ''].filter(Boolean).join(' ');
+  packMessage(`<b>${esc(result.pack.name)}</b> ${esc(result.pack.version)}: ${plural(result.teams.length, 'team')} ready to play. ${esc(extra)} <a href="#/matches/new" class="btn-link">New match</a>`);
+  await refreshList();
+}
+
+async function removePack(id, name) {
+  if (!confirm(`Remove the pack "${name}" with its teams and tactics? What you have changed stays.`)) return;
+  const response = await fetch(`${apiBase()}/api/packs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) packMessage(`Could not remove ${esc(name)}: ${esc(result.detail || response.statusText)}`, 'err');
+  else packMessage(`${esc(name)} removed.${result.kept.length ? ` Kept, because you changed them or they are needed: ${esc(named(result.kept))}.` : ''}`);
+  await refreshList();
+}
+
+const packRows = (packs) => packs.map((p) => listRow({
+  id: p.id, tag: 'data-pack', title: `${esc(p.name)} <span class="pack-tag">${esc(p.kind)}</span>`, label: `Pack ${p.name}`,
+  detail: [`version ${esc(p.version)}`, plural(p.teams.length, 'team'), esc(p.season || ''), p.author ? `by ${esc(p.author)}` : '',
+    p.changed.length ? `changed by you: ${esc(named(p.changed))}` : ''].filter(Boolean).join(' · '),
+  open: `window.configTeamsTab.showPack('${p.id}')`,
+  actions: [{ name: 'Remove', danger: true, run: `window.configTeamsTab.removePack('${p.id}')` }],
+})).join('');
 
 async function refreshList() {
   const body = document.getElementById('teams-list-body');
@@ -107,6 +184,8 @@ async function refreshList() {
     const res = await fetch(`${apiBase()}/api/config/teams`);
     if (!res.ok) throw new Error(res.statusText);
     data = await res.json();
+    const packs = await fetch(`${apiBase()}/api/packs`);
+    data.packs = packs.ok ? (await packs.json()).packs : [];
   } catch (e) {
     if (body) body.innerHTML = `
       <div class="list-error">
@@ -132,9 +211,12 @@ async function refreshList() {
     if (emptyBtn) emptyBtn.onclick = () => navigateToSubView('new');
     return;
   }
-  body.innerHTML = entries.map(([slug, t]) => listRow({
+  installed = data.packs;
+  const byName = entries.sort(([a, x], [b, y]) => (x.name || a).localeCompare(y.name || b));
+  const from = (slug) => data.packs.filter((p) => p.teams.includes(slug)).map((p) => p.name).join(', ');
+  body.innerHTML = (data.packs.length ? `<h3 class="list-group">Packs</h3>${packRows(data.packs)}<h3 class="list-group">Teams</h3>` : '') + byName.map(([slug, t]) => listRow({
     id: slug, tag: 'data-slug', title: esc(t.name || slug),
-    detail: [esc(tacticsText(data.tactics[slug])), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
+    detail: [esc(from(slug)), esc(tacticsText(data.tactics[slug])), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
     label: `Team ${t.name || slug}`, open: `window.configTeamsTab.edit('${slug}')`,
     actions: [{ name: 'Edit', run: `window.configTeamsTab.edit('${slug}')` }, { name: 'Delete', danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
   })).join('');
@@ -405,5 +487,12 @@ function unmount() {
   rootElement = null;
 }
 
-window.configTeamsTab = { edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList };
+window.configTeamsTab = {
+  removePack: (id) => removePack(id, installed.find((p) => p.id === id)?.name || id),
+  showPack: (id) => {
+    const pack = installed.find((p) => p.id === id);
+    if (pack) packMessage(`<b>${esc(pack.name)}</b> ${esc(pack.version)}${pack.description ? `<br>${esc(pack.description)}` : ''}<br>Teams: ${esc(pack.teams.join(', '))}`);
+  },
+  edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList,
+};
 console.log('[config-teams] module loaded');

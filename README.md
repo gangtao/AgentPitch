@@ -17,6 +17,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 - **Real match rules.** Offside, fouls and cards, set pieces, substitutions, injuries, and extra time and shootouts in cups.
 - **2D and 3D match viewer.** Runs in the browser with a free camera, an event feed, and statistics. Any match exports to a single HTML file.
 - **Competitions.** Single matches, arena series, cups, and leagues.
+- **Tactics packs.** Import a club or a league with its tactics as one file, or pass on your own.
 - **Reproducible.** The same seed, strategies, and configuration give the same match.
 
 ## The two workspaces
@@ -28,7 +29,13 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 
 ## Platform and content
 
-This repository is the platform: the engine, the design tools, and the viewer. Teams, tactics, and recorded matches are content. You make your own, or put somebody else's into the data folder:
+This repository is the platform: the engine, the design tools, and the viewer. Teams, tactics, and recorded matches are content. You make your own, or import a [tactics pack](docs/packs.md): one file with a club or a whole league, whose teams can then be chosen in every match.
+
+```bash
+agent-pitch pack install river-league-1.0.pitchpack      # or Design → Teams → Import a pack
+```
+
+In the data folder they are ordinary files:
 
 | Content | Where |
 |---|---|
@@ -44,6 +51,7 @@ A team file names its strategy, so choosing the team is enough. Two invented 11-
 | [Design & Architecture](docs/design.md) | System layers, data flow, sandbox internals, and key design decisions |
 | [Matches](docs/matches.md) | Running and replaying individual matches |
 | [Strategies](docs/strategies.md) | Creating, editing, and managing player strategies |
+| [Tactics packs](docs/packs.md) | Importing and making packs of teams with their tactics |
 | [Arena](docs/arena.md) | A series of matches between two teams |
 | [Cup](docs/cup.md) | Single-elimination tournament setup and bracket view |
 | [League](docs/league.md) | Round-robin league setup, matchdays, and standings |
@@ -124,6 +132,7 @@ Supported providers: OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, or a local
 | `agent-pitch generate-strategy` | Generate one strategy via LLM |
 | `agent-pitch cup-run` | Run a cup tournament |
 | `agent-pitch league-run` | Run a league tournament |
+| `agent-pitch pack` | Install, list, remove, and build [tactics packs](docs/packs.md) |
 | `agent-pitch check-match` | Warn about teams that keep the ball but never shoot, or rely on one shooter |
 | `agent-pitch share-shots` | Spread a strategy's shots across its attackers |
 
