@@ -348,13 +348,16 @@ function renderMatchdays(league) {
         </div>
       `;
     }).join('');
+    const playing = new Set((md.matches || []).flatMap((m) => [m.team_a_slot, m.team_b_slot]));
+    const resting = (league.teams || []).filter((t) => !playing.has(t.slot)).map((t) => slotToName[t.slot]);
+    const restRow = resting.length ? `<div class="league-rest">${escapeHtml(resting.join(', '))} ${resting.length > 1 ? 'rest' : 'rests'}</div>` : '';
     return `
       <details class="league-matchday" data-matchday="${md.matchday_number}" data-status="${md.status}" ${isOpen ? 'open' : ''}>
         <summary class="league-matchday-summary">
           Matchday ${md.matchday_number}
           <span class="league-matchday-status">${MATCHDAY[md.status] || md.status}</span>
         </summary>
-        <div class="league-matchday-matches">${matchRows}</div>
+        <div class="league-matchday-matches">${matchRows}${restRow}</div>
       </details>
     `;
   }).join('');
@@ -438,9 +441,7 @@ window._leagueUpdateTeamCount = function() {
   const label = document.getElementById('league-team-count-label');
   if (label) {
     const n = checked.length;
-    const even = n % 2 === 0;
-    label.textContent = `${n} selected${n > 0 && !even ? ' — must be even' : ''}`;
-    label.className = `league-team-count-label ${!even && n > 0 ? 'league-count-error' : 'dimer'}`;
+    label.textContent = `${n} selected`;
   }
 };
 
@@ -460,7 +461,6 @@ async function submitLeagueForm() {
   if (!name) { showLeagueFormError('League name is required.'); return; }
   if (!configName) { showLeagueFormError('Please select a config.'); return; }
   if (selectedTeams.length < 2) { showLeagueFormError('Choose at least 2.'); return; }
-  if (selectedTeams.length % 2 !== 0) { showLeagueFormError('Choose an even number.'); return; }
   if (selectedTeams.length > 32) { showLeagueFormError('Choose at most 32.'); return; }
 
   const submitBtn = document.getElementById('league-submit-btn');

@@ -9,7 +9,7 @@ class StartLeaguePayload(BaseModel):
     """Validates the request body for POST /api/leagues endpoint.
 
     Starts a new Strategy League tournament by running a round-robin
-    schedule of N teams (even count, 2-16). Each match uses the specified
+    schedule of N teams (2-32). Each match uses the specified
     config; every team brings its own squad and tactics.
     """
     model_config = ConfigDict(frozen=True, strict=True)
@@ -60,6 +60,4 @@ class StartLeaguePayload(BaseModel):
         n = len(self.entrants)
         if n < 2 or n > 32:
             raise ValueError("a league has 2-32 entrants")
-        if n % 2 != 0:
-            raise ValueError("League requires an even number of teams")
         return self

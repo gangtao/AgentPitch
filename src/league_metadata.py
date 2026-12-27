@@ -134,8 +134,11 @@ def _circle_method(slots: list[int]) -> list[list[tuple[int, int]]]:
     """Return matchday pairings using the circle method.
 
     Fixed slot at index 0; rotate the rest N-1 times to produce N-1 matchdays.
-    Each matchday has N/2 matches.
+    Each matchday has N/2 matches. With an odd number of slots an empty place
+    takes part, and whoever meets it rests: N matchdays, one rest for everybody.
     """
+    if len(slots) % 2:
+        return [[pair for pair in day if None not in pair] for day in _circle_method([None, *slots])]
     n = len(slots)
     fixed = slots[0]
     rotating = list(slots[1:])
@@ -159,7 +162,7 @@ def generate_schedule(
     """Build initial league.json dict.
 
     Args:
-        num_teams: Must be even, 2-16.
+        num_teams: 2-32. With an odd number one team rests on every matchday.
         strategies: Strategy names, len must equal num_teams.
         league_id: Unique identifier (used as RNG seed for reproducible shuffling).
         num_rounds: 1 (single round-robin) or 2 (double round-robin).
@@ -168,10 +171,10 @@ def generate_schedule(
         Complete league.json dict. Caller must set name, config_name, created_iso.
 
     Raises:
-        ValueError: if num_teams is odd, or num_rounds not in {1, 2}, or len mismatch.
+        ValueError: if num_teams is below 2, or num_rounds not in {1, 2}, or len mismatch.
     """
-    if num_teams % 2 != 0:
-        raise ValueError(f"League requires an even number of teams; got {num_teams}")
+    if num_teams < 2:
+        raise ValueError(f"A league needs at least 2 teams; got {num_teams}")
     if num_rounds not in (1, 2):
         raise ValueError(f"num_rounds must be 1 or 2; got {num_rounds}")
     if len(strategies) != num_teams:

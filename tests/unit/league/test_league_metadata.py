@@ -70,9 +70,25 @@ def test_generate_schedule_no_match_has_same_team_on_both_sides():
             assert m["team_a_slot"] != m["team_b_slot"]
 
 
-def test_generate_schedule_odd_team_count_raises():
-    with pytest.raises(ValueError, match="even"):
-        generate_schedule(3, ["a", "b", "c"], "lg-test", num_rounds=1)
+@pytest.mark.parametrize("n", [3, 9, 11])
+@pytest.mark.parametrize("rounds", [1, 2])
+def test_with_an_odd_number_one_team_rests_on_every_matchday(n, rounds):
+    data = generate_schedule(n, [f"s{i}" for i in range(n)], "lg-test", num_rounds=rounds)
+    assert len(data["matchdays"]) == n * rounds
+    rests, meetings = [], []
+    for md in data["matchdays"]:
+        playing = [m[side] for m in md["matches"] for side in ("team_a_slot", "team_b_slot")]
+        assert len(playing) == len(set(playing)) == n - 1
+        rests += set(range(1, n + 1)) - set(playing)
+        meetings += [(m["team_a_slot"], m["team_b_slot"]) for m in md["matches"]]
+    assert all(rests.count(slot) == rounds for slot in range(1, n + 1))
+    assert len(meetings) == len(set(meetings)) == rounds * n * (n - 1) // 2
+    assert len({frozenset(pair) for pair in meetings}) == n * (n - 1) // 2
+
+
+def test_generate_schedule_needs_two_teams():
+    with pytest.raises(ValueError, match="at least 2"):
+        generate_schedule(1, ["a"], "lg-test", num_rounds=1)
 
 
 def test_generate_schedule_invalid_num_rounds_raises():
