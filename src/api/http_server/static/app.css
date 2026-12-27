@@ -44,7 +44,7 @@ html, body {
 .chyron {
   display: grid;
   /* brand | score | live stats (POSS / CARRIER) | clock | stats toggle */
-  grid-template-columns: 220px minmax(0, 1fr) auto 200px auto;
+  grid-template-columns: 220px minmax(0, 1fr) auto auto auto;
   align-items: stretch;
   background: #000;
   border-bottom: 1px solid var(--line);
@@ -193,6 +193,7 @@ html, body {
   letter-spacing: 0.02em;
   text-align: right;
   color: var(--ink);
+  white-space: nowrap;
 }
 .clock .total { color: var(--ink-dimer); font-size: 14px; font-weight: 500; }
 .live-pip {
@@ -598,7 +599,7 @@ html, body {
 }
 .events-head {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
@@ -655,7 +656,9 @@ html, body {
 }
 /* Event-feed segmented filter — sized down to fit the 320px column.
    Inherits chrome from .seg in design-system.css. */
-.events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A line of their own: team names can be long. */
+.events-head .filter-pills.seg { grid-column: 1 / -1; display: flex; }
+.events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .events-list {
   overflow-y: auto;

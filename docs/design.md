@@ -437,7 +437,7 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 
 **Engine help for simple strategies.** `decide()` gives only a direction, so the engine leads passes to running team-mates, steers players who chase a ball to where they can meet it, and brakes a player who has overshot his mark.
 
-**3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
+**3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `createMotion()` in the same file turns the recorded ticks into poses: heading, stride and actions. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
 
 ---
 
