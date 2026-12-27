@@ -22,7 +22,7 @@ def patched_subsystems_for_full_match():
     """Mock all subsystems; configure GSM with a tick counter that walks through phases."""
     with patch("src.orchestration.tick_engine.engine.GameStateManager") as gsm_cls, \
          patch("src.orchestration.tick_engine.engine.MatchLog") as log_cls, \
-         patch("src.orchestration.tick_engine.engine.Sandbox") as sb_cls, \
+         patch("src.orchestration.tick_engine.engine.RestrictedPythonSandbox") as sb_cls, \
          patch("src.orchestration.tick_engine.engine.FallbackHandler") as fh_cls, \
          patch("src.orchestration.tick_engine.engine.ActionResolutionEngine") as are_cls, \
          patch("src.orchestration.tick_engine.engine.compute_anchors") as anchors_fn, \

@@ -17,7 +17,7 @@ from src.foundation.player_attribute import ROLE_HEIGHT_CM
 from src.foundation.config_models import MatchConfig
 from src.core.game_state_manager import GameStateManager
 from src.core.match_log_system import MatchLog
-from src.foundation.sandbox import Sandbox, ExecutionStatus, MatchSandboxes
+from src.foundation.sandbox import ExecutionStatus, MatchSandboxes
 from src.foundation.sandbox.python_sandbox import RestrictedPythonSandbox
 from src.foundation.fallback import FallbackHandler
 from src.foundation.fallback.types import FallbackEvent

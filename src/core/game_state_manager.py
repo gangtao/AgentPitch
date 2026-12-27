@@ -691,23 +691,6 @@ class GameStateManager:
             )
         self.state.score[scoring_team] += 1
 
-    def _nearest_player_of_team(
-        self, team: str, target: tuple[float, float]
-    ) -> str:
-        """Returns player_id of nearest player on `team` to `target`.
-
-        Tie-break: ascending player_id string (ADR-0004).
-        """
-        candidates = [
-            (pid, pstate["position"])
-            for pid, pstate in self.state.players.items()
-            if pstate["team"] == team and not pstate.get("sent_off", False)
-        ]
-        def dist_sq(pos: tuple[float, float]) -> float:
-            return (pos[0] - target[0]) ** 2 + (pos[1] - target[1]) ** 2
-        candidates.sort(key=lambda x: (dist_sq(x[1]), x[0]))
-        return candidates[0][0]
-
     def swap_attack_direction(self) -> None:
         """Mirror attack directions at half-time.
 
@@ -837,10 +820,6 @@ class GameStateManager:
                     player_id, card, p.get("yellow_cards", 0))
         return True
 
-    def get_pass_landing_zone(self) -> tuple[float, float] | None:
-        """Read the current pass landing zone. BPS calls this every tick."""
-        return self.state._pass_landing_zone
-
     def start_match(self) -> None:
         """Transition PRE_MATCH → KICK_OFF; designate kick-off player.
 
@@ -896,20 +875,6 @@ class GameStateManager:
 
     def get_phase(self) -> Phase:
         return self.state.phase
-
-    def reset_to_kickoff(self, kickoff_team: str) -> None:
-        """Reset positions/ball after a goal. Caller (Tick Engine) calls this then
-        set_phase('KICK_OFF') to complete the GOAL_SCORED → KICK_OFF transition.
-
-        AC-GSM-13: positions back to anchors; ball at center; conceding team kicks off.
-        Story 006 amendment: ALSO clears _pass_landing_zone (in-flight pass invalidated by goal).
-        """
-        self._reset_positions_to_anchors()
-        self._reset_ball_to_center()
-        self._assign_kickoff_ball(kickoff_team)
-        # Per FIFA Law 8 (added 2026-04-22): see start_match comment.
-        self._apply_kickoff_positions(self.state.ball["carrier_id"])
-        self.state._pass_landing_zone = None  # ← Story 006 amendment
 
     # Internal helpers
     def _reset_positions_to_anchors(self) -> None:

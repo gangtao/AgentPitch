@@ -1,4 +1,4 @@
-"""Integration tests for Strategy Storage Story 003: read_current + read_version."""
+"""Integration tests for Strategy Storage Story 003: read_current."""
 
 from __future__ import annotations
 
@@ -11,9 +11,7 @@ from src.foundation import strategy_storage as ss
 from src.foundation.strategy_storage import (
     StrategyMetadata,
     StrategyNotFoundError,
-    VersionNotFoundError,
     read_current,
-    read_version,
     write_strategy,
 )
 
@@ -192,87 +190,4 @@ class TestAC5NoMutationOnHealthyRead:
             r1 = read_current(str(tmp_path), "team_a")
             r2 = read_current(str(tmp_path), "team_a")
         assert r1 == r2
-        assert len(caplog.records) == 0
-
-
-# ---------------------------------------------------------------------------
-# AC-6: read_version happy path (AC-SS-09)
-# ---------------------------------------------------------------------------
-
-
-class TestAC6ReadVersionHappyPath:
-    def test_read_version_2_after_two_writes(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        write_strategy(str(tmp_path), "team_a", CODE_B, _meta(match_number=1))
-        result = read_version(str(tmp_path), "team_a", 2)
-        on_disk = (tmp_path / "strategies" / "team_a" / "strategy_v2.py").read_text()
-        assert result == on_disk
-        assert CODE_B in result
-        assert CODE_A not in result
-
-    def test_read_version_1_returns_first_write(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        write_strategy(str(tmp_path), "team_a", CODE_B, _meta(match_number=1))
-        result = read_version(str(tmp_path), "team_a", 1)
-        assert CODE_A in result
-        assert CODE_B not in result
-
-    def test_read_version_does_not_modify_current_py(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        write_strategy(str(tmp_path), "team_a", CODE_B, _meta(match_number=1))
-        cur_bytes_before = (tmp_path / "strategies" / "team_a" / "current.py").read_bytes()
-        read_version(str(tmp_path), "team_a", 1)
-        cur_bytes_after = (tmp_path / "strategies" / "team_a" / "current.py").read_bytes()
-        assert cur_bytes_before == cur_bytes_after
-
-
-# ---------------------------------------------------------------------------
-# AC-7: read_version missing → VersionNotFoundError (AC-SS-10)
-# ---------------------------------------------------------------------------
-
-
-class TestAC7ReadVersionMissingRaises:
-    def test_missing_version_99_raises(self, tmp_path, caplog):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        with caplog.at_level(logging.WARNING):
-            with pytest.raises(VersionNotFoundError) as exc_info:
-                read_version(str(tmp_path), "team_a", 99)
-        msg = str(exc_info.value)
-        assert "99" in msg
-        assert "team_a" in msg
-        # No auto-repair → no warning
-        assert len(caplog.records) == 0
-
-    def test_current_py_unchanged_after_missing_version_lookup(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        cur_bytes_before = (tmp_path / "strategies" / "team_a" / "current.py").read_bytes()
-        with pytest.raises(VersionNotFoundError):
-            read_version(str(tmp_path), "team_a", 99)
-        cur_bytes_after = (tmp_path / "strategies" / "team_a" / "current.py").read_bytes()
-        assert cur_bytes_before == cur_bytes_after
-
-    def test_version_0_raises(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        with pytest.raises(VersionNotFoundError):
-            read_version(str(tmp_path), "team_a", 0)
-
-
-# ---------------------------------------------------------------------------
-# AC-8: read_version does not interfere with read_current
-# ---------------------------------------------------------------------------
-
-
-class TestAC8ReadVersionDoesNotInterfereWithReadCurrent:
-    def test_read_version_then_read_current(self, tmp_path, caplog):
-        write_strategy(str(tmp_path), "team_a", CODE_A, _meta())
-        write_strategy(str(tmp_path), "team_a", CODE_B, _meta(match_number=1))
-
-        with caplog.at_level(logging.WARNING):
-            v1 = read_version(str(tmp_path), "team_a", 1)
-            cur = read_current(str(tmp_path), "team_a")
-
-        # read_current returns v2 (the latest); read_version returned v1
-        assert CODE_A in v1 and CODE_B not in v1
-        assert CODE_B in cur and CODE_A not in cur
-        # No warnings — both reads were healthy
         assert len(caplog.records) == 0

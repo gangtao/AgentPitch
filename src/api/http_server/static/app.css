@@ -755,27 +755,6 @@ html, body {
 .evt .team-tag.team_b { background: var(--b); }
 
 /* ── Status bar ─────────────────────────────────────────── */
-.statusbar {
-  background: #000;
-  border-top: 1px solid var(--line);
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink-dimer);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.statusbar .dot {
-  display: inline-block;
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--ok);
-  margin-right: 6px;
-}
-.statusbar .spacer { flex: 1; }
 
 /* ── Small utilities ────────────────────────────────────── */
 .mono { font-family: var(--font-mono); }

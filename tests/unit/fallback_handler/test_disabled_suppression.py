@@ -1,4 +1,4 @@
-"""Tests for Fallback Handler Story 003: DISABLED suppression + log resilience + reset_for_match."""
+"""Tests for Fallback Handler Story 003: DISABLED suppression + log resilience."""
 
 from __future__ import annotations
 
@@ -106,34 +106,6 @@ class TestAC2NonDisabledDoesNotPopulateSet:
 
 
 # ---------------------------------------------------------------------------
-# AC-3: disabled_logged_set resets between matches (AC-FH-09)
-# ---------------------------------------------------------------------------
-
-
-class TestAC3SuppressionSetResetsBetweenMatches:
-    def test_reset_for_match_clears_set(self):
-        handler = FallbackHandler()
-        handler._disabled_logged_set = {"team_a_2", "team_b_4"}
-        handler.reset_for_match()
-        assert handler._disabled_logged_set == set()
-
-    def test_post_reset_disabled_emits_fresh_event(self):
-        captured: list = []
-        handler = FallbackHandler(log_emitter=captured.append)
-        # Match 1 — emit one DISABLED event for team_a_2
-        handler.handle(_disabled_result(), "team_a_2", "team_a", "openai/gpt-4o", 1000)
-        assert len(captured) == 1
-
-        # Reset for match 2
-        handler.reset_for_match()
-
-        # Match 2 — first DISABLED for team_a_2 emits again
-        handler.handle(_disabled_result(), "team_a_2", "team_a", "openai/gpt-4o", 100)
-        assert len(captured) == 2
-        assert captured[1].tick == 100
-
-
-# ---------------------------------------------------------------------------
 # AC-4: log emission failure does not raise (AC-FH-10)
 # ---------------------------------------------------------------------------
 
@@ -209,19 +181,6 @@ class TestAC6SuppressedDisabledReusesHold:
 
 
 # ---------------------------------------------------------------------------
-# AC-7: reset_for_match() is idempotent
-# ---------------------------------------------------------------------------
-
-
-class TestAC7ResetIdempotent:
-    def test_two_consecutive_resets(self):
-        handler = FallbackHandler()
-        handler.reset_for_match()
-        handler.reset_for_match()  # no raise
-        assert handler._disabled_logged_set == set()
-
-
-# ---------------------------------------------------------------------------
 # AC-8: DISABLED for two different players — both first-time, both emit
 # ---------------------------------------------------------------------------
 
@@ -235,28 +194,3 @@ class TestAC8TwoDifferentPlayersBothEmit:
         assert len(captured) == 2
         assert {captured[0].player_id, captured[1].player_id} == {"team_a_0", "team_b_0"}
         assert {"team_a_0", "team_b_0"}.issubset(handler._disabled_logged_set)
-
-
-# ---------------------------------------------------------------------------
-# AC-9: across-match isolation (full integration sketch)
-# ---------------------------------------------------------------------------
-
-
-class TestAC9AcrossMatchIsolation:
-    def test_match1_and_match2_each_emit_once(self):
-        captured: list = []
-        handler = FallbackHandler(log_emitter=captured.append)
-
-        # Match 1 — tick 1000 emits, tick 1001 suppressed
-        handler.handle(_disabled_result(), "team_a_0", "team_a", "openai/gpt-4o", 1000)
-        handler.handle(_disabled_result(), "team_a_0", "team_a", "openai/gpt-4o", 1001)
-        assert len(captured) == 1
-
-        # Reset for match 2
-        handler.reset_for_match()
-
-        # Match 2 — tick 100 emits fresh
-        handler.handle(_disabled_result(), "team_a_0", "team_a", "openai/gpt-4o", 100)
-        assert len(captured) == 2
-        assert captured[0].tick == 1000
-        assert captured[1].tick == 100

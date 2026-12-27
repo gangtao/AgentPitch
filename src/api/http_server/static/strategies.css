@@ -72,14 +72,6 @@
   overflow-y: auto;
 }
 
-.editor-breadcrumb {
-  height: 32px;
-  display: flex;
-  align-items: center;
-  padding: 0 24px;
-  background: var(--bg);
-}
-
 .editor-header {
   height: 40px;
   display: flex;
@@ -388,14 +380,6 @@
   color: var(--ink);
 }
 
-.new-breadcrumb {
-  height: 32px;
-  display: flex;
-  align-items: center;
-  padding: 0 24px;
-  background: var(--bg);
-}
-
 /* Mode tabs (Blank / LLM) — uses .tabs + .tab from design system. */
 .new-mode-body {
   flex: 1;
@@ -425,12 +409,6 @@
 }
 .strategy-name-input.ipt.field-error-state {
   border-color: var(--err);
-}
-
-.name-suffix {
-  display: inline;
-  font-size: 11px;
-  color: var(--ink-dim);
 }
 .name-help {
   font-size: 11px;
@@ -529,12 +507,6 @@
 
 @keyframes llm-spin {
   to { transform: rotate(360deg); }
-}
-
-.llm-model-indicator {
-  font-size: 11px;
-  color: var(--ink-dimer);
-  letter-spacing: 0.04em;
 }
 
 /* ── LLM Generated State ────────────────────────────────────────── */

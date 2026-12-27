@@ -5,6 +5,8 @@ restart_auto_kick_ticks of stalling the engine kicks for them."""
 
 from unittest.mock import Mock
 
+import pytest
+
 from src.foundation.action import Hold, Move, Pass, Shoot, Tackle
 from src.foundation.action_resolution_engine.engine import ActionResolutionEngine
 
@@ -220,6 +222,20 @@ class TestPendingLifecycle:
         assert eng._pending_kick is None
 
     def test_game_state_injection_field(self):
-        """Phase 2 injects restart_kicker into each player's game_state."""
-        from src.foundation.game_state_schema import _EXTRA_ALLOWED_TOP_KEYS
-        assert "restart_kicker" in _EXTRA_ALLOWED_TOP_KEYS
+        """Every decide() is told who has to put the ball in play."""
+        eng = make_engine()
+        snap = base_snap()
+        wire_player_state(eng, snap)
+        eng.gsm.build_tick_snapshot.return_value = snap
+        eng._restart_walk = {"kicker": "team_a_3", "spot": (60.0, 30.0), "tick": 1, "offside_exempt": False, "wait": 0}
+        seen = []
+
+        def stop_after_first(pid, game_state, player_state, history):
+            seen.append(game_state["restart_kicker"])
+            raise StopIteration
+
+        snap["ball"]["carrier_id"] = None
+        eng.sandbox.execute.side_effect = stop_after_first
+        with pytest.raises(StopIteration):
+            eng.resolve_tick(2, [])
+        assert seen == ["team_a_3"]

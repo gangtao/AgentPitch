@@ -25,7 +25,6 @@ HISTORY_MAX_TICKS = 10
 
 # Tuning knobs (defaults; loaded from config in production)
 MLS_LOG_DIR = "logs/"
-MLS_STREAM_WRITE = True
 
 # Match state machine
 MatchLogState = Literal["LIVE", "FINALIZED"]
@@ -326,8 +325,8 @@ class MatchLog:
 
         # Write events.jsonl (line-by-line; raises immediately on IOError per EC-MLS-16)
         with events_path.open("w") as f:
-            for i, tr in enumerate(self._ticks):
-                line_dict = self._tick_record_to_jsonl_dict(tr, tick_index=i)
+            for tr in self._ticks:
+                line_dict = self._tick_record_to_jsonl_dict(tr)
                 f.write(json.dumps(line_dict) + "\n")
                 f.flush()
 
@@ -379,7 +378,7 @@ class MatchLog:
 
         return match_dir
 
-    def _tick_record_to_jsonl_dict(self, tr: TickRecord, tick_index: int) -> dict:
+    def _tick_record_to_jsonl_dict(self, tr: TickRecord) -> dict:
         """Convert TickRecord to JSONL line dict. Handles EC-MLS-17 (non-serializable)."""
         try:
             actions_list = []

@@ -21,7 +21,7 @@ from src.core.game_state_manager import GameStateManager
 from src.foundation.action_resolution_engine import ActionResolutionEngine
 from src.foundation.fallback import FallbackHandler
 from src.foundation.formation_and_role_system import compute_anchors
-from src.foundation.sandbox import Sandbox, ExecutionStatus
+from src.foundation.sandbox import RestrictedPythonSandbox, ExecutionStatus
 import src.core.player_movement_system as pms_mod
 import src.core.ball_physics_system as bps_mod
 from tests.unit.game_state_manager.conftest import _create_test_config
@@ -47,7 +47,7 @@ def real_are(tmp_path):
     gsm = GameStateManager(config, anchors)
     gsm.start_match()  # PRE_MATCH -> KICK_OFF, ball at center, kickoff player has ball
 
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     fallback_handler = FallbackHandler()
 
     # Compile Hold strategy for every player so resolve_tick has something to execute.
@@ -99,7 +99,7 @@ def test_resolve_tick_determinism_same_seed_same_records(tmp_path):
         anchors = compute_anchors(config)
         gsm = GameStateManager(config, anchors)
         gsm.start_match()
-        sandbox = Sandbox()
+        sandbox = RestrictedPythonSandbox()
         fallback = FallbackHandler()
         for i in range(5):
             for team in ("team_a", "team_b"):
@@ -148,7 +148,7 @@ def test_cooldown_blocks_consecutive_pass(tmp_path):
     # IN_PLAY so this test exercises the plain ADR-0015 cooldown contract.
     gsm.set_phase("IN_PLAY")
 
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     fallback_handler = FallbackHandler()
     pass_strategy = """
 def decide(game_state, player_state, history):
@@ -188,7 +188,7 @@ def test_goal_line_check_robust_to_halftime_swap(tmp_path):
     )
     anchors = compute_anchors(config)
     gsm = GameStateManager(config, anchors)
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     fallback = FallbackHandler()
     are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback)
 
@@ -238,7 +238,7 @@ def test_player_separation_enforced_after_movement(tmp_path):
     gsm.state.players["team_a_0"]["position"] = (50.0, 30.0)
     gsm.state.players["team_a_1"]["position"] = (50.0, 30.0)
 
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     fallback = FallbackHandler()
     # Hold strategy — no movement intent. Separation should still push them
     # apart because they start overlapping.
@@ -276,7 +276,6 @@ def test_player_separation_disabled_when_zero(tmp_path):
         # isolate that one variable.
         simulation=SimulationConfig(
             min_player_separation=0.0,
-            formation_snap_enabled=False,
             defensive_shape_enabled=False,
         ),
         output=OutputConfig(log_dir=str(tmp_path)),
@@ -308,7 +307,7 @@ def test_player_separation_disabled_when_zero(tmp_path):
     gsm.state.players["team_a_0"]["position"] = (50.0, 30.0)
     gsm.state.players["team_a_1"]["position"] = (50.0, 30.0)
 
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     fallback = FallbackHandler()
     for i in range(5):
         for team in ("team_a", "team_b"):
@@ -365,7 +364,7 @@ def test_cooldown_zero_disables_blocking(tmp_path):
     carrier_id = gsm.state.ball["carrier_id"]
     gsm.record_action_cooldown(carrier_id, 0)
 
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     fallback_handler = FallbackHandler()
     pass_strategy = """
 def decide(game_state, player_state, history):

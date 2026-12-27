@@ -3,24 +3,12 @@
 from __future__ import annotations
 import math
 
-# Single source of truth for the snap formula lives in FRS — re-exported here
-# for callers that import from PMS. Per ADR-0013: discipline is a soft
-# preference; previously this module also defined its own copy of the formula
-# (drift risk), now it imports the canonical one.
-from src.foundation.formation_and_role_system import compute_snap_force
-
 # Field constants (defaults; loaded from config in production)
 FIELD_WIDTH = 100.0
 FIELD_HEIGHT = 60.0
 
 # Numerical safety threshold for near-zero direction vectors (EC-PMS-01)
 _DIRECTION_EPSILON = 1e-6
-
-# Per ADR-0013 amendment (2026-04-22): snap is a passive drift force —
-# applies only when the player is "idle". A Move action with speed_ratio
-# at or above this threshold counts as ACTIVE intent and bypasses snap.
-# Carriers (has_ball=True) always bypass snap regardless of speed.
-ACTIVE_SPEED_THRESHOLD = 0.5
 
 # Real-world speed calibration (per ADR-0014, 2026-04-22).
 # Field is interpreted as 100m wide. At tick_rate=10/s, max player speed
@@ -37,7 +25,7 @@ def compute_move_result(
     field_width: float = FIELD_WIDTH,
     field_height: float = FIELD_HEIGHT,
 ) -> tuple[float, float]:
-    """Compute the post-movement position before snap.
+    """Where a player is after this tick's move.
 
     Implements GDD Formula 1: move_dist = clamp(speed_ratio, 0, 1) * player.speed,
     move_result = current_pos + normalize(dx, dy) * move_dist, clamped to field bounds.
@@ -110,7 +98,7 @@ def detect_dribble_target(
     Distance comparison: squared Euclidean — no sqrt.
 
     Args:
-        final_pos: ball carrier's POST-SNAP position (Story 003 ensures ordering).
+        final_pos: where the ball carrier is after his move.
         player_state: includes "has_ball" and "team".
         action: action dict; only "move" actions can trigger contests.
         game_state_snapshot: includes "players" dict with all 10 player positions/teams.
@@ -152,28 +140,6 @@ def detect_dribble_target(
     return candidates[0][1]
 
 
-def apply_snap(
-    move_result: tuple[float, float],
-    anchor_pos: tuple[float, float],
-    snap_force: float,
-    field_width: float = FIELD_WIDTH,
-    field_height: float = FIELD_HEIGHT,
-) -> tuple[float, float]:
-    """Formula 3: final_pos = (1 - snap_force) * move_result + snap_force * anchor_pos.
-
-    Post-snap boundary clamp is a safety net (snapping toward an interior anchor
-    from a valid move_result cannot normally produce out-of-bounds final_pos).
-    """
-    final_x = (1.0 - snap_force) * move_result[0] + snap_force * anchor_pos[0]
-    final_y = (1.0 - snap_force) * move_result[1] + snap_force * anchor_pos[1]
-
-    # Safety-net clamp (Rule 6)
-    final_x = max(0.0, min(field_width, final_x))
-    final_y = max(0.0, min(field_height, final_y))
-
-    return (final_x, final_y)
-
-
 def resolve_movement(
     player_id: str,
     action: dict,
@@ -182,9 +148,8 @@ def resolve_movement(
     field_width: float = FIELD_WIDTH,
     field_height: float = FIELD_HEIGHT,
     dribble_range: float = DRIBBLE_RANGE,
-    snap_enabled: bool = True,
 ) -> tuple[tuple[float, float], str | None]:
-    """Public PMS entry point. Composes movement + snap + dribble detection.
+    """Public PMS entry point. Movement, then dribble detection.
 
     Per ADR-0009 compute-all-then-commit: this function reads from the snapshot
     and returns positions; ARE commits via gsm.apply_move() after collecting all
@@ -194,8 +159,7 @@ def resolve_movement(
         player_id: the acting player's id (for documentation; not used in computation
                    except as input to dribble detection's tie-break).
         action: the validated action dict.
-        player_state: dict with "position", "formation_position", "speed",
-                      "discipline", "has_ball", "team".
+        player_state: dict with "position", "speed", "has_ball", "team".
         game_state_snapshot: dict with "players" subdict (all 10 players' positions/teams).
         field_width / field_height / dribble_range: tuning knobs (defaults from module).
 
@@ -204,42 +168,9 @@ def resolve_movement(
 
     Determinism: pure function — same inputs always produce same output.
     """
-    # Step 1: compute movement (Formula 1)
-    current_pos = player_state["position"]
-    player_speed = player_state["speed"]
-    move_result = compute_move_result(
-        current_pos, action, player_speed, field_width, field_height
+    final_pos = compute_move_result(
+        player_state["position"], action, player_state["speed"], field_width, field_height
     )
-
-    # Step 2: apply snap (Formulas 2 + 3) — but ONLY when the player is "idle".
-    # Per ADR-0013 amendment (2026-04-22): snap is a passive drift force.
-    # Active intent — a Move at speed_ratio >= ACTIVE_SPEED_THRESHOLD or any
-    # carrier action — bypasses snap. This fixes the "stuck-on-equilibrium"
-    # pathology where intent toward a loose ball was cancelled tick-for-tick
-    # by anchor pull on the opposite side. Real soccer: a player chasing a
-    # ball doesn't get magically yanked back to formation; only a player
-    # passively jogging back drifts toward their position.
-    #
-    # ADR-0022 amendment d (2026-04-25): snap_enabled=False short-circuits
-    # this entire step — the strategy fully owns positioning when off.
-    is_carrier = bool(player_state.get("has_ball", False))
-    is_active_move = (
-        action.get("type") == "move"
-        and max(0.0, min(1.0, action.get("speed", 0.0))) >= ACTIVE_SPEED_THRESHOLD
-    )
-    if (not snap_enabled) or is_carrier or is_active_move:
-        # Snap disabled, OR active intent: intent fully honored (modulo PMS
-        # field clamp, which already happened in compute_move_result).
-        final_pos = move_result
-    else:
-        # Idle / passive: drift toward formation anchor per the soft-preference
-        # cap (max 0.20 per ADR-0013).
-        anchor_pos = player_state["formation_position"]
-        discipline = player_state["discipline"]
-        snap_force = compute_snap_force(discipline)
-        final_pos = apply_snap(move_result, anchor_pos, snap_force, field_width, field_height)
-
-    # Step 3: detect dribble target (Formula 4) — uses POST-SNAP final_pos (EC-PMS-06)
     dribble_target = detect_dribble_target(
         final_pos, player_state, action, game_state_snapshot, dribble_range
     )

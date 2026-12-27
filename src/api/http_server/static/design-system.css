@@ -78,55 +78,6 @@ html, body {
 }
 .ap-section .reset:hover { text-decoration: underline; }
 
-.sub-head {
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  margin: 0 0 14px;
-}
-.sub-head::before { content: "— "; color: var(--ink-dimer); }
-.sub-head::after  { content: " —"; color: var(--ink-dimer); }
-
-/* Panel / card */
-.ap-panel {
-  border: 1px solid var(--line);
-  background: var(--panel);
-  padding: 20px 24px;
-  margin-bottom: 14px;
-}
-
-/* Tile grid (used in components reference and dashboard summaries) */
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
-}
-.tile {
-  background: var(--panel);
-  padding: 22px 22px 20px;
-  display: flex;
-  flex-direction: column;
-  min-height: 128px;
-}
-.tile .label {
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-dimer);
-  margin-bottom: 14px;
-}
-.tile .body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  flex: 1;
-}
-.tile .body.col { flex-direction: column; align-items: stretch; }
-
 /* Form row (label + control + unit) */
 .form-row {
   display: grid;
@@ -219,13 +170,6 @@ html, body {
 .btn-sm { padding: 5px 10px;  font-size: 10px; }
 .btn-lg { padding: 11px 20px; font-size: 13px; }
 
-.btn-icon {
-  padding: 7px;
-  min-width: 30px;
-  justify-content: center;
-}
-.btn-icon svg { width: 14px; height: 14px; display: block; }
-
 /* Bracket link — "[ Reset section ]" style */
 .btn-link {
   background: none;
@@ -283,26 +227,6 @@ html, body {
 }
 .ipt-check:focus { box-shadow: 0 0 0 2px var(--a); outline: none; }
 
-/* Input with inline leading icon */
-.ipt-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: stretch;
-  width: 100%;
-}
-.ipt-wrap > .ipt { padding-left: 30px; }
-.ipt-wrap > .affix {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-dimer);
-  font-size: 12px;
-  pointer-events: none;
-  display: flex;
-}
-.ipt-wrap > .affix svg { width: 13px; height: 13px; }
-
 /* Input with trailing button cluster (e.g. secret reveal/clear).
    Uses flex so any number of trailing .ipt-btn children sit inline. */
 .ipt-cluster {
@@ -342,12 +266,6 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   gap: 6px;
   width: 100%;
 }
-.field .lbl {
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
 .field .help {
   font-size: 11px;
   color: var(--ink-dimer);
@@ -381,59 +299,10 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .sel:focus { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
 .sel[disabled] { color: var(--ink-faint); background-color: var(--panel); cursor: not-allowed; }
 
-/* Custom combobox */
-.combo {
-  position: relative;
-  width: 100%;
-}
-.combo-button {
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  background: #070a0d;
-  border: 1px solid var(--line);
-  padding: 7px 10px;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  outline: none;
-  border-radius: 0;
-}
-.combo-button .caret { color: var(--ink-dim); font-size: 9px; }
-.combo.open .combo-button { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
-.combo-menu {
-  position: absolute;
-  top: calc(100% - 1px);
-  left: 0;
-  right: 0;
-  background: #070a0d;
-  border: 1px solid var(--a);
-  box-shadow: 0 12px 30px rgba(0,0,0,0.6);
-  z-index: 10;
-  max-height: 220px;
-  overflow: auto;
-}
-.combo-option {
-  padding: 8px 10px;
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: var(--ink);
-}
-.combo-option .mono-dim { color: var(--ink-dimer); font-size: 11px; }
-.combo-option:hover { background: var(--panel-2); }
-.combo-option.active { background: rgba(242,164,75,0.12); color: var(--a); }
-.combo-option.active::before { content: "› "; margin-left: -6px; }
-
 /* ───────────────────────────────────────────────────────────────── */
 /* CHECKBOX / RADIO                                                 */
 /* ───────────────────────────────────────────────────────────────── */
-.chk, .rdo {
+.rdo {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -442,8 +311,8 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   font-size: 13px;
   color: var(--ink);
 }
-.chk input, .rdo input { position: absolute; opacity: 0; pointer-events: none; }
-.chk .box, .rdo .dot {
+.rdo input { position: absolute; opacity: 0; pointer-events: none; }
+.rdo .dot {
   width: 14px;
   height: 14px;
   background: #070a0d;
@@ -455,19 +324,7 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   transition: border-color .12s, background .12s;
 }
 .rdo .dot { border-radius: 50%; }
-.chk:hover .box, .rdo:hover .dot { border-color: #39454f; }
-.chk input:checked + .box {
-  border-color: var(--a);
-  background: var(--a);
-}
-.chk input:checked + .box::after {
-  content: "";
-  width: 8px;
-  height: 4px;
-  border-left: 1.5px solid var(--a-ink);
-  border-bottom: 1.5px solid var(--a-ink);
-  transform: rotate(-45deg) translate(1px, -1px);
-}
+.rdo:hover .dot { border-color: #39454f; }
 .rdo input:checked + .dot { border-color: var(--a); }
 .rdo input:checked + .dot::after {
   content: "";
@@ -476,50 +333,12 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   border-radius: 50%;
   background: var(--a);
 }
-.chk input:focus-visible + .box,
 .rdo input:focus-visible + .dot {
   box-shadow: 0 0 0 2px rgba(242,164,75,0.25);
 }
 
 /* ───────────────────────────────────────────────────────────────── */
-/* TOGGLE                                                           */
 /* ───────────────────────────────────────────────────────────────── */
-.tgl {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  user-select: none;
-  font-size: 13px;
-}
-.tgl input { position: absolute; opacity: 0; pointer-events: none; }
-.tgl .track {
-  width: 34px;
-  height: 18px;
-  background: #070a0d;
-  border: 1px solid var(--line);
-  position: relative;
-  flex-shrink: 0;
-  transition: background .15s, border-color .15s;
-}
-.tgl .track::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  background: var(--ink-dim);
-  transition: transform .15s, background .15s;
-}
-.tgl input:checked + .track {
-  background: rgba(242,164,75,0.15);
-  border-color: var(--a);
-}
-.tgl input:checked + .track::after {
-  transform: translateX(16px);
-  background: var(--a);
-}
 
 /* ───────────────────────────────────────────────────────────────── */
 /* TABS / SEGMENTED                                                 */
@@ -584,66 +403,7 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 }
 
 /* ───────────────────────────────────────────────────────────────── */
-/* SLIDER / STEPPER                                                 */
 /* ───────────────────────────────────────────────────────────────── */
-.sldr {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 2px;
-  background: var(--line);
-  outline: none;
-  cursor: pointer;
-}
-.sldr::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 16px;
-  background: var(--a);
-  cursor: grab;
-  border-radius: 0;
-  border: 1px solid var(--a);
-}
-.sldr::-moz-range-thumb {
-  width: 12px;
-  height: 16px;
-  background: var(--a);
-  cursor: grab;
-  border-radius: 0;
-  border: 1px solid var(--a);
-}
-
-.stp {
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--line);
-  background: #070a0d;
-}
-.stp button {
-  font: inherit;
-  font-size: 14px;
-  color: var(--ink-dim);
-  background: none;
-  border: none;
-  width: 26px;
-  cursor: pointer;
-  transition: color .12s, background .12s;
-}
-.stp button:hover { color: var(--a); background: var(--panel-2); }
-.stp input {
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  background: none;
-  border: none;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-  text-align: center;
-  width: 48px;
-  outline: none;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ───────────────────────────────────────────────────────────────── */
 /* BADGES / STATUS DOTS / KBD / TOOLTIP / BANNER / PROGRESS         */
@@ -687,42 +447,6 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .dot-status.err  { color: var(--err); }
 .dot-status.idle { color: var(--ink-dimer); }
 
-.kbd {
-  font-family: var(--font);
-  font-size: 10px;
-  padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
-  background: var(--panel);
-  color: var(--ink-dim);
-  line-height: 1;
-  display: inline-block;
-}
-
-.tip-wrap { position: relative; display: inline-block; }
-.tip-wrap .tip {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11px;
-  color: var(--ink);
-  background: #070a0d;
-  border: 1px solid var(--a);
-  padding: 5px 9px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.tip-wrap .tip::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 4px solid transparent;
-  border-top-color: var(--a);
-}
-
 .banner {
   display: flex;
   align-items: flex-start;
@@ -757,15 +481,6 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   height: 100%;
   background: var(--a);
 }
-.prog-label {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  margin-bottom: 6px;
-}
 
 /* Breadcrumb */
 .bc {
@@ -779,56 +494,6 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .bc a:hover { color: var(--a); }
 .bc .sep  { color: var(--ink-faint); }
 .bc .here { color: var(--ink); }
-
-/* Table */
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.tbl th, .tbl td {
-  text-align: left;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
-}
-.tbl tbody tr:last-child td { border-bottom: none; }
-.tbl th {
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  font-weight: 500;
-  background: var(--panel-2);
-}
-.tbl td { color: var(--ink); }
-.tbl .num { font-variant-numeric: tabular-nums; text-align: right; }
-.tbl tr:hover td { background: rgba(255,255,255,0.02); }
-/* Right-most action column — small, icon-button-shaped, no extra padding. */
-.tbl .cell-action { width: 50px; padding: 4px 8px; text-align: right; }
-
-/* Footer strip below a .tbl (for "+ Add row" buttons etc.). Pair with
-   `.ap-panel` style="padding:0" so the footer sits flush with the table. */
-.tbl-footer {
-  padding: 12px 14px;
-  border-top: 1px solid var(--line);
-}
-
-/* Compact form controls sized to fit inside a .tbl cell. The standard .ipt
-   is 32px+ tall and full-width; .ipt-cell shrinks both so the table stays
-   data-density-appropriate without losing the design-system input chrome
-   (background, border, focus ring). */
-.ipt-cell {
-  padding: 4px 8px;
-  font-size: 12px;
-  width: 60px;
-  text-align: right;
-}
-.sel-cell {
-  width: 80px;
-  padding: 4px 22px 4px 8px;
-  font-size: 12px;
-}
 
 /* ───────────────────────────────────────────────────────────────── */
 /* LIST PATTERN (matches list / strategies list / config list)      */
@@ -933,4 +598,3 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .disp  { font-family: var(--font-disp); }
 .dim   { color: var(--ink-dim); }
 .dimer { color: var(--ink-dimer); }
-.tabular { font-variant-numeric: tabular-nums; }

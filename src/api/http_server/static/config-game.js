@@ -77,22 +77,9 @@ const GAME_FIELDS = {
     ]
   },
 
-  // ── F. Formation system (ADR-0022 amendment d) ──
-  formation_system: {
-    title: '── F. FORMATION SYSTEM ──',
-    fields: [
-      {
-        key: 'formation_snap_enabled',
-        label: 'FORMATION SNAP ENABLED',
-        type: 'checkbox',
-        unit: 'when off, strategy fully owns positioning'
-      }
-    ]
-  },
-
-  // ── G. Match rules (issue #31) ──
+  // ── F. Match rules (issue #31) ──
   match_rules: {
-    title: '── G. MATCH RULES ──',
+    title: '── F. MATCH RULES ──',
     fields: [
       {
         key: 'offside_enabled',
@@ -109,9 +96,9 @@ const GAME_FIELDS = {
     ]
   },
 
-  // ── H. Realism (issue #30) ──
+  // ── G. Realism (issue #30) ──
   realism: {
-    title: '── H. REALISM ──',
+    title: '── G. REALISM ──',
     fields: [
       { key: 'defensive_shape_enabled', label: 'DEFENSIVE SHAPE', type: 'checkbox', unit: 'pull defenders goal-side when out of possession' },
       { key: 'defensive_shape_strength', label: 'DEFENSIVE SHAPE STRENGTH', min: 0, max: 1, step: 0.05, unit: 'fraction' },
@@ -133,9 +120,9 @@ const GAME_FIELDS = {
     ]
   },
 
-  // ── I. Substitutions (issue #101) ──
+  // ── H. Substitutions (issue #101) ──
   substitutions: {
-    title: '── I. SUBSTITUTIONS ──',
+    title: '── H. SUBSTITUTIONS ──',
     fields: [
       { key: 'substitutions_enabled', label: 'SUBSTITUTIONS', type: 'checkbox', unit: 'only teams with a bench are affected' },
       { key: 'max_substitutions', label: 'MAX SUBSTITUTIONS', min: 0, max: 15, step: 1, unit: 'per team' },
@@ -145,9 +132,9 @@ const GAME_FIELDS = {
     ]
   },
 
-  // ── J. Injuries (issue #102) ──
+  // ── I. Injuries (issue #102) ──
   injuries: {
-    title: '── J. INJURIES ──',
+    title: '── I. INJURIES ──',
     fields: [
       { key: 'injuries_enabled', label: 'INJURIES', type: 'checkbox', unit: 'players can get hurt during a match' },
       { key: 'injury_tackle_prob', label: 'INJURY PER CHALLENGE', min: 0, max: 1, step: 0.001, unit: 'probability, fouls multiply it' },
@@ -413,7 +400,6 @@ function _getDefaultValue(key) {
     half_time_pause_ticks: 60,
     reference_minutes: 18,
     min_player_separation: 1.0,
-    formation_snap_enabled: false,
     offside_enabled: true,
     fouls_enabled: true,
     tackle_foul_base: 0.44,

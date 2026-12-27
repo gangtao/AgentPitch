@@ -1,7 +1,6 @@
 """Fallback Handler package.
 
-Re-exports the public surface defined across this subpackage. Story 003 will
-add `reset_for_match()`.
+Re-exports the public surface defined across this subpackage.
 """
 
 from src.foundation.fallback.handler import FallbackHandler

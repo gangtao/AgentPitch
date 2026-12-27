@@ -25,10 +25,6 @@ def mock_dependencies():
 
     # Configure GSM seed
     gsm.seed = 12345
-    # ADR-0022 amendment d: ARE reads gsm.config.simulation.formation_snap_enabled
-    # each tick. Configure the mock to return True (default behavior) so the
-    # asserted PMS calls don't have to deal with MagicMock auto-attributes.
-    gsm.config.simulation.formation_snap_enabled = True
 
     return {
         "gsm": gsm,
@@ -80,22 +76,18 @@ def test_ac_are_04_compute_all_then_commit_ordering(mock_dependencies, sample_sn
     """AC-ARE-04: All pms.resolve_movement calls fire before any gsm.apply_move."""
     engine = ActionResolutionEngine(**mock_dependencies)
 
-    # Configure PMS. Per ADR-0022 amendment d (option B), Hold actions are
-    # ALSO routed through PMS so the snap can drift idle players. Use a
-    # callable side_effect so we can return current_pos for the Hold (no
-    # drift → no apply_move call → counts stay at 2 movers).
-    def pms_side_effect(pid, action, ps, snap_dict, snap_enabled=True, **_):
+    def pms_side_effect(pid, action, ps, snap_dict, **_):
         if pid == "team_a_0":
             return ((50.0, 30.0), None)
         if pid == "team_a_1":
             return ((55.0, 35.0), None)
-        return (ps["position"], None)  # team_b_0 Hold — no drift
+        raise AssertionError("a player who holds does not move")
     mock_dependencies["pms"].resolve_movement.side_effect = pms_side_effect
 
     validated_actions = {
         "team_a_0": Move(dx=1.0, dy=0.0, speed=0.5),
         "team_a_1": Move(dx=0.0, dy=1.0, speed=0.8),
-        "team_b_0": Hold(),  # ADR-0022d: NOW routed through PMS for snap-drift check
+        "team_b_0": Hold(),
     }
 
     # Act
@@ -105,12 +97,9 @@ def test_ac_are_04_compute_all_then_commit_ordering(mock_dependencies, sample_sn
     pms_calls = mock_dependencies["pms"].resolve_movement.call_args_list
     gsm_calls = mock_dependencies["gsm"].apply_move.call_args_list
 
-    assert len(pms_calls) == 3  # 2 Moves + 1 Hold (option B routing)
-    assert len(gsm_calls) == 2  # Only the 2 movers commit (Hold returned no-drift)
+    assert len(pms_calls) == 2
+    assert len(gsm_calls) == 2
 
-    # Verify the two Move PMS calls were made with the expected arguments
-    # (the third call is for the Hold and isn't asserted here — covered by
-    # test_hold_routed_through_pms_for_snap_drift).
     move_pms_calls = [
         c for c in pms_calls
         if c[0][1].get("type") == "move"
@@ -118,10 +107,10 @@ def test_ac_are_04_compute_all_then_commit_ordering(mock_dependencies, sample_sn
     expected_move_pms_calls = [
         call("team_a_0", {"type": "move", "dx": 1.0, "dy": 0.0, "speed": 0.5},
              mock_dependencies["gsm"].build_player_state.return_value, sample_snap,
-             field_width=100.0, field_height=60.0, snap_enabled=True),
+             field_width=100.0, field_height=60.0),
         call("team_a_1", {"type": "move", "dx": 0.0, "dy": 1.0, "speed": 0.8},
              mock_dependencies["gsm"].build_player_state.return_value, sample_snap,
-             field_width=100.0, field_height=60.0, snap_enabled=True)
+             field_width=100.0, field_height=60.0)
     ]
     assert move_pms_calls == expected_move_pms_calls
 
@@ -163,17 +152,11 @@ def test_all_pms_calls_use_same_snap(mock_dependencies, sample_snap):
     assert snap_arg_call1 is snap_arg_call2
 
 
-def test_non_move_non_hold_actions_skipped(mock_dependencies, sample_snap):
-    """Pass / Shoot / Tackle / Pickup don't trigger PMS calls — those are
-    explicit actions that pin the player's location.
-
-    Per ADR-0022 amendment d (option B), Hold IS now routed through PMS
-    so the snap can drift idle players toward formation. This test only
-    covers the truly non-positional actions.
-    """
+def test_actions_other_than_move_do_not_move_players(mock_dependencies, sample_snap):
+    """Hold, Pass and Tackle never go through the movement system."""
     engine = ActionResolutionEngine(**mock_dependencies)
-    # No Hold here — covered by a separate test below.
     validated_actions = {
+        "team_a_0": Hold(),
         "team_a_1": Pass(target_pos=(70.0, 30.0), power=5),
         "team_b_0": Tackle(target_player_id="team_a_0")
     }
@@ -185,25 +168,6 @@ def test_non_move_non_hold_actions_skipped(mock_dependencies, sample_snap):
     assert mock_dependencies["pms"].resolve_movement.call_count == 0
     assert mock_dependencies["gsm"].apply_move.call_count == 0
     assert result == set()  # No dribble consumed
-
-
-def test_hold_routed_through_pms_for_snap_drift(mock_dependencies, sample_snap):
-    """Per ADR-0022 amendment d (option B): Hold actions ALSO go through PMS
-    so the soft snap can drift idle players toward their dynamic anchor.
-    Carriers and snap_disabled players don't get drift (PMS short-circuits)."""
-    # Configure PMS to return a drifted position (simulates snap pulling
-    # the player slightly toward anchor).
-    mock_dependencies["pms"].resolve_movement.return_value = ((9.5, 19.5), None)
-
-    engine = ActionResolutionEngine(**mock_dependencies)
-    validated_actions = {"team_a_0": Hold()}
-
-    engine._resolve_phase4(validated_actions, sample_snap, 50)
-
-    # PMS was called once (for the Hold)
-    assert mock_dependencies["pms"].resolve_movement.call_count == 1
-    # The (drifted) position was committed.
-    assert mock_dependencies["gsm"].apply_move.call_count >= 1
 
 
 def test_dribble_contest_formula(mock_dependencies, sample_snap):
@@ -308,7 +272,7 @@ def test_ac_are_06_dribble_consumed_tracking(mock_dependencies, sample_snap):
     # Configure multiple dribble contests
     # ADR-0022 amendment d: ARE now passes snap_enabled kwarg to PMS, so the
     # mock side_effect must accept it.
-    def pms_side_effect(pid, action, player_state, snap, snap_enabled=True, **_):
+    def pms_side_effect(pid, action, player_state, snap, **_):
         if pid == "team_a_0":
             return ((55.0, 30.0), "team_b_0")
         elif pid == "team_a_1":
@@ -367,34 +331,3 @@ def test_deterministic_outcomes_same_inputs(mock_dependencies, sample_snap):
 
     # Assert: same outcomes (deterministic hash_01)
     assert result1 == result2
-
-
-def test_no_moves_only_holds_pms_called_for_each_hold(mock_dependencies, sample_snap):
-    """Per ADR-0022 amendment d (option B): Hold actions go through PMS so
-    snap can drift idle players. With 3 Hold actions and PMS configured to
-    return current_pos (no drift — what happens when snap is disabled or
-    player is the carrier), apply_move is NOT called (no-op short-circuit).
-    """
-    # PMS returns the same position it received (no-op — simulates either
-    # snap_enabled=False or the player being a carrier, both of which make
-    # PMS return final_pos == current_pos).
-    def no_drift(pid, action, ps, snapshot, snap_enabled=True, **_):
-        return (ps["position"], None)
-    mock_dependencies["pms"].resolve_movement.side_effect = no_drift
-
-    engine = ActionResolutionEngine(**mock_dependencies)
-    validated_actions = {
-        "team_a_0": Hold(),
-        "team_a_1": Hold(),
-        "team_b_0": Hold()
-    }
-
-    # Act
-    engine._resolve_phase4(validated_actions, sample_snap, 50)
-
-    # PMS called for each Hold (snap-drift candidate)
-    assert mock_dependencies["pms"].resolve_movement.call_count == 3
-    # But apply_move was NOT called — final_pos == current_pos for every Hold,
-    # so the engine short-circuits the commit (avoids no-op apply_move calls).
-    assert mock_dependencies["gsm"].apply_move.call_count == 0
-    assert mock_dependencies["gsm"].transfer_possession.call_count == 0

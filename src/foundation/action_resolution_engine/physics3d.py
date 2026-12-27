@@ -123,7 +123,6 @@ class Physics3D:
         self.are = are
         # Tick and place of the last touch; the keeper's reaction starts there.
         self._touch_tick = 0
-        self._touch_pos = (0.0, 0.0)
         self._save_tried = False
         self._is_shot = False
         # How the penalty in flight ends: "goal", "saved" or "missed".
@@ -197,9 +196,8 @@ class Physics3D:
                                       vertical_velocity=ball.vz * dt,
                                       spin=(ball.wx, ball.wy, ball.wz))
 
-    def _touched(self, tick: int, pos: tuple[float, float]) -> None:
+    def _touched(self, tick: int) -> None:
         self._touch_tick = tick
-        self._touch_pos = pos
         self._save_tried = False
         self._is_shot = False
         self._ricochet = False
@@ -317,7 +315,7 @@ class Physics3D:
         turn = math.radians(24.0) * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
         c, s = math.cos(turn), math.sin(turn)
         self.gsm.update_ball_velocity((push * (c * vx - s * vy), push * (s * vx + c * vy)))
-        self._touched(tick, self.gsm.state.players[pid]["position"])
+        self._touched(tick)
         return True
 
     def _ease_into_mark(self, pid: str, pos: tuple[float, float],
@@ -569,7 +567,7 @@ class Physics3D:
         self.gsm.update_ball_velocity((vx * dt, vy * dt), height=launch["height"],
                                       vertical_velocity=vz * dt,
                                       spin=launch.get("spin", (0.0, 0.0, 0.0)))
-        self._touched(tick, self.gsm.state.players[kicker]["position"])
+        self._touched(tick)
         self._dead = None
         self._receiver = launch.get("receiver")
         self._surprise = FLAIR_SURPRISE if self.inspired(kicker, tick) else 0.0
@@ -630,7 +628,7 @@ class Physics3D:
             self._penalty = None
         if frame_hit:
             result["frame_hit"] = frame_hit
-            self._touched(tick, (ball.x, ball.y))
+            self._touched(tick)
         return result
 
     # ── ball out of play ─────────────────────────────────────────────
@@ -909,7 +907,7 @@ class Physics3D:
 
     def _redirect(self, ball: BallState, velocity: tuple[float, float, float], tick: int) -> None:
         self._store_ball(BallState(ball.x, ball.y, ball.z, *velocity))
-        self._touched(tick, (ball.x, ball.y))
+        self._touched(tick)
 
     def _aerial_duel(self, path: list[BallState], contenders: list[tuple[int, float, str]],
                      on_pitch: dict, tick: int) -> dict | None:

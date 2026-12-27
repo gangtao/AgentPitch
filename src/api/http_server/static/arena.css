@@ -73,25 +73,6 @@
 }
 
 /* ── Breadcrumb ─────────────────────────────────────────────────*/
-.breadcrumb-link {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-dim, #9aa4ad);
-  padding: 0;
-}
-
-.breadcrumb-link:hover {
-  color: var(--ink, #e8edf1);
-}
-
-.breadcrumb-link:focus {
-  outline: 2px solid #e8edf1;
-  outline-offset: 2px;
-}
 
 /* ── Series header ──────────────────────────────────────────────*/
 .arena-series-header {

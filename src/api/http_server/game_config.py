@@ -122,16 +122,6 @@ class GameConfig(BaseModel):
     # Source: SimulationConfig.min_player_separation
     min_player_separation: float = Field(default=1.0, ge=0.0, le=5.0, description="Minimum distance between players")
 
-    # ── F. Formation system (ADR-0022 amendment d) ──
-    # Source: SimulationConfig.formation_snap_enabled
-    # Default flipped to False on 2026-04-25 — strategies fully own
-    # positioning out of the box. Turn on to enable the soft snap toward
-    # each player's dynamic phase-aware anchor (system-assisted helper).
-    formation_snap_enabled: bool = Field(
-        default=False,
-        description="Enable soft snap toward dynamic formation anchor (ADR-0022)"
-    )
-
     # ── G. Match rules ──
     # Source: SimulationConfig.offside_enabled (issue #31, IFAB Law 11)
     # Default flipped to True on 2026-06-11 in lockstep with SimulationConfig.

@@ -10,11 +10,11 @@ import threading
 import pytest
 
 from src.foundation.action import Hold, Move
-from src.foundation.sandbox.sandbox import Sandbox
+from src.foundation.sandbox import RestrictedPythonSandbox
 from src.foundation.sandbox.status import ExecutionStatus
 
 
-def _compile_decide(sb: Sandbox, player_id: str, body: str) -> None:
+def _compile_decide(sb: RestrictedPythonSandbox, player_id: str, body: str) -> None:
     """Helper: compile a `def decide(g, p, h):` function with the given body."""
     code = "def decide(g, p, h):\n" + "\n".join(
         "    " + line for line in body.split("\n")
@@ -30,7 +30,7 @@ def _compile_decide(sb: Sandbox, player_id: str, body: str) -> None:
 
 class TestAC1Signature:
     def test_execute_signature(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sig = inspect.signature(sb.execute)
         params = list(sig.parameters.keys())
         assert params == ["player_id", "game_state", "player_state", "history"]
@@ -43,7 +43,7 @@ class TestAC1Signature:
 
 class TestACSandbox04DeepCopyContract:
     def test_callback_mutation_does_not_affect_caller_game_state(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         # Callback mutates one of its args
         _compile_decide(sb, "team_a_0", "g['score'] = (99, 0)\nreturn Hold()")
         gs = {"score": (0, 0)}
@@ -53,21 +53,21 @@ class TestACSandbox04DeepCopyContract:
         assert gs == gs_snapshot
 
     def test_nested_mutation_isolated(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "g['ball']['position'] = (50.0, 50.0)\nreturn Hold()")
         gs = {"ball": {"position": (0.0, 0.0)}}
         sb.execute("team_a_0", gs, {}, [])
         assert gs["ball"]["position"] == (0.0, 0.0)
 
     def test_player_state_isolated(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "p['speed'] = 99\nreturn Hold()")
         ps = {"speed": 10}
         sb.execute("team_a_0", {}, ps, [])
         assert ps == {"speed": 10}
 
     def test_history_isolated(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "h.append({'tick': 999})\nreturn Hold()")
         h = [{"tick": 1}]
         sb.execute("team_a_0", {}, {}, h)
@@ -81,7 +81,7 @@ class TestACSandbox04DeepCopyContract:
 
 class TestACSandbox05TimeoutEnforcement:
     def test_infinite_loop_interrupted(self):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", "while True:\n        pass")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.TIMEOUT
@@ -96,7 +96,7 @@ class TestACSandbox05TimeoutEnforcement:
 
 class TestACSandbox06TimeoutDoesNotCrashSim:
     def test_subsequent_call_succeeds_after_timeout(self):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", "while True:\n        pass")
         _compile_decide(sb, "team_b_0", "return Hold()")
 
@@ -114,14 +114,14 @@ class TestACSandbox06TimeoutDoesNotCrashSim:
 
 class TestACSandbox09NoneReturn:
     def test_explicit_none_return(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return None")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.INVALID_RETURN
         assert result.action is None
 
     def test_implicit_none_no_return_statement(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "x = 1")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.INVALID_RETURN
@@ -134,13 +134,13 @@ class TestACSandbox09NoneReturn:
 
 class TestACSandbox10GeneratorReturn:
     def test_generator_expression_rejected(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return (x for x in [Hold()])")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.INVALID_RETURN
 
     def test_generator_function_rejected(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         # `yield` makes decide a generator function — calling it returns a generator
         code = "def decide(g, p, h):\n    yield Hold()\n"
         sb.compile("team_a_0", code)
@@ -155,7 +155,7 @@ class TestACSandbox10GeneratorReturn:
 
 class TestACSandbox11ValidActionPasses:
     def test_move_returned_as_action(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Move(1.0, 0.0, 0.8)")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.SUCCESS
@@ -163,7 +163,7 @@ class TestACSandbox11ValidActionPasses:
         assert result.action.speed == 0.8
 
     def test_hold_returned_as_action(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Hold()")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.SUCCESS
@@ -177,7 +177,7 @@ class TestACSandbox11ValidActionPasses:
 
 class TestACSandbox12OutOfRangePasses:
     def test_shoot_with_huge_power_succeeds(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Shoot(0.0, 999)")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.status is ExecutionStatus.SUCCESS  # ARE owns range validation
@@ -188,7 +188,7 @@ class TestACSandbox12OutOfRangePasses:
 # ---------------------------------------------------------------------------
 
 
-def _inject_callable(sb: Sandbox, player_id: str, fn) -> None:
+def _inject_callable(sb: RestrictedPythonSandbox, player_id: str, fn) -> None:
     """Bypass compile() and install a Python callable directly into the
     player's context. Used to test the sandbox's exception-catch contract
     without requiring exception classes to be in the restricted namespace.
@@ -203,7 +203,7 @@ def _inject_callable(sb: Sandbox, player_id: str, fn) -> None:
 
 class TestACSandbox15SystemExitContained:
     def test_systemexit_caught_as_exception(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
 
         def fn(g, p, h):
             raise SystemExit(0)
@@ -215,7 +215,7 @@ class TestACSandbox15SystemExitContained:
         assert result.error_type == "SystemExit"
 
     def test_keyboardinterrupt_caught_as_exception(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
 
         def fn(g, p, h):
             raise KeyboardInterrupt()
@@ -233,7 +233,7 @@ class TestACSandbox15SystemExitContained:
 
 class TestACSandbox13CrossTickStatePersists:
     def test_counter_increments_across_50_calls(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         # Module-level counter + global access in decide
         code = (
             "counter = 0\n"
@@ -261,7 +261,7 @@ class TestACSandbox16ErrorTypeSanitization:
         (lambda: SystemExit(1), "SystemExit"),
     ])
     def test_error_type_is_class_name_only(self, exc_factory, expected_type):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
 
         def fn(g, p, h, _exc=exc_factory):
             raise _exc()
@@ -285,7 +285,7 @@ class TestACExtraTimerAlwaysCancelled:
         "return None",                          # INVALID_RETURN
     ])
     def test_timer_zero_after_each_exit_path(self, body):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", body)
         sb.execute("team_a_0", {}, {}, [])
         assert signal.getitimer(signal.ITIMER_VIRTUAL) == (0.0, 0.0)
@@ -304,7 +304,7 @@ class TestACExtraSignalHandlerRestored:
         "return None",
     ])
     def test_handler_restored_after_each_exit(self, body):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", body)
         # Install sentinel handler
         sentinel = lambda s, f: None  # noqa: E731
@@ -328,14 +328,14 @@ class TestACExtraExecutionTimeMsPopulated:
         "return None",
     ])
     def test_execution_time_ms_non_negative(self, body):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", body)
         result = sb.execute("team_a_0", {}, {}, [])
         assert isinstance(result.execution_time_ms, float)
         assert result.execution_time_ms >= 0.0
 
     def test_timeout_path_populates_time(self):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", "while True:\n        pass")
         result = sb.execute("team_a_0", {}, {}, [])
         assert result.execution_time_ms > 0.0
@@ -348,7 +348,7 @@ class TestACExtraExecutionTimeMsPopulated:
 
 class TestTRSB005MainThreadRequirement:
     def test_non_main_thread_raises_value_error(self):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         _compile_decide(sb, "team_a_0", "return Hold()")
         captured: list = []
 
@@ -375,7 +375,7 @@ class TestTRSB005MainThreadRequirement:
 
 class TestNoCompiledContext:
     def test_execute_without_compile_returns_compile_error(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.execute("never-compiled", {}, {}, [])
         assert result.status is ExecutionStatus.COMPILE_ERROR
         assert result.error_type == "NoCompiledContext"
@@ -388,7 +388,7 @@ class TestTimeoutRaceInExceptionHandler:
         # Strategy raises KeyError, then the timer fires while handling it.
         # execute() must return TIMEOUT or EXCEPTION — never raise.
         import signal as _signal
-        sb = Sandbox(timeout_ms=5.0)
+        sb = RestrictedPythonSandbox(timeout_ms=5.0)
 
         # A callable that raises KeyError then burns time so the timer fires
         # before the except-handler in execute() can cancel it.

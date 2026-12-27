@@ -27,10 +27,6 @@ class SimulationSection(BaseModel):
     goal_reset_ticks: int = Field(ge=0, le=300, default=30)
     half_time_pause_ticks: int = Field(ge=0, le=300, default=60)
     action_cooldown_ticks: int = Field(ge=0, le=100, default=10)
-    # ADR-0022 amendment d: system-side formation enforcement toggle.
-    # Default flipped to False on 2026-04-25 — strategies fully own
-    # positioning out of the box; turn on to enable the soft snap helper.
-    formation_snap_enabled: bool = Field(default=False)
     # Issue #31: IFAB Law 11 offside toggle (mirrors SimulationConfig).
     # Default flipped to True on 2026-06-11 in lockstep with SimulationConfig.
     offside_enabled: bool = Field(default=True)

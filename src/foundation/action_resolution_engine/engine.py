@@ -20,7 +20,6 @@ from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
-import src.core.ball_physics_system as bps
 from src.core.player_movement_system import MOVE_UNIT_PER_TICK
 from src.core.injury_model import (
     CHALLENGE_FORCE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
@@ -295,7 +294,7 @@ class ActionResolutionEngine:
             self._cooldown_blocked.pop(pid, None)
 
         # Phase 4: Movement compute-all-then-commit + dribble contest (Story 004)
-        dribble_consumed = self._resolve_phase4(validated_actions, snap, tick)
+        self._resolve_phase4(validated_actions, snap, tick)
         self._advance_restart_walk(tick)
 
         # Phase 5: Ball action (Pass + Shoot resolution) (Story 005)
@@ -439,7 +438,6 @@ class ActionResolutionEngine:
             - validated_actions: Dict mapping player_id to validated Action objects
             - validation_reasons: Dict mapping player_id to reason string for logging
         """
-        import math
         from src.foundation.action import Clear, Move, Pass, Shoot, Tackle, Hold
 
         validated: dict[str, Any] = {}
@@ -1311,12 +1309,7 @@ class ActionResolutionEngine:
         Returns:
             Set of defender player_ids that were targeted by dribble contests
         """
-        from src.foundation.action import Hold, Move
-
-        # ADR-0022 amendment d: read the snap-enabled toggle from
-        # SimulationConfig (default True) — used for both Move and Hold paths.
-        sim_cfg = getattr(getattr(self.gsm, "config", None), "simulation", None)
-        snap_enabled = getattr(sim_cfg, "formation_snap_enabled", True)
+        from src.foundation.action import Move
 
         # Players reach every part of the pitch, whatever its size.
         field = snap.get("field")
@@ -1337,35 +1330,8 @@ class ActionResolutionEngine:
                 player_state = self._movement_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
-                    field_width=pitch_w, field_height=pitch_h,
-                    snap_enabled=snap_enabled,
-                )
+                    field_width=pitch_w, field_height=pitch_h)
                 move_results[pid] = (final_pos, dribble_target)
-
-        # ADR-0022 amendment d (option B): also feed Hold actions through PMS
-        # so the soft snap can drift idle players toward their dynamic anchor
-        # (matches ADR-0013 original intent — "snap is for idle players").
-        # Pass/Shoot/Tackle/Pickup are NOT routed through PMS — those are
-        # explicit actions that pin the player's location. Only Hold means
-        # "I'm not actively moving but I'm still on the field".
-        for pid, action in validated_actions.items():
-            if isinstance(action, Hold):
-                action_dict = {"type": "hold"}
-                player_state = self.gsm.build_player_state(pid)
-                final_pos, dribble_target = self.pms.resolve_movement(
-                    pid, action_dict, player_state, snap,
-                    field_width=pitch_w, field_height=pitch_h,
-                    snap_enabled=snap_enabled,
-                )
-                # Only record the result if it actually changed — when snap
-                # is disabled or the player is the carrier, final_pos ==
-                # current_pos so there's nothing to commit. (Avoids a no-op
-                # apply_move call when snap_enabled=False, keeping the
-                # gsm.apply_move counts identical to the pre-amendment-d
-                # behavior in tests that mock the GSM.)
-                current_pos = player_state["position"]
-                if final_pos != current_pos:
-                    move_results[pid] = (final_pos, dribble_target)
 
         if self._physics_3d():
             self._move_with_momentum(validated_actions, move_results, snap)

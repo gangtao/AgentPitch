@@ -8,7 +8,7 @@ import re
 import pytest
 
 from src.foundation.sandbox.result import SandboxResult
-from src.foundation.sandbox.sandbox import Sandbox
+from src.foundation.sandbox import RestrictedPythonSandbox
 from src.foundation.sandbox.status import ExecutionStatus
 
 
@@ -22,17 +22,17 @@ _VALID_DECIDE = "def decide(g, p, h):\n    return Hold()\n"
 
 class TestAC1Signature:
     def test_compile_method_exists(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         assert callable(sb.compile)
 
     def test_compile_signature(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sig = inspect.signature(sb.compile)
         params = list(sig.parameters.keys())
         assert params == ["player_id", "code_str"]
 
     def test_compile_returns_sandbox_result(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("team_a_0", _VALID_DECIDE)
         assert isinstance(result, SandboxResult)
 
@@ -44,17 +44,17 @@ class TestAC1Signature:
 
 class TestAC2SuccessStoresCompiledFn:
     def test_status_success(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("team_a_0", _VALID_DECIDE)
         assert result.status is ExecutionStatus.SUCCESS
 
     def test_compiled_fn_is_callable(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", _VALID_DECIDE)
         assert callable(sb._contexts["team_a_0"].compiled_fn)
 
     def test_module_globals_contains_decide(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", _VALID_DECIDE)
         assert "decide" in sb._contexts["team_a_0"].module_globals
 
@@ -66,13 +66,13 @@ class TestAC2SuccessStoresCompiledFn:
 
 class TestAC3SyntaxError:
     def test_malformed_def_returns_compile_error(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("team_a_0", "def decide(:\n")
         assert result.status is ExecutionStatus.COMPILE_ERROR
         assert result.error_type == "SyntaxError"
 
     def test_no_exception_raised(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         # Should not raise — error must be returned in SandboxResult
         sb.compile("team_a_0", "this is not valid python at all $$$")
 
@@ -84,7 +84,7 @@ class TestAC3SyntaxError:
 
 class TestAC4MissingDecide:
     def test_no_decide_function(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("team_a_0", "x = 1\n")
         assert result.status is ExecutionStatus.COMPILE_ERROR
         assert result.error_type == "MissingDecideFunction"
@@ -97,7 +97,7 @@ class TestAC4MissingDecide:
 
 class TestAC5NonCallableDecide:
     def test_decide_assigned_int_returns_compile_error(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("team_a_0", "decide = 42\n")
         assert result.status is ExecutionStatus.COMPILE_ERROR
         assert result.error_type == "MissingDecideFunction"
@@ -110,7 +110,7 @@ class TestAC5NonCallableDecide:
 
 class TestAC6ImportRejected:
     def test_import_os_returns_compile_error(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         code = "import os\ndef decide(g, p, h):\n    return Hold()\n"
         result = sb.compile("team_a_0", code)
         assert result.status is ExecutionStatus.COMPILE_ERROR
@@ -124,7 +124,7 @@ class TestAC6ImportRejected:
 
 class TestAC7RecompileReplacesContext:
     def test_second_compile_overwrites(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         code_a = "x_marker_a = True\ndef decide(g, p, h):\n    return Hold()\n"
         code_b = "x_marker_b = True\ndef decide(g, p, h):\n    return Move(0.0, 0.0, 0.0)\n"
 
@@ -141,7 +141,7 @@ class TestAC7RecompileReplacesContext:
         assert first_globals is not second_globals
 
     def test_failed_recompile_still_replaces_context(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", _VALID_DECIDE)
         original_ctx = sb._contexts["team_a_0"]
         # Failed recompile
@@ -159,7 +159,7 @@ class TestAC7RecompileReplacesContext:
 
 class TestAC8PerPlayerIsolation:
     def test_two_players_have_distinct_contexts(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", _VALID_DECIDE)
         sb.compile("team_b_0", _VALID_DECIDE)
         assert sb._contexts["team_a_0"] is not sb._contexts["team_b_0"]
@@ -169,7 +169,7 @@ class TestAC8PerPlayerIsolation:
         )
 
     def test_mutation_isolated(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", _VALID_DECIDE)
         sb.compile("team_b_0", _VALID_DECIDE)
         sb._contexts["team_a_0"].module_globals["MUTATED"] = "yes"
@@ -192,7 +192,7 @@ class TestACSandbox16ErrorTypeSanitization:
         "import os\ndef decide(g, p, h):\n    return Hold()\n",      # import rejected
     ])
     def test_error_type_is_single_token(self, source):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("team_a_0", source)
         assert result.status is ExecutionStatus.COMPILE_ERROR
         assert result.error_type is not None

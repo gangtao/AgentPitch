@@ -25,7 +25,7 @@ from typing import Optional
 
 from src.foundation.code_generation_pipeline.extraction import extract_decide_code
 from src.foundation.provider_abstraction.limits import openai_output_limit
-from src.foundation.sandbox import ExecutionStatus, Sandbox
+from src.foundation.sandbox import ExecutionStatus, RestrictedPythonSandbox
 from src.foundation.system_prompt_builder import build_generation_prompt, load_templates
 from src.secrets_store import get_api_key
 
@@ -388,7 +388,7 @@ async def _generate(args: argparse.Namespace) -> dict:
             from src.foundation.sandbox.wasm_sandbox import WasmtimeSandbox
             sandbox = WasmtimeSandbox()
         else:
-            sandbox = Sandbox()
+            sandbox = RestrictedPythonSandbox()
         compile_result = sandbox.compile("standalone", code)
         if compile_result.status != ExecutionStatus.SUCCESS:
             last_err = _describe("compile_error", compile_result)

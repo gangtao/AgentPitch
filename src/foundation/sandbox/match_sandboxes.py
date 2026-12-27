@@ -13,7 +13,6 @@ before compile/execute/disable is called for them.
 
 from __future__ import annotations
 
-import time
 
 from src.foundation.sandbox.result import SandboxResult
 

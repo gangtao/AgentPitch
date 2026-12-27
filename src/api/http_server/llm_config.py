@@ -1,6 +1,6 @@
 """LLM configuration Pydantic models for HTTP validation."""
 from __future__ import annotations
-from typing import Optional, Literal
+from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 

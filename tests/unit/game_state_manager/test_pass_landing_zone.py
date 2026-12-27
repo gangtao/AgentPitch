@@ -4,12 +4,11 @@ Tests for pass landing zone API (Story 006).
 Tests all 8 acceptance criteria from
 production/epics/game-state-manager/story-006-pass-landing-zone-api.md:
 
-AC-1: Initial state - get_pass_landing_zone() returns None
+AC-1: Initial state - state._pass_landing_zone returns None
 AC-2: Set then get - round-trip works correctly
 AC-3: Set then clear - setter accepts None
 AC-4: Setter overwrites - subsequent set replaces
 AC-5: Privacy - not in build_tick_snapshot() (top-level + nested)
-AC-6: reset_to_kickoff clears landing zone (SKIP - awaiting Story 004)
 AC-7: hash_01 cross-machine determinism pin (AC-GSM-19)
 AC-8: No leak into build_player_state either
 """
@@ -55,7 +54,7 @@ def _walk_values(d: Any) -> list[Any]:
 
 
 class TestAC1InitialState:
-    """Test AC-1: Initial state - freshly constructed GSM has get_pass_landing_zone() == None."""
+    """Test AC-1: Initial state - freshly constructed GSM has state._pass_landing_zone == None."""
 
     def test_initial_pass_landing_zone_is_none(self):
         """AC-1: freshly constructed GSM has no landing zone."""
@@ -63,7 +62,7 @@ class TestAC1InitialState:
         anchors = _create_test_anchors()
         gsm = GameStateManager(config, anchors)
 
-        assert gsm.get_pass_landing_zone() is None
+        assert gsm.state._pass_landing_zone is None
 
 
 class TestAC2SetThenGet:
@@ -76,7 +75,7 @@ class TestAC2SetThenGet:
         gsm = GameStateManager(config, anchors)
 
         gsm.set_pass_landing_zone((45.5, 28.0))
-        result = gsm.get_pass_landing_zone()
+        result = gsm.state._pass_landing_zone
         assert result == (45.5, 28.0)
 
     def test_set_multiple_coordinates_round_trip(self):
@@ -88,7 +87,7 @@ class TestAC2SetThenGet:
         test_positions = [(0.0, 0.0), (100.0, 60.0), (50.5, 30.25), (99.9, 0.1)]
         for pos in test_positions:
             gsm.set_pass_landing_zone(pos)
-            assert gsm.get_pass_landing_zone() == pos
+            assert gsm.state._pass_landing_zone == pos
 
 
 class TestAC3SetThenClear:
@@ -101,10 +100,10 @@ class TestAC3SetThenClear:
         gsm = GameStateManager(config, anchors)
 
         gsm.set_pass_landing_zone((40.0, 30.0))
-        assert gsm.get_pass_landing_zone() == (40.0, 30.0)
+        assert gsm.state._pass_landing_zone == (40.0, 30.0)
 
         gsm.set_pass_landing_zone(None)
-        assert gsm.get_pass_landing_zone() is None
+        assert gsm.state._pass_landing_zone is None
 
     def test_set_none_on_fresh_gsm(self):
         """AC-3: setting None on already-None state is valid."""
@@ -112,9 +111,9 @@ class TestAC3SetThenClear:
         anchors = _create_test_anchors()
         gsm = GameStateManager(config, anchors)
 
-        assert gsm.get_pass_landing_zone() is None
+        assert gsm.state._pass_landing_zone is None
         gsm.set_pass_landing_zone(None)
-        assert gsm.get_pass_landing_zone() is None
+        assert gsm.state._pass_landing_zone is None
 
 
 class TestAC4SetterOverwrites:
@@ -127,10 +126,10 @@ class TestAC4SetterOverwrites:
         gsm = GameStateManager(config, anchors)
 
         gsm.set_pass_landing_zone((40.0, 30.0))
-        assert gsm.get_pass_landing_zone() == (40.0, 30.0)
+        assert gsm.state._pass_landing_zone == (40.0, 30.0)
 
         gsm.set_pass_landing_zone((10.0, 5.0))
-        assert gsm.get_pass_landing_zone() == (10.0, 5.0)
+        assert gsm.state._pass_landing_zone == (10.0, 5.0)
 
     def test_multiple_overwrites(self):
         """AC-4: multiple overwrites work correctly."""
@@ -141,7 +140,7 @@ class TestAC4SetterOverwrites:
         positions = [(20.0, 20.0), (50.0, 30.0), (80.0, 40.0), None, (25.5, 35.5)]
         for pos in positions:
             gsm.set_pass_landing_zone(pos)
-            assert gsm.get_pass_landing_zone() == pos
+            assert gsm.state._pass_landing_zone == pos
 
 
 class TestAC5PrivacySnapshot:
@@ -185,20 +184,6 @@ class TestAC5PrivacySnapshot:
 
         assert "pass_landing_zone" not in all_keys
         assert "_pass_landing_zone" not in all_keys
-
-
-class TestAC6ResetClearsLandingZone:
-    """Test AC-6: reset_to_kickoff clears landing zone (SKIP - awaiting Story 004)."""
-
-    def test_reset_to_kickoff_clears_landing_zone(self):
-        """AC-6: reset_to_kickoff should clear the pass landing zone."""
-        # Story 004 implemented reset_to_kickoff with `self.state._pass_landing_zone = None`
-        config = _create_test_config()
-        anchors = _create_test_anchors()
-        gsm = GameStateManager(config, anchors)
-        gsm.set_pass_landing_zone((40.0, 30.0))
-        gsm.reset_to_kickoff("team_a")  # ← method introduced by Story 004
-        assert gsm.get_pass_landing_zone() is None
 
 
 class TestAC7Hash01CrossMachineDeterminism:

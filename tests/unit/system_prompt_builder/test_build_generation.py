@@ -34,7 +34,7 @@ GENERATION_SECTION_MARKERS = [
     "=== SECTION 8: ACTION SPACE ===",
     "=== SECTION 9: ATTRIBUTE REFERENCE ===",
     "=== SECTION 10: ROSTER ACCESS ===",
-    "=== SECTION 11: FORMATION + SNAP MECHANICS ===",
+    "=== SECTION 11: FORMATION POSITION ===",
     "=== SECTION 12: SANDBOX CONSTRAINTS ===",
     "=== SECTION 13: USER INTENT ===",
     "=== SECTION 14: TASK ===",
@@ -257,7 +257,7 @@ class TestAC8TemplateVersion:
         # 2.9 → 2.10: issue #71 — added SHOOTING DISCIPLINE guidance to
         #            SECTION 8 so the carrier shoots from the edge of the area
         #            instead of recycling (the zero-shot dead zone).
-        assert result.template_version == "2.21"
+        assert result.template_version == "2.22"
 
 
 # ---------------------------------------------------------------------------

@@ -17,7 +17,7 @@ class StorageConfig(BaseModel):
     def validate_data_home_field(cls, v: str) -> str:
         """Validate data_home field using the helper function."""
         # Use the helper function to validate and get the resolved path
-        resolved_path = validate_data_home(v)
+        validate_data_home(v)
         # Return the original string value (not the Path object)
         return v
 

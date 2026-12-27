@@ -81,9 +81,3 @@ class TestSendOffRemoval:
         gsm.state.players["team_a_1"]["position"] = (1.0, 1.0)
         gsm.start_match()
         assert gsm.state.players["team_a_1"]["position"] == (1.0, 1.0)
-
-    def test_nearest_player_skips_sent_off(self, gsm):
-        gsm.record_card("team_a_1", "red")
-        # team_a_1 anchor (11, 30) is nearest to (11, 30) but is sent off
-        nearest = gsm._nearest_player_of_team("team_a", (11.0, 30.0))
-        assert nearest != "team_a_1"

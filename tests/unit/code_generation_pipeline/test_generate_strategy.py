@@ -478,7 +478,7 @@ async def test_ac11_template_version_in_metadata(patch_dependencies, tmp_path):
     await generate_strategy(config, "team_a")
 
     # Read back the strategy file and check header contains template version
-    strategy_content = storage_mod.read_version(str(tmp_path), "team_a", 1)
+    strategy_content = storage_mod.read_current(str(tmp_path), "team_a")
     assert "code-generation-pipeline/2.5" in strategy_content  # Check in the header comment
 
 

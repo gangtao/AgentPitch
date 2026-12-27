@@ -37,14 +37,6 @@ FORMATION_ANCHORS: dict[str, float] = {
     "FWD": FWD_ANCHOR_X,
 }
 
-# Snap force constants for discipline conversion (TR-FRS-003).
-# Soft-preference design per ADR-0013 (2026-04-22): discipline is a
-# preference on top of the LLM's intended motion, not a force that overrides it.
-# Even at max discipline=20 the snap accounts for only 20% of final motion;
-# the LLM's Move() retains ≥80% of its intent.
-SNAP_FORCE_CAP: float = 0.20
-SNAP_FORCE_DIVISOR: float = 100.0
-
 
 def get_anchor(role: Literal["GK", "DEF", "MID", "FWD"], team_id: str, field_width: float) -> float:
     """Return the longitudinal (x) anchor for a role on a given team.
@@ -148,30 +140,6 @@ def _lane(index: int, count: int, field_height: float, attacks_right: bool) -> f
     """
     y = field_height * (index + 1) / (count + 1)
     return y if attacks_right else field_height - y
-
-
-def compute_snap_force(discipline: int) -> float:
-    """Convert a player's discipline attribute into a per-tick snap force.
-
-    The snap force is the fraction of the formation anchor pull applied per
-    tick by the Player Movement System: ``final_pos = (1 - snap_force) *
-    move_result + snap_force * anchor_pos``.
-
-    Soft-preference semantics per ADR-0013: with cap=0.20 and divisor=100, even
-    at discipline=20 the snap contributes only 20% to final motion. The
-    LLM's Move() retains ≥80% of its intent. discipline distinguishes
-    players' tendency to drift toward formation when intent is weak/absent,
-    but does NOT override strong intent (e.g. chasing a loose ball).
-
-    Args:
-        discipline: Player attribute, integer in [1, 20].
-
-    Returns:
-        Snap force in [0.01, 0.20]. Pure function, deterministic.
-
-    TR-FRS-003.
-    """
-    return min(discipline / SNAP_FORCE_DIVISOR, SNAP_FORCE_CAP)
 
 
 # ── Dynamic phase-aware zones (ADR-0022, 2026-04-25) ────────────────────────
@@ -375,26 +343,3 @@ def compute_zone_for(
         "y": (y_min, y_max),
         "center": (cx, y_center),
     }
-
-
-def compute_dynamic_anchor(
-    role: Literal["GK", "DEF", "MID", "FWD"],
-    team_id: str,
-    phase: Literal["attacking", "transitioning", "defending"],
-    field_width: float,
-    field_height: float,
-    role_index: int,
-    role_count: int,
-    ball_y: float | None = None,
-    defending_goal_x: float | None = None,
-) -> tuple[float, float]:
-    """Convenience wrapper: returns the zone center as the per-tick anchor.
-
-    Equivalent to ``compute_zone_for(...)["center"]`` — provided so callers
-    that don't need the bounds can avoid the dict allocation.
-    """
-    return compute_zone_for(
-        role, team_id, phase, field_width, field_height, role_index, role_count,
-        ball_y=ball_y,
-        defending_goal_x=defending_goal_x,
-    )["center"]

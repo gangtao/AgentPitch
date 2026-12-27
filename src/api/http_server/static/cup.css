@@ -39,9 +39,6 @@
 /* ── Cup list ───────────────────────────────────────────────────*/
 /* ── List row ───────────────────────────────────────────────────*/
 /* ── Status badges ──────────────────────────────────────────────*/
-.cup-running-dot {
-  color: var(--amber, #f2c14b);
-}
 
 /* ── Empty / error / loading states ────────────────────────────*/
 .cup-empty-state {
@@ -234,10 +231,6 @@
 }
 
 /* ── Tiebreak badge ─────────────────────────────────────────────*/
-.cup-tiebreak-badge {
-  font-size: 10px;
-  flex-shrink: 0;
-}
 
 /* ── Live match link + status row ───────────────────────────────*/
 .bracket-match-link {
@@ -349,13 +342,6 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-.cup-team-warning {
-  font-size: 11px;
-  color: var(--amber, #f2c14b);
-  font-family: 'JetBrains Mono', monospace;
-  padding: 8px 0;
-}
-
 /* ── Form error ─────────────────────────────────────────────────*/
 /* ── Action row ─────────────────────────────────────────────────*/
 #cup-new-view .action-row {
@@ -368,15 +354,11 @@
 }
 
 /* ── Delete button color ────────────────────────────────────────*/
-.cup-list-row .btn-danger,
-.cup-row-actions .btn-danger,
 .cup-detail-actions .btn-danger {
   color: var(--amber, #f2c14b);
   border-color: rgba(242,193,75,0.35);
 }
 
-.cup-list-row .btn-danger:hover,
-.cup-row-actions .btn-danger:hover,
 .cup-detail-actions .btn-danger:hover {
   background: rgba(242,193,75,0.10);
   border-color: var(--amber, #f2c14b);

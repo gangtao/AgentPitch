@@ -14,7 +14,6 @@ AC-7: advance_tick FULL_TIME guard
 AC-8: set_phase to FULL_TIME terminal guard
 AC-9: set_phase to FULL_TIME from any earlier state allowed
 AC-10: FULL_TIME during pause clamp
-AC-11: reset_to_kickoff conceding team gets ball
 AC-12: state.half stays 1 on goal during first half
 """
 
@@ -148,57 +147,6 @@ class TestAC3KickOffToInPlay:
         assert gsm.state.phase == "IN_PLAY"
 
 
-class TestAC4RecordGoalResetSequence:
-    """Test AC-4: record_goal + GOAL_SCORED + reset sequence (AC-GSM-13)."""
-
-    def test_full_goal_sequence(self):
-        """AC-4: Full goal sequence ending with proper reset state."""
-        config = _create_test_config(tick_rate=1, duration_minutes=1)  # total_ticks=60
-        anchors = _create_test_anchors()
-        gsm = GameStateManager(config, anchors)
-
-        # Setup: start match and advance to IN_PLAY
-        gsm.start_match()
-        gsm.advance_tick()  # tick=1
-        gsm.set_phase("IN_PLAY")
-        gsm.advance_tick()  # tick=2
-
-        # Goal sequence
-        gsm.record_goal("team_a")
-        gsm.set_phase("GOAL_SCORED")
-        gsm.advance_tick()  # tick=3
-        gsm.reset_to_kickoff("team_b")  # conceding team kicks off
-        gsm.advance_tick()  # tick=4
-        gsm.set_phase("KICK_OFF")
-
-        # Verify final state
-        assert gsm.state.score == {"team_a": 1, "team_b": 0}
-        assert gsm.state.phase == "KICK_OFF"
-        assert gsm.state.tick == 4
-
-        # All players should be back to legal kickoff positions (FIFA Law 8,
-        # 2026-04-22). Formation_position still equals the static anchor —
-        # only `position` is overridden for kickoff.
-        for player_id, expected_anchor in anchors.items():
-            assert gsm.state.players[player_id]["formation_position"] == expected_anchor
-        # Kicker (whoever has the ball after reset_to_kickoff) is at the
-        # center spot, others outside the center circle in their own half.
-        kicker_id = gsm.state.ball["carrier_id"]
-        center = (config.match.field_width / 2.0, config.match.field_height / 2.0)
-        assert gsm.state.players[kicker_id]["position"] == center
-
-        # Ball should be at center
-        expected_center = (config.match.field_width / 2.0, config.match.field_height / 2.0)
-        assert gsm.state.ball["position"] == expected_center
-
-        # One team_b player should have ball
-        players_with_ball = [
-            pid for pid, pstate in gsm.state.players.items()
-            if pstate["has_ball"] and pstate["team"] == "team_b"
-        ]
-        assert len(players_with_ball) == 1
-
-
 class TestAC5HalfTime:
     """Test AC-5: Half-time transition advances state.half (AC-GSM-14)."""
 
@@ -315,32 +263,6 @@ class TestAC10FullTimePauseClamp:
         assert "clamping to FULL_TIME" in caplog.text
 
 
-class TestAC11ResetToKickoffConcedingTeam:
-    """Test AC-11: reset_to_kickoff conceding team gets ball."""
-
-    def test_reset_to_kickoff_team_b_kicker_gets_ball(self):
-        """AC-11 (amended 2026-04-22, FIFA Law 8): reset_to_kickoff('team_b')
-        gives the ball to a non-GK team_b player whose anchor is closest to
-        center (typically the central midfielder), not necessarily team_b_0
-        which is the GK. Exactly one player has the ball after the reset."""
-        config = _create_test_config()
-        anchors = _create_test_anchors()
-        gsm = GameStateManager(config, anchors)
-
-        gsm.reset_to_kickoff("team_b")
-
-        # Ball position is the kicker's position = center spot.
-        expected_center = (config.match.field_width / 2.0, config.match.field_height / 2.0)
-        assert gsm.state.ball["position"] == expected_center
-
-        # Exactly one team_b player has the ball, and they are not the GK.
-        with_ball = [pid for pid, p in gsm.state.players.items() if p["has_ball"]]
-        assert len(with_ball) == 1
-        kicker_id = with_ball[0]
-        assert gsm.state.players[kicker_id]["team"] == "team_b"
-        assert gsm.state.players[kicker_id]["role"] != "GK"
-
-
 class TestAC12HalfStaysOnGoals:
     """Test AC-12: state.half stays 1 on goal during first half."""
 
@@ -359,9 +281,6 @@ class TestAC12HalfStaysOnGoals:
         assert gsm.state.half == 1
 
         gsm.set_phase("GOAL_SCORED")
-        assert gsm.state.half == 1
-
-        gsm.reset_to_kickoff("team_b")
         assert gsm.state.half == 1
 
         gsm.set_phase("KICK_OFF")

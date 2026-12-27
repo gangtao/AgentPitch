@@ -126,7 +126,7 @@ class TestWalkInRestart:
     def test_kickoff_cancels_a_pending_walk(self, build):
         gsm, are, _ = build()
         _throw_in(gsm, are)
-        gsm.reset_to_kickoff("team_a")
+        gsm._assign_kickoff_ball("team_a")
         are.resolve_tick(2, [])
         assert are._restart_walk is None
 

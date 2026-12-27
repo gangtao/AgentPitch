@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from src.foundation.sandbox import Sandbox
+from src.foundation.sandbox import RestrictedPythonSandbox
 from src.orchestration.cli.generate_strategy import _smoke_situations, _smoke_test
 
 PROMPT = Path("src/foundation/system_prompt_builder/prompt_files/generation.jinja2").read_text(encoding="utf-8")
 
 
 def check(code):
-    sandbox = Sandbox(timeout_ms=500.0)
+    sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
     sandbox.compile("standalone", code)
     return _smoke_test(sandbox)
 
