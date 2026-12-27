@@ -49,15 +49,9 @@ def test_list_leagues_empty_returns_list(client):
     assert response.json() == []
 
 
-def test_post_league_odd_team_count_returns_422(client):
-    payload = {
-        "name": "Test League",
-        "config_name": "5v5",
-        "num_rounds": 1,
-        "strategies": ["alpha", "beta", "gamma"],  # 3 = odd
-    }
-    response = client.post("/api/leagues", json=payload)
-    assert response.status_code == 422
+def test_post_league_one_team_returns_422(client):
+    payload = {"name": "Test League", "config_name": "5v5", "num_rounds": 1, "strategies": ["alpha"]}
+    assert client.post("/api/leagues", json=payload).status_code == 422
 
 
 def test_post_league_invalid_num_rounds_returns_422(client):
