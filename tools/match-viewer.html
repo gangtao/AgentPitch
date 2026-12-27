@@ -1424,7 +1424,7 @@
     /* ── Scrubber ────────────────────────────────────────────── */
     .scrub {
       display: grid;
-      grid-template-columns: auto 1fr auto auto;
+      grid-template-columns: auto 1fr auto auto auto;
       align-items: center;
       gap: 14px;
       padding: 10px 20px;
@@ -1526,6 +1526,12 @@
     }
     .speed-pill button:last-child { border-right: none; }
     .speed-pill button.active { background: var(--ink); color: #000; }
+    .scrub-marker.part { top: 4px; height: 6px; background: var(--ink); opacity: 0.38; }
+    .speed-pill button:disabled { opacity: 0.4; cursor: default; }
+    /* The cut from one part of the match to the next */
+    .stage-cut { animation: stage-cut 320ms ease-out; }
+    @keyframes stage-cut { from { opacity: 0.15; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .stage-cut { animation: none; } }
 
     /* ── Event ticker (right column) ────────────────────────── */
     .events {
@@ -2092,6 +2098,11 @@
           <input type="range" id="scrub-bar" min="0" max="0" value="0">
         </div>
         <div class="tick-count" id="tick-display">T0000 / 0000</div>
+        <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch">
+          <button data-level="all" class="active" aria-pressed="true" title="The whole match">ALL</button>
+          <button data-level="key" aria-pressed="false">KEY MOMENTS</button>
+          <button data-level="goals" aria-pressed="false">GOALS</button>
+        </div>
         <div class="speed-pill" id="speed-pill">
           <button data-speed="0.5">0.5x</button>
           <button data-speed="1" class="active">1x</button>
@@ -4467,6 +4478,86 @@ function _renderFx(tick) {
   }
 }
 
+// ── Level of detail (issue #279) ────────────────────────────────────
+// What of a match is played: everything, the key moments, or the goals.
+// Seconds before and after an event that belong to it.
+const MOMENTS = {
+  "ev-goal": [12, 2.8], "ev-shot": [6, 3], "ev-save": [5, 2], "ev-save-blocked": [5, 2],
+  "ev-foul": [3, 5], "ev-offside": [4, 3], "corner": [0.5, 5],
+};
+const CLIP_GAP = 20;   // ticks: moments closer together than this are played as one
+
+function _momentOf(ev) {
+  return MOMENTS[ev.cls] || (/^CORNER/.test(ev.label) ? MOMENTS.corner : null);
+}
+
+// Does this row of the event feed belong to the level?
+function _inLevel(ev, level) {
+  if (level === "all") return true;
+  if (ev.cls && ev.cls.startsWith("ev-phase")) return level === "key" || ev.cls === "ev-phase-major";
+  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev) || /^SUB /.test(ev.label);
+}
+
+// The parts of the match a level plays: [first tick, last tick], in order, without overlaps.
+function _clipsFor(rows, level, first, last) {
+  if (level === "all") return [];
+  const clips = [];
+  const parts = rows.filter((ev) => (level === "goals" ? ev.cls === "ev-goal" : _momentOf(ev)))
+    .map((ev) => { const m = _momentOf(ev); return [Math.max(first, ev.tick - 10 * m[0]), Math.min(last, ev.tick + 10 * m[1])]; })
+    .sort((a, b) => a[0] - b[0]);
+  for (const [from, to] of parts) {
+    const before = clips[clips.length - 1];
+    if (before && from <= before[1] + CLIP_GAP) before[1] = Math.max(before[1], to);
+    else clips.push([from, to]);
+  }
+  return clips;
+}
+
+// The tick to play after `tick`: the next one, or the start of the next part; null when there is none.
+// `roaming`: the viewer went to a place outside the parts, so play on from there until the next one.
+function _nextTick(clips, tick, roaming) {
+  if (clips.length === 0 || roaming || clips.some(([from, to]) => tick + 1 >= from && tick + 1 <= to)) return tick + 1;
+  const next = clips.find(([from]) => from > tick);
+  return next ? next[0] : null;
+}
+// ── End of level of detail ──────────────────────────────────────────
+
+let _level = "all";
+let _clips = [];
+let _roaming = false;
+const levelPill = document.getElementById("level-pill");
+const LEVEL_TITLES = { all: "The whole match", key: "Shots, goals, fouls, cards, set pieces and offsides", goals: "Goals with their build-up" };
+
+function _inClip(tick) { return _clips.some(([from, to]) => tick >= from && tick <= to); }
+
+function _setLevel(level) {
+  _level = level;
+  _clips = _clipsFor(_eventRows, level, firstRealTick, lastRealTick);
+  _roaming = false;
+  for (const b of levelPill.querySelectorAll("button")) {
+    const on = b.dataset.level === level, parts = _clipsFor(_eventRows, b.dataset.level, firstRealTick, lastRealTick);
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.disabled = b.dataset.level !== "all" && allTicks.length > 0 && parts.length === 0;
+    const ticks = b.dataset.level === "all" ? lastRealTick - firstRealTick : parts.reduce((n, [from, to]) => n + to - from, 0);
+    b.title = b.disabled ? "Nothing to show in this match" : LEVEL_TITLES[b.dataset.level] + (ticks > 0 ? `, ${_formatMMSS(ticks)}` : "");
+  }
+  renderEventRows();
+  renderScrubMarkers();
+  if (_clips.length > 0 && !_inClip(currentTick)) seekToTick((_clips.find(([from]) => from > currentTick) || _clips[0])[0]);
+}
+
+levelPill.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-level]");
+  if (btn) _setLevel(btn.dataset.level);
+});
+
+// Going somewhere by hand: outside the chosen parts the match plays on from there.
+function _goTo(tick) {
+  seekToTick(tick);
+  _roaming = _clips.length > 0 && !_inClip(currentTick);
+}
+
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
   if (playing && ts < _holdUntil) {
@@ -4479,14 +4570,19 @@ function loop(ts) {
     // 10 ticks/sec base × playSpeed → tick interval = 100 / playSpeed ms
     const interval = 100 / playSpeed;
     if (deltaMs >= interval) {
-      let next = currentTick + 1;
+      if (_roaming && _inClip(currentTick + 1)) _roaming = false;
+      let next = _nextTick(_clips, currentTick, _roaming);
+      const over = next === null;       // the last part is over: on to the final whistle
+      if (over) next = lastRealTick;
       while (next <= lastRealTick && !realTickToIdx.has(next)) next++;
-      if (next > lastRealTick) {
+      if (over || next > lastRealTick) {
+        if (over) seekToTick(lastRealTick);
         playing = false;
         playPauseBtn.textContent = "▶";
       } else {
         const from = currentTick;
         seekToTick(next);
+        if (next - from > CLIP_GAP) _showCut();
         _holdAfterAdvance(from, next, ts);
       }
       // Keep the rest of the time, so that the match runs at an even pace.
@@ -4500,13 +4596,22 @@ function loop(ts) {
 }
 requestAnimationFrame(loop);
 
+function _showCut() {
+  const stage = canvas.parentElement;
+  stage.classList.remove("stage-cut");
+  void stage.offsetWidth;
+  stage.classList.add("stage-cut");
+}
+
 playPauseBtn.addEventListener("click", () => {
   playing = !playing;
+  // At the end, play starts again from the beginning.
+  if (playing && currentTick >= lastRealTick && allTicks.length > 0) { _roaming = false; seekToTick(_clips.length ? _clips[0][0] : firstRealTick); }
   playPauseBtn.textContent = playing ? "❚❚" : "▶";
   if (playing) lastTimestamp = performance.now();
 });
 
-scrub.addEventListener("input", () => seekToTick(parseInt(scrub.value)));
+scrub.addEventListener("input", () => _goTo(parseInt(scrub.value)));
 
 // Speed pill — pick playback rate
 speedPill.addEventListener("click", (e) => {
@@ -4528,9 +4633,9 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     playPauseBtn.click();
   } else if (e.code === "ArrowLeft") {
-    seekToTick(currentTick - (e.shiftKey ? 500 : 1));
+    _goTo(currentTick - (e.shiftKey ? 500 : 1));
   } else if (e.code === "ArrowRight") {
-    seekToTick(currentTick + (e.shiftKey ? 500 : 1));
+    _goTo(currentTick + (e.shiftKey ? 500 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -5005,6 +5110,7 @@ function extractPhaseTransitionRows(transitions) {
 }
 
 function _filterRow(ev) {
+  if (!_inLevel(ev, _level)) return false;
   if (teamFilter === "all") return true;
   // Always show team-agnostic phase / OOB rows so users keep their bearings.
   if (!ev.team) return ev.cls && (ev.cls.startsWith("ev-phase") || ev.cls === "ev-oob");
@@ -5043,7 +5149,7 @@ function renderEventRows() {
 
     row.append(tEl, iEl, txtEl);
     row.addEventListener("click", () => {
-      seekToTick(ev.tick);
+      _goTo(ev.tick);
       eventList.querySelectorAll(".evt.selected").forEach((el) => el.classList.remove("selected"));
       row.classList.add("selected");
       window.dispatchEvent(new CustomEvent("eventLog:tickSelected", {
@@ -5185,6 +5291,13 @@ function _showStop(stop) {
 function renderScrubMarkers() {
   scrubMarkers.innerHTML = "";
   const span = lastRealTick - firstRealTick || 1;
+  for (const [from, to] of _clips) {
+    const part = document.createElement("div");
+    part.className = "scrub-marker part";
+    part.style.left = `${((from - firstRealTick) / span) * 100}%`;
+    part.style.width = `max(2px, ${((to - from) / span) * 100}%)`;
+    scrubMarkers.appendChild(part);
+  }
   for (const ev of _eventRows) {
     if (ev.cls !== "ev-goal") continue;
     const pct = ((ev.tick - firstRealTick) / span) * 100;
@@ -5285,8 +5398,7 @@ function startFromData(meta, ticks) {
       ...extractPhaseTransitionRows(_phaseTransitions),
       ...extractEventRows(allTicks),
     ].sort((a, b) => a.tick - b.tick);
-    renderEventRows();
-    renderScrubMarkers();
+    _setLevel("all");
     seekToTick(firstRealTick);
   }
 

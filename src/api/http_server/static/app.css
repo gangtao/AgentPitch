@@ -485,7 +485,7 @@ html, body {
 /* ── Scrubber ────────────────────────────────────────────── */
 .scrub {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto auto;
   align-items: center;
   gap: 14px;
   padding: 10px 20px;
@@ -587,6 +587,12 @@ html, body {
 }
 .speed-pill button:last-child { border-right: none; }
 .speed-pill button.active { background: var(--ink); color: #000; }
+.scrub-marker.part { top: 4px; height: 6px; background: var(--ink); opacity: 0.38; }
+.speed-pill button:disabled { opacity: 0.4; cursor: default; }
+/* The cut from one part of the match to the next */
+.stage-cut { animation: stage-cut 320ms ease-out; }
+@keyframes stage-cut { from { opacity: 0.15; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .stage-cut { animation: none; } }
 
 /* ── Event ticker (right column) ────────────────────────── */
 .events {

@@ -103,6 +103,18 @@ The control bar at the bottom lets you scrub through the match timeline.
 | Tick counter | Shows the current tick and total ticks (e.g. `T0207 / 2999`). |
 | Speed buttons | **0.5×**, **1×**, **2×**, **4×** — playback speed multipliers. |
 
+### What to watch
+
+The switch next to the timeline chooses how much of a match is played. It works in both views and in bundled replays, and can be changed at any time.
+
+| Level | Plays |
+|-------|-------|
+| ALL | The whole match. |
+| KEY MOMENTS | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides and injuries, each with the seconds around it. |
+| GOALS | Every goal with the 12 seconds that led to it, and the celebration. |
+
+The timeline shows the parts that will be played, and the event feed lists only what belongs to the level. Point at a button to see how long it takes. Dragging the timeline or clicking an event still goes anywhere; the match then plays on from there and returns to the chosen parts at the next one. When the last part is over, the replay goes to the final whistle.
+
 ---
 
 ## Event feed
