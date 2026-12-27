@@ -18,11 +18,6 @@
   /* design-system .tabs supplies the bottom border + flex layout */
 }
 .config-tab-strip[hidden] { display: none; }
-.config-tab-strip .tab .modified-indicator {
-  font-size: 12px;
-  margin-left: 4px;
-  color: var(--a);
-}
 
 /* ── Tab Body ───────────────────────────────────────────────────── */
 .config-tab-body {
@@ -67,17 +62,8 @@
 .action-row-right { display: flex; gap: 12px; }
 
 /* ── Form Grid ──────────────────────────────────────────────────── */
-.config-form-grid {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) 80px 120px;
-  column-gap: 16px;
-  row-gap: 8px;
-  max-width: 720px;
-  margin: 0 auto;
-}
 
 /* Section headers within forms — em-dash rule */
-.config-section-header,
 .form-section .section-header {
   height: 32px;
   border-bottom: 1px solid var(--line);
@@ -90,7 +76,6 @@
   text-transform: uppercase;
   color: var(--ink-dim);
 }
-.config-section-header:first-child,
 .form-section .section-header:first-child { margin-top: 0; }
 
 .form-section .section-title {
@@ -102,8 +87,7 @@
 }
 
 /* Field label cells (in form grids) */
-.field-label,
-.config-field-label {
+.field-label {
   font-size: 11px;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -113,21 +97,18 @@
 }
 
 /* Number input — fixed-width override (.ipt provides chrome) */
-.form-field-row .ipt-num,
-.config-form-grid .ipt-num {
+.form-field-row .ipt-num {
   width: 80px;
   height: 32px;
 }
 
 /* Unit labels */
-.unit-label,
-.config-unit-label {
+.unit-label {
   font-size: 11px;
   color: var(--ink-dimer);
 }
 
 /* Validation errors (Pattern 17) */
-.config-field-error,
 .field-error {
   grid-column: 1 / -1;
   font-size: 11px;
@@ -135,7 +116,6 @@
   margin-top: -4px;
   margin-bottom: 4px;
 }
-.config-field-error:before { content: "⚠ "; }
 .field-error { display: none; }
 
 /* ── Form-tab containers ───────────────────────────────────────── */

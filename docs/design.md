@@ -37,11 +37,9 @@ The lowest-level abstractions shared by every other layer.
 | Module | Responsibility |
 |--------|---------------|
 | `action.py` | Immutable frozen dataclasses: `Action`, `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold`. `Action.from_tagged()` normalises return values from JS/Rust sandboxes. |
-| `decide_contract.py` | Signature verification for `decide(game_state, player_state, history)` and reference invocation harness. Deep-copies all arguments before passing them to the callback. |
-| `game_state_schema.py` | `GameStateDict` TypedDict + runtime validator. Player IDs are always strings in the format `"{team_id}_{index}"`. |
 | `config_models.py` | Pydantic v2 `MatchConfig`: frozen, strictly validated, shared across core/orchestration. |
 | `provider_abstraction/` | **PAL** — single async `generate()` entry point for all LLM calls. Adapter registry for OpenAI, Anthropic, Gemini, plus an `openai_compatible` type for custom endpoints. Lazy per-`(provider, api_key)` cache and retry/backoff logic. |
-| `sandbox/` | `SandboxFactory` dispatches `.py` → `RestrictedPythonSandbox`, `.js` → `QuickJSSandbox`, `.rs` → `WasmtimeSandbox`. Backends for JS and Rust are optional extras, lazy-loaded on first use. |
+| `sandbox/` | One backend per language: `RestrictedPythonSandbox` (`.py`), `QuickJSSandbox` (`.js`), `WasmtimeSandbox` (`.rs`). Backends for JS and Rust are optional extras, lazy-loaded on first use. |
 | `code_generation_pipeline/` | **CGP** — finds the `decide()` code in a model's answer (`extraction.py`, used by `generate-strategy`). Its `generate_strategy()` writes strategies through PAL without the UI; no command uses it at the moment (issue #236). |
 | `system_prompt_builder/` | Jinja2 templates for generation prompts. Separate template sets for Python, JavaScript, and Rust. `src/tactics_library.py` adds football knowledge from `skills/soccer-tactics/` |
 | `action_resolution_engine/` | 7-phase per-tick orchestrator (see [Tick loop](#tick-loop)). Stateless — tick-local state is re-initialised on every call. |
@@ -53,7 +51,7 @@ The stateful game simulation engine.
 | Module | Responsibility |
 |--------|---------------|
 | `game_state_manager.py` | Single source of truth for all match state (player positions, ball, score, phase, cooldowns). Builds the per-tick snapshot passed to every `decide()` call. Deterministic kickoff via hash of a seed. |
-| `player_movement_system.py` | Stateless functions that apply validated `Move` actions to player positions using snap/discipline soft-anchoring. Calibrated to ≈10 m/s maximum speed. |
+| `player_movement_system.py` | Stateless functions that apply validated `Move` actions to player positions. Calibrated to ≈10 m/s maximum speed. |
 | `physics/` | 3D physics in metres and seconds: ball flight, bounce, roll and goal frame (`ball.py`), kick solvers (`kicks.py`), player inertia and body contact (`players.py`). No engine state, no randomness. |
 | `ball_physics_system.py` | Flat model, used when `physics_3d_enabled` is off. Stateless functions that handle ball motion, control contests, pass/shoot resolution, and tackle interactions. |
 | `match_log_system.py` | Records a `TickRecord` + `ActionRecord` per player per tick. Implements a `LIVE → FINALIZED` state machine; prevents double-finalization. Selects up to 5 key events (goals, fallbacks, tackles, shots, interceptions) with recency bias for the match summary. |
@@ -155,7 +153,6 @@ Every player's `decide()` callback runs inside a language-specific sandbox that 
 ### Dispatch
 
 ```
-SandboxFactory.for_strategy_path(suffix)
   .py  →  RestrictedPythonSandbox   (always available)
   .js  →  QuickJSSandbox            (requires pip install -e '.[js]')
   .rs  →  WasmtimeSandbox           (requires pip install -e '.[wasm]')
@@ -409,7 +406,7 @@ A single cooldown timer per player (ticks) replaces earlier piecemeal cooldown r
 
 Provider and model are not stored in `MatchConfig`. They live in `llm-providers.yaml` and `.secrets.json`, managed by the Config UI. This means a saved match config is reproducible regardless of which LLM is currently configured, and the LLM can be swapped without touching any match or tournament definition.
 
-### SandboxFactory dispatch
+### Choosing a sandbox
 
 The sandbox backend is chosen purely by file extension. Mixed-language matches work out of the box: team A can use a Python strategy while team B uses JavaScript or Rust. Optional backends are loaded lazily so the base install (Python-only) remains lightweight.
 

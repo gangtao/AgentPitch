@@ -97,23 +97,6 @@ function escapeHtml(str) {
   })[c]);
 }
 
-// ── Status badge ────────────────────────────────────────────────
-
-function renderStatusBadge(status) {
-  switch (status) {
-    case 'running':
-      return `<span class="cup-status-badge running"><span class="cup-running-dot">●</span> RUNNING</span>`;
-    case 'complete':
-      return `<span class="cup-status-badge complete">COMPLETE</span>`;
-    case 'errored':
-      return `<span class="cup-status-badge errored">ERRORED</span>`;
-    case 'pending':
-      return `<span class="cup-status-badge pending">PENDING</span>`;
-    default:
-      return `<span class="cup-status-badge">${String(status || '—').toUpperCase()}</span>`;
-  }
-}
-
 // ── List Sub-view ───────────────────────────────────────────────
 
 /**

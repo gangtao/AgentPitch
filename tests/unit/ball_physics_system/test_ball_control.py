@@ -11,7 +11,6 @@ from src.core.ball_physics_system import (
     BALL_CONTROL_RANGE,
     compute_ball_control_prob,
     did_control_succeed,
-    euclidean_distance,
 )
 
 
@@ -144,25 +143,6 @@ def test_did_control_succeed_uses_correct_hash_input():
     assert did_control_succeed(42, 5, "team_a_0", 0.6102178851142527) is True
     # With prob just below the pinned draw → False
     assert did_control_succeed(42, 5, "team_a_0", 0.6102178851142525) is False
-
-
-# ---------------------------------------------------------------------------
-# AC-9: euclidean_distance helper sanity
-# ---------------------------------------------------------------------------
-
-
-def test_euclidean_distance_classic_3_4_5():
-    assert euclidean_distance((0.0, 0.0), (3.0, 4.0)) == 5.0
-
-
-def test_euclidean_distance_zero_when_same_point():
-    assert euclidean_distance((50.0, 30.0), (50.0, 30.0)) == 0.0
-
-
-def test_euclidean_distance_symmetric():
-    a = euclidean_distance((1.0, 2.0), (4.0, 6.0))
-    b = euclidean_distance((4.0, 6.0), (1.0, 2.0))
-    assert a == b == 5.0
 
 
 # ---------------------------------------------------------------------------

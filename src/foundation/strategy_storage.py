@@ -33,10 +33,6 @@ class StrategyNotFoundError(StrategyStorageError):
     """No strategy file exists for the requested team."""
 
 
-class VersionNotFoundError(StrategyStorageError):
-    """Specific version requested but not present in the archive."""
-
-
 class WriteFailedError(StrategyStorageError):
     """Atomic write failed (filesystem error, permission denied, etc.)."""
 
@@ -269,22 +265,6 @@ def _find_current_file(d: Path) -> Path | None:
         if candidate.exists():
             return candidate
     return None
-
-
-def read_version(log_dir: str, team_id: str, version: int) -> str:
-    """Return the content of strategy_v<version>.{py,js} for the given team.
-
-    Raises VersionNotFoundError if no file with either extension exists. Does
-    NOT auto-repair — the caller (e.g. Code Viewer Panel) wants to know about
-    missing versions.
-    """
-    d = strategy_dir(log_dir, team_id)
-    versioned_file = _find_versioned_file(d, version)
-    if versioned_file is None:
-        raise VersionNotFoundError(
-            f"strategy_v{version}.(py|js) not found for {team_id}"
-        )
-    return versioned_file.read_text(encoding="utf-8")
 
 
 def read_current(log_dir: str, team_id: str) -> str:

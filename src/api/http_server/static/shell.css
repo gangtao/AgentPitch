@@ -394,18 +394,6 @@
   z-index: 50;
 }
 
-/* When live viewer is active, hide shell chrome and show legacy structure */
-.live-viewer-active .top-strip,
-.live-viewer-active .body-grid,
-.live-viewer-active .status-bar {
-  display: none;
-}
-
-.live-viewer-active #legacy-chyron,
-.live-viewer-active #live-viewer-container {
-  display: block;
-}
-
 /* ── Responsive Adjustments (Desktop Only) ─────────────── */
 @media (max-width: 1280px) {
   .brand-meta {

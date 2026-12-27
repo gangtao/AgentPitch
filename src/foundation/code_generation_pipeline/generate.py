@@ -23,7 +23,7 @@ from src.foundation.code_generation_pipeline.types import (
     PromptContextOverflowError,
 )
 from src.foundation.config_models import MatchConfig
-from src.foundation.sandbox import ExecutionStatus, Sandbox
+from src.foundation.sandbox import ExecutionStatus, RestrictedPythonSandbox
 from src.foundation.system_prompt_builder import build_generation_prompt
 
 logger = logging.getLogger(__name__)
@@ -152,12 +152,12 @@ async def generate_strategy(
         # Step 6: sandbox.compile gate
         if language == "javascript":
             from src.foundation.sandbox.quickjs_sandbox import QuickJSSandbox
-            sandbox: Sandbox = QuickJSSandbox()  # type: ignore[assignment]
+            sandbox = QuickJSSandbox()
         elif language == "rust":
             from src.foundation.sandbox.wasm_sandbox import WasmtimeSandbox
             sandbox = WasmtimeSandbox()  # type: ignore[assignment]
         else:
-            sandbox = Sandbox()
+            sandbox = RestrictedPythonSandbox()
         result = sandbox.compile(team_id, code)
         if result.status != ExecutionStatus.SUCCESS:
             logger.warning("cgp: %s compile_error (attempt %d)", team_id, attempt)

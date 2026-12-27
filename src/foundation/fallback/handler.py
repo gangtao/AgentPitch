@@ -27,7 +27,7 @@ class FallbackHandler:
 
     Per-match state:
       - `_disabled_logged_set`: player_ids that have already emitted a DISABLED
-        FallbackEvent this match. Cleared by `reset_for_match()` at match start.
+        FallbackEvent. Every match has its own handler.
 
     The optional `log_emitter` callable receives every emitted FallbackEvent.
     Log-emission failures are silently swallowed (per GDD Rule 7) — a buggy
@@ -37,14 +37,6 @@ class FallbackHandler:
     def __init__(self, log_emitter: Optional[Callable[[FallbackEvent], None]] = None) -> None:
         self._log_emitter = log_emitter
         self._disabled_logged_set: Set[str] = set()
-
-    def reset_for_match(self) -> None:
-        """Clear per-match state. Called by the Tick Engine at match start.
-
-        After this call, the next DISABLED result for any player emits a fresh
-        FallbackEvent (suppression starts over for the new match).
-        """
-        self._disabled_logged_set.clear()
 
     def handle(
         self,

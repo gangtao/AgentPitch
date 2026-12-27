@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
@@ -342,7 +342,7 @@ class WasmtimeSandbox:
                 execution_time_ms=elapsed_ms,
                 error_type="WasmTrap",
             )
-        except wasmtime.WasmtimeError as e:
+        except wasmtime.WasmtimeError:
             elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000
             return SandboxResult(
                 status=ExecutionStatus.EXCEPTION,

@@ -1,4 +1,4 @@
-{# version: 1.14 #}
+{# version: 1.15 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -270,9 +270,10 @@ dribbling, passing, shooting, stamina. Read from player_state.
 Use Object.keys(game_state.players) or Object.entries(game_state.players)
 to iterate. Never hardcode player_ids or assume roster size.
 
-=== SECTION 11: FORMATION + SNAP MECHANICS ===
-formation_position shifts each tick based on team_phase. Active intent
-bypasses snap. Read player_state.formation_zone_phase for current zone.
+=== SECTION 11: FORMATION POSITION ===
+formation_position shifts each tick based on team_phase. It is information:
+nothing pulls a player towards it. Read player_state.formation_zone_phase for
+the current zone.
 
 === SECTION 12: SANDBOX CONSTRAINTS ===
 You are running inside a QuickJS sandbox. The following are blocked:

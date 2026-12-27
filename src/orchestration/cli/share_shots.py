@@ -13,7 +13,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from src.foundation.sandbox import ExecutionStatus, Sandbox
+from src.foundation.sandbox import ExecutionStatus, RestrictedPythonSandbox
 from src.strategy.shot_sharing import apply_guard, remove_guard
 
 
@@ -41,7 +41,7 @@ def run(args: argparse.Namespace) -> int:
         if updated == source:
             print(f"[share-shots] {name}: unchanged")
             continue
-        result = Sandbox().compile("check", updated)
+        result = RestrictedPythonSandbox().compile("check", updated)
         if result.status != ExecutionStatus.SUCCESS:
             print(f"[share-shots] {name}: SKIP (does not compile: {result.error_type})",
                   file=sys.stderr)

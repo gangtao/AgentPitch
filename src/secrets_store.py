@@ -149,37 +149,6 @@ def get_api_key(data_home: Path, provider: str) -> str | None:
     return None
 
 
-def get_key_source(data_home: Path, provider: str) -> Literal["env", "secrets_file", "unset"]:
-    """Determine the source of an API key for debugging/UI purposes.
-
-    Args:
-        data_home: DATA_HOME directory path
-        provider: Provider name (built-in or custom)
-
-    Returns:
-        Source of the key: "env", "secrets_file", or "unset"
-
-    Custom providers can only return "secrets_file" or "unset" (no env var support).
-    """
-    env_var_name = ENV_VAR_MAP.get(provider)
-
-    # Check if env var is set (only for built-in providers)
-    if env_var_name:
-        env_value = os.environ.get(env_var_name)
-        if env_value and env_value.strip():
-            return "env"
-
-    # Check if secrets file has the key
-    secrets = load_secrets(data_home)
-    provider_data = secrets.get(provider, {})
-    if isinstance(provider_data, dict):
-        api_key = provider_data.get("api_key")
-        if api_key and isinstance(api_key, str) and api_key.strip():
-            return "secrets_file"
-
-    return "unset"
-
-
 def get_key_status(data_home: Path, provider: str) -> Literal["set", "unset", "env_overridden"]:
     """Get key status for HTTP API responses.
 

@@ -1,4 +1,4 @@
-"""Tests for compute_zone_for + compute_dynamic_anchor (ADR-0022).
+"""Tests for compute_zone_for (ADR-0022).
 
 Phase × role → zone rectangle. Mirrored for team_b. y-component reuses the
 canonical role-group y-distribution (same formula as the static
@@ -10,7 +10,6 @@ import pytest
 
 from src.foundation.formation_and_role_system import (
     PHASE_ZONES,
-    compute_dynamic_anchor,
     compute_zone_for,
     get_anchor,
 )
@@ -209,21 +208,6 @@ def test_zone_bounds_inside_pitch():
                 assert 0.0 <= y_min <= FIELD_H and 0.0 <= y_max <= FIELD_H
 
 
-def test_compute_dynamic_anchor_matches_zone_center():
-    """compute_dynamic_anchor is a convenience wrapper around compute_zone_for."""
-    zone = compute_zone_for(
-        role="MID", team_id="team_a", phase="attacking",
-        field_width=FIELD_W, field_height=FIELD_H,
-        role_index=1, role_count=3,
-    )
-    anchor = compute_dynamic_anchor(
-        role="MID", team_id="team_a", phase="attacking",
-        field_width=FIELD_W, field_height=FIELD_H,
-        role_index=1, role_count=3,
-    )
-    assert anchor == zone["center"]
-
-
 def test_zone_scales_with_field_width():
     """5v5 uses field_width=60. Defending DEF center scales: 0.125 * 60 = 7.5
     (post amendment c — DEF is now goal-side defending)."""
@@ -353,18 +337,6 @@ def test_y_compaction_clamps_to_pitch_bounds():
     _cx, cy = zone["center"]
     # base ≈ 5.45, offset = -12, raw = -6.55, clamped to 0
     assert cy == 0.0
-
-
-def test_compute_dynamic_anchor_passes_ball_y_through():
-    """The convenience wrapper must propagate ball_y to compute_zone_for."""
-    anchor = compute_dynamic_anchor(
-        role="DEF", team_id="team_a", phase="defending",
-        field_width=FIELD_W, field_height=FIELD_H,
-        role_index=0, role_count=1,
-        ball_y=10.0,
-    )
-    # Same as test_defending_phase_compacts_toward_ball_strongly above
-    assert anchor[1] == 19.0
 
 
 # ── Halftime swap (defending_goal_x parameter, ADR-0022 amendment) ────────

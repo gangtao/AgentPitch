@@ -13,11 +13,9 @@ import pytest
 from src.foundation.strategy_storage import (
     StrategyMetadata,
     StrategyNotFoundError,
-    VersionNotFoundError,
     _build_header,
     list_versions,
     read_current,
-    read_version,
     write_strategy,
 )
 
@@ -205,22 +203,11 @@ class TestMixedLanguageTeams:
 
 
 class TestReadPathsDiscoverExtension:
-    def test_read_version_returns_js_content(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", JS_CODE, _js_meta())
-        result = read_version(str(tmp_path), "team_a", 1)
-        assert JS_CODE in result
-        assert result.startswith("// strategy_v1.js\n")
-
     def test_read_current_returns_js_content(self, tmp_path):
         write_strategy(str(tmp_path), "team_a", JS_CODE, _js_meta())
         result = read_current(str(tmp_path), "team_a")
         assert JS_CODE in result
         assert result.startswith("// strategy_v1.js\n")
-
-    def test_read_version_missing_raises(self, tmp_path):
-        write_strategy(str(tmp_path), "team_a", JS_CODE, _js_meta())
-        with pytest.raises(VersionNotFoundError):
-            read_version(str(tmp_path), "team_a", 99)
 
     def test_read_current_self_heals_from_js_version(self, tmp_path):
         # Hand-built archive with strategy_v1.js but no current.js — read_current

@@ -64,7 +64,7 @@ def populated_log_dir(tmp_path, monkeypatch):
 
 
 def test_full_smoke_all_endpoints(populated_log_dir):
-    """Smoke test endpoints per spec: /, /api/health, /api/match, /api/match/ticks, /api/match/key-events, /api/strategy/team_{a,b}, /api/match/ticks/stream."""
+    """Smoke test endpoints per spec: /, /api/health, /api/match, /api/match/ticks, /api/match/key-events, /api/strategy/team_{a,b}."""
     client = TestClient(create_app(log_dir=str(populated_log_dir)))
 
     # Root endpoint
@@ -120,10 +120,3 @@ def test_full_smoke_all_endpoints(populated_log_dir):
     s_b_data = s_b.json()
     assert s_b_data["team_id"] == "team_b"
     assert "decide" in s_b_data["source"]
-
-    # Stream (completed match - should return match_complete event)
-    stream = client.get("/api/match/ticks/stream")
-    assert stream.status_code == 200
-    stream_text = stream.text
-    assert "match_complete" in stream_text
-    assert "data: {" in stream_text  # JSON data events

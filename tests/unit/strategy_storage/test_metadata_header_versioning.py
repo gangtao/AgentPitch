@@ -14,7 +14,6 @@ from src.foundation.strategy_storage import (
     StrategyMetadata,
     StrategyNotFoundError,
     StrategyStorageError,
-    VersionNotFoundError,
     WriteFailedError,
     _build_header,
     list_versions,
@@ -231,7 +230,7 @@ class TestAC6TimestampOwnedByBuilder:
 
 
 class TestAC7ExceptionHierarchy:
-    @pytest.mark.parametrize("cls", [StrategyNotFoundError, VersionNotFoundError, WriteFailedError])
+    @pytest.mark.parametrize("cls", [StrategyNotFoundError, WriteFailedError])
     def test_all_subclass_storage_error(self, cls):
         assert issubclass(cls, StrategyStorageError)
 

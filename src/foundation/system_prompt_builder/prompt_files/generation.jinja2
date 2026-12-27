@@ -1,4 +1,4 @@
-{# version: 2.21 #}
+{# version: 2.22 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -289,9 +289,8 @@ your nearest teammate — better to pick a target yourself.
   skill: ball control under pressure + tackle/save fallback.
   strength: tackle outcome + max kick power.
   save: GK-only; goal-line save radius.
-  discipline: how strongly the formation snap pulls the player back when idle.
-    SOFT — at most 20% of motion. Active intent (Move at speed >= 0.5, or
-    any carrier action) bypasses snap entirely.
+  discipline: composure and positioning of a player who has no rating of his
+    own for them. It never moves a player.
   dribbling: success rate when carrying the ball past a defender.
   passing: pass landing accuracy. Effective skill in pass formula =
     (2 * passing + skill) / 3 — specialist dominates, skill cushions.
@@ -345,21 +344,10 @@ Each player dict carries the full attribute set — never hardcode attribute
 values. Your own attributes are mirrored on player_state for convenience.
 See SECTION 2 for the complete shape.
 
-=== SECTION 11: FORMATION + SNAP MECHANICS ===
-Snap is a SOFT preference, not a hard force, and its target shifts with the
-team's possession state.
-
-snap_force = min(discipline / 100, 0.20)         # at most 20%, even at discipline=20
-final_pos  = (1 - snap_force) * move_result + snap_force * formation_position
-
-Active intent BYPASSES snap entirely:
-  - Any Move action with speed >= 0.5
-  - Any action by the ball carrier (has_ball=True)
-Snap only applies to idle/passive ticks (Hold, or Move at speed < 0.5).
-Snap may be disabled at the simulation level. When disabled, your strategy
-fully owns positioning — formation_position is still computed as informational
-guidance but no automatic pull is applied. Treat formation_position and the
-zone bounds as suggestions, not constraints.
+=== SECTION 11: FORMATION POSITION ===
+Your strategy owns positioning. formation_position and the zone bounds are
+information about the shape of your team, not constraints: nothing pulls a
+player towards them.
 
 formation_position is NOT static — it shifts each tick on BOTH axes:
   x by team_phase (your team's reference shape for that phase):

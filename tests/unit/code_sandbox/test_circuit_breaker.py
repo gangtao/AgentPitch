@@ -7,18 +7,18 @@ import pytest
 from src.foundation.action import Hold
 from src.foundation.sandbox.namespace import make_restricted_globals
 from src.foundation.sandbox.result import PlayerSandboxContext
-from src.foundation.sandbox.sandbox import Sandbox
+from src.foundation.sandbox import RestrictedPythonSandbox
 from src.foundation.sandbox.status import ExecutionStatus
 
 
-def _compile_decide(sb: Sandbox, player_id: str, body: str) -> None:
+def _compile_decide(sb: RestrictedPythonSandbox, player_id: str, body: str) -> None:
     code = "def decide(g, p, h):\n" + "\n".join(
         "    " + line for line in body.split("\n")
     ) + "\n"
     sb.compile(player_id, code)
 
 
-def _inject_callable(sb: Sandbox, player_id: str, fn) -> PlayerSandboxContext:
+def _inject_callable(sb: RestrictedPythonSandbox, player_id: str, fn) -> PlayerSandboxContext:
     """Bypass compile() and install a Python callable directly into the context."""
     sb._contexts[player_id] = PlayerSandboxContext(
         compiled_fn=fn,
@@ -34,20 +34,20 @@ def _inject_callable(sb: Sandbox, player_id: str, fn) -> PlayerSandboxContext:
 
 class TestAC1DisableAPI:
     def test_disable_sets_flag(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Hold()")
         sb.disable("team_a_0")
         assert sb._contexts["team_a_0"].disabled is True
 
     def test_disable_is_idempotent(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Hold()")
         sb.disable("team_a_0")
         sb.disable("team_a_0")  # no raise
         assert sb._contexts["team_a_0"].disabled is True
 
     def test_disable_unknown_player_raises_keyerror(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         with pytest.raises(KeyError):
             sb.disable("team_c_0")
 
@@ -59,7 +59,7 @@ class TestAC1DisableAPI:
 
 class TestACSandbox07CircuitBreakerFires:
     def test_disable_triggers_after_exact_limit(self):
-        sb = Sandbox(timeout_ms=20.0, consecutive_failures_limit=3)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=3)
         _compile_decide(sb, "team_a_0", "while True:\n        pass")
         # 3 consecutive timeouts should trigger DISABLED
         for i in range(3):
@@ -73,7 +73,7 @@ class TestACSandbox07CircuitBreakerFires:
         assert isinstance(r4.action, Hold)
 
     def test_callback_not_invoked_after_disabled(self):
-        sb = Sandbox(timeout_ms=20.0, consecutive_failures_limit=2)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=2)
         # Use injected callable so we can count actual invocations
         call_count = {"n": 0}
 
@@ -101,7 +101,7 @@ class TestACSandbox07CircuitBreakerFires:
 
 class TestACSandbox08ResetOnSuccess:
     def test_success_resets_counter(self):
-        sb = Sandbox(timeout_ms=20.0, consecutive_failures_limit=10)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=10)
 
         # Toggle behaviour via a closure flag
         mode = {"timeout": True}
@@ -140,7 +140,7 @@ class TestACSandbox08ResetOnSuccess:
 
 class TestACExtraExceptionDoesNotIncrement:
     def test_20_exceptions_no_disable(self):
-        sb = Sandbox(consecutive_failures_limit=10)
+        sb = RestrictedPythonSandbox(consecutive_failures_limit=10)
 
         def fn(g, p, h):
             raise ValueError("boom")
@@ -153,7 +153,7 @@ class TestACExtraExceptionDoesNotIncrement:
         assert sb._contexts["team_a_0"].disabled is False
 
     def test_invalid_return_does_not_increment(self):
-        sb = Sandbox(consecutive_failures_limit=10)
+        sb = RestrictedPythonSandbox(consecutive_failures_limit=10)
 
         def fn(g, p, h):
             return None
@@ -173,7 +173,7 @@ class TestACExtraExceptionDoesNotIncrement:
 
 class TestAC3DisabledShortCircuit:
     def test_disabled_returns_status_action_zero_time(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Hold()")
         sb.disable("team_a_0")
         r = sb.execute("team_a_0", {}, {}, [])
@@ -182,7 +182,7 @@ class TestAC3DisabledShortCircuit:
         assert r.execution_time_ms == 0.0
 
     def test_callback_not_invoked_when_disabled(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         call_count = {"n": 0}
 
         def fn(g, p, h):
@@ -203,7 +203,7 @@ class TestAC3DisabledShortCircuit:
 
 class TestACSandbox18FreshSandboxClean:
     def test_new_sandbox_no_disabled_state(self):
-        sb1 = Sandbox(consecutive_failures_limit=2)
+        sb1 = RestrictedPythonSandbox(consecutive_failures_limit=2)
 
         def fn_timeout(g, p, h):
             while True:
@@ -216,7 +216,7 @@ class TestACSandbox18FreshSandboxClean:
         assert sb1._contexts["team_a_0"].disabled is True
 
         # New sandbox — no shared state
-        sb2 = Sandbox()
+        sb2 = RestrictedPythonSandbox()
         _compile_decide(sb2, "team_a_0", "return Hold()")
         assert sb2._contexts["team_a_0"].disabled is False
         r = sb2.execute("team_a_0", {}, {}, [])
@@ -224,7 +224,7 @@ class TestACSandbox18FreshSandboxClean:
 
     def test_recompile_resets_disabled_flag(self):
         # Story 003 AC-7: recompile replaces context entirely.
-        sb = Sandbox(consecutive_failures_limit=2)
+        sb = RestrictedPythonSandbox(consecutive_failures_limit=2)
 
         def fn_timeout(g, p, h):
             while True:
@@ -248,7 +248,7 @@ class TestACSandbox18FreshSandboxClean:
 
 class TestACExtraHoldFreshPerCall:
     def test_two_disabled_returns_have_distinct_hold_instances(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         _compile_decide(sb, "team_a_0", "return Hold()")
         sb.disable("team_a_0")
         r1 = sb.execute("team_a_0", {}, {}, [])
@@ -264,7 +264,7 @@ class TestACExtraHoldFreshPerCall:
 
 class TestACExtraManualMatchesAuto:
     def test_manual_and_auto_disabled_produce_same_result_shape(self):
-        sb_auto = Sandbox(consecutive_failures_limit=2)
+        sb_auto = RestrictedPythonSandbox(consecutive_failures_limit=2)
 
         def fn_timeout(g, p, h):
             while True:
@@ -275,7 +275,7 @@ class TestACExtraManualMatchesAuto:
         sb_auto.execute("team_a_0", {}, {}, [])
         r_auto = sb_auto.execute("team_a_0", {}, {}, [])
 
-        sb_manual = Sandbox()
+        sb_manual = RestrictedPythonSandbox()
         _compile_decide(sb_manual, "team_a_0", "return Hold()")
         sb_manual.disable("team_a_0")
         r_manual = sb_manual.execute("team_a_0", {}, {}, [])
@@ -293,8 +293,8 @@ class TestACExtraManualMatchesAuto:
 
 class TestACExtraConfigurableLimit:
     def test_per_instance_limit(self):
-        sb_a = Sandbox(timeout_ms=20.0, consecutive_failures_limit=2)
-        sb_b = Sandbox(timeout_ms=20.0, consecutive_failures_limit=5)
+        sb_a = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=2)
+        sb_b = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=5)
 
         def fn(g, p, h):
             while True:

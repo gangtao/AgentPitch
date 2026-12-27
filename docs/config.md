@@ -56,7 +56,7 @@ These knobs govern how player actions resolve during each tick.
 | Tackle Blocked Floor | `0.15` | fraction | Minimum deflection probability even on a failed tackle. |
 | Tackle Block Speed Min | `1` | u/tick | Minimum speed of a deflected ball after a blocked tackle. |
 
-The page also exposes additional sections (C–F) for goalkeeper physics, stamina, match-flow timing, and formation snap — all scrollable below the visible area.
+The page also exposes additional sections (C–I) for goalkeeper physics, stamina, match-flow timing, match rules, realism, substitutions and injuries — all scrollable below the visible area.
 
 ### C. Goalkeeper / ball physics
 
@@ -89,7 +89,6 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| Formation Snap | `off` | When enabled, the engine nudges each player toward their dynamic phase-aware formation anchor each tick. Off by default — strategies fully own positioning. Turn on for a system-assisted helper. |
 
 ### G. Match rules
 

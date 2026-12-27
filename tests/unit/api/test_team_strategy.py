@@ -52,9 +52,6 @@ def test_cup_and_league_of_teams(client, spawn):
     assert {(e["team"], e["name"]) for e in entries} >= {("red", "Red Lions"), ("blue", "Blue Sharks")}
     league = client.post("/api/leagues", json={"name": "L", "config_name": "11v11", "entrants": teams}).json()
     assert {row["name"] for row in client.get(f"/api/leagues/{league['league_id']}").json()["standings"]} >= {"Red Lions"}
-    again = client.post(f"/api/cups/{cup['cup_id']}/rerun")
-    entries = client.get(f"/api/cups/{again.json()['cup_id']}").json()["teams"]
-    assert {e.get("team") for e in entries} == {"red", "blue", "red5", "blue5"}
 
 
 def test_the_squad_goes_to_the_model(client):

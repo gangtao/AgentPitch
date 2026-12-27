@@ -10,7 +10,7 @@ never mutates GameState — ARE commits the return values per ADR-0009 (phase 5)
 
 Stories:
     001 — advance_ball_position: motion + overshoot + OOB + near-zero guard
-    002 — compute_ball_control_prob, did_control_succeed, euclidean_distance
+    002 — compute_ball_control_prob, did_control_succeed
     003 — advance_ball: full public API composing motion + ball control contest
 """
 
@@ -155,16 +155,6 @@ def did_control_succeed(
     """
     draw = hash_01(seed, tick, player_id, "ball_control")
     return draw < ball_control_prob
-
-
-def euclidean_distance(
-    pos_a: tuple[float, float],
-    pos_b: tuple[float, float],
-) -> float:
-    """Euclidean distance helper for distance_to_ball in F2."""
-    dx = pos_a[0] - pos_b[0]
-    dy = pos_a[1] - pos_b[1]
-    return math.sqrt(dx * dx + dy * dy)
 
 
 # -----------------------------------------------------------------------------

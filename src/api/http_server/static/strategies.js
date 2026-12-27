@@ -982,21 +982,8 @@ function renderLLMPreGenerateBody() {
   `;
 }
 
-// Syntax-highlight Python via the vendored highlight.js (loaded as a
-// classic script in index.html, so `hljs` is on window). Returns ready-
-// to-inject HTML with the library's .hljs-* spans; styled by
-// /static/highlight.theme.css. Falls back to escaped plain text if the
-// library failed to load.
-function highlightPython(code) {
-  const safe = (code || '');
-  if (typeof window !== 'undefined' && window.hljs) {
-    return window.hljs.highlight(safe, { language: 'python' }).value;
-  }
-  return safe.replace(/[&<>"']/g, c => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-  ));
-}
-
+// Syntax-highlight with the vendored highlight.js (window.hljs). Returns HTML with
+// .hljs-* spans; plain escaped text when the library did not load.
 function highlightCode(code, language) {
   const safe = (code || '');
   if (typeof window !== 'undefined' && window.hljs) {

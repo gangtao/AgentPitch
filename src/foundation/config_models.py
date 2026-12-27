@@ -297,17 +297,6 @@ class SimulationConfig(BaseModel):
     # drop to 0.4 if you want exhaustion to truly break a player.
     health_floor: float = Field(default=0.6, ge=0.0, le=1.0)
 
-    # Formation snap toggle (added 2026-04-25 per ADR-0022 amendment d;
-    # default flipped to False on 2026-04-25 per user decision — pure
-    # strategy-driven positioning is the new baseline).
-    # When True, the Player Movement System pulls idle players softly toward
-    # their dynamic phase-aware anchor (cap=0.20, see ADR-0013).
-    # When False (default), snap is skipped entirely — final_pos = move_result;
-    # the strategy fully owns positioning. formation_position, formation_zone,
-    # team_phase, and the discipline attribute are still computed and exposed
-    # as informational data; only system-side enforcement is removed.
-    formation_snap_enabled: bool = Field(default=False)
-
     # Offside rule toggle (issue #31, IFAB Law 11). When True, ARE judges
     # offside POSITIONS at the moment of each Pass (x-axis only: strictly
     # inside the opponents' half, strictly nearer their goal line than both

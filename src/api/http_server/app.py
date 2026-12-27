@@ -26,7 +26,7 @@ from pydantic import ValidationError
 # fields in foundation/config_models.py but live here independently.
 from src import tactics_library, tactics_pack, team_library
 from src.api.http_server.game_config import GameConfig
-from src.api.http_server.storage_config import StorageConfig, validate_data_home
+from src.api.http_server.storage_config import StorageConfig
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
 from src.api.http_server.match_config_payload import MatchConfigPayload
 from src.api.http_server.team_config_payload import TeamConfigPayload, TeamStrategyPayload
@@ -71,9 +71,7 @@ from src.strategy_library import (
     UNKNOWN_META,
     InvalidStrategyNameError,
     delete_strategy as lib_delete_strategy,
-    library_dir as lib_library_dir,
     list_strategies as lib_list_strategies,
-    meta_path as lib_meta_path,
     read_strategy as lib_read_strategy,
     read_meta as lib_read_meta,
     source_path as lib_source_path,
@@ -124,30 +122,37 @@ def _now_iso() -> str:
 
 # SSE streaming constants
 SSE_POLL_MS = 100
-SSE_LIVE_TIMEOUT_S = 300
 
 # Storage subdirs computation cache (time_bucket = int(time.time() / 30))
 _SUBDIR_CACHE = {}
 
 
-def _find_latest_match(log_dir: Path):
-    """Returns (match_dir, meta_dict, meta_file_mtime) or None if no valid match."""
+def _latest_match_dir(log_dir: Path):
+    """Returns (match_dir, in_progress: bool) or None.
+
+    Prefers in-progress matches (events.jsonl exists, meta.json absent)
+    over completed matches for SSE streaming endpoints.
+    """
     if not log_dir.exists():
         return None
-    candidates = []
+    in_progress = []
+    completed = []
     for sub in log_dir.iterdir():
         if not sub.is_dir():
             continue
+        events_path = sub / "events.jsonl"
         meta_path = sub / "meta.json"
-        if not meta_path.exists():
-            continue
-        candidates.append((os.path.getmtime(meta_path), sub.name, sub, meta_path))
-    if not candidates:
-        return None
-    # Sort by mtime desc, tie-break by lexicographic dir name desc
-    candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    _, _, sub, meta_path = candidates[0]
-    return (sub, json.loads(meta_path.read_text()), os.path.getmtime(meta_path))
+        if events_path.exists() and not meta_path.exists():
+            in_progress.append((os.path.getmtime(events_path), sub))
+        elif meta_path.exists():
+            completed.append((os.path.getmtime(meta_path), sub))
+    if in_progress:
+        in_progress.sort(reverse=True)
+        return (in_progress[0][1], True)
+    if completed:
+        completed.sort(reverse=True)
+        return (completed[0][1], False)
+    return None
 
 
 def _resolve_match_dir(matches_dir: Path, match_id):
@@ -174,7 +179,7 @@ def _resolve_match_dir(matches_dir: Path, match_id):
         return None
 
     # No match_id: prefer in-progress over latest completed.
-    selected = _select_match_for_streaming(matches_dir)
+    selected = _latest_match_dir(matches_dir)
     if selected is None:
         return None
     match_dir, _in_progress = selected
@@ -210,86 +215,6 @@ def _read_events_jsonl(match_dir: Path):
     lines = _read_event_lines(match_dir)
     events = [json.loads(line) for line in lines]
     return [_sanitize_floats(e) for e in events] if _has_bad_floats(lines) else events
-
-
-def _select_match_for_streaming(log_dir: Path):
-    """Returns (match_dir, in_progress: bool) or None.
-
-    Prefers in-progress matches (events.jsonl exists, meta.json absent)
-    over completed matches for SSE streaming endpoints.
-    """
-    if not log_dir.exists():
-        return None
-    in_progress = []
-    completed = []
-    for sub in log_dir.iterdir():
-        if not sub.is_dir():
-            continue
-        events_path = sub / "events.jsonl"
-        meta_path = sub / "meta.json"
-        if events_path.exists() and not meta_path.exists():
-            in_progress.append((os.path.getmtime(events_path), sub))
-        elif meta_path.exists():
-            completed.append((os.path.getmtime(meta_path), sub))
-    if in_progress:
-        in_progress.sort(reverse=True)
-        return (in_progress[0][1], True)
-    if completed:
-        completed.sort(reverse=True)
-        return (completed[0][1], False)
-    return None
-
-
-async def _stream_ticks(match_dir: Path, in_progress: bool, key_events_only: bool = False):
-    """Generator yielding SSE-formatted bytes."""
-    events_path = match_dir / "events.jsonl"
-    meta_path = match_dir / "meta.json"
-
-    # Open file and stream existing lines
-    pos = 0
-    buffer = b""
-    started = asyncio.get_running_loop().time()
-
-    while True:
-        # Read any new bytes from the file
-        if events_path.exists():
-            with open(events_path, "rb") as f:
-                f.seek(pos)
-                new_bytes = f.read()
-                pos = f.tell()
-            buffer += new_bytes
-            # Process complete lines
-            while b"\n" in buffer:
-                line, buffer = buffer.split(b"\n", 1)
-                line_str = line.decode("utf-8", errors="replace").strip()
-                if not line_str:
-                    continue
-                # Filter for key events if needed
-                if key_events_only:
-                    try:
-                        rec = json.loads(line_str)
-                        if not rec.get("is_key_event"):
-                            continue
-                    except Exception:
-                        continue
-                yield f"data: {line_str}\n\n".encode("utf-8")
-
-        # Check if match is complete
-        if meta_path.exists():
-            meta_text = meta_path.read_text()
-            yield f"event: match_complete\ndata: {meta_text}\n\n".encode("utf-8")
-            return
-
-        if not in_progress:
-            # Completed match was selected at start but no meta yet — should not happen normally
-            return
-
-        # Timeout check
-        if asyncio.get_running_loop().time() - started > SSE_LIVE_TIMEOUT_S:
-            yield b'event: error\ndata: {"error": "stream_timeout"}\n\n'
-            return
-
-        await asyncio.sleep(SSE_POLL_MS / 1000)
 
 
 def _load_storage_config(data_home: Path) -> dict:
@@ -1129,26 +1054,6 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         language = _EXT_TO_LANG.get(strategy_path.suffix, "python")
         return {"team_id": team_id, "source": strategy_path.read_text(), "language": language}
 
-    @app.get("/api/match/ticks/stream")
-    async def stream_ticks():
-        """Stream all tick events via Server-Sent Events."""
-        log_dir = app.state.log_dir
-        selected = _select_match_for_streaming(app.state.matches_dir)
-        if selected is None:
-            return JSONResponse(status_code=404, content={"error": "no_match_data", "detail": "no events.jsonl found"})
-        match_dir, in_progress = selected
-        return StreamingResponse(_stream_ticks(match_dir, in_progress), media_type="text/event-stream")
-
-    @app.get("/api/match/key-events/stream")
-    async def stream_key_events():
-        """Stream only key events via Server-Sent Events."""
-        log_dir = app.state.log_dir
-        selected = _select_match_for_streaming(app.state.matches_dir)
-        if selected is None:
-            return JSONResponse(status_code=404, content={"error": "no_match_data", "detail": "no events.jsonl found"})
-        match_dir, in_progress = selected
-        return StreamingResponse(_stream_ticks(match_dir, in_progress, key_events_only=True), media_type="text/event-stream")
-
     @app.get("/api/config")
     async def get_config():
         """Get combined configuration snapshot for all Config tabs."""
@@ -1711,8 +1616,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
                     # Extract team models and strategies (best effort)
                     teams = meta.get("teams", {})
-                    team_a_count = len(teams.get("team_a", []))
-                    team_b_count = len(teams.get("team_b", []))
+                    len(teams.get("team_a", []))
+                    len(teams.get("team_b", []))
 
                     def _team_name(slot: str, fallback: str) -> str:
                         td = teams.get(slot)
@@ -1777,7 +1682,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
                     matches.append((mtime, match_data))
 
-                except (json.JSONDecodeError, KeyError, OSError) as e:
+                except (json.JSONDecodeError, KeyError, OSError):
                     # Skip malformed meta.json files
                     continue
 
@@ -3112,40 +3017,6 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             raise HTTPException(status_code=500, detail=f"Failed to delete cup: {e}")
 
         return Response(status_code=204)
-
-    @app.post("/api/cups/{cup_id}/rerun")
-    async def rerun_cup(cup_id: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,128}$")):
-        """Create a new cup with the same settings as an existing cup.
-
-        Reads the original cup.json, then calls start_cup with the same
-        name, config_name, bracket_size, and strategies. Returns the new cup_id.
-        Does NOT restart the original cup in-place.
-
-        404 if the original cup does not exist or cup.json cannot be read.
-        """
-        cup_d = _cup_dir(app.state.cups_dir, cup_id)
-        if not cup_d.is_dir():
-            raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' not found")
-        try:
-            cup_data = _read_cup_json(cup_d)
-        except Exception:
-            raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' cup.json unreadable")
-
-        # Reconstruct who took part, in slot order
-        teams = cup_data.get("teams", [])
-        teams_sorted = sorted(teams, key=lambda t: t.get("slot", 0))
-        try:
-            entrants = [{"team": t.get("team"), "strategy": t["strategy_name"]} for t in teams_sorted]
-        except (KeyError, TypeError) as e:
-            raise HTTPException(status_code=422, detail=f"Malformed cup.json: {e}")
-
-        new_payload = StartCupPayload(
-            name=cup_data.get("name", ""),
-            config_name=cup_data.get("config_name", ""),
-            bracket_size=cup_data.get("bracket_size", len(entrants)),
-            entrants=entrants,
-        )
-        return await start_cup(new_payload)
 
     # ── Strategy League endpoints ──────────────────────────────────────────
 

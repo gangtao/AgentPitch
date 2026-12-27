@@ -18,7 +18,7 @@ from tests.integration.action_resolution_engine.test_realism_issue_30 import (
 )
 
 QUIET = dict(defensive_shape_enabled=False, keeper_positioning_enabled=False,
-             formation_snap_enabled=False, injuries_enabled=False)
+             injuries_enabled=False)
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ import argparse
 import pytest
 
 from src.foundation.action import Move, Pass, Shoot
-from src.foundation.sandbox import ExecutionStatus, Sandbox
+from src.foundation.sandbox import ExecutionStatus, RestrictedPythonSandbox
 from src.orchestration.cli.share_shots import run
 from src.strategy.shot_sharing import (
     apply_guard, detect_concentration, has_guard, remove_guard,
@@ -55,7 +55,7 @@ def _shots(pid, n, start=0):
 
 
 def _decide(source, gs, ps, history=()):
-    sandbox = Sandbox()
+    sandbox = RestrictedPythonSandbox()
     assert sandbox.compile("p", apply_guard(source)).status == ExecutionStatus.SUCCESS
     result = sandbox.execute("p", gs, ps, list(history))
     assert result.status == ExecutionStatus.SUCCESS, result.error_type

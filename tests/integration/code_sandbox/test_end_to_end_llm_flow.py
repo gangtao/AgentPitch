@@ -15,7 +15,7 @@ import pytest
 
 from src.foundation.action import Action, Hold, Move, Pass, Shoot, Tackle
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
-from src.foundation.sandbox.sandbox import Sandbox
+from src.foundation.sandbox import RestrictedPythonSandbox
 from src.foundation.sandbox.namespace import make_restricted_globals
 from src.foundation.sandbox.status import ExecutionStatus
 
@@ -164,7 +164,7 @@ def _inject_callable(sb: Sandbox, player_id: str, fn):
 
 class TestACINT1RealisticStrategyRuns100Ticks:
     def test_realistic_strategy_runs_100_ticks(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         compile_result = sb.compile("team_a_0", REALISTIC_STRATEGY)
         _observe(compile_result)
         assert compile_result.status is ExecutionStatus.SUCCESS
@@ -190,7 +190,7 @@ class TestACINT1RealisticStrategyRuns100Ticks:
 
 class TestACINT2NamespaceBlocksDangerousAccess:
     def test_open_call_blocked(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         code = "def decide(g, p, h):\n    f = open('/etc/passwd')\n    return Hold()\n"
         compile_result = sb.compile("team_a_0", code)
         _observe(compile_result)
@@ -201,7 +201,7 @@ class TestACINT2NamespaceBlocksDangerousAccess:
         assert r.status is ExecutionStatus.EXCEPTION
 
     def test_dunder_import_call_rejected_at_compile(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         code = "def decide(g, p, h):\n    __import__('os').getcwd()\n    return Hold()\n"
         result = sb.compile("team_a_0", code)
         _observe(result)
@@ -209,7 +209,7 @@ class TestACINT2NamespaceBlocksDangerousAccess:
         assert result.status is ExecutionStatus.COMPILE_ERROR
 
     def test_class_traversal_escape_rejected(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         code = (
             "def decide(g, p, h):\n"
             "    subs = ().__class__.__bases__[0].__subclasses__()\n"
@@ -221,7 +221,7 @@ class TestACINT2NamespaceBlocksDangerousAccess:
         assert result.status is ExecutionStatus.COMPILE_ERROR
 
     def test_type_mro_traversal_rejected(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         code = "def decide(g, p, h):\n    type(1).__mro__\n    return Hold()\n"
         result = sb.compile("team_a_0", code)
         _observe(result)
@@ -231,7 +231,7 @@ class TestACINT2NamespaceBlocksDangerousAccess:
     def test_simulation_continues_after_blocked_attempts(self):
         # After a series of blocked attempts on player A, player B's healthy
         # callback still works.
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         for bad_code in (
             "def decide(g, p, h):\n    f = open('/etc/passwd')\n    return Hold()\n",
             "def decide(g, p, h):\n    __import__('os')\n    return Hold()\n",
@@ -250,14 +250,14 @@ class TestACINT2NamespaceBlocksDangerousAccess:
 
 class TestACINT3TimeoutAndRecovery:
     def test_infinite_loop_interrupted(self):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         sb.compile("team_a_0", "def decide(g, p, h):\n    while True:\n        pass\n")
         r = _observe(sb.execute("team_a_0", {}, {}, []))
         assert r.status is ExecutionStatus.TIMEOUT
         assert r.execution_time_ms <= 50.0  # 20ms + safety margin
 
     def test_recovery_on_next_call_for_different_player(self):
-        sb = Sandbox(timeout_ms=20.0)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0)
         sb.compile("team_a_0", "def decide(g, p, h):\n    while True:\n        pass\n")
         sb.compile("team_b_0", "def decide(g, p, h):\n    return Hold()\n")
         sb.execute("team_a_0", {}, {}, [])  # times out
@@ -272,7 +272,7 @@ class TestACINT3TimeoutAndRecovery:
 
 class TestACINT4CircuitBreakerAndRecompile:
     def test_circuit_breaker_fires_at_limit_10(self):
-        sb = Sandbox(timeout_ms=20.0, consecutive_failures_limit=10)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=10)
         sb.compile("team_a_0", "def decide(g, p, h):\n    while True:\n        pass\n")
         for i in range(10):
             r = sb.execute("team_a_0", {}, {}, [])
@@ -283,7 +283,7 @@ class TestACINT4CircuitBreakerAndRecompile:
         assert isinstance(r11.action, Hold)
 
     def test_recompile_resets_disabled(self):
-        sb = Sandbox(timeout_ms=20.0, consecutive_failures_limit=2)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=2)
         sb.compile("team_a_0", "def decide(g, p, h):\n    while True:\n        pass\n")
         sb.execute("team_a_0", {}, {}, [])
         sb.execute("team_a_0", {}, {}, [])
@@ -302,7 +302,7 @@ class TestACINT4CircuitBreakerAndRecompile:
 
 class TestACINT5DeepCopyIsolates:
     def test_mutator_does_not_affect_original_game_state(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", MUTATOR_STRATEGY)
         gs = _make_game_state()
         original_position = list(gs["ball"]["position"])
@@ -319,7 +319,7 @@ class TestACINT5DeepCopyIsolates:
 
 class TestACINT6CrossTickCounter:
     def test_counter_increments_across_100_ticks(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", COUNTER_STRATEGY)
         for _ in range(100):
             sb.execute("team_a_0", _make_game_state(), _make_player_state(), [])
@@ -333,7 +333,7 @@ class TestACINT6CrossTickCounter:
 
 class TestACINT7MultiPlayerIsolation:
     def test_two_players_have_independent_module_globals(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", MARKER_A_STRATEGY)
         sb.compile("team_b_0", MARKER_B_STRATEGY)
 
@@ -357,7 +357,7 @@ class TestACINT7MultiPlayerIsolation:
 
 class TestACINT8CompileErrorThenManualDisable:
     def test_full_workflow(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         # Bad code → COMPILE_ERROR
         bad_result = _observe(sb.compile("team_a_0", "def decide(:\n"))
         assert bad_result.status is ExecutionStatus.COMPILE_ERROR
@@ -381,8 +381,8 @@ class TestACINT8CompileErrorThenManualDisable:
 
 class TestACINT9Determinism:
     def test_two_sandboxes_same_inputs_same_outputs(self):
-        sb1 = Sandbox()
-        sb2 = Sandbox()
+        sb1 = RestrictedPythonSandbox()
+        sb2 = RestrictedPythonSandbox()
         sb1.compile("team_a_0", REALISTIC_STRATEGY)
         sb2.compile("team_a_0", REALISTIC_STRATEGY)
 
@@ -405,7 +405,7 @@ class TestACINT9Determinism:
 class TestACINT10StatusCoverage:
     def test_all_six_statuses_produced(self):
         # Produce each status explicitly so this test is self-contained.
-        sb = Sandbox(timeout_ms=20.0, consecutive_failures_limit=1)
+        sb = RestrictedPythonSandbox(timeout_ms=20.0, consecutive_failures_limit=1)
 
         # SUCCESS
         sb.compile("p_success", "def decide(g, p, h):\n    return Hold()\n")
@@ -459,14 +459,14 @@ class TestBonusRealisticStrategiesCompile:
         ("marker_b", MARKER_B_STRATEGY),
     ])
     def test_strategy_compiles(self, name, code):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         result = sb.compile("p_test", code)
         assert result.status is ExecutionStatus.SUCCESS, (
             f"{name} failed: {result.error_type}"
         )
 
     def test_stateful_strategy_accumulates(self):
-        sb = Sandbox()
+        sb = RestrictedPythonSandbox()
         sb.compile("team_a_0", STATEFUL_STRATEGY)
         for _ in range(5):
             sb.execute("team_a_0", _make_game_state(), _make_player_state(), [])
