@@ -63,7 +63,7 @@ Players are shown as numbered circles in their team's shirt color (see [Teams](c
 
 ### 3D view
 
-The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view. The 3D view shows the ball's height, headers and diving saves, and runs smoothly between ticks. It works the same way in bundled replays.
+The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view. The 3D view shows the ball's height and what the players do: their steps follow the distance they cover, and they kick, jump for headers together with their opponent, tackle, slide, take throw-ins over the head, dive, catch, fall after a foul and celebrate. It works the same way in bundled replays.
 
 The event feed on the right folds away with its **›** button or the `E` key, which gives the pitch the whole width. The strip that remains opens it again.
 
@@ -75,7 +75,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
 
-In the 2D view a ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
+In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 
 ### Stoppage notices
 

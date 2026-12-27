@@ -182,9 +182,23 @@ function getHalfForTick(realTick) {
   return half;
 }
 
-function paintTick(tickIdx) {
-  const t = allTicks[tickIdx];
-  if (!t) return;
+// A moment between two ticks, so that players glide instead of jumping ten times a second.
+function _between(tickIdx, fraction) {
+  const t = allTicks[tickIdx], next = allTicks[tickIdx + 1];
+  if (!fraction || !next || next.tick !== t.tick + 1) return t;
+  const mix = (a, b, limit) => (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) < limit
+    ? [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction] : a);
+  const positions = {};
+  for (const [pid, p] of Object.entries(t.player_positions || {})) {
+    positions[pid] = mix(p, (next.player_positions || {})[pid], 2.5);
+  }
+  return { ...t, player_positions: positions, ball_position: mix(t.ball_position, next.ball_position, 6),
+           ball_height: _ballHeight(t) + (_ballHeight(next) - _ballHeight(t)) * fraction };
+}
+
+function paintTick(tickIdx, fraction = 0) {
+  if (!allTicks[tickIdx]) return;
+  const t = _between(tickIdx, fraction);
 
   // First-paint init: sync the backing store to display size × DPR.
   // Cheap on subsequent calls (only re-syncs when the rect changes).
@@ -310,6 +324,8 @@ function paintTick(tickIdx) {
     // NOT highlight any player as the carrier.
     if (bestDistSq > 0.25) carrier = null;
   }
+  const poses = t.ball_position
+    ? _motion.frame(allTicks, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
   for (const playerId of Object.keys(positions)) {
     const pos = positions[playerId];
     if (!pos) continue;
@@ -324,10 +340,22 @@ function paintTick(tickIdx) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    const shirt = _slotRoles[playerId] === "GK" ? _kits[team].gk : _kits[team].shirt;
+    // A point on the side he faces
+    if (poses[playerId]) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(poses[playerId].pose.heading);
+      ctx.beginPath();
+      ctx.moveTo(PLAYER_RADIUS + 6, 0); ctx.lineTo(PLAYER_RADIUS - 2, -6); ctx.lineTo(PLAYER_RADIUS - 2, 6);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fill();
+      ctx.restore();
+    }
     // Player dot
     ctx.beginPath();
     ctx.arc(cx, cy, PLAYER_RADIUS, 0, Math.PI * 2);
-    const shirt = _slotRoles[playerId] === "GK" ? _kits[team].gk : _kits[team].shirt;
     ctx.fillStyle = shirt;
     ctx.fill();
     // Outline: dark on light shirts, light on dark ones so they stand out
@@ -335,7 +363,7 @@ function paintTick(tickIdx) {
     ctx.strokeStyle = _luminance(shirt) > 0.12 ? "rgba(0, 0, 0, 0.55)" : "rgba(255, 255, 255, 0.75)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    // Jersey number (dark on light Team A, dark on light Team B)
+    // Shirt number
     const who = _occupant(playerId, t.tick);
     const num = _playerNumbers[who] !== undefined
       ? _playerNumbers[who]
@@ -353,6 +381,7 @@ function paintTick(tickIdx) {
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
       ctx.textBaseline = "bottom";
       // Dark stroke for legibility on light field stripes.
+      ctx.lineJoin = "round";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
       ctx.strokeText(nm, cx, nameY);
@@ -361,33 +390,13 @@ function paintTick(tickIdx) {
     }
   }
 
-  // Ball — when carried, offset to the side of the carrier in their
-  // direction of motion so the jersey number stays visible. Direction
-  // is inferred from the carrier's position delta vs the previous tick;
-  // when stationary, default to "toward opponent goal".
+  // Ball — when carried, on the side the carrier faces, so that his number stays visible.
   if (t.ball_position) {
     let [bx, by] = t.ball_position;
     if (carrier && positions[carrier]) {
       const carrierPos = positions[carrier];
-      let dx = 0, dy = 0;
-      const prev = allTicks[tickIdx - 1];
-      if (prev && prev.player_positions && prev.player_positions[carrier]) {
-        const prevPos = prev.player_positions[carrier];
-        dx = carrierPos[0] - prevPos[0];
-        dy = carrierPos[1] - prevPos[1];
-      }
-      const mag = Math.hypot(dx, dy);
-      if (mag < 1e-3) {
-        // Stationary carrier — point toward opponent goal so the ball
-        // sits on the attacking side of the dot.
-        const towardRight = carrier.startsWith("team_a")
-          ? getHalfForTick(currentTick) === 1
-          : getHalfForTick(currentTick) === 2;
-        dx = towardRight ? 1 : -1;
-        dy = 0;
-      } else {
-        dx /= mag; dy /= mag;
-      }
+      const heading = poses[carrier] ? poses[carrier].pose.heading : 0;
+      const dx = Math.cos(heading), dy = Math.sin(heading);
       // Offset by ~PLAYER_RADIUS in field units. PLAYER_RADIUS is in
       // pixels, so convert back: radius_units = PLAYER_RADIUS * FIELD_W / cssW.
       const offsetUnits = (PLAYER_RADIUS + 4) * FIELD_W / cssW;
@@ -443,10 +452,12 @@ const _pitch3D = window.Pitch3D.create();
 const viewSwitch = document.getElementById("view-switch");
 const cameraSwitch = document.getElementById("camera-switch");
 const TRAIL_TICKS = 10;
+const BOOTS = ["#f4f6f8", "#16181b", "#e4572e", "#d7f205", "#16181b"];
 const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
 let _view3D = false;
-let _moments = { ticks: null, byPlayer: {} };  // headers and saves per slot
-let _strides = {};                             // slot → { pos, run }
+const _motion = window.Pitch3D.createMotion({
+  tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 1.8,
+});
 let _last3D = { time: 0, tick: 0 };
 
 function _setView(is3D) {
@@ -501,29 +512,6 @@ canvas.addEventListener("wheel", (e) => {
 
 function _ballHeight(t) { return Number(t && t.ball_height) || 0; }
 
-// Ticks at which each player heads the ball or a keeper goes for a save.
-function _indexMoments() {
-  const byPlayer = {};
-  const add = (pid, moment) => { (byPlayer[pid] = byPlayer[pid] || []).push(moment); };
-  for (const t of allTicks) {
-    for (const a of t.actions || []) {
-      const d = a.details || {};
-      if (d.header) {
-        const tall = _bodyHeights[_occupant(a.player_id, t.tick)] || 1.8;
-        const jump = Number.isFinite(d.contact_height) ? Math.max(0.05, d.contact_height - tall + 0.05) : 0.55;
-        add(a.player_id, { tick: t.tick, jump });
-      }
-      const pos = (t.player_positions || {})[a.player_id];
-      if (d.goalkeeper_save && pos && a.player_id !== "system") {
-        const reach = t.ball_position[1] - pos[1];
-        add(a.player_id, Math.abs(reach) > 0.8
-          ? { tick: t.tick, dive: Math.sign(reach) } : { tick: t.tick, jump: 0.2 });
-      }
-    }
-  }
-  _moments = { ticks: allTicks, count: allTicks.length, byPlayer };
-}
-
 // Recordings since issue #158 follow the ball after it has left the pitch.
 function _onPitch(p) {
   return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
@@ -532,7 +520,6 @@ function _onPitch(p) {
 function _paint3D(tickIdx, fraction) {
   const t = allTicks[tickIdx];
   if (!t || !t.ball_position) return;
-  if (_moments.ticks !== allTicks || _moments.count !== allTicks.length) _indexMoments();
   const next = allTicks[tickIdx + 1];
   const live = next && next.tick === t.tick + 1 && next.ball_position ? next : null;
   const now = t.tick + fraction;
@@ -551,45 +538,26 @@ function _paint3D(tickIdx, fraction) {
       if (pid.startsWith(t.ball_possession) && d < best) { best = d; carrier = pid; }
     }
   }
+  const moved = _motion.frame(allTicks, tickIdx, fraction, ball3, carrier);
   const players = [];
-  for (const [pid, p] of Object.entries(positions)) {
-    const target = live && live.player_positions && live.player_positions[pid];
-    const [x, y] = between(p, target, 2.5);
-    const near = target && Math.hypot(target[0] - p[0], target[1] - p[1]) < 2.5 ? target : p;
-    const stride = _strides[pid] || (_strides[pid] = { pos: [x, y], run: 0 });
-    const moved = Math.hypot(x - stride.pos[0], y - stride.pos[1]);
-    if (moved < 3) stride.run += moved;
-    stride.pos = [x, y];
-    let lift = 0, dive = 0;
-    for (const m of _moments.byPlayer[pid] || []) {
-      const off = now - m.tick;
-      if (m.jump && Math.abs(off) < 3) lift = m.jump * (1 - (off / 3) ** 2);
-      if (m.dive && off > -4 && off < 8) dive = m.dive * (off < 0 ? 1 + off / 4 : 1 - off / 8);
-    }
+  for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
     const team = pid.startsWith("team_a") ? "team_a" : "team_b";
     const gk = _slotRoles[pid] === "GK";
     const shirt = gk ? _kits[team].gk : _kits[team].shirt;
     const who = _occupant(pid, t.tick);
     const number = _playerNumbers[who] !== undefined
       ? _playerNumbers[who] : parseInt(pid.split("_").pop(), 10) + 1;
-    const look = Math.hypot(ball3[0] - x, ball3[1] - y) || 1;
     const dark = _luminance(shirt) > 0.12;
+    const shorts = dark ? "#1b2126" : "#e8edf1";
     players.push({
-      x, y, lift, dive, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt),
-      vx: (near[0] - p[0]) * _tickRate, vy: (near[1] - p[1]) * _tickRate,
-      facing: [(ball3[0] - x) / look, (ball3[1] - y) / look],
-      stride: stride.run, carrier: pid === carrier,
-      shorts: dark ? "#1b2126" : "#e8edf1", socks: shirt,
+      x, y, pose, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
+      shorts, socks: shirt, boots: BOOTS[number % BOOTS.length],
+      shirtFar: _shaded(shirt), shortsFar: _shaded(shorts), socksFar: _shaded(shirt),
       outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
       hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
     });
-    if (pid === carrier && live && live.ball_possession === t.ball_possession) {
-      const me = players[players.length - 1];
-      const speed = Math.hypot(me.vx, me.vy);
-      const dir = speed > 0.5 ? [me.vx / speed, me.vy / speed] : [team === "team_a" ? 1 : -1, 0];
-      ball3[0] = x + dir[0] * 0.55; ball3[1] = y + dir[1] * 0.55; ball3[2] = 0;
-    }
   }
+  [ball3[0], ball3[1], ball3[2]] = moved.ball;
   if (_goalTicks.has(t.tick) && _onPitch(t.ball_position)) {
     ball3[0] = t.ball_position[0] < FIELD_W / 2 ? -1.2 : FIELD_W + 1.2;
     ball3[1] = t.ball_position[1];
@@ -867,7 +835,8 @@ function loop(ts) {
   } else if (playing && allTicks.length > 0) {
     const deltaMs = Math.min(200, ts - lastTimestamp);
     // 10 ticks/sec base × playSpeed → tick interval = 100 / playSpeed ms
-    if (deltaMs >= 100 / playSpeed) {
+    const interval = 100 / playSpeed;
+    if (deltaMs >= interval) {
       let next = currentTick + 1;
       while (next <= lastRealTick && !realTickToIdx.has(next)) next++;
       if (next > lastRealTick) {
@@ -878,10 +847,11 @@ function loop(ts) {
         seekToTick(next);
         _holdAfterAdvance(from, next, ts);
       }
-      lastTimestamp = ts;
-    } else if (_view3D) {
+      // Keep the rest of the time, so that the match runs at an even pace.
+      lastTimestamp = ts - Math.min(interval, deltaMs - interval);
+    } else {
       const idx = realTickToIdx.get(currentTick);
-      if (idx !== undefined) _paint3D(idx, deltaMs * playSpeed / 100);
+      if (idx !== undefined) (_view3D ? _paint3D : paintTick)(idx, deltaMs / interval);
     }
   }
   requestAnimationFrame(loop);
@@ -949,6 +919,8 @@ function _luminance(hex) {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+// The same colour on the side away from the light.
+function _shaded(hex) { return `rgb(${_rgb(hex).map((v) => Math.round(v * 0.76)).join(",")})`; }
 function _inkOn(hex) { return _luminance(hex) > 0.22 ? "#0d1014" : "#ffffff"; }
 // Lighten a shirt colour until it reads as text on the dark interface.
 function _readable(hex) {
