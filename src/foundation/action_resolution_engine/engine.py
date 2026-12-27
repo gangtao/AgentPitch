@@ -1412,6 +1412,8 @@ class ActionResolutionEngine:
                 continue
             if self._physics_3d() and self.physics.recovering(pid, dribble_target, tick):
                 continue
+            if self._physics_3d() and self._received_within(pid, tick, 0.3):
+                continue
             carrier = players_by_id[pid]
             defender = players_by_id[dribble_target]
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
@@ -1457,6 +1459,10 @@ class ActionResolutionEngine:
     def _ticks_per_second(self) -> float:
         rate = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "tick_rate", 10)
         return float(rate) if isinstance(rate, (int, float)) and not isinstance(rate, bool) else 10.0
+
+    def _received_within(self, pid, tick, seconds):
+        since = self.gsm.get_last_action_tick(pid)
+        return isinstance(since, int) and 0 <= tick - since < seconds * self._ticks_per_second()
 
     def _just_received(self, pid: str, tick: int) -> bool:
         """Less than half a second since the player got the ball?"""
