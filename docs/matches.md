@@ -118,6 +118,7 @@ Each entry shows the minute (point at it for the tick), the acting team and play
 | `PASS by A #3 → (63.7, 19.4)` | Player 3 of Team A passed to that field coordinate. |
 | `TACKLE by B #3` | Player 3 of Team B attempted a tackle. |
 | `DRIBBLE by B #1 stolen by A #2` | A dribble attempt that was intercepted. |
+| `CHALLENGE by A #2 wins the ball from B #1` | A challenge within half a second after a player got the ball. It counts as a tackle, not as a dribble. |
 | `PARRY by B #1 from A #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
 | `HEADER by A #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
 | `OFF THE CROSSBAR — shot by A #9` | The ball hit the goal frame and stayed in play. |

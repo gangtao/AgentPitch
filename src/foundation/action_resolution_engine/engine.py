@@ -46,6 +46,8 @@ GK_SAVE_WEIGHT_POSITIONED = 1.2
 PENALTY_AREA_DEPTH = 16.5
 PENALTY_MARK_DIST = 11.0
 OFFENSIVE_TACKLE_WEIGHT = 0.15
+# A duel this soon after a player got the ball is a challenge at his first touch, not a take-on.
+FIRST_TOUCH_SECONDS = 0.5
 
 # Issue #30 — opponents' minimum distance at restarts that had no exclusion
 # zone before walk-in restarts (Law 17 corners, Law 15 throw-ins).
@@ -1440,6 +1442,9 @@ class ActionResolutionEngine:
                     "dribble_result": "success",
                     "dribble_target": dribble_target,
                 }
+            if self._just_received(pid, tick):
+                # He is challenged while he takes the ball: a tackle, nobody is taken on.
+                self._dribble_records[pid]["first_touch"] = True
             dribble_consumed.add(dribble_target)
 
         self._heavy_touch(validated_actions, players_by_id, dribble_consumed, tick)
@@ -1448,6 +1453,15 @@ class ActionResolutionEngine:
         self.dribble_consumed = dribble_consumed
         self.move_results = move_results
         return dribble_consumed
+
+    def _ticks_per_second(self) -> float:
+        rate = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "tick_rate", 10)
+        return float(rate) if isinstance(rate, (int, float)) and not isinstance(rate, bool) else 10.0
+
+    def _just_received(self, pid: str, tick: int) -> bool:
+        """Less than half a second since the player got the ball?"""
+        since = self.gsm.get_last_action_tick(pid)
+        return isinstance(since, int) and 0 <= tick - since < FIRST_TOUCH_SECONDS * self._ticks_per_second()
 
     def _heavy_touch(self, actions: dict, players: dict, contested: set[str], tick: int) -> None:
         """The faster a player runs with the ball, the easier he loses it on his own."""
