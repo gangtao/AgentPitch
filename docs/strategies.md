@@ -182,7 +182,7 @@ When `restart_kicker` is your own ID and you have the ball, play it with `Pass`,
 `restart["type"]` is `kick_off`, `free_kick`, `corner_kick`, `throw_in`, `goal_kick`, `penalty` or `dropped_ball`.
 
 - **Who takes it:** the nearest player, the keeper at goal kicks, the highest `penalty` rating at penalties. If somebody of the team returns `Take()` while the ball waits, he takes it instead; of several the nearest.
-- **Free kicks within 34 m of the goal** are taken after about 3 seconds. Opponents must stay 9.15 m away. The engine builds no wall: a strategy that wants one sends players there. Tactics that are described do it by themselves.
+- **Free kicks within 42 m of the goal** are taken after about 8 seconds, so that both teams can take up positions: get your players back and give each attacker a marker. Opponents must stay 9.15 m away. The engine builds no wall: a strategy that wants one sends players there. Tactics that are described do it by themselves.
 - **Penalties:** everyone else but the keeper waits outside the area. The taker chooses a side with the angle of `Shoot`: more than about 5 degrees is a side, less is the middle. The keeper dives with a `Move` along his line (`dy` 1 or -1, at least half speed) or waits with `Hold()`. Ratings give the chance to score. It falls by 0.18 when the keeper guesses the side and rises by 0.18 when he goes the wrong way. Into the middle it falls by 0.25 if he waits. A taker who does not shoot within 2 seconds gets a side by chance. After a save the ball can be loose.
 
 ### Substitutions
@@ -203,6 +203,7 @@ The pitch behaves like a real one:
 - **Aerial duels** favour reach, `strength` and `jumping`. `heading` decides how clean and accurate the header is.
 - **First touch:** `Move(dx, dy, speed, touch=...)` says what a player does with a loose ball that reaches him on the way. With `Shoot` he heads a high ball at the goal (`angle` and `height` choose the spot), with `Pass` to a place, with `Clear` he knocks it away at once, high or low. A low ball he controls first unless he wants to clear it. `power` does not count here. Without `touch` he follows his instinct: a header at goal when close to it, away in front of his own goal, otherwise to a team-mate; a low ball in front of his own goal goes behind when an opponent is close.
 - **Players** need more than a second to reach top speed and about 5 m to stop from it. Lower the `speed` of a `Move` before reaching the target.
+- **Taking a man on:** `dribbling` and `speed` against the `strength` of the defender. A defender who comes in at full speed the other way has to undo his run first and loses up to 40% of his power in the duel; one who stands his ground, backs off or runs along with the carrier has it easier. So stop or cut when somebody rushes at you, and do not rush at a dribbler.
 - **Loose balls:** `ball.path` shows where the ball is going. Nobody goes there unless the strategy sends him, not even the team-mate a pass was meant for.
 - **Kicks on the run** are inaccurate, worst of all back across the body. Slow down before a long pass.
 - **Keepers** save by reaction time and reach: close shots into the corner are hard, long shots at the body are easy.
