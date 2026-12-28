@@ -9,7 +9,7 @@
 # --- description ---
 SLOTS = None      # line and side (+ = left) of each player in roster order; None: from the roles in the squad
 SLOTS_BACK = None      # the same without the ball
-PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
+PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
 # --- end of description ---
 HOOKS = {}      # the team's own code: name of the moment → function
 NOTES = {}      # what that code wants to remember
@@ -379,6 +379,8 @@ def decide(game_state, player_state, history):
             spots = [(0, 0)]
             if p["role"] != "GK" and L < 40.0 and a > 0.2:
                 spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.2 + 0.04 * vision]
+                if T["through"] > 0.02 and a > off - 0.15:
+                    spots += [(9, 0), (17, 0)]
             for k, x in enumerate(spots):
                 loft, power = None, None
                 if k == 0:
@@ -431,8 +433,10 @@ def decide(game_state, player_state, history):
                 a1 = adv(lead)
                 out = len([1 for o in ahead_ if ba < o < a1])
                 gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + T["out"] * drive * out * (0.7 + 2.0 * near)
-                if k and a1 > off:
+                if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
+                if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
+                    gain += 0.02 * (T["serve"] - 1.0)      # a cross by another name
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
@@ -692,7 +696,7 @@ def decide(game_state, player_state, history):
                     m = lane(pos, t)
                     low = chance(1.28 + 0.168 * m - 0.059 * dist(pos, t) + 0.079 * near_opp(t) + 0.05 * press)
                     for s, loft in ((air * CROSSED * (0.7 + 0.6 * T["cross"]), 26.0), (low * 0.8 if m > 0.3 else 0.0, None)):
-                        s = s * xg(t)
+                        s = s * xg(t) * T["serve"]
                         if s > bs:
                             best, bs = (t if run_in else ahead_of(p, loft), loft), s
                 if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) and not (adv(pos) < 0.9 and dice(911) < 0.07 * (player_state["dribbling"] - 10.0)):
@@ -718,7 +722,7 @@ def decide(game_state, player_state, history):
             if rival is not None and ahead < 6.0 and crowded < 3 and adv(pos) > 0.45:
                 # one against one in their half: whoever can dribble takes him on
                 carry += 0.03 * max(0.0, player_state["dribbling"] - 10.0) / 8.0 * (1.0 if line in ("WG", "WM", "AM", "ST") else 0.5)
-            carry += 0.005 * (T["dribble"] - 1.0)
+            carry += (0.03 if ahead < 7.0 else 0.012) * (T["dribble"] - 1.0)      # told to take people on, or not to
             carry += slip(1) - 0.004 * max(0, crowded - 1) - 0.4 * peril(pos)
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
                 away = clearance()
@@ -829,7 +833,8 @@ def decide(game_state, player_state, history):
         corner_against = not attacking and ba < 0.06 and abs(bp[1] - cy) > H * 0.36
         if corner_for:
             spots = {"CB": (0.9, 1.0), "ST": (0.93, 0.0), "WG": (0.91, -1.0), "AM": (0.86, 0.3), "WM": (0.91, -1.0), "CM": (0.895, 0.2)}      # around the penalty spot: they run in when the ball comes
-            if T["corner"] == "short" and line in ("WG", "WM", "AM") and side * d * (bp[1] - cy) >= 0 and dist(pos, bp) < 34.0:
+            if T["corner"] == "short" and kicker != me_id and line not in ("CB", "ST") and not [
+                    1 for q, p in mates if q != kicker and p["role"] in ("MID", "FWD") and S[int(q.split("_")[-1])][0] != "ST" and dist(p["position"], bp) < dist(pos, bp)]:
                 return go((bp[0] - d * 7.0, bp[1] + (gy - bp[1]) * 0.25), 0.85)
             if line in spots and not (T["forward"] < -0.05 and line not in ("CB", "ST")) or line in ("FB", "WB", "DM") and T["forward"] > 0.1:
                 s = spots.get(line, (0.87, 0.5))
@@ -904,10 +909,10 @@ def decide(game_state, player_state, history):
                 if their_ball and P[cid]["dribbling"] >= 17:
                     close = 1.8     # two against one
                 return go((cp[0] - d * close, cp[1] + (gy - cp[1]) * 0.18), 0.95 if mine > 9 else 0.65)
-            if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < 18.0:
+            if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < (25.0 if chase else 18.0):
                 # one more: he closes the side the ball could go to
                 turn = 1.0 if pos[1] > cp[1] else -1.0
-                return go((cp[0] - d * 2.0, cp[1] + turn * 4.0), 0.9)
+                return go((cp[0] - d * 2.0, cp[1] + turn * 4.0), 1.0 if chase else 0.9)
         # The ball is past me, or about to be: get back on the goal side of it first. He looks a moment ahead.
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
         beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE.get(line, -8.0))

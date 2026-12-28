@@ -22,16 +22,17 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "width": (1.0, 0.7, 1.25, "spread in possession"),
     "overlap": (0.55, 0.0, 1.0, "how high the full-backs go, and how often they overlap"),
     "cross": (0.5, 0.0, 1.2, "how readily wide players cross"),
+    "serve": (1.0, 0.0, 4.0, "what a cross is worth against other passes"),
     "commit": (0.8, 0.0, 1.0, "how many men join the attack"),
     "behind": (0.55, 0.0, 1.0, "how often forwards run in behind"),
     "mark": (0.55, 0.0, 1.0, "how far from his place a defender picks up a man"),
-    "left": (0.0, -1.0, 1.0, "side of the attack: + left, - right"),
+    "left": (0.0, -4.0, 4.0, "side of the attack: + left, - right"),
     "shoot": (0.014, 0.004, 0.06, "how good a chance must be before he shoots"),
     "long": (0.8, 0.0, 1.4, "how readily he shoots from outside the box"),
     "look": (26.0, 4.0, 70.0, "ticks a man with room takes before he plays the ball"),
     "fear": (1.0, 0.3, 2.5, "how much a lost ball weighs when he passes"),
-    "through": (0.0, -0.03, 0.05, "extra worth of a pass behind the last defender"),
-    "toward": (0.0, -1.5, 1.5, "passes to the wing (+) or inside (-)"),
+    "through": (0.0, -0.05, 0.12, "extra worth of a pass behind the last defender"),
+    "toward": (0.0, -5.0, 5.0, "passes to the wing (+) or inside (-)"),
     "dribble": (1.0, 0.2, 4.0, "how readily he takes on a defender"),
     "inside": (0, -1, 1, "wide men with the ball: 1 cut inside, -1 go outside"),
     "early": (0, 0, 1, "1: crosses early instead of going to the goal line"),
@@ -89,14 +90,14 @@ TEAM = _all(
     Setting("possession", "Passing", "Keeping the ball", "What the ball is worth to the team when nothing is on.", {
         "take_risks": {"keep": 0.35}, "normal": {}, "keep_it": {"keep": 1.5}}),
     Setting("through_balls", "Passing", "Through balls", "Passes behind their last defender.", {
-        "rarely": {"through": -0.015}, "normal": {}, "often": {"through": 0.012}}),
+        "rarely": {"through": -0.03}, "normal": {}, "often": {"through": 0.05}}),
     Setting("attack_down", "Passing", "Side of the attack", "Where the attacks go.", {
-        "left": {"left": 0.8}, "both_sides": {}, "right": {"left": -0.8}, "wings": {"toward": 1.0}, "middle": {"toward": -1.0}}),
+        "left": {"left": 1.6}, "both_sides": {}, "right": {"left": -1.6}, "wings": {"toward": 3.0}, "middle": {"toward": -3.0}}),
     # ---- final third
     Setting("runs_in_behind", "Final third", "Runs in behind", "How often the forwards start behind the last line.", {
         "rarely": {"behind": 0.15}, "normal": {}, "often": {"behind": 0.95}}),
     Setting("crossing", "Final third", "Crossing", "Crosses from the wings; early ones come before the goal line is reached.", {
-        "rarely": {"cross": 0.0}, "normal": {}, "often": {"cross": 1.0}, "early": {"cross": 1.0, "early": 1}}),
+        "rarely": {"cross": 0.0, "serve": 0.25}, "normal": {}, "often": {"cross": 1.0, "serve": 2.0}, "early": {"cross": 1.0, "serve": 1.6, "early": 1}}),
     Setting("dribbling", "Final third", "Dribbling", "How readily players take on an opponent.", {
         "less": {"dribble": 0.5}, "normal": {}, "more": {"dribble": 2.2}}),
     Setting("shooting", "Final third", "Patience in front of goal", "Work the ball into the box, or shoot at the first chance.", {
@@ -154,11 +155,11 @@ PLAYER = _all(
     Setting("passing", "Passing", "Passing", "Shorter or more direct than the team.", {
         "shorter": {"direct+": -0.35}, "normal": {}, "more_direct": {"direct+": 0.4}}),
     Setting("risk", "Passing", "Risk", "Only safe passes, or the difficult one that opens the defence.", {
-        "safe": {"fear*": 1.6, "through+": -0.01}, "normal": {}, "risky": {"fear*": 0.6, "through+": 0.012}}),
+        "safe": {"fear*": 1.6, "through+": -0.02}, "normal": {}, "risky": {"fear*": 0.6, "through+": 0.03}}),
     Setting("direction", "Passing", "Direction", "Where he looks first.", {
-        "inside": {"toward": -1.1}, "left": {"left": 0.9}, "normal": {}, "right": {"left": -0.9}, "outside": {"toward": 1.1}}),
+        "inside": {"toward": -4.5}, "left": {"left": 2.6}, "normal": {}, "right": {"left": -2.6}, "outside": {"toward": 4.5}}),
     Setting("crossing", "Passing", "Crossing", "Crosses when he is out wide.", {
-        "less": {"cross+": -0.5}, "normal": {}, "more": {"cross+": 0.5}, "early": {"cross+": 0.5, "early": 1}}),
+        "less": {"cross+": -0.5, "serve*": 0.3}, "normal": {}, "more": {"cross+": 0.5, "serve*": 2.2}, "early": {"cross+": 0.5, "serve*": 1.7, "early": 1}}),
     Setting("pressing", "Without the ball", "Pressing", "Go to the ball earlier or later than the team.", {
         "less": {"press+": -0.3}, "normal": {}, "more": {"press+": 0.35}}),
     Setting("marking", "Without the ball", "Marking", "Guard the zone, or stay close to a man.", {

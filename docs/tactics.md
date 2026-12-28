@@ -28,7 +28,11 @@ changes:
     team: {mentality: very_attacking, passing: more_direct}
 ```
 
-Save it in Design → Strategies, or put the file into the `strategies/` folder of the data directory. From then on it is a strategy like any other: a team can play it, and it takes part in matches, series, cups, leagues and [tactics packs](packs.md).
+![A tactic as a form: the team on the left, the settings of the chosen player on the right](imgs/strategy/tactic-form.png)
+
+**Design → Strategies → New strategy → Describe it** opens the form: choose a formation and a style, then change settings for the team or click a player. The tab *Text* shows the same description as above; both can be edited. Options you have chosen are filled, underlined ones come from the style, the role or the base tactic. Click a chosen option again to go back to that.
+
+You can also put the file into the `strategies/` folder of the data directory. From then on it is a strategy like any other: a team can play it, and it takes part in matches, series, cups, leagues and [tactics packs](packs.md).
 
 ## What inherits from what
 
@@ -301,16 +305,17 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `width` | 1.0 | 0.7 | 1.25 | spread in possession |
 | `overlap` | 0.55 | 0.0 | 1.0 | how high the full-backs go, and how often they overlap |
 | `cross` | 0.5 | 0.0 | 1.2 | how readily wide players cross |
+| `serve` | 1.0 | 0.0 | 4.0 | what a cross is worth against other passes |
 | `commit` | 0.8 | 0.0 | 1.0 | how many men join the attack |
 | `behind` | 0.55 | 0.0 | 1.0 | how often forwards run in behind |
 | `mark` | 0.55 | 0.0 | 1.0 | how far from his place a defender picks up a man |
-| `left` | 0.0 | -1.0 | 1.0 | side of the attack: + left, - right |
+| `left` | 0.0 | -4.0 | 4.0 | side of the attack: + left, - right |
 | `shoot` | 0.014 | 0.004 | 0.06 | how good a chance must be before he shoots |
 | `long` | 0.8 | 0.0 | 1.4 | how readily he shoots from outside the box |
 | `look` | 26.0 | 4.0 | 70.0 | ticks a man with room takes before he plays the ball |
 | `fear` | 1.0 | 0.3 | 2.5 | how much a lost ball weighs when he passes |
-| `through` | 0.0 | -0.03 | 0.05 | extra worth of a pass behind the last defender |
-| `toward` | 0.0 | -1.5 | 1.5 | passes to the wing (+) or inside (-) |
+| `through` | 0.0 | -0.05 | 0.12 | extra worth of a pass behind the last defender |
+| `toward` | 0.0 | -5.0 | 5.0 | passes to the wing (+) or inside (-) |
 | `dribble` | 1.0 | 0.2 | 4.0 | how readily he takes on a defender |
 | `inside` | 0 | -1 | 1 | wide men with the ball: 1 cut inside, -1 go outside |
 | `early` | 0 | 0 | 1 | 1: crosses early instead of going to the goal line |

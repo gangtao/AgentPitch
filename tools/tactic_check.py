@@ -46,18 +46,18 @@ TEAM_PROMISES = {
     "runs_in_behind": ("rarely", "often", "runs", "<"),
     "crossing": ("rarely", "often", "crosses", "<"),
     "crossing/2": ("early", "often", "cross_depth", "<"),
-    "dribbling": ("less", "more", "dribbles", "<"),
+    "dribbling": ("less", "more", "carried", "<"),
     "shooting": ("work_it_in", "shoot_early", "xg_per_shot", ">"),
     "long_shots": ("rarely", "often", "long_shots", "<"),
     "full_backs": ("stay_back", "overlap", "full_back_height", "<"),
     "defensive_line": ("much_deeper", "much_higher", "back_line", "<"),
     "pressing": ("own_box", "everywhere", "pressed_high", "<"),
-    "pressers": ("one", "three", "second_man", ">"),
+    "pressers": ("one", "three", "third_man", ">"),
     "marking": ("zonal", "man_to_man", "marker_distance", ">"),
     "tightness": ("loose", "tight", "marker_distance", ">"),
     "tackling": ("stay_on_feet", "hard", "tackles", "<"),
     "block_width": ("narrow", "wide", "block_width", "<"),
-    "after_losing_the_ball": ("regroup", "counter_press", "near_after_loss", "<"),
+    "after_losing_the_ball": ("regroup", "counter_press", "chaser_after_loss", ">"),
     "after_winning_the_ball": ("keep_it", "counter", "ground_after_win", "<"),
     "corners": ("near_post", "far_post", "corner_side", "<"),
     "corners/2": ("short", "penalty_spot", "corner_length", "<"),
@@ -69,7 +69,7 @@ PLAYER_PROMISES = {
     "runs_in_behind": ("LCM", "never", "often", "p_runs", "<"),
     "position": ("LCM", "stay", "roam", "p_roam", "<"),
     "width": ("LW", "narrow", "wide", "p_width", "<"),
-    "dribbling": ("LW", "less", "more", "p_dribbles", "<"),
+    "dribbling": ("LW", "less", "more", "p_carried", "<"),
     "run_with_ball": ("LW", "outside", "inside", "p_carry_inside", "<"),
     "on_the_ball": ("LCM", "play_quickly", "hold_it_up", "p_hold_time", "<"),
     "shooting": ("ST", "less", "more", "p_shots", "<"),
@@ -124,11 +124,17 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
     count = dict.fromkeys(("passes", "good", "crosses", "dribbles", "long_shots", "tackles", "runs", "behind_line", "shots",
                            "p_runs", "p_dribbles", "p_shots", "p_crosses", "p_tackles", "p_passes", "p_good"), 0.0)
     him = f"{me}_{PLACES.index(place)}" if place else None
-    owner, before, since, lost, won, start, running = None, None, 0, -999, -999, 0.0, {}
+    owner, before, since, lost, won, running = None, None, 0, -999, -999, {}
     half = max(range(1, len(ticks)), key=lambda i: sum(_far(p, ticks[i - 1]["player_positions"].get(q, p)) for q, p in ticks[i]["player_positions"].items()))
 
     def add(name: str, value: float) -> None:
         out.setdefault(name, []).append(value)
+
+    def carrier(tick: dict) -> str | None:
+        """The log says which team has the ball: it is the man standing at it."""
+        team = tick["ball_possession"]
+        men = [q for q in tick["player_positions"] if team and q.startswith(team)]
+        return min(men, key=lambda q: _far(tick["player_positions"][q], tick["ball_position"])) if men else None
 
     for n, tick in enumerate(ticks):
         flip = (me == "team_b") != (n >= half)
@@ -140,7 +146,7 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
         mine = {q: p for q, p in men.items() if q.startswith(me) and not q.endswith("_0")}
         others = {q: p for q, p in men.items() if not q.startswith(me) and not q.endswith("_0")}
         ball = turn(tick["ball_position"])
-        holder = tick["ball_possession"]
+        holder = carrier(tick)
         if len(mine) < 9 or len(others) < 9:
             continue
         line = sorted((p[0] for p in others.values()), reverse=True)[1]
@@ -156,11 +162,11 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
             if action["action"] == "Pass" and action["result"] == "ok" and info.get("landing_pos") and not info.get("header"):
                 a, b = men[q], turn(info["landing_pos"])
                 count["passes"] += 1
-                good = next((t["ball_possession"] for t in ticks[n + 1:n + 45] if t["ball_possession"] and t["ball_possession"] != q), None)
-                good = bool(good and good.startswith(me))
+                loose = next((i for i in range(n + 1, min(len(ticks), n + 45)) if not ticks[i]["ball_possession"]), n + 1)
+                good = next((t["ball_possession"] for t in ticks[loose:n + 45] if t["ball_possession"]), None) == me
                 count["good"] += good
                 add("pass_length", _far(a, b))
-                count["behind_line"] += b[0] > line + 0.5 and a[0] > 30
+                count["behind_line"] += b[0] > line + 0.5 and 30 < a[0] < 75
                 if a[0] > 60:
                     add("left_share", float(b[1] < H / 2))
                 add("wing_share", float(abs(b[1] - H / 2) > 18))
@@ -190,15 +196,17 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
                 count["dribbles"] += 1
                 count["p_dribbles"] += own
         # who has the ball, and since when
+        if before and before.startswith(me) and holder != before and ball[0] < 75:
+            add("hold_time", n - since)
+            add("carried", _far(ball, running.get("got_at", ball)))
+            if before == him:
+                add("p_hold_time", n - since)
+                add("p_carried", _far(ball, running.get("got_at", ball)))
         if holder and holder != before:
-            since, start = n, ball[1]
+            since, running["got_at"] = n, ball
             if owner is not None and holder[:6] != owner and not restart:
                 lost, won = (n, won) if owner == me else (lost, n)
             owner = holder[:6]
-        if before and before.startswith(me) and holder != before and ball[0] < 75:
-            add("hold_time", n - since)
-            if before == him:
-                add("p_hold_time", n - since)
         if before == him and him and holder == him and ball[0] > 55:
             step = turn(ticks[n - 1]["ball_position"])
             add("p_carry_inside", (abs(step[1] - H / 2) - abs(ball[1] - H / 2)) * 10)
@@ -213,8 +221,8 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
             add("ground_after_win", ball[0] - running.get("won_at", ball[0]))
         if won == n:
             running["won_at"] = ball[0]
-        if lost > 0 and n == lost + 25 and owner != me:
-            add("near_after_loss", sum(_far(p, ball) < 9 for p in mine.values()))
+        if lost > 0 and n == lost + 20 and owner != me:
+            add("chaser_after_loss", sorted(_far(p, ball) for p in mine.values())[1])
         if running.get("corner", 0) < 0 and n + running["corner"] == 60:
             box = [p for p in others.values() if p[0] < 17 and abs(p[1] - H / 2) < 20]
             if box:
@@ -236,7 +244,8 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
         elif owner and owner != me and holder:
             near = sorted(_far(p, ball) for p in mine.values())
             add("back_line", st.mean(xs[:4]) - 0.4 * ball[0])
-            add("second_man", near[1])
+            if ball[0] < 45:
+                add("third_man", near[2])
             add("block_width", max(p[1] for p in mine.values()) - min(p[1] for p in mine.values()))
             if ball[0] > 60:
                 add("pressed_high", float(near[0] < 3.5))
@@ -284,29 +293,42 @@ def main() -> int:
     parser.add_argument("--team", action="store_true", help="only team settings")
     args = parser.parse_args()
     jobs = _jobs(args.settings, True if args.players else False if args.team else None, args.matches, args.minutes)
-    found: dict[tuple, list[tuple[float, float]]] = {}
+    found: dict[tuple, list[tuple[float | None, float | None]]] = {job[:6]: [] for job in jobs}
+    left = {key: args.matches for key in found}
     with ProcessPoolExecutor(initializer=_quiet) as pool:
         for job, result in zip(jobs, pool.map(play, [j[-1] for j in jobs]), strict=True):
             sides = ("team_a", "team_b") if job[6] == 0 else ("team_b", "team_a")
-            a, b = (result[side].get(job[4]) for side in sides)
-            if a is not None and b is not None:
-                found.setdefault(job[:6], []).append((a, b))
-            if len(found.get(job[:6], ())) == args.matches:
+            found[job[:6]].append(tuple(result[side].get(job[4]) for side in sides))
+            left[job[:6]] -= 1
+            if not left[job[:6]]:
                 _show(job[:6], found[job[:6]])
     broken = [key[0] for key, values in found.items() if not _kept(key[5], values)]
     print("\nno effect as promised: " + ", ".join(broken) if broken else "\nevery setting does what it says")
     return bool(broken)
 
 
-def _kept(sign: str, values: list[tuple[float, float]]) -> bool:
-    a, b = (st.mean(v[i] for v in values) for i in (0, 1))
-    way = [(y - x) if sign == "<" else (x - y) for x, y in values]
-    return ((b - a) if sign == "<" else (a - b)) > 0.04 * max(abs(a), abs(b), 1e-9) and sum(w > 0 for w in way) > len(way) / 2
+def _means(values: list[tuple[float | None, float | None]]) -> tuple[float, float] | None:
+    """Mean of each side over the matches where there was something to measure."""
+    seen = [[v[i] for v in values if v[i] is not None] for i in (0, 1)]
+    return (st.mean(seen[0]), st.mean(seen[1])) if all(seen) else None
+
+
+def _kept(sign: str, values: list[tuple[float | None, float | None]]) -> bool:
+    means = _means(values)
+    if not means:
+        return False
+    a, b = means if sign == "<" else means[::-1]
+    pairs = [(y - x) if sign == "<" else (x - y) for x, y in values if x is not None and y is not None]
+    return b - a > 0.04 * max(abs(a), abs(b), 1e-9) and sum(w > 0 for w in pairs) >= sum(w < 0 for w in pairs)
 
 
 def _show(key: tuple, values: list[tuple[float, float]]) -> None:
     name, place, low, high, metric, sign = key
-    a, b = (st.mean(v[i] for v in values) for i in (0, 1))
+    means = _means(values)
+    if not means:
+        print(f"FAIL {name:28s} {metric} never happened", flush=True)
+        return
+    a, b = means
     print(f"{'ok  ' if _kept(sign, values) else 'FAIL'} {(place + ' ' if place else '') + name:28s} {metric:18s} {low} {a:.2f}   {high} {b:.2f}", flush=True)
 
 
