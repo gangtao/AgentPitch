@@ -553,13 +553,16 @@ window.Pitch3D = (function () {
           if (a.result !== "ok" && a.action !== "Tackle") continue;
           if (d.header) {
             const high = Number.isFinite(d.contact_height) ? d.contact_height : 2.2;
-            const jump = (who) => Math.max(0, high - tallOf(who, tick) + 0.05);
-            add(pid, { kind: "header", tick, to: 5, jump: jump(pid) });
+            // He meets it with his forehead, and against an opponent nobody waits for it with both feet on the ground.
+            const near = (other, metres) => other !== pid && side(other) !== side(pid)
+              && Math.hypot(at[other][0] - at[pid][0], at[other][1] - at[pid][1]) < metres;
+            const fight = high > 1.7 && at[pid] && Object.keys(at).some((other) => near(other, 3));
+            const jump = (who) => Math.max(fight ? 0.3 : 0, high - tallOf(who, tick) + 0.12);
+            add(pid, { kind: "header", tick, to: 6, jump: jump(pid) });
             // Whoever challenges for it goes up as well.
-            for (const [other, spot] of Object.entries(at)) {
-              if (other !== pid && high > 1.9 && side(other) !== side(pid)
-                  && Math.hypot(spot[0] - at[pid][0], spot[1] - at[pid][1]) < 1.8) {
-                add(other, { kind: "header", tick: tick + 0.6, to: 5, jump: 0.8 * jump(other), beaten: true });
+            if (fight) {
+              for (const other of Object.keys(at)) {
+                if (near(other, 2.4)) add(other, { kind: "header", tick: tick + 0.6, to: 6, jump: 0.8 * jump(other), beaten: true });
               }
             }
           } else if (a.action === "Pass" || a.action === "Shoot" || a.action === "Clear") {
@@ -663,7 +666,7 @@ window.Pitch3D = (function () {
       const limbs = (list, i, w, values) => { for (const k in values) blend(list[i], k, values[k], w); };
       const w = {
         kick: () => curve([[-3.5, 0], [-1.8, 1], [2.5, 1], [6, 0]], off),
-        header: () => curve([[-5, 0], [-3, 1], [2.5, 1], [5, 0]], off),
+        header: () => curve([[-6, 0], [-3.5, 1], [3, 1], [6, 0]], off),
         throw: () => curve([[-9, 0], [-7, 1], [2, 1], [5, 0]], off),
         lunge: () => curve([[-2.5, 0], [0, 1], [2, 1], [6, 0]], off),
         slide: () => curve([[-3, 0], [0, 1], [4, 1], [7, 0]], off),
@@ -683,7 +686,7 @@ window.Pitch3D = (function () {
         limbs(arms, left, w, { up: -0.7 * hard, elbow: 0.5, out: 0.2 + 0.4 * hard });
         blend(out, "lean", act.goal ? 0.1 : -0.12 * hard, w); blend(out, "flight", 0, w); blend(out, "twist", 0.3 * hard * (left ? 1 : -1), w);
       } else if (act.kind === "header") {
-        if (act.jump > 0.04) out.lift = act.jump * Math.max(0, 1 - (off / 3.4) ** 2);
+        if (act.jump > 0.04) out.lift = act.jump * Math.max(0, 1 - (off / 3.8) ** 2);
         const air = act.jump > 0.12 ? w : w * 0.4;
         limbs(legs, 0, air, { thigh: -0.25, knee: 1.0 }); limbs(legs, 1, air, { thigh: 0.2, knee: 0.9 });
         for (const i of [0, 1]) limbs(arms, i, air, { up: 0.5, elbow: 0.9, out: 0.75 });
