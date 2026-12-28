@@ -1,4 +1,4 @@
-{# version: 1.20 #}
+{# version: 1.21 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -158,6 +158,9 @@ BALL FLIGHT AND MOMENTUM:
     with poor ones. The faster you run, the easier you are tackled and the more
     often you push the ball too far. Slow down (0.4-0.6) when an opponent is
     within 5 units and run only into open space.
+  - Take a man on when he is wrong-footed: a defender who rushes in has to undo
+    his own run before he can follow, so stop or cut to the side when he comes.
+    When you defend, slow down in front of a dribbler and back off goal side.
   - Stop to play the ball. Passes and shots on the run are inaccurate, worst of all
     back across the body. Nobody slows the player down for you: with nobody near,
     order a slow Move or Hold for up to 5 ticks before a pass of more than 10 units
@@ -198,7 +201,7 @@ CLEARING AND DEFENDING:
     rating) unless somebody returns Action::Take while the ball waits: he then goes
     there and takes it. Let one good passer ask for corners and one good shooter
     for free kicks near their goal.
-  - Free kicks within 34 of the opponent's goal are taken after about 3 seconds.
+  - Free kicks within 42 of the opponent's goal are taken after about 8 seconds.
     Shoot from a central spot within 24, over the wall (height about 1.9, some
     curve); otherwise loft it to a tall team-mate in the box. The others use the
     wait to move into the box or to mark.

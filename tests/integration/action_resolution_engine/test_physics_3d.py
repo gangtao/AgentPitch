@@ -289,3 +289,22 @@ class TestOnlyShotsAreSaved:
         stops = self._stops(build, Shoot(0.0, 20))
         saves = [s for s in stops if s.get("goalkeeper_save") in ("success", "blocked")]
         assert saves and all(s["saved_from"] == "team_a_4" for s in saves)
+
+
+def test_a_defender_who_has_to_turn_loses_the_duel_more_often(build):
+    """Issue #302: what counts is how much of his own run he has to change to stay with the man on the ball."""
+    _, are, _ = build()
+    footing = lambda carrier, defender: are.physics.footing({"velocity": carrier}, {"velocity": defender})  # noqa: E731
+    along, waits = footing((0.5, 0.0), (0.45, 0.05)), footing((0.7, 0.0), (0.0, 0.0))
+    a_little, rushes_past = footing((0.0, 0.3), (-0.3, 0.0)), footing((0.0, 0.3), (-0.5, 0.0))
+    assert along > 1.0 and waits > 1.0
+    assert 0.5 < rushes_past < a_little < 1.0
+
+
+def test_nobody_is_pushed_who_already_makes_way_at_a_free_kick(build):
+    """The engine enforces the 9.15 m. How a defender gets there is his own business (issue #304)."""
+    gsm, are, sandbox = build()
+    _place(gsm, team_b_3=(74.0, 30.0), team_b_2=(74.0, 33.0))
+    are._apply_foul_free_kick("team_b", "team_a", (70.0, 30.0), "team_b_3", gsm.build_tick_snapshot(), 0, {})
+    moves = are._restart_moves(gsm.build_tick_snapshot(), {"team_b_3": Move(dx=1.0, dy=0.2, speed=1.0), "team_b_2": Move(dx=-1.0, dy=0.0, speed=1.0)})
+    assert "team_b_3" not in moves and "team_b_2" in moves
