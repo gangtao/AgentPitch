@@ -42,7 +42,7 @@ def test_a_match_needs_only_teams(client, spawn):
     assert response.status_code == 202
     cmd = spawn.call_args[0][0]
     assert (cmd[cmd.index("--team-a") + 1], cmd[cmd.index("--team-b") + 1]) == ("red", "red5")   # red: from the config
-    assert cmd[cmd.index("--strategy-a") + 1].endswith("baseline.py")
+    assert cmd[cmd.index("--strategy-a") + 1].endswith("baseline.yaml")
 
 
 def test_cup_and_league_of_teams(client, spawn):

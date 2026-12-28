@@ -40,7 +40,7 @@ def test_every_player_is_tried():
 
 
 def test_a_strategy_that_works_is_accepted():
-    assert check(Path("src/strategy/baseline.py").read_text(encoding="utf-8")) is None
+    assert check(Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")) is None
 
 
 def test_an_error_in_one_role_is_found():

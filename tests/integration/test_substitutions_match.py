@@ -18,7 +18,7 @@ from src.foundation.config_models import (
 from src.foundation.formation_and_role_system import compute_anchors
 from src.orchestration.tick_engine import TickEngine
 
-BASELINE = (Path(__file__).parents[2] / "src/strategy/baseline.py").read_text(encoding="utf-8")
+BASELINE = (Path(__file__).parents[2] / "tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
 ROLES = ["GK", "DEF", "DEF", "MID", "FWD"]
 
 

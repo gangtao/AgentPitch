@@ -9,7 +9,7 @@ from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig
 from src.orchestration.tick_engine import TickEngine
 from tests.integration.action_resolution_engine.test_realism_issue_30 import _team
 
-BASELINE = Path("src/strategy/baseline.py").read_text(encoding="utf-8")
+BASELINE = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
 # Works until tick 50, then player 2 asks for a key that does not exist.
 CRASHES = BASELINE.replace("def decide(", "def plan(") + '''
 

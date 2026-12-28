@@ -71,7 +71,7 @@ def _parse_strategy_header(strategy_path: Path) -> dict:
     gen_by = fields.get("generated_by", "")
     if gen_by.startswith("--baseline:"):
         path_str = gen_by.split(":", 1)[1]
-        name = Path(path_str).stem  # "baseline" from "data/strategies/baseline.py"
+        name = Path(path_str).stem  # "baseline" from "data/strategies/baseline.yaml"
     else:
         name = fields.get("llm_model", "unknown")
     try:
