@@ -13,7 +13,7 @@ from src.foundation.action_resolution_engine.engine import ActionResolutionEngin
 
 
 def _make_engine():
-    engine = ActionResolutionEngine(Mock(), Mock(), Mock(), Mock(), Mock())
+    engine = ActionResolutionEngine(Mock(), Mock(), Mock(), Mock())
     engine._ball_just_passed = False
     engine._last_touching_team = None
     engine.gsm.state = Mock()

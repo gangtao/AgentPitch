@@ -493,7 +493,7 @@ canvas.bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; 
     <div class="layer-row" style="border:1px solid var(--line-2);border-bottom:none;background:var(--panel);padding:2.2vh 2vw;display:flex;align-items:center;gap:2vw">
       <div class="layer-num" style="font-family:var(--font);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-dimer);flex-shrink:0;width:4.5vw;text-align:right">02</div>
       <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--ink-dim)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:.7"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-      <div><div class="h-sm">Core Layer</div><div style="font-family:var(--font);font-size:max(11px,.9vw);color:var(--ink-dimer);margin-top:.6vh;line-height:1.55">GSM (GameStateManager) · PMS (PlayerMovementSystem) · BPS (BallPhysicsSystem) · MLS (MatchLogSystem)</div></div>
+      <div><div class="h-sm">Core Layer</div><div style="font-family:var(--font);font-size:max(11px,.9vw);color:var(--ink-dimer);margin-top:.6vh;line-height:1.55">GSM (GameStateManager) · PMS (PlayerMovementSystem) · 3D physics · MLS (MatchLogSystem)</div></div>
     </div>
     <div class="layer-row" style="border:1px solid var(--line-2);background:var(--panel);padding:2.2vh 2vw;display:flex;align-items:center;gap:2vw">
       <div class="layer-num" style="font-family:var(--font);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-dimer);flex-shrink:0;width:4.5vw;text-align:right;line-height:1.4">01<br>BASE</div>
@@ -591,7 +591,7 @@ canvas.bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; 
         </div>
         <div style="width:100%;height:1px;background:rgba(242,164,75,.25)"></div>
         <div style="font-family:var(--font-disp);font-weight:600;font-size:max(13px,1.05vw);line-height:1.25;color:var(--a)">Ball Physics &amp; Goal</div>
-        <div style="font-family:var(--font);font-size:max(11px,.82vw);color:var(--ink-dim);line-height:1.55;flex:1">BPS advances ball. Goal-line crossing, scoring, and goalkeeper save attempts resolved.</div>
+        <div style="font-family:var(--font);font-size:max(11px,.82vw);color:var(--ink-dim);line-height:1.55;flex:1">3D physics flies the ball. Goal-line crossing, scoring, and goalkeeper save attempts resolved.</div>
         <div style="margin-top:auto"><span style="font-family:var(--font);font-size:9px;letter-spacing:.16em;text-transform:uppercase;background:rgba(242,164,75,.12);border:1px solid var(--a);color:var(--a);padding:2px 7px">BPS · Goal</span></div>
       </div>
     </div>

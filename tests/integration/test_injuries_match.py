@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-import src.core.ball_physics_system as bps
 import src.core.player_movement_system as pms
 from src.api.http_server.match_stats import compute_match_stats
 from src.core.game_state_manager import GameStateManager
@@ -25,7 +24,7 @@ def build(tmp_path):
         gsm = GameStateManager(cfg, compute_anchors(cfg))
         gsm.state.phase = "IN_PLAY"
         sandbox = ScriptedSandbox()
-        return gsm, ActionResolutionEngine(gsm, pms, bps, sandbox, None), sandbox
+        return gsm, ActionResolutionEngine(gsm, pms, sandbox, None), sandbox
     return _build
 
 
@@ -36,15 +35,14 @@ def _hurt(gsm, pid, severity):
 class TestPerformance:
     @pytest.mark.parametrize("severity,factor", [("knock", 0.9), ("minor", 0.75), ("major", 0.45)])
     def test_running_slows_by_the_severity_factor(self, build, severity, factor):
-        # Planar model: full speed from the first tick.
-        gsm, are, sandbox = build(injuries_enabled=False, physics_3d_enabled=False)
-        gsm.state.players["team_a_3"]["position"] = (40.0, 5.0)   # clear of everyone
-        start = 40.0
+        gsm, are, sandbox = build(injuries_enabled=False)
+        player = gsm.state.players["team_a_3"]
+        player["position"] = (40.0, 5.0)   # clear of everyone
         _hurt(gsm, "team_a_3", severity)
         sandbox.actions["team_a_3"] = Move(1.0, 0.0, 1.0)
-        are.resolve_tick(1, [])
-        moved = gsm.state.players["team_a_3"]["position"][0] - start
-        assert moved == pytest.approx(14 * 0.05 * factor)
+        for tick in range(1, 50):          # until he is at full speed
+            are.resolve_tick(tick, [])
+        assert player["velocity"][0] == pytest.approx(14 * 0.05 * factor, rel=0.02)
 
     def test_passing_gets_less_accurate(self, build):
         def error(severity):

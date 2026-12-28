@@ -114,11 +114,6 @@ def test_a_better_keeper_saves_more(build):  # noqa: F811
     assert _penalties(build, 120, save=20, penalty=5)["goal"] < _penalties(build, 120, save=1, penalty=20)["goal"]
 
 
-def test_without_3d_physics_penalties_are_still_decided_at_once(build):  # noqa: F811
-    gsm, are, _ = build(seed=3, physics_3d_enabled=False)
-    assert _award(gsm, are, (90.0, 25.0))["penalty_outcome"] in ("goal", "saved")
-
-
 def test_strategies_cannot_delay_a_penalty(build):  # noqa: F811
     gsm, are, sandbox = build(seed=5)
     sandbox.actions[_award(gsm, are, (90.0, 25.0))["kicker_id"]] = Hold()

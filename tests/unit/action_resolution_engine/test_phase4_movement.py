@@ -19,7 +19,6 @@ def mock_dependencies():
     """Create mocked dependencies for ActionResolutionEngine."""
     gsm = MagicMock()
     pms = MagicMock()
-    bps = MagicMock()
     sandbox = MagicMock()
     fallback_handler = MagicMock()
 
@@ -29,7 +28,6 @@ def mock_dependencies():
     return {
         "gsm": gsm,
         "pms": pms,
-        "bps": bps,
         "sandbox": sandbox,
         "fallback_handler": fallback_handler
     }

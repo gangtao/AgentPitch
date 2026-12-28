@@ -64,7 +64,7 @@ def _make_snap_10_players():
 
 @pytest.fixture
 def engine_with_mocked_deps():
-    deps = {name: MagicMock() for name in ("gsm", "pms", "bps", "sandbox", "fallback_handler")}
+    deps = {name: MagicMock() for name in ("gsm", "pms", "sandbox", "fallback_handler")}
     deps["gsm"].build_tick_snapshot.return_value = _make_snap_10_players()
     deps["gsm"].build_player_state.side_effect = lambda pid: {
         "player_id": pid, "position": (50.0, 30.0),
@@ -73,14 +73,9 @@ def engine_with_mocked_deps():
     }
     deps["gsm"].seed = 42
     deps["gsm"].state = MagicMock()
-    deps["gsm"].state._pass_landing_zone = None
     deps["gsm"].state.ball = {"carrier_id": "team_a_2"}
     deps["sandbox"].execute.return_value = SandboxResult(status=ExecutionStatus.SUCCESS, action=Hold())
     deps["pms"].resolve_movement.return_value = ((50.0, 30.0), None)
-    deps["bps"].advance_ball.return_value = {
-        "new_position": (50.0, 30.0), "new_velocity": (0.0, 0.0),
-        "out_of_bounds": False, "controlled_by": None,
-    }
     deps["fallback_handler"].handle.return_value = FallbackResult(action=Hold(), log_event=None)
     return ActionResolutionEngine(**deps), deps
 

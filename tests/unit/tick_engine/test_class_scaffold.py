@@ -85,12 +85,12 @@ def test_no_persistent_self_state(patched_subsystems):
 
 
 def test_are_constructed_with_correct_arg_count(patched_subsystems):
-    """ActionResolutionEngine receives exactly 5 args (gsm, pms, bps, sb, fh)."""
+    """ActionResolutionEngine receives exactly 4 args (gsm, pms, sb, fh)."""
     config = _make_config()
     TickEngine().run_match(config)
     are_call = patched_subsystems["are"].call_args
     args = are_call.args
-    assert len(args) == 5
+    assert len(args) == 4
 
 
 def test_are_first_arg_is_gsm(patched_subsystems):

@@ -25,9 +25,8 @@ from src.foundation.action_resolution_engine import ActionResolutionEngine
 from src.foundation.formation_and_role_system import compute_anchors
 from src.foundation.strategy_storage import read_current
 from src.foundation.simulation_utils import hash_01
-# PMS and BPS are modules with functions, not classes
+# PMS is a module with functions, not a class
 import src.core.player_movement_system as pms_mod
-import src.core.ball_physics_system as bps_mod
 
 
 def _parse_strategy_header(strategy_path: Path) -> dict:
@@ -168,11 +167,8 @@ class TickEngine:
         # 5. PMS - module with functions, not class
         pms = pms_mod
 
-        # 6. BPS - module with functions, not class
-        bps = bps_mod
-
-        # 7. ActionResolutionEngine receives (gsm, pms, bps, sb, fh) in order
-        are = ActionResolutionEngine(gsm, pms, bps, sb, fh)
+        # 6. ActionResolutionEngine receives (gsm, pms, sb, fh) in order
+        are = ActionResolutionEngine(gsm, pms, sb, fh)
 
         # Compile phase (GDD Rule 3) — after subsystem construction, before tick loop
         log_dir = Path(config.output.log_dir)

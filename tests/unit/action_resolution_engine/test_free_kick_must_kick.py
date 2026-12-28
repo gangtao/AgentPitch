@@ -12,16 +12,15 @@ from src.foundation.action_resolution_engine.engine import ActionResolutionEngin
 
 
 def make_engine(auto_kick_ticks=20):
-    gsm, pms, bps, sandbox, fallback = Mock(), Mock(), Mock(), Mock(), Mock()
+    gsm, pms, sandbox, fallback = Mock(), Mock(), Mock(), Mock()
     gsm.seed = 42
     gsm.state = Mock()
-    gsm.state._pass_landing_zone = None
     gsm.config = Mock()
     sim = gsm.config.simulation
     sim.fouls_enabled = True
     sim.action_cooldown_ticks = 0
     sim.restart_auto_kick_ticks = auto_kick_ticks
-    return ActionResolutionEngine(gsm, pms, bps, sandbox, fallback)
+    return ActionResolutionEngine(gsm, pms, sandbox, fallback)
 
 
 def base_snap():

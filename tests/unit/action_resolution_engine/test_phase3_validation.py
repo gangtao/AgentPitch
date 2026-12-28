@@ -17,26 +17,29 @@ def _make_snap_with_carrier(carrier_id: str = "team_a_2") -> dict:
             f"team_a_{i}": {
                 "player_id": f"team_a_{i}",
                 "team": "team_a",
-                "role": "MID"
+                "role": "MID",
+                "position": (50.0, 30.0),
             }
             for i in range(5)
         } | {
             f"team_b_{i}": {
                 "player_id": f"team_b_{i}",
                 "team": "team_b",
-                "role": "MID"
+                "role": "MID",
+                "position": (50.0, 30.0),
             }
             for i in range(5)
         },
         "ball": {"carrier_id": carrier_id},
-        "field": {"width": 100.0, "height": 60.0},
+        "field": {"width": 100.0, "height": 60.0, "goal_top": 35.0, "goal_bottom": 25.0,
+                  "team_a_goal_x": 0.0, "team_b_goal_x": 100.0},
     }
 
 
 @pytest.fixture
 def engine_and_deps():
     """Create engine and mocked dependencies for testing."""
-    deps = {name: MagicMock() for name in ("gsm", "pms", "bps", "sandbox", "fallback_handler")}
+    deps = {name: MagicMock() for name in ("gsm", "pms", "sandbox", "fallback_handler")}
     deps["gsm"].build_tick_snapshot.return_value = _make_snap_with_carrier("team_a_2")
 
     # Default player state with strength=10

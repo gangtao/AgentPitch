@@ -8,7 +8,7 @@ from src.foundation.simulation_utils import hash_01
 
 
 def make_engine():
-    gsm, pms, bps, sandbox, fallback = Mock(), Mock(), Mock(), Mock(), Mock()
+    gsm, pms, sandbox, fallback = Mock(), Mock(), Mock(), Mock()
     gsm.seed = 42
     gsm.state = Mock()
     gsm.config = Mock()
@@ -18,7 +18,7 @@ def make_engine():
     sim.penalty_goal_per_point = 0.015
     sim.penalty_save_per_point = 0.01
     sim.free_kick_exclusion_radius = 9.15
-    return ActionResolutionEngine(gsm, pms, bps, sandbox, fallback)
+    return ActionResolutionEngine(gsm, pms, sandbox, fallback)
 
 
 def live_players():

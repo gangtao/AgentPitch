@@ -50,9 +50,6 @@ const GAME_FIELDS = {
       { key: 'gk_block_speed_factor', label: 'GK BLOCK SPEED FACTOR', min: 0, max: 1, step: 0.01, unit: 'fraction' },
       { key: 'ball_control_range_gk', label: 'BALL CONTROL RANGE GK', min: 0, max: 5, unit: 'units' },
       { key: 'ball_control_range_outfield', label: 'BALL CONTROL RANGE OUTFIELD', min: 0, max: 5, unit: 'units' },
-      { key: 'shot_deflection_min_speed', label: 'SHOT DEFLECTION MIN SPEED', min: 0, max: 10, unit: 'u/tick' },
-      { key: 'shot_deflection_speed_factor_min', label: 'SHOT DEFLECTION FACTOR MIN', min: 0, max: 1, step: 0.01, unit: 'fraction' },
-      { key: 'shot_deflection_speed_factor_max', label: 'SHOT DEFLECTION FACTOR MAX', min: 0, max: 1, step: 0.01, unit: 'fraction' }
     ]
   },
 
@@ -101,10 +98,8 @@ const GAME_FIELDS = {
     title: '── G. REALISM ──',
     fields: [
       { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
-      { key: 'long_shot_save_bonus', label: 'LONG SHOT SAVE BONUS', min: 0, max: 3, step: 0.1, unit: 'extra keeper skill' },
-      { key: 'physics_3d_enabled', label: '3D PHYSICS', type: 'checkbox', unit: 'ball height, flight and bounce, player momentum' },
-      { key: 'crossbar_height', label: 'CROSSBAR HEIGHT', min: 1.5, max: 4, step: 0.01, unit: 'metres (3D physics)' },
-      { key: 'ball_bounce', label: 'BALL BOUNCE', min: 0, max: 0.95, step: 0.01, unit: 'share of speed kept, 3D physics' },
+      { key: 'crossbar_height', label: 'CROSSBAR HEIGHT', min: 1.5, max: 4, step: 0.01, unit: 'metres' },
+      { key: 'ball_bounce', label: 'BALL BOUNCE', min: 0, max: 0.95, step: 0.01, unit: 'share of speed kept' },
       { key: 'ball_rolling_resistance', label: 'ROLLING RESISTANCE', min: 0.1, max: 5, step: 0.1, unit: 'm/s², lower = faster pitch' },
       { key: 'headers_enabled', label: 'HEADERS', type: 'checkbox', unit: 'off: high balls must drop to chest height' },
       { key: 'carry_slowdown', label: 'SLOWER WITH THE BALL', min: 0, max: 2, step: 0.1, unit: 'multiplier, 0 = as fast as without it' },
@@ -386,9 +381,6 @@ function _getDefaultValue(key) {
     gk_block_speed_factor: 0.4,
     ball_control_range_gk: 1.5,
     ball_control_range_outfield: 1.0,
-    shot_deflection_min_speed: 2.0,
-    shot_deflection_speed_factor_min: 0.3,
-    shot_deflection_speed_factor_max: 0.5,
     health_max: 100.0,
     health_drain_factor: 1.0,
     health_floor: 0.6,
@@ -404,8 +396,6 @@ function _getDefaultValue(key) {
     foul_yellow_share: 0.18,
     foul_red_share: 0.006,
     restart_walk_in_enabled: true,
-    long_shot_save_bonus: 0.5,
-    physics_3d_enabled: true,
     ball_bounce: 0.62,
     ball_rolling_resistance: 0.9,
     headers_enabled: true,

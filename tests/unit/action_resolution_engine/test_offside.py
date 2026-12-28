@@ -16,16 +16,15 @@ from src.foundation.action import Pass, Shoot
 
 
 def make_engine(offside_enabled=True):
-    gsm, pms, bps, sandbox, fallback = Mock(), Mock(), Mock(), Mock(), Mock()
+    gsm, pms, sandbox, fallback = Mock(), Mock(), Mock(), Mock()
     gsm.seed = 42
     gsm.state = Mock()
-    gsm.state._pass_landing_zone = None
     gsm.config = Mock()
     gsm.config.simulation = Mock()
     gsm.config.simulation.offside_enabled = offside_enabled
     # cooldown disabled so Phase 7 exclusion logic stays out of the way
     gsm.config.simulation.action_cooldown_ticks = 0
-    return ActionResolutionEngine(gsm, pms, bps, sandbox, fallback)
+    return ActionResolutionEngine(gsm, pms, sandbox, fallback)
 
 
 def base_snap():
@@ -198,7 +197,6 @@ def make_phase7_engine():
     eng = make_engine()
     snap = base_snap()
     eng.gsm.state = Mock()
-    eng.gsm.state._pass_landing_zone = None
     eng.gsm.state.players = {pid: dict(p) for pid, p in snap["players"].items()}
     eng.gsm.state.field = dict(snap["field"])
     eng.gsm.state.ball = {"position": (78.0, 30.0), "velocity": (1.0, 0.0),
@@ -209,16 +207,13 @@ def make_phase7_engine():
 
 
 class TestPhase7OffsideOffence:
-    def _bps_pickup(self, eng, pid, pos=(80.0, 30.0)):
-        eng.bps.advance_ball.return_value = {
-            "new_position": pos, "new_velocity": (0.0, 0.0),
-            "out_of_bounds": False, "controlled_by": pid,
-        }
+    def _picks_up(self, eng, pid):
+        eng.physics.advance_ball.return_value = {"event": "controlled", "by": pid}
 
     def test_flagged_player_controlling_pass_concedes_free_kick(self):
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
-        self._bps_pickup(eng, "team_a_1")
+        self._picks_up(eng, "team_a_1")
         bp_records, goal_records = eng._resolve_phase7(snap, 20)
 
         sys_rec = bp_records["system"]
@@ -246,14 +241,14 @@ class TestPhase7OffsideOffence:
         kicks. The offside restart must not set the exemption marker."""
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
-        self._bps_pickup(eng, "team_a_1")
+        self._picks_up(eng, "team_a_1")
         eng._resolve_phase7(snap, 20)
         assert eng._restart_kick_pid is None
 
     def test_unflagged_pickup_clears_flag_set(self):
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
-        self._bps_pickup(eng, "team_b_1", pos=(76.0, 30.0))
+        self._picks_up(eng, "team_b_1")
         bp_records, _ = eng._resolve_phase7(snap, 20)
         assert bp_records["team_b_1"]["ball_pickup"] == "success"
         assert eng._offside_pids_at_pass == set()
@@ -261,31 +256,20 @@ class TestPhase7OffsideOffence:
     def test_flag_set_survives_untouched_ticks(self):
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
-        eng.bps.advance_ball.return_value = {
-            "new_position": (70.0, 30.0), "new_velocity": (2.0, 0.0),
-            "out_of_bounds": False, "controlled_by": None,
-        }
         eng._resolve_phase7(snap, 20)
         assert eng._offside_pids_at_pass == {"team_a_1"}
 
     def test_deflection_touch_clears_flag_set(self):
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
-        eng.bps.advance_ball.return_value = {
-            "new_position": (70.0, 30.0), "new_velocity": (1.0, 1.0),
-            "out_of_bounds": False, "controlled_by": None,
-            "deflected_by": "team_b_1",
-        }
+        eng.physics.advance_ball.return_value = {"event": "deflected", "by": "team_b_1", "kick": "Pass"}
         eng._resolve_phase7(snap, 20)
         assert eng._offside_pids_at_pass == set()
 
     def test_oob_restart_clears_flag_set_and_arms_exemption(self):
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
-        eng.bps.advance_ball.return_value = {
-            "new_position": (50.0, 0.0), "new_velocity": (0.0, 0.0),
-            "out_of_bounds": True, "controlled_by": None,
-        }
+        eng.physics.advance_ball.return_value = {"event": "out", "position": (50.0, 0.0)}
         eng._last_touching_team = "team_a"
         bp_records, _ = eng._resolve_phase7(snap, 20)
         assert bp_records["system"]["restart_type"] == "throw_in"
@@ -314,7 +298,7 @@ class TestPhase7OffsideOffence:
         eng, snap = make_phase7_engine()
         eng._offside_pids_at_pass = {"team_a_1"}
         eng.gsm.state.players["team_a_1"]["position"] = (99.5, 0.2)
-        self._bps_pickup(eng, "team_a_1", pos=(99.5, 0.2))
+        self._picks_up(eng, "team_a_1")
         bp_records, _ = eng._resolve_phase7(snap, 20)
         x, y = bp_records["system"]["restart_spot"]
         assert 2.0 <= x <= 98.0 and 0.5 <= y <= 59.5

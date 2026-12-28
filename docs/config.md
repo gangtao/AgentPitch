@@ -28,7 +28,7 @@ The Game rules page controls simulation physics and rules for every match. These
 | Duration | `18` | minutes | Simulated length of a match. The match clock always shows 90 minutes; see [Match length](#match-length). |
 | Field Width | `100` | units | Horizontal span of the pitch. |
 | Field Height | `60` | units | Vertical span of the pitch. |
-| Goal Width | `7.32` | units | Distance between the posts. Stored as `goal_height` in config files, a name from the flat model. |
+| Goal Width | `7.32` | units | Distance between the posts. Stored as `goal_height` in config files for historical reasons. |
 | Default Seed | `42` | integer | Random seed used when a match config does not specify one, ensuring reproducible results. |
 
 ### Match length
@@ -97,7 +97,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Offside | `on` | IFAB Law 11: a free kick when an offside player plays a pass. |
 | Fouls and Cards | `on` | Challenges can be fouls: free kick, penalty, yellow or red card. |
 | Foul per Tackle | `0.44` | Chance that a tackle is a foul, for a player with `offensive` 10. It grows in proportion to that rating. |
-| Foul when Dribbled Past | `0.32` | Chance that a defender who has just been dribbled past brings the carrier down (3D physics). |
+| Foul when Dribbled Past | `0.32` | Chance that a defender who has just been dribbled past brings the carrier down. |
 | Caution in own Box | `0.25` | Multiplies both chances inside the player's own penalty area. |
 | Yellow Card Share | `0.18` | Share of fouls that bring a yellow card. |
 | Straight Red Share | `0.006` | Share of fouls that bring a red card. Two yellow cards also send a player off. |
@@ -111,8 +111,6 @@ With these defaults an 18-minute match has about 23 fouls and 4 yellow cards, as
 | Field | Default | Description |
 |-------|---------|-------------|
 | Walk-in Restarts | `on` | Takers of free kicks, throw-ins, corners and goal kicks run to the ball while the clock runs. Off restores the old teleport. |
-| Long Shot Save Bonus | `0.5` | Extra keeper skill against long shots, ramping up from the edge of the penalty area. |
-| 3D Physics | `on` | Simulates ball height, drag, spin, bounce and roll, headers, player momentum and reaction-based saves. Off restores the flat model with constant ball speed. |
 | Crossbar Height | `2.44` | Height of the bar above the grass in metres. |
 | Ball Bounce | `0.62` | Share of its vertical speed the ball keeps in a bounce. `0` = dead ball. |
 | Rolling Resistance | `0.9` | Deceleration of a rolling ball in m/s². Lower = faster pitch. |
