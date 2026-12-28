@@ -1,0 +1,78 @@
+name: Standalone
+
+# Builds a program with its own Python for each system, plays a match and a cup
+# with it, and attaches it to the release. On a pull request that touches the
+# recipe it builds and checks only.
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths: ["standalone/**", ".github/workflows/standalone.yml", "pyproject.toml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-14, name: macos-apple-silicon}
+          - {os: macos-15-intel, name: macos-intel}
+          - {os: windows-latest, name: windows}
+          - {os: ubuntu-22.04, name: linux}      # an old one: programs run on this glibc and newer ones
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the version comes from the tag
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install '.[all]' pyinstaller
+      - run: pyinstaller --noconfirm standalone/agentpitch.spec
+      - name: Play with it
+        run: python standalone/check.py dist/agentpitch/agentpitch${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Pack
+        env:
+          TAG: ${{ github.event.release.tag_name || 'dev' }}
+        run: |
+          cp standalone/README.txt LICENSE dist/agentpitch/
+          file=agentpitch-$TAG-${{ matrix.name }}
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then 7z a -bd "$file.zip" agentpitch > /dev/null; else tar czf "$file.tar.gz" agentpitch; fi
+          ls -la "$file".*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/agentpitch-*.*
+          retention-days: 5
+
+  attach:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # to add files to the release, nothing else
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd files
+          sha256sum agentpitch-* > SHA256SUMS.txt
+          gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" agentpitch-* SHA256SUMS.txt
