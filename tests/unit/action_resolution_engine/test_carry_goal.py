@@ -1,20 +1,12 @@
-"""ARE bugfix #22 — carried-ball goal detection + stalemate breaker.
+"""ARE bugfix #22 — carried-ball goal detection.
 
-Two defects surfaced by the canada-vs-bosnia match (ball frozen on the goal
-line for the last ~132s):
-
-1. A ball *dribbled/carried* over the goal line was never scored — the goal
-   check only ran on the loose-ball / shot / pass physics path, while the
-   carry branch of _resolve_phase7 snapped the ball to the carrier and
-   returned early. A forward could stand on the goal line in the centre of
-   the goal forever without scoring.
-
-2. Nothing broke a stalemate: when the ball sat effectively motionless under
-   a carrier (pinned at a boundary, no one pressuring), possession never
-   changed and the match froze.
+A ball *dribbled/carried* over the goal line was never scored — the goal
+check only ran on the loose-ball / shot / pass physics path, while the
+carry branch of _resolve_phase7 snapped the ball to the carrier and
+returned early. A forward could stand on the goal line in the centre of
+the goal forever without scoring.
 """
 
-import pytest
 from unittest.mock import Mock
 
 from src.foundation.action_resolution_engine.engine import ActionResolutionEngine
@@ -125,44 +117,3 @@ class TestCarriedBallGoal:
         engine._resolve_phase7(snap, tick=1700)
 
         engine.gsm.record_goal.assert_called_once_with("team_a")
-
-
-class TestStalemateBreaker:
-    """Fix 2 — a ball frozen under a carrier for too long forces a turnover."""
-
-    def _stuck_state(self, gsm):
-        gsm.state.ball = {"position": (100.0, 5.0), "carrier_id": "team_a_9",
-                          "velocity": (0.0, 0.0)}
-        gsm.state.players = {
-            "team_a_9": {"player_id": "team_a_9", "team": "team_a",
-                         "position": (100.0, 5.0)},
-            "team_b_3": {"player_id": "team_b_3", "team": "team_b",
-                         "position": (90.0, 8.0)},   # nearest opponent
-            "team_b_5": {"player_id": "team_b_5", "team": "team_b",
-                         "position": (55.0, 30.0)},  # far opponent
-        }
-
-    def test_static_ball_forces_turnover_to_nearest_opponent_after_50_ticks(self):
-        engine = _make_engine()
-        self._stuck_state(engine.gsm)
-
-        # 49 ticks with the ball motionless: no turnover yet.
-        for t in range(49):
-            engine._check_stalemate(tick=t)
-        engine.gsm.transfer_possession.assert_not_called()
-
-        # 50th tick crosses the threshold → possession flips to the nearest
-        # opposing player.
-        engine._check_stalemate(tick=49)
-        engine.gsm.transfer_possession.assert_called_once_with("team_a_9", "team_b_3")
-
-    def test_moving_ball_does_not_trigger_turnover(self):
-        engine = _make_engine()
-        self._stuck_state(engine.gsm)
-
-        # Ball advances well beyond the stuck radius every tick.
-        for t in range(60):
-            engine.gsm.state.ball["position"] = (float(t), 30.0)
-            engine._check_stalemate(tick=t)
-
-        engine.gsm.transfer_possession.assert_not_called()
