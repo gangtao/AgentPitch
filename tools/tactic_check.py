@@ -59,6 +59,7 @@ TEAM_PROMISES = {
     "block_width": ("narrow", "wide", "block_width", "<"),
     "after_losing_the_ball": ("regroup", "counter_press", "chaser_after_loss", ">"),
     "after_winning_the_ball": ("keep_it", "counter", "ground_after_win", "<"),
+    "substitutions": ("early", "late", "first_change", "<"),
     "corners": ("near_post", "far_post", "corner_side", "<"),
     "corners/2": ("short", "penalty_spot", "corner_length", "<"),
     "corner_defence": ("zonal", "man_to_man", "corner_marker", ">"),
@@ -102,7 +103,9 @@ def play(job: tuple) -> dict[str, dict]:
     from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig
     from src.orchestration.tick_engine import TickEngine
 
-    teams = {side: TeamConfig(team_id=name, name=name, players=[PlayerConfig(**p, player_id=f"{side}_{i}") for i, p in enumerate(squad())])
+    bench = [squad()[i] for i in (0, 2, 3, 5, 6, 8, 10)]
+    teams = {side: TeamConfig(team_id=name, name=name, players=[PlayerConfig(**p, player_id=f"{side}_{i}") for i, p in enumerate(squad())],
+                              bench=[PlayerConfig(**{**p, "name": f"{p['name']} 2"}, player_id=f"{side}_{11 + i}") for i, p in enumerate(bench)])
              for side, name in (("team_a", "red_lions"), ("team_b", "blue_sharks"))}
     with tempfile.TemporaryDirectory() as folder:
         config = MatchConfig(match=MatchParams(seed=seed, tick_rate=10, duration_minutes=minutes, field_width=W, field_height=H, match_id="check"),
@@ -126,6 +129,11 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
     him = f"{me}_{PLACES.index(place)}" if place else None
     owner, before, since, lost, won, running = None, None, 0, -999, -999, {}
     half = max(range(1, len(ticks)), key=lambda i: sum(_far(p, ticks[i - 1]["player_positions"].get(q, p)) for q, p in ticks[i]["player_positions"].items()))
+
+    changed = [n for n, tick in enumerate(ticks) for a in tick["actions"]
+               if a["details"].get("substitution") and a["details"]["team"] == me and a["details"]["reason"] == "tactical"]
+    if changed:
+        out["first_change"] = [changed[0] / len(ticks)]
 
     def add(name: str, value: float) -> None:
         out.setdefault(name, []).append(value)

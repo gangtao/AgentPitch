@@ -9,7 +9,7 @@
 # --- description ---
 SLOTS = None      # line and side (+ = left) of each player in roster order; None: from the roles in the squad
 SLOTS_BACK = None      # the same without the ball
-PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
+PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'fresh': 0.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
 TAKERS = {}      # who takes corners, free kicks near their goal and penalties: places in the squad, the first choice first
 # --- end of description ---
 KEEPER = {True: (2.9, 5.2, 10.1, 14.8, 19.7, 22.3, 22.3), False: (1.6, 2.3, 4.5, 8.0, 13.0, 17.0, 17.0)}      # metres off his line, by where the ball is
@@ -46,6 +46,9 @@ PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "
           "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
 # Whom the others look for while the attack is built: the men at the back and in the middle, seldom the striker with a man at his back
 SEEK = {"GK": 0.0, "CB": 0.010, "FB": 0.0, "WB": 0.0, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
+RATED = {"GK": ("save", "save", "skill", "passing"), "DEF": ("strength", "strength", "speed", "skill", "passing"),
+         "MID": ("passing", "passing", "skill", "stamina", "dribbling"), "FWD": ("shooting", "shooting", "speed", "dribbling", "skill")}
+CHANGES = ((0.60, 2), (0.75, 4), (0.87, 5))      # share of the match → how many fresh men are on by then
 SPACES = ((9, 0), (17, 0), (8, 7), (8, -7), (0, 9), (0, -9))   # where a pass can go next to a team-mate: forward, sideways
 
 
@@ -580,6 +583,45 @@ def decide(game_state, player_state, history):
             "go": go, "walk": shift, "meet": meet, "options": options, "play": play, "shot": shot, "clear": clearance,
         })
 
+    def comes_on(bench):
+        """The man who replaces me now, or None. Everybody works out the same list of changes and looks for himself."""
+        now = tick / max(1.0, tick + game_state["ticks_remaining"]) - T["fresh"]
+        planned = max([n for share, n in CHANGES if now >= share] or [0]) - bench["used"]
+        ours = [(p["current_health"], q, p) for q, p in mates + [(me_id, player_state)] if q not in (kicker, cid)]
+        hurt = {"major": 0, "minor": 1}
+        off = [(hurt[p["injury_severity"]], h, q, p) for h, q, p in ours if p.get("injury_severity") in hurt]
+        if now >= 0.55:
+            off += [(2, h, q, p) for h, q, p in ours if h < 50.0 and p.get("injury_severity") not in hurt]
+        off = sorted(off, key=lambda x: x[:3])
+        chosen = [x[2] for x in off]
+        off += [(3, h, q, p) for h, q, p in sorted(ours, key=lambda x: x[:2]) if q not in chosen and p["role"] != "GK"]
+        free, made = list(bench["bench"]), 0
+
+        def worth(p, role):
+            total = 0.0
+            for name in RATED[role]:
+                total += p.get(name, 0)
+            return total / len(RATED[role])
+
+        for why, h, q, p in off:
+            if made >= bench["left"] or why == 3 and made >= planned:
+                break
+            role, best, bs = p["role"], None, None
+            for man in free:
+                if (man["role"] == "GK") != (role == "GK") or why == 3 and man["role"] != role:
+                    continue
+                s = (0 if man["role"] == role else 1 if "MID" in (role, man["role"]) else 2, -worth(man, role), man["id"])
+                if bs is None or s < bs:
+                    best, bs = man, s
+            # a fresh man may be a little weaker, but not much
+            if best is None or why == 3 and worth(best, role) < worth(p, role) * (0.6 + 0.004 * h) - 1.5:
+                continue
+            if q == me_id:
+                return best["id"]
+            free = [man for man in free if man["id"] != best["id"]]
+            made += 1
+        return None
+
     def taker_of(r):
         """Who of us takes this restart; None: whoever is nearest."""
         if r["type"] not in ("corner_kick", "free_kick", "penalty"):
@@ -635,6 +677,12 @@ def decide(game_state, player_state, history):
         own = ask(hook) if hook in HOOKS else None
         if own is not None:
             return own
+
+    # ---------- substitutions ----------
+    if game_state.get("substitutions") is not None and kicker != me_id and cid != me_id:
+        on = comes_on(game_state["substitutions"])
+        if on is not None:
+            return Substitute(on=on)
 
     # ---------- a restart of ours, or theirs near our goal ----------
     restart = game_state.get("restart")

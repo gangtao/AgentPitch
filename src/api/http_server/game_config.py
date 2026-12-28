@@ -153,7 +153,6 @@ class GameConfig(BaseModel):
     max_substitutions: int = Field(default=5, ge=0, le=15, description="Substitutions per team")
     substitution_windows: int = Field(default=3, ge=0, le=15, description="Stoppages in which a team may substitute (half-time is free)")
     extra_time_extra_substitution: bool = Field(default=True, description="One extra substitution and window in extra time")
-    sub_health_threshold: float = Field(default=50.0, ge=0.0, le=1000.0, description="Health below which a player is taken off")
 
     # ── J. Injuries (issue #102) ──
     injuries_enabled: bool = Field(default=True, description="Players can get injured during a match")

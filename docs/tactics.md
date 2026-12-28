@@ -179,6 +179,12 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `after_losing_the_ball` | regroup, **normal**, counter_press | Hunt it at once, or get back into the block first. |
 | `after_winning_the_ball` | keep_it, **normal**, counter | Go forward while they are out of place, or keep the ball and build. |
 
+**Bench**
+
+| Setting | Options | What it does |
+|---|---|---|
+| `substitutions` | early, **normal**, late, only_when_hurt | When fresh men come on: two after an hour, two more after 70 minutes, one near the end, and whoever is worn out. All of it 15 minutes earlier or later, or only for injured men. |
+
 **Set pieces**
 
 | Setting | Options | What it does |
@@ -333,4 +339,5 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `man` | 0.0 | 0.0 | 1.0 | 0 zonal marking, 1 man to man |
 | `gap` | 1.6 | 0.8 | 4.0 | metres between a marker and his man |
 | `compact` | 1.0 | 0.75 | 1.3 | width of the team without the ball |
+| `fresh` | 0.0 | -0.3 | 1.0 | how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt |
 | `corner_zonal` | 0 | 0 | 1 | 1: zonal marking at corners |

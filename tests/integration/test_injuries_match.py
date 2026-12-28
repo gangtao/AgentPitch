@@ -125,7 +125,7 @@ class TestManDown:
             engine._subs = engine._build_substitution_manager(gsm.config, gsm)
         for pid in hurt:
             _hurt(gsm, pid, "major")
-        return gsm, engine._substitute(gsm, "s1")
+        return gsm, engine._replace_players(gsm, {}, "s1", False, frozenset()) + engine._withdraw_injured(gsm, frozenset())
 
     def test_replaced_when_a_change_is_available(self, build):
         gsm, events = self._stoppage(build, hurt=["team_a_1"])

@@ -109,7 +109,8 @@ class TickEngine:
         self._decided_by = "regulation"
         self._shootout = None
         self._subs = None             # SubstitutionManager, or None when unused
-        self._unlogged_subs = []      # changes made while no ticks are recorded
+        self._stoppage = None         # (tick, taker) of the restart that waited in the last tick
+        self._half_began = -10**9     # tick of the last half-time: changes then cost no window
 
     def run_match(
         self,
@@ -236,7 +237,7 @@ class TickEngine:
         self._shootout = None
 
         self._subs = self._build_substitution_manager(config, gsm)
-        self._unlogged_subs = []
+        self._stoppage, self._half_began = None, -10**9
 
         # Publish team rosters into the match log so meta.json includes
         # numbers + roles. Browser uses this to display "A #4" labels.
@@ -510,13 +511,7 @@ class TickEngine:
         if (getattr(sim, "substitutions_enabled", False) is not True
                 or not isinstance(benches, dict) or not any(benches.values())):
             return None
-        return SubstitutionManager(benches, sim, gsm.total_ticks,
-                                   sim.health_max, sim.health_floor)
-
-    def _substitute(self, gsm, stoppage, *, uses_window=True, protected=frozenset()):
-        """Make both teams' changes for this stoppage; returns log details."""
-        events = self._replace_players(gsm, stoppage, uses_window, protected)
-        return events + self._withdraw_injured(gsm, protected)
+        return SubstitutionManager(benches, sim, sim.health_max)
 
     @staticmethod
     def _withdraw_injured(gsm, protected):
@@ -544,12 +539,11 @@ class TickEngine:
                            "player_off": gsm.occupants[slot], "reason": "injury"})
         return events
 
-    def _replace_players(self, gsm, stoppage, uses_window, protected):
+    def _replace_players(self, gsm, wishes, stoppage, free, protected):
         if self._subs is None:
             return []
         events = []
-        for change in self._subs.decide(gsm.state.players, gsm.tick, stoppage,
-                                        uses_window=uses_window, protected=protected):
+        for change in self._subs.make(wishes, gsm.state.players, stoppage, free=free, protected=protected):
             incoming = change["incoming"]
             off_id = gsm.substitute(change["slot"], incoming)
             events.append({
@@ -562,13 +556,25 @@ class TickEngine:
             })
         return events
 
-    def _substitute_at_dead_ball(self, gsm, are):
-        """Changes made while play is stopped for a restart."""
-        stoppage = are.dead_ball()
-        if not isinstance(stoppage, tuple):
-            return []
-        awarded_tick, taker = stoppage
-        return self._substitute(gsm, ("restart", awarded_tick), protected=frozenset({taker}))
+    def _substitutions(self, gsm, are):
+        """Carry out what the strategies asked for in the last tick, if play was stopped then, and tell
+        them whom they can bring on if it is stopped now. Returns log details."""
+        dead = are.dead_ball()
+        dead = dead if isinstance(dead, tuple) else None
+        if dead is None and str(gsm.get_phase()).upper() == "KICK_OFF":
+            dead = (gsm.tick, gsm.state.ball.get("carrier_id"))
+        events = []
+        if self._stoppage is not None:
+            awarded, taker = self._stoppage
+            free = 0 <= awarded - self._half_began <= 1      # Law 3: half-time costs no window
+            wishes = are.substitution_requests if isinstance(are.substitution_requests, dict) else {}
+            stay = frozenset({taker, dead and dead[1], gsm.state.ball.get("carrier_id")})
+            events = self._replace_players(gsm, wishes, awarded, free, stay) + self._withdraw_injured(gsm, stay)
+        self._stoppage = dead
+        if self._subs is not None:
+            free = dead is not None and 0 <= dead[0] - self._half_began <= 1
+            are.benches = {team: self._subs.info(team, dead[0], free=free) for team in ("team_a", "team_b")} if dead else {}
+        return events
 
     def _handle_active_tick(self, gsm, log, are, config):
         """Handle tick in active phases (kick_off, in_play).
@@ -586,8 +592,7 @@ class TickEngine:
         from src.core.match_log_system import TickRecord, ActionRecord
 
         history = log.get_history()
-        substitutions = self._unlogged_subs + self._substitute_at_dead_ball(gsm, are)
-        self._unlogged_subs = []
+        substitutions = self._substitutions(gsm, are)
 
         # Phase 1: snapshot build (timed separately for perf breakdown)
         _t0_tick = _time.perf_counter_ns()
@@ -849,7 +854,6 @@ class TickEngine:
                     gsm.set_phase("FULL_TIME")
                     log.record_phase_transition(gsm.tick, "goal_scored", ft_label)
                 else:
-                    self._unlogged_subs += self._substitute(gsm, ("goal", gsm.tick))
                     self._setup_kickoff(gsm, log, getattr(self, "_conceding_team", "team_a"))
                     log.record_phase_transition(gsm.tick, "goal_scored", "kick_off")
         elif phase_lower == "half_time":
@@ -865,9 +869,7 @@ class TickEngine:
                 # 2026-04-23). Matches real soccer's 15-min break.
                 if hasattr(gsm, "restore_all_health"):
                     gsm.restore_all_health()
-                # Law 3: changes at half-time do not cost a window.
-                self._unlogged_subs += self._substitute(
-                    gsm, ("half_time", gsm.tick), uses_window=False)
+                self._half_began = gsm.tick
                 self._setup_kickoff(gsm, log, self._second_half_kickoff_team)
                 ko_label = "et_second_half" if self._period == "extra_time" else "kick_off"
                 log.record_phase_transition(gsm.tick, "half_time", ko_label)
@@ -963,8 +965,7 @@ class TickEngine:
             gsm.restore_all_health()
         if self._subs is not None:
             self._subs.grant_extra_time()
-            self._unlogged_subs += self._substitute(
-                gsm, ("extra_time", gsm.tick), uses_window=False)
+        self._half_began = gsm.tick
         self._setup_kickoff(gsm, log, et1_kickoff)   # sets phase → KICK_OFF
         log.record_phase_transition(gsm.tick, "full_time", "et_first_half")
 

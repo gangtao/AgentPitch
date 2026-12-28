@@ -47,6 +47,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "man": (0.0, 0.0, 1.0, "0 zonal marking, 1 man to man"),
     "gap": (1.6, 0.8, 4.0, "metres between a marker and his man"),
     "compact": (1.0, 0.75, 1.3, "width of the team without the ball"),
+    "fresh": (0.0, -0.3, 1.0, "how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt"),
     "corner_zonal": (0, 0, 1, "1: zonal marking at corners"),
 }
 
@@ -126,6 +127,9 @@ TEAM = _all(
         "regroup": {"lost": -40}, "normal": {}, "counter_press": {"lost": 40}}),
     Setting("after_winning_the_ball", "Transitions", "After winning the ball", "Go forward while they are out of place, or keep the ball and build.", {
         "keep_it": {"won": -50}, "normal": {}, "counter": {"won": 50}}),
+    # ---- the bench
+    Setting("substitutions", "Bench", "Substitutions", "When fresh men come on: two after an hour, two more after 70 minutes, one near the end, and whoever is worn out. All of it 15 minutes earlier or later, or only for injured men.", {
+        "early": {"fresh": -0.17}, "normal": {}, "late": {"fresh": 0.12}, "only_when_hurt": {"fresh": 1.0}}),
     # ---- set pieces
     Setting("corners", "Set pieces", "Corners", "Where corners go.", {
         "mixed": {}, "near_post": {"corner": "near"}, "middle": {"corner": "middle"}, "far_post": {"corner": "far"},

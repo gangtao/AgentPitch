@@ -1,4 +1,4 @@
-{# version: 1.18 #}
+{# version: 1.19 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -30,6 +30,8 @@ fn decide_logic(gs: &GameState, ps: &PlayerState, hist: &[TickRecord]) -> Action
 //     my_player_id: String,
 //     restart_kicker: Option<String>,  // who must take the restart, if any
 //     restart: Option<Restart { kind: String, team: String, spot: (f64, f64), taker: String }>,
+//     substitutions: Option<Substitutions { left: i32, used: i32, windows: i32, bench: Vec<Reserve> }>,
+//         // Reserve { id: String, role: String, speed, skill, strength, passing, shooting, stamina: i32 }
 // }
 // struct PlayerState {
 //     role: String,           // "GK" | "DEF" | "MID" | "FWD"
@@ -56,6 +58,7 @@ enum Action {
     Tackle { target_player_id: String },
     Hold,
     Take,   // only for a restart of your team: go there and take it
+    Substitute { on: Option<String> },   // come off for this man, see SUBSTITUTIONS
 }
 
 SHOOTING DISCIPLINE (avoid the "dead zone" — a frequent failure that makes a
@@ -204,6 +207,12 @@ CLEARING AND DEFENDING:
     the middle. The keeper dives with Action::Move along his line, dy = 1 or -1, or
     waits with Action::Hold. The right side saves many, the middle only beats a keeper who
     dives. Vary your choice. Be ready for the rebound.
+  - SUBSTITUTIONS: only somebody who cannot go on is replaced for you. While play is
+    stopped and you may still change somebody, gs.substitutions holds left, used, windows and
+    the bench (id, role, attributes). A player who returns Action::Substitute { on: Some(id) } comes off for that
+    man. Two after an hour, two more after 70 minutes and one near the end is usual, the
+    most tired (current_health) first. All eleven must work out the same list, so that one
+    man comes off and not five.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the
@@ -303,11 +312,20 @@ struct GameState {
     my_team: String, my_player_id: String,
     #[serde(default)] restart_kicker: Option<String>,
     #[serde(default)] restart: Option<Restart>,
+    #[serde(default)] substitutions: Option<Substitutions>,
 }
 #[derive(Deserialize)]
 struct Restart {
     #[serde(rename = "type")] kind: String,
     team: String, spot: (f64, f64), taker: String,
+}
+#[derive(Deserialize)]
+struct Substitutions {
+    left: i32, used: i32, windows: i32, bench: Vec<Reserve>,
+}
+#[derive(Deserialize)]
+struct Reserve {
+    id: String, role: String, speed: i32, skill: i32, strength: i32, passing: i32, shooting: i32, stamina: i32,
 }
 #[derive(Deserialize)]
 struct Ball {
@@ -344,6 +362,7 @@ enum Action {
     Tackle { target_player_id: String },
     Hold,
     Take,   // only for a restart of your team: go there and take it
+    Substitute { on: Option<String> },   // come off for this man, see SUBSTITUTIONS
 }
 
 #[link(wasm_import_module = "host")]

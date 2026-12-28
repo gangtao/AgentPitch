@@ -102,7 +102,7 @@ def decide(game_state, player_state, history):
     ...
 ```
 
-The engine calls it once per player per tick. The function must return one of the seven `Action` subclasses listed below. Any other return type — or an unhandled exception — is silently substituted with `Hold()`.
+The engine calls it once per player per tick. The function must return one of the eight `Action` subclasses listed below. Any other return type — or an unhandled exception — is silently substituted with `Hold()`.
 
 ### Parameters
 
@@ -134,6 +134,7 @@ A dict with the following structure:
 | `field.crossbar_height` | `float` | Height of the crossbar in metres. |
 | `restart_kicker` | `str \| None` | Player who must take the current restart (kick-off, free kick, throw-in, corner, goal kick). See [Restarts](#restarts). |
 | `restart` | `dict \| None` | The same restart in full: `type`, `team`, `spot` and `taker`. |
+| `substitutions` | `dict \| None` | Whom the team can bring on, only while play is stopped. See [Substitutions](#substitutions). |
 | `my_team` | `"team_a" \| "team_b"` | This player's team. |
 | `my_player_id` | `str` | This player's own ID, e.g. `"team_a_0"`. |
 
@@ -161,7 +162,7 @@ With `flair` above 10 a kick or a trick sometimes takes the opponents by surpris
 
 The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball_position`, `ball_height`, `score`, and `actions`: one record per player with `player_id`, `team`, `action`, `result`, and `details`. Filter by `player_id` to see a player's own recent actions.
 
-### Return values — the seven actions
+### Return values — the eight actions
 
 | Action | Arguments | Description |
 |--------|-----------|-------------|
@@ -172,6 +173,7 @@ The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball
 | `Clear(angle, power)` | `angle`: degrees off straight upfield; `power`: `1`–`20` | Kick the ball long to relieve pressure. Not aimed at the goal and not counted as a shot. |
 | `Tackle(target_player_id)` | `target_player_id`: opponent player ID string | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` vs the opponent's; an invalid ID substitutes `Hold()`. |
 | `Take()` | — | Go to the dead ball and take the restart of your team. At any other time it is a `Hold()`. |
+| `Substitute(on=None)` | `on`: `id` of a man on the bench; `None` sends the most suitable one | Come off, see [Substitutions](#substitutions). |
 
 ### Restarts
 
@@ -182,6 +184,12 @@ When `restart_kicker` is your own ID and you have the ball, play it with `Pass`,
 - **Who takes it:** the nearest player, the keeper at goal kicks, the highest `penalty` rating at penalties. If somebody of the team returns `Take()` while the ball waits, he takes it instead; of several the nearest.
 - **Free kicks within 34 m of the goal** are taken after about 3 seconds. Opponents must stay 9.15 m away. The engine builds no wall: a strategy that wants one sends players there. Tactics that are described do it by themselves.
 - **Penalties:** everyone else but the keeper waits outside the area. The taker chooses a side with the angle of `Shoot`: more than about 5 degrees is a side, less is the middle. The keeper dives with a `Move` along his line (`dy` 1 or -1, at least half speed) or waits with `Hold()`. Ratings give the chance to score. It falls by 0.18 when the keeper guesses the side and rises by 0.18 when he goes the wrong way. Into the middle it falls by 0.25 if he waits. A taker who does not shoot within 2 seconds gets a side by chance. After a save the ball can be loose.
+
+### Substitutions
+
+While play is stopped and the team can still change somebody, `game_state["substitutions"]` has `left` (changes that are possible now), `used`, `windows` (stoppages left in which the team may change) and `bench`: one entry per man with `id`, `role`, `number` and his attributes. A player who returns `Substitute(on=id)` comes off for that man, who takes over his player ID and his place. All changes at one stoppage cost one window; at half-time they cost none. The taker of the restart cannot come off.
+
+Only a player who is too badly hurt to go on is replaced without being asked, and walks off if the bench is empty. Every player decides for himself, so let all of them work out the same list and look for their own ID in it. Described tactics do this by themselves; the setting `substitutions` says when.
 
 ### Python sandbox
 

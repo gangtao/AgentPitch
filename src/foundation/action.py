@@ -14,6 +14,7 @@ Key components:
 - Clear: Hoof the ball upfield, away from danger
 - Hold: Stay in current position (universal fallback)
 - Take: Go to a dead ball and take the restart
+- Substitute: Come off for a man from the bench
 
 TR-ASCI-001, TR-ASCI-004, TR-ASCI-005
 """
@@ -64,6 +65,9 @@ class Action:
                 return Hold()
             if action_type == "Take":
                 return Take()
+            if action_type == "Substitute":
+                on = payload.get("on")
+                return Substitute(on=None if on is None else str(on))
         except (KeyError, TypeError, IndexError, ValueError):
             return Hold()
         return Hold()
@@ -170,3 +174,18 @@ class Take(Action):
     He then runs to the ball instead of the man the engine chose. If several
     team-mates ask, the nearest goes. At any other time it is a Hold.
     """
+
+
+@dataclass(frozen=True)
+class Substitute(Action):
+    """Come off for a man from the bench (issue #288).
+
+    Only counts while play is stopped and the team can still change somebody,
+    which is when `game_state["substitutions"]` is not None. At any other time
+    it is a Hold.
+
+    Args:
+        on: Roster id of the man who shall come on, from the `bench` of
+                `game_state["substitutions"]`. None sends the most suitable one.
+    """
+    on: str | None = None
