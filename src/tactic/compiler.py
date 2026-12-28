@@ -25,7 +25,7 @@ TAKERS = {"corners": "corner_kick", "free_kicks": "free_kick", "penalties": "pen
 HOOKS = ("position", "on_ball", "support", "defend", "loose_ball", "corner", "restart", "goalkeeper")
 SCORES = {"any": (-99, 99), "losing": (-99, -1), "losing_by_two": (-99, -2), "drawing": (0, 0), "winning": (1, 99),
           "winning_by_two": (2, 99), "not_winning": (-99, 0), "not_losing": (0, 99)}
-_KEYS = ("name", "description", "style", "formation", "formation_without_ball", "team", "players", "playmakers", "takers", "changes", "tune", "code")
+_KEYS = ("name", "description", "style", "formation", "formation_with_ball", "formation_without_ball", "team", "players", "playmakers", "takers", "changes", "tune", "code")
 _CHANGE_KEYS = ("when", "style", "team", "players", "tune")
 
 
@@ -144,6 +144,12 @@ def _player_numbers(team: dict, entry: dict, line: str, order: list[str], where:
     role = entry.pop("role", None)
     look_for = entry.pop("look_for", None)
     marks = entry.pop("mark", None)
+    for key in ("note", "with_ball", "without_ball"):      # for the reader, and for the shapes (see _shape)
+        entry.pop(key, None)
+    if line != "GK":
+        for key in entry:
+            if key in PLAYER and PLAYER[key].group == "Goalkeeper":
+                _fail(f"{where} → {key}", "is only for the goalkeeper")
     if role is not None:
         _known(role, ROLES, where, "role")
         if line not in ROLES[role]["lines"]:
@@ -187,20 +193,45 @@ def _plan(data: dict, places: dict | None, where: str = "") -> list[dict]:
     return [_player_numbers(numbers, chosen[place], line, order, f"{at}players → {place}") for place, (line, _) in places.items()]
 
 
-def _pair_up(first: list[tuple[str, float]], second: list[tuple[str, float]]) -> list[tuple[str, float]]:
-    """Who takes which place of the second formation: everybody the shortest way."""
+def _shape(data: dict, places: dict | None, phase: str) -> list[tuple[str, float]] | None:
+    """Where everybody stands in the formation with or without the ball, in roster order."""
+    key = f"formation_{phase}"
+    shape = _formation(data.get(key), key)
+    entries = _mapping(data.get("players"), "players")
+    named = {place: entry[phase] for place, entry in entries.items() if isinstance(entry, dict) and entry.get(phase) is not None}
+    if not shape:
+        if named:
+            _fail(f"players → {next(iter(named))} → {phase}", f"needs a `{key}` too")
+        return None
+    if not places:
+        _fail(key, "needs a `formation` too")
+    fixed: dict[int, int] = {}
+    for place, there in named.items():
+        where = f"players → {place} → {phase}"
+        if place not in places:
+            _fail(where, "belongs to one player, not to a group")
+        index = list(shape).index(_known(there, shape, where, "place"))
+        if index in fixed.values():
+            _fail(where, f"{there} is taken already")
+        fixed[list(places).index(place)] = index
+    return _pair_up(list(places.values()), list(shape.values()), fixed)
+
+
+def _pair_up(first: list[tuple[str, float]], second: list[tuple[str, float]], fixed: dict[int, int]) -> list[tuple[str, float]]:
+    """Who takes which place of the second formation: those in `fixed` where it says, the others the shortest way."""
     depth = {"GK": -9.0, "CB": 0.0, "FB": 0.05, "WB": 0.1, "DM": 0.25, "CM": 0.3, "WM": 0.36, "AM": 0.42, "WG": 0.5, "ST": 0.6}
 
     def way(a, b):
         return ((depth[a[0]] - depth[b[0]]) * 1.5) ** 2 + (a[1] - b[1]) ** 2
 
-    out = list(second)
+    rest = iter([slot for n, slot in enumerate(second) if n not in fixed.values()])
+    out = [second[fixed[i]] if i in fixed else next(rest) for i in range(len(first))]
     better = True
     while better:
         better = False
         for i in range(len(out)):
             for j in range(i):
-                if way(first[i], out[j]) + way(first[j], out[i]) < way(first[i], out[i]) + way(first[j], out[j]) - 1e-9:
+                if i not in fixed and j not in fixed and way(first[i], out[j]) + way(first[j], out[i]) < way(first[i], out[i]) + way(first[j], out[j]) - 1e-9:
                     out[i], out[j], better = out[j], out[i], True
     return out
 
@@ -262,9 +293,7 @@ def compile_tactic(text: str) -> str:
     """Source of the Python strategy that plays this description. TacticError says what is wrong with it."""
     data = read_tactic(text)
     places = _formation(data.get("formation"), "formation")
-    back = _formation(data.get("formation_without_ball"), "formation_without_ball")
-    if back and not places:
-        _fail("formation_without_ball", "needs a `formation` too")
+    with_ball, without_ball = _shape(data, places, "with_ball"), _shape(data, places, "without_ball")
     plans = [(None, _plan(data, places))]
     changes = data.get("changes") or []
     if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
@@ -285,8 +314,7 @@ def compile_tactic(text: str) -> str:
     code, hooks = _code(data.get("code"))
 
     slots = list(places.values()) if places else None
-    slots_back = _pair_up(slots, list(back.values())) if back else None
-    lines = [START, f"SLOTS = {slots!r}\n", f"SLOTS_BACK = {slots_back!r}\n", "PLANS = [\n"]
+    lines = [START, f"SLOTS = {slots!r}\n", f"SLOTS_WITH = {with_ball!r}\n", f"SLOTS_BACK = {without_ball!r}\n", "PLANS = [\n"]
     for when, players in plans:
         lines.append(f'    {{"when": {when!r}, "players": [\n')
         lines += [f"        {numbers!r},\n" for numbers in players]

@@ -25,6 +25,13 @@ FORMATIONS: dict[str, dict[str, tuple[str, float]]] = {
     "5-3-2": {**_BACK5, "LCM": ("CM", 0.17), "DM": ("DM", 0.0), "RCM": ("CM", -0.17), **_TWO_UP},
     "5-4-1": {**_BACK5, "LM": ("WM", 0.33), "LCM": ("CM", 0.1), "RCM": ("DM", -0.1), "RM": ("WM", -0.33), "ST": ("ST", 0.0)},
 }
+# Shapes for `formation_with_ball`: who defends in a back four stands somewhere else in attack.
+FORMATIONS |= {
+    "3-2-5": {**_BACK3, "LDM": ("DM", 0.1), "RDM": ("DM", -0.1), "LW": ("WG", 0.4), "LAM": ("AM", 0.17), "ST": ("ST", 0.0),
+              "RAM": ("AM", -0.17), "RW": ("WG", -0.4)},
+    "2-3-5": {"LCB": ("CB", 0.12), "RCB": ("CB", -0.12), "LDM": ("DM", 0.2), "DM": ("DM", 0.0), "RDM": ("DM", -0.2), "LW": ("WG", 0.4),
+              "LAM": ("AM", 0.17), "ST": ("ST", 0.0), "RAM": ("AM", -0.17), "RW": ("WG", -0.4)},
+}
 
 # Everybody at once: `players: {defenders: {...}}`
 GROUPS = {"goalkeeper": ("GK",), "defenders": ("FB", "CB", "WB"), "centre_backs": ("CB",), "full_backs": ("FB", "WB"),
@@ -40,6 +47,8 @@ def _role(lines: tuple[str, ...], **settings: str) -> dict:
 # Roles of the soccer-tactics skill as player settings; `lines` is where they make sense.
 ROLES: dict[str, dict] = {
     "goalkeeper": _role(("GK",)),
+    "sweeper_keeper": _role(("GK",), sweeping="sweep", distribution="short"),
+    "line_keeper": _role(("GK",), sweeping="stay_on_line", distribution="long"),
     # defence
     "centre_back": _role(_CB),
     "stopper": _role(_CB, marking="tight", pressing="more", passing="shorter"),
