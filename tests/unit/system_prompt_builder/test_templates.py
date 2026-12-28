@@ -44,6 +44,7 @@ def _write_pair(
     (tmp_path / "generation.jinja2").write_text(gen_content)
     (tmp_path / "generation-js.jinja2").write_text(gen_js_content)
     (tmp_path / "generation-rust.jinja2").write_text(gen_rust_content)
+    (tmp_path / "generation-tactic.jinja2").write_text(gen_content)
 
 
 # ---------------------------------------------------------------------------
@@ -69,7 +70,7 @@ class TestAC1HappyPath:
 
 
 class TestAC2MissingFile:
-    @pytest.mark.parametrize("name", ["generation", "generation-js", "generation-rust"])
+    @pytest.mark.parametrize("name", ["generation", "generation-js", "generation-rust", "generation-tactic"])
     def test_missing_template_raises(self, tmp_path, name):
         _write_pair(tmp_path)
         (tmp_path / f"{name}.jinja2").unlink()

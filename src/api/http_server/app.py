@@ -1924,12 +1924,13 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "generation":      "generation.jinja2",
             "generation-js":   "generation-js.jinja2",
             "generation-rust": "generation-rust.jinja2",
+            "generation-tactic": "generation-tactic.jinja2",
         }
         filename = template_filenames.get(mode)
         if filename is None:
             raise HTTPException(
                 status_code=400,
-                detail=f"Unknown mode '{mode}'. Use 'generation', 'generation-js' or 'generation-rust'.",
+                detail=f"Unknown mode '{mode}'. Use one of {', '.join(template_filenames)}.",
             )
 
         # src/api/http_server/app.py → up 2 levels = src/ → into foundation/...

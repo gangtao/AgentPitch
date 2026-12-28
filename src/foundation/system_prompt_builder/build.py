@@ -21,6 +21,7 @@ from src.foundation.system_prompt_builder.helpers import (
 )
 from src.foundation.system_prompt_builder.templates import get_template
 from src.foundation.system_prompt_builder.types import PromptMode, PromptResult
+from src.tactic import catalog
 
 _log = logging.getLogger(__name__)
 
@@ -33,7 +34,8 @@ def build_generation_prompt(user_intent: str = "", language: str = "python",
     no I/O beyond the read-only template cache.
 
     `language` selects the template: "python" uses generation.jinja2,
-    "javascript" uses generation-js.jinja2, "rust" uses generation-rust.jinja2.
+    "javascript" uses generation-js.jinja2, "rust" uses generation-rust.jinja2,
+    "tactic" (a description in YAML instead of code) uses generation-tactic.jinja2.
 
     `user_intent` (added v2.5) splices natural-language guidance from the UI's
     New Strategy form into SECTION 13 of the prompt. Empty string (the
@@ -46,13 +48,17 @@ def build_generation_prompt(user_intent: str = "", language: str = "python",
         mode = PromptMode.GENERATION_JS
     elif language == "rust":
         mode = PromptMode.GENERATION_RUST
+    elif language == "tactic":
+        mode = PromptMode.GENERATION_TACTIC
     else:
         mode = PromptMode.GENERATION
     loaded = get_template(mode)
-    text = loaded.template.render(
-        user_intent=user_intent,
-        tactics=playbook.for_prompt(user_intent, language) if tactics else "",
-    )
+    if language == "tactic":
+        # Settings instead of the contract of decide(); of the playbook only what the request names.
+        context = {**catalog.for_prompt(), "topics": playbook.details(user_intent) if tactics else ""}
+    else:
+        context = {"tactics": playbook.for_prompt(user_intent, language) if tactics else ""}
+    text = loaded.template.render(user_intent=user_intent, **context)
     estimated = estimate_tokens(text)
     warn_if_over_threshold(estimated)
 

@@ -36,6 +36,7 @@ _TEMPLATE_FILES: Dict[PromptMode, str] = {
     PromptMode.GENERATION: "generation.jinja2",
     PromptMode.GENERATION_JS: "generation-js.jinja2",
     PromptMode.GENERATION_RUST: "generation-rust.jinja2",
+    PromptMode.GENERATION_TACTIC: "generation-tactic.jinja2",
 }
 
 # Prompt files ship inside the package so loading does not depend on cwd.

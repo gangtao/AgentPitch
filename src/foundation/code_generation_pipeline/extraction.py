@@ -35,6 +35,10 @@ _BARE_RUST_USE_RE = re.compile(
 )
 
 
+# A described tactic starts one of its lines with an entry like these.
+_TACTIC_RE = re.compile(r"^(?:name|style|formation|team|players):", re.MULTILINE)
+
+
 def _extract(
     response_text: str,
     bare_re: re.Pattern[str],
@@ -97,3 +101,15 @@ def extract_decide_code_rust(response_text: str) -> tuple[str | None, str | None
         _BARE_RUST_USE_RE,
         ("fn decide_logic(", 'pub extern "C" fn decide('),
     )
+
+
+def extract_tactic(response_text: str) -> tuple[str | None, str | None]:
+    """The described tactic: the last fenced block that reads like one, or an answer without a fence."""
+    blocks = _FENCED_BLOCK_RE.findall(response_text)
+    found = next((b for b in reversed(blocks) if _TACTIC_RE.search(b)), None)
+    if found is None and not blocks:
+        start = _TACTIC_RE.search(response_text)
+        found = response_text[start.start():] if start else None
+    if found is None:
+        return (None, "no_tactic" if blocks else "no_code_block")
+    return (found.strip("\r\n").rstrip() + "\n", None)
