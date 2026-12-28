@@ -356,7 +356,7 @@ def _dribble(rushing: bool, dribbling: int, ticks: int = 60):
     for tick in range(100, 100 + ticks):
         sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
         sandbox.compile(me, source)
-        state.update(my_team="team_a", my_player_id=me, tick=tick, ticks_remaining=10700)
+        state.update(my_team="team_a", my_player_id=me, tick=tick, ticks_remaining=10700, restart_kicker=None, restart=None)
         result = sandbox.execute(me, state, {**player, **state["players"][me], "cooldown_remaining": 0}, [])
         assert result.status.name == "SUCCESS", result.error_message
         out.append(result.action)
@@ -370,3 +370,58 @@ def test_a_dribbler_stops_or_cuts_when_a_man_comes_in():
     good = _dribble(True, 19)
     assert len(good) > 10
     assert tricks(good) > 0.5
+
+
+def test_nobody_shoots_from_his_own_half():
+    """Told to shoot often, from distance and as a good finisher he still needs a chance."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    source = compile_tactic("formation: 4-3-3\nteam: {long_shots: often, shooting: shoot_early}\nplayers: {LB: {shooting: more}, LCM: {shooting: more}}")
+    for me, x, y in (("team_a_1", 35.0, 5.0), ("team_a_1", 50.0, 5.0), ("team_a_5", 55.0, 45.0), ("team_a_5", 66.0, 34.0)):
+        state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                         "position": (1.0 if t == "team_a" else 104.0, 34.0) if i == 0 else (30.0 if t == "team_a" else 80.0, 4.0 + 6.0 * i)}
+                            for t in ("team_a", "team_b") for i in range(11)}
+        state["players"][me].update(position=(x, y), has_ball=True, shooting=19)
+        state["ball"].update(position=(x, y), velocity=(0.0, 0.0), carrier_id=me, possession="team_a", path=[], height=0.0)
+        for tick in range(100, 130):
+            sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+            sandbox.compile(me, source)
+            state.update(my_team="team_a", my_player_id=me, tick=tick, ticks_remaining=10700, restart_kicker=None, restart=None)
+            result = sandbox.execute(me, state, {**player, **state["players"][me], "cooldown_remaining": 0}, [])
+            assert result.status.name == "SUCCESS", result.error_message
+            assert type(result.action).__name__ != "Shoot", (x, y)
+
+
+def _shape_after_a_loss(right_back_x: float) -> dict:
+    """Where the midfield of a 4-3-3 goes 5 s after the ball was lost, with the right-back far forward or in his place."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    ours = [(5, 34), (33, 14), (33, 27), (33, 41), (right_back_x, 58), (44, 24), (42, 36), (44, 46), (50, 12), (55, 34), (52, 60)]      # GK, LB, LCB, RCB, RB, LCM, DM, RCM, ...
+    theirs = [(100, 34), (75, 60), (78, 40), (78, 28), (75, 8), (62, 20), (60, 34), (64, 50), (45, 62), (36, 33), (45, 6)]
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    state["players"]["team_b_6"]["has_ball"] = True
+    state["ball"].update(position=(60.0, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_6", possession="team_b", path=[], height=0.0)
+    out, source = {}, compile_tactic("formation: 4-3-3")
+    for i in (5, 6, 7):
+        sandbox, me = RestrictedPythonSandbox(timeout_ms=500.0), f"team_a_{i}"
+        sandbox.compile(me, source)
+        state.update(my_team="team_a", my_player_id=me, tick=200, ticks_remaining=10700, restart_kicker=None, restart=None, substitutions=None)
+        result = sandbox.execute(me, state, {**player, **state["players"][me]}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        out[i] = result.action
+    return out
+
+
+def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
+    in_place, forward = _shape_after_a_loss(33.0), _shape_after_a_loss(85.0)
+    stands_in = forward[7]
+    assert type(stands_in).__name__ == "Move" and stands_in.dx < -0.3 and stands_in.dy > 0.3, "the nearest goes back and to the right"
+    before = in_place[7]
+    assert type(before).__name__ != "Move" or not (before.dx < -0.3 and before.dy > 0.3)
+    assert type(forward[5]).__name__ != "Move" or forward[5].dy < 0.5, "only one of them goes"
