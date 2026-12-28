@@ -54,3 +54,5 @@
 }
 .tactic-takes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 12px; border-top: 1px solid var(--line); }
 .tactic-takes .tactic-check { border-top: 0; }
+.tactic-field.note { display: block; margin: 8px 0; }
+.tactic-field.note .ipt { width: 100%; }

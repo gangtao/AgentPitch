@@ -8,9 +8,10 @@ import math
 from typing import Any
 
 # A free kick this close to the goal is a set piece: both teams get time to
-# take up positions. Whether to build a wall is up to the defenders.
-SET_PIECE_RANGE = 34.0
-SET_PIECE_TICKS = 30
+# take up positions. In tracking data of real matches it takes about 40 s, and
+# nine or ten defenders are back; a match here is five times as short. Whether to build a wall is up to the defenders.
+SET_PIECE_RANGE = 42.0
+SET_PIECE_TICKS = 75
 QUICK_FREE_KICK_TICKS = 10
 
 PENALTY_TICKS = 45               # everyone leaves the area, the taker walks up
