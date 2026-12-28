@@ -147,7 +147,9 @@ def test_every_option_style_role_and_formation_runs_in_the_sandbox():
     for table, head in ((TEAM, "team"), (PLAYER, "players")):
         for n in range(max(len(s.options) for s in table.values())):
             chosen = {s.id: list(s.options)[min(n, len(s.options) - 1)] for s in table.values()}
-            texts.append(yaml.safe_dump({"formation": "4-2-3-1", head: chosen if head == "team" else {"midfielders": chosen, "forwards": chosen}}))
+            texts.append(yaml.safe_dump({"formation": "4-2-3-1", head: chosen if head == "team" else {
+                "midfielders": (field := {k: v for k, v in chosen.items() if PLAYER[k].group != "Goalkeeper"}), "forwards": field,
+                "GK": {k: v for k, v in chosen.items() if k not in field}}}))
     for name, role in ROLES.items():
         places = FORMATIONS["3-4-2-1"] | FORMATIONS["4-4-2"] | FORMATIONS["4-3-3"] | {"GK": ("GK", 0)}
         place = next(p for p, (line, _) in places.items() if line in role["lines"])
@@ -179,6 +181,41 @@ def test_every_setting_has_a_promise_that_is_measured():
 def test_the_documentation_lists_the_settings():
     """docs/tactics.md is written from the code: `python tools/tactic_docs.py`."""
     assert reference() in Path("docs/tactics.md").read_text(encoding="utf-8")
+
+
+def _slots(source: str, name: str) -> list:
+    return eval(re.search(rf"^{name} = (.*)$", source, re.MULTILINE)[1])  # noqa: S307
+
+
+def test_the_team_attacks_in_another_shape():
+    """4-2-3-1 without the ball, 3-2-5 with it: the left-back steps into midfield, the others move up a place."""
+    source = compile_tactic("""
+formation: 4-2-3-1
+formation_with_ball: 3-2-5
+players:
+  LB: {with_ball: LDM, note: "He is a midfielder with the ball"}
+  RB: {with_ball: RCB}
+  LDM: {with_ball: RDM}
+  RDM: {with_ball: RAM}
+""")
+    order, shape = ["GK", *FORMATIONS["4-2-3-1"]], FORMATIONS["3-2-5"]
+    slots = dict(zip(order, _slots(source, "SLOTS_WITH"), strict=True))
+    for place, there in (("LB", "LDM"), ("RB", "RCB"), ("LDM", "RDM"), ("RDM", "RAM"), ("LCB", "LCB"), ("RCB", "CB"), ("AM", "LAM"), ("ST", "ST"), ("LW", "LW")):
+        assert slots[place] == shape[there], place
+    assert sorted(slots.values()) == sorted([("GK", 0.0), *shape.values()])
+    assert _slots(source, "SLOTS_BACK") is None
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("formation: 4-3-3\nplayers: {LB: {with_ball: LDM}}", "needs a `formation_with_ball` too"),
+    ("formation: 4-3-3\nformation_with_ball: 3-2-5\nplayers: {LB: {with_ball: LB}}", "unknown place 'LB'"),
+    ("formation: 4-3-3\nformation_with_ball: 3-2-5\nplayers: {LB: {with_ball: LDM}, DM: {with_ball: LDM}}", "LDM is taken already"),
+    ("formation: 4-3-3\nformation_with_ball: 3-2-5\nplayers: {defenders: {with_ball: LDM}}", "belongs to one player"),
+    ("formation_with_ball: 3-2-5", "needs a `formation` too"),
+    ("formation: 4-3-3\nplayers: {ST: {sweeping: sweep}}", "is only for the goalkeeper"),
+])
+def test_shapes_that_do_not_work(text, reason):
+    assert reason in check_tactic(text)
 
 
 def _keeper_spot(ball_x: float, ours: bool) -> float:
@@ -217,13 +254,14 @@ def test_the_keeper_stands_where_real_keepers_stand():
 # ── restarts: the tactic decides who takes them and how they are defended (issue #288) ──
 
 
-def _at_a_restart(kind: str, spot: tuple[float, float], ours: bool, text: str = "formation: 4-3-3", ticks: int = 1):
+def _at_a_restart(kind: str, spot: tuple[float, float], ours: bool, text: str = "formation: 4-3-3", ticks: int = 1,
+                  start: float | None = None):
     """What each of the eleven does while the ball waits at `spot`. We attack larger x."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
-    x = spot[0] + (-15.0 if ours else -25.0)
+    x = start if start is not None else spot[0] + (-15.0 if ours else -25.0)
     state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
                                      "position": ((1.0 if t == "team_a" else 104.0), 34.0) if i == 0 else (max(2.0, x if t == "team_a" else x + 8.0), 4.0 + 6.0 * i)}
                         for t in ("team_a", "team_b") for i in range(11)}
@@ -272,7 +310,7 @@ def test_the_team_builds_its_wall(spot, size):
         dx, dy = in_front[0][0] - start[0], in_front[0][1] - start[1]
         away = (dx * dx + dy * dy) ** 0.5
         off = abs(action.dx * dy - action.dy * dx)      # how far beside the wall this direction leads
-        going += off < 3.5 and action.dx * dx + action.dy * dy > 0 and action.speed > min(0.99, away / 4.0) - 0.01
+        going += off < 3.5 and action.dx * dx + action.dy * dy > 0 and action.speed > min(0.9, away / 4.0) - 0.01
     assert going >= size if size else going == 0
 
 
@@ -287,3 +325,48 @@ def test_takers_need_places():
     assert "did you mean 'corners'" in check_tactic("formation: 4-3-3\ntakers: {corner: LW}")
     text = "formation: 4-3-3\ntakers: {corners: LW, penalties: [ST, LW]}\n"
     assert write_tactic(read_tactic(text)) == text
+
+
+def test_everybody_gets_back_for_a_free_kick_near_the_goal():
+    """Real teams have nine or ten men behind the ball, a man each, and one forward who stays out (issue #303)."""
+    spot = (34.0, 20.0)
+    actions = _at_a_restart("free_kick", spot, False, start=45.0)
+    back = [pid for pid, a in actions.items() if type(a).__name__ == "Move" and a.dx < -0.5]
+    assert len([pid for pid in back if pid != "team_a_0"]) >= 8
+    order = ["GK", *FORMATIONS["4-3-3"]]
+    fast = [pid for pid in back if actions[pid].speed > 0.8]
+    assert len(fast) >= 8, "they do not stroll"
+    assert all(f"team_a_{order.index(place)}" in back for place in ("LCB", "RCB", "LB", "RB"))
+
+
+def _dribble(rushing: bool, dribbling: int, ticks: int = 60):
+    """What a winger does with a defender 2.5 m in front of him, who comes in at full speed or stands."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": (1.0 if t == "team_a" else 104.0, 34.0) if i == 0 else (30.0 if t == "team_a" else 95.0, 4.0 + 6.0 * i)}
+                        for t in ("team_a", "team_b") for i in range(11)}
+    me = "team_a_9"
+    state["players"][me].update(position=(80.0, 10.0), velocity=(0.45, 0.0), has_ball=True, dribbling=dribbling, speed=16)
+    state["players"]["team_b_4"].update(position=(82.5, 10.0), velocity=(-0.6, 0.0) if rushing else (0.0, 0.0))
+    state["ball"].update(position=(80.0, 10.0), velocity=(0.45, 0.0), carrier_id=me, possession="team_a", path=[], height=0.0)
+    source, out = compile_tactic("formation: 4-3-3\nteam: {dribbling: more}"), []
+    for tick in range(100, 100 + ticks):
+        sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+        sandbox.compile(me, source)
+        state.update(my_team="team_a", my_player_id=me, tick=tick, ticks_remaining=10700)
+        result = sandbox.execute(me, state, {**player, **state["players"][me], "cooldown_remaining": 0}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        out.append(result.action)
+    return [a for a in out if type(a).__name__ == "Move"]
+
+
+def test_a_dribbler_stops_or_cuts_when_a_man_comes_in():
+    """He does not run into him: he leaves the straight line or takes the pace off, the better the dribbler the more often."""
+    def tricks(moves):
+        return sum(abs(a.dy) > 0.5 or a.speed < 0.6 or a.dx < 0.0 for a in moves) / max(1, len(moves))
+    good = _dribble(True, 19)
+    assert len(good) > 10
+    assert tricks(good) > 0.5

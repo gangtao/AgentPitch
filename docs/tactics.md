@@ -50,8 +50,9 @@ Three words to know:
 |---|---|
 | `name`, `description` | for people |
 | `style` | a set of team settings to start from |
-| `formation` | with the ball; without one, the roles in the squad decide who plays where |
-| `formation_without_ball` | when it is another one; everybody takes the nearest place |
+| `formation` | who plays where; its places are the names for everything below. Without one, the roles in the squad decide |
+| `formation_with_ball` | the shape in attack when it is another one, for example `3-2-5` |
+| `formation_without_ball` | the shape in defence when it is another one, for example `4-4-2` |
 | `team` | [team settings](#team-settings) |
 | `players` | [player settings](#player-settings) by place (`LW`) or group (`defenders`, `centre_backs`, `full_backs`, `midfielders`, `wingers`, `forwards`, `strikers`, `goalkeeper`) |
 | `playmakers` | places the others look for while the attack is built, the first one most |
@@ -65,9 +66,27 @@ A player entry can also have:
 - `role`: a set of player settings with a name; his own settings count more
 - `look_for`: places he likes to pass to, such as `[ST, LW]`
 - `mark`: one opponent he follows: a shirt number, `playmaker`, `striker` or `dribbler`
+- `with_ball`, `without_ball`: his place in the other shape, see below
+- `note`: a sentence for people: why he plays like this
 - `tune`: numbers for him alone
 
 The players of a squad take the places in the order of the formation: goalkeeper, defence, midfield, attack, each from left to right. A squad for 4-3-3 therefore has four defenders, three midfielders and three forwards.
+
+## One shape with the ball, another without
+
+Real teams defend in one formation and attack in another. Name the shapes, and everybody takes the nearest place in them. Where the nearest is not the right one, say so:
+
+```yaml
+formation: 4-2-3-1
+formation_with_ball: 3-2-5
+formation_without_ball: 4-4-2
+players:
+  LB: {role: inverted_full_back, with_ball: LDM, note: "Steps into midfield next to the pivot"}
+  RB: {with_ball: RCB}
+  RDM: {with_ball: RAM}
+```
+
+A role belongs to his place in `formation`; the shapes only change where he stands. A big change of shape costs strength, because the ball changes sides often.
 
 ## Changes during the match
 
@@ -229,6 +248,13 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `marking` | zonal, **normal**, tight | Guard the zone, or stay close to a man. |
 | `tackling` | stay_on_feet, **normal**, hard | Stay on his feet, or go in hard. |
 
+**Goalkeeper**
+
+| Setting | Options | What it does |
+|---|---|---|
+| `sweeping` | stay_on_line, **normal**, sweep | Stay on the line, or stand high and sweep up balls behind the defence. Only for the goalkeeper. |
+| `distribution` | short, **normal**, long | Short to a defender, or long to the forwards (to those he looks for, if you name some). Only for the goalkeeper. |
+
 ### Styles
 
 | Style | Team settings |
@@ -248,6 +274,8 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | Role | Plays as | Player settings |
 |---|---|---|
 | `goalkeeper` | GK | none |
+| `sweeper_keeper` | GK | sweeping: sweep, distribution: short |
+| `line_keeper` | GK | sweeping: stay_on_line, distribution: long |
 | `centre_back` | CB | none |
 | `stopper` | CB | marking: tight, pressing: more, passing: shorter |
 | `covering_centre_back` | CB | pressing: less, forward_runs: hold_position, tackling: stay_on_feet |
@@ -302,6 +330,8 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `3-5-2` | GK, LWB, LCB, CB, RCB, RWB, LCM, DM, RCM, LS, RS |
 | `5-3-2` | GK, LWB, LCB, CB, RCB, RWB, LCM, DM, RCM, LS, RS |
 | `5-4-1` | GK, LWB, LCB, CB, RCB, RWB, LM, LCM, RCM, RM, ST |
+| `3-2-5` | GK, LCB, CB, RCB, LDM, RDM, LW, LAM, ST, RAM, RW |
+| `2-3-5` | GK, LCB, RCB, LDM, DM, RDM, LW, LAM, ST, RAM, RW |
 
 ### Numbers for `tune`
 
@@ -341,4 +371,6 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `gap` | 1.6 | 0.8 | 4.0 | metres between a marker and his man |
 | `compact` | 1.0 | 0.75 | 1.3 | width of the team without the ball |
 | `fresh` | 0.0 | -0.3 | 1.0 | how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt |
+| `sweep` | 1.0 | 0.4 | 1.6 | keeper: how far off his line he stands and how early he comes for a ball behind the defence |
+| `launch` | 0 | -1 | 1 | keeper: 1 kicks it long, -1 plays it short even under pressure |
 | `corner_zonal` | 0 | 0 | 1 | 1: zonal marking at corners |

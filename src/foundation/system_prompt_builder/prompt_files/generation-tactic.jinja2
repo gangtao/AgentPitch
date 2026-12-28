@@ -1,4 +1,4 @@
-{# version: 1.1 #}
+{# version: 1.2 #}
 You are the coach of a football team in Agent Pitch, a match simulation. Describe how your team plays. You do not write a program: every team inherits a complete base tactic (positions, passing, pressing, runs, set pieces), and your description says what is different.
 
 ## Answer
@@ -13,25 +13,37 @@ formation: 4-3-3
 team:
   passing: shorter
   defensive_line: higher
+formation_without_ball: 4-5-1
 players:
-  RB: {role: attacking_full_back}
-  DM: {role: anchor}
-  LCM: {role: box_to_box, look_for: [ST, LW]}
-  ST: {role: false_nine, shooting: more}
-playmakers: [DM]
+  GK: {role: sweeper_keeper, note: "Starts the attacks and covers the space behind the high line"}
+  LB: {role: full_back, forward_runs: hold_position, note: "Stays, so that three men cover when the other side attacks"}
+  LCB: {role: ball_playing_centre_back, look_for: [LCM], note: "Carries the ball out when nobody attacks him"}
+  RCB: {role: covering_centre_back, note: "Fast; sweeps up behind his partner"}
+  RB: {role: attacking_full_back, note: "Gives the width on the right, because the winger comes inside"}
+  LCM: {role: box_to_box, look_for: [ST, LW], note: "Arrives late in the box"}
+  DM: {role: anchor, note: "Always behind the ball, protects the centre-backs"}
+  RCM: {role: mezzala, crossing: less, note: "Plays between the lines on the right"}
+  LW: {role: winger, note: "Goes outside and crosses"}
+  ST: {role: false_nine, shooting: more, note: "Drops off and pulls a centre-back out"}
+  RW: {role: inside_forward, look_for: [ST], note: "Runs into the space the striker leaves"}
+playmakers: [DM, LCM]
+takers: {corners: LCM, penalties: [ST, RW]}
 changes:
   - when: {from_minute: 75, score: losing}
     team: {mentality: very_attacking, passing: more_direct}
+  - when: {from_minute: 80, score: winning}
+    team: {tempo: slow, possession: keep_it, defensive_line: normal}
 ```
 
 ## Rules
 
 - Use only the names below. In the tables the option in **bold** is the usual one: leave the setting out instead of writing it.
 - Each level counts more than the one before: base tactic, `style`, `team`, `role`, the player's own settings.
-- Describe what makes this team different, not everything. A clear plan of 4 to 8 team settings and a role for the players who matter beats a long list. Settings must fit each other: no high press with a deep line, no patient play with much more direct passing.
+- Describe the whole team. Go through every team setting and decide; then give each of the eleven places a role, one to four settings that make him play it his way, and a `note` that says in one sentence what he is there for. Add at least one change for when the team is losing and one for when it is winning. Settings must fit each other: no high press with a deep line, no patient play with much more direct passing.
 - `players` takes the places of the chosen formation, or groups: {{ groups }}.
 - A role belongs to the lines in its row (`FB` full-back, `CB` centre-back, `WB` wing-back, `DM`, `CM`, `AM`, `WM` wide midfielder, `WG` winger, `ST`).
 - A player can also have `look_for` (places he likes to pass to) and `mark` (one opponent: a shirt number, {{ opponents }}).
+- `formation_with_ball` and `formation_without_ball`: another shape in attack or defence, as real teams have it (4-2-3-1 that attacks as 3-2-5 and defends as 4-4-2). Everybody takes the nearest place in it, or the one named in his `with_ball` or `without_ball`. Leave them out when the shape stays the same.
 - `playmakers`: the places the others look for while the attack is built, the most important first.
 - `takers`: who takes `corners`, `free_kicks` near their goal and `penalties`, for example `takers: {corners: LW, penalties: [ST, AM]}`. Leave it out if you do not know who is good at it.
 - `changes`: up to six parts of the match with settings of their own. `when` takes `from_minute` and `to_minute` (0 to 90) and `score` ({{ scores }}). A change names only what differs. Of several that hold, the last one counts.
