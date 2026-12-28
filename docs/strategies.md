@@ -182,7 +182,7 @@ When `restart_kicker` is your own ID and you have the ball, play it with `Pass`,
 
 ### Ball flight and momentum
 
-With 3D physics on (the default, see [config](config.md)), the pitch behaves like a real one:
+The pitch behaves like a real one:
 
 - **The ball** slows down in the air and on the grass, bounces, and rolls on past its target. Feet reach up to about 1.3 m, a keeper's hands up to about 2.75 m. Heads reach body height plus jump: 0.30 m + 0.025 m per point of `jumping`, so 2.35 m for a player of 180 cm with jumping 10. Anything higher flies over.
 - **Aerial duels** favour reach, `strength` and `jumping`. `heading` decides how clean and accurate the header is.
@@ -192,7 +192,7 @@ With 3D physics on (the default, see [config](config.md)), the pitch behaves lik
 - **Kicks on the run** are inaccurate, worst of all back across the body. Slow down before a long pass.
 - **Keepers** save by reaction time and reach: close shots into the corner are hard, long shots at the body are easy.
 
-Strategies written for the flat model still run unchanged; the new fields and parameters are optional.
+`loft`, `height` and `curve` are optional.
 
 ### JavaScript and Rust strategies
 

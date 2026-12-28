@@ -21,11 +21,10 @@ from src.foundation.action import Pass, Shoot
 def mock_dependencies():
     gsm = MagicMock()
     pms = MagicMock()
-    bps = MagicMock()
     sandbox = MagicMock()
     fallback_handler = MagicMock()
     gsm.seed = 12345
-    return {"gsm": gsm, "pms": pms, "bps": bps,
+    return {"gsm": gsm, "pms": pms,
             "sandbox": sandbox, "fallback_handler": fallback_handler}
 
 
@@ -77,12 +76,12 @@ def test_pass_passing_attr_dominates_skill(mock_dependencies):
         result = engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
     eff_skill = (2.0 * 20 + 10) / 3.0     # 16.667
-    expected_mag = _spread(eff_skill) * 8.0 * 0.5
+    expected_mag = _spread(eff_skill) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     landing = result["team_a_0"]["landing_pos"]
     assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
     # Sanity: the specialised passer's spread should be MUCH less than
     # what plain skill=10 would produce.
-    plain_mag = _spread(10) * 8.0 * 0.5
+    plain_mag = _spread(10) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     assert expected_mag < plain_mag * 0.7  # roughly 1.07 vs 2.50
 
 
@@ -100,10 +99,10 @@ def test_pass_low_passing_attr_widens_spread(mock_dependencies):
         result = engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
     eff_skill = (2.0 * 1 + 10) / 3.0   # 4.0
-    expected_mag = _spread(eff_skill) * 8.0 * 0.5
+    expected_mag = _spread(eff_skill) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     landing = result["team_a_0"]["landing_pos"]
     assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
-    plain_mag = _spread(10) * 8.0 * 0.5
+    plain_mag = _spread(10) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     assert expected_mag > plain_mag
 
 
@@ -121,7 +120,7 @@ def test_pass_no_passing_attr_falls_back_to_skill(mock_dependencies):
         h.side_effect = lambda seed, tick, pid, ctx: 0.5 if ctx == "pass_dev_mag" else 0.0
         result = engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
-    expected_mag = _spread(10) * 8.0 * 0.5
+    expected_mag = _spread(10) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     landing = result["team_a_0"]["landing_pos"]
     assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
 
@@ -141,24 +140,17 @@ def test_shoot_shooting_attr_dominates_skill(mock_dependencies):
     # angle=0 → straight at goal mouth center; draw=1.0 → max +deviation
     actions = {"team_a_0": Shoot(power=15, angle=0.0)}
 
-    captured = {}
-    mock_dependencies["gsm"].update_ball_velocity.side_effect = (
-        lambda v: captured.setdefault("vel", v)
-    )
     with patch("src.foundation.action_resolution_engine.engine.hash_01") as h:
         h.side_effect = lambda seed, tick, pid, ctx: 1.0 if ctx == "shot_dev_angle" else 0.5
         engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
     # Sanity: with high shooting, angular deviation is small. Compare against
     # plain skill=10 — the angle off-axis with shooting=20 should be smaller.
-    import math
     eff_skill = (2.0 * 20 + 10) / 3.0
     expected_spread = _spread(eff_skill) * 0.25  # default shot_max_angle
     expected_dev = (1.0 - 0.5) * 2.0 * expected_spread
-    # Compute angle of resulting velocity vector
-    vx, vy = captured["vel"]
     # Base angle = atan2(30 - 30, 100 - 50) = 0 (toward goal center)
-    actual_angle = math.atan2(vy, vx)
+    actual_angle = engine.physics.shot_velocity.call_args.args[1]
     assert abs(actual_angle - expected_dev) < 1e-5
     # Plain skill=10 would have a much larger deviation
     plain_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.25
@@ -174,16 +166,10 @@ def test_shoot_no_shooting_attr_falls_back_to_skill(mock_dependencies):
     )
     actions = {"team_a_0": Shoot(power=15, angle=0.0)}
 
-    captured = {}
-    mock_dependencies["gsm"].update_ball_velocity.side_effect = (
-        lambda v: captured.setdefault("vel", v)
-    )
     with patch("src.foundation.action_resolution_engine.engine.hash_01") as h:
         h.side_effect = lambda seed, tick, pid, ctx: 1.0 if ctx == "shot_dev_angle" else 0.5
         engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
-    import math
     expected_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.25
-    vx, vy = captured["vel"]
-    actual_angle = math.atan2(vy, vx)
+    actual_angle = engine.physics.shot_velocity.call_args.args[1]
     assert abs(actual_angle - expected_dev) < 1e-5

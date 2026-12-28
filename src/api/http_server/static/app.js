@@ -306,7 +306,7 @@ function paintTick(tickIdx, fraction = 0) {
   const PLAYER_RADIUS = Math.max(8, Math.min(16, 1.05 * cssW / FIELD_W));
   // `ball_possession` is the TEAM id ("team_a"/"team_b"), not a player id.
   // The carrying player is the one whose position equals ball_position
-  // (per BPS: while carried, ball position is snapped to carrier's pos).
+  // (while carried, the ball is where its carrier is).
   // Identify them by scanning that team's players for the closest match.
   const possessingTeam = t.ball_possession;
   let carrier = null;
@@ -737,7 +737,7 @@ function _scanTickFx(tick) {
         startTick: tick, lifetime: FX_LIFETIME,
       });
     }
-    // Defender block (BPS shot deflection) — pulse at blocker position.
+    // Defender block (shot deflection) — pulse at blocker position.
     if (details.shot_deflection && pos) {
       _activeFx.push({
         kind: "ring", team, color: _outcomeColour(null, null, details),

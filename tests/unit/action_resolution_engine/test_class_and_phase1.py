@@ -34,7 +34,7 @@ def _make_snap_with_n_players(n: int = 10) -> dict:
 @pytest.fixture
 def engine():
     """Create ActionResolutionEngine with mocked dependencies."""
-    deps = {name: MagicMock() for name in ("gsm", "pms", "bps", "sandbox", "fallback_handler")}
+    deps = {name: MagicMock() for name in ("gsm", "pms", "sandbox", "fallback_handler")}
     deps["gsm"].build_tick_snapshot.return_value = _make_snap_with_n_players(10)
 
     # Set up sandbox to return SUCCESS with Hold action by default (Phase 2 needs this)
@@ -63,7 +63,6 @@ def test_init_signature(engine):
     # Verify all dependencies are stored as instance attributes
     assert are.gsm is deps["gsm"]
     assert are.pms is deps["pms"]
-    assert are.bps is deps["bps"]
     assert are.sandbox is deps["sandbox"]
     assert are.fallback_handler is deps["fallback_handler"]
 
@@ -191,7 +190,7 @@ def test_importability():
 def test_different_player_counts():
     """Verify the engine works with different numbers of players."""
     # Test with 6 players
-    deps = {name: MagicMock() for name in ("gsm", "pms", "bps", "sandbox", "fallback_handler")}
+    deps = {name: MagicMock() for name in ("gsm", "pms", "sandbox", "fallback_handler")}
     deps["gsm"].build_tick_snapshot.return_value = _make_snap_with_n_players(6)
     are = ActionResolutionEngine(**deps)
 
@@ -206,7 +205,7 @@ def test_different_player_counts():
 
 def test_multiple_resolve_tick_calls_independent():
     """Verify multiple resolve_tick calls are independent and don't interfere."""
-    deps = {name: MagicMock() for name in ("gsm", "pms", "bps", "sandbox", "fallback_handler")}
+    deps = {name: MagicMock() for name in ("gsm", "pms", "sandbox", "fallback_handler")}
     deps["gsm"].build_tick_snapshot.return_value = _make_snap_with_n_players(10)
     are = ActionResolutionEngine(**deps)
 

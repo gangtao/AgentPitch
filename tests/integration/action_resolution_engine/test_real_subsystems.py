@@ -23,7 +23,6 @@ from src.foundation.fallback import FallbackHandler
 from src.foundation.formation_and_role_system import compute_anchors
 from src.foundation.sandbox import RestrictedPythonSandbox, ExecutionStatus
 import src.core.player_movement_system as pms_mod
-import src.core.ball_physics_system as bps_mod
 from tests.unit.game_state_manager.conftest import _create_test_config
 
 
@@ -58,7 +57,7 @@ def real_are(tmp_path):
             f"sandbox.compile failed for {pid}: {result.error_type}"
         )
 
-    are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback_handler)
+    are = ActionResolutionEngine(gsm, pms_mod, sandbox, fallback_handler)
     return are, gsm
 
 
@@ -105,7 +104,7 @@ def test_resolve_tick_determinism_same_seed_same_records(tmp_path):
             for team in ("team_a", "team_b"):
                 pid = f"{team}_{i}"
                 sandbox.compile(pid, HOLD_STRATEGY)
-        return ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback)
+        return ActionResolutionEngine(gsm, pms_mod, sandbox, fallback)
 
     are1 = _build_engine()
     are2 = _build_engine()
@@ -159,7 +158,7 @@ def decide(game_state, player_state, history):
             pid = f"{team}_{i}"
             sandbox.compile(pid, pass_strategy)
 
-    are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback_handler)
+    are = ActionResolutionEngine(gsm, pms_mod, sandbox, fallback_handler)
 
     # Tick 1 — within cooldown window for the kickoff carrier
     records = are.resolve_tick(tick=1, history=[])
@@ -190,7 +189,7 @@ def test_goal_line_check_robust_to_halftime_swap(tmp_path):
     gsm = GameStateManager(config, anchors)
     sandbox = RestrictedPythonSandbox()
     fallback = FallbackHandler()
-    are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback)
+    are = ActionResolutionEngine(gsm, pms_mod, sandbox, fallback)
 
     # Simulate halftime swap.
     gsm.swap_attack_direction()
@@ -246,7 +245,7 @@ def test_player_separation_enforced_after_movement(tmp_path):
         for team in ("team_a", "team_b"):
             sandbox.compile(f"{team}_{i}", HOLD_STRATEGY)
 
-    are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback)
+    are = ActionResolutionEngine(gsm, pms_mod, sandbox, fallback)
     are.resolve_tick(tick=0, history=[])
 
     # After Phase 4, the two players should be apart by at least min_player_separation
@@ -312,7 +311,7 @@ def test_player_separation_disabled_when_zero(tmp_path):
         for team in ("team_a", "team_b"):
             sandbox.compile(f"{team}_{i}", HOLD_STRATEGY)
 
-    are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback)
+    are = ActionResolutionEngine(gsm, pms_mod, sandbox, fallback)
     are.resolve_tick(tick=0, history=[])
 
     # With separation disabled, the two players should remain overlapping
@@ -373,7 +372,7 @@ def decide(game_state, player_state, history):
         for team in ("team_a", "team_b"):
             sandbox.compile(f"{team}_{i}", pass_strategy)
 
-    are = ActionResolutionEngine(gsm, pms_mod, bps_mod, sandbox, fallback_handler)
+    are = ActionResolutionEngine(gsm, pms_mod, sandbox, fallback_handler)
 
     records = are.resolve_tick(tick=1, history=[])
 

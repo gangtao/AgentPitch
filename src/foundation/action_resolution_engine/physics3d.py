@@ -1,7 +1,6 @@
 """3D play: connects the physics engine to the Action Resolution Engine (#129).
 
-The planar engine stays intact; when `simulation.physics_3d_enabled` is on, the
-ARE hands movement, kicks and the loose ball to `Physics3D`. Game state keeps
+The ARE hands movement, kicks and the loose ball to `Physics3D`. Game state keeps
 2-tuples in units per tick, with height and spin beside them; this module
 converts to metres and seconds for `src.core.physics`.
 """
@@ -652,7 +651,7 @@ class Physics3D:
                         tick: int) -> dict | None:
         """Trap, block or miss a ball at foot to chest height."""
         player = on_pitch[pid]
-        speed = ball.speed * self._dt            # units per tick, like the planar engine
+        speed = ball.speed * self._dt            # units per tick
         fast_shot = self._is_shot and speed >= 1.2
         if fast_shot and player["team"] == self.are._last_touching_team:
             return None                          # he gets out of the way of his team's shot

@@ -23,16 +23,9 @@ from src.core.injury_model import (
 
 logger = logging.getLogger(__name__)
 
-# GK save tuning (2026-06-08, spec gk-save-rate-tuning). Weights the keeper's
-# effective save skill in the save-probability formula so realistic keepers stop
-# the majority of on-target shots. 1.0 ≈ legacy behavior; raise to suppress goals.
-# Calibrated against ~1-3 goals per 5-minute match. Code constant by design — no
-# SimulationConfig/UI knob (see spec).
-GK_SAVE_WEIGHT = 2.0
-# With engine keeper positioning (issue #41) keepers stand in the middle and
-# also gather shots before the line, so the save roll needs less help. 1.2
-# gives about 2.3 goals per match and 10% conversion on World Cup fixtures.
-GK_SAVE_WEIGHT_POSITIONED = 1.2
+# Weight of the keeper's rating when an opponent runs into the goal with the ball
+# at his feet. Shots are saved by reaction time and reach (physics3d.py).
+GK_SAVE_WEIGHT = 1.2
 
 # Issue #38 (IFAB Law 12/13/14) — foul-system constants. Geometry matches
 # the real FIFA pitch (and the UI markings in static/app.js): penalty area
@@ -57,7 +50,7 @@ PRESSURE_RADIUS = 3.0
 # A longer match has more challenges, but far from in proportion: teams keep the
 # ball more calmly. The foul chance falls with this power of the length.
 FOULS_BY_LENGTH = 0.15
-# Issue #135 — a pass of this length has the full error (3D physics only), and
+# Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
 PASS_PRESSURE_RANGE = 3.0
@@ -120,19 +113,17 @@ class ActionResolutionEngine:
     throughout the tick resolution process.
     """
 
-    def __init__(self, gsm: Any, pms: Any, bps: Any, sandbox: Any, fallback_handler: Any) -> None:
+    def __init__(self, gsm: Any, pms: Any, sandbox: Any, fallback_handler: Any) -> None:
         """Initialize Action Resolution Engine with injected dependencies.
 
         Args:
             gsm: GameStateManager instance for state access and mutations
             pms: Player Movement System for computing movement results
-            bps: Ball Physics System for ball motion and control contests
             sandbox: Sandbox for safe LLM code execution
             fallback_handler: FallbackHandler for handling execution failures
         """
         self.gsm = gsm
         self.pms = pms
-        self.bps = bps
         self.sandbox = sandbox
         self.fallback_handler = fallback_handler
         # Tracks the most-recent player to Pass or Shoot — used for goal
@@ -142,6 +133,8 @@ class ActionResolutionEngine:
         self._last_ball_action_pid: str | None = None
         # Tick-local state variables
         self._ball_just_passed = False
+        self._cooldown_blocked: dict[str, str] = {}
+        self._dribble_records: dict[str, dict] = {}
         self._last_touching_team: str | None = None
         # Issue #31 (IFAB Law 11): player ids flagged in an OFFSIDE POSITION
         # at the moment of the most recent Pass. Persists across ticks while
@@ -171,9 +164,8 @@ class ActionResolutionEngine:
         self._wall: dict[str, tuple[float, float]] = {}
         # Issue #170: a penalty that is being prepared: taker, keeper, goal_x.
         self._penalty: dict[str, Any] | None = None
-        # Distance of the most recent shot, for the long-shot save bonus.
+        # Distance of the most recent shot; None when the ball in play is no shot.
         self._last_shot_distance: float | None = None
-        # Issue #129: only consulted while simulation.physics_3d_enabled is on.
         self.physics = Physics3D(self)
 
     def resolve_tick(self, tick: int, history: list[dict]) -> dict[str, dict]:
@@ -212,7 +204,7 @@ class ActionResolutionEngine:
         # can restore the LLM's intent name (otherwise it would show as
         # "Hold" after substitution). Replaces the old _last_ball_action_pid
         # mechanism — cooldown subsumes passer self-collect prevention.
-        self._cooldown_blocked: dict[str, str] = {}
+        self._cooldown_blocked = {}
 
         # Issue #38 (Law 13): a pending free kick survives only while its
         # taker still holds the ball — any possession change (kickoff reset,
@@ -235,8 +227,7 @@ class ActionResolutionEngine:
         # Tick Engine's kickoff setup.
         self._arm_kickoff_restart(snap, tick)
 
-        if self._physics_3d():
-            snap["ball"]["path"] = self.physics.ball_path(snap)
+        snap["ball"]["path"] = self.physics.ball_path(snap)
 
         # Phase 2: callback invocation + fallback routing
         actions: dict[str, Any] = {}
@@ -334,7 +325,7 @@ class ActionResolutionEngine:
         # dribble contest that fired during their move). The carrier's base
         # action stays "Move" — we add `dribble_result` + `dribble_target`
         # alongside, and the tick-engine classifier surfaces the event.
-        for pid, drib_record in getattr(self, "_dribble_records", {}).items():
+        for pid, drib_record in self._dribble_records.items():
             if pid in action_records:
                 action_records[pid].update(drib_record)
 
@@ -350,8 +341,7 @@ class ActionResolutionEngine:
                 action_records[pid] = {"action": "Hold", "result": "ok", "tick": tick}
             action_records[pid].update(tackle_record)
 
-        if self._physics_3d():
-            self.physics.step_dead_ball()
+        self.physics.step_dead_ball()
 
         # Merge ball physics records from Phase 7
         for pid, bp_record in ball_physics_records.items():
@@ -386,8 +376,6 @@ class ActionResolutionEngine:
 
     def ball_out_of_play(self) -> tuple[tuple[float, float], float] | None:
         """Where a ball that has left the pitch is to be seen, or None."""
-        if not self._physics_3d():
-            return None
         if self.gsm.state.ball["carrier_id"] is not None:
             self.physics.clear_dead_ball()       # play has restarted
         return self.physics.dead_ball()
@@ -395,9 +383,8 @@ class ActionResolutionEngine:
     def pause_tick(self) -> None:
         """One tick of the pause after a goal: the ball settles in the net and
         the players run out."""
-        if self._physics_3d():
-            self.physics.step_dead_ball()
-            self.physics.move_players({}, set(), self.gsm.build_tick_snapshot(), self._min_player_separation())
+        self.physics.step_dead_ball()
+        self.physics.move_players({}, set(), self.gsm.build_tick_snapshot(), self._min_player_separation())
 
     def _validate_actions(self, actions: dict[str, Any], snap: dict, tick: int = 0) -> tuple[dict[str, Any], dict[str, str]]:
         """GDD Rule 5 — per-action-type validation/normalization.
@@ -625,55 +612,6 @@ class ActionResolutionEngine:
         v = getattr(sim, "min_player_separation", 0.0)
         return v if isinstance(v, (int, float)) else 0.0
 
-    def _enforce_player_separation(
-        self,
-        positions: dict,
-        min_sep: float,
-        field_w: float,
-        field_h: float,
-    ) -> dict:
-        """Per ADR-0017: single-pass pairwise separation. Players within
-        min_sep of each other are pushed apart equally along the
-        center-to-center vector. Field-boundary clamp applied per push.
-
-        Deterministic: iterates pairs in sorted player_id order. For 10
-        players in a sparse 100x60 field, single pass converges; rare
-        cascade edges self-correct on the next tick.
-        """
-        out = {pid: pos for pid, pos in positions.items()}
-        pids = sorted(out.keys())
-
-        for i in range(len(pids)):
-            pid_i = pids[i]
-            for j in range(i + 1, len(pids)):
-                pid_j = pids[j]
-                xi, yi = out[pid_i]
-                xj, yj = out[pid_j]
-                dx = xj - xi
-                dy = yj - yi
-                d = (dx * dx + dy * dy) ** 0.5
-                if d >= min_sep:
-                    continue
-                # Compute push direction; handle exact-overlap edge case
-                if d < 1e-6:
-                    ux, uy = 1.0, 0.0
-                    d = 1e-6
-                else:
-                    ux = dx / d
-                    uy = dy / d
-                overlap = min_sep - d
-                push = overlap / 2.0
-                # Push apart, clamp to field
-                out[pid_i] = (
-                    max(0.0, min(field_w, xi - ux * push)),
-                    max(0.0, min(field_h, yi - uy * push)),
-                )
-                out[pid_j] = (
-                    max(0.0, min(field_w, xj + ux * push)),
-                    max(0.0, min(field_h, yj + uy * push)),
-                )
-        return out
-
     def _action_cooldown(self) -> int:
         """Resolve the configured unified action cooldown (ticks).
 
@@ -753,11 +691,11 @@ class ActionResolutionEngine:
     def _tackle_block_speed_max(self) -> float:
         return self._sim_float("tackle_block_speed_max", 3.0)
 
-    def _gk_caught_share(self) -> float:
-        return self._sim_float("gk_caught_share", 0.60)
-
     def _gk_block_speed_factor(self) -> float:
         return self._sim_float("gk_block_speed_factor", 0.4)
+
+    def _gk_caught_share(self) -> float:
+        return self._sim_float("gk_caught_share", 0.60)
 
     def _tackle_range(self) -> float:
         return self._sim_float("tackle_range", 2.0)
@@ -1009,7 +947,6 @@ class ActionResolutionEngine:
             self.gsm.transfer_possession(ball["carrier_id"], None)
         self.gsm.update_ball_position(spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
-        self.gsm.set_pass_landing_zone(None)
         taker = self._select_restarter(team, spot, exclude_role="GK", exclude_pid=injured)
         self._begin_restart(taker, spot, team, tick,
                             exclusion_radius=DROPPED_BALL_EXCLUSION_RADIUS)
@@ -1262,42 +1199,7 @@ class ActionResolutionEngine:
                     field_width=pitch_w, field_height=pitch_h)
                 move_results[pid] = (final_pos, dribble_target)
 
-        if self._physics_3d():
-            self._move_with_momentum(validated_actions, move_results, snap)
-        # Per ADR-0017: separation pass before commit. When enabled
-        # (min_player_separation > 0), build the full set of 10 players'
-        # final positions, apply pairwise separation, then commit ALL 10
-        # (non-movers may have shifted from incoming pushes). When disabled
-        # (or in mock-based unit tests), commit only the movers — old behavior.
-        min_sep = self._min_player_separation()
-        if self._physics_3d():
-            pass  # moved and separated above
-        elif min_sep > 0:
-            all_pos: dict[str, tuple[float, float]] = {}
-            for player in snap["players"].values():
-                pid = player["player_id"]
-                if pid in move_results:
-                    all_pos[pid] = move_results[pid][0]
-                else:
-                    all_pos[pid] = player["position"]
-
-            field = snap.get("field", {})
-            field_w = field.get("width", 100.0)
-            field_h = field.get("height", 60.0)
-            all_pos = self._enforce_player_separation(all_pos, min_sep, field_w, field_h)
-            # Update move_results so the dribble contest below uses the
-            # post-separation positions for movers.
-            for pid in list(move_results.keys()):
-                _, dribble_target = move_results[pid]
-                move_results[pid] = (all_pos[pid], dribble_target)
-
-            # Commit ALL 10 — non-movers may have shifted from separation pushes
-            for pid, pos in all_pos.items():
-                self.gsm.apply_move(pid, pos)
-        else:
-            # Separation disabled: original behavior — commit only movers
-            for pid, (final_pos, _) in move_results.items():
-                self.gsm.apply_move(pid, final_pos)
+        self._move_with_momentum(validated_actions, move_results, snap)
 
         # Dribble contests (after all moves committed)
         dribble_consumed: set[str] = set()
@@ -1305,41 +1207,37 @@ class ActionResolutionEngine:
         # the merged action_records so the Event Log shows dribble moments.
         # Was silent before 2026-04-22 (only classifier wiring existed; no
         # actual records produced — every dribble contest invisible in logs).
-        self._dribble_records: dict[str, dict] = {}
+        self._dribble_records = {}
         players_by_id = {p["player_id"]: p for p in snap["players"].values()}
         seed = self.gsm.seed  # Get seed from GameStateManager
 
         for pid, (_, dribble_target) in move_results.items():
             if dribble_target is None:
                 continue
-            if self._physics_3d() and self.physics.recovering(pid, dribble_target, tick):
+            if self.physics.recovering(pid, dribble_target, tick):
                 continue
             carrier = players_by_id[pid]
             defender = players_by_id[dribble_target]
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
                               * self._injury_factor(carrier))
-            if self._physics_3d():
-                attacker_power *= self.physics.running_control(pid, carrier)
-                if self.physics.inspired(pid, tick):
-                    attacker_power *= FLAIR_DUEL
+            attacker_power *= self.physics.running_control(pid, carrier)
+            if self.physics.inspired(pid, tick):
+                attacker_power *= FLAIR_DUEL
             defender_power = defender["strength"] * self._injury_factor(defender)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
-                poked = (self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
-                         if self._physics_3d() else None)
+                poked = self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
                 if poked:
                     self.gsm.update_ball_velocity(poked)
-                    self.gsm.set_pass_landing_zone(None)
                     self._last_touching_team = defender["team"]
                 self._dribble_records[pid] = {
                     "dribble_result": "failed",
                     "dribble_target": dribble_target,
                 }
             else:  # SUCCESS → carrier dribbles past
-                if self._physics_3d():
-                    self.physics.beat(pid, dribble_target, tick)
+                self.physics.beat(pid, dribble_target, tick)
                 self._dribble_records[pid] = {
                     "dribble_result": "success",
                     "dribble_target": dribble_target,
@@ -1368,20 +1266,16 @@ class ActionResolutionEngine:
     def _heavy_touch(self, actions: dict, players: dict, contested: set[str], tick: int) -> None:
         """The faster a player runs with the ball, the easier he loses it on his own."""
         pid = self.gsm.state.ball["carrier_id"]
-        if (not self._physics_3d() or contested or self._pending_kick is not None
+        if (contested or self._pending_kick is not None
                 or pid not in players or players[pid]["role"] == "GK"
                 or type(actions.get(pid)).__name__ != "Move"):
             return
         if self.physics.heavy_touch(pid, players[pid], tick):
             self.gsm.transfer_possession(pid, None)
-            self.gsm.set_pass_landing_zone(None)
             self.gsm.record_action_cooldown(pid, tick)
             self._last_touching_team = players[pid]["team"]
             self._last_ball_action_pid = None
             self._dribble_records[pid] = {"heavy_touch": True}
-
-    def _physics_3d(self) -> bool:
-        return self._sim_flag("physics_3d_enabled")
 
     def _move_with_momentum(self, actions: dict[str, Any], move_results: dict,
                             snap: dict) -> None:
@@ -1442,9 +1336,6 @@ class ActionResolutionEngine:
             return {}
 
         passer = next(p for p in snap["players"].values() if p["player_id"] == current_carrier)
-        # BALL_SPEED_PER_POWER calibrated per ADR-0014 (2026-04-22): power=20
-        # → 3.5 units/tick = 35 m/s (Roberto Carlos territory). Was 0.6.
-        BALL_SPEED_PER_POWER = 0.175
         seed = self.gsm.seed
         skill = passer["skill"]
         # Specialised attributes (added 2026-04-23). Falls back to skill
@@ -1490,15 +1381,12 @@ class ActionResolutionEngine:
             draw = hash_01(seed, tick, current_carrier, "clear_dev_angle")
             heading = upfield + steer + (draw - 0.5) * 2.0 * pass_spread * CLEAR_MAX_ANGLE_SPREAD
             reach = CLEAR_BASE_DISTANCE + CLEAR_DISTANCE_PER_POWER * action.power
-            ball_speed = action.power * BALL_SPEED_PER_POWER
             landing_pos = (pos[0] + math.cos(heading) * reach, pos[1] + math.sin(heading) * reach)
-            self._release_ball(passer, snap, landing_pos,
-                               (math.cos(heading) * ball_speed, math.sin(heading) * ball_speed))
+            self._release_ball(passer, snap)
             record = {"action": "Clear", "result": "ok", "landing_pos": landing_pos}
-            if self._physics_3d():
-                launch = self.physics.clear_velocity(heading, reach, action.power)
-                self.physics.launch(current_carrier, launch, tick)
-                self._kick_off_ground(record, launch)
+            launch = self.physics.clear_velocity(heading, reach, action.power)
+            self.physics.launch(current_carrier, launch, tick)
+            self._kick_off_ground(record, launch)
             return {current_carrier: record}
 
         if isinstance(action, Pass):
@@ -1507,54 +1395,31 @@ class ActionResolutionEngine:
             dev_mag_draw = hash_01(seed, tick, current_carrier, "pass_dev_mag")
             dev_ang_draw = hash_01(seed, tick, current_carrier, "pass_dev_angle")
             mag = pass_spread * self._pass_max_deviation() * dev_mag_draw
-            if self._physics_3d():
-                mag *= self._pass_error_scale(passer, snap, action.target_pos)
-                px, py = passer["position"]
-                heading = math.atan2(action.target_pos[1] - py, action.target_pos[0] - px)
-                mag *= self.physics.kick_error(current_carrier, heading, pass_eff_skill)
+            mag *= self._pass_error_scale(passer, snap, action.target_pos)
+            px, py = passer["position"]
+            heading = math.atan2(action.target_pos[1] - py, action.target_pos[0] - px)
+            mag *= self.physics.kick_error(current_carrier, heading, pass_eff_skill)
             ang = dev_ang_draw * 2 * math.pi
             landing_pos = (
                 action.target_pos[0] + math.cos(ang) * mag,
                 action.target_pos[1] + math.sin(ang) * mag,
             )
 
-            if self._physics_3d():
-                loft = (action.loft if action.loft is not None
-                        else self.physics.choose_loft(passer, snap, action.target_pos))
-                receiver = self.physics.intended_receiver(
-                    passer, snap, action.target_pos, action.power, loft)
+            loft = (action.loft if action.loft is not None
+                    else self.physics.choose_loft(passer, snap, action.target_pos))
+            receiver = self.physics.intended_receiver(
+                passer, snap, action.target_pos, action.power, loft)
+            # Before _release_ball: it forgets that this is a restart.
+            launch = self.physics.pass_velocity(passer, landing_pos, action.power, loft)
+            self._release_ball(passer, snap)
+            self.physics.launch(current_carrier, {**launch, "receiver": receiver}, tick)
 
-            # F3 — ball velocity (toward landing_pos, at power-derived speed)
-            passer_pos = (passer["position"][0], passer["position"][1])
-            delta = (landing_pos[0] - passer_pos[0], landing_pos[1] - passer_pos[1])
-            dist = math.sqrt(delta[0]**2 + delta[1]**2)
-
-            if dist < 1e-6:
-                # EC-ARE-05 — default direction toward opponent goal
-                opp_goal_x = snap["field"]["team_b_goal_x"] if passer["team"] == "team_a" else snap["field"]["team_a_goal_x"]
-                delta = (opp_goal_x - passer_pos[0], 0.0)
-                dist = abs(opp_goal_x - passer_pos[0]) or 1.0
-
-            unit_dir = (delta[0]/dist, delta[1]/dist)
-            ball_speed = action.power * BALL_SPEED_PER_POWER
-            ball_velocity = (unit_dir[0] * ball_speed, unit_dir[1] * ball_speed)
-
-            throw_or_kick = None
-            if self._physics_3d():
-                # Before _release_ball: it forgets that this is a restart.
-                throw_or_kick = self.physics.pass_velocity(
-                    passer, landing_pos, action.power, loft)
-            self._release_ball(passer, snap, landing_pos, ball_velocity)
-
-            # Per ADR-0018: drop the binary "inaccurate" label. Always "ok".
-            # The landing_pos vs target_pos delta in the event log shows
-            # how off the pass was.
+            # Always "ok" (ADR-0018): landing_pos against target_pos shows how
+            # far off the pass was.
             record = {"action": "Pass", "result": "ok", "landing_pos": landing_pos}
-            if throw_or_kick is not None:
-                self.physics.launch(current_carrier, {**throw_or_kick, "receiver": receiver}, tick)
-                self._kick_off_ground(record, throw_or_kick)
-                if receiver is not None:
-                    record["receiver"] = receiver
+            self._kick_off_ground(record, launch)
+            if receiver is not None:
+                record["receiver"] = receiver
             return {current_carrier: record}
 
         else:  # Shoot
@@ -1573,19 +1438,13 @@ class ActionResolutionEngine:
             # Skill-based symmetric angular spread driven by effective
             # shooting skill (added 2026-04-23). eff_skill=20 → no spread.
             shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
-            if self._physics_3d():
-                # A shot is hit through the run more often than a pass, so it suffers less.
-                rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
-                shot_spread *= 1.0 + 0.5 * (rush - 1.0)
+            # A shot is hit through the run more often than a pass, so it suffers less.
+            rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
+            shot_spread *= 1.0 + 0.5 * (rush - 1.0)
             angular_spread = shot_spread * self._shot_max_angle()
             skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
 
             final_angle = base_angle + strategy_intent + skill_deviation
-            ball_speed = action.power * BALL_SPEED_PER_POWER
-            ball_velocity = (math.cos(final_angle) * ball_speed, math.sin(final_angle) * ball_speed)
-
-            self.gsm.update_ball_velocity(ball_velocity)
-            self.gsm.set_pass_landing_zone(None)
             self.gsm.transfer_possession(current_carrier, None)
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
@@ -1618,18 +1477,15 @@ class ActionResolutionEngine:
                 record["penalty_kick"] = True
                 record["xg"] = set_pieces.PENALTY_XG
                 self._penalty = None
-            elif self._physics_3d():
+            else:
                 launch = self.physics.shot_velocity(passer, final_angle, action, shot_spread, tick)
                 self.physics.launch(current_carrier, launch, tick)
                 self._kick_off_ground(record, launch)
             return {current_carrier: record}
 
-    def _release_ball(self, passer: dict, snap: dict, landing_pos: tuple[float, float],
-                      velocity: tuple[float, float]) -> None:
+    def _release_ball(self, passer: dict, snap: dict) -> None:
         """Shared bookkeeping for a played (not shot) ball: Pass and Clear."""
         pid = passer["player_id"]
-        self.gsm.update_ball_velocity(velocity)
-        self.gsm.set_pass_landing_zone(landing_pos)
         self.gsm.transfer_possession(pid, None)
         self._ball_just_passed = True
         self._last_touching_team = passer["team"]
@@ -1759,8 +1615,7 @@ class ActionResolutionEngine:
 
             tackler_strength = tackler_state["strength"]
             target_strength = self._ball_security(target_state)
-            if self._physics_3d():
-                target_strength *= self.physics.running_control(target_id, target)
+            target_strength *= self.physics.running_control(target_id, target)
             # Issue #38: offensive rating weights tackle effectiveness —
             # the other half of the aggression trade-off (more fouls, but
             # stronger challenges).
@@ -1813,12 +1668,8 @@ class ActionResolutionEngine:
                     speed = speed_min + speed_draw * (speed_max - speed_min)
                     angle = angle_draw * 2.0 * 3.14159265358979
                     import math as _m
-                    if self._physics_3d():
-                        angle = self.physics.deflection(target_pos, angle, tackler_id, tick)
+                    angle = self.physics.deflection(target_pos, angle, tackler_id, tick)
                     self.gsm.update_ball_velocity((_m.cos(angle) * speed, _m.sin(angle) * speed))
-                    # Loose ball — clear any pending pass landing zone so BPS
-                    # doesn't snap to it on the next tick.
-                    self.gsm.set_pass_landing_zone(None)
                     # Tackler deflected the ball — they're the last toucher
                     # for OOB-restart attribution.
                     self._last_touching_team = tackler["team"]
@@ -1843,7 +1694,7 @@ class ActionResolutionEngine:
 
     def _foul_beaten_defenders(self, snap: dict, tick: int, records: dict) -> None:
         """A defender who has just been dribbled past sometimes brings the man down."""
-        if not self._fouls_enabled() or not self._physics_3d():
+        if not self._fouls_enabled():
             return
         base = self._sim_float("beaten_foul_base", 0.32)
         teams = {p["player_id"]: p["team"] for p in snap["players"].values()}
@@ -1962,7 +1813,6 @@ class ActionResolutionEngine:
 
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
-        self.gsm.set_pass_landing_zone(None)
         self._last_ball_action_pid = None
 
         kicker_id = self._select_restarter(fouled_team, restart_spot,
@@ -2035,7 +1885,7 @@ class ActionResolutionEngine:
 
     def _live_set_pieces(self) -> bool:
         """Free kicks and penalties are played out rather than resolved at once."""
-        return self._physics_3d() and self._sim_flag("restart_walk_in_enabled")
+        return self._sim_flag("restart_walk_in_enabled")
 
     def _available_players(self) -> dict[str, dict]:
         return {pid: p for pid, p in self.gsm.state.players.items() if _player_available(p)}
@@ -2099,7 +1949,6 @@ class ActionResolutionEngine:
             self.gsm.apply_move(taker_id, mark)
         self.gsm.update_ball_position(mark)
         self.gsm.update_ball_velocity((0.0, 0.0))
-        self.gsm.set_pass_landing_zone(None)
         self._last_ball_action_pid = None
 
         # The defending keeper contests the kick: their `save` rating shifts
@@ -2175,15 +2024,8 @@ class ActionResolutionEngine:
     def _resolve_phase7(self, snap: dict, tick: int) -> tuple[dict[str, dict], dict[str, dict]]:
         """ARE Story 007 — Ball physics + offside + Goal attempts.
 
-        Phase 7: Execute BPS advance_ball with ARE-supplied pre-exclusion set
-        (cooldown-active players), apply offside offences (issue #31), then
-        handle goal scoring attempts per ARE GDD Rule 14a.
-
-        Per ADR-0015 amendment (2026-04-22) and ADR-0016: pre-exclusion in
-        BPS is the ONLY pickup filter — there is no post-BPS reversal of
-        contested pickups. The previous post-filter approach snapped the
-        ball to the rejected winner's position and pinned it there, creating
-        an infinite "rejected pickup" loop (visible in playtest_003).
+        A carried ball goes with its carrier. A loose ball flies for one tick;
+        players on cooldown cannot play it.
 
         Args:
             snap: Game state snapshot from Phase 1
@@ -2221,8 +2063,7 @@ class ActionResolutionEngine:
             # (kickoff, tackle, GK save) voids pending offside flags.
             self._offside_pids_at_pass.clear()
             # Carried ball — snap ball position to carrier so it follows them
-            # as they move. (BPS's own carrier-handling does this, but we
-            # short-circuit BPS here to avoid running the pickup contest on
+            # as they move, and avoid running the pickup contest on
             # an already-carried ball.) Bug surfaced 2026-04-22 in
             # playtest_006: ball stayed frozen at pickup location while
             # carrier dribbled away — visible as "shot from far away" in
@@ -2295,17 +2136,10 @@ class ActionResolutionEngine:
                             "reason": "dribbled_in",
                         }}
             return {}, {}
-        # NOTE: previously had `if velocity == (0,0): return {},{}` here.
-        # Removed 2026-04-22 — that guard prevented the pickup contest from
-        # ever running for a stationary loose ball. BPS still has its own
-        # contest logic; it should run every tick when there's no carrier.
         if self._ball_just_passed:
             return {}, {}
         if "field" not in snap:
             return {}, {}
-
-        # Get current game state for BPS (includes private _pass_landing_zone)
-        game_state_dict = self._build_bps_game_state(snap)
 
         # Build pickup exclusion set (ADR-0015 amendment):
         # cooldown-active players only. The old "Rule 16" offside-FWD
@@ -2318,245 +2152,7 @@ class ActionResolutionEngine:
                 if self._is_on_cooldown(pid, tick):
                     excluded_pids.add(pid)
 
-        if self._physics_3d():
-            return self._resolve_loose_ball_3d(snap, tick, excluded_pids)
-
-        # Call BPS advance_ball (handles motion + ball control contest +
-        # shot deflection). Use injected self.bps (MagicMock-friendly in
-        # tests; real BPS in production). All optional kwargs flow as
-        # kwargs so legacy mock-based tests with positional-only args
-        # still work — Mock just records them.
-        bps_kwargs = {
-            "deflect_min_speed": self._sim_float("shot_deflection_min_speed", 2.0),
-            "deflect_speed_factor_min": self._sim_float("shot_deflection_speed_factor_min", 0.3),
-            "deflect_speed_factor_max": self._sim_float("shot_deflection_speed_factor_max", 0.5),
-            "range_gk": self._sim_float("ball_control_range_gk", 1.5),
-            "range_outfield": self._sim_float("ball_control_range_outfield", 1.0),
-        }
-        if excluded_pids:
-            bps_kwargs["excluded_pids"] = excluded_pids
-        ball_result = self.bps.advance_ball(
-            game_state_dict,
-            self.gsm.seed,
-            tick,
-            snap["field"]["width"],
-            snap["field"]["height"],
-            **bps_kwargs,
-        )
-
-        # Commit motion results to GSM
-        self.gsm.update_ball_position(ball_result["new_position"])
-        self.gsm.update_ball_velocity(ball_result["new_velocity"])
-
-        ball_physics_records: dict[str, dict] = {}
-        goal_records: dict[str, dict] = {}
-
-        # If a defender deflected the ball (shot block), record the touch
-        # for OOB attribution and emit an event-log row. Added 2026-04-23:
-        # this is the new mechanism that produces corners (defender
-        # deflects shot wide of own end line → ball goes over their end
-        # line → corner to attacking team).
-        #
-        # Important: trigger the cooldown for the deflector so they can't
-        # immediately re-pickup their own deflection on the very next
-        # tick. Without this, deflections bounce 1u and get picked back
-        # up — never reaching the end line.
-        deflector = ball_result.get("deflected_by")
-        if deflector is not None:
-            deflector_state = (self.gsm.state.players.get(deflector, {})
-                               if isinstance(self.gsm.state.players, dict)
-                               else {})
-            deflector_team = deflector_state.get("team")
-            if deflector_team:
-                self._last_touching_team = deflector_team
-            self.gsm.record_action_cooldown(deflector, tick)
-            # Issue #31: a deflection is a touch — pending offside flags
-            # clear (v1 skips Law 11's "gaining an advantage" branch).
-            self._offside_pids_at_pass.clear()
-            ball_physics_records[deflector] = {
-                "shot_deflection": True,
-                "deflected_from": self._last_ball_action_pid,
-            }
-
-        # Per ADR-0016: goal-line crossing has PRECEDENCE over OOB. A ball
-        # crossing the goal line within the goal mouth is BOTH out-of-bounds
-        # AND a goal — but it must be handled by the goal logic, not the
-        # generic OOB early-return. Capture the shooter from
-        # self._last_ball_action_pid BEFORE the goal logic clears it.
-        if self._is_goal_line_crossed(ball_result["new_position"], snap):
-            self._offside_pids_at_pass.clear()  # issue #31: play ends here
-            shooter_id = self._last_ball_action_pid  # may be None for non-shot scenarios
-            defending_team = self._get_defending_team(ball_result["new_position"], snap)
-            goalkeeper_id = self._find_goalkeeper(defending_team, snap)
-
-            if goalkeeper_id is not None:
-                # Physics stops the ball when it steps beyond the pitch boundary.
-                # The keeper faces the velocity that carried it across the line.
-                save_velocity = (
-                    snap["ball"]["velocity"] if ball_result["out_of_bounds"]
-                    else ball_result["new_velocity"]
-                )
-                save_outcome, reason = self._attempt_goalkeeper_save(
-                    goalkeeper_id, ball_result["new_position"], save_velocity,
-                    snap, tick, shot_distance=self._last_shot_distance,
-                )
-
-                if save_outcome == "caught":
-                    # Clean catch — stop ball, give possession to GK.
-                    self.gsm.update_ball_velocity((0.0, 0.0))
-                    self.gsm.transfer_possession(None, goalkeeper_id)
-                    self._snap_ball_to_carrier(goalkeeper_id)
-                    self._last_ball_action_pid = None
-                    self._last_touching_team = defending_team
-                    goal_records[goalkeeper_id] = {
-                        "goalkeeper_save": "success",
-                        "reason": reason,
-                        "saved_from": shooter_id,  # ADR-0016 attribution
-                    }
-                elif save_outcome == "blocked":
-                    # ADR-0018 (revised 2026-04-23, fix-pass 2026-04-23):
-                    # parries split into TWO outcomes — push wide (corner)
-                    # or rebound back into the box. Two bugs fixed in this
-                    # revision:
-                    #   1. incoming_speed used `ball_result.new_velocity`,
-                    #      which is (0,0) when BPS clamped the ball OOB at
-                    #      the goal line. Result: parried ball had zero
-                    #      velocity → stuck at the post forever.
-                    #   2. Old code only ever pushed perpendicular, so the
-                    #      ball never crossed the END line — corners
-                    #      stayed at 0 across all 11v11 rounds.
-                    # Now we use the pre-BPS velocity from the snap, and
-                    # roll for "push wide → corner" vs "rebound in box",
-                    # weighted by how close the shot was to a post.
-                    import math as _m
-                    field_w = snap["field"]["width"]
-                    field_h = snap["field"]["height"]
-                    team_goal_x = snap["field"][f"{defending_team}_goal_x"]
-                    away_x_sign = 1.0 if team_goal_x < field_w / 2.0 else -1.0
-                    goal_top = snap["field"]["goal_top"]
-                    goal_bottom = snap["field"]["goal_bottom"]
-                    goal_center_y = (goal_top + goal_bottom) / 2.0
-                    goal_half_h = max(1e-6, (goal_top - goal_bottom) / 2.0)
-                    ball_y = ball_result["new_position"][1]
-                    # post_proximity: 0 at goal center, 1 at post.
-                    post_proximity = min(1.0, abs(ball_y - goal_center_y) / goal_half_h)
-
-                    # Push-wide chance scales with post proximity. Central
-                    # shots are usually punched back into play; shots near
-                    # a post are usually tipped around it for a corner.
-                    # Lowered from 0.45 + 0.45p in issue #30: corners were
-                    # outnumbering throw-ins four to one.
-                    push_wide_prob = 0.25 + 0.35 * post_proximity
-                    oob_draw = hash_01(self.gsm.seed, tick, goalkeeper_id, "save_block_oob")
-                    push_wide = oob_draw < push_wide_prob
-
-                    if push_wide:
-                        # Tip-around-post → corner. Place ball just past
-                        # the end line, just outside the nearer post.
-                        # _last_touching_team = defending_team makes the
-                        # OOB restart award the corner to the attackers.
-                        side_sign = 1.0 if ball_y >= goal_center_y else -1.0
-                        post_y = goal_center_y + side_sign * goal_half_h
-                        oob_y = post_y + side_sign * 0.5  # 0.5u outside post
-                        oob_y = max(0.0, min(field_h, oob_y))
-                        oob_x = 0.0 if team_goal_x <= 0.001 else field_w
-                        oob_pos = (oob_x, oob_y)
-                        self.gsm.update_ball_position(oob_pos)
-                        self.gsm.update_ball_velocity((0.0, 0.0))
-                        self.gsm.set_pass_landing_zone(None)
-                        self._last_touching_team = defending_team
-                        # Clear shooter attribution — parry-to-corner is a
-                        # finished play; no rebound goal possible.
-                        self._last_ball_action_pid = None
-                        self._apply_oob_restart(oob_pos, snap, ball_physics_records, tick=tick)
-                        goal_records[goalkeeper_id] = {
-                            "goalkeeper_save": "blocked",
-                            "reason": reason,
-                            "saved_from": shooter_id,
-                            "push_wide": True,
-                        }
-                    else:
-                        # Rebound into the box. Use the PRE-BPS velocity
-                        # (snap) for incoming_speed because BPS may have
-                        # zeroed new_velocity when clamping OOB.
-                        pre_vel = snap.get("ball", {}).get("velocity", (0.0, 0.0))
-                        incoming_speed = (pre_vel[0] ** 2 + pre_vel[1] ** 2) ** 0.5
-                        # Floor: ensure the rebound actually moves even on
-                        # degenerate inputs (e.g. low-speed lob saves).
-                        new_speed = max(2.0, incoming_speed * self._gk_block_speed_factor())
-                        # Direction: REVERSE incoming (back toward midfield)
-                        # with ±60° spread. Real GK punches send the ball
-                        # back the way it came, not perpendicular.
-                        incoming_angle = _m.atan2(pre_vel[1], pre_vel[0])
-                        # Reverse = +π (180° flip).
-                        reverse_angle = incoming_angle + _m.pi
-                        cone_draw = hash_01(self.gsm.seed, tick, goalkeeper_id, "save_block_angle")
-                        REBOUND_CONE_HALF = _m.pi / 3.0  # ±60°
-                        angle = reverse_angle + (cone_draw - 0.5) * 2.0 * REBOUND_CONE_HALF
-                        self.gsm.update_ball_velocity((_m.cos(angle) * new_speed,
-                                                        _m.sin(angle) * new_speed))
-                        # Nudge position back into the box along away axis,
-                        # 3.0u so the rebound has room to fly clear before
-                        # any goal-line re-check fires.
-                        deflected_pos = (ball_result["new_position"][0] + away_x_sign * 3.0,
-                                         ball_result["new_position"][1])
-                        deflected_pos = (max(0.0, min(field_w, deflected_pos[0])),
-                                         deflected_pos[1])
-                        self.gsm.update_ball_position(deflected_pos)
-                        self.gsm.set_pass_landing_zone(None)
-                        # _last_ball_action_pid preserved → rebound goal still
-                        # attributes to the original shooter.
-                        self._last_touching_team = defending_team
-                        goal_records[goalkeeper_id] = {
-                            "goalkeeper_save": "blocked",
-                            "reason": reason,
-                            "saved_from": shooter_id,
-                            "push_wide": False,
-                        }
-                else:  # "missed"
-                    # Save failed — goal scored. Stop ball at goal line and
-                    # actually increment the score (ADR-0016 closes the
-                    # _record_goal stub).
-                    self.gsm.update_ball_velocity((0.0, 0.0))
-                    self.gsm.set_pass_landing_zone(None)
-                    self._record_goal(defending_team, snap)
-                    self._last_ball_action_pid = None
-                    goal_records[goalkeeper_id] = {
-                        "goalkeeper_save": "failed",
-                        "reason": reason,
-                        "goal_scored": self._get_attacking_team(defending_team),
-                        "scored_by": shooter_id,  # ADR-0016 attribution
-                    }
-            else:
-                # No goalkeeper — automatic goal
-                self.gsm.update_ball_velocity((0.0, 0.0))
-                self.gsm.set_pass_landing_zone(None)
-                self._record_goal(defending_team, snap)
-                self._last_ball_action_pid = None
-                goal_records["system"] = {
-                    "goal_scored": self._get_attacking_team(defending_team),
-                    "scored_by": shooter_id,  # ADR-0016 attribution
-                    "reason": "no_goalkeeper"
-                }
-
-            return ball_physics_records, goal_records
-
-        # Handle out of bounds — FIFA Laws 15 (throw-in), 16 (goal kick),
-        # 17 (corner kick). Only reached if NOT a goal-line crossing.
-        # Implemented 2026-04-23 (was: ball just stopped at the boundary
-        # and the nearest player picked it up, which gave no team a
-        # restart advantage and looked nothing like real soccer).
-        if ball_result["out_of_bounds"]:
-            self.gsm.set_pass_landing_zone(None)
-            self._apply_oob_restart(ball_result["new_position"], snap, ball_physics_records, tick=tick)
-            return ball_physics_records, goal_records
-
-        # Handle ball pickup. Cooldown filtering is done upstream via
-        # excluded_pids — anything BPS returns here is a valid pickup.
-        self._commit_pickup(ball_result.get("controlled_by"), snap, tick, ball_physics_records)
-
-        # (Goal-line check moved to the top of the function per ADR-0016.)
-        return ball_physics_records, goal_records
+        return self._resolve_loose_ball(snap, tick, excluded_pids)
 
     def _commit_pickup(self, pickup_player_id: str | None, snap: dict, tick: int,
                        ball_physics_records: dict) -> None:
@@ -2577,10 +2173,6 @@ class ActionResolutionEngine:
             # "settle" before passing/shooting/tackling again.
             self.gsm.record_action_cooldown(pickup_player_id, tick,
                                             int(self._sim_float("pickup_cooldown_ticks", 4)))
-            # BPS computed `new_position` from the snapshot's stale carrier
-            # position (Phase 1, before Phase 4 movement). Re-snap to the
-            # picker's LIVE position so the ball lands at their feet, not
-            # 0.7-1.0u behind. Surfaced 2026-04-22 in playtest_009.
             self._snap_ball_to_carrier(pickup_player_id)
             # Clear _last_ball_action_pid: the most recent ball-action's
             # passer/shooter no longer owns goal attribution once the
@@ -2597,8 +2189,8 @@ class ActionResolutionEngine:
                 "reason": "ok"
             }
 
-    def _resolve_loose_ball_3d(self, snap: dict, tick: int,
-                               excluded: set[str]) -> tuple[dict[str, dict], dict[str, dict]]:
+    def _resolve_loose_ball(self, snap: dict, tick: int,
+                            excluded: set[str]) -> tuple[dict[str, dict], dict[str, dict]]:
         """Issue #129: fly the ball for one tick and apply what happened to it."""
         records: dict[str, dict] = {}
         goals: dict[str, dict] = {}
@@ -2625,7 +2217,6 @@ class ActionResolutionEngine:
                            "deflected_kick": outcome["kick"]}
         elif event == "caught":
             self.gsm.update_ball_velocity((0.0, 0.0))
-            self.gsm.set_pass_landing_zone(None)
             self.gsm.transfer_possession(None, by)
             self._snap_ball_to_carrier(by)
             self._offside_pids_at_pass.clear()
@@ -2637,7 +2228,6 @@ class ActionResolutionEngine:
             else:
                 records[by] = {"ball_pickup": "success", "reason": "claimed"}
         elif event == "parried":
-            self.gsm.set_pass_landing_zone(None)
             self._offside_pids_at_pass.clear()
             self._last_touching_team = snap["players"][by]["team"]
             self.gsm.record_action_cooldown(by, tick)
@@ -2652,7 +2242,6 @@ class ActionResolutionEngine:
             defending = self._get_defending_team(outcome["position"], snap)
             keeper = self._find_goalkeeper(defending, snap)
             self.gsm.update_ball_velocity((0.0, 0.0), height=outcome["height"])
-            self.gsm.set_pass_landing_zone(None)
             self._record_goal(defending, snap)
             self._last_ball_action_pid = None
             goal = {"goal_scored": self._get_attacking_team(defending), "scored_by": shooter}
@@ -2663,7 +2252,6 @@ class ActionResolutionEngine:
             else:
                 goals["system"] = {**records.pop("system", {}), **goal, "reason": "no_goalkeeper"}
         elif event in ("out", "over_bar"):
-            self.gsm.set_pass_landing_zone(None)
             hit = records.get("system", {})
             self._apply_oob_restart(outcome["position"], snap, records, tick=tick)
             records.setdefault("system", {}).update(hit)
@@ -2678,7 +2266,6 @@ class ActionResolutionEngine:
         self._last_ball_action_pid = pid
         self._last_shot_distance = None
         self.gsm.record_action_cooldown(pid, tick)
-        self.gsm.set_pass_landing_zone(outcome.get("target"))
         record = {"action": outcome["kind"], "result": "ok", "header": True,
                   "contact_height": round(outcome["contact"], 2)}
         if outcome["kind"] == "Shoot":
@@ -2824,7 +2411,7 @@ class ActionResolutionEngine:
             kicker_id, restart_spot, receiving_team, tick, offside_exempt=True,
             exclusion_radius={"corner_kick": CORNER_EXCLUSION_RADIUS,
                               "throw_in": THROW_IN_EXCLUSION_RADIUS}.get(restart_type, 0.0),
-            wait=self._dead_ball_wait(restart_type) if self._physics_3d() else 0,
+            wait=self._dead_ball_wait(restart_type),
         )
 
         ball_physics_records["system"] = {
@@ -2915,7 +2502,6 @@ class ActionResolutionEngine:
 
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
-        self.gsm.set_pass_landing_zone(None)
         self._last_ball_action_pid = None
 
         kicker_id = self._select_restarter(receiving_team, restart_spot, exclude_role="GK")
@@ -2932,29 +2518,6 @@ class ActionResolutionEngine:
             "kicker_id": kicker_id,
         }
         ball_physics_records[offender_id] = {"offside_offence": True}
-
-    def _build_bps_game_state(self, snap: dict) -> dict:
-        """Build BPS-compatible game_state dict from ARE snapshot.
-
-        BPS expects the private _pass_landing_zone key that's stripped from public snapshots.
-        """
-        # Get the private _pass_landing_zone from GSM
-        pass_landing_zone = getattr(self.gsm.state, '_pass_landing_zone', None)
-
-        game_state = snap.copy()
-        if pass_landing_zone is not None:
-            game_state["_pass_landing_zone"] = pass_landing_zone
-
-        # Issue #102: injured players control and block the ball less well.
-        weakened = {pid: f for pid, p in snap.get("players", {}).items()
-                    if (f := self._injury_factor(p)) < 1.0}
-        if weakened:
-            game_state["players"] = {
-                pid: ({**p, "skill": p["skill"] * weakened[pid],
-                       "strength": p["strength"] * weakened[pid]} if pid in weakened else p)
-                for pid, p in snap["players"].items()}
-
-        return game_state
 
     def _is_goal_line_crossed(self, ball_pos: tuple[float, float], snap: dict) -> bool:
         """Check if ball has crossed a goal line.
@@ -3020,9 +2583,7 @@ class ActionResolutionEngine:
         return None
 
     def _attempt_goalkeeper_save(self, gk_id: str, ball_pos: tuple[float, float],
-                                ball_vel: tuple[float, float], snap: dict, tick: int,
-                                shot_distance: float | None = None,
-                                ) -> tuple[str, str]:
+                                ball_vel: tuple[float, float], snap: dict, tick: int) -> tuple[str, str]:
         """Execute ARE GDD Rule 14a + ADR-0018 goalkeeper save attempt.
 
         Per ADR-0018 (2026-04-22): 3-state outcome.
@@ -3049,10 +2610,6 @@ class ActionResolutionEngine:
         eff_save = (2.0 * gk_save + gk_skill) / 3.0
         # Health-factor multiplier (a tired GK has weaker reflexes).
         eff_save *= self._health_factor(gk_state)
-        # Issue #30: the further out the shot, the longer the keeper has.
-        if shot_distance is not None:
-            ramp = (shot_distance - PENALTY_AREA_DEPTH) / PENALTY_AREA_DEPTH
-            eff_save *= 1.0 + self._sim_float("long_shot_save_bonus", 0.0) * max(0.0, min(1.0, ramp))
 
         # ARE F1: distance from GK to ball
         dist_to_ball = ((gk_pos[0] - ball_pos[0])**2 + (gk_pos[1] - ball_pos[1])**2)**0.5
@@ -3060,12 +2617,8 @@ class ActionResolutionEngine:
         # ARE F2: ball speed
         ball_speed = (ball_vel[0]**2 + ball_vel[1]**2)**0.5
 
-        # ARE F3: save_prob weights the keeper term by GK_SAVE_WEIGHT so
-        # realistic keepers stop most on-target shots (curbs the inflated
-        # goal rate). GK_SAVE_WEIGHT=1.0 reproduces the legacy curve.
-        weight = (GK_SAVE_WEIGHT_POSITIONED if self._sim_flag("keeper_positioning_enabled")
-                  else GK_SAVE_WEIGHT)
-        save_prob = (weight * eff_save) / (weight * eff_save + ball_speed + dist_to_ball)
+        # ARE F3
+        save_prob = (GK_SAVE_WEIGHT * eff_save) / (GK_SAVE_WEIGHT * eff_save + ball_speed + dist_to_ball)
 
         # Single hash_01 roll, two thresholds:
         #   draw < save_prob * caught_share        → CAUGHT

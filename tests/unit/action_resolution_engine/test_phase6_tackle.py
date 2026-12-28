@@ -19,14 +19,12 @@ class TestPhase6Tackle:
         """Set up test fixtures."""
         self.gsm = Mock()
         self.pms = Mock()
-        self.bps = Mock()
         self.sandbox = Mock()
         self.fallback_handler = Mock()
 
         self.engine = ActionResolutionEngine(
             gsm=self.gsm,
             pms=self.pms,
-            bps=self.bps,
             sandbox=self.sandbox,
             fallback_handler=self.fallback_handler
         )

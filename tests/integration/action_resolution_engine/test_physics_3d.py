@@ -6,7 +6,6 @@ import math
 
 import pytest
 
-import src.core.ball_physics_system as bps
 import src.core.player_movement_system as pms
 from src.core.game_state_manager import GameStateManager
 from src.foundation.action import Action, Clear, Move, Pass, Shoot
@@ -35,7 +34,7 @@ def build(tmp_path):
         for i, pid in enumerate(sorted(gsm.state.players)):
             gsm.state.players[pid]["position"] = (3.0 + 2.0 * i, 58.0)
         sandbox = ScriptedSandbox()
-        return gsm, ActionResolutionEngine(gsm, pms, bps, sandbox, None), sandbox
+        return gsm, ActionResolutionEngine(gsm, pms, sandbox, None), sandbox
     return _build
 
 
@@ -266,16 +265,6 @@ class TestContract:
                            Pass((45.0, 30.0), 14, loft=float("nan")), ticks=2)
         assert records[0]["team_a_2"]["action"] == "Pass"
         assert "loft" not in records[0]["team_a_2"]
-
-    def test_planar_switch_keeps_the_ball_on_the_ground(self, build):
-        gsm, are, sandbox = build(physics_3d_enabled=False)
-        _place(gsm, team_a_1=(12.0, 30.0))
-        trace, records = _kick(gsm, are, sandbox, "team_a_1", Clear(0.0, 16))
-        assert {b["height"] for b in trace} == {0.0}
-        assert "loft" not in records[0]["team_a_1"]
-        speeds = {round(math.hypot(*b["velocity"]), 6) for b in trace if b["carrier_id"] is None}
-        assert speeds <= {round(16 * 0.175, 6), 0.0}
-
 
 class TestOnlyShotsAreSaved:
     """Issue #181 — a pass that the keeper stops is no save and no shot on target."""

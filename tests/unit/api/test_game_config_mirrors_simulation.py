@@ -12,7 +12,7 @@ import pytest
 import src.api.http_server.game_config as game_config
 from src.foundation.config_models import SimulationConfig
 
-FIELDS = [(SimulationConfig, "crossbar_height"), (SimulationConfig, "physics_3d_enabled"),
+FIELDS = [(SimulationConfig, "crossbar_height"),
           (SimulationConfig, "ball_bounce"), (SimulationConfig, "ball_rolling_resistance"),
           (SimulationConfig, "headers_enabled"), (SimulationConfig, "fouls_enabled"),
           (SimulationConfig, "tackle_foul_base"), (SimulationConfig, "beaten_foul_base"),
