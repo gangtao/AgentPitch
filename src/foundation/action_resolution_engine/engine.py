@@ -285,7 +285,7 @@ class ActionResolutionEngine:
         self._watch_penalty_keeper(actions, snap)
         validated_actions, validation_reasons = self._validate_actions(actions, snap, tick)
 
-        engine_moves = self._restart_moves(snap)
+        engine_moves = self._restart_moves(snap, actions)
         for pid, (move, _) in engine_moves.items():
             validated_actions[pid] = move
             validation_reasons.pop(pid, None)
@@ -1040,7 +1040,7 @@ class ActionResolutionEngine:
         sim = getattr(getattr(self.gsm, "config", None), "simulation", None)
         return getattr(sim, name, False) is True
 
-    def _restart_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
+    def _restart_moves(self, snap: dict, actions: dict[str, Any]) -> dict[str, tuple[Any, str]]:
         """The only movement the engine imposes: what the Laws ask for at a dead ball.
 
         The taker goes to the ball, opponents leave the exclusion zone. Everything else a player does is up to his strategy (#287).
@@ -1060,6 +1060,10 @@ class ActionResolutionEngine:
                     continue
                 if abs(dx) + abs(dy) < 1e-6:
                     dx = 1.0
+                own = actions.get(pid)
+                if (isinstance(own, Move) and all(map(_is_finite_number, (own.dx, own.dy, own.speed))) and own.speed >= 0.5
+                        and own.dx * dx + own.dy * dy > 0.3 * math.hypot(dx, dy) * math.hypot(own.dx, own.dy)):
+                    continue      # he is leaving already, and he chooses where to
                 moves[pid] = (Move(dx=dx, dy=dy, speed=1.0), "restart_retreat")
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap))
