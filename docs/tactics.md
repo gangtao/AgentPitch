@@ -55,6 +55,7 @@ Three words to know:
 | `team` | [team settings](#team-settings) |
 | `players` | [player settings](#player-settings) by place (`LW`) or group (`defenders`, `centre_backs`, `full_backs`, `midfielders`, `wingers`, `forwards`, `strikers`, `goalkeeper`) |
 | `playmakers` | places the others look for while the attack is built, the first one most |
+| `takers` | who takes `corners`, `free_kicks` near their goal and `penalties`: a place, or several in order of preference. Without it the best nearby takes them. |
 | `changes` | up to six descriptions for a part of the match |
 | `tune` | numbers instead of words, for fine work |
 | `code` | functions that replace single decisions |

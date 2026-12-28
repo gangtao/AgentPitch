@@ -1,9 +1,9 @@
-{# version: 2.24 #}
+{# version: 2.25 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
 the simulation invokes once per tick for each player on your team. The
-function returns a single Action (Move, Pass, Shoot, Clear, Tackle, or Hold)
+function returns a single Action (Move, Pass, Shoot, Clear, Tackle, Hold, or Take)
 based on the current game state. The same function must work for both
 teams, in any roster size, on any field dimensions.
 
@@ -50,6 +50,9 @@ game_state = {
     # kick), or None. If this equals my_player_id you MUST Pass or Shoot —
     # Move is blocked until the ball is put in play.
     "restart_kicker": str | None,
+    # The same restart in full, or None:
+    # {"type": str, "team": str, "spot": (x, y), "taker": str}
+    "restart": dict | None,
 }
 
 === SECTION 3: PLAYER_STATE SCHEMA ===
@@ -149,7 +152,7 @@ while you attack towards smaller x. So the side of a point is
 left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 8: ACTION SPACE ===
-6 action types: Move(dx, dy, speed), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold().
+7 action types: Move(dx, dy, speed), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold(), Take().
 Validation: non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
 SHOOTING DISCIPLINE (avoid the "dead zone", which makes a team log ZERO shots
@@ -286,12 +289,23 @@ kick (or throw) it: you MUST Pass or Shoot (Hold to wait is allowed);
 Move is blocked — you cannot run with the ball. Opponents cannot tackle
 you until the ball is in play. If you stall ~2s the engine auto-passes to
 your nearest teammate — better to pick a target yourself.
-  - Free kicks within 34 of the opponent's goal: the best striker of the ball
-    nearby takes it after about 3 seconds, and the engine puts up to five of the
-    nearest defenders in a wall. Shoot from a central spot within 24, over the
-    wall (height about 1.9, some curve); otherwise loft it to a tall team-mate in
-    the box. The others use the wait to move into the box or to mark.
-  - Penalties are taken by the engine, but be ready for the rebound.
+  - WHO TAKES IT: game_state["restart"] (a dict or None) tells everybody the type ("kick_off", "free_kick",
+    "corner_kick", "throw_in", "goal_kick", "penalty", "dropped_ball"), the team, the spot
+    and the taker. The nearest player takes it (penalties: the highest penalty
+    rating) unless somebody returns Take() while the ball waits: he then goes
+    there and takes it. Let one good passer ask for corners and one good shooter
+    for free kicks near their goal.
+  - Free kicks within 34 of the opponent's goal are taken after about 3 seconds.
+    Shoot from a central spot within 24, over the wall (height about 1.9, some
+    curve); otherwise loft it to a tall team-mate in the box. The others use the
+    wait to move into the box or to mark.
+  - Against such a free kick NOBODY builds the wall for you: send 3 to 5 players to
+    stand side by side, 0.65 apart, 9.4 from the ball, between it and the near
+    half of your goal.
+  - Penalties: the taker chooses with Shoot(angle, power): about 13 or -13 for a side, 0 for
+    the middle. The keeper dives with Move(0, dy, 1) along his line, dy = 1 or -1, or
+    waits with Hold(). The right side saves many, the middle only beats a keeper who
+    dives. Vary your choice. Be ready for the rebound.
 
 === SECTION 9: ATTRIBUTE REFERENCE ===
 11 attributes (range 1-20):
@@ -328,8 +342,8 @@ your nearest teammate — better to pick a target yourself.
     tackle effectiveness (±15% at the extremes) BUT raises foul chance
     proportionally (foul risk doubles at 20, vanishes near 1). See the
     FOULS AND CARDS rules in SECTION 8.
-  penalty: penalty-kick conversion. The engine auto-selects the on-field
-    team-mate with the highest penalty rating to take an awarded penalty;
+  penalty: penalty-kick conversion. The team-mate with the highest rating
+    takes an awarded penalty unless another one asks with Take();
     conversion probability rises with the rating and falls against a
     keeper with a high save rating.
 

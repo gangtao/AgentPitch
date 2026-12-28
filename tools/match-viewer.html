@@ -4884,7 +4884,19 @@ function _refreshPlayerLabels(allTicksData) {
   }
 }
 
+/** A team-mate can take over a restart after it was given: the feed names the man who took it. */
+function _nameTakers(ticks) {
+  let restart = null;
+  for (const t of ticks) {
+    for (const a of t.actions || []) {
+      if (a.details?.restart_type) restart = a.details;
+      else if (a.details?.restart_taker && restart) restart.kicker_id = a.player_id;
+    }
+  }
+}
+
 function extractEventRows(allTicksData) {
+  _nameTakers(allTicksData);
   _refreshPlayerLabels(allTicksData);
   _ingestSubstitutions(allTicksData);
   _indexGoals(allTicksData);

@@ -13,6 +13,7 @@ Key components:
 - Tackle: Attempt to tackle target player by player_id
 - Clear: Hoof the ball upfield, away from danger
 - Hold: Stay in current position (universal fallback)
+- Take: Go to a dead ball and take the restart
 
 TR-ASCI-001, TR-ASCI-004, TR-ASCI-005
 """
@@ -59,6 +60,8 @@ class Action:
                 return Tackle(target_player_id=str(payload["target_player_id"]))
             if action_type == "Hold":
                 return Hold()
+            if action_type == "Take":
+                return Take()
         except (KeyError, TypeError, IndexError, ValueError):
             return Hold()
         return Hold()
@@ -150,3 +153,13 @@ class Hold(Action):
     Without ball: no-op. Also the universal fallback action (ADR-0012).
     """
     pass
+
+
+@dataclass(frozen=True)
+class Take(Action):
+    """Go to the dead ball and take the restart (issue #288).
+
+    Only counts while a restart of the player's own team waits for its taker.
+    He then runs to the ball instead of the man the engine chose. If several
+    team-mates ask, the nearest goes. At any other time it is a Hold.
+    """

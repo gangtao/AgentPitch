@@ -1,4 +1,4 @@
-{# version: 1.17 #}
+{# version: 1.18 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -122,13 +122,14 @@ while you attack towards smaller x. So the side of a point is
 left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 8: ACTION SPACE ===
-6 action types returned as plain objects with a `type` field:
+7 action types returned as plain objects with a `type` field:
   {type: "Move", dx: Number, dy: Number, speed: Number}
   {type: "Pass", target_pos: [Number, Number], power: Number, loft: Number (optional)}
   {type: "Shoot", angle: Number, power: Number, height: Number (optional), curve: Number (optional)}
   {type: "Clear", angle: Number, power: Number}
   {type: "Tackle", target_player_id: String}
   {type: "Hold"}
+  {type: "Take"}    // only for a restart of your team: go there and take it
 
 SHOOTING DISCIPLINE (avoid the "dead zone" — a frequent failure that makes a
 team log ZERO shots for a whole match): it happens when the pass-first rule
@@ -238,12 +239,23 @@ CLEARING AND DEFENDING:
   - When restart_kicker equals my_player_id and you have the ball,
     you are taking the restart: Pass, Shoot or Clear. Move is refused, and after
     about 2 seconds the engine passes for you.
-  - Free kicks within 34 of the opponent's goal: the best striker of the ball
-    nearby takes it after about 3 seconds, and the engine puts up to five of the
-    nearest defenders in a wall. Shoot from a central spot within 24, over the
-    wall (height about 1.9, some curve); otherwise loft it to a tall team-mate in
-    the box. The others use the wait to move into the box or to mark.
-  - Penalties are taken by the engine, but be ready for the rebound.
+  - WHO TAKES IT: game_state.restart (an object or null) tells everybody the type ("kick_off", "free_kick",
+    "corner_kick", "throw_in", "goal_kick", "penalty", "dropped_ball"), the team, the spot
+    and the taker. The nearest player takes it (penalties: the highest penalty
+    rating) unless somebody returns {type: "Take"} while the ball waits: he then goes
+    there and takes it. Let one good passer ask for corners and one good shooter
+    for free kicks near their goal.
+  - Free kicks within 34 of the opponent's goal are taken after about 3 seconds.
+    Shoot from a central spot within 24, over the wall (height about 1.9, some
+    curve); otherwise loft it to a tall team-mate in the box. The others use the
+    wait to move into the box or to mark.
+  - Against such a free kick NOBODY builds the wall for you: send 3 to 5 players to
+    stand side by side, 0.65 apart, 9.4 from the ball, between it and the near
+    half of your goal.
+  - Penalties: the taker chooses with the angle of Shoot: about 13 or -13 for a side, 0 for
+    the middle. The keeper dives with Move along his line, dy = 1 or -1, or
+    waits with Hold. The right side saves many, the middle only beats a keeper who
+    dives. Vary your choice. Be ready for the rebound.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the
