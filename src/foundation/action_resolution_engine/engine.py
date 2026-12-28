@@ -60,6 +60,14 @@ CLEAR_DISTANCE_PER_POWER = 1.5
 CLEAR_MAX_ANGLE_SPREAD = 0.35
 
 
+LETS_HIM_GO = 0.4      # fouls of a beaten defender who did not tackle, compared with one who did
+
+
+def _force(tackle: Any) -> float:
+    """How hard a tackle is, within what is possible."""
+    return max(0.2, min(1.5, tackle.force)) if _is_finite_number(tackle.force) else 1.0
+
+
 def _player_available(player: Any) -> bool:
     """True if a GSM player record belongs to someone currently on the pitch."""
     return isinstance(player, dict) and not player.get("sent_off", False)
@@ -1608,7 +1616,7 @@ class ActionResolutionEngine:
 
         players_by_id = {p["player_id"]: p for p in snap["players"].values()}
 
-        self._foul_beaten_defenders(snap, tick, tackle_records)
+        self._foul_beaten_defenders(validated_actions, snap, tick, tackle_records)
 
         for tackler_id, action in tacklers:
             target_id = action.target_player_id
@@ -1664,7 +1672,7 @@ class ActionResolutionEngine:
             # the tackler's `offensive` rating (neutral at 10).
             if self._fouls_enabled():
                 foul_prob = self._foul_probability(
-                    self._tackle_foul_base(), tackler_id, players_by_id[tackler_id]["team"], target_pos, snap)
+                    self._tackle_foul_base(), tackler_id, _force(action) ** 2)
                 foul_draw = hash_01(self.gsm.seed, tick, tackler_id, "foul")
                 if foul_draw < foul_prob:
                     self._resolve_foul(tackler_id, target_id, snap, tick,
@@ -1693,6 +1701,7 @@ class ActionResolutionEngine:
             # sides of the contest get scaled.
             tackler_strength *= self._health_factor(tackler_state)
             target_strength *= self._health_factor(target_state)
+            tackler_strength *= 0.6 + 0.4 * _force(action)
 
             # Per ADR-0018 (2026-04-22): 3-outcome resolution.
             # Base contest: the tackler's strength against the carrier's hold
@@ -1747,30 +1756,30 @@ class ActionResolutionEngine:
 
         return tackle_records
 
-    def _foul_probability(self, base: float, pid: str, team: str, spot: tuple[float, float], snap: dict) -> float:
+    def _foul_probability(self, base: float, pid: str, force: float) -> float:
         """Chance that this player's challenge is a foul: his own aggression
-        counts, and everybody is more careful in his own penalty area."""
+        counts, and how hard he chose to go in."""
         offensive = self.gsm.build_player_state(pid).get("offensive", 10)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        probability = base * (offensive / 10.0) * min(1.0, self._match_scale()) ** FOULS_BY_LENGTH
-        if self._is_in_penalty_area(spot, team, snap):
-            probability *= self._sim_float("foul_box_caution", 0.25)
-        return probability
+        return base * force * (offensive / 10.0) * min(1.0, self._match_scale()) ** FOULS_BY_LENGTH
 
-    def _foul_beaten_defenders(self, snap: dict, tick: int, records: dict) -> None:
-        """A defender who has just been dribbled past sometimes brings the man down."""
+    def _foul_beaten_defenders(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
+        """A defender who has just been dribbled past sometimes brings the man down, seldom if he did not tackle."""
+        from src.foundation.action import Tackle
+
         if not self._fouls_enabled():
             return
-        base = self._sim_float("beaten_foul_base", 0.32)
-        teams = {p["player_id"]: p["team"] for p in snap["players"].values()}
+        base = self._sim_float("beaten_foul_base", 0.40)
         for carrier, record in self._dribble_records.items():
             if record.get("dribble_result") != "success" or self._pending_kick is not None:
                 continue
             defender = record["dribble_target"]
             if self.gsm.state.ball["carrier_id"] != carrier:
                 continue
-            chance = self._foul_probability(base, defender, teams[defender], self.move_results[carrier][0], snap)
+            tackle = actions.get(defender)
+            force = _force(tackle) ** 2 if isinstance(tackle, Tackle) else LETS_HIM_GO
+            chance = self._foul_probability(base, defender, force)
             if hash_01(self.gsm.seed, tick, defender, "foul_beaten") < chance:
                 self._resolve_foul(defender, carrier, snap, tick, records)
 

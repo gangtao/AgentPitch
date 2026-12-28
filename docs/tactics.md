@@ -336,6 +336,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `won` | 0 | -80 | 80 | ticks after winning the ball: + quickly forward, - keep it first |
 | `hunters` | 2 | 1 | 4 | how many go to the man on the ball |
 | `tackle` | 1.0 | 0.5 | 1.5 | from how far he tackles |
+| `force` | 1.0 | 0.2 | 1.5 | how hard he goes in: more balls won, more fouls |
 | `man` | 0.0 | 0.0 | 1.0 | 0 zonal marking, 1 man to man |
 | `gap` | 1.6 | 0.8 | 4.0 | metres between a marker and his man |
 | `compact` | 1.0 | 0.75 | 1.3 | width of the team without the ball |

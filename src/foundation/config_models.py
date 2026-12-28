@@ -300,16 +300,13 @@ class SimulationConfig(BaseModel):
     fouls_enabled: bool = Field(default=True)
     # Base probability that a tackle attempt (in range, target is carrier,
     # past settle grace) commits a foul, at offensive=10. Scaled linearly:
-    # foul_prob = tackle_foul_base * offensive / 10.
+    # foul_prob = tackle_foul_base * offensive / 10 * force ** 2.
     # Calibrated in issue #145: real matches have almost as many fouls as
     # tackles (about 29 and 35 per match).
     tackle_foul_base: float = Field(default=0.44, ge=0.0, le=1.0)
-    # Chance that a defender who has just been dribbled past fouls the carrier,
-    # at offensive=10.
-    beaten_foul_base: float = Field(default=0.32, ge=0.0, le=1.0)
-    # Players are more careful in their own penalty area: the foul probability
-    # there is multiplied by this.
-    foul_box_caution: float = Field(default=0.25, ge=0.0, le=1.0)
+    # Chance that a defender who tackled and has just been dribbled past fouls
+    # the carrier, at offensive=10 and usual force.
+    beaten_foul_base: float = Field(default=0.40, ge=0.0, le=1.0)
     # Severity split for a committed foul (one hash_01 draw):
     #   draw < red_share                       → excessive force → red card
     #   draw < red_share + yellow_share        → reckless        → yellow card

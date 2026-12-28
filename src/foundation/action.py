@@ -60,7 +60,8 @@ class Action:
             if action_type == "Clear":
                 return Clear(angle=float(payload.get("angle", 0.0)), power=int(payload.get("power", 20)))
             if action_type == "Tackle":
-                return Tackle(target_player_id=str(payload["target_player_id"]))
+                return Tackle(target_player_id=str(payload["target_player_id"]),
+                              force=1.0 if payload.get("force") is None else float(payload["force"]))
             if action_type == "Hold":
                 return Hold()
             if action_type == "Take":
@@ -152,8 +153,11 @@ class Tackle(Action):
         target_player_id: Opponent player_id (str, format "{team_id}_{index}",
                             per ADR-0004). NEVER int. Out-of-range or invalid IDs
                             substituted with Hold() at resolution.
+        force: How hard he goes in, from 0.2 (careful) to 1.5 (everything).
+                More force wins more balls and gives away many more fouls and cards.
     """
     target_player_id: str
+    force: float = 1.0
 
 
 @dataclass(frozen=True)
