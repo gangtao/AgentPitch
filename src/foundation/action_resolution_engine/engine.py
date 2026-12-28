@@ -1133,6 +1133,7 @@ class ActionResolutionEngine:
         if taker == walk["kicker"]:
             return
         self._new_taker = walk["kicker"] = taker
+        walk["since"] = snap["tick"]
         if self._penalty is not None:
             self._penalty.update(taker=taker, chance=self._penalty_chance(
                 self.gsm.state.players[taker], self.gsm.state.players.get(self._penalty["keeper"])))
@@ -1218,7 +1219,9 @@ class ActionResolutionEngine:
         pos = self.gsm.state.players[kicker]["position"]
         arrived = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 <= RESTART_ARRIVAL_RADIUS
         waited = tick - walk["tick"]
-        if arrived and waited >= walk.get("wait", 0) or waited >= self._sim_float("restart_walk_max_ticks", 80):
+        # Only somebody who does not get there at all is put on the ball; whoever was chosen late gets his time.
+        overdue = tick - walk.get("since", walk["tick"]) >= self._sim_float("restart_walk_max_ticks", 80) + walk.get("wait", 0)
+        if arrived and waited >= walk.get("wait", 0) or overdue:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
