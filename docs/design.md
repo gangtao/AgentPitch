@@ -427,11 +427,11 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there. Pace counts less the longer he sees the ball coming. Hard shots are pushed away more often than held, many of them behind for a corner |
 | Blocks | An opponent in the way deflects a shot, which usually goes on past him; he rarely traps it. Team-mates let it pass |
 | Crosses | A defender out wide near his own goal line expects the cross and blocks it, mostly behind for a corner |
-| Set pieces | `set_pieces.py`: the wall, who takes a free kick near goal, and penalties. The ratings decide whether a penalty goes in, is saved or misses; the kick itself flies like any other |
+| Set pieces | `set_pieces.py`: penalties. The ratings and the sides that taker and keeper choose decide whether it goes in, is saved or misses; the kick itself flies like any other |
 
 **Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in `events.jsonl`). `physics3d.py` converts.
 
-**The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents retreat 9.15 m, a wall lines up, and everybody takes his place for a penalty.
+**The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents retreat 9.15 m, and everybody leaves the area for a penalty. Who takes the restart, whether there is a wall, and the sides at a penalty are up to the strategies.
 
 **3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `createMotion()` in the same file turns the recorded ticks into poses: heading, stride and actions. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
 

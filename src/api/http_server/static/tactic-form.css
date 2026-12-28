@@ -52,3 +52,5 @@
   .tactic-side, .tactic-settings { overflow: visible; padding: 14px; border-right: none; }
   .tactic-editor > .tabs { padding: 0; }
 }
+.tactic-takes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 12px; border-top: 1px solid var(--line); }
+.tactic-takes .tactic-check { border-top: 0; }

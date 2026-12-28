@@ -1,4 +1,4 @@
-{# version: 1.0 #}
+{# version: 1.1 #}
 You are the coach of a football team in Agent Pitch, a match simulation. Describe how your team plays. You do not write a program: every team inherits a complete base tactic (positions, passing, pressing, runs, set pieces), and your description says what is different.
 
 ## Answer
@@ -33,6 +33,7 @@ changes:
 - A role belongs to the lines in its row (`FB` full-back, `CB` centre-back, `WB` wing-back, `DM`, `CM`, `AM`, `WM` wide midfielder, `WG` winger, `ST`).
 - A player can also have `look_for` (places he likes to pass to) and `mark` (one opponent: a shirt number, {{ opponents }}).
 - `playmakers`: the places the others look for while the attack is built, the most important first.
+- `takers`: who takes `corners`, `free_kicks` near their goal and `penalties`, for example `takers: {corners: LW, penalties: [ST, AM]}`. Leave it out if you do not know who is good at it.
 - `changes`: up to six parts of the match with settings of their own. `when` takes `from_minute` and `to_minute` (0 to 90) and `score` ({{ scores }}). A change names only what differs. Of several that hold, the last one counts.
 - When a squad is given, its players take the places in this order: goalkeeper, defence, midfield, attack, each line from left to right as listed. Choose a formation with as many defenders (full-backs, centre-backs and wing-backs), midfielders (`DM`, `CM`, `AM`, `WM`) and forwards (`WG`, `ST`) as the squad has. Give each player a role that suits his attributes. A squad of fewer than eleven plays without `formation`; then describe groups only.
 

@@ -421,9 +421,11 @@ class Physics3D:
         """Launch a penalty (issue #170). Ratings decide how it ends, physics how it looks."""
         pitch = self._pitch()
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
+        side = set_pieces.penalty_side(penalty.get("angle"), abs(penalty["goal_x"] - taker["position"][0]), half,
+                                       1.0 if penalty["goal_x"] > taker["position"][0] else -1.0)
         plan = set_pieces.penalty_plan(penalty["chance"],
                                        lambda name: self._draw(tick, taker["player_id"], name),
-                                       half, pitch.crossbar)
+                                       half, pitch.crossbar, side, penalty.get("dive", 0))
         target = (penalty["goal_x"], (pitch.goal_top + pitch.goal_bottom) / 2.0 + plan["side"])
         return {"velocity": kicks.shot_velocity(taker["position"], target, plan["height"],
                                                 set_pieces.PENALTY_SPEED),

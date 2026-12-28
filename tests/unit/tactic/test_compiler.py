@@ -212,3 +212,78 @@ def test_the_keeper_stands_where_real_keepers_stand():
     assert 11 < _keeper_spot(50.0, True) < 19
     assert 5 < _keeper_spot(50.0, False) < 13
     assert _keeper_spot(18.0, False) < 5
+
+
+# ── restarts: the tactic decides who takes them and how they are defended (issue #288) ──
+
+
+def _at_a_restart(kind: str, spot: tuple[float, float], ours: bool, text: str = "formation: 4-3-3", ticks: int = 1):
+    """What each of the eleven does while the ball waits at `spot`. We attack larger x."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    x = spot[0] + (-15.0 if ours else -25.0)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": ((1.0 if t == "team_a" else 104.0), 34.0) if i == 0 else (max(2.0, x if t == "team_a" else x + 8.0), 4.0 + 6.0 * i)}
+                        for t in ("team_a", "team_b") for i in range(11)}
+    state["ball"].update(position=spot, velocity=(0.0, 0.0), carrier_id=None, possession=None, path=[], height=0.0)
+    team = "team_a" if ours else "team_b"
+    source, out = compile_tactic(text), {}
+    for i in range(11):
+        pid = f"team_a_{i}"
+        sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+        sandbox.compile(pid, source)
+        for tick in range(100, 100 + ticks):
+            state.update(restart_kicker=f"{team}_5", restart={"type": kind, "team": team, "spot": spot, "taker": f"{team}_5"},
+                         my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10700)
+            result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
+            assert result.status.name == "SUCCESS", result.error_message
+            out.setdefault(pid, []).append(result.action)
+    return {pid: actions if ticks > 1 else actions[0] for pid, actions in out.items()}
+
+
+def _askers(actions):
+    return [pid for pid, action in actions.items() if type(action).__name__ == "Take"]
+
+
+def test_one_man_asks_for_the_corner_and_the_free_kick():
+    order = ["GK", *FORMATIONS["4-3-3"]]
+    assert len(_askers(_at_a_restart("corner_kick", (105.0, 0.0), True))) == 1
+    assert len(_askers(_at_a_restart("free_kick", (80.0, 30.0), True))) == 1
+    assert _askers(_at_a_restart("free_kick", (40.0, 30.0), True)) == [], "far away the nearest just plays it"
+    assert _askers(_at_a_restart("corner_kick", (0.0, 0.0), False)) == []
+    text = "formation: 4-3-3\ntakers: {corners: LCM, free_kicks: [RB, LB], penalties: ST}"
+    for kind, spot, place in (("corner_kick", (105.0, 0.0), "LCM"), ("free_kick", (80.0, 30.0), "RB"), ("penalty", (94.0, 34.0), "ST")):
+        assert _askers(_at_a_restart(kind, spot, True, text)) == [f"team_a_{order.index(place)}"]
+
+
+@pytest.mark.parametrize("spot, size", [((20.0, 34.0), 5), ((20.0, 60.0), 1), ((27.0, 36.0), 4), ((45.0, 34.0), 0)])
+def test_the_team_builds_its_wall(spot, size):
+    """Shoulder to shoulder, 9.4 m from the ball: whoever is in it walks to a place of his own."""
+    moves = _at_a_restart("free_kick", spot, False)
+    way = ((spot[0] ** 2 + (34.0 - spot[1]) ** 2) ** 0.5) if size else 1.0
+    in_front = [(spot[0] - spot[0] / way * 9.4, spot[1] + (34.0 - spot[1]) / way * 9.4)]
+    going = 0
+    for i in range(1, 11):
+        action, start = moves[f"team_a_{i}"], (max(2.0, spot[0] - 25.0), 4.0 + 6.0 * i)
+        if type(action).__name__ != "Move":
+            continue
+        dx, dy = in_front[0][0] - start[0], in_front[0][1] - start[1]
+        away = (dx * dx + dy * dy) ** 0.5
+        off = abs(action.dx * dy - action.dy * dx)      # how far beside the wall this direction leads
+        going += off < 3.5 and action.dx * dx + action.dy * dy > 0 and action.speed > min(0.99, away / 4.0) - 0.01
+    assert going >= size if size else going == 0
+
+
+def test_the_keeper_does_not_always_dive_the_same_way():
+    actions = _at_a_restart("penalty", (11.0, 34.0), False, ticks=400)["team_a_0"]
+    sides = [getattr(a, "dy", 0.0) for a in actions]
+    assert 0.25 < sides.count(1.0) / 400 < 0.65 and 0.25 < sides.count(-1.0) / 400 < 0.65 and sides.count(0.0) > 0
+
+
+def test_takers_need_places():
+    assert "choose a `formation` first" in check_tactic("takers: {corners: LW}")
+    assert "did you mean 'corners'" in check_tactic("formation: 4-3-3\ntakers: {corner: LW}")
+    text = "formation: 4-3-3\ntakers: {corners: LW, penalties: [ST, LW]}\n"
+    assert write_tactic(read_tactic(text)) == text

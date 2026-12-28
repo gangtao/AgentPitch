@@ -2,7 +2,7 @@
 
 Contents: Corners for / Corners against / Free kicks for / Free kicks against / Throw-ins / Goal kicks / Kick-off / Penalties
 
-In Agent Pitch `game_state["restart_kicker"]` names the taker and the ball is dead until he arrives. Use that time to take your place.
+In Agent Pitch `game_state["restart_kicker"]` names the taker and the ball is dead until he arrives. Use that time to take your place. `game_state["restart"]` adds `type`, `team` and `spot`. The nearest player takes it unless a team-mate returns `Take()`: he then goes there and takes it.
 
 ## Corners for
 Aliases: corner, corners, 角球
@@ -10,7 +10,7 @@ Aliases: corner, corners, 角球
 - In the box: the four best headers (height, `heading`, `jumping`) at the near post, centre, far post and penalty spot, starting 6-10 out and running in as the kick is taken. One in front of the keeper.
 - One at the edge of the box for the second ball, one near the taker for a short corner.
 - Two or three stay back, one more than their forwards.
-- Taker: lofted (28-34) to the header with most space; short if the box is full and nobody is free.
+- Let one good passer ask for all corners with `Take()`. He plays it lofted (28-34) to the header with most space; short if the box is full and nobody is free.
 
 ## Corners against
 Aliases: defending corners, 防守角球
@@ -29,7 +29,7 @@ Aliases: free kick, free kicks, 任意球
 ## Free kicks against
 Aliases: wall, 人墙
 
-- Agent Pitch builds the wall. Everybody else: goal-side of an opponent, line at the height of the edge of the box, no deeper before the kick.
+- Build a wall yourselves when the ball is within 34 of your goal: 3 to 5 players side by side, 0.65 apart, 9.4 from the ball, covering the near half of the goal. Everybody else: goal-side of an opponent, line at the height of the edge of the box, no deeper before the kick.
 - One at the edge of the box for rebounds, one up front.
 
 ## Throw-ins
@@ -53,4 +53,4 @@ Aliases: 开球
 ## Penalties
 Aliases: penalty, 点球
 
-- The engine takes them. Give one player a high `penalty` rating. Two attackers start at the edge of the box for the rebound, two players stay near their forwards.
+- The highest `penalty` rating takes it, unless somebody asks with `Take()`. The taker aims at a side (`Shoot` with an angle of about 13 or -13) or the middle (0); the keeper dives with a `Move` along his line or waits with `Hold`. The right side saves many, waiting only stops the middle. Vary it. Two attackers start at the edge of the box for the rebound, two players stay near their forwards.

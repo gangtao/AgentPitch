@@ -21,10 +21,11 @@ MAX_CHARS = 60_000
 MAX_CHANGES = 6
 BASE = Path(__file__).with_name("base.py")
 START, END = "# --- description ---\n", "# --- end of description ---\n"
+TAKERS = {"corners": "corner_kick", "free_kicks": "free_kick", "penalties": "penalty"}
 HOOKS = ("position", "on_ball", "support", "defend", "loose_ball", "corner", "restart", "goalkeeper")
 SCORES = {"any": (-99, 99), "losing": (-99, -1), "losing_by_two": (-99, -2), "drawing": (0, 0), "winning": (1, 99),
           "winning_by_two": (2, 99), "not_winning": (-99, 0), "not_losing": (0, 99)}
-_KEYS = ("name", "description", "style", "formation", "formation_without_ball", "team", "players", "playmakers", "changes", "tune", "code")
+_KEYS = ("name", "description", "style", "formation", "formation_without_ball", "team", "players", "playmakers", "takers", "changes", "tune", "code")
 _CHANGE_KEYS = ("when", "style", "team", "players", "tune")
 
 
@@ -204,6 +205,18 @@ def _pair_up(first: list[tuple[str, float]], second: list[tuple[str, float]]) ->
     return out
 
 
+def _takers(value: Any, places: dict | None) -> dict[str, list[int]]:
+    """Restart → places in the squad, the first choice first."""
+    out = {}
+    for key, names in _mapping(value, "takers").items():
+        kind = TAKERS[_known(key, TAKERS, "takers", "restart")]
+        if places is None:
+            _fail("takers", "choose a `formation` first")
+        out[kind] = [list(places).index(_known(name, places, f"takers → {key}", "place"))
+                     for name in (names if isinstance(names, list) else [names])]
+    return out
+
+
 # ── changes and code ─────────────────────────────────────────────────
 
 
@@ -278,7 +291,7 @@ def compile_tactic(text: str) -> str:
         lines.append(f'    {{"when": {when!r}, "players": [\n')
         lines += [f"        {numbers!r},\n" for numbers in players]
         lines.append("    ]},\n")
-    lines += ["]\n", END]
+    lines += ["]\n", f"TAKERS = {_takers(data.get('takers'), places)!r}\n", END]
     base = BASE.read_text(encoding="utf-8")
     source = base[:base.index(START)] + "".join(lines) + base[base.index(END) + len(END):]
     if code:
@@ -321,6 +334,8 @@ def write_tactic(data: dict) -> str:
             part["when"] = _Line(part["when"])
         if isinstance(part.get("playmakers"), list):
             part["playmakers"] = _Row(part["playmakers"])
+        if isinstance(part.get("takers"), dict):
+            part["takers"] = _Line({k: _Row(v) if isinstance(v, list) else v for k, v in part["takers"].items()})
         if isinstance(part.get("changes"), list):
             part["changes"] = [one_line(change) if isinstance(change, dict) else change for change in part["changes"]]
         return part

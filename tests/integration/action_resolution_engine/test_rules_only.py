@@ -9,7 +9,7 @@ import pytest
 from src.foundation.action import Hold, Move, Pass
 from tests.integration.action_resolution_engine.test_physics_3d import _loose_ball, _place, build  # noqa: F401
 
-AT_A_DEAD_BALL = {"restart_walk", "restart_retreat", "free_kick_wall", "penalty"}
+AT_A_DEAD_BALL = {"restart_walk", "restart_retreat", "penalty"}
 
 
 def test_nobody_is_moved_against_his_will_in_open_play(build):  # noqa: F811

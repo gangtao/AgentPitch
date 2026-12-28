@@ -62,7 +62,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 | Path | Responsibility |
 |------|---------------|
-| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold` frozen dataclasses returned by every `decide()`; optional `loft`, `height` and `curve` steer the ball's flight |
+| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold`, `Take` frozen dataclasses returned by every `decide()`; optional `loft`, `height` and `curve` steer the ball's flight |
 | `src/foundation/sandbox/` | One backend per language: `RestrictedPythonSandbox` (`.py`), `QuickJSSandbox` (`.js`), `WasmtimeSandbox` (`.rs`); `MatchSandboxes` gives each team its own |
 | `src/foundation/provider_abstraction/` | `PAL` — single async `generate()` entry point for all LLM calls; adapters for OpenAI, Anthropic, Gemini |
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
@@ -75,7 +75,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/core/game_state_manager.py` | Holds authoritative match state; builds per-tick snapshots |
 | `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum. Pure functions, no randomness |
 | `src/foundation/action_resolution_engine/physics3d.py` | Connects the physics to the tick phases: kicks, contacts, headers, saves |
-| `src/foundation/action_resolution_engine/set_pieces.py` | Walls, free-kick takers and how penalties end (pure functions) |
+| `src/foundation/action_resolution_engine/set_pieces.py` | How penalties end (pure functions) |
 | `src/core/player_movement_system.py` | Where a `Move` aims, and whom a carrier runs into |
 | `src/orchestration/tick_engine/` | Composition root: constructs the subsystems, runs tick loop |
 | `src/api/http_server/app.py` | FastAPI app; spawns CLI subprocesses for strategy generation, cup-run, league-run |
