@@ -171,7 +171,7 @@ The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball
 | `Pass(target_pos, power, loft=None)` | `target_pos`: `(x, y)` field coordinate; `power`: `1`–`20`; `loft`: launch angle in degrees, `0`–`60` | Kick the ball toward a field position, just hard enough to get there; `power` is the upper limit and is capped by `player.strength`. The ball goes where you aim: for a running team-mate, aim at where he will be. Without `loft` the engine keeps it on the ground, or chips it when it is long or an opponent is in the lane. Accuracy degrades with low `player.passing` skill. |
 | `Shoot(angle, power, height=None, curve=0.0)` | `angle`: degrees from attack direction; `power`: `1`–`20`; `height`: metres at the goal line; `curve`: `-1`–`1` | Shoot at goal. `angle=0` aims straight at the centre. Error grows with distance and low `player.shooting`. `height` defaults to about waist-high (the bar is at 2.44). `curve` bends the flight onto the same target; positive turns it from +x toward +y. |
 | `Clear(angle, power)` | `angle`: degrees off straight upfield; `power`: `1`–`20` | Kick the ball long to relieve pressure. Not aimed at the goal and not counted as a shot. |
-| `Tackle(target_player_id)` | `target_player_id`: opponent player ID string | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` vs the opponent's; an invalid ID substitutes `Hold()`. |
+| `Tackle(target_player_id, force=1.0)` | `target_player_id`: opponent player ID string; `force`: `0.2` (careful) to `1.5` (everything) | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` against the opponent's and a little on `force`; the chance of a foul grows with its square. Nothing else holds a player back in his own penalty area. An invalid ID substitutes `Hold()`. |
 | `Take()` | — | Go to the dead ball and take the restart of your team. At any other time it is a `Hold()`. |
 | `Substitute(on=None)` | `on`: `id` of a man on the bench; `None` sends the most suitable one | Come off, see [Substitutions](#substitutions). |
 
@@ -222,7 +222,7 @@ function decide(game_state, player_state, history) {
 
 A Rust strategy is a complete crate source: input structs, the `Action` enum, memory functions, and the logic. Create a strategy with language **Rust** to start from a working template and edit its `decide_logic` function. It is compiled to WebAssembly when a match starts.
 
-Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`. `loft`, `height`, and `curve` are optional in JavaScript; in Rust use the `Chip` and `PlacedShot` variants for them. Malformed returns fall back to `Hold()`.
+Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`, `"Take"`, `"Substitute"`. `loft`, `height`, and `curve` are optional in JavaScript; in Rust use the `Chip`, `PlacedShot`, `Run` and `Challenge` variants for them and for `touch` and `force`. Malformed returns fall back to `Hold()`.
 
 ---
 

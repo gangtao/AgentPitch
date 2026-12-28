@@ -23,7 +23,6 @@ def make_engine(fouls_enabled=True, tackle_foul_base=0.10,
     sim.penalty_goal_per_point = 0.015
     sim.free_kick_exclusion_radius = 9.15
     sim.action_cooldown_ticks = 0
-    sim.tackle_settle_grace_ticks = 0
     sim.tackle_clean_share = 0.55
     sim.tackle_blocked_floor = 0.15
     sim.tackle_range = 2.0

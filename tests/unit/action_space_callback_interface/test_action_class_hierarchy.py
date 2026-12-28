@@ -194,7 +194,7 @@ class TestAC8TackleSignatureTRASCI005ADR0004:
     def test_tackle_target_player_id_annotation_is_str(self):
         """Tackle.target_player_id is annotated as str."""
         fields = dataclasses.fields(Tackle)
-        assert len(fields) == 1
+        assert [f.name for f in fields] == ["target_player_id", "force"]
         target_field = fields[0]
         assert target_field.name == "target_player_id"
         # With `from __future__ import annotations`, type is stored as string
