@@ -53,6 +53,10 @@ PATH_SECONDS = 5.0
 
 # How long a dribbled-past defender needs to get back into the duel.
 BEATEN_SECONDS = 1.0
+# How a defender stands up to a dribbler depends on how much he has to change his own run to stay with him:
+# at this difference of speed (m/s) the ratings alone count, and every further m/s costs him this share.
+FOOTING_EVEN = 1.8
+FOOTING_PER_MS = 0.1
 
 THROW_HEIGHT = 2.0
 THROW_MAX_SPEED = 17.0
@@ -257,6 +261,17 @@ class Physics3D:
         speed = math.hypot(*self.gsm.state.players[pid]["velocity"]) / self._dt
         loss = 1.0 - body.running_control(speed, body.technique(player))
         return 1.0 - self.are._sim_float("carry_risk", 1.0) * loss
+
+    def footing(self, carrier: dict, defender: dict) -> float:
+        """How well the defender is placed for the duel, 1 = neither good nor bad (issue #302).
+
+        One who runs along with the carrier or backs off before him has it easy; one who comes in at full speed when
+        the carrier stops or cuts, or is caught standing by a man at a sprint, cannot turn in time.
+        """
+        # as they were before they ran into each other
+        (ax, ay), (bx, by) = carrier["velocity"], defender["velocity"]
+        apart = math.hypot(ax - bx, ay - by) / self._dt
+        return max(0.55, min(1.4, 1.0 + FOOTING_PER_MS * (FOOTING_EVEN - apart)))
 
     def speed_of(self, pid: str) -> float:
         """Current speed in m/s."""

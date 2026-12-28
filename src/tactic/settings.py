@@ -49,6 +49,8 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "gap": (1.6, 0.8, 4.0, "metres between a marker and his man"),
     "compact": (1.0, 0.75, 1.3, "width of the team without the ball"),
     "fresh": (0.0, -0.3, 1.0, "how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt"),
+    "sweep": (1.0, 0.4, 1.6, "keeper: how far off his line he stands and how early he comes for a ball behind the defence"),
+    "launch": (0, -1, 1, "keeper: 1 kicks it long, -1 plays it short even under pressure"),
     "corner_zonal": (0, 0, 1, "1: zonal marking at corners"),
 }
 
@@ -171,6 +173,10 @@ PLAYER = _all(
         "zonal": {"man": 0.0}, "normal": {}, "tight": {"man": 0.6, "gap": 1.0, "mark": 0.9}}),
     Setting("tackling", "Without the ball", "Tackling", "Stay on his feet, or go in hard.", {
         "stay_on_feet": {"tackle": 0.65, "force": 0.8}, "normal": {}, "hard": {"tackle": 1.35, "force": 1.2}}),
+    Setting("sweeping", "Goalkeeper", "Off his line", "Stay on the line, or stand high and sweep up balls behind the defence. Only for the goalkeeper.", {
+        "stay_on_line": {"sweep": 0.55}, "normal": {}, "sweep": {"sweep": 1.4}}),
+    Setting("distribution", "Goalkeeper", "Distribution", "Short to a defender, or long to the forwards (to those he looks for, if you name some). Only for the goalkeeper.", {
+        "short": {"launch": -1}, "normal": {}, "long": {"launch": 1}}),
 )
 OPPONENTS = {"playmaker": "their midfielder who passes best", "striker": "their forward who shoots best",
              "dribbler": "their best dribbler"}
