@@ -463,10 +463,32 @@ window.Pitch3D = (function () {
 
     // ── Radar ──────────────────────────────────────────────────────
     // The whole pitch from above in a small window, because the camera shows only a part of it.
-    function radarBox(w, h, field) {
-      const wide = Math.round(Math.min(Math.max(150, w * (w < 620 ? 0.36 : 0.25)), 290, w - 24));
-      const high = Math.round(wide * field.height / field.width);
-      return { x: Math.round((w - wide) / 2), y: h - high - 14, w: wide, h: high, k: wide / field.width };
+    // `scene.radar` is false or { at: [across, down], folded }, where `at` is the place
+    // in the view from 0 to 1. Folded, only a small tab is left.
+    const RIM = 5, EDGE = 9 + RIM, FOLD = 16;
+    let radarWindow = null;          // where it was drawn last, for radarHit and radarMove
+
+    function radarBox(w, h, field, radar) {
+      const wide = radar.folded ? 34 : Math.round(Math.min(Math.max(124, w * (w < 620 ? 0.3 : 0.17)), 210, w - 24));
+      const high = radar.folded ? 12 : Math.round(wide * field.height / field.width);
+      const top = radar.folded ? 0 : FOLD - RIM;       // room for the button above the pitch
+      const free = [w - wide - 2 * EDGE, h - high - top - 2 * EDGE];
+      const [u, v] = (radar.at || [0.5, 1]).map((a) => Math.min(1, Math.max(0, a)));
+      return { x: Math.round(EDGE + u * free[0]), y: Math.round(EDGE + top + v * free[1]), w: wide, h: high, top, free, k: wide / field.width };
+    }
+
+    // What of the small window is at this point of the view: "fold", "move" or null.
+    function radarHit(x, y) {
+      const b = radarWindow;
+      if (!b || x < b.x - RIM || x > b.x + b.w + RIM || y < b.y - RIM - b.top || y > b.y + b.h + RIM) return null;
+      return b.folded || (x > b.x + b.w + RIM - FOLD - 8 && y < b.y + 4) ? "fold" : "move";
+    }
+
+    // The place after the window was dragged by (dx, dy).
+    function radarMove(at, dx, dy) {
+      const [u, v] = at || [0.5, 1], free = radarWindow ? radarWindow.free : [1, 1];
+      const inside = (a) => Math.min(1, Math.max(0, a));
+      return [inside(u + dx / Math.max(1, free[0])), inside(v + dy / Math.max(1, free[1]))];
     }
 
     // Where the ray through a point of the screen meets the grass.
@@ -479,14 +501,28 @@ window.Pitch3D = (function () {
 
     function drawRadar(ctx, w, h, scene) {
       const { field, ball, players } = scene;
-      const box = radarBox(w, h, field), k = box.k;
-      const X = (x) => box.x + x * k, Y = (y) => box.y + y * k;
-      const rim = 5;
+      const box = radarWindow = Object.assign(radarBox(w, h, field, scene.radar), { folded: !!scene.radar.folded });
+      const k = box.k, X = (x) => box.x + x * k, Y = (y) => box.y + y * k;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(box.x - rim, box.y - rim, box.w + 2 * rim, box.h + 2 * rim);
+      ctx.rect(box.x - RIM, box.y - RIM - box.top, box.w + 2 * RIM, box.h + 2 * RIM + box.top);
       ctx.fillStyle = "rgba(9,24,17,0.52)"; ctx.fill();
+      if (box.folded) {
+        ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = "600 11px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff"; ctx.fillText("MAP", box.x + box.w / 2, box.y + box.h / 2 + 1);
+        ctx.restore();
+        return;
+      }
+      // Grip in the middle, the button to fold it on the right
+      const bar = box.y - RIM - box.top / 2 + 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(box.x + box.w / 2 - 10, bar); ctx.lineTo(box.x + box.w / 2 + 10, bar); ctx.stroke();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(box.x + box.w - 9, bar); ctx.lineTo(box.x + box.w, bar); ctx.stroke();
       ctx.save();
+      ctx.beginPath(); ctx.rect(box.x - RIM, box.y - RIM, box.w + 2 * RIM, box.h + 2 * RIM);
       ctx.clip();
       // The part of the pitch that the camera shows.
       const view_ = [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => ground(x, y));
@@ -552,11 +588,12 @@ window.Pitch3D = (function () {
           ctx.fillText(text, p[0] + 9, p[1]);
         }
       }
+      radarWindow = null;
       if (scene.radar) drawRadar(ctx, w, h, scene);
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, get preset() { return preset; } };
+    return { render, orbit, zoom, setPreset, radarHit, radarMove, get preset() { return preset; } };
   }
 
 

@@ -460,8 +460,12 @@ const _motion = window.Pitch3D.createMotion({
   tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 1.8,
 });
 let _last3D = { time: 0, tick: 0 };
-let _radar = true;
-try { _radar = localStorage.getItem("agentpitch.radar") !== "off"; } catch { /* private mode */ }
+let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
+try {
+  _radar = localStorage.getItem("agentpitch.radar") !== "off";
+  const at = JSON.parse(localStorage.getItem("agentpitch.radar-at"));
+  if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) _radarAt = at;
+} catch { /* private mode */ }
 
 // The whole pitch from above in a small window of the 3D view.
 function _setRadar(on) {
@@ -503,20 +507,39 @@ cameraSwitch.addEventListener("click", (e) => {
   _repaint3D();
 });
 radarSwitch.addEventListener("click", () => _setRadar(!_radar));
-let _drag = null;
+// Dragging turns the camera, or moves the small map when it starts there.
+let _drag = null, _grip = null, _dragged = 0;
+function _radarUnder(e) {
+  const box = canvas.getBoundingClientRect();
+  return _pitch3D.radarHit((e.clientX - box.left) * cssW / box.width, (e.clientY - box.top) * cssH / box.height);
+}
 canvas.addEventListener("pointerdown", (e) => {
   if (!_view3D) return;
+  _grip = _radarUnder(e);
+  _dragged = 0;
   _drag = [e.clientX, e.clientY];
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!_drag) return;
-  _pitch3D.orbit(e.clientX - _drag[0], e.clientY - _drag[1]);
+  if (!_drag) {
+    canvas.style.cursor = _view3D ? { fold: "pointer", move: "move" }[_radarUnder(e)] || "" : "";
+    return;
+  }
+  const dx = e.clientX - _drag[0], dy = e.clientY - _drag[1];
+  _dragged += Math.abs(dx) + Math.abs(dy);
+  if (_grip) _radarAt = _pitch3D.radarMove(_radarAt, dx, dy);
+  else _pitch3D.orbit(dx, dy);
   _drag = [e.clientX, e.clientY];
   _repaint3D();
 });
 for (const end of ["pointerup", "pointercancel"]) {
-  canvas.addEventListener(end, () => { _drag = null; });
+  canvas.addEventListener(end, () => {
+    if (_grip === "fold" && _dragged < 5 && end === "pointerup") _setRadar(!_radar);
+    else if (_grip) {
+      try { localStorage.setItem("agentpitch.radar-at", JSON.stringify(_radarAt)); } catch { /* private mode */ }
+    }
+    _drag = _grip = null;
+  });
 }
 canvas.addEventListener("wheel", (e) => {
   if (!_view3D) return;
@@ -589,7 +612,7 @@ function _paint3D(tickIdx, fraction) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: _radar, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: { at: _radarAt, folded: !_radar }, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000,
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
