@@ -425,3 +425,28 @@ def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
     before = in_place[7]
     assert type(before).__name__ != "Move" or not (before.dx < -0.3 and before.dy > 0.3)
     assert type(forward[5]).__name__ != "Move" or forward[5].dy < 0.5, "only one of them goes"
+
+
+def test_the_number_ten_waits_between_the_lines():
+    """Against a settled block he does not stand on the last line, where he is marked, but in front of it (issue #310)."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    ours = [(20, 34), (62, 6), (48, 26), (48, 42), (62, 62), (60, 28), (81, 36), (58, 40), (78, 8), (82, 33), (78, 60)]     # AM is 6, on the last line
+    theirs = [(100, 34), (83, 50), (83, 39), (83, 28), (83, 18), (73, 52), (73, 40), (73, 28), (73, 16), (62, 38), (62, 30)]
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    state["players"]["team_a_7"]["has_ball"] = True
+    state["ball"].update(position=(58.0, 40.0), velocity=(0.0, 0.0), carrier_id="team_a_7", possession="team_a", path=[], height=0.0)
+    sandbox, x, y = RestrictedPythonSandbox(timeout_ms=500.0), 81.0, 36.0
+    sandbox.compile("team_a_6", compile_tactic("formation: 4-2-3-1"))
+    for tick in range(100, 300):
+        state["players"]["team_a_6"]["position"] = (x, y)
+        state.update(my_team="team_a", my_player_id="team_a_6", tick=tick, ticks_remaining=10700, restart_kicker=None, restart=None, substitutions=None)
+        result = sandbox.execute("team_a_6", state, {**player, **state["players"]["team_a_6"]}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        if type(result.action).__name__ == "Move":
+            x, y = x + 0.6 * result.action.dx * result.action.speed, y + 0.6 * result.action.dy * result.action.speed
+    assert 74.0 < x < 82.0

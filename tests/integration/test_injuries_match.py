@@ -150,7 +150,7 @@ class TestManDown:
 
 
 def test_full_match_is_reproducible_and_counted(tmp_path):
-    knobs = dict(injury_tackle_prob=0.3, injury_base_rate=0.0005)
+    knobs = dict(injury_tackle_prob=0.3, injury_base_rate=0.003)
     events, meta = _play(_config(tmp_path / "a", **knobs))
     again, _ = _play(_config(tmp_path / "b", **knobs))
     assert events == again
