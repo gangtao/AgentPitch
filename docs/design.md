@@ -53,7 +53,6 @@ The stateful game simulation engine.
 | `game_state_manager.py` | Single source of truth for all match state (player positions, ball, score, phase, cooldowns). Builds the per-tick snapshot passed to every `decide()` call. Deterministic kickoff via hash of a seed. |
 | `player_movement_system.py` | Stateless functions that apply validated `Move` actions to player positions. Calibrated to ≈10 m/s maximum speed. |
 | `physics/` | 3D physics in metres and seconds: ball flight, bounce, roll and goal frame (`ball.py`), kick solvers (`kicks.py`), player inertia and body contact (`players.py`). No engine state, no randomness. |
-| `ball_physics_system.py` | Flat model, used when `physics_3d_enabled` is off. Stateless functions that handle ball motion, control contests, pass/shoot resolution, and tackle interactions. |
 | `match_log_system.py` | Records a `TickRecord` + `ActionRecord` per player per tick. Implements a `LIVE → FINALIZED` state machine; prevents double-finalization. Selects up to 5 key events (goals, fallbacks, tackles, shots, interceptions) with recency bias for the match summary. |
 
 ### Orchestration (`src/orchestration/`)
@@ -414,7 +413,7 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 
 ## 3D physics
 
-`action_resolution_engine/physics3d.py` connects `src/core/physics/` to the tick phases. The flat model is kept as it was and runs instead when `simulation.physics_3d_enabled` is off.
+`action_resolution_engine/physics3d.py` connects `src/core/physics/` to the tick phases. There is no other model: every match is played in three dimensions. The 2D and the 3D view of the viewer are two pictures of the same recorded match.
 
 | Part | Model |
 |------|-------|

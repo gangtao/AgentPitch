@@ -6,7 +6,6 @@ import math
 
 import pytest
 
-import src.core.ball_physics_system as bps
 import src.core.player_movement_system as pms
 from src.core.game_state_manager import GameStateManager
 from src.foundation.action import Clear, Hold, Shoot
@@ -53,7 +52,7 @@ def build(tmp_path):
         gsm = GameStateManager(cfg, compute_anchors(cfg))
         gsm.state.phase = "IN_PLAY"
         sandbox = ScriptedSandbox()
-        return gsm, ActionResolutionEngine(gsm, pms, bps, sandbox, None), sandbox
+        return gsm, ActionResolutionEngine(gsm, pms, sandbox, None), sandbox
     return _build
 
 
@@ -181,14 +180,3 @@ class TestShotQuality:
         rec = are.resolve_tick(1, [])["team_a_4"]
         assert rec["shot_distance"] == pytest.approx(11.0, abs=0.1)
         assert 0.15 < rec["xg"] < 0.25
-
-    def test_long_shots_are_saved_more_often(self, build):
-        gsm, are, _ = build()
-        snap = gsm.build_tick_snapshot()
-        saves = {}
-        for distance in (10.0, 33.0):
-            saves[distance] = sum(
-                are._attempt_goalkeeper_save("team_b_0", (100.0, 33.0), (3.0, 0.0), snap, t,
-                                             shot_distance=distance)[0] != "missed"
-                for t in range(2000))
-        assert saves[33.0] > saves[10.0]

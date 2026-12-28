@@ -1,4 +1,4 @@
-"""Free kicks near the goal and penalty kicks (3D physics only, issues #169 and #170).
+"""Free kicks near the goal and penalty kicks (issues #169 and #170).
 
 Pure functions: where the wall stands, who takes the kick, where a penalty goes.
 """

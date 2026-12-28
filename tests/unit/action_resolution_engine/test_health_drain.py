@@ -19,7 +19,6 @@ from src.foundation.action import Pass, Shoot, Tackle, Hold, Move
 def _engine_with_sim(health_max=100.0, drain_factor=1.0, health_floor=0.6):
     gsm = MagicMock()
     pms = MagicMock()
-    bps = MagicMock()
     sandbox = MagicMock()
     fallback_handler = MagicMock()
     gsm.seed = 42
@@ -29,7 +28,7 @@ def _engine_with_sim(health_max=100.0, drain_factor=1.0, health_floor=0.6):
     sim.health_floor = health_floor
     gsm.config = MagicMock()
     gsm.config.simulation = sim
-    return ActionResolutionEngine(gsm=gsm, pms=pms, bps=bps,
+    return ActionResolutionEngine(gsm=gsm, pms=pms,
                                   sandbox=sandbox,
                                   fallback_handler=fallback_handler)
 

@@ -94,10 +94,3 @@ def test_a_recorded_match_shows_the_flight(tmp_path):
     for i in goals:
         after = ticks[i + 1:i + 10]
         assert all(t["ball_position"][0] < 0 or t["ball_position"][0] > 100 for t in after)
-
-
-@pytest.mark.parametrize("flat", [True])
-def test_the_flat_model_is_unchanged(build, flat):
-    gsm, are, _ = build(physics_3d_enabled=False)
-    assert are.ball_out_of_play() is None
-    are.pause_tick()

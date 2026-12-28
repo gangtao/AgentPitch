@@ -92,15 +92,6 @@ class GameConfig(BaseModel):
     # Source: SimulationConfig.ball_control_range_outfield
     ball_control_range_outfield: float = Field(default=1.0, ge=0.0, le=5.0, description="Ball control range for outfield players")
 
-    # Source: SimulationConfig.shot_deflection_min_speed
-    shot_deflection_min_speed: float = Field(default=2.0, ge=0.0, le=10.0, description="Minimum speed for shot deflections")
-
-    # Source: SimulationConfig.shot_deflection_speed_factor_min
-    shot_deflection_speed_factor_min: float = Field(default=0.3, ge=0.0, le=1.0, description="Minimum speed multiplier for deflections")
-
-    # Source: SimulationConfig.shot_deflection_speed_factor_max
-    shot_deflection_speed_factor_max: float = Field(default=0.5, ge=0.0, le=1.0, description="Maximum speed multiplier for deflections")
-
     # ── D. Stamina / health ──
     # Source: SimulationConfig.health_max
     health_max: float = Field(default=100.0, gt=0.0, le=1000.0, description="Maximum player health/stamina")
@@ -143,12 +134,6 @@ class GameConfig(BaseModel):
         default=True,
         description="Restart takers run to the ball instead of teleporting"
     )
-
-    # Source: SimulationConfig.long_shot_save_bonus
-    long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0, description="Extra keeper skill against long shots")
-
-    # Source: SimulationConfig.physics_3d_enabled (issue #129)
-    physics_3d_enabled: bool = Field(default=True, description="Simulate ball height, flight, bounce and player momentum; off = flat model")
 
     # Source: SimulationConfig.crossbar_height / ball_bounce / ball_rolling_resistance / headers_enabled (issue #131)
     crossbar_height: float = Field(default=2.44, ge=1.5, le=4.0, description="Height of the crossbar above the grass in metres")

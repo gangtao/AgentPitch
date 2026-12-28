@@ -68,7 +68,6 @@ class GameState:
     _anchors: dict[str, tuple[float, float]]
     _kickoff_team: str
     _last_touching_team: str | None
-    _pass_landing_zone: tuple[float, float] | None
 
 
 class GameStateManager:
@@ -208,7 +207,7 @@ class GameStateManager:
                 "possession": None,
                 # Issue #129: lowest point of the ball above the grass (m),
                 # climb rate in the same units per tick as velocity, and the
-                # spin vector in rad/s. All zero in the planar model.
+                # spin vector in rad/s.
                 "height": 0.0,
                 "vertical_velocity": 0.0,
                 "spin": (0.0, 0.0, 0.0),
@@ -231,7 +230,6 @@ class GameStateManager:
             _anchors=dict(anchors),    # Defensive copy
             _kickoff_team=kickoff_team,
             _last_touching_team=None,
-            _pass_landing_zone=None,
         )
 
     @staticmethod
@@ -256,7 +254,7 @@ class GameStateManager:
             # Jersey number: config value if set, else roster index + 1.
             "number": number if number > 0 else int(player_id.rsplit("_", 1)[1]) + 1,
             "position": anchor,
-            # Issue #129: units per tick; stays (0, 0) in the planar model.
+            # Issue #129: units per tick.
             "velocity": (0.0, 0.0),
             "formation_position": anchor,
             "has_ball": False,
@@ -375,7 +373,7 @@ class GameStateManager:
 
         Excluded:
             - Underscore-prefixed internal fields (_anchors, _kickoff_team,
-              _last_touching_team, _pass_landing_zone) never leak into snapshot
+              _last_touching_team) never leak into snapshot
             - my_player_id / my_team — Tick Engine injects per player
         """
         s = self.state
@@ -668,7 +666,7 @@ class GameStateManager:
         if last_touching_team is not None:
             self.state._last_touching_team = last_touching_team
         # Field clamping is intentionally NOT done here — ARE Phase 7
-        # handles OOB by detecting BPS's `out_of_bounds` flag and routing
+        # handles OOB by detecting that the ball is out and routing
         # through `_apply_oob_restart`. Setting an out-of-field value
         # transiently is fine; the restart logic will fix it.
         self.state.ball["position"] = new_pos
@@ -729,16 +727,6 @@ class GameStateManager:
         # Internal anchors
         for pid, (old_x, old_y) in self.state._anchors.items():
             self.state._anchors[pid] = (fw - old_x, fh - old_y)
-
-    def set_pass_landing_zone(self, pos: tuple[float, float] | None) -> None:
-        """Set or clear the pass landing zone.
-
-        ARE calls this on:
-        - pass initiation, with the landing coordinates
-        - shoot initiation, with None (BPS skips overshoot detection on shots)
-        - ball control success, with None (the new carrier no longer 'expects' a landing zone)
-        """
-        self.state._pass_landing_zone = pos
 
     # -----------------------------------------------------------------
     # Action cooldown (per ADR-0015 amended 2026-04-22) — single per-player

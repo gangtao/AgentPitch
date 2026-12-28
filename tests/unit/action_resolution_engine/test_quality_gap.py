@@ -11,7 +11,7 @@ from src.foundation.config_models import SimulationConfig
 def engine():
     gsm = Mock()
     gsm.config.simulation = SimulationConfig()
-    return ActionResolutionEngine(gsm=gsm, pms=Mock(), bps=Mock(), sandbox=Mock(), fallback_handler=Mock())
+    return ActionResolutionEngine(gsm=gsm, pms=Mock(), sandbox=Mock(), fallback_handler=Mock())
 
 
 def _snap(passer_skill=14, opponent=(90.0, 50.0)):

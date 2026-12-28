@@ -10,10 +10,9 @@ from src.foundation.simulation_utils import hash_01
 
 def make_engine(fouls_enabled=True, tackle_foul_base=0.10,
                 foul_yellow_share=0.25, foul_red_share=0.05):
-    gsm, pms, bps, sandbox, fallback = Mock(), Mock(), Mock(), Mock(), Mock()
+    gsm, pms, sandbox, fallback = Mock(), Mock(), Mock(), Mock()
     gsm.seed = 42
     gsm.state = Mock()
-    gsm.state._pass_landing_zone = None
     gsm.config = Mock()
     sim = gsm.config.simulation
     sim.fouls_enabled = fouls_enabled
@@ -28,7 +27,7 @@ def make_engine(fouls_enabled=True, tackle_foul_base=0.10,
     sim.tackle_clean_share = 0.55
     sim.tackle_blocked_floor = 0.15
     sim.tackle_range = 2.0
-    return ActionResolutionEngine(gsm, pms, bps, sandbox, fallback)
+    return ActionResolutionEngine(gsm, pms, sandbox, fallback)
 
 
 def field_dict():

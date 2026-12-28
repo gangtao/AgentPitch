@@ -268,19 +268,6 @@ class SimulationConfig(BaseModel):
     ball_control_range_gk: float = Field(default=1.5, ge=0.0, le=10.0)
     ball_control_range_outfield: float = Field(default=1.0, ge=0.0, le=10.0)
 
-    # Shot deflection by a defender in the pickup contest (added 2026-04-23).
-    # When a fast-moving loose ball passes through a player's BALL_CONTROL_RANGE
-    # but they fail to control (F2 contest fails), they get a second roll
-    # for partial deflection. Deflected balls squirt off the defender at a
-    # reduced fraction of incoming speed in a random cone. Mainly intended
-    # to enable corners (defender deflects shot wide of their own end line).
-    # `min_speed`: contest only deflects above this ball speed (slower passes
-    # get cleanly picked up via F2). `factor_min/max`: range of speed
-    # multipliers applied to the incoming ball speed on deflection.
-    shot_deflection_min_speed: float = Field(default=2.0, ge=0.0, le=10.0)
-    shot_deflection_speed_factor_min: float = Field(default=0.3, ge=0.0, le=1.0)
-    shot_deflection_speed_factor_max: float = Field(default=0.5, ge=0.0, le=1.0)
-
     # Stamina / health system (added 2026-04-23).
     # Each player carries a `current_health` in [0, health_max] that
     # drains on actions and recovers on Hold / low-speed Move. Half-time
@@ -318,7 +305,7 @@ class SimulationConfig(BaseModel):
     # tackles (about 29 and 35 per match).
     tackle_foul_base: float = Field(default=0.44, ge=0.0, le=1.0)
     # Chance that a defender who has just been dribbled past fouls the carrier,
-    # at offensive=10 (3D physics only).
+    # at offensive=10.
     beaten_foul_base: float = Field(default=0.32, ge=0.0, le=1.0)
     # Players are more careful in their own penalty area: the foul probability
     # there is multiplied by this.
@@ -355,15 +342,8 @@ class SimulationConfig(BaseModel):
     restart_walk_in_enabled: bool = Field(default=True)
     restart_walk_max_ticks: int = Field(default=80, ge=1, le=600)
 
-    # Long shots are easier to save (issue #30): extra keeper skill, ramping
-    # from 0 at the edge of the penalty area to this fraction at twice that
-    # distance. 0 disables the effect.
-    long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0)
-
-    # 3D physics (issue #129). When True, the ball has height, drag, spin,
-    # bounce and roll, players have momentum, and saves depend on reaction
-    # time and reach. False restores the flat constant-velocity model.
-    physics_3d_enabled: bool = Field(default=True)
+    # Physics (issue #129): the ball has height, drag, spin, bounce and roll,
+    # players have momentum, saves depend on reaction time and reach.
     # Issue #131. Height of the bar above the grass in metres; not to be confused
     # with match.goal_height, the distance between the posts. It lives here
     # because only simulation settings reach matches from the Game tab.
@@ -372,7 +352,7 @@ class SimulationConfig(BaseModel):
     ball_bounce: float = Field(default=0.62, ge=0.0, le=0.95)
     # Deceleration of a rolling ball in m/s²: low = fast pitch, high = long grass.
     ball_rolling_resistance: float = Field(default=0.9, ge=0.1, le=5.0)
-    # Running with the ball (3D physics). `carry_slowdown` scales how much of
+    # Running with the ball. `carry_slowdown` scales how much of
     # his top speed a carrier loses (3% for the best dribblers, 20% for a
     # defender); `carry_risk` how much weaker he is in duels at speed; and
     # `heavy_touch_rate` is the chance per tick of pushing the ball too far at
@@ -380,15 +360,15 @@ class SimulationConfig(BaseModel):
     carry_slowdown: float = Field(default=1.0, ge=0.0, le=2.0)
     carry_risk: float = Field(default=1.0, ge=0.0, le=2.0)
     heavy_touch_rate: float = Field(default=0.03, ge=0.0, le=1.0)
-    # Kicks on the run (3D physics): how much running spoils the accuracy. To
+    # Kicks on the run: how much running spoils the accuracy. To
     # slow down before he kicks is the choice of the player.
     running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0)
-    # Sprinting (issue #156, 3D physics): how long a player of stamina 10 can
+    # Sprinting (issue #156): how long a player of stamina 10 can
     # run flat out before he is out of breath. He then runs at 70% until he
     # has jogged for a while. 0 = everybody can sprint all match.
     sprint_seconds: float = Field(default=9.0, ge=0.0, le=600.0)
     # Shortest time (ticks) between the ball leaving the pitch and the restart
-    # (3D physics). The ball flies and rolls on meanwhile.
+    # The ball flies and rolls on meanwhile.
     ball_out_ticks: int = Field(default=15, ge=0, le=100)
     # Off: outfield players wait until a high ball comes down to chest height.
     headers_enabled: bool = Field(default=True)

@@ -49,7 +49,7 @@ Two teams (squad + strategy file) and a match config → MatchConfig
       each tick: GameStateManager.build_tick_snapshot()
                → Sandbox.execute() → Action
                → ActionResolutionEngine.resolve()
-               → Physics3D (or the flat model) moves players and ball
+               → Physics3D moves players and ball
                → MatchLog records tick
   → Replay (events.jsonl) and statistics (meta.json)
 ```
@@ -75,7 +75,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum. Pure functions, no randomness |
 | `src/foundation/action_resolution_engine/physics3d.py` | Connects the physics to the tick phases: kicks, contacts, headers, saves |
 | `src/foundation/action_resolution_engine/set_pieces.py` | Walls, free-kick takers and how penalties end (pure functions) |
-| `src/core/player_movement_system.py` / `ball_physics_system.py` | Move resolution, and the flat model used when `physics_3d_enabled` is off |
+| `src/core/player_movement_system.py` | Where a `Move` aims, and whom a carrier runs into |
 | `src/orchestration/tick_engine/` | Composition root: constructs all 7 subsystems, runs tick loop |
 | `src/api/http_server/app.py` | FastAPI app; spawns CLI subprocesses for strategy generation, cup-run, league-run |
 | `data/global-defaults.yaml` | Default simulation constants (field size, tick rate, physics knobs) |
