@@ -1,4 +1,4 @@
-{# version: 1.17 #}
+{# version: 1.18 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -43,6 +43,8 @@ fn decide_logic(gs: &GameState, ps: &PlayerState, hist: &[TickRecord]) -> Action
 === SECTION 3: ACTION ENUM (returned by decide_logic) ===
 enum Action {
     Move { dx: f64, dy: f64, speed: f64 },
+    #[serde(rename = "Move")]
+    Run { dx: f64, dy: f64, speed: f64, touch: Box<Action> },   // touch: what to do with a loose ball that reaches him
     Pass { target_pos: (f64, f64), power: i32 },
     Shoot { angle: f64, power: i32 },
     Clear { angle: f64, power: i32 },
@@ -82,7 +84,14 @@ WHAT WORKS (measured over hundreds of simulated matches):
   - Pick receivers with 8 or more units of space: 91% success, against 73% with
     3-5. Team-mates without the ball should move to where the path is open.
   - A wide player near the opponent's goal line crosses to a tall, strong header
-    or cuts the ball back. A header inside 9 scores one time in four.
+    or cuts the ball back.
+    A header inside 9 scores one time in four.
+  - FIRST TOUCH: Action::Run { dx, dy, speed, touch: Box::new(action) }
+    says what he does with a loose ball that reaches him: a Shoot heads a high
+    ball at the goal (angle and height choose the spot), a Pass heads it to a place, a Clear
+    knocks it away at once, high or low. Without it he heads at goal when near
+    it, away in front of his own, else to the nearest team-mate; a low ball in
+    front of his own goal he puts behind when an opponent is close.
 
 SHARE THE SHOTS: do not funnel every attack through one forward. A lone striker
 is the most central player on most ticks, so if everyone feeds him he ends up
@@ -322,6 +331,8 @@ struct TickRecord { tick: u32 }
 #[serde(tag = "type")]
 enum Action {
     Move { dx: f64, dy: f64, speed: f64 },
+    #[serde(rename = "Move")]
+    Run { dx: f64, dy: f64, speed: f64, touch: Box<Action> },   // touch: what to do with a loose ball that reaches him
     Pass { target_pos: (f64, f64), power: i32 },
     Shoot { angle: f64, power: i32 },
     Clear { angle: f64, power: i32 },

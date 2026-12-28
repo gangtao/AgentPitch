@@ -25,6 +25,7 @@ from src.core.physics.ball import (
     near_frame,
     step,
 )
+from src.foundation.action import Clear, Pass, Shoot
 from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.simulation_utils import hash_01
 
@@ -671,7 +672,9 @@ class Physics3D:
         control = skill / (skill + (1.0 + ratio) * (pace * speed * speed + 1.5 * ball.z * speed))
         if fast_shot:
             control *= SHOT_TRAP_SHARE
-        danger = not self._is_shot and self._in_danger(ball, player, on_pitch)
+        wish = self.are._touches.get(pid)
+        away = isinstance(wish, Clear) and not self._is_shot
+        danger = away or wish is None and not self._is_shot and self._in_danger(ball, player, on_pitch)
         if danger:
             control *= 0.4
         if self._draw(tick, pid, "ball_control") < control * alert:
@@ -695,6 +698,11 @@ class Physics3D:
         block = bulk / (bulk + (3.4 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
+        if away:
+            heading, pace = self._away(player, wish), 11.0 + 0.5 * player["strength"]
+            self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 5.0), tick)
+            self._ricochet = True
+            return {"event": "deflected", "by": pid, "kick": "Pass"}
         if danger or cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
             heading, pace = self._behind(ball, player["team"], pid, tick), 9.0 + 0.3 * player["strength"]
             self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 1.0), tick)
@@ -815,6 +823,13 @@ class Physics3D:
                   and math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) < close]
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         to_goal = math.hypot(goal_x - ball.x, centre_y - ball.y)
+        wish = self.are._touches.get(pid)
+        if isinstance(wish, Shoot):
+            return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick, wish)
+        if isinstance(wish, Clear):
+            return self._defensive_header(ball, pid, player, goal_x, centre_y, tick, wish)
+        if isinstance(wish, Pass):
+            return self._flick_on(ball, pid, player, on_pitch, tick, wish)
         if to_goal < HEADER_SHOT_RANGE and abs(goal_x - ball.x) > 1.0:
             return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick)
         own_side = abs(ball.x - goal_x) > pitch.width * 2.0 / 3.0
@@ -825,7 +840,7 @@ class Physics3D:
         return self._flick_on(ball, pid, player, on_pitch, tick)
 
     def _header_at_goal(self, ball: BallState, pid: str, player: dict, goal_x: float,
-                        pitch: Pitch, distance: float, tick: int) -> dict:
+                        pitch: Pitch, distance: float, tick: int, wish: Shoot | None = None) -> dict:
         spread = 1.0 - (2.0 * player["heading"] + player["skill"]) / 75.0
         side = (self._draw(tick, pid, "header_side") - 0.5) * 2.0
         up = self._draw(tick, pid, "header_height")
@@ -833,6 +848,14 @@ class Physics3D:
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
         target = (goal_x, centre_y + side * (0.8 * half + (0.2 + 0.5 * spread) * distance))
         aim = up * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
+        if wish is not None:
+            # He picks his spot; how close he comes to it is a matter of ability and distance.
+            turn = max(-1.2, min(1.2, math.atan2(centre_y - ball.y, abs(goal_x - ball.x))
+                                 + math.copysign(1.0, goal_x - ball.x) * math.radians(wish.angle)))
+            target = (goal_x, ball.y + math.tan(turn) * abs(goal_x - ball.x)
+                      + side * (0.15 * half + (0.2 + 0.5 * spread) * distance))
+            if wish.height is not None:
+                aim = max(0.0, min(pitch.crossbar, wish.height)) + (up - 0.42) * (0.5 + (0.1 + 0.6 * spread) * distance)
         speed = 12.0 + 0.25 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
@@ -842,8 +865,13 @@ class Physics3D:
                 "contact": ball.z}
 
     def _defensive_header(self, ball: BallState, pid: str, player: dict, goal_x: float,
-                          centre_y: float, tick: int) -> dict:
+                          centre_y: float, tick: int, wish: Clear | None = None) -> dict:
         speed = 9.0 + 0.3 * player["strength"]
+        if wish is not None:
+            error = math.radians(50.0) * (self._draw(tick, pid, "header_side") - 0.5) * (1.4 - player["heading"] / 20.0)
+            heading = self._away(player, wish) + error
+            self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 5.0), tick)
+            return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
         depth = self._pitch().width - abs(goal_x - ball.x)
         if self._draw(tick, pid, "header_behind") < 0.6 * (1.0 - depth / DANGER_DEPTH):
             heading = self._behind(ball, player["team"], pid, tick)
@@ -856,13 +884,20 @@ class Physics3D:
         self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 5.0), tick)
         return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
 
-    def _flick_on(self, ball: BallState, pid: str, player: dict, on_pitch: dict, tick: int) -> dict:
-        """Head the ball to the nearest team-mate at least a few metres away."""
+    def _away(self, player: dict, wish: Clear) -> float:
+        """Direction of a clearance: upfield, turned so that a positive angle always leads to larger y."""
+        turn = math.radians(wish.angle)
+        return turn if self._opponent_goal_x(player["team"]) > 0.0 else math.pi - turn
+
+    def _flick_on(self, ball: BallState, pid: str, player: dict, on_pitch: dict, tick: int,
+                  wish: Pass | None = None) -> dict:
+        """Head the ball where he wants, or to the nearest team-mate at least a few metres away."""
         options = sorted(
             (abs(math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y) - 8.0), other)
             for other, p in on_pitch.items() if p["team"] == player["team"] and other != pid)
         goal_x = self._opponent_goal_x(player["team"])
-        target = on_pitch[options[0][1]]["position"] if options else (goal_x, ball.y)
+        target = (tuple(wish.target_pos) if wish is not None
+                  else on_pitch[options[0][1]]["position"] if options else (goal_x, ball.y))
         dx, dy = target[0] - ball.x, target[1] - ball.y
         distance = max(1.0, math.hypot(dx, dy))
         error = (self._draw(tick, pid, "header_side") - 0.5) * 0.7 * (1.2 - player["heading"] / 20.0)
