@@ -200,3 +200,22 @@ def test_a_corner_takes_longer_than_a_throw_in(build):
     assert are._dead_ball_wait("corner_kick") == set_pieces.CORNER_TICKS > 40
     _, are, _ = build(ball_out_ticks=0)
     assert are._dead_ball_wait("corner_kick") == 0, "switched off"
+
+
+def test_a_taker_who_was_chosen_late_runs_all_the_way(build):  # noqa: F811
+    """He is not put on the ball because the time of the man before him has run out."""
+    gsm, are, sandbox = build(seed=1)
+    _place(gsm, team_a_2=(40.0, 32.0), team_a_3=(50.0, 32.0), team_b_2=(95.0, 45.0))
+    _award(gsm, are, (78.0, 32.0))
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    where = []
+    for tick in range(1, 260):
+        if tick == 60:
+            sandbox.actions["team_a_2"] = Take()
+        are.resolve_tick(tick, [])
+        where.append(gsm.state.players["team_a_2"]["position"])
+        if gsm.state.ball["carrier_id"] == "team_a_2":
+            break
+    assert gsm.state.ball["carrier_id"] == "team_a_2"
+    assert max(math.dist(a, b) for a, b in zip(where, where[1:])) < 1.3

@@ -45,6 +45,8 @@ THROW_IN_EXCLUSION_RADIUS = 2.0
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
+RESTART_STUCK_TICKS = 10
+RESTART_GRACE_TICKS = 100
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
 # A longer match has more challenges, but far from in proportion: teams keep the
@@ -1218,7 +1220,14 @@ class ActionResolutionEngine:
         pos = self.gsm.state.players[kicker]["position"]
         arrived = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 <= RESTART_ARRIVAL_RADIUS
         waited = tick - walk["tick"]
-        if arrived and waited >= walk.get("wait", 0) or waited >= self._sim_float("restart_walk_max_ticks", 80):
+        # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
+        away = math.dist(pos, spot)
+        if away < walk.get("nearest", math.inf) - 0.05 or walk.get("runner") != kicker:
+            walk.update(nearest=away, progress=tick, runner=kicker)
+        limit = self._sim_float("restart_walk_max_ticks", 80)
+        on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
+        overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
+        if arrived and waited >= walk.get("wait", 0) or overdue:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
