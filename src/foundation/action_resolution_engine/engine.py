@@ -60,7 +60,7 @@ CLEAR_DISTANCE_PER_POWER = 1.5
 CLEAR_MAX_ANGLE_SPREAD = 0.35
 
 
-LETS_HIM_GO = 0.4      # fouls of a beaten defender who did not tackle, compared with one who did
+LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
 def _force(tackle: Any) -> float:
