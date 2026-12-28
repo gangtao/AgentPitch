@@ -57,6 +57,8 @@ BEATEN_SECONDS = 1.0
 # him: at this speed (m/s) the ratings alone count, and every further m/s costs him this share.
 FOOTING_EVEN = 1.8
 FOOTING_PER_MS = 0.1
+# How much stronger a carrier is in the duel when he keeps his body between the defender and the ball.
+SHIELD = 1.9
 
 THROW_HEIGHT = 2.0
 THROW_MAX_SPEED = 17.0
@@ -77,6 +79,7 @@ KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT
 KEEPER_HEIGHT = 1.88
 
 HEADER_SHOT_RANGE = 13.0
+READY_SECONDS = 0.25
 
 # Seconds a player reacts sooner per point of anticipation above his skill.
 ANTICIPATION = 0.03
@@ -109,7 +112,7 @@ STANDS = 9.0
 CROSS_DEPTH = 20.0               # a cross comes from this close to the goal line ...
 CROSS_WIDE = 11.0                # ... and at least this far from the middle
 CROSS_BLOCK_EFFORT = 0.85        # share of his ability a defender has ready for it
-CROSS_BEHIND = 0.6               # share of blocked crosses that go straight behind
+CROSS_BEHIND = 0.3               # share of blocked crosses that go straight behind
 LINE_ZONE = 14.0
 POKED_OUT = 0.8                  # share of balls won right at a sideline that the winner cannot keep in
 
@@ -272,6 +275,19 @@ class Physics3D:
         (ax, ay), (bx, by) = carrier["velocity"], defender["velocity"]
         wrong = min(math.hypot(ax - bx, ay - by), math.hypot(bx, by)) / self._dt
         return max(0.6, min(1.3, 1.0 + FOOTING_PER_MS * (FOOTING_EVEN - wrong)))
+
+    def shielding(self, carrier: dict, defender: dict) -> float:
+        """What the carrier's body is worth in the duel, 1 = nothing (issue #319).
+
+        Whoever runs at a man shows him the ball. From the side or from behind the defender first has to get
+        round the body, and a man who has just taken the ball has turned it away from him.
+        """
+        (vx, vy), (x, y), (ox, oy) = carrier["velocity"], carrier["position"], defender["position"]
+        speed, reach = math.hypot(vx, vy), math.hypot(ox - x, oy - y)
+        at_him = 0.0
+        if speed > 1e-6 and reach > 1e-6:
+            at_him = max(0.0, (vx * (ox - x) + vy * (oy - y)) / (speed * reach)) * min(1.0, speed / self._dt / 4.0)
+        return SHIELD + (1.0 - SHIELD) * at_him
 
     def speed_of(self, pid: str) -> float:
         """Current speed in m/s."""
@@ -480,16 +496,22 @@ class Physics3D:
         if keeper is not None and not self._save_tried:
             save_at = self._closest_to_keeper(path, on_pitch[keeper]["position"], leaves)
 
+        # Nobody can jump at a ball, or play one of his own side, that was headed or kicked next to him a moment ago.
+        soon = (tick - self._touch_tick) * self._dt < READY_SECONDS
         airborne: list[tuple[int, float, str]] = []
         for index, distance, pid in contacts:
             if save_at is not None and save_at <= index:
                 break
             at = path[index]
             if at.z > self._chest(on_pitch[pid]):
+                if soon:
+                    continue
                 airborne.append((index, distance, pid))
                 continue
             if airborne:
                 break
+            if soon and on_pitch[pid]["team"] == self.are._last_touching_team:
+                continue
             outcome = self._ground_contact(at, pid, on_pitch, distance, tick)
             if outcome is not None:
                 return outcome
@@ -718,7 +740,14 @@ class Physics3D:
             self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 5.0), tick)
             self._ricochet = True
             return {"event": "deflected", "by": pid, "kick": "Pass"}
-        if danger or cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
+        if danger and not cross:
+            upfield = 0.0 if self._opponent_goal_x(player["team"]) > ball.x else math.pi
+            outward = 1.0 if (ball.y >= (self._pitch().goal_bottom + self._pitch().goal_top) / 2.0) == (upfield == 0.0) else -1.0
+            heading, pace = upfield + outward * math.radians(20.0 + 90.0 * self._draw(tick, pid, "behind")), 9.0 + 0.3 * player["strength"]
+            self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 3.0), tick)
+            self._ricochet = True
+            return {"event": "deflected", "by": pid, "kick": "Pass"}
+        if cross and self._draw(tick, pid, "cross_behind") < CROSS_BEHIND:
             heading, pace = self._behind(ball, player["team"], pid, tick), 9.0 + 0.3 * player["strength"]
             self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 1.0), tick)
             self._ricochet = True
@@ -888,7 +917,7 @@ class Physics3D:
             self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 5.0), tick)
             return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
         depth = self._pitch().width - abs(goal_x - ball.x)
-        if self._draw(tick, pid, "header_behind") < 0.6 * (1.0 - depth / DANGER_DEPTH):
+        if self._draw(tick, pid, "header_behind") < 0.2 * (1.0 - depth / DANGER_DEPTH):
             heading = self._behind(ball, player["team"], pid, tick)
             self._redirect(ball, (math.cos(heading) * speed, math.sin(heading) * speed, 2.0), tick)
             return {"event": "header", "by": pid, "kind": "Clear", "contact": ball.z}
@@ -979,6 +1008,8 @@ class Physics3D:
         pace = ball.speed / 10.0
         chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (
             rating + self.save_difficulty(pace) * self.surprise(elapsed))
+        if self._penalty is None:
+            chance = chance / (chance + (1.0 - chance) * self.are._finishing())
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
         if self._penalty == "saved":
