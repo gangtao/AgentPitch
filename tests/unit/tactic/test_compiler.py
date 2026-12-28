@@ -147,7 +147,9 @@ def test_every_option_style_role_and_formation_runs_in_the_sandbox():
     for table, head in ((TEAM, "team"), (PLAYER, "players")):
         for n in range(max(len(s.options) for s in table.values())):
             chosen = {s.id: list(s.options)[min(n, len(s.options) - 1)] for s in table.values()}
-            texts.append(yaml.safe_dump({"formation": "4-2-3-1", head: chosen if head == "team" else {"midfielders": chosen, "forwards": chosen}}))
+            texts.append(yaml.safe_dump({"formation": "4-2-3-1", head: chosen if head == "team" else {
+                "midfielders": (field := {k: v for k, v in chosen.items() if PLAYER[k].group != "Goalkeeper"}), "forwards": field,
+                "GK": {k: v for k, v in chosen.items() if k not in field}}}))
     for name, role in ROLES.items():
         places = FORMATIONS["3-4-2-1"] | FORMATIONS["4-4-2"] | FORMATIONS["4-3-3"] | {"GK": ("GK", 0)}
         place = next(p for p, (line, _) in places.items() if line in role["lines"])
@@ -179,6 +181,41 @@ def test_every_setting_has_a_promise_that_is_measured():
 def test_the_documentation_lists_the_settings():
     """docs/tactics.md is written from the code: `python tools/tactic_docs.py`."""
     assert reference() in Path("docs/tactics.md").read_text(encoding="utf-8")
+
+
+def _slots(source: str, name: str) -> list:
+    return eval(re.search(rf"^{name} = (.*)$", source, re.MULTILINE)[1])  # noqa: S307
+
+
+def test_the_team_attacks_in_another_shape():
+    """4-2-3-1 without the ball, 3-2-5 with it: the left-back steps into midfield, the others move up a place."""
+    source = compile_tactic("""
+formation: 4-2-3-1
+formation_with_ball: 3-2-5
+players:
+  LB: {with_ball: LDM, note: "He is a midfielder with the ball"}
+  RB: {with_ball: RCB}
+  LDM: {with_ball: RDM}
+  RDM: {with_ball: RAM}
+""")
+    order, shape = ["GK", *FORMATIONS["4-2-3-1"]], FORMATIONS["3-2-5"]
+    slots = dict(zip(order, _slots(source, "SLOTS_WITH"), strict=True))
+    for place, there in (("LB", "LDM"), ("RB", "RCB"), ("LDM", "RDM"), ("RDM", "RAM"), ("LCB", "LCB"), ("RCB", "CB"), ("AM", "LAM"), ("ST", "ST"), ("LW", "LW")):
+        assert slots[place] == shape[there], place
+    assert sorted(slots.values()) == sorted([("GK", 0.0), *shape.values()])
+    assert _slots(source, "SLOTS_BACK") is None
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("formation: 4-3-3\nplayers: {LB: {with_ball: LDM}}", "needs a `formation_with_ball` too"),
+    ("formation: 4-3-3\nformation_with_ball: 3-2-5\nplayers: {LB: {with_ball: LB}}", "unknown place 'LB'"),
+    ("formation: 4-3-3\nformation_with_ball: 3-2-5\nplayers: {LB: {with_ball: LDM}, DM: {with_ball: LDM}}", "LDM is taken already"),
+    ("formation: 4-3-3\nformation_with_ball: 3-2-5\nplayers: {defenders: {with_ball: LDM}}", "belongs to one player"),
+    ("formation_with_ball: 3-2-5", "needs a `formation` too"),
+    ("formation: 4-3-3\nplayers: {ST: {sweeping: sweep}}", "is only for the goalkeeper"),
+])
+def test_shapes_that_do_not_work(text, reason):
+    assert reason in check_tactic(text)
 
 
 def _keeper_spot(ball_x: float, ours: bool) -> float:

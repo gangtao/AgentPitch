@@ -8,8 +8,9 @@
 # explains what each of them does. A number at its default changes nothing.
 # --- description ---
 SLOTS = None      # line and side (+ = left) of each player in roster order; None: from the roles in the squad
+SLOTS_WITH = None      # the same with the ball, when it is another shape
 SLOTS_BACK = None      # the same without the ball
-PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'force': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'fresh': 0.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
+PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'force': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'fresh': 0.0, 'sweep': 1.0, 'launch': 0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
 TAKERS = {}      # who takes corners, free kicks near their goal and penalties: places in the squad, the first choice first
 # --- end of description ---
 KEEPER = {True: (2.9, 5.2, 10.1, 14.8, 19.7, 22.3, 22.3), False: (1.6, 2.3, 4.5, 8.0, 13.0, 17.0, 17.0)}      # metres off his line, by where the ball is
@@ -145,7 +146,7 @@ def decide(game_state, player_state, history):
     S = AUTO
     line, side = S[idx] if idx < len(S) else ("DM", 0.0)
     side = -side     # as an offset times d: y grows downwards, so left of the attack is smaller y
-    if line == "DM":
+    if line == "DM" and not SLOTS_WITH:
         # of two holding midfielders the better attacker goes forward
         for k, slot in enumerate(S):
             other = game_state["players"].get(me_id[:7] + str(k))
@@ -267,8 +268,9 @@ def decide(game_state, player_state, history):
     drop = not attacking and since < -T["lost"]      # everybody back first
     if attacking and since < abs(T["won"]):
         T = after_winning(T, line)
-    if not attacking and SLOTS_BACK and idx < len(SLOTS_BACK):
-        line, side = SLOTS_BACK[idx]
+    shape = SLOTS_WITH if attacking else SLOTS_BACK
+    if shape and idx < len(shape):
+        line, side = shape[idx]
         side = -side
     if cid is not None and cid != MEM[9]:
         # who had the ball before him, and how often it has gone back and forth between the same two
@@ -622,6 +624,19 @@ def decide(game_state, player_state, history):
             made += 1
         return None
 
+    def long_ball():
+        """The keeper's long kick: to a man he looks for, or to the forward who is best in the air."""
+        best, bs = None, -99.0
+        for q, p in mates:
+            n = int(q.split("_")[-1])
+            if n in T["to"] or not T["to"] and p["role"] == "FWD":
+                s = p.get("heading", 10) + 0.1 * (p.get("height_cm", 180) - 180) + min(6.0, near_opp(p["position"]))
+                if s > bs:
+                    best, bs = ahead_of(p, 40.0), s
+        if best is None:
+            return Clear(angle=0.0, power=20)
+        return Pass(target_pos=best, power=20, loft=40.0)
+
     def taker_of(r):
         """Who of us takes this restart; None: whoever is nearest."""
         if r["type"] not in ("corner_kick", "free_kick", "penalty"):
@@ -707,8 +722,10 @@ def decide(game_state, player_state, history):
         if player_state["has_ball"]:
             if not ready:
                 return Hold()
+            if T["launch"] > 0:
+                return long_ball()
             for o in options()[:3]:
-                if o[5] > 0.88 - 0.25 * T["keep"]:
+                if o[5] > 0.88 - 0.25 * T["keep"] + 0.2 * T["launch"]:
                     return play(o)
             return Clear(angle=-12.0 if pos[1] > cy else 12.0, power=20)
         if cid is None and kicker is None and ba < 0.16 and abs(bp[1] - gy) < 16 and ball["height"] < 2.0:
@@ -723,13 +740,13 @@ def decide(game_state, player_state, history):
         if cid is None and kicker is None and 0.02 < ba < 0.42 and ball["height"] < 2.2:
             # a ball behind the back line: he sweeps up when he is there clearly before their nearest man
             k, spot = reach(pos, 0.045 * player_state["speed"])
-            if adv(spot) < 0.34 and k + 4 < min([reach(o["position"], 0.05 * o["speed"])[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
+            if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.05 * o["speed"])[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
                     [reach(p["position"], 0.05 * p["speed"])[0] for q, p in mates] or [99]):
                 return meet()
         # how far he stands off his line: tracking data of real matches, further with a high back line
         k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
         far = KEEPER[attacking]
-        out = (far[int(k)] + (far[int(k) + 1] - far[int(k)]) * (k - int(k))) * (0.7 + 0.6 * T["line"])
+        out = (far[int(k)] + (far[int(k) + 1] - far[int(k)]) * (k - int(k))) * (0.7 + 0.6 * T["line"]) * T["sweep"]
         bd = max(1.0, abs(bp[0] - own_x))
         if ba < 0.25:
             out = min(4.0, bd * 0.3)
@@ -745,6 +762,8 @@ def decide(game_state, player_state, history):
     if player_state["has_ball"] and kicker == me_id:
         if not ready:
             return Hold()
+        if idx == 0 and T["launch"] > 0:
+            return long_ball()
         r = dist(pos, (opp_x, gy))
         corner = ba > 0.96 and abs(bp[1] - cy) > H * 0.4
         if restart is not None and restart["type"] == "penalty":
