@@ -105,7 +105,7 @@ class TestMatch:
     def test_the_tactic_says_when(self, tmp_path):
         first = {}
         for when in ("early", "late"):
-            events, _ = _play(_config(tmp_path / when, minutes=6), compile_tactic(f"team: {{substitutions: {when}}}"))
+            events, _ = _play(_config(tmp_path / when, minutes=6, injuries_enabled=False), compile_tactic(f"team: {{substitutions: {when}}}"))
             first[when] = _subs(events)[0][0]
         assert first["early"] < first["late"]
         events, _ = _play(_config(tmp_path / "never", minutes=3, injuries_enabled=False), compile_tactic("team: {substitutions: only_when_hurt}"))

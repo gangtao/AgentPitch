@@ -110,3 +110,26 @@ def test_packs_carry_descriptions(tmp_path):
     assert dict(list_strategies(tmp_path))["otters"].language == "tactic"
     with pytest.raises(packs.PackError, match="strategies/otters.yaml: style: unknown style"):
         packs.read_pack(packs.pack_bytes(info, {**files, "strategies/otters.yaml": b"style: total_football\n"}))
+
+
+def test_the_team_defends_as_a_block(tmp_path):
+    """Real back fours stand within 3.5 m of one line and the whole team is 26 m long (tracking data); nobody stands on a team-mate's toes."""
+    from statistics import mean, median
+    ticks = _play(tmp_path, ELEVEN, "formation: 4-3-3", "formation: 4-4-2", minutes=6)
+    depth, length, close, owner, since = [], [], [], None, 0
+    for t in ticks:
+        if not t["ball_possession"]:
+            continue
+        if t["ball_possession"][:6] != owner:
+            owner, since = t["ball_possession"][:6], t["tick"]
+        men = {side: [p for pid, p in t["player_positions"].items() if pid[:6] == side and not pid.endswith("_0")] for side in ("team_a", "team_b")}
+        close += [sum(abs(a[0] - b[0]) < 2 and abs(a[1] - b[1]) < 2 for i, a in enumerate(own) for b in own[:i]) for own in men.values()]
+        side = "team_b" if owner == "team_a" else "team_a"
+        goal = 0.0 if t["player_positions"][f"{side}_0"][0] < 52.5 else 105.0
+        if t["tick"] - since > 50 and 45 < abs(t["ball_position"][0] - goal) < 65:
+            x = sorted(abs(p[0] - goal) for p in men[side])
+            depth.append(x[3] - x[0])
+            length.append(x[-1] - x[0])
+    assert len(depth) > 50
+    assert median(depth) < 8.0 and median(length) < 34.0
+    assert mean(close) < 0.2
