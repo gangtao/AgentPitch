@@ -98,7 +98,6 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Fouls and Cards | `on` | Challenges can be fouls: free kick, penalty, yellow or red card. |
 | Foul per Tackle | `0.44` | Chance that a tackle is a foul, for a player with `offensive` 10. It grows in proportion to that rating. |
 | Foul when Dribbled Past | `0.32` | Chance that a defender who has just been dribbled past brings the carrier down. |
-| Caution in own Box | `0.25` | Multiplies both chances inside the player's own penalty area. |
 | Yellow Card Share | `0.18` | Share of fouls that bring a yellow card. |
 | Straight Red Share | `0.006` | Share of fouls that bring a red card. Two yellow cards also send a player off. |
 

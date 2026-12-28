@@ -87,7 +87,6 @@ const GAME_FIELDS = {
       { key: 'fouls_enabled', label: 'FOULS AND CARDS', type: 'checkbox', unit: 'free kicks, penalties, yellow and red cards' },
       { key: 'tackle_foul_base', label: 'FOUL PER TACKLE', min: 0, max: 1, step: 0.01, unit: 'probability at offensive 10' },
       { key: 'beaten_foul_base', label: 'FOUL WHEN DRIBBLED PAST', min: 0, max: 1, step: 0.01, unit: 'probability at offensive 10' },
-      { key: 'foul_box_caution', label: 'CAUTION IN OWN BOX', min: 0, max: 1, step: 0.05, unit: 'multiplies both, 0 = no penalties' },
       { key: 'foul_yellow_share', label: 'YELLOW CARD SHARE', min: 0, max: 1, step: 0.01, unit: 'of fouls' },
       { key: 'foul_red_share', label: 'STRAIGHT RED SHARE', min: 0, max: 1, step: 0.001, unit: 'of fouls' }
     ]
@@ -390,8 +389,7 @@ function _getDefaultValue(key) {
     offside_enabled: true,
     fouls_enabled: true,
     tackle_foul_base: 0.44,
-    beaten_foul_base: 0.32,
-    foul_box_caution: 0.25,
+    beaten_foul_base: 0.40,
     foul_yellow_share: 0.18,
     foul_red_share: 0.006,
     restart_walk_in_enabled: true,
