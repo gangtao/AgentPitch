@@ -458,4 +458,4 @@ A substitute takes over the **slot id** of the player they replace: when the No.
 
 - `GameStateManager.occupants` maps each slot to the roster id of the person in it. Bench players have roster ids after the starters (`team_a_11`, `team_a_12`, …) and never appear in snapshots under those ids.
 - Every change is logged as an action with `action: "Substitution"` and `details: {substitution, team, slot, player_off, player_on, reason}`. Statistics and the viewer resolve slots to people per tick from these records.
-- `src/core/substitution_manager.py` holds the policy. It is deterministic and runs only while play is stopped: at a restart, after a goal, at half-time, or before extra time.
+- `src/core/substitution_manager.py` holds the bench and the limits of Law 3. Who comes off, when and for whom is up to the strategies (`Substitute`). The manager only replaces, unasked, somebody who cannot go on. Changes are made in the tick after they were asked for, while play is stopped.

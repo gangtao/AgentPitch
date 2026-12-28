@@ -132,7 +132,6 @@ Only teams with a `bench` make substitutions.
 | Max Substitutions | `5` | Changes per team. A player who came off cannot return, and a sent-off player cannot be replaced. |
 | Substitution Windows | `3` | Stoppages in which a team may make changes. Half-time does not count. |
 | Extra-time Substitution | `on` | One more change and window in extra time. |
-| Fatigue Threshold | `50` | Players below this health come off at the next stoppage. |
 
 ### J. Injuries
 

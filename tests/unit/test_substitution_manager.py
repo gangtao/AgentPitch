@@ -1,8 +1,6 @@
-"""Issue #101 — substitution policy and limits."""
+"""Issues #101 and #288 — the bench and the limits; who comes off is up to the strategies."""
 
 from types import SimpleNamespace
-
-import pytest
 
 from src.core.substitution_manager import SubstitutionManager, role_rating
 
@@ -27,54 +25,50 @@ def _bench(roles, rating=12, team="team_a"):
 
 
 def _manager(bench, **sim):
-    knobs = dict(max_substitutions=5, substitution_windows=3,
-                 extra_time_extra_substitution=True, sub_health_threshold=50.0)
-    return SubstitutionManager({"team_a": bench}, SimpleNamespace(**{**knobs, **sim}),
-                               TOTAL, 100.0, 0.6)
+    knobs = dict(max_substitutions=5, substitution_windows=3, extra_time_extra_substitution=True)
+    return SubstitutionManager({"team_a": bench}, SimpleNamespace(**{**knobs, **sim}), 100.0)
 
 
 def _ons(changes):
     return [(c["slot"], c["incoming"]["roster_id"], c["reason"]) for c in changes]
 
 
-def test_tired_player_is_replaced_by_same_role():
+def test_the_man_who_is_asked_for_comes_on():
     m = _manager(_bench(["GK", "FWD", "DEF"]))
-    changes = m.decide(_squad(team_a_1=20.0), 560, "s1")
-    assert _ons(changes) == [("team_a_1", "team_a_7", "fatigue")]
+    assert _ons(m.make({"team_a_1": "team_a_6"}, _squad(team_a_1=20.0), "s1")) == [("team_a_1", "team_a_6", "fatigue")]
+    assert _ons(m.make({"team_a_2": None}, _squad(), "s1")) == [("team_a_2", "team_a_7", "tactical")], "the most suitable one"
 
 
-def test_no_fatigue_change_before_the_second_half():
-    assert _manager(_bench(["DEF"])).decide(_squad(team_a_1=5.0), 490, "s1") == []
+def test_nobody_is_changed_unless_he_asks():
+    assert _manager(_bench(["DEF"])).make({}, _squad(team_a_1=5.0), "s1") == []
 
 
-def test_team_without_bench_never_changes():
-    assert _manager([]).decide(_squad(team_a_1=5.0), 900, "s1") == []
+def test_wishes_that_cannot_be_met_are_ignored():
+    m = _manager(_bench(["DEF", "FWD"]))
+    wishes = {"team_a_0": None, "team_a_1": "team_a_99", "team_b_1": None, "team_a_77": None}
+    assert m.make(wishes, _squad(), "s1") == [], "no keeper on the bench, unknown man, no bench, no such player"
+    assert m.remaining("team_a") == 2 and m.info("team_a", "s1")["windows"] == 3
 
 
-def test_each_stoppage_is_evaluated_once():
-    m = _manager(_bench(["DEF", "DEF"]))
-    assert len(m.decide(_squad(team_a_1=5.0), 560, "s1")) == 1
-    assert m.decide(_squad(team_a_2=5.0), 401, "s1") == []
+def test_the_same_man_cannot_come_on_twice():
+    m = _manager(_bench(["DEF"]))
+    assert len(m.make({"team_a_1": "team_a_5", "team_a_2": "team_a_5"}, _squad(), "s1")) == 1
+    assert m.info("team_a", "s2") is None, "the bench is empty"
 
 
 def test_window_and_substitution_limits():
-    m = _manager(_bench(["DEF"] * 6), max_substitutions=3, substitution_windows=2)
-    assert len(m.decide(_squad(team_a_1=5.0), 560, "s1")) == 1
-    assert len(m.decide(_squad(team_a_1=5.0), 565, "s2")) == 1
-    assert m.remaining("team_a") == 0                                  # windows spent
-    assert m.decide(_squad(team_a_1=5.0), 570, "s3") == []
-    assert len(m.decide(_squad(team_a_1=5.0), 575, "ht", uses_window=False)) == 1
-    assert m.decide(_squad(team_a_1=5.0), 580, "ht2", uses_window=False) == []  # subs spent
-
-
-def test_two_changes_in_one_stoppage_cost_one_window():
-    m = _manager(_bench(["DEF", "DEF"]), substitution_windows=1)
-    assert len(m.decide(_squad(team_a_1=5.0, team_a_2=6.0), 560, "s1")) == 2
+    m = _manager(_bench(["DEF"] * 6), max_substitutions=4, substitution_windows=2)
+    for stoppage in ("s1", "s1", "s2"):        # two in one stoppage cost one window
+        assert len(m.make({"team_a_1": None}, _squad(), stoppage)) == 1
+    assert m.make({"team_a_1": None}, _squad(), "s3") == [] and m.info("team_a", "s3") is None
+    assert m.info("team_a", "ht", free=True) == {**m.info("team_a", "s2"), "left": 1, "used": 3, "windows": 0}
+    assert len(m.make({"team_a_1": None}, _squad(), "ht", free=True)) == 1
+    assert m.make({"team_a_1": None}, _squad(), "ht2", free=True) == []       # none left
 
 
 def test_extra_time_grants_one_more():
     m = _manager(_bench(["DEF"] * 3), max_substitutions=1, substitution_windows=1)
-    m.decide(_squad(team_a_1=5.0), 560, "s1")
+    m.make({"team_a_1": None}, _squad(), "s1")
     assert m.remaining("team_a") == 0
     m.grant_extra_time()
     assert m.remaining("team_a") == 1
@@ -82,31 +76,18 @@ def test_extra_time_grants_one_more():
 
 def test_sent_off_and_protected_players_are_not_replaced():
     m = _manager(_bench(["DEF", "DEF"]))
-    squad = _squad(team_a_1=5.0, team_a_2=5.0)
+    squad = _squad()
     squad["team_a_1"]["sent_off"] = True
-    assert m.decide(squad, 560, "s1", protected=frozenset({"team_a_2"})) == []
+    assert m.make({"team_a_1": None, "team_a_2": None}, squad, "s1", protected=frozenset({"team_a_2"})) == []
 
 
-def test_keeper_is_only_replaced_by_a_keeper():
-    assert _manager(_bench(["DEF", "FWD"])).decide(_squad(team_a_0=5.0), 560, "s1") == []
-    assert _ons(_manager(_bench(["DEF", "GK"])).decide(_squad(team_a_0=5.0), 560, "s1")) == [
-        ("team_a_0", "team_a_6", "fatigue")]
-
-
-def test_tactical_change_needs_a_comparable_player():
-    assert _manager(_bench(["MID"], rating=5)).decide(_squad(team_a_3=95.0), 700, "s1") == []
-    assert _ons(_manager(_bench(["MID"])).decide(_squad(team_a_3=95.0), 700, "s1")) == [
-        ("team_a_3", "team_a_5", "tactical")]
+def test_somebody_who_cannot_go_on_is_replaced_unasked():
+    m = _manager(_bench(["DEF"]))
+    squad = _squad()
+    squad["team_a_2"]["injury_severity"], squad["team_a_1"]["injury_severity"] = "major", "minor"
+    assert _ons(m.make({}, squad, "s1")) == [("team_a_2", "team_a_5", "injury")]
 
 
 def test_role_rating_uses_role_attributes():
     keeper = _player("team_a", "GK", rating=5) | {"save": 20}
     assert role_rating(keeper, "GK") > role_rating(keeper, "FWD")
-
-
-@pytest.mark.parametrize("team", ["team_a", "team_b"])
-def test_deterministic(team):
-    def run():
-        m = _manager(_bench(["DEF", "DEF", "MID", "FWD"]))
-        return _ons(m.decide(_squad(team_a_1=30.0, team_a_2=30.0), 700, "s1"))
-    assert run() == run()

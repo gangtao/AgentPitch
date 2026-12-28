@@ -31,6 +31,9 @@ struct GameState {
     restart_kicker: Option<String>,
     #[serde(default)]
     restart: Option<Restart>,
+    /// Only while play is stopped and the team can still change somebody.
+    #[serde(default)]
+    substitutions: Option<Substitutions>,
 }
 
 #[derive(Deserialize)]
@@ -41,6 +44,15 @@ struct Restart {
     team: String,
     spot: (f64, f64),
     taker: String,
+}
+
+#[derive(Deserialize)]
+struct Substitutions {
+    left: i32, used: i32, windows: i32, bench: Vec<Reserve>,
+}
+#[derive(Deserialize)]
+struct Reserve {
+    id: String, role: String, speed: i32, skill: i32, strength: i32, passing: i32, shooting: i32, stamina: i32,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +111,8 @@ enum Action {
     Hold,
     /// Go to the ball and take the restart of your team.
     Take,
+    /// Come off for this man from the bench.
+    Substitute { on: Option<String> },
 }
 
 // ── Host-injected, seeded RNG (deterministic per-player) ──────────────────

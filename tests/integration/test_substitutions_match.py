@@ -17,8 +17,9 @@ from src.foundation.config_models import (
 )
 from src.foundation.formation_and_role_system import compute_anchors
 from src.orchestration.tick_engine import TickEngine
+from src.tactic import compile_tactic
 
-BASELINE = (Path(__file__).parents[2] / "tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
+BASELINE = compile_tactic("{}")      # the base tactic, for a squad of any size
 ROLES = ["GK", "DEF", "DEF", "MID", "FWD"]
 
 
@@ -35,16 +36,16 @@ def _team(tid, bench=("GK", "DEF", "MID", "FWD")):
         bench=[_pc(f"{tid}_{5 + i}", r, number=20 + i) for i, r in enumerate(bench)])
 
 
-def _config(tmp_path, seed=3, bench=("GK", "DEF", "MID", "FWD"), **sim):
+def _config(tmp_path, seed=3, bench=("GK", "DEF", "MID", "FWD"), minutes=1, **sim):
     return MatchConfig(
-        match=MatchParams(seed=seed, tick_rate=10, duration_minutes=1,
+        match=MatchParams(seed=seed, tick_rate=10, duration_minutes=minutes,
                           field_width=100.0, field_height=60.0, match_id="subs"),
         simulation=SimulationConfig(**sim), output=OutputConfig(log_dir=str(tmp_path)),
         team_a=_team("team_a", bench), team_b=_team("team_b", bench))
 
 
-def _play(cfg):
-    TickEngine().run_match(cfg, team_codes={"team_a": BASELINE, "team_b": BASELINE})
+def _play(cfg, code=BASELINE):
+    TickEngine().run_match(cfg, team_codes={"team_a": code, "team_b": code})
     d = Path(cfg.output.log_dir) / "match_subs"
     events = [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
     return events, json.loads((d / "meta.json").read_text())
@@ -100,6 +101,22 @@ class TestMatch:
             assert len(on) == len(set(on))              # nobody returns
         assert [p["player_id"] for p in meta["teams"]["team_a"]["bench"]] == [
             f"team_a_{i}" for i in range(5, 9)]
+
+    def test_the_tactic_says_when(self, tmp_path):
+        first = {}
+        for when in ("early", "late"):
+            events, _ = _play(_config(tmp_path / when, minutes=3), compile_tactic(f"team: {{substitutions: {when}}}"))
+            first[when] = _subs(events)[0][0]
+        assert first["early"] < first["late"]
+        events, _ = _play(_config(tmp_path / "never", minutes=3, injuries_enabled=False), compile_tactic("team: {substitutions: only_when_hurt}"))
+        assert not [d for _, d in _subs(events) if d["reason"] == "tactical"]
+
+    def test_a_strategy_may_ask_all_the_time(self, tmp_path):
+        """Only a stoppage lets somebody on, and the limits hold."""
+        code = "def decide(g, me, history):\n    if g['restart_kicker'] == g['my_player_id']:\n        return Pass(target_pos=(50.0, 1.0), power=20)\n    return Substitute()\n"
+        events, _ = _play(_config(tmp_path), code)
+        for team in ("team_a", "team_b"):
+            assert 0 < len([1 for _, d in _subs(events) if d["team"] == team]) <= 4
 
     def test_deterministic(self, played, tmp_path):
         a, _ = played

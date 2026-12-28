@@ -373,14 +373,12 @@ class SimulationConfig(BaseModel):
     # Off: outfield players wait until a high ball comes down to chest height.
     headers_enabled: bool = Field(default=True)
 
-    # Substitutions (issue #101, IFAB Law 3). Engine-driven and deterministic:
-    # tired players come off below sub_health_threshold, and planned changes
-    # happen late in the second half. No effect for teams without a bench.
+    # Substitutions (issue #101, IFAB Law 3). The strategies ask for them
+    # with the Substitute action. No effect for teams without a bench.
     substitutions_enabled: bool = Field(default=True)
     max_substitutions: int = Field(default=5, ge=0, le=15)
     substitution_windows: int = Field(default=3, ge=0, le=15)
     extra_time_extra_substitution: bool = Field(default=True)
-    sub_health_threshold: float = Field(default=50.0, ge=0.0, le=1000.0)
 
     # Injuries (issue #102). Defaults give about one incident per match,
     # about two thirds of them knocks that wear off.

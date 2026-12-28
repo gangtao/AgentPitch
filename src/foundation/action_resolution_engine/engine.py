@@ -166,6 +166,10 @@ class ActionResolutionEngine:
         self._new_taker: str | None = None
         # What players want to do with the ball if it reaches them this tick (Move.touch).
         self._touches: dict[str, Any] = {}
+        # Set by the tick engine while play is stopped: whom each team can bring on.
+        self.benches: dict[str, dict | None] = {}
+        # Who asked to come off this tick → the man who shall replace him, or None.
+        self.substitution_requests: dict[str, str | None] = {}
         # Issue #170: a penalty that is being prepared: taker, keeper, goal_x.
         self._penalty: dict[str, Any] | None = None
         # Distance of the most recent shot; None when the ball in play is no shot.
@@ -251,7 +255,8 @@ class ActionResolutionEngine:
             # injected. restart_kicker (issue #38, Laws 13/15/16/17) tells strategies
             # who must put the ball in play — that player's Move is blocked.
             game_state = {**snap, "my_player_id": pid, "my_team": team,
-                          "restart_kicker": pending_kicker, "restart": restart}
+                          "restart_kicker": pending_kicker, "restart": restart,
+                          "substitutions": self.benches.get(team)}
             player_state = self.gsm.build_player_state(pid)
             result = self.sandbox.execute(pid, game_state, player_state, history)
 
@@ -417,7 +422,7 @@ class ActionResolutionEngine:
             - validated_actions: Dict mapping player_id to validated Action objects
             - validation_reasons: Dict mapping player_id to reason string for logging
         """
-        from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Tackle, Take
+        from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
 
         validated: dict[str, Any] = {}
         reasons: dict[str, str] = {}
@@ -434,6 +439,7 @@ class ActionResolutionEngine:
         # whether downstream phases succeed).
         to_record_cooldowns: list[str] = []
         self._touches = {}
+        self.substitution_requests = {}
 
         for pid, action in actions.items():
             player_record = players_by_id[pid]
@@ -491,7 +497,10 @@ class ActionResolutionEngine:
                     self._cooldown_blocked[pid] = action_type
                     continue
 
-            if isinstance(action, Take):
+            if isinstance(action, Substitute):
+                self.substitution_requests[pid] = action.on if isinstance(action.on, str) else None
+                validated[pid] = Hold()
+            elif isinstance(action, Take):
                 validated[pid] = Hold()
             elif isinstance(action, Move):
                 # Reject non-real / non-finite values from sandbox output

@@ -80,28 +80,3 @@ class TestStateTransitions:
         gsm.withdraw("p")
         assert gsm.state.players["p"]["sent_off"] is True
         assert gsm.state.ball["carrier_id"] is None
-
-
-class TestSubstitutionPriority:
-    def _decide(self, bench, tick=100, **injuries):
-        squad = _squad(team_a_4=5.0)
-        for pid, severity in injuries.items():
-            squad[pid]["injury_severity"] = severity
-        sim = SimpleNamespace(max_substitutions=5, substitution_windows=3,
-                              extra_time_extra_substitution=True, sub_health_threshold=50.0)
-        m = SubstitutionManager({"team_a": bench}, sim, TOTAL, 100.0, 0.6)
-        return _ons(m.decide(squad, tick, "s1"))
-
-    def test_injured_players_come_off_even_early(self):
-        assert self._decide(_bench(["DEF"]), team_a_1="minor") == [
-            ("team_a_1", "team_a_5", "injury")]
-
-    def test_worst_injury_gets_the_last_substitute(self):
-        assert self._decide(_bench(["DEF"]), team_a_1="minor", team_a_2="major") == [
-            ("team_a_2", "team_a_5", "injury")]
-
-    def test_injury_outranks_fatigue(self):
-        assert self._decide(_bench(["DEF"]), tick=700, team_a_1="minor")[0][2] == "injury"
-
-    def test_knocks_are_played_through(self):
-        assert self._decide(_bench(["DEF"]), team_a_1="knock") == []

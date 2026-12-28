@@ -62,7 +62,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 | Path | Responsibility |
 |------|---------------|
-| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold`, `Take` frozen dataclasses returned by every `decide()`; optional `loft`, `height` and `curve` steer the ball's flight |
+| `src/foundation/action.py` | `Action` base class + `Move`, `Pass`, `Shoot`, `Clear`, `Tackle`, `Hold`, `Take`, `Substitute` frozen dataclasses returned by every `decide()`; optional `loft`, `height` and `curve` steer the ball's flight |
 | `src/foundation/sandbox/` | One backend per language: `RestrictedPythonSandbox` (`.py`), `QuickJSSandbox` (`.js`), `WasmtimeSandbox` (`.rs`); `MatchSandboxes` gives each team its own |
 | `src/foundation/provider_abstraction/` | `PAL` — single async `generate()` entry point for all LLM calls; adapters for OpenAI, Anthropic, Gemini |
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
