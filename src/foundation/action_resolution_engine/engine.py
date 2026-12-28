@@ -174,6 +174,7 @@ class ActionResolutionEngine:
         self._new_taker: str | None = None
         # What players want to do with the ball if it reaches them this tick (Move.touch).
         self._touches: dict[str, Any] = {}
+        self._states: dict[str, dict] = {}     # what each player knew about himself this tick, until everybody has moved
         # Set by the tick engine while play is stopped: whom each team can bring on.
         self.benches: dict[str, dict | None] = {}
         # Who asked to come off this tick → the man who shall replace him, or None.
@@ -266,6 +267,7 @@ class ActionResolutionEngine:
                           "restart_kicker": pending_kicker, "restart": restart,
                           "substitutions": self.benches.get(team)}
             player_state = self.gsm.build_player_state(pid)
+            self._states[pid] = dict(player_state)
             result = self.sandbox.execute(pid, game_state, player_state, history)
 
             if result.status != ExecutionStatus.SUCCESS:
@@ -285,7 +287,7 @@ class ActionResolutionEngine:
         self._watch_penalty_keeper(actions, snap)
         validated_actions, validation_reasons = self._validate_actions(actions, snap, tick)
 
-        engine_moves = self._restart_moves(snap)
+        engine_moves = self._restart_moves(snap, actions)
         for pid, (move, _) in engine_moves.items():
             validated_actions[pid] = move
             validation_reasons.pop(pid, None)
@@ -293,6 +295,7 @@ class ActionResolutionEngine:
 
         # Phase 4: Movement compute-all-then-commit + dribble contest (Story 004)
         self._resolve_phase4(validated_actions, snap, tick)
+        self._states = {}
         self._advance_restart_walk(tick)
 
         # Phase 5: Ball action (Pass + Shoot resolution) (Story 005)
@@ -300,8 +303,7 @@ class ActionResolutionEngine:
         # get_carrier_id(), we find current carrier by checking who has has_ball=True after Phase 4.
         current_carrier = None
         for pid in snap["players"]:
-            player_state = self.gsm.build_player_state(pid)
-            if player_state.get("has_ball", False):
+            if self.gsm.state.players[pid]["has_ball"]:
                 current_carrier = pid
                 break
 
@@ -910,7 +912,7 @@ class ActionResolutionEngine:
 
     def _movement_state(self, pid: str) -> dict:
         """Player state for movement: injuries slow the player down."""
-        state = self.gsm.build_player_state(pid)
+        state = self._states.get(pid) or self.gsm.build_player_state(pid)
         factor = self._injury_factor(state)
         return {**state, "speed": state["speed"] * factor} if factor < 1.0 else state
 
@@ -1040,7 +1042,7 @@ class ActionResolutionEngine:
         sim = getattr(getattr(self.gsm, "config", None), "simulation", None)
         return getattr(sim, name, False) is True
 
-    def _restart_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
+    def _restart_moves(self, snap: dict, actions: dict[str, Any]) -> dict[str, tuple[Any, str]]:
         """The only movement the engine imposes: what the Laws ask for at a dead ball.
 
         The taker goes to the ball, opponents leave the exclusion zone. Everything else a player does is up to his strategy (#287).
@@ -1060,6 +1062,10 @@ class ActionResolutionEngine:
                     continue
                 if abs(dx) + abs(dy) < 1e-6:
                     dx = 1.0
+                own = actions.get(pid)
+                if (isinstance(own, Move) and all(map(_is_finite_number, (own.dx, own.dy, own.speed))) and own.speed >= 0.5
+                        and own.dx * dx + own.dy * dy > 0.3 * math.hypot(dx, dy) * math.hypot(own.dx, own.dy)):
+                    continue      # he is leaving already, and he chooses where to
                 moves[pid] = (Move(dx=dx, dy=dy, speed=1.0), "restart_retreat")
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap))
@@ -1290,7 +1296,8 @@ class ActionResolutionEngine:
             attacker_power *= self.physics.running_control(pid, carrier)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
-            defender_power = defender["strength"] * self._injury_factor(defender)
+            defender_power = (defender["strength"] * self._injury_factor(defender)
+                              * self.physics.footing(carrier, defender))
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
@@ -1507,7 +1514,7 @@ class ActionResolutionEngine:
             shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
             # A shot is hit through the run more often than a pass, so it suffers less.
             rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
-            shot_spread *= 1.0 + 0.5 * (rush - 1.0)
+            shot_spread *= 1.0 + 0.3 * (rush - 1.0)
             angular_spread = shot_spread * self._shot_max_angle()
             skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
 
