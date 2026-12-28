@@ -1,0 +1,175 @@
+"""Descriptions become strategies: levels, conditions, own code and helpful errors (issue #293)."""
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.foundation.sandbox.python_sandbox import RestrictedPythonSandbox
+from src.foundation.sandbox.status import ExecutionStatus
+from src.tactic import TacticError, check_tactic, compile_tactic, read_tactic, write_tactic
+from src.tactic.catalog import catalog, reference
+from src.tactic.compiler import BASE
+from src.tactic.presets import FORMATIONS, ROLES, STYLES
+from src.tactic.settings import NUMBERS, PLAYER, TEAM
+
+
+def _plans(text: str) -> list[dict]:
+    found = re.search(r"^PLANS = (\[.*?^\])$", compile_tactic(text), re.MULTILINE | re.DOTALL)
+    return eval(found[1])  # noqa: S307 — numbers we have just written
+
+
+def _player(text: str, place: str, formation: str = "4-3-3", plan: int = 0) -> dict:
+    return _plans(f"formation: {formation}\n{text}")[plan]["players"][1 + list(FORMATIONS[formation]).index(place)]
+
+
+def _usual(key: str):
+    return NUMBERS[key][0]
+
+
+def test_saying_nothing_is_the_base_tactic():
+    source = compile_tactic("")
+    start = source.index("# --- end of description ---")
+    base = BASE.read_text(encoding="utf-8")
+    assert source[start:] == base[base.index("# --- end of description ---"):]
+    assert _plans("") == [{"when": None, "players": [{**{key: _usual(key) for key in NUMBERS}, "hub": {}, "to": {}, "target": None, "corner": None}]}]
+
+
+def test_the_base_tactic_on_disk_has_the_usual_numbers():
+    """base.py can be read and played as it is."""
+    text = BASE.read_text(encoding="utf-8")
+    scope: dict = {}
+    exec(text[:text.index("# --- end of description ---")], scope)
+    assert scope["PLANS"] == _plans("")
+
+
+def test_each_level_counts_more_than_the_one_before():
+    style = "style: high_press"
+    assert _player(style, "DM")["press"] == 1.0
+    assert _player(f"{style}\nteam: {{pressing: own_half}}", "DM")["press"] == 0.2
+    role = f"{style}\nteam: {{pressing: own_half}}\nplayers: {{DM: {{role: ball_winner}}}}"
+    assert _player(role, "DM")["press"] == pytest.approx(0.55)
+    assert _player(role, "LCM")["press"] == 0.2
+    own = role.replace("ball_winner", "ball_winner, pressing: less")
+    assert _player(own, "DM")["press"] == 0.0
+    assert _player(f"{own}\ntune: {{press: 0.5}}", "LCM")["press"] == 0.5
+
+
+def test_a_group_counts_less_than_the_player_himself():
+    text = "players: {midfielders: {shooting: less}, LCM: {shooting: more}}"
+    assert _player(text, "LCM")["shoot"] < _usual("shoot") < _player(text, "DM")["shoot"]
+
+
+def test_what_is_said_counts_more_than_mentality():
+    text = "team: {mentality: very_attacking, defensive_line: much_deeper}"
+    assert _player(text, "LCB")["line"] == 0.05
+    assert _player(text, "LCB")["press"] > _usual("press")
+
+
+def test_changes_hold_for_their_time_and_score():
+    text = """formation: 4-3-3
+team: {passing: shorter}
+players: {ST: {role: poacher}}
+changes:
+  - when: {from_minute: 75, score: losing}
+    team: {mentality: very_attacking}
+    players: {ST: {shooting: less}}
+"""
+    first, late = _plans(text)
+    assert (first["when"], late["when"]) == (None, (75, 999, -99, -1))
+    st = 1 + list(FORMATIONS["4-3-3"]).index("ST")
+    assert late["players"][st]["direct"] == first["players"][st]["direct"] == 0.25      # the rest stays
+    assert late["players"][st]["shoot"] > first["players"][st]["shoot"]
+    assert late["players"][st]["behind"] == 0.95 and late["players"][1]["commit"] > first["players"][1]["commit"]
+
+
+def test_playmakers_and_favourite_receivers_become_places():
+    dm = _player("playmakers: [DM, LCM]\nplayers: {DM: {look_for: [ST, LW]}}", "DM")
+    order = ["GK", *FORMATIONS["4-3-3"]]
+    assert dm["hub"] == {order.index("DM"): 1.0, order.index("LCM"): 0.5}
+    assert set(dm["to"]) == {order.index("ST"), order.index("LW")}
+
+
+def test_another_formation_without_the_ball_keeps_everybody_near_his_place():
+    source = compile_tactic("formation: 4-3-3\nformation_without_ball: 4-5-1")
+    slots = eval(re.search(r"^SLOTS = (.*)$", source, re.MULTILINE)[1])  # noqa: S307
+    back = eval(re.search(r"^SLOTS_BACK = (.*)$", source, re.MULTILINE)[1])  # noqa: S307
+    order = ["GK", *FORMATIONS["4-3-3"]]
+    assert back[order.index("LW")][0] == back[order.index("RW")][0] == "WM"
+    assert all((a[1] > 0) == (b[1] > 0) for a, b in zip(slots, back) if abs(a[1]) > 0.3)
+    assert [s[0] for s in back[:5]] == [s[0] for s in slots[:5]]
+
+
+@pytest.mark.parametrize("text, words", [
+    ("formation: 4-3-4", ["formation", "did you mean '4-3-3'"]),
+    ("team: {passing: shortr}", ["team → passing", "'shortr'", "'shorter'"]),
+    ("team: {pasing: shorter}", ["unknown setting 'pasing'", "'passing'"]),
+    ("teem: {}", ["unknown entry 'teem'", "'team'"]),
+    ("players: {ST: {role: poacher}}", ["players → ST", "choose a `formation` first"]),
+    ("formation: 4-3-3\nplayers: {AM: {role: poacher}}", ["unknown place 'AM'"]),
+    ("formation: 4-3-3\nplayers: {LCB: {role: poacher}}", ["players → LCB", "'poacher' does not play here"]),
+    ("formation: 4-3-3\nplayers: {DM: {mark: libero}}", ["shirt number"]),
+    ("tune: {press: 3}", ["tune → press", "from 0.0 to 1.0"]),
+    ("tune: {press: true}", ["tune → press"]),
+    ("changes: [{team: {tempo: fast}}]", ["changes 1 → when", "from_minute"]),
+    ("changes: [{when: {score: loosing}}]", ["did you mean 'losing'"]),
+    ("code: |\n  def corner(g:\n    pass", ["code: line 1"]),
+    ("code: |\n  def korner(g):\n    return None", ["none of the hooks"]),
+    ("code: |\n  def decide(a, b, c):\n    return Hold()", ["decide() belongs to the base tactic"]),
+    ("code: |\n  def derive(t):\n    return t\n  def corner(g):\n    return None", ["derive()"]),
+    ("- a\n- b", ["a description starts with"]),
+    ("a: [", ["not valid YAML"]),
+])
+def test_errors_say_where_and_what_to_do(text, words):
+    problem = check_tactic(text)
+    assert problem and all(word in problem for word in words), problem
+    with pytest.raises(TacticError):
+        compile_tactic(text)
+
+
+def test_written_descriptions_mean_the_same():
+    data = {"team": {"tempo": "fast"}, "players": {"ST": {}}, "code": "def corner(g):\n    return None\n", "name": "Red Lions",
+            "formation": "4-4-2", "changes": [{"when": {"from_minute": 60}, "team": {"tempo": "slow"}}]}
+    text = write_tactic(data)
+    assert text.startswith("name: Red Lions\nformation: 4-4-2\nteam:\n  tempo: fast\n") and "code: |\n  def corner(g):" in text
+    assert "ST" not in text
+    assert read_tactic(text) == {key: value for key, value in data.items() if key != "players"}
+
+
+def test_every_option_style_role_and_formation_runs_in_the_sandbox():
+    texts = [f"formation: {name}\nstyle: {style}" for name, style in zip(FORMATIONS, [*STYLES] * 2)]
+    for table, head in ((TEAM, "team"), (PLAYER, "players")):
+        for n in range(max(len(s.options) for s in table.values())):
+            chosen = {s.id: list(s.options)[min(n, len(s.options) - 1)] for s in table.values()}
+            texts.append(yaml.safe_dump({"formation": "4-2-3-1", head: chosen if head == "team" else {"midfielders": chosen, "forwards": chosen}}))
+    for name, role in ROLES.items():
+        places = FORMATIONS["3-4-2-1"] | FORMATIONS["4-4-2"] | FORMATIONS["4-3-3"] | {"GK": ("GK", 0)}
+        place = next(p for p, (line, _) in places.items() if line in role["lines"])
+        formation = next(f for f in FORMATIONS if place in (*FORMATIONS[f], "GK"))
+        texts.append(f"formation: {formation}\nplayers: {{{place}: {{role: {name}}}}}")
+    for text in texts:
+        result = RestrictedPythonSandbox().compile("team_a_1", compile_tactic(text))
+        assert result.status is ExecutionStatus.SUCCESS, (text, result.error_message)
+
+
+def test_settings_are_complete():
+    for table in (TEAM, PLAYER):
+        for setting in table.values():
+            assert setting.usual and setting.help and setting.label
+            assert all(key.rstrip("+*") in NUMBERS or key == "corner" for effect in setting.options.values() for key in effect), setting.id
+    assert {s["id"] for s in catalog()["team"]} == set(TEAM)
+
+
+def test_every_setting_has_a_promise_that_is_measured():
+    """tools/tactic_check.py plays matches to see that a setting does what it says."""
+    from tools.tactic_check import PLAYER_PROMISES, TEAM_PROMISES
+    assert {key.split("/")[0] for key in TEAM_PROMISES} == set(TEAM)
+    assert {key.split("/")[0] for key in PLAYER_PROMISES} == set(PLAYER)
+    for table, promises, at in ((TEAM, TEAM_PROMISES, 0), (PLAYER, PLAYER_PROMISES, 1)):
+        for key, promise in promises.items():
+            assert set(promise[at:at + 2]) <= set(table[key.split("/")[0]].options), key
+
+
+def test_the_documentation_lists_the_settings():
+    """docs/tactics.md is written from the code: `python tools/tactic_docs.py`."""
+    assert reference() in Path("docs/tactics.md").read_text(encoding="utf-8")

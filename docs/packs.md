@@ -66,7 +66,7 @@ A zip file with the ending `.pitchpack`:
 ```
 pack.yaml
 teams/<slug>.yaml           required, at least one
-strategies/<name>.py        .py, .js or .rs
+strategies/<name>.py        .py, .js, .rs, or .yaml for a described tactic
 configs/<name>.yaml         optional
 ```
 

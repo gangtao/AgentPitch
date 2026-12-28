@@ -147,6 +147,14 @@ def _load_team_baseline(team_id: str, baseline_path: str) -> tuple[str, dict]:
         language = "rust"
     elif src_path.suffix == ".py":
         language = "python"
+    elif src_path.suffix == ".yaml":
+        # a described tactic (src/tactic): the match plays the Python it stands for
+        from src.tactic import TacticError, compile_tactic
+        try:
+            code = compile_tactic(code)
+        except TacticError as error:
+            raise SystemExit(f"The tactic {name} cannot be played: {error}") from error
+        language = "python"
     else:
         language = sidecar.language
 

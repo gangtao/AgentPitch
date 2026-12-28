@@ -56,7 +56,7 @@ Two teams (squad + strategy file) and a match config → MatchConfig
 
 ### Layer boundaries (ADR-0006)
 
-The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py` and `src/tactics_pack.py` (pure file I/O, no engine code).
+The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py`, `src/tactics_pack.py` and `src/tactic/` (pure file I/O, no engine code).
 
 ### Key modules
 
@@ -68,6 +68,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/code_generation_pipeline/` | CGP: builds prompt → calls PAL → extracts code → compiles in sandbox (retry loop) |
 | `src/foundation/system_prompt_builder/` | Jinja2 templates for generation prompts |
 | `src/tactics_pack.py` | Tactics packs: read and check, install, update, remove, build. `src/api/http_server/pack_cli.py` is `agent-pitch pack` |
+| `src/tactic/` | Described tactics: `base.py` is the tactic every description inherits (a strategy for the sandbox), `settings.py` the one list of settings, `presets.py` formations, roles, styles, `compiler.py` turns a `.yaml` strategy into Python. `tools/tactic_check.py` measures that every setting works; `tools/tactic_docs.py` writes the tables of `docs/tactics.md` |
 | `src/team_library.py` | Teams and the strategy each one plays (`tactics_of`); `entrant()` resolves who takes part in a match, series, cup or league |
 | `src/tactics_library.py` | Reads the soccer-tactics skill (`system_prompt_builder/skills/soccer-tactics/`): picks the parts that a strategy request names, and serves the tactics guide |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |

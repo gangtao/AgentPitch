@@ -13,7 +13,7 @@ import yaml
 from src.strategy_library import library_dir
 
 BASELINE = "baseline"          # what a team without tactics of its own plays
-EXTENSIONS = (".py", ".js", ".rs")
+EXTENSIONS = (".py", ".js", ".rs", ".yaml")
 _SLUG = re.compile(r"^[a-z0-9_-]{1,64}$")
 
 

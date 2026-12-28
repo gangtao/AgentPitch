@@ -1,0 +1,1062 @@
+# The base tactic (issue #293): one complete way to play that every described tactic inherits.
+#
+# This is a strategy like any other: it only sees what decide() is given and runs in the sandbox. The compiler
+# (compiler.py) puts the numbers of a description between the two marks below. Nobody edits the result; what a
+# description cannot say goes into the hooks of its `code` part.
+#
+# T holds the numbers of one player: the settings of his team, his role and his own, already combined. settings.py
+# explains what each of them does. A number at its default changes nothing.
+# --- description ---
+SLOTS = None      # line and side (+ = left) of each player in roster order; None: from the roles in the squad
+SLOTS_BACK = None      # the same without the ball
+PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
+# --- end of description ---
+HOOKS = {}      # the team's own code: name of the moment → function
+NOTES = {}      # what that code wants to remember
+# we attack, my run ends, my next run starts, its y, where I offer myself, when I look again, my form of the moment, until when, whom I help,
+# who has the ball, who had it before, how often it went to and fro, since when, since when I slow down for a kick, last tick of that,
+# was I offside when the ball was played, when the ball changed sides, whom I mark, which plan, when I look at the plan again
+MEM = [None, 0, 0, 0, None, 0, 0.5, 0, None, None, None, 0, 0, -9, -9, False, -9999, None, 0, 0]
+AUTO = []      # SLOTS, or the line-up found in the squad
+MOMENT = [-9, 0, 0]   # last tick with the ball, when to think again, what decides chance until then
+CYCLE = 550   # ticks from one attack to the next in a long match
+STARS = 0.005   # how much the team looks for its best attackers
+RUN = 24   # ticks of one run in behind
+GAP = 3.0   # how open the way and the gap must be for it, in metres
+# How far up each line stands in attack, own goal to theirs, for the ball at KNOTS: tracking data of real matches
+KNOTS = (0.09, 0.325, 0.5, 0.69, 0.885)
+ATTACK = {"CB": (0.2, 0.281, 0.379, 0.489, 0.53), "DM": (0.26, 0.336, 0.44, 0.55, 0.6), "FB": (0.29, 0.375, 0.485, 0.61, 0.69),
+          "WB": (0.32, 0.41, 0.53, 0.66, 0.77), "CM": (0.35, 0.43, 0.547, 0.67, 0.75), "WM": (0.42, 0.485, 0.595, 0.715, 0.82),
+          "AM": (0.45, 0.51, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
+BACK = 0.015
+CHOOSY = 0.78    # how much better than the bare minimum a chance has to be
+JOG, STRIDE = 0.48, 0.04      # how they keep their place in the team
+CROSSED = 0.65     # a high ball into the box: how often it finds a head, and a header is worth less than a shot
+LEAVE = 0.04      # how far a defender leaves his line to stay with a man
+HURRY = 0.3       # how fast they get back into their lines
+GOALSIDE = {"CB": 3.0, "FB": 3.0, "WB": 3.0, "ST": -30.0, "WG": -30.0}   # how far behind the ball they get when we do not have it, in metres; the others -8
+DEPTH = (0.093, 0.129, 0.177, 0.234, 0.297, 0.359, 0.423, 0.483, 0.522, 0.525)   # the back line by where the ball is, own goal to theirs
+LINES = {"DM": 0.065, "CM": 0.09, "WM": 0.09, "WG": 0.13, "AM": 0.15}   # how far in front of the back line they defend
+RING = ((1.0, 0.0), (0.7, 0.7), (0.7, -0.7), (0.0, 1.0), (0.0, -1.0), (-0.7, 0.7), (-0.7, -0.7), (-1.0, 0.0))
+RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and from how far behind the line
+# How each line passes: fear of losing the ball, pull towards passes that take opponents out, towards the wing (+) or the middle (-)
+PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 0.7, 0.0),
+          "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
+# Whom the others look for while the attack is built: the men at the back and in the middle, seldom the striker with a man at his back
+SEEK = {"GK": 0.0, "CB": 0.010, "FB": 0.0, "WB": 0.0, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
+SPACES = ((9, 0), (17, 0), (8, 7), (8, -7), (0, 9), (0, -9))   # where a pass can go next to a team-mate: forward, sideways
+
+
+def derive(t, line):
+    """What follows from the settings of a player, worked out once."""
+    if "hold" in t:
+        return t
+    keep = t["keep"]
+    t["hold"] = 0.008 + 0.08 * keep ** 2      # what having the ball is worth, in goals
+    t["caution"] = (0.8 + 0.5 * keep ** 2) / t["dribble"]      # how much he shies away from taking on a defender
+    t["patience"] = 0.27 * t["shoot"] / 0.027      # how much better a pass must be than a shot
+    t["wing"] = 0.03 + 0.06 * t["cross"]      # what it is worth to have the ball where a cross can be played
+    t["slack"] = 0.033 * t["behind"] - 0.012      # how far beyond the last defender a runner still looks onside to the passer
+    t["near"] = 9.0 + 4.0 * max(0.0, 1.0 - keep)      # how close the helpers of the man on the ball come
+    t["out"] = 0.002 * (0.6 + 0.8 * t["direct"]) * (1.1 - 0.35 * keep)      # what it is worth to take one opponent out of the game
+    t["rest"] = 25.0 + 90.0 * (1.0 - t["behind"])      # ticks between two runs of a forward
+    if t["runner"] is None:
+        t["runner"] = RUNNERS.get(line, 0.0)      # from how far behind the line he runs in behind; 0: he does not
+    return t
+
+
+def after_winning(t, line):
+    """His settings for the moments after the ball has been won: counter (won > 0) or keep it (won < 0)."""
+    if "then" not in t:
+        fast, new = t["won"] > 0, {}
+        for key, value in t.items():
+            if key not in ("hold", "caution", "patience", "wing", "slack", "near", "out", "rest"):
+                new[key] = value
+        new["direct"] = min(1.4, t["direct"] + 0.5) if fast else 0.4 * t["direct"]
+        new["keep"] = 0.55 * t["keep"] if fast else max(1.3, t["keep"])
+        new["behind"] = max(0.85, t["behind"]) if fast else 0.5 * t["behind"]
+        new["look"] = 0.4 * t["look"] if fast else 1.3 * t["look"]
+        t["then"] = derive(new, line)
+    return t["then"]
+
+
+def lineup(players, team):
+    """Line and side of everybody, from the roles in the squad, for a team of any size."""
+    size = max([int(q.split("_")[-1]) for q, p in players.items() if p["team"] == team]) + 1
+    out = [("GK", 0.0)] * size
+    for role in ("DEF", "MID", "FWD"):
+        who = sorted([int(q.split("_")[-1]) for q, p in players.items() if p["team"] == team and p["role"] == role])
+        n = len(who)
+        for i, place in enumerate(who):
+            side = (0.5 - i / (n - 1)) if n > 1 else 0.0      # + is left, the squad is listed from left to right
+            edge = i in (0, n - 1)
+            if role == "DEF":
+                slot = ("FB" if edge and n == 4 else "WB" if edge and n > 4 else "CB", side * (0.74 if n == 4 else 0.8 if n > 4 else 0.4 if n == 3 else 0.3))
+            elif role == "MID":
+                slot = ("WM" if edge and n > 3 else "DM" if n == 3 and i == 1 or n == 1 or n == 4 and i == 1 or n == 5 and i == 2 else "CM", side * (0.72 if n > 3 else 0.32))
+            else:
+                slot = ("WG" if edge and n > 2 else "ST", side * (0.76 if n > 2 else 0.22))
+            out[place] = slot
+    return out
+
+
+def plan_now(game_state, team):
+    """Which part of the description holds now: the last one whose condition is true."""
+    tick = game_state["tick"]
+    minute = 90.0 * tick / max(1.0, tick + game_state["ticks_remaining"])
+    score, lead = game_state["score"], 0
+    for name, goals in score.items():
+        lead += goals if name == team else -goals
+    now = 0
+    for n, plan in enumerate(PLANS):
+        when = plan["when"]
+        if when and when[0] <= minute < when[1] and when[2] <= lead <= when[3]:
+            now = n
+    return now
+
+
+def decide(game_state, player_state, history):
+    f = game_state["field"]
+    W, H = f["width"], f["height"]
+    team, me_id = game_state["my_team"], game_state["my_player_id"]
+    opp_team = "team_b" if team == "team_a" else "team_a"
+    own_x, opp_x = f[team + "_goal_x"], f[opp_team + "_goal_x"]
+    d = 1.0 if opp_x > own_x else -1.0
+    cy = H / 2.0
+    gy = (f["goal_top"] + f["goal_bottom"]) / 2.0
+    pos = player_state["position"]
+    ball = game_state["ball"]
+    bp, bv = ball["position"], ball["velocity"]
+    P = game_state["players"]
+    cid = ball["carrier_id"]
+    kicker = game_state["restart_kicker"]
+    ready = player_state["cooldown_remaining"] <= 0
+    idx = int(me_id.split("_")[-1])
+    tick = game_state["tick"]
+    if len(PLANS) > 1 and tick >= MEM[19]:
+        MEM[18], MEM[19] = plan_now(game_state, team), tick + 10
+    if not AUTO:
+        AUTO.extend(SLOTS or lineup(P, team))
+    S = AUTO
+    line, side = S[idx] if idx < len(S) else ("DM", 0.0)
+    side = -side     # as an offset times d: y grows downwards, so left of the attack is smaller y
+    if line == "DM":
+        # of two holding midfielders the better attacker goes forward
+        for k, slot in enumerate(S):
+            other = game_state["players"].get(me_id[:7] + str(k))
+            if slot[0] == "DM" and k != idx and other:
+                mine_, his = [p["shooting"] + p["passing"] + 0.01 * p["stamina"] for p in (player_state, other)]
+                if mine_ > his or mine_ == his and idx < k:
+                    line = "CM"
+
+    plan = PLANS[MEM[18]]["players"]
+    n = idx if idx < len(plan) else 0
+    if "place" in plan[0]:
+        n = [i for i, entry in enumerate(plan) if entry["place"] == line][0]      # described by line, not by place
+    T = derive(plan[n], line)
+    HUB = T["hub"]      # who runs the game: place in the squad → how much the others look for him
+
+    def adv(p):
+        return (p[0] - own_x) * d / W
+
+    def dist(a, b):
+        return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+    def at(a, y):
+        return (own_x + d * W * max(0.01, min(0.99, a)), max(1.5, min(H - 1.5, y)))
+
+    mates = [(q, p) for q, p in P.items() if p["team"] == team and q != me_id]
+    opps = [p for p in P.values() if p["team"] != team]
+    opos = [p["position"] for p in opps]
+
+    def near_opp(p):
+        return min([dist(p, o) for o in opos] or [99.0])
+
+    def over(t):
+        """Where a high ball has to land so that it is at head height at `t`."""
+        far = 1.0 + 3.2 / max(1.0, dist(pos, t))
+        return (pos[0] + (t[0] - pos[0]) * far, pos[1] + (t[1] - pos[1]) * far)
+
+    def ahead_of(p, loft=0.0):
+        """Where a team-mate will be when a pass to him arrives."""
+        t, v = p["position"], p["velocity"]
+        n = 8.0 + 0.37 * dist(pos, t) if loft else 3.5 + 0.55 * dist(pos, t)
+        return (max(1.0, min(W - 1.0, t[0] + v[0] * n)), max(1.0, min(H - 1.0, t[1] + v[1] * n)))
+
+    def set_for(kick, limit):
+        """Take the pace off before a kick, half a second at most, unless a man is on top of him."""
+        v, now = player_state["velocity"], game_state["tick"]
+        if kicker == me_id or 10.0 * (v[0] * v[0] + v[1] * v[1]) ** 0.5 <= limit or near_opp(pos) < 1.8:
+            MEM[13] = MEM[14] = -9
+            return kick
+        if now - MEM[14] > 2:
+            MEM[13] = now
+        MEM[14] = now
+        return Hold() if now - MEM[13] < 5 else kick
+
+    def go(t, speed=1.0):
+        dx, dy = t[0] - pos[0], t[1] - pos[1]
+        m = (dx * dx + dy * dy) ** 0.5
+        if m < 0.7:
+            return Hold()
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed, m / 4.0)))
+
+    def shift(t, urgent=False):
+        """Take up a position: walk near it, jog when further away, sprint only when it matters."""
+        m = dist(pos, t)
+        if urgent and m > 4.0:
+            # the longer the way, the harder the run
+            return go(t, min(1.0 if player_state["sprint_energy"] > 15 else 0.75, (0.5 + m / 40.0) * (0.75 + 0.3 * sense)))
+        if m < 1.5:
+            return go(t, 0.15)
+        crowded = m < 4.0 and [1 for q, p in mates if q < me_id and dist(p["position"], pos) < 3.5]
+        return go(t, 0.42 if crowded else min(JOG, 0.13 + STRIDE * m))      # he strolls the last steps only
+
+    def apart(t, gap=6.0):
+        """The same place, but not on top of a team-mate: of two men the one further forward gives way."""
+        for q, p in mates:
+            o = p["position"]
+            if q < me_id and p["role"] != "GK" and dist(o, t) < gap:
+                dx, dy = t[0] - o[0], t[1] - o[1]
+                m = (dx * dx + dy * dy) ** 0.5
+                if m < 0.5:
+                    dx, dy, m = d * 0.6, 0.8 if pos[1] >= o[1] else -0.8, 1.0
+                t = (o[0] + dx / m * gap, max(1.5, min(H - 1.5, o[1] + dy / m * gap)))
+        return t
+
+    def xg(p):
+        dx = abs(opp_x - p[0])
+        r = (dx * dx + (p[1] - gy) ** 2) ** 0.5 + 0.1
+        return 0.9 * 2.718 ** (-0.144 * r) * (dx / r) ** 1.3
+
+    def star(p):
+        """0 for an ordinary player, 1 for one of the best in what he does with the ball."""
+        return max(0.0, min(1.0, (max(p["dribbling"], p["shooting"], p["passing"]) - 15.0) / 4.0))
+
+    def value(p, who=None):
+        a, w = adv(p), abs(p[1] - gy)
+        chance_ = 0.75 * xg(p)
+        if who is not None:
+            # worth more at the feet of a finisher, less with a defender at his back
+            chance_ *= (0.6 + who["shooting"] / 36.0) * (0.3 + 0.7 * min(1.0, near_opp(p) / 5.0))
+        v = 0.008 + 0.12 * a * a * a + chance_
+        if w > 12.0 and a > 0.62:
+            v += T["wing"] * min(1.0, (a - 0.62) / 0.14)   # from here he can cross
+        return v
+
+    ba = adv(bp)
+    was = MEM[0]
+    own_ball = cid is not None and P[cid]["team"] == team
+    their_ball = cid is not None and not own_ball
+    if own_ball:
+        MEM[0] = True
+    elif their_ball:
+        MEM[0] = False
+    if kicker is not None and kicker in P:
+        MEM[0] = P[kicker]["team"] == team
+    attacking = MEM[0] is True
+    if MEM[0] is not was:
+        MEM[16] = tick if kicker is None and was is not None else -9999
+    since = tick - MEM[16]      # how long ago the ball changed sides in open play
+    chase = not attacking and since < T["lost"]      # win it back at once
+    drop = not attacking and since < -T["lost"]      # everybody back first
+    if attacking and since < abs(T["won"]):
+        T = after_winning(T, line)
+    if not attacking and SLOTS_BACK and idx < len(SLOTS_BACK):
+        line, side = SLOTS_BACK[idx]
+        side = -side
+    if cid is not None and cid != MEM[9]:
+        # who had the ball before him, and how often it has gone back and forth between the same two
+        MEM[11] = MEM[11] + 1 if cid == MEM[10] else 0
+        MEM[9], MEM[10], MEM[12] = cid, MEM[9], game_state["tick"]
+    # Eighteen minutes hold as many attacks as a real match. In a longer one both
+    # teams take turns between quiet possession and attacking, on the same clock.
+    tempo = 10800.0 / max(1.0, game_state["tick"] + game_state["ticks_remaining"])
+    quiet = tempo < 0.95 and game_state["tick"] % CYCLE > CYCLE * tempo ** 1.35 and 0.1 < ba < 0.78
+    # near the box it is time to take risks
+    near = max(0.0, min(1.0, (ba - 0.6) / 0.22))
+    hold = T["hold"] * (1.0 - 0.65 * near)
+    if quiet:
+        MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
+    # second-last opponent, for offside
+    depth = sorted([adv(o) for o in opos], reverse=True)
+    off = max(0.5, ba, depth[1] if len(depth) > 1 else 0.9)
+
+    if cid is not None:
+        MEM[15] = own_ball and adv(pos) > off + 0.012      # when it is close he does not know
+
+    # ---------- passing ----------
+    def lane(a, b):
+        L = dist(a, b) + 0.01
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        worst = 9.0
+        for o in opos:
+            ox, oy = o[0] - a[0], o[1] - a[1]
+            s = ox * ux + oy * uy
+            if s < 1.0 or s > L + 1.5:
+                continue
+            worst = min(worst, abs(ox * uy - oy * ux) - 0.2 * s)
+        return worst
+
+    def chance(z):
+        return 1.0 / (1.0 + 2.718 ** (-z))
+
+    # ---------- chance ----------
+    # Nobody always finds the best option. What the ball carrier misjudges stays the same for about
+    # a second, so he does not change his mind every tick. Better decisions: smaller errors;
+    # little composure: larger ones under pressure.
+    if player_state["has_ball"]:
+        if tick > MOMENT[0] + 1 or tick >= MOMENT[1]:
+            MOMENT[1] = tick + 12
+            MOMENT[2] = int(pos[0] * 9973) + int(pos[1] * 7919) * 1013 + tick * 31 + idx
+        MOMENT[0] = tick
+
+    def dice(k):
+        """0 to 1, the same for the same question `k` during one moment."""
+        n = (MOMENT[2] + 1 + k * 2654435761) % 4294967296
+        n = (n ^ (n >> 15)) * 2246822519 % 4294967296
+        n = (n ^ (n >> 13)) * 3266489917 % 4294967296
+        return (n ^ (n >> 16)) / 4294967296.0
+
+    press_me = near_opp(pos) if player_state["has_ball"] else 9.0
+    decisions = player_state.get("decisions", player_state["skill"])
+    composure = player_state.get("composure", (player_state["skill"] + player_state["discipline"]) / 2.0)
+    vision = player_state.get("vision", player_state["passing"])
+    flair = player_state.get("flair", player_state["dribbling"])
+    rush = max(0.0, 1.0 - press_me / 5.0) * (1.6 - composure / 14.0)
+
+    def slip(k):
+        """Error in the judgement of option `k`: mostly small, now and then large."""
+        x = 2.0 * dice(k) - 1.0
+        return spread * x * (1.0 + 2.0 * x ** 4)
+
+    spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
+
+    # ---------- danger in front of our own goal ----------
+    crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 and player_state["has_ball"] else 0.0
+
+    def peril(p):
+        """What it costs, in goals, to lose the ball here with opponents in our box."""
+        return crowd * 0.9 * 2.718 ** (-0.13 * dist(p, (own_x, gy))) if crowd > 0 and adv(p) < 0.3 else 0.0
+
+    # with opponents in our box and one of them near, keeping the ball counts for little
+    alarm = crowd * max(0.0, min(1.0, (0.24 - adv(pos)) / 0.08)) * max(0.0, min(1.0, (10.0 - press_me) / 6.0))
+    hold *= 1.0 - 0.8 * alarm
+    fear, drive, wing = PASSER[line]
+    fear, wing = fear * T["fear"], wing + T["toward"]
+
+    def cost(p):
+        """What it costs to lose the ball at `p`."""
+        return (0.010 + 0.09 * (1.0 - adv(p)) ** 2) * (0.6 + T["keep"] * (1.0 - 0.7 * near)) * fear
+
+    def smothered(t):
+        """0 to 1: a man standing right in front of a kick towards `t` blocks it."""
+        L, worst = dist(pos, t) + 0.01, 0.0
+        for o in opos:
+            r = dist(pos, o) + 0.01
+            if r < 4.0 and (o[0] - pos[0]) * (t[0] - pos[0]) + (o[1] - pos[1]) * (t[1] - pos[1]) > 0.75 * r * L:
+                worst = max(worst, 1.0 - r / 4.0)
+        return worst
+
+    calm = max(0.0, min(1.0, (0.65 - ba) / 0.25))      # the build-up from the back ends once the ball is well in their half
+
+    def options():
+        """Every pass he sees, best first: (score as he judges it, true score, target, length, loft, chance, power, opponents taken out)."""
+        found = []
+        press = min(8.0, press_me)
+        ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
+        rivals = [(o["position"], o["velocity"], 0.45 * o["speed"]) for o in opps if o["role"] != "GK"]
+        goalie = [o["position"] for o in opps if o["role"] == "GK"]
+        goalie = goalie[0] if goalie else None
+        for q, p in mates:
+            t = p["position"]
+            L = dist(pos, t)
+            a = adv(t)
+            if L > 55.0 or a > off + T["slack"] and a > ba:
+                continue
+            key = int(q.split("_")[-1]) * 10
+            v = p["velocity"]
+            spots = [(0, 0)]
+            if p["role"] != "GK" and L < 40.0 and a > 0.2:
+                spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.2 + 0.04 * vision]
+            for k, x in enumerate(spots):
+                loft, power = None, None
+                if k == 0:
+                    if L < 4.0 or L > 28.0 and dice(key + 300) > 0.5 + 0.035 * vision:
+                        continue
+                    # to him: into his stride, he is there when it arrives
+                    n = 7.0 + 0.36 * L
+                    lead, D = (t[0] + v[0] * n, t[1] + v[1] * n), L
+                    lead = (own_x + d * W * max(0.01, min(0.97, adv(lead))), max(1.0, min(H - 1.0, lead[1])))
+                else:
+                    # into free space next to him
+                    lead = (t[0] + d * x[0], t[1] + x[1])
+                    D = dist(pos, lead)
+                    if D < 7.0 or D > 42.0 or adv(lead) > 0.94 or lead[1] < 2.0 or lead[1] > H - 2.0:
+                        continue
+                # Who is there first? Seconds of the receiver, their nearest man, their keeper and the ball.
+                his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.45 * p["speed"])
+                theirs = min([0.4 + dist((o[0] + ov[0] * 4, o[1] + ov[1] * 4), lead) / pace_ for o, ov, pace_ in rivals] or [9.0])
+                if k and theirs < his:
+                    continue
+                keeper = 0.4 + dist(goalie, lead) / 5.0 if goalie else 9.0
+                m = lane(pos, lead)
+                r = min(12.0, near_opp(lead))
+                fly, high = 0.2 + 0.12 * D if k else 0.4 + 0.045 * D, 0.9 + 0.035 * D
+
+                def race(flight):
+                    """Seconds ahead of their nearest man and of their keeper, seconds behind the ball."""
+                    first = max(his, flight)
+                    return max(-1.0, min(2.0, theirs - first)), max(-1.0, min(2.0, keeper - first)), max(0.0, his - flight)
+
+                # Fitted to 6800 simulated passes: is a team-mate the next to touch it? A little less for
+                # long passes and marked men, who often lose it at once.
+                behind = 0.6 if adv(lead) > off else 0.0
+                lead_, gap, late = race(fly)
+                if k:
+                    prob, power = chance(-1.8 + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
+                else:
+                    prob = chance(0.0 + 0.04 * player_state["passing"] + 0.18 * m + 0.1 * press + 0.66 * lead_ + 0.26 * gap - 2.0 * late
+                                  - behind - 0.05 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5 + (1.0 - 0.6 * near) * (0.06 * (r - 6.0) - 0.025 * (D - 12.0)))
+                if D > 14.0:
+                    lead_, gap, late = race(high)
+                    pl = chance(-2.1 + 0.11 * m + 0.01 * D + 0.12 * lead_ + 0.32 * gap - 2.0 * late - behind + 0.05 * (r - 5.0))
+                    if adv(lead) > 0.84 and abs(lead[1] - gy) < 11:
+                        pl += 0.012 * (p.get("heading", 10) - 8)
+                    pl *= 1.0 - 0.7 * smothered(lead)
+                    if pl > prob:
+                        prob, loft, power = pl, 28.0, None
+                if p["role"] == "GK":
+                    prob *= 0.93
+                a1 = adv(lead)
+                out = len([1 for o in ahead_ if ba < o < a1])
+                gain = value(lead, p) + T["direct"] * 0.05 * max(0.0, a1 - ba) + T["out"] * drive * out * (0.7 + 2.0 * near)
+                if k and a1 > off:
+                    gain += T["through"]      # behind their last defender
+                if quiet:
+                    gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
+                # a ball that misses its man near the line mostly goes out, and everybody is back in place
+                loss = cost(lead) * (1.0 - 0.5 * max(0.0, 1.0 - min(lead[1], H - lead[1]) / 10.0)) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
+                u = prob * (gain + hold) - (1.0 - prob) * loss - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
+                u += 0.004 * (1.8 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
+                if q == MEM[10] and a1 < ba + 0.06:
+                    u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
+                place = int(q.split("_")[-1])
+                u += (SEEK[S[place][0]] + 0.012 * HUB.get(place, 0.0)) * calm * prob
+                if place in T["to"]:
+                    u += 0.02 * T["to"][place] * prob      # the man he has been told to look for
+                if a > 0.4:
+                    # look for the man who makes the difference; the forwards get the ball anyway
+                    u += STARS * (0.4 if p["role"] == "FWD" else 1.5) * star(p) * prob
+                found.append((u + slip(key) + 0.4 * (slip(key + k) if k else 0.0), u, lead if k else ahead_of(p, loft), D, loft, prob, power, out))
+        return sorted(found, key=lambda x: -x[0])
+
+    def play(o):
+        if o[4] is not None:
+            return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
+        return set_for(Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0), 3.0 if o[3] < 10.0 else 2.0)
+
+    def clearance():
+        """The best way to get rid of the ball: (score, Clear)."""
+        side_ = 1.0 if pos[1] > cy else -1.0
+        kinds = []
+        for k, (s_, wide_) in enumerate(((side_, 50.0), (side_, 30.0), (-side_, 30.0), (side_, 75.0))):
+            # long and wide, where few opponents are
+            ahead_, across = {30.0: (41.0, 23.0), 50.0: (30.0, 36.0), 75.0: (12.0, 45.0)}[wide_]
+            t = (pos[0] + d * ahead_, pos[1] + s_ * across)
+            t = (t[0], max(0.0, min(H, t[1])))
+            win = (0.3 + 0.02 * min(8.0, near_opp(t))) * (1.0 - smothered(t))
+            kinds.append((win * (value(t) + 0.5 * T["hold"]) - (1.0 - win) * 0.5 * cost(t) + 0.02 * alarm - smothered(t) * (0.03 + 0.7 * peril(pos)) + slip(2 + k), Clear(angle=s_ * wide_, power=18)))
+        line_ = H / 2.0 - abs(pos[1] - cy)
+        if line_ < 8.0 and press_me < 2.6 and adv(pos) < 0.75:
+            # trapped at the touchline: play it off him, into touch
+            kinds.append((-0.35 * cost(pos) + slip(7), Clear(angle=78.0 * side_, power=11)))
+        if adv(pos) < 0.13 and press_me < 3.0:
+            # facing his own goal with a man on him: behind, for a corner
+            away = abs(pos[1] - gy)
+            wide_ = 70.0 if away < 7 else 90.0 + min(50.0, 50.0 * adv(pos) * W / max(5.0, 16.0 - away))
+            kinds.append((-0.03 + slip(6), Clear(angle=wide_ if pos[1] > gy else -wide_, power=14)))
+        return sorted(kinds, key=lambda x: -x[0])[0]
+
+    def shot():
+        r = dist(pos, (opp_x, gy))
+        corner = 2.1 if near_side() else -2.1
+        ang = 57.3 * corner / max(6.0, abs(opp_x - pos[0]))
+        return set_for(Shoot(angle=max(-20.0, min(20.0, ang)), power=17 if r > 11 else 14, height=0.5 if r < 14 else 1.1), 4.5)
+
+    def near_side():
+        # aim away from the keeper
+        for o in opps:
+            if o["role"] == "GK":
+                return (o["position"][1] < gy) == (d > 0)
+        return True
+
+    path = ball.get("path") or [(bp[0], bp[1], ball["height"])]      # where the loose ball will be, every 2 ticks
+
+    def reach(p, sp):
+        """How soon a man at `p` can play the loose ball, and where: a high ball only once it has come down to his head."""
+        k = 0
+        for x, y, z in path:
+            if z < 2.5 and dist(p, (x, y)) <= 1.0 + sp * k:
+                return k, (x, y)
+            k += 2
+        return k + dist(p, path[-1]), path[-1][:2]
+
+    def meet():
+        """Go and get the loose ball, in time but no faster than that: who meets it at full tilt runs past it."""
+        v, top = player_state["velocity"], 0.5 * player_state["speed"]
+        quick = 4.0 + 0.15 * player_state["speed"]
+        high = player_state["height_cm"] / 100.0 + 0.3 + 0.025 * player_state["jumping"]
+        here = (pos[0] + 2.0 * v[0], pos[1] + 2.0 * v[1])      # his momentum carries him on for a moment
+        for effort in (0.65, 1.0):
+            t, spot = 0.0, None
+            for x, y, z in path:
+                gap = dist(here, (x, y)) - 0.6
+                if z <= high and (gap <= 0.0 or 0.5 * effort * top / quick + gap / (effort * top) <= t + 0.2):
+                    spot = (x, y)
+                    break
+                t += 0.2
+            if spot is None:
+                spot = path[-1][:2]
+            if near_opp(spot) >= 5.0:
+                break       # nobody else gets there: no need to sprint
+        dx, dy = spot[0] - pos[0], spot[1] - pos[1]
+        m = (dx * dx + dy * dy) ** 0.5
+        return Hold() if m < 0.3 else Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / top)))
+
+    def opponent(who):
+        """The opponent a player has been told to mark: a shirt number, or the best of them at something."""
+        if who == "playmaker":
+            found = sorted([p for p in opps if p["role"] == "MID"], key=lambda p: -p["passing"])
+        elif who == "dribbler":
+            found = sorted([p for p in opps if p["role"] != "GK"], key=lambda p: -p["dribbling"])
+        elif who == "striker":
+            found = sorted([p for p in opps if p["role"] == "FWD"], key=lambda p: -p["shooting"])
+        else:
+            found = [p for p in opps if p["number"] == who]
+        return found[0] if found else None
+
+    def ask(hook, home=None):
+        """The team's own code for this moment, if it has any: an action, or None for the base tactic."""
+        return HOOKS[hook]({
+            "me": player_state, "id": me_id, "position": pos, "line": line, "side": -side, "tactic": T, "home": home,
+            "game": game_state, "players": P, "mates": mates, "opponents": opps, "ball": bp, "carrier": cid, "path": path,
+            "we_attack": attacking, "taker": kicker, "ready": ready, "offside_line": off, "ball_at": ba, "memory": NOTES,
+            "at": at, "forward": adv, "distance": dist, "free": near_opp, "lane": lane, "xg": xg,
+            "go": go, "walk": shift, "meet": meet, "options": options, "play": play, "shot": shot, "clear": clearance,
+        })
+
+    if HOOKS and kicker is not None:
+        hook = "corner" if (ba > 0.94 or ba < 0.06) and abs(bp[1] - cy) > H * 0.36 and "corner" in HOOKS else "restart"
+        own = ask(hook) if hook in HOOKS else None
+        if own is not None:
+            return own
+
+    # ---------- keeper ----------
+    if idx == 0:
+        own = ask("goalkeeper") if "goalkeeper" in HOOKS else None
+        if own is not None:
+            return own
+        if player_state["has_ball"]:
+            if not ready:
+                return Hold()
+            for o in options()[:3]:
+                if o[5] > 0.88 - 0.25 * T["keep"]:
+                    return play(o)
+            return Clear(angle=-12.0 if pos[1] > cy else 12.0, power=20)
+        if cid is None and kicker is None and ba < 0.16 and abs(bp[1] - gy) < 16 and ball["height"] < 2.0:
+            mine = dist(pos, bp)
+            if mine < near_opp(bp) - 0.5:
+                return meet()
+        if cid is None and kicker is None and ba < 0.25 and ball["height"] >= 2.0:
+            # a high ball that comes down near his goal: he comes for it when he is there before the forwards
+            k, spot = reach(pos, 0.6)
+            if k < 36 and adv(spot) < 0.075 and abs(spot[1] - gy) < 8 and near_opp(spot) > 0.8:
+                return meet()
+        out = 2.0 + max(0.0, ba - 0.35) * W * 0.28 * T["line"]
+        bd = max(1.0, abs(bp[0] - own_x))
+        if ba < 0.25:
+            out = min(4.0, bd * 0.3)
+        aside = max(-2.6, min(2.6, (bp[1] - gy) * min(1.0, out / bd)))
+        if ba < 0.2 and abs(bp[1] - gy) > 16:
+            out, aside = 2.0, aside * 0.3   # a cross is coming: near the middle, ready to come out
+        t = (own_x + d * out, gy + aside)
+        # no small steps all the time: he moves when he is well off his spot
+        MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.0)
+        return go(t) if MEM[1] else Hold()
+
+    # ---------- taking a restart ----------
+    if player_state["has_ball"] and kicker == me_id:
+        if not ready:
+            return Hold()
+        r = dist(pos, (opp_x, gy))
+        corner = ba > 0.96 and abs(bp[1] - cy) > H * 0.4
+        if corner:
+            near_post = 1.0 if pos[1] > gy else -1.0
+            best, bs = None, -9.0
+            zones = ((5.5, 3.5), (6.5, 0.0), (7.0, -4.0), (9.5, 1.0))      # near post, middle, far post, penalty spot
+            if T["corner"] == "short":
+                close = sorted([(dist(p["position"], pos), q) for q, p in mates if p["role"] != "GK"])
+                if close and close[0][0] < 14.0:
+                    return Pass(target_pos=P[close[0][1]]["position"], power=9)
+            elif T["corner"]:
+                zones = (zones[{"near": 0, "middle": 1, "far": 2, "edge": 3}[T["corner"]]],)
+            for deep, across in zones:
+                t = (opp_x - d * deep, gy + near_post * across)
+                men = 0.0
+                for q, p in mates:
+                    m = dist(p["position"], t)
+                    if m < 9.0 and p["role"] != "GK":
+                        men += (0.4 + p.get("heading", 10) * 0.05 + (p.get("height_cm", 180) - 170) * 0.02) * (1.0 - m / 12.0)
+                men -= 0.35 * len([1 for o in opos if dist(o, t) < 3.0]) + (0.5 if deep < 6.0 else 0.0) - 1.2 * dice(920 + int(deep * 2))
+                if men > bs:
+                    best, bs = t, men
+            return Pass(target_pos=over(best), power=18, loft=32.0)
+        elif r < 24 and abs(pos[1] - gy) < 11 and player_state["shooting"] >= 14:
+            # over the wall, away from the keeper
+            return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=17, height=1.9, curve=0.4)
+        elif adv(pos) > 0.6 and r < 45:
+            # into the box, to whoever is strongest in the air
+            best, bs = None, 0.0
+            for q, p in mates:
+                t = p["position"]
+                if adv(t) > 0.8 and adv(t) < off + T["slack"] and abs(t[1] - gy) < 13:
+                    s = p.get("heading", 10) * 0.25 + p.get("height_cm", 180) * 0.03 + near_opp(t) * 0.4
+                    if s > bs:
+                        best, bs = ahead_of(p, 30.0), s
+            if best is not None:
+                return Pass(target_pos=(best[0] + d * 2.0, best[1]), power=18, loft=30.0)
+        found = options()
+        return play(found[0]) if found else Clear(angle=0.0, power=18)
+
+    # ---------- on the ball ----------
+    if player_state["has_ball"]:
+        own = ask("on_ball") if "on_ball" in HOOKS else None
+        if own is not None:
+            return own
+        press = press_me
+        here = xg(pos)
+        if ready:
+            block = 0
+            for o in opps:
+                if o["role"] != "GK" and adv(o["position"]) > adv(pos):
+                    vx, vy = opp_x - pos[0], gy - pos[1]
+                    L = (vx * vx + vy * vy) ** 0.5 + 0.01
+                    ox, oy = o["position"][0] - pos[0], o["position"][1] - pos[1]
+                    if ox * vx + oy * vy > 0 and abs(ox * vy - oy * vx) / L < 0.8:
+                        block += 1
+            q = here * (0.55 + player_state["shooting"] / 30.0) * (0.85 ** block)
+            found = options()
+            o = found[0] if found else None
+            u = o[0] if found else -9.0
+            r = dist(pos, (opp_x, gy))
+            if dice(900) < 0.01 * (flair - 10.0) * min(1.0, 3.0 * max(0.0, ba - 0.42)):
+                # A flash of genius: the option nobody expects. Almost never in the own half.
+                bold = sorted([x for x in found if x[7] > 1 and x[5] > 0.12], key=lambda x: -x[7] * x[5] ** 0.5)
+                if r < 32.0 and block < 3 and dice(901) < 0.4:
+                    return set_for(Shoot(angle=57.3 * (2.6 if near_side() else -2.6) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.7, curve=0.6), 4.5)   # unorthodox
+                if bold and dice(902) < 0.7:
+                    return play(bold[0])   # unorthodox
+                return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # unorthodox
+            outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
+            far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
+            if line == "ST":
+                far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
+            need = T["shoot"] * far * (2.0 if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 1.5) if outside else T["shoot"]
+            need *= CHOOSY
+            tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
+            if tight and line == "ST":
+                need *= 2.0
+            if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > (1.25 if line == "ST" else 1.0) * T["patience"] * (u - hold * o[5])):
+                return shot()
+            tilt = 0.04
+            if adv(pos) > 0.62:
+                # wide men go for the byline first, then turn in
+                tilt = 0.05 if abs(pos[1] - gy) > 13 and adv(pos) < 0.92 else 0.5
+            if T["inside"] and adv(pos) > 0.5 and abs(pos[1] - gy) > 8:
+                tilt = 0.45 if T["inside"] > 0 else 0.0      # told to cut inside, or to go outside
+            # cross, or cut it back, once a wide man meets a defender or gets to the end of the pitch
+            if adv(pos) > 0.67 - 0.1 * T["early"] and abs(pos[1] - gy) > 12:
+                if not T["early"] and adv(pos) < 0.9 and near_opp((pos[0] + d * 4.0, pos[1])) > 3.0:
+                    # nobody in his way: a cross from nearer the goal line is better
+                    return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * tilt))
+                best, bs = None, 0.0
+                for q, p in mates:
+                    t = p["position"]
+                    if adv(t) < 0.74 or abs(t[1] - gy) > 12 or adv(t) > max(off, ba) + T["slack"]:
+                        continue
+                    if adv(t) < 0.88:
+                        t = (t[0] + d * min(6.0, 100.0 * (0.89 - adv(t))), t[1])      # ahead of the man who runs in
+                    run_in = adv(p["position"]) < 0.88
+                    air = 0.5 + 0.035 * (p.get("heading", 10) - 10) + 0.05 * min(4.0, near_opp(t))
+                    m = lane(pos, t)
+                    low = chance(1.28 + 0.168 * m - 0.059 * dist(pos, t) + 0.079 * near_opp(t) + 0.05 * press)
+                    for s, loft in ((air * CROSSED * (0.7 + 0.6 * T["cross"]), 26.0), (low * 0.8 if m > 0.3 else 0.0, None)):
+                        s = s * xg(t)
+                        if s > bs:
+                            best, bs = (t if run_in else ahead_of(p, loft), loft), s
+                if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) and not (adv(pos) < 0.9 and dice(911) < 0.07 * (player_state["dribbling"] - 10.0)):
+                    return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
+            step = (pos[0] + d * (6.0 if adv(pos) < 0.93 else 1.5), pos[1] + (gy - pos[1]) * tilt)
+            ahead, rival = 9.0, None
+            for x in opps:
+                if x["role"] != "GK" and dist(x["position"], step) < ahead:
+                    ahead, rival = dist(x["position"], step), x
+            keepup = 0.95
+            if rival is not None and ahead < 5.0:
+                mine = ((player_state["dribbling"] + player_state["speed"]) / 2.0) ** 2.5
+                duel = mine / (mine + rival["strength"] ** 2.5)
+                keepup = duel + (0.95 - duel) * ahead / 5.0
+            launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
+            if launch > 0.25 and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):
+                target = [ahead_of(p, 35.0) for q, p in mates if p["role"] == "FWD"]
+                if target:
+                    target = sorted(target, key=lambda t: -near_opp(t))[0]
+                    return set_for(Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0), 2.0)
+            carry = keepup * ((0.02 if quiet else value(step)) + T["direct"] * 0.003 + 0.85 * hold) - T["caution"] * (2.3 - player_state["dribbling"] / 11.0) * (1.0 - 0.5 * near) * (1 - keepup) * (0.012 + 0.12 * (1 - adv(pos)) ** 2)
+            crowded = len([1 for x in opos if dist(x, step) < 8.0])
+            if rival is not None and ahead < 6.0 and crowded < 3 and adv(pos) > 0.45:
+                # one against one in their half: whoever can dribble takes him on
+                carry += 0.03 * max(0.0, player_state["dribbling"] - 10.0) / 8.0 * (1.0 if line in ("WG", "WM", "AM", "ST") else 0.5)
+            carry += 0.005 * (T["dribble"] - 1.0)
+            carry += slip(1) - 0.004 * max(0, crowded - 1) - 0.4 * peril(pos)
+            if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
+                away = clearance()
+                if away[0] > max(u, carry):
+                    return away[1]
+            if quiet and press > 6.0:
+                return go((pos[0] + d * 1.0, pos[1] + (cy - pos[1]) * 0.1), 0.2)     # nobody attacks the ball: no hurry
+            # Take the ball, look up, then play it: with room around him a man does not pass at the first touch.
+            settled = T["look"] * (0.5 + MEM[6]) * min(1.0, max(0.0, press - 1.5) / 3.0)
+            if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + 0.07:
+                return go(step, 0.35)
+            # a man who is no dribbler lays the ball off when somebody is on his back
+            if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5):
+                return play(o)
+            pace = 1.0 if ahead > 8 else 0.75 if ahead > 4.5 else 0.5
+            if quiet and press > 3.0:
+                return go((pos[0], pos[1] + (cy - pos[1]) * 0.1), 0.25)
+            if adv(pos) < 0.72 and press > 4.0:
+                # nobody attacks the ball: a possession side takes its time
+                pace *= max(0.3, 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
+            return go(step, pace)
+        # not allowed to kick yet: protect the ball and turn towards space
+        if press > 6.0:
+            return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.1), 0.6)
+        best, bs = pos, -9.0
+        for k in ((1, 0), (0.7, 0.7), (0.7, -0.7), (0, 1), (0, -1), (-0.7, 0.7), (-0.7, -0.7)):
+            t = (pos[0] + d * 4.5 * k[0], pos[1] + 4.5 * k[1])
+            if t[1] < 1.5 or t[1] > H - 1.5 or adv(t) > 0.985 or adv(t) < 0.01:
+                continue
+            s = min(6.0, near_opp(t)) + 1.2 * k[0]
+            if s > bs:
+                best, bs = t, s
+        return go(best, 0.5)
+
+    # ---------- awareness ----------
+    # Nobody is always awake and nobody finds the best place every time. Every four seconds a player draws anew;
+    # his attributes and fresh legs decide how much the draw matters.
+    if tick >= MEM[7]:
+        MEM[6], MEM[7] = ((bp[0] * 37.7 + bp[1] * 91.3 + pos[0] * 53.9 + idx * 0.618) * 43.7) % 1.0, tick + 40
+    luck = MEM[6]
+    sense = player_state["off_ball" if attacking else "positioning"]
+    sense *= 0.0425 + 0.000075 * player_state["sprint_energy"]
+    asleep = luck > 0.8 + 0.2 * sense
+
+    # ---------- team shape ----------
+    if attacking:
+        n = 0
+        while n < 3 and ba > KNOTS[n + 1]:
+            n += 1
+        k = max(0.0, min(1.0, (ba - KNOTS[n]) / (KNOTS[n + 1] - KNOTS[n])))
+        a = ATTACK[line][n] + (ATTACK[line][n + 1] - ATTACK[line][n]) * k
+        if line == "FB":
+            a += 0.16 * (T["overlap"] - 0.45) * ba
+        if line not in ("CB", "ST"):
+            a += 0.2 * (T["commit"] - 0.5) * ba     # how many men join the attack
+        elif line == "CB":
+            a += 0.1 * (T["line"] - 0.5) * ba
+        a += T["forward"] * ba      # told to go forward, or to stay
+        if quiet:
+            a = 0.2 * 0.5 + 0.8 * a
+        wide = {"CB": 1.1, "FB": 1.05, "WB": 1.05}.get(line, 1.0) * T["width"] * T["wider"]
+        slide = 0.22
+    else:
+        lo, hi = {"CB": (0.115, 0.67), "FB": (0.115, 0.68), "WB": (0.125, 0.69), "DM": (0.13, 0.50),
+                  "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
+        hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
+        wide, slide = 0.72 * T["compact"], 0.42
+        if quiet:
+            hi = lo + 0.8 * (hi - lo)
+        a = lo + (hi - lo) * ba
+        # Three lines, as tracking data of real matches show them: the back line stays well behind the ball and
+        # drops with it, the midfield stands in front of it, and nearly everybody is on the goal side of the ball.
+        # they drop as soon as the ball starts to come, not when it is there
+        coming = min(0.09, max(0.0, -(P[cid]["velocity"][0] if cid is not None else bv[0]) * d * 12.0 / W))
+        n = min(9.0, max(0.0, (ba - coming) * 10.0 - 0.5))
+        k = min(8, int(n))
+        back = DEPTH[k] + (DEPTH[k + 1] - DEPTH[k]) * (n - k)
+        back += ba * (0.24 * (T["line"] - 0.5) - (0.08 if quiet else 0.0))
+        if line in ("CB", "FB", "WB"):
+            a = back
+        elif line in LINES:
+            a = back + LINES[line] + ba * (0.07 + 0.2 * (T["press"] - 0.5))
+    upfront = line == "ST" and side >= 0 and not attacking
+    if upfront:
+        # stays up near the last defenders, for the ball behind them once we win it
+        a = max(a, off - 0.17 + 0.13 * T["behind"])
+    y = cy + d * H * side * wide + (bp[1] - cy) * slide
+    home = at(a, y)
+    if HOOKS:
+        if "position" in HOOKS:
+            home = ask("position", home) or home
+            a, y = adv(home), home[1]
+        if kicker is None:
+            hook = "loose_ball" if cid is None else "support" if own_ball else "defend"
+            own = ask(hook, home) if hook in HOOKS else None
+            if own is not None:
+                return own
+
+    # ---------- dead ball ----------
+    if cid is None and kicker is not None:
+        corner_for = attacking and ba > 0.94 and abs(bp[1] - cy) > H * 0.36
+        r = dist(bp, (opp_x, gy))
+        if attacking and ba > 0.6 and 19 < r < 45 and not corner_for and abs(bp[1] - cy) < H * 0.47:
+            # a free kick near the goal: the tall ones line up level with the last defender
+            spots = {"CB": 9.0, "ST": 0.0, "WG": 6.0, "AM": 3.0, "WM": 6.0}
+            if line in spots:
+                return go(at(min(off - 0.01, 0.9), gy + (spots[line] if side * d > 0 else -spots[line]) + side * d * 4.0))
+        corner_against = not attacking and ba < 0.06 and abs(bp[1] - cy) > H * 0.36
+        if corner_for:
+            spots = {"CB": (0.9, 1.0), "ST": (0.93, 0.0), "WG": (0.91, -1.0), "AM": (0.86, 0.3), "WM": (0.91, -1.0), "CM": (0.895, 0.2)}      # around the penalty spot: they run in when the ball comes
+            if T["corner"] == "short" and line in ("WG", "WM", "AM") and side * d * (bp[1] - cy) >= 0 and dist(pos, bp) < 34.0:
+                return go((bp[0] - d * 7.0, bp[1] + (gy - bp[1]) * 0.25), 0.85)
+            if line in spots and not (T["forward"] < -0.05 and line not in ("CB", "ST")) or line in ("FB", "WB", "DM") and T["forward"] > 0.1:
+                s = spots.get(line, (0.87, 0.5))
+                return go(at(s[0], gy + (5.0 if side > 0 else -5.0) * abs(s[1]) + (side * 6.0)), 0.85)
+            return go(at(0.6, cy + side * d * H * 0.5), 0.5)
+        if corner_against and line != "ST" and T["corner_zonal"]:
+            # everybody a zone: a row along the goal area, a row in front of it, one at the edge of the box
+            post = 1.0 if bp[1] > gy else -1.0
+            men = sorted([(-p.get("heading", 10), q) for q, p in mates + [(me_id, player_state)] if p["role"] in ("DEF", "MID")])
+            places = ((0.05, 4.5), (0.055, 1.5), (0.055, -1.5), (0.055, -4.5), (0.1, 4.0), (0.1, 0.0), (0.1, -4.0), (0.17, 2.0), (0.17, -6.0))
+            for (_, q), (deep, across) in zip(men, places):
+                if q == me_id:
+                    return go(at(deep, gy + across * post))
+        if corner_against and line != "ST":
+            # one man each: the opponent nearest to the goal gets the nearest marker, and so on
+            left = [(me_id, pos)] + [(q, p["position"]) for q, p in mates if p["role"] in ("DEF", "MID")]
+            left = [x for x in left if x[0] != me_id or player_state["role"] in ("DEF", "MID")]
+            for o in sorted([o for o in opos if adv(o) < 0.2], key=lambda o: dist(o, (own_x, gy))):
+                if left:
+                    man = sorted(left, key=lambda x: dist(x[1], o))[0]
+                    if man[0] == me_id:
+                        return go((o[0] - d * 0.8, o[1] + (gy - o[1]) * 0.05 + (0.9 if bp[1] > o[1] else -0.9)))      # between him and the goal, on the side the ball comes from
+                    left = [x for x in left if x[0] != man[0]]
+            # the free men: one at the near post, one in the middle of the goal area, one at the edge of the box for the second ball
+            free = [x[0] for x in left]
+            post = 1.0 if bp[1] > gy else -1.0
+            return go([at(0.05, gy + 4.0 * post), at(0.07, gy), at(0.17, gy + 3.0 * post)][min(2, free.index(me_id)) if me_id in free else 2])
+        return shift(apart(home))
+
+    # ---------- loose ball ----------
+    hub, man = bp, cid      # where the ball is or arrives, and who has it then
+    if cid is None:
+        k, spot = reach(pos, 0.72)
+        rank, first = 0, 99.0
+        for q, p in mates:
+            if p["role"] != "GK":
+                there = reach(p["position"], 0.72)
+                # a high ball comes down for everybody at the same time: the nearest goes
+                soon = there[0] + 0.05 * dist(p["position"], there[1])
+                rank += soon < k + 0.05 * dist(pos, spot)
+                if soon < first:
+                    first, hub, man = soon, there[1], q
+        if MEM[15] and attacking:
+            rank = 9        # he was offside when it was played: leave it to the others
+        cross_in = (ba > 0.8 if attacking else ba < 0.2) and ball["height"] > 1.5 and k < 15      # in the air near a goal: whoever is close attacks it
+        if rank == 0 or (rank == 1 and k < 15 and line not in ("CB",)) or cross_in and (rank < 4 and dist(pos, spot) < 9.0 if attacking else rank < 3 and dist(pos, spot) < 5.0):
+            return meet()
+
+    # ---------- without the ball ----------
+    if their_ball or not attacking:
+        cp = P[cid]["position"] if their_ball else bp
+        mine = dist(pos, cp)
+        if upfront and mine > 6.0 and ba < 0.5:
+            return shift(home)
+        rank = 0
+        for q, p in mates:
+            if p["role"] != "GK" and dist(p["position"], cp) < mine - 0.2:
+                rank += 1
+        engage = 1.0 if chase else 0.3 if drop else (0.42 + 0.58 * T["press"]) * (0.7 if quiet else 1.0)
+        in_box = ba < 0.165 and abs(cp[1] - gy) < 20
+        if their_ball and adv(cp) < engage or adv(cp) < 0.3:
+            if rank == 0:
+                if their_ball and mine < 1.85 * T["tackle"] and ready:
+                    booked = player_state["yellow_cards"] > 0
+                    goalside = adv(pos) <= adv(cp) + 0.005
+                    if (goalside or mine < 1.2 * T["tackle"]) and not (booked and (mine > 0.9 or not goalside)) and (not in_box or mine < 1.2):
+                        return Tackle(target_player_id=cid)
+                gx = cp[0] - d * (0.7 if mine < 3 else 1.6)
+                return go((gx, cp[1] + (gy - cp[1]) * 0.05))
+            if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
+                close = 4.0 - 2.0 * T["press"]
+                if their_ball and P[cid]["dribbling"] >= 17:
+                    close = 1.8     # two against one
+                return go((cp[0] - d * close, cp[1] + (gy - cp[1]) * 0.18), 0.95 if mine > 9 else 0.65)
+            if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < 18.0:
+                # one more: he closes the side the ball could go to
+                turn = 1.0 if pos[1] > cp[1] else -1.0
+                return go((cp[0] - d * 2.0, cp[1] + turn * 4.0), 0.9)
+        # The ball is past me, or about to be: get back on the goal side of it first. He looks a moment ahead.
+        ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
+        beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE.get(line, -8.0))
+        if beaten > 0.0 and mine > 4.0:
+            return go(at(min(a, adv(pos) - 0.02 - beaten / W), y), min(0.85, 0.25 + 0.04 * beaten))
+        # mark the nearest runner in my zone
+        # a pressing team also takes away the short passes high up the pitch
+        if T["target"] is not None and not asleep:
+            # one opponent of his own: with him wherever he goes, except far up the pitch
+            him = opponent(T["target"])
+            if him is not None and adv(him["position"]) < 0.72:
+                t, v = him["position"], him["velocity"]
+                spot = (t[0] + 4.0 * v[0] - d * 1.4, t[1] + 4.0 * v[1] + (gy - t[1]) * 0.06)
+                return go(spot, min(1.0, 0.3 + 0.1 * dist(pos, spot)))
+        hunt = chase or T["press"] > 0.55 and adv(cp) > 0.45 and not quiet
+        man_to_man = T["man"] > 0.0 and line != "ST" and not drop
+        if not asleep and (hunt or man_to_man or line in ("CB", "FB", "WB", "DM", "CM")):   # asleep: he loses his man
+            best, bs, whom = None, T["mark"] * 9.0 + 3.0 + 20.0 * T["man"], None
+            if hunt:
+                bs = max(bs, 16.0 * T["press"])
+            for o in opps:
+                t = o["position"]
+                if o["role"] == "GK" or dist(t, cp) < 1.0:
+                    continue
+                s = dist(t, home) - (3.0 if adv(t) > 0.35 else 6.0) * star(o)      # nobody leaves a star alone
+                if adv(t) < a + 0.03:
+                    s -= 4.0
+                closer = sum([1 for q, p in mates if (p["role"] in ("DEF", "MID") or hunt and p["role"] != "GK") and dist(p["position"], t) < dist(pos, t) + (1.0 if q < me_id else -1.0)])
+                if man_to_man and o["player_id"] == MEM[17]:
+                    s, closer = s - 14.0 * T["man"], max(0, closer - 1)      # he stays with his man
+                if closer == 0 and s < bs:
+                    best, bs, whom = t, s, o["player_id"]
+            MEM[17] = whom
+            if best is not None:
+                spot = (best[0] - d * T["gap"], best[1] + (gy - best[1]) * 0.08)
+                # nobody leaves his line for a man who is dropping off: he is somebody else's
+                ahead = adv(spot) - a - (LEAVE if line in ("CB", "FB", "WB") else 2.0 * LEAVE) - 0.4 * T["man"]
+                if ahead > 0.0 and not hunt:
+                    spot = (spot[0] - d * W * ahead, spot[1])
+                late = (adv(pos) - adv(spot)) * W
+                if late > 3.0:
+                    return go(spot, min(0.8, HURRY + 0.035 * late))
+                # stay with a man who is running away, or who could be played in
+                return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01)
+        # get back into the line, the harder the further he is ahead of it
+        late = (adv(pos) - adv(home)) * W
+        if late > 3.0 and line != "ST":
+            return go(apart(home), min(0.8, HURRY + 0.035 * late))
+        return shift(apart(home), adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
+
+    # ---------- support in attack ----------
+    edge = off - 0.03 + 0.015 * T["behind"]
+    if ba > 0.25:
+        # the striker plays on the shoulder of the last defender, the wingers just behind
+        if line == "ST":
+            a = max(a, edge)
+        elif line == "WG":
+            a = max(a, edge - 0.06 + 0.04 * T["behind"] + min(0.0, T["forward"]))
+    a = min(a, edge) if line not in ("CB", "DM") else a
+    burst = False
+    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25) and T["forward"] > -0.09:
+        wide_ball = abs(bp[1] - gy) > 13
+        far = 1.0 if bp[1] < gy else -1.0
+        burst = ba > 0.72
+        if wide_ball and ba > 0.72:
+            edge = max(edge, min(0.95, off - 0.045))     # level with the last man, not behind him
+        if line == "ST":
+            home = at(min(edge, max(ba, 0.93 if wide_ball else 0.9)), gy - far * (4.0 if wide_ball else 0.0) + side * 8.0)
+        elif line in ("WG", "WM") and (side * d * (bp[1] - cy) < 0) and wide_ball and T["wider"] < 1.15:
+            home = at(min(edge, 0.93), gy + far * 6.0)
+        elif line == "AM":
+            home = at(min(edge, 0.88 if wide_ball else 0.84), gy + far * 1.0)
+        elif line == "CM":
+            home = at(0.8, gy + far * 5.0)
+        else:
+            home = at(a, y)
+    else:
+        home = at(a, y)
+    pressed = near_opp(hub) < 3.0
+    if T["runner"] > 0.0 and 0.25 < ba < 0.8 and not quiet:
+        # Run in behind when a team-mate has time on the ball, into the widest gap, and not two side by side.
+        # Nobody knows when the pass comes: who starts too early is offside.
+        if tick >= MEM[2] and not pressed and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
+            best, bs = None, GAP
+            if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
+                MEM[2] = tick + 40      # he does not see it this time
+            elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12 and dist(p["position"], pos) < 15.0]:
+                for k in (0.0, 5.0, -5.0, 10.0, -10.0):
+                    t = at(off + 0.05, pos[1] + k)
+                    s = min(8.0, near_opp(t)) + 0.5 * min(4.0, lane(hub, t)) - 0.2 * abs(k)
+                    if s > bs:
+                        best, bs = t, s
+            if best is not None:
+                MEM[1], MEM[3] = tick + RUN, best[1]
+                MEM[2] = MEM[1] + T["rest"] * (1.0 if line == "ST" else 0.6) * min(1.0, 0.1 + tempo)
+        if own_ball and adv(pos) > off + 0.05:
+            MEM[1] = 0      # the pass has not come: back onside
+        if tick < MEM[1]:
+            return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.0)
+    if own_ball and line in ("FB", "WB") and 0.45 < ba < 0.8 and T["overlap"] > 0.35 and side * d * (bp[1] - cy) > 6.0:
+        # overlap: the winger inside has the ball, the full-back runs past him
+        near = P[cid]["position"]
+        if abs(near[1] - cy) > 8.0 and cid != me_id and adv(pos) < ba + 0.12 and tick % 80 < 80 * T["overlap"]:
+            return go(at(min(ba + 0.16, off - 0.006), cy + d * H * 0.45 * (1 if side > 0 else -1)), 1.0)
+    # Offer yourself: the three nearest to the man on the ball come close (who runs the game comes from further away), each at another angle, the nearest
+    # chooses first. He keeps it for a second only, so they move while the pass to him is on its way.
+    # The others look for space around their place.
+    helpers = [q for _, q in sorted([(dist(p["position"], hub) - 7.0 * HUB.get(int(q.split("_")[-1]), 0.0), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub) - 7.0 * HUB.get(idx, 0.0), me_id)])][:3]
+    helper = me_id in helpers and not asleep and not burst and line != "ST"     # near the box the attackers stay in it
+    if man != MEM[8]:
+        MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
+    if tick >= MEM[5]:
+        MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
+        spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
+        if T["roam"] > 1.2:
+            spots += [(home[0] + 11.0 * x, home[1] + 11.0 * z) for x, z in RING]
+        if helper:
+            spots += [(hub[0] + r * x, hub[1] + r * z) for r in (T["near"], T["near"] + 5.0) for x, z in RING]
+        first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]] if helper else []
+        k, best, bs = 0, home, -99.0
+        for t in spots:
+            k += 1
+            m = dist(t, home)
+            if t[1] < 1.5 or t[1] > H - 1.5 or m > (16.0 if helper else 12.0) * T["roam"] or m > 0.1 and adv(t) > max(edge, adv(home)):
+                continue
+            room, away = min(9.0, near_opp(t)), dist(t, hub)
+            s = 0.4 * room + (80.0 if T["runner"] > 0.0 else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m / T["roam"] - 0.2 * dist(t, pos)
+            s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
+            s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+            for q, p in mates:
+                if q != man:
+                    s -= 0.6 * max(0.0, 8.0 - dist(t, p["position"]))
+            for o in first:
+                # not the same way as somebody who is nearer
+                if (o[0] - hub[0]) * (t[0] - hub[0]) + (o[1] - hub[1]) * (t[1] - hub[1]) > 0.75 * dist(o, hub) * away:
+                    s -= 2.0
+            if s > bs:
+                best, bs = t, s
+        MEM[4] = best
+    best = MEM[4] or home
+    if not burst:
+        best = apart(best)
+    if T["runner"] > 0.0 and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
+        return go(best, min(0.8 if burst else 0.65, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
+    late = adv(best) - adv(pos)
+    if ba > 0.5 and late > 0.08 and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
+        return go(best, min(0.62, 0.35 + 2.0 * late))   # the attack must not leave him behind
+    if helper and dist(pos, best) > 3.5:
+        return go(best, 0.45)
+    if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
+        return go(best, 0.7)     # a quick step away from his marker
+    return shift(best, burst)

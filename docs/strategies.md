@@ -2,7 +2,9 @@
 
 A **strategy** is a file containing a single `decide()` function that every player on one team calls each simulation tick to choose their next action. The Strategies section is where you author, generate, and manage these files.
 
-Find it under **Design → Strategies**.
+Most teams need no code: they [describe their tactics](tactics.md) and inherit everything else from the base tactic. This page is about strategies as code.
+
+Find both under **Design → Strategies**.
 
 ---
 
@@ -219,6 +221,7 @@ Strategies are stored as plain files in `data/strategies/`:
 data/strategies/
   baseline.py          # source code
   baseline.meta.json   # provenance sidecar (provider, model, timestamps)
+  otters.yaml          # a described tactic
 ```
 
 The sidecar records who created the strategy (`"manual"` or `"llm"`), which provider and model were used, the original prompt, and token usage for LLM-generated strategies. It is written automatically — you do not need to manage it by hand.
