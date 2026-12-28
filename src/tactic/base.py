@@ -30,7 +30,7 @@ ATTACK = {"CB": (0.2, 0.281, 0.379, 0.489, 0.53), "DM": (0.26, 0.336, 0.44, 0.55
           "WB": (0.32, 0.41, 0.53, 0.66, 0.77), "CM": (0.35, 0.43, 0.547, 0.67, 0.75), "WM": (0.42, 0.485, 0.595, 0.715, 0.82),
           "AM": (0.45, 0.51, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
 BACK = 0.015
-CHOOSY = 0.78    # how much better than the bare minimum a chance has to be
+CHOOSY = 0.95    # how much better than the bare minimum a chance has to be
 JOG, STRIDE = 0.48, 0.04      # how they keep their place in the team
 CROSSED = 0.65     # a high ball into the box: how often it finds a head, and a header is worth less than a shot
 LEAVE = 0.04      # how far a defender leaves his line to stay with a man

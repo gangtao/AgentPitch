@@ -151,7 +151,7 @@ PLAYER = _all(
     Setting("on_the_ball", "With the ball", "Time on the ball", "Play it at once, or hold it up until others arrive.", {
         "play_quickly": {"look*": 0.4}, "normal": {}, "hold_it_up": {"look*": 1.9}}),
     Setting("shooting", "With the ball", "Shooting", "How good a chance he needs.", {
-        "less": {"shoot*": 1.8, "long+": -0.35}, "normal": {}, "more": {"shoot*": 0.55, "long+": 0.35}}),
+        "less": {"shoot*": 1.8, "long+": -0.35}, "normal": {}, "more": {"shoot*": 0.65, "long+": 0.25}}),
     Setting("passing", "Passing", "Passing", "Shorter or more direct than the team.", {
         "shorter": {"direct+": -0.35}, "normal": {}, "more_direct": {"direct+": 0.4}}),
     Setting("risk", "Passing", "Risk", "Only safe passes, or the difficult one that opens the defence.", {
