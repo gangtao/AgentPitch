@@ -673,7 +673,7 @@ def decide(game_state, player_state, history):
                     return play(bold[0])   # unorthodox
                 return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # unorthodox
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
-            far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
+            far = 2.15 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
                 far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
             need = T["shoot"] * far * (2.0 if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and block == 0 else 1.5) if outside else T["shoot"]
