@@ -62,7 +62,9 @@ jobs:
 
   attach:
     needs: build
-    if: github.event_name == 'release'
+    # When GitHub has no machine for one system the others are still attached;
+    # "Re-run failed jobs" adds the missing one later.
+    if: github.event_name == 'release' && !cancelled()
     runs-on: ubuntu-latest
     permissions:
       contents: write      # to add files to the release, nothing else
