@@ -74,7 +74,7 @@ def test_only_routine_movement_is_left_out():
     told = [record("Pass"), record("Move", dribble_result="success"), record("Hold", fallback_substituted=True),
             record("Hold", "cooldown_blocked"), record("Hold", foul=True)]
     tick = slim({"tick": 7, "ball_position": [1.23456, 2.0], "player_positions": {"team_a_1": [3.14159, 2.71828]},
-                 "actions": [record("Move"), record("Move", engine_move="defensive_shape"), *told, record("Hold")]})
+                 "actions": [record("Move"), record("Move", engine_move="restart_retreat"), *told, record("Hold")]})
     assert tick["actions"] == told
     assert tick["player_positions"]["team_a_1"] == [3.14, 2.72] and tick["ball_position"] == [1.23, 2.0]
 

@@ -344,18 +344,9 @@ class SimulationConfig(BaseModel):
     # goal kick) must put the ball in play with Pass or Shoot (Move is
     # blocked while the restart is pending). If the taker's strategy stalls
     # this many ticks (default 20 = 2 s at tick_rate 10), the engine kicks
-    # for them — a pass to the nearest teammate — so an unaware strategy
-    # never deadlocks into the stalemate turnover.
+    # for them — a pass to the nearest teammate — so that a strategy
+    # that does not know the rule cannot stop the match.
     restart_auto_kick_ticks: int = Field(default=20, ge=1, le=300)
-
-    # Defensive shape (issue #30). When a team is out of possession, players
-    # who are too far up the pitch have their movement bent back toward their
-    # own goal (defenders goal-side of the ball, midfield close to it). The
-    # strength caps how much of the motion the engine takes over; the player
-    # nearest the ball is always exempt. False restores strategy-only
-    # positioning.
-    defensive_shape_enabled: bool = Field(default=True)
-    defensive_shape_strength: float = Field(default=0.8, ge=0.0, le=1.0)
 
     # Walk-in restarts (issue #30). When True, the taker of a free kick,
     # throw-in, corner or goal kick runs to the ball while the clock runs, and
@@ -368,12 +359,6 @@ class SimulationConfig(BaseModel):
     # from 0 at the edge of the penalty area to this fraction at twice that
     # distance. 0 disables the effect.
     long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0)
-
-    # Keeper positioning (issue #41). Most strategies mirror the ball's y and
-    # leave the keeper standing at a post. When True, a keeper on the line is
-    # kept close to the line between the ball and the centre of the goal.
-    # Keepers within reach of the ball are left alone.
-    keeper_positioning_enabled: bool = Field(default=True)
 
     # 3D physics (issue #129). When True, the ball has height, drag, spin,
     # bounce and roll, players have momentum, and saves depend on reaction
@@ -395,11 +380,8 @@ class SimulationConfig(BaseModel):
     carry_slowdown: float = Field(default=1.0, ge=0.0, le=2.0)
     carry_risk: float = Field(default=1.0, ge=0.0, le=2.0)
     heavy_touch_rate: float = Field(default=0.03, ge=0.0, le=1.0)
-    # Kicks on the run (3D physics). A player who wants to shoot or play a pass
-    # of more than 11 m first takes the pace off, for at most
-    # `kick_setup_ticks`; with an opponent on top of him he plays it anyway.
-    # `running_kick_error` scales how much running spoils the accuracy.
-    kick_setup_ticks: int = Field(default=5, ge=0, le=20)
+    # Kicks on the run (3D physics): how much running spoils the accuracy. To
+    # slow down before he kicks is the choice of the player.
     running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0)
     # Sprinting (issue #156, 3D physics): how long a player of stamina 10 can
     # run flat out before he is out of breath. He then runs at 70% until he

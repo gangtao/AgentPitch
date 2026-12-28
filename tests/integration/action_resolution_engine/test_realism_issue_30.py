@@ -9,7 +9,7 @@ import pytest
 import src.core.ball_physics_system as bps
 import src.core.player_movement_system as pms
 from src.core.game_state_manager import GameStateManager
-from src.foundation.action import Clear, Hold, Move, Pass, Shoot
+from src.foundation.action import Clear, Hold, Shoot
 from src.foundation.action_resolution_engine import ActionResolutionEngine
 from src.foundation.action_resolution_engine.engine import expected_goals
 from src.foundation.config_models import (
@@ -47,7 +47,7 @@ def build(tmp_path):
         cfg = MatchConfig(
             match=MatchParams(seed=7, tick_rate=10, duration_minutes=5,
                               field_width=100.0, field_height=60.0, match_id="m"),
-            simulation=SimulationConfig(**{"defensive_shape_enabled": False, **sim}),
+            simulation=SimulationConfig(**sim),
             output=OutputConfig(log_dir=str(tmp_path)),
             team_a=_team("team_a"), team_b=_team("team_b"))
         gsm = GameStateManager(cfg, compute_anchors(cfg))
@@ -192,13 +192,3 @@ class TestShotQuality:
                                              shot_distance=distance)[0] != "missed"
                 for t in range(2000))
         assert saves[33.0] > saves[10.0]
-
-
-def test_defensive_shape_is_wired_into_the_tick(build):
-    gsm, are, sandbox = build(defensive_shape_enabled=True)
-    gsm.state.players["team_b_4"]["position"] = (20.0, 30.0)
-    gsm.transfer_possession(None, "team_b_4")
-    gsm.state.players["team_a_1"]["position"] = (60.0, 5.0)
-    rec = are.resolve_tick(1, [])["team_a_1"]
-    assert rec["engine_move"] == "defensive_shape"
-    assert gsm.state.players["team_a_1"]["position"][0] < 60.0
