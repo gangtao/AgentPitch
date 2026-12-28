@@ -7,7 +7,7 @@ on:
   release:
     types: [published]
   pull_request:
-    paths: ["standalone/**", ".github/workflows/standalone.yml", "pyproject.toml"]
+    paths: ["standalone/**", "src/foundation/sandbox/**", ".github/workflows/standalone.yml", "pyproject.toml"]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-14, name: macos-apple-silicon}
+          - {os: macos-15, name: macos-apple-silicon}
           - {os: macos-15-intel, name: macos-intel}
           - {os: windows-latest, name: windows}
           - {os: ubuntu-22.04, name: linux}      # an old one: programs run on this glibc and newer ones
@@ -39,7 +39,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install '.[all]' pyinstaller
+      - run: pip install '.[all]' pyinstaller pytest
+      - name: Time limit of strategies on this system
+        run: python -m pytest -q tests/unit/code_sandbox/test_watchdog.py
       - run: pyinstaller --noconfirm standalone/agentpitch.spec
       - name: Play with it
         run: python standalone/check.py dist/agentpitch/agentpitch${{ runner.os == 'Windows' && '.exe' || '' }}

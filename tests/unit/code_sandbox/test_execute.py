@@ -346,6 +346,7 @@ class TestACExtraExecutionTimeMsPopulated:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.skipif(not hasattr(signal, "SIGVTALRM"), reason="only the timer signal needs the main thread")
 class TestTRSB005MainThreadRequirement:
     def test_non_main_thread_raises_value_error(self):
         sb = RestrictedPythonSandbox(timeout_ms=20.0)
