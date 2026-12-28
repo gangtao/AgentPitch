@@ -432,7 +432,7 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 
 **Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in `events.jsonl`). `physics3d.py` converts.
 
-**Engine help for simple strategies.** `decide()` gives only a direction, so the engine leads passes to running team-mates, steers players who chase a ball to where they can meet it, and brakes a player who has overshot his mark.
+**The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents retreat 9.15 m, a wall lines up, and everybody takes his place for a penalty.
 
 **3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `createMotion()` in the same file turns the recorded ticks into poses: heading, stride and actions. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
 

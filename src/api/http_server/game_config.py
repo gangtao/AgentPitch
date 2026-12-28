@@ -138,13 +138,6 @@ class GameConfig(BaseModel):
     foul_red_share: float = Field(default=0.006, ge=0.0, le=1.0, description="Share of fouls punished with a straight red card")
 
     # ── H. Realism (issue #30) ──
-    # Source: SimulationConfig.defensive_shape_enabled / _strength
-    defensive_shape_enabled: bool = Field(
-        default=True,
-        description="Pull out-of-position players goal-side when out of possession"
-    )
-    defensive_shape_strength: float = Field(default=0.8, ge=0.0, le=1.0, description="Share of the motion the defensive shape may take over")
-
     # Source: SimulationConfig.restart_walk_in_enabled
     restart_walk_in_enabled: bool = Field(
         default=True,
@@ -153,9 +146,6 @@ class GameConfig(BaseModel):
 
     # Source: SimulationConfig.long_shot_save_bonus
     long_shot_save_bonus: float = Field(default=0.5, ge=0.0, le=3.0, description="Extra keeper skill against long shots")
-
-    # Source: SimulationConfig.keeper_positioning_enabled (issue #41)
-    keeper_positioning_enabled: bool = Field(default=True, description="Keep goalkeepers off their posts, on the line between ball and goal")
 
     # Source: SimulationConfig.physics_3d_enabled (issue #129)
     physics_3d_enabled: bool = Field(default=True, description="Simulate ball height, flight, bounce and player momentum; off = flat model")
@@ -169,7 +159,6 @@ class GameConfig(BaseModel):
     carry_slowdown: float = Field(default=1.0, ge=0.0, le=2.0, description="How much the ball slows a carrier down")
     carry_risk: float = Field(default=1.0, ge=0.0, le=2.0, description="How much weaker a carrier is in duels at speed")
     heavy_touch_rate: float = Field(default=0.03, ge=0.0, le=1.0, description="Chance per tick of pushing the ball too far at 8 m/s")
-    kick_setup_ticks: int = Field(default=5, ge=0, le=20, description="Longest time a player takes to stop before a pass or shot")
     ball_out_ticks: int = Field(default=15, ge=0, le=100, description="Shortest time between the ball going out and the restart")
     sprint_seconds: float = Field(default=9.0, ge=0.0, le=600.0, description="How long a player of stamina 10 can sprint; 0 = no limit")
     running_kick_error: float = Field(default=1.0, ge=0.0, le=3.0, description="How much running spoils passes and shots")
