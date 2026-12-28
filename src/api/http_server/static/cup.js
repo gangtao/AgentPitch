@@ -176,8 +176,8 @@ function renderCupList() {
 
   if (cupListData.length === 0) {
     listEl.innerHTML = `
-      <div class="cup-empty-state">
-        <div class="cup-empty-heading">No cups yet — create your first tournament</div>
+      <div class="list-empty-state">
+        <div class="empty-heading">No cups yet — create your first tournament</div>
         <button class="btn btn-primary" onclick="window.cupNavigateSubView('new')">+ New cup</button>
       </div>
     `;

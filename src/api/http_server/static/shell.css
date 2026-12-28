@@ -417,3 +417,28 @@
     transition: none;
   }
 }
+
+/* ── Narrow windows and phones: the navigation moves to the bottom ── */
+@media (max-width: 760px) {
+  .app-shell { grid-template-rows: 48px minmax(0, 1fr); height: 100dvh; }
+  .status-bar { display: none; }
+  .top-strip { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .brand-block { padding: 0 12px; }
+  .brand-block .brand-meta, .section-title { display: none; }
+  .workspace-switch { margin-right: 0; }
+  .workspace-switch button { min-width: 0; padding: 0 14px; }
+  .right-cap { padding: 0 12px; }
+
+  .body-grid, .body-grid.nav-pinned { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 52px; }
+  .left-nav { grid-row: 2; flex-direction: row; border-right: none; border-top: 1px solid var(--line); }
+  .section-body { grid-row: 1; }
+  .pin-toggle, .nav-pinned .pin-toggle { display: none; }
+  .nav-item, .nav-pinned .nav-item {
+    flex: 1; width: auto; min-width: 0; height: 100%; padding: 0;
+    flex-direction: column; justify-content: center; gap: 3px;
+    border-left: none; border-top: 2px solid transparent;
+    font-size: 9px; letter-spacing: 0.04em;
+  }
+  .nav-item.active { border-top-color: var(--a); }
+  .nav-label { display: block; }
+}

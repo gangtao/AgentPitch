@@ -192,8 +192,8 @@ async function loadLeagueList() {
   if (!listEl) return;
   if (leagueListData.length === 0) {
     listEl.innerHTML = `
-      <div class="league-empty-state">
-        <div class="league-empty-heading">No leagues yet — create your first league</div>
+      <div class="list-empty-state">
+        <div class="empty-heading">No leagues yet — create your first league</div>
         <button class="btn btn-primary" onclick="window.leagueNavigateSubView('new')">+ New league</button>
       </div>`;
     return;

@@ -598,3 +598,12 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .disp  { font-family: var(--font-disp); }
 .dim   { color: var(--ink-dim); }
 .dimer { color: var(--ink-dimer); }
+
+/* Narrow windows and phones: the date and the buttons go below the name. */
+@media (max-width: 760px) {
+  .list-action-bar, .list-row { padding-left: 14px; padding-right: 14px; }
+  .list-row { flex-wrap: wrap; gap: 8px 12px; }
+  .list-row-content { flex: 1 1 100%; }
+  .list-row-when { flex: 1; width: auto; text-align: left; }
+  .list-row-actions { margin-left: auto; }
+}

@@ -491,29 +491,4 @@ window.openDeleteConfirm = openDeleteConfirm;
 // modals.js helper wires its own event listeners; no inline onclick refs
 // remain to need a window-global.
 
-// ── Event Feed collapse toggle ──────────────────────────────────
-(function initEventFeedToggle() {
-  const STORAGE_KEY = 'ap:event-feed-collapsed';
-  const sidebar = document.getElementById('event-log-sidebar');
-  const body = document.querySelector('#section-matches .body');
-  const btn = document.getElementById('event-feed-toggle');
-  if (!sidebar || !body || !btn) return;
-
-  function setCollapsed(collapsed) {
-    sidebar.classList.toggle('collapsed', collapsed);
-    body.classList.toggle('event-feed-collapsed', collapsed);
-    btn.setAttribute('aria-expanded', String(!collapsed));
-    btn.title = collapsed ? 'Expand event feed' : 'Collapse event feed';
-    btn.setAttribute('aria-label', collapsed ? 'Expand event feed' : 'Collapse event feed');
-    try { localStorage.setItem(STORAGE_KEY, collapsed ? '1' : '0'); } catch (_) {}
-  }
-
-  btn.addEventListener('click', () => setCollapsed(!sidebar.classList.contains('collapsed')));
-
-  // Restore persisted state
-  try {
-    if (localStorage.getItem(STORAGE_KEY) === '1') setCollapsed(true);
-  } catch (_) {}
-})();
-
 console.log('[matches.js] Matches section module loaded (Phase 3a)');
