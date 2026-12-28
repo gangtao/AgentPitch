@@ -13,14 +13,10 @@ import logging
 import math
 from typing import Any
 
-from src.foundation.action_resolution_engine.defensive_shape import (
-    corrected_actions, keeper_angle, keeper_recall,
-)
 from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
-from src.core.player_movement_system import MOVE_UNIT_PER_TICK
 from src.core.injury_model import (
     CHALLENGE_FORCE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
 )
@@ -147,12 +143,6 @@ class ActionResolutionEngine:
         # Tick-local state variables
         self._ball_just_passed = False
         self._last_touching_team: str | None = None
-        # Bugfix #22 stalemate breaker — persists across ticks. Counts
-        # consecutive ticks the carried ball has stayed within
-        # _STUCK_RADIUS of an anchor point; at _STUCK_MAX_TICKS the ball is
-        # turned over to the nearest opponent so the match can't freeze.
-        self._stuck_anchor_pos: tuple[float, float] | None = None
-        self._stuck_ticks = 0
         # Issue #31 (IFAB Law 11): player ids flagged in an OFFSIDE POSITION
         # at the moment of the most recent Pass. Persists across ticks while
         # the pass travels; the offence fires in Phase 7 only if a flagged
@@ -185,13 +175,6 @@ class ActionResolutionEngine:
         self._last_shot_distance: float | None = None
         # Issue #129: only consulted while simulation.physics_3d_enabled is on.
         self.physics = Physics3D(self)
-
-    # Stalemate breaker tuning (bugfix #22). 50 ticks at the default 10
-    # ticks/sec rate = 5s of an effectively motionless carried ball. The
-    # radius tolerates a pinned ball that wobbles in place without ever
-    # making net progress, while a genuinely dribbled ball clears it.
-    _STUCK_MAX_TICKS = 50
-    _STUCK_RADIUS = 2.0
 
     def resolve_tick(self, tick: int, history: list[dict]) -> dict[str, dict]:
         """Resolve one simulation tick through 7-phase orchestration.
@@ -252,6 +235,9 @@ class ActionResolutionEngine:
         # Tick Engine's kickoff setup.
         self._arm_kickoff_restart(snap, tick)
 
+        if self._physics_3d():
+            snap["ball"]["path"] = self.physics.ball_path(snap)
+
         # Phase 2: callback invocation + fallback routing
         actions: dict[str, Any] = {}
         failures: dict[str, dict] = {}
@@ -286,8 +272,7 @@ class ActionResolutionEngine:
         # gsm.get_last_action_tick(pid, action_type).
         validated_actions, validation_reasons = self._validate_actions(actions, snap, tick)
 
-        # Issue #30: engine-directed movement (restart walks, defensive shape).
-        engine_moves = self._engine_directed_moves(validated_actions, snap)
+        engine_moves = self._restart_moves(snap)
         for pid, (move, _) in engine_moves.items():
             validated_actions[pid] = move
             validation_reasons.pop(pid, None)
@@ -386,10 +371,6 @@ class ActionResolutionEngine:
         # AFTER all phases so the formulas this tick used the players'
         # pre-tick health.
         self._apply_health_drain(validated_actions, snap, tick)
-
-        # Bugfix #22: break a frozen match (ball pinned under a carrier with
-        # no pressure). Runs last, on the ball position settled this tick.
-        self._check_stalemate(tick)
 
         return action_records
 
@@ -504,11 +485,6 @@ class ActionResolutionEngine:
                     validated[pid] = Hold()
                     reasons[pid] = "cooldown_blocked"
                     self._cooldown_blocked[pid] = action_type
-                    continue
-                if (pid == carrier_id and isinstance(action, (Pass, Shoot)) and not is_pending_kicker
-                        and self._sets_himself(pid, action, snap, tick)):
-                    validated[pid] = Hold()
-                    reasons[pid] = "setting_up"
                     continue
 
             if isinstance(action, Move):
@@ -1088,66 +1064,19 @@ class ActionResolutionEngine:
                 except Exception:
                     pass  # defensive: mock GSM with non-functional adjust_health
 
-    # ── Engine-directed movement (issue #30) ───────────────────────
+    # ── Movement the Laws ask for ─────────────────────────────────
     def _sim_flag(self, name: str) -> bool:
         """Boolean knob; only an explicit True counts (mock GSMs stay inert)."""
         sim = getattr(getattr(self.gsm, "config", None), "simulation", None)
         return getattr(sim, name, False) is True
 
-    def _engine_directed_moves(self, actions: dict[str, Any],
-                               snap: dict) -> dict[str, tuple[Any, str]]:
-        """Movement the engine imposes this tick: {pid: (Move, reason)}.
-
-        Restart duties outrank going after the ball, which outranks shape. While the ball is dead there
-        is nothing to contest, so shape correction still applies to everyone
-        without a restart duty.
-        """
-        moves: dict[str, tuple[Any, str]] = {
-            pid: (move, "defensive_shape")
-            for pid, move in self._defensive_shape_moves(actions, snap).items()
-        }
-        for pid, move in self._keeper_moves(actions, snap).items():
-            moves.setdefault(pid, (move, "keeper_positioning"))
-        if self._physics_3d():
-            for pid, move in self.physics.pursuit_moves(actions, snap).items():
-                moves[pid] = (move, "ball_pursuit")
-        moves.update(self._restart_moves(snap))
-        return moves
-
-    def _defensive_shape_moves(self, actions: dict[str, Any], snap: dict) -> dict[str, Any]:
-        if not self._sim_flag("defensive_shape_enabled"):
-            return {}
-        ball = snap.get("ball", {})
-        attacking = ball.get("possession") or self._last_touching_team
-        field = snap.get("field", {})
-        recalled = keeper_recall(actions, snap["players"], {
-            t: field[f"{t}_goal_x"] for t in ("team_a", "team_b") if f"{t}_goal_x" in field})
-        if attacking not in ("team_a", "team_b"):
-            return recalled
-        defending = self._get_attacking_team(attacking)  # i.e. the other team
-        own_goal_x = field.get(f"{defending}_goal_x")
-        if not isinstance(own_goal_x, (int, float)):
-            return recalled
-        return recalled | corrected_actions(
-            actions, snap["players"], ball["position"], defending, own_goal_x,
-            self._sim_float("defensive_shape_strength", 0.8),
-            ball_velocity=ball.get("velocity", (0.0, 0.0)),
-        )
-
-    def _keeper_moves(self, actions: dict[str, Any], snap: dict) -> dict[str, Any]:
-        if not self._sim_flag("keeper_positioning_enabled"):
-            return {}
-        field = snap.get("field", {})
-        if not {"goal_top", "goal_bottom", "team_a_goal_x", "team_b_goal_x"} <= field.keys():
-            return {}
-        return keeper_angle(
-            actions, snap["players"],
-            {t: field[f"{t}_goal_x"] for t in ("team_a", "team_b")},
-            (field["goal_top"] + field["goal_bottom"]) / 2.0,
-            snap["ball"]["position"], MOVE_UNIT_PER_TICK)
-
     def _restart_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
-        """Taker runs to the ball; opponents walk out of the exclusion zone."""
+        """The only movement the engine imposes: what the Laws ask for at a dead ball.
+
+        The taker goes to the ball, opponents leave the exclusion zone, a wall
+        lines up. Everything else a player does is up to his strategy (#287).
+        Returns {pid: (Move, reason)}.
+        """
         from src.foundation.action import Move
 
         moves: dict[str, tuple[Any, str]] = {}
@@ -1451,18 +1380,6 @@ class ActionResolutionEngine:
             self._last_ball_action_pid = None
             self._dribble_records[pid] = {"heavy_touch": True}
 
-    def _sets_himself(self, pid: str, kick: Any, snap: dict, tick: int) -> bool:
-        """Players stop, or nearly stop, before all but the shortest passes."""
-        if not self._physics_3d():
-            return False
-        distance = 99.0
-        target = getattr(kick, "target_pos", None)
-        if (isinstance(target, (tuple, list)) and len(target) == 2
-                and all(_is_finite_number(v) for v in target)):
-            x, y = snap["players"][pid]["position"]
-            distance = ((target[0] - x) ** 2 + (target[1] - y) ** 2) ** 0.5
-        return self.physics.must_set_himself(pid, type(kick).__name__, distance, snap, tick)
-
     def _physics_3d(self) -> bool:
         return self._sim_flag("physics_3d_enabled")
 
@@ -1604,8 +1521,8 @@ class ActionResolutionEngine:
             if self._physics_3d():
                 loft = (action.loft if action.loft is not None
                         else self.physics.choose_loft(passer, snap, action.target_pos))
-                landing_pos, receiver = self.physics.lead_receiver(
-                    passer, snap, action.target_pos, landing_pos, action.power, loft)
+                receiver = self.physics.intended_receiver(
+                    passer, snap, action.target_pos, action.power, loft)
 
             # F3 — ball velocity (toward landing_pos, at power-derived speed)
             passer_pos = (passer["position"][0], passer["position"][1])
@@ -2795,82 +2712,6 @@ class ActionResolutionEngine:
         carrier_pos = carrier_state.get("position")
         if isinstance(carrier_pos, tuple) and len(carrier_pos) == 2:
             self.gsm.update_ball_position(carrier_pos)
-
-    def _check_stalemate(self, tick: int) -> None:
-        """Bugfix #22 — break a frozen match.
-
-        Tracks how long the carried ball has stayed within _STUCK_RADIUS of
-        an anchor point. Once it has been effectively motionless for
-        _STUCK_MAX_TICKS consecutive ticks, force a turnover to the nearest
-        opponent so play resumes (e.g. a ball pinned at a boundary that the
-        defending side never pressures).
-
-        Resets whenever the ball is loose (no carrier) or makes net progress.
-        Defensive against mock GSMs whose state isn't a real dict.
-        """
-        ball = getattr(self.gsm.state, "ball", None)
-        if not isinstance(ball, dict):
-            return
-        pos = ball.get("position")
-        carrier_id = ball.get("carrier_id")
-        if (carrier_id is None
-                or not isinstance(pos, (tuple, list)) or len(pos) != 2):
-            # Loose ball (or unreadable) — no stalemate to track.
-            self._stuck_ticks = 0
-            self._stuck_anchor_pos = None
-            return
-
-        anchor = self._stuck_anchor_pos
-        if anchor is not None and (
-            (pos[0] - anchor[0]) ** 2 + (pos[1] - anchor[1]) ** 2
-            <= self._STUCK_RADIUS ** 2
-        ):
-            self._stuck_ticks += 1
-        else:
-            # Net progress (or first observation) — re-anchor and count this
-            # tick as the first in the new window.
-            self._stuck_anchor_pos = (float(pos[0]), float(pos[1]))
-            self._stuck_ticks = 1
-
-        if self._stuck_ticks >= self._STUCK_MAX_TICKS:
-            self._force_turnover(carrier_id, (float(pos[0]), float(pos[1])))
-            self._stuck_ticks = 0
-            self._stuck_anchor_pos = None
-
-    def _force_turnover(self, carrier_id: str, pos: tuple[float, float]) -> None:
-        """Hand the ball to the nearest opponent of the stuck carrier."""
-        players = getattr(self.gsm.state, "players", None)
-        if not isinstance(players, dict):
-            return
-        carrier = players.get(carrier_id, {})
-        carrier_team = carrier.get("team") if isinstance(carrier, dict) else None
-
-        best_pid = None
-        best_dist = None
-        for pid, p in players.items():
-            if not _player_available(p) or p.get("team") == carrier_team:
-                continue
-            ppos = p.get("position")
-            if not isinstance(ppos, (tuple, list)) or len(ppos) != 2:
-                continue
-            d = (ppos[0] - pos[0]) ** 2 + (ppos[1] - pos[1]) ** 2
-            if best_dist is None or d < best_dist:
-                best_dist = d
-                best_pid = pid
-        if best_pid is None:
-            return
-
-        logger.info(
-            "stalemate breaker: ball static at %s under %s for %d ticks — "
-            "turning over to nearest opponent %s",
-            pos, carrier_id, self._STUCK_MAX_TICKS, best_pid,
-        )
-        self.gsm.transfer_possession(carrier_id, best_pid)
-        self._snap_ball_to_carrier(best_pid)
-        self.gsm.update_ball_velocity((0.0, 0.0))
-        opponent = players.get(best_pid, {})
-        if isinstance(opponent, dict):
-            self._last_touching_team = opponent.get("team")
 
     def _apply_oob_restart(self, oob_pos: tuple[float, float], snap: dict,
                            ball_physics_records: dict, tick: int = 0) -> None:
