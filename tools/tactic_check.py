@@ -81,6 +81,8 @@ PLAYER_PROMISES = {
     "crossing": ("RW", "less", "more", "p_crosses", "<"),
     "pressing": ("ST", "less", "more", "p_near_ball", ">"),
     "marking": ("DM", "zonal", "tight", "p_marker", ">"),
+    "sweeping": ("GK", "stay_on_line", "sweep", "p_off_line", "<"),
+    "distribution": ("GK", "short", "long", "p_kick_length", "<"),
     "tackling": ("DM", "stay_on_feet", "hard", "p_tackles", "<"),
 }
 
@@ -187,6 +189,7 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
                     add("cross_depth", a[0])
                     count["p_crosses"] += own
                 if own:
+                    add("p_kick_length", _far(a, b))
                     count["p_passes"] += 1
                     count["p_good"] += good
                     add("p_pass_forward", b[0] - a[0])
@@ -237,6 +240,8 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
                 add("corner_marker", st.mean(min(_far(p, o) for o in mine.values()) for p in box))
         if n % 5 or restart or n - since > 200:
             continue
+        if him in men and ball[0] > 40:
+            add("p_off_line", men[him][0])
         xs = sorted(p[0] for p in mine.values())
         if owner == me and holder:
             if ball[0] > 45:
