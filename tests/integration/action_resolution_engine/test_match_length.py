@@ -37,5 +37,5 @@ def test_fouls_get_rarer_per_minute_but_not_more_frequent_in_short_matches(build
     for minutes in (5, 18, 45):
         gsm, are, _ = build()
         _length(gsm, minutes)
-        chance[minutes] = are._foul_probability(0.3, "team_b_3", "team_b", (50.0, 30.0), gsm.build_tick_snapshot())
+        chance[minutes] = are._foul_probability(0.3, "team_b_3", 1.0)
     assert chance[5] == chance[18] > chance[45] > 0.4 * chance[18]

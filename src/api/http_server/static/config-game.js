@@ -38,7 +38,6 @@ const GAME_FIELDS = {
       { key: 'tackle_block_speed_min', label: 'TACKLE BLOCK SPEED MIN', min: 0, max: 10, unit: 'u/tick' },
       { key: 'tackle_block_speed_max', label: 'TACKLE BLOCK SPEED MAX', min: 0, max: 10, unit: 'u/tick' },
       { key: 'tackle_range', label: 'TACKLE RANGE', min: 0, max: 10, unit: 'units' },
-      { key: 'tackle_settle_grace_ticks', label: 'TACKLE SETTLE GRACE', min: 0, max: 30, unit: 'ticks' }
     ]
   },
 
@@ -87,7 +86,6 @@ const GAME_FIELDS = {
       { key: 'fouls_enabled', label: 'FOULS AND CARDS', type: 'checkbox', unit: 'free kicks, penalties, yellow and red cards' },
       { key: 'tackle_foul_base', label: 'FOUL PER TACKLE', min: 0, max: 1, step: 0.01, unit: 'probability at offensive 10' },
       { key: 'beaten_foul_base', label: 'FOUL WHEN DRIBBLED PAST', min: 0, max: 1, step: 0.01, unit: 'probability at offensive 10' },
-      { key: 'foul_box_caution', label: 'CAUTION IN OWN BOX', min: 0, max: 1, step: 0.05, unit: 'multiplies both, 0 = no penalties' },
       { key: 'foul_yellow_share', label: 'YELLOW CARD SHARE', min: 0, max: 1, step: 0.01, unit: 'of fouls' },
       { key: 'foul_red_share', label: 'STRAIGHT RED SHARE', min: 0, max: 1, step: 0.001, unit: 'of fouls' }
     ]
@@ -375,7 +373,6 @@ function _getDefaultValue(key) {
     tackle_block_speed_min: 1.0,
     tackle_block_speed_max: 3.0,
     tackle_range: 2.0,
-    tackle_settle_grace_ticks: 3,
     gk_caught_share: 0.60,
     gk_block_speed_factor: 0.4,
     ball_control_range_gk: 1.5,
@@ -389,9 +386,8 @@ function _getDefaultValue(key) {
     min_player_separation: 1.0,
     offside_enabled: true,
     fouls_enabled: true,
-    tackle_foul_base: 0.44,
-    beaten_foul_base: 0.32,
-    foul_box_caution: 0.25,
+    tackle_foul_base: 0.38,
+    beaten_foul_base: 0.40,
     foul_yellow_share: 0.18,
     foul_red_share: 0.006,
     restart_walk_in_enabled: true,
