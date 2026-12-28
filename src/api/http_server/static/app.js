@@ -451,6 +451,7 @@ function paintTick(tickIdx, fraction = 0) {
 const _pitch3D = window.Pitch3D.create();
 const viewSwitch = document.getElementById("view-switch");
 const cameraSwitch = document.getElementById("camera-switch");
+const radarSwitch = document.getElementById("radar-switch");
 const TRAIL_TICKS = 10;
 const BOOTS = ["#f4f6f8", "#16181b", "#e4572e", "#d7f205", "#16181b"];
 const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
@@ -459,12 +460,25 @@ const _motion = window.Pitch3D.createMotion({
   tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 1.8,
 });
 let _last3D = { time: 0, tick: 0 };
+let _radar = true;
+try { _radar = localStorage.getItem("agentpitch.radar") !== "off"; } catch { /* private mode */ }
+
+// The whole pitch from above in a small window of the 3D view.
+function _setRadar(on) {
+  _radar = on;
+  const btn = radarSwitch.querySelector("button");
+  btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem("agentpitch.radar", on ? "on" : "off"); } catch { /* private mode */ }
+  _repaint3D();
+}
 
 function _setView(is3D) {
   _view3D = is3D;
   viewSwitch.querySelectorAll("button").forEach((b) =>
     b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
   cameraSwitch.hidden = !is3D;
+  radarSwitch.hidden = !is3D;
   canvas.classList.toggle("view-3d", is3D);
   _resizeCanvas();
   try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
@@ -488,6 +502,7 @@ cameraSwitch.addEventListener("click", (e) => {
   cameraSwitch.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
   _repaint3D();
 });
+radarSwitch.addEventListener("click", () => _setRadar(!_radar));
 let _drag = null;
 canvas.addEventListener("pointerdown", (e) => {
   if (!_view3D) return;
@@ -574,13 +589,14 @@ function _paint3D(tickIdx, fraction) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: _radar, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000,
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
   _last3D = { time: clock, tick: t.tick };
 }
 
+_setRadar(_radar);
 try { if (localStorage.getItem("agentpitch.view") === "3d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
@@ -985,6 +1001,8 @@ window.addEventListener("keydown", (e) => {
     _goTo(currentTick + (e.shiftKey ? 500 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
+  } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _setRadar(!_radar);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _toggleFeed();
   }
