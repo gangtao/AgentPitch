@@ -114,11 +114,12 @@ function pitch() {
     ${men}</svg>`;
 }
 
-function settingRows(table, valueOf, beforeOf) {
-  const groups = [...new Set(catalog[table].map((s) => s.group))];
+function settingRows(table, valueOf, beforeOf, fits = () => true) {
+  const list = catalog[table].filter(fits);
+  const groups = [...new Set(list.map((s) => s.group))];
   return groups.map((group) => `
     <fieldset class="tactic-group"><legend>${esc(group)}</legend>
-      ${catalog[table].filter((s) => s.group === group).map((s) => {
+      ${list.filter((s) => s.group === group).map((s) => {
         const own = valueOf(s.id), before = beforeOf(s.id);
         return `<div class="tactic-setting">
           <div class="tactic-label"><b>${esc(s.label)}</b><span>${esc(s.help)}${before.from && !own ? ` <em>From ${esc(before.from)}.</em>` : ''}</span></div>
@@ -138,6 +139,7 @@ function teamPanel() {
     ${code.length ? `<p class="tactic-note">This tactic has its own code for: ${code.map((c) => esc(words(c))).join(', ')}. See Text.</p>` : ''}`;
 }
 
+const PHASES = { with_ball: 'With the ball', without_ball: 'Without the ball' };
 const TAKES = { corners: 'corners', free_kicks: 'free kicks near their goal', penalties: 'penalties' };
 const takers = (id) => [form.data.takers?.[id] || []].flat();
 
@@ -166,13 +168,19 @@ function playerPanel() {
           ${Object.entries(catalog.opponents).map(([id, help]) => `<option value="${id}"${mark === id ? ' selected' : ''}>${esc(capital(help))}</option>`).join('')}
           <option value="number"${typeof mark === 'number' ? ' selected' : ''}>A shirt number…</option>
         </select></label>
+      ${form.change === null ? Object.entries(PHASES).map(([phase, label]) => {
+        const shape = line !== 'GK' && catalog.formations[form.data[`formation_${phase}`]];
+        return shape ? select(phase, label, shape.map((p) => p.place).filter((p) => p !== 'GK'), own[phase] ?? '', 'The nearest place') : '';
+      }).join('') : ''}
       ${typeof mark === 'number' ? `<label class="tactic-field narrow"><span>Number</span><input class="ipt" type="number" min="1" max="99" value="${mark}" data-field="mark-number"></label>` : ''}
     </div>
+    ${form.change === null ? `<label class="tactic-field note"><span>Note</span><input class="ipt" data-field="note" maxlength="300" value="${esc(own.note ?? '')}" placeholder="What he is there for. Players do not read it."></label>` : ''}
     <div class="tactic-setting"><div class="tactic-label"><b>Looks for</b><span>Whom he likes to pass to.</span></div>
       <div class="seg wrap" role="group" aria-label="Looks for">${others.map((p) => `<button type="button" data-look="${p}" aria-pressed="${looks.includes(p)}" class="${looks.includes(p) ? 'on' : ''}">${p}</button>`).join('')}</div></div>
     ${form.change === null && line !== 'GK' ? `<label class="tactic-check"><input type="checkbox" data-field="hub"${hubs.includes(place) ? ' checked' : ''}> The game is built through him</label>
     <div class="tactic-takes"><span>Takes our</span>${Object.entries(TAKES).map(([id, name]) => `<label class="tactic-check"><input type="checkbox" data-takes="${id}"${takers(id).includes(place) ? ' checked' : ''}> ${name}</label>`).join('')}</div>` : ''}
-    ${settingRows('player', (id) => own[id], (id) => playerBefore(place, id))}`;
+    ${settingRows('player', (id) => own[id], (id) => playerBefore(place, id),
+    (s) => (s.group === 'Goalkeeper') === (line === 'GK') || (line === 'GK' && ['passing', 'risk'].includes(s.id)))}`;
 }
 
 function changeBar() {
@@ -214,6 +222,7 @@ function draw() {
       <div class="tactic-side">
         <div class="tactic-fields">
           ${form.change === null ? select('formation', 'Formation', Object.keys(catalog.formations), form.data.formation, 'From the squad') : ''}
+          ${form.change === null && places() ? select('formation_with_ball', 'With the ball', Object.keys(catalog.formations), form.data.formation_with_ball, 'The same') : ''}
           ${form.change === null && places() ? select('formation_without_ball', 'Without the ball', Object.keys(catalog.formations), form.data.formation_without_ball, 'The same') : ''}
           ${select('style', 'Style', Object.keys(catalog.styles), part().style ?? form.data.style ?? 'balanced')}
         </div>
@@ -287,17 +296,28 @@ function entered(event) {
     const hubs = [form.data.playmakers || []].flat();
     const next = event.target.checked ? [...hubs, form.place] : hubs.filter((p) => p !== form.place);
     if (next.length) form.data.playmakers = next; else delete form.data.playmakers;
-  } else if (field === 'role') setPlayer(form.place, 'role', value);
+  } else if (['role', 'note', 'with_ball', 'without_ball'].includes(field)) setPlayer(form.place, field, value);
   else if (field === 'mark') setPlayer(form.place, 'mark', value === 'number' ? 9 : value);
   else if (field === 'mark-number') setPlayer(form.place, 'mark', Math.min(99, Math.max(1, Number(value) || 9)));
   else if (field === 'formation') changeFormation(value);
+  else if (field === 'formation_with_ball' || field === 'formation_without_ball') changeShape(field, value);
   else if (field) { if (value) part()[field] = value; else delete part()[field]; }
   return changed();
 }
 
+/** Another shape for one phase: places that it does not have are forgotten. */
+function changeShape(field, name) {
+  if (name) form.data[field] = name; else delete form.data[field];
+  const phase = field.replace('formation_', '');
+  const there = new Set((catalog.formations[name] || []).map((p) => p.place));
+  for (const place of Object.keys(form.data.players || {})) {
+    if (form.data.players[place][phase] && !there.has(form.data.players[place][phase])) setPlayer(place, phase, null);
+  }
+}
+
 /** Another formation: whoever has no place in it any more loses his settings. */
 function changeFormation(name) {
-  if (name) form.data.formation = name; else { delete form.data.formation; delete form.data.formation_without_ball; }
+  if (name) form.data.formation = name; else { delete form.data.formation; delete form.data.formation_with_ball; delete form.data.formation_without_ball; }
   const left = new Set((places() || []).map((p) => p.place));
   const keep = (name_) => left.has(name_) || name_ in catalog.groups;
   for (const target of [form.data, ...(form.data.changes || [])]) {
