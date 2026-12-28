@@ -83,7 +83,7 @@ def test_a_recorded_match_shows_the_flight(tmp_path):
         match=MatchParams(seed=5, tick_rate=10, duration_minutes=2, field_width=100.0, field_height=60.0,
                           match_id="out"),
         output=OutputConfig(log_dir=str(tmp_path)), team_a=_team("team_a"), team_b=_team("team_b"))
-    code = Path("src/strategy/baseline.py").read_text(encoding="utf-8")
+    code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
     TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
     ticks = [json.loads(line) for line in (next(tmp_path.iterdir()) / "events.jsonl").read_text().splitlines()]
     assert [t["tick"] for t in ticks] == sorted({t["tick"] for t in ticks})

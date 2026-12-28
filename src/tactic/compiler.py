@@ -84,9 +84,11 @@ def _apply(numbers: dict, effect: dict[str, Any]) -> None:
 
 
 def _settings(numbers: dict, chosen: dict, table: dict[str, Setting], where: str) -> None:
-    # mentality first: it moves other settings, and what is said about those in words counts more
-    for key in sorted(chosen, key=lambda k: k != "mentality"):
+    for key in chosen:
         _known(key, table, where, "setting")
+    # In the order of the table, whatever the order in the file. Mentality comes first: it moves
+    # other settings, and what is said about those in words counts more.
+    for key in [key for key in table if key in chosen]:
         option = _known(chosen[key], table[key].options, f"{where} → {key}", "option")
         _apply(numbers, table[key].options[option])
 
@@ -288,6 +290,16 @@ class _Text(yaml.SafeDumper):
     """Writes code as a block, the way people write it."""
 
 
+class _Line(dict):
+    """Written on one line: {role: anchor, risk: safe}."""
+
+
+class _Row(list):
+    """Written on one line: [DM, LCM]."""
+
+
+_Text.add_representer(_Line, lambda dumper, value: dumper.represent_mapping("tag:yaml.org,2002:map", value.items(), flow_style=True))
+_Text.add_representer(_Row, lambda dumper, value: dumper.represent_sequence("tag:yaml.org,2002:seq", value, flow_style=True))
 _Text.add_representer(str, lambda dumper, value: dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|" if "\n" in value else None))
 
 
@@ -299,7 +311,21 @@ def write_tactic(data: dict) -> str:
             return {key: part for key, part in value.items() if part not in (None, "", {}, [])}
         return [full(part) for part in value] if isinstance(value, list) else value
 
-    data = full(data)
+    def one_line(part: dict) -> dict:
+        """Players, conditions and lists of places read best on one line each."""
+        part = dict(part)
+        if isinstance(part.get("players"), dict):
+            part["players"] = {place: _Line({key: _Row(value) if isinstance(value, list) else value for key, value in entry.items()})
+                               if isinstance(entry, dict) else entry for place, entry in part["players"].items()}
+        if isinstance(part.get("when"), dict):
+            part["when"] = _Line(part["when"])
+        if isinstance(part.get("playmakers"), list):
+            part["playmakers"] = _Row(part["playmakers"])
+        if isinstance(part.get("changes"), list):
+            part["changes"] = [one_line(change) if isinstance(change, dict) else change for change in part["changes"]]
+        return part
+
+    data = one_line(full(data))
     order = sorted(data, key=lambda key: _KEYS.index(key) if key in _KEYS else len(_KEYS))
     return yaml.dump({key: data[key] for key in order}, Dumper=_Text, sort_keys=False, allow_unicode=True, width=120)
 

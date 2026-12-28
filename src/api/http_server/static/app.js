@@ -1845,7 +1845,7 @@ async function bootstrap() {
       // Per ADR-0023, provider/model in `meta.strategies[team]` is sourced
       // from the strategy's sidecar — so it's truthful for LLM-generated
       // library strategies (no longer collapsed to "baseline"). Special-case
-      // `provider === "baseline"`: the seeded baseline.py shows just its
+      // `provider === "baseline"`: the seeded baseline shows just its
       // file stem (provider+model are uninformative). Legacy matches without
       // strategies meta fall back to a roster-size hint.
       const rosterSize = (teamId) => (meta.teams && meta.teams[teamId] || []).length;

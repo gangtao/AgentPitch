@@ -489,14 +489,10 @@ def _get_disk_usage(path: Path) -> dict:
 # ───────────────────────────────────────────────────────────────────
 # First-run seed data
 # ───────────────────────────────────────────────────────────────────
-# Project-rooted source for the canonical baseline strategy. Resolved relative
-# to this file so it works regardless of the cwd the server is launched from.
-# Layout: src/api/http_server/app.py → ../../../strategy/baseline.py
-# (Moved from playtest/strategies/ 2026-04-25: tracked location keeps the
-# canonical source in git, and seeding from a non-gitignored path means
-# fresh clones always have a working baseline.)
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-_BASELINE_SOURCE_PATH = _PROJECT_ROOT / "src" / "strategy" / "baseline.py"
+# What a team without tactics of its own plays: the base tactic, nothing changed (issue #293).
+_BASELINE = """name: Baseline
+description: The base tactic with nothing changed. The roles in the squad decide who plays where.
+"""
 
 
 def _seed_5v5_config() -> dict:
@@ -653,6 +649,26 @@ def _seed_team_blue5() -> dict:
     }
 
 
+def _seed_baseline(data_home: Path) -> None:
+    """Write the baseline tactic. The hand-written baseline.py of older versions is replaced unless somebody edited it."""
+    if any((data_home / "strategies" / f"baseline{ext}").exists() for ext in (".yaml", ".js", ".rs")):
+        return
+    old = data_home / "strategies" / "baseline.py"
+    if old.exists():
+        try:
+            meta = lib_read_meta(data_home, "baseline")
+        except StrategyLibraryError:
+            return
+        if meta.provider != "baseline" or meta.created_at != meta.last_modified_at:
+            return
+        old.unlink()
+        print("[seed] the baseline strategy is now the base tactic", flush=True)
+    now = _now_iso()
+    lib_write_strategy(data_home, "baseline", _BASELINE, StrategyLibraryMeta(
+        provider="baseline", model="base tactic", created_by="manual", created_at=now, last_modified_at=now, language="tactic"))
+    print(f"[seed] wrote {data_home / 'strategies' / 'baseline.yaml'}", flush=True)
+
+
 def _seed_default_data(data_home: Path) -> None:
     """Write default team + match configs + baseline strategy to data_home if missing.
 
@@ -671,7 +687,7 @@ def _seed_default_data(data_home: Path) -> None:
       <data_home>/configs/teams/blue5.yaml  — 5-player Blue Sharks (5)
       <data_home>/configs/5v5.yaml          — 5v5 referencing red5 / blue5
       <data_home>/configs/11v11.yaml        — 11v11 referencing red / blue
-      <data_home>/strategies/baseline.py    — copy of src/strategy/baseline.py
+      <data_home>/strategies/baseline.yaml  — the base tactic, nothing changed
     """
     seeds = [
         (data_home / "configs" / "teams" / "red.yaml",   lambda: yaml.safe_dump(_seed_team_red(),   default_flow_style=False, sort_keys=False)),
@@ -689,31 +705,7 @@ def _seed_default_data(data_home: Path) -> None:
             path.write_text(builder())
             print(f"[seed] wrote {path}", flush=True)
 
-        baseline_dst = data_home / "strategies" / "baseline.py"
-        if not baseline_dst.exists() and _BASELINE_SOURCE_PATH.exists():
-            baseline_dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(_BASELINE_SOURCE_PATH, baseline_dst)
-            print(f"[seed] wrote {baseline_dst}", flush=True)
-
-        # Per ADR-0023, every library strategy gets a sidecar. Seed one for the
-        # bundled baseline so a fresh data-dir doesn't show "unknown" provenance.
-        baseline_meta = data_home / "strategies" / "baseline.meta.json"
-        if baseline_dst.exists() and not baseline_meta.exists():
-            now = _now_iso()
-            baseline_meta.write_text(
-                json.dumps(
-                    {
-                        "provider":         "baseline",
-                        "model":            "hand-written",
-                        "created_by":       "manual",
-                        "created_at":       now,
-                        "last_modified_at": now,
-                    },
-                    indent=2,
-                ) + "\n",
-                encoding="utf-8",
-            )
-            print(f"[seed] wrote {baseline_meta}", flush=True)
+        _seed_baseline(data_home)
     except OSError as exc:
         # Read-only filesystem, permission denied, etc. — log and continue.
         # The server can still operate; the user just won't have the seeded
@@ -1659,7 +1651,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                         "duration_sec": duration_sec,
                         # `models` here is provider/model display: e.g.
                         # "openai/gpt-4o", "anthropic/claude-sonnet-4-6",
-                        # or "baseline" (for the seeded baseline.py).
+                        # or "baseline" (for the seeded baseline.yaml).
                         # Per ADR-0023, library-strategy provenance comes
                         # from the sidecar via _load_team_baseline.
                         "models": {

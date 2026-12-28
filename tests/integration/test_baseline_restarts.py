@@ -1,4 +1,4 @@
-"""The built-in strategy takes its restarts instead of waiting for the engine."""
+"""A simple strategy takes its restarts instead of waiting for the engine."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ from src.foundation.action import Hold, Pass
 from src.foundation.sandbox.python_sandbox import RestrictedPythonSandbox
 from src.orchestration.cli.generate_strategy import _smoke_situations
 
-SOURCE = Path("src/strategy/baseline.py").read_text(encoding="utf-8")
+SOURCE = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
 
 
 def _taker(cooldown):

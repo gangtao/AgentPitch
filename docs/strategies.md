@@ -219,9 +219,9 @@ Strategies are stored as plain files in `data/strategies/`:
 
 ```
 data/strategies/
-  baseline.py          # source code
-  baseline.meta.json   # provenance sidecar (provider, model, timestamps)
-  otters.yaml          # a described tactic
+  press.py             # source code
+  press.meta.json      # provenance sidecar (provider, model, timestamps)
+  baseline.yaml        # a described tactic: the base tactic, nothing changed
 ```
 
 The sidecar records who created the strategy (`"manual"` or `"llm"`), which provider and model were used, the original prompt, and token usage for LLM-generated strategies. It is written automatically — you do not need to manage it by hand.

@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.api.http_server.app import create_app
+from src.tactic import check_tactic
 
 
 # ---------------------------------------------------------------------------
@@ -259,32 +260,25 @@ class TestDeletePairing:
 
 
 class TestSeedDefaults:
-    def test_seed_defaults_writes_baseline_sidecar(self, tmp_path):
-        """First-start seeding writes both `baseline.py` and `baseline.meta.json`.
+    def test_the_baseline_is_the_base_tactic(self, tmp_path):
+        """A fresh data folder gets a described tactic with provenance, and can play it."""
+        create_app(log_dir=str(tmp_path), seed_defaults=True)
+        folder = tmp_path / "strategies"
+        meta = json.loads((folder / "baseline.meta.json").read_text())
+        assert (meta["provider"], meta["created_by"], meta["language"]) == ("baseline", "manual", "tactic")
+        assert meta["last_modified_at"] == meta["created_at"] != ""
+        assert check_tactic((folder / "baseline.yaml").read_text()) is None
 
-        Per ADR-0023 — a fresh data-dir must produce a sidecar so the baseline
-        doesn't surface as `unknown` in match meta.
-        """
-        # seed_defaults=True triggers _seed_default_data() during create_app.
-        app = create_app(log_dir=str(tmp_path), seed_defaults=True)
-        # Expose to satisfy mypy / linter — app is intentionally constructed
-        # for its side-effect on disk.
-        assert app is not None
-
-        baseline_py = tmp_path / "strategies" / "baseline.py"
-        baseline_meta = tmp_path / "strategies" / "baseline.meta.json"
-
-        # baseline.py only seeds when the source path exists in this checkout.
-        if not baseline_py.exists():
-            pytest.skip("baseline source not present in this checkout")
-
-        assert baseline_meta.exists(), "baseline.meta.json must be seeded next to baseline.py"
-        meta = json.loads(baseline_meta.read_text())
-        assert meta["provider"] == "baseline"
-        assert meta["model"] == "hand-written"
-        assert meta["created_by"] == "manual"
-        assert meta["created_at"]
-        assert meta["last_modified_at"] == meta["created_at"]
+    @pytest.mark.parametrize("edited", [False, True])
+    def test_an_old_baseline_is_replaced_unless_edited(self, tmp_path, edited):
+        folder = tmp_path / "strategies"
+        folder.mkdir()
+        (folder / "baseline.py").write_text("def decide(a, b, c):\n    return Hold()\n")
+        (folder / "baseline.meta.json").write_text(json.dumps({
+            "provider": "baseline", "model": "hand-written", "created_by": "manual", "created_at": "2026-01-01T00:00:00Z",
+            "last_modified_at": "2026-02-01T00:00:00Z" if edited else "2026-01-01T00:00:00Z"}))
+        create_app(log_dir=str(tmp_path), seed_defaults=True)
+        assert (folder / "baseline.py").exists() is edited and (folder / "baseline.yaml").exists() is not edited
 
 
 class TestGenerateEcho:

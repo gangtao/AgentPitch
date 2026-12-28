@@ -55,6 +55,12 @@ def test_each_level_counts_more_than_the_one_before():
     assert _player(f"{own}\ntune: {{press: 0.5}}", "LCM")["press"] == 0.5
 
 
+def test_the_order_in_the_file_does_not_matter():
+    first = _player("team: {passing: much_more_direct, possession: keep_it, mentality: defensive}", "DM")
+    assert first == _player("team: {mentality: defensive, possession: keep_it, passing: much_more_direct}", "DM")
+    assert first["keep"] == 1.5
+
+
 def test_a_group_counts_less_than_the_player_himself():
     text = "players: {midfielders: {shooting: less}, LCM: {shooting: more}}"
     assert _player(text, "LCM")["shoot"] < _usual("shoot") < _player(text, "DM")["shoot"]
@@ -132,7 +138,7 @@ def test_written_descriptions_mean_the_same():
             "formation": "4-4-2", "changes": [{"when": {"from_minute": 60}, "team": {"tempo": "slow"}}]}
     text = write_tactic(data)
     assert text.startswith("name: Red Lions\nformation: 4-4-2\nteam:\n  tempo: fast\n") and "code: |\n  def corner(g):" in text
-    assert "ST" not in text
+    assert "ST" not in text and "- when: {from_minute: 60}\n  team:\n    tempo: slow" in text
     assert read_tactic(text) == {key: value for key, value in data.items() if key != "players"}
 
 
