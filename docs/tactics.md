@@ -34,6 +34,8 @@ changes:
 
 You can also put the file into the `strategies/` folder of the data directory. From then on it is a strategy like any other: a team can play it, and it takes part in matches, series, cups, leagues and [tactics packs](packs.md).
 
+A model can write the description for you: **With an LLM**, *The model writes: Settings (no code)*. It gets all settings below, the pages of the tactics guide that your request names, and the squad if you choose a team. A wrong word goes back to it with the correction. This needs about a third of the prompt of a generated program, and you can change the result in the form.
+
 ## What inherits from what
 
 base tactic → `style` → `team` → `role` → the player's own settings. Each level counts more than the one before; whatever it does not mention stays as it was. When the base tactic gets better, every described team does.

@@ -798,7 +798,7 @@ let newSubViewState = {
   llmForm: {
     name: '',
     prompt: '',
-    language: 'python',
+    language: 'tactic',
     isDirty: false,
     isGenerating: false,
     generatedCode: null,
@@ -829,7 +829,7 @@ function resetNewSubViewState() {
   newSubViewState.llmForm.generatedCode = null;
   newSubViewState.llmForm.generationError = null;
   newSubViewState.blankForm.language = 'python';
-  newSubViewState.llmForm.language = 'python';
+  newSubViewState.llmForm.language = 'tactic';
 }
 
 function renderNewSubView() {
@@ -1012,8 +1012,9 @@ function renderLLMPreGenerateBody() {
   return `
     <div class="llm-mode">
       <div class="language-selector" style="margin-bottom:10px;display:flex;gap:8px;align-items:center">
-        <label for="llm-language-select" style="color:var(--ink-dim);font-size:12px">Language</label>
+        <label for="llm-language-select" style="color:var(--ink-dim);font-size:12px">The model writes</label>
         <select id="llm-language-select" class="sel" onchange="switchLLMLanguage(this.value)">
+          <option value="tactic" ${newSubViewState.llmForm.language === 'tactic' ? 'selected' : ''}>Settings (no code)</option>
           <option value="python" ${newSubViewState.llmForm.language === 'python' ? 'selected' : ''}>Python</option>
           <option value="javascript" ${newSubViewState.llmForm.language === 'javascript' ? 'selected' : ''}>JavaScript</option>
           <option value="rust" ${newSubViewState.llmForm.language === 'rust' ? 'selected' : ''}>Rust</option>
@@ -1087,6 +1088,7 @@ function renderLLMPreGenerateBody() {
 // .hljs-* spans; plain escaped text when the library did not load.
 function highlightCode(code, language) {
   const safe = (code || '');
+  if (language === 'tactic') return esc(safe);
   if (typeof window !== 'undefined' && window.hljs) {
     return window.hljs.highlight(safe, { language: languageHljsId(language) }).value;
   }
@@ -1138,7 +1140,7 @@ function renderLLMPostGenerateBody() {
   return `
     <div class="llm-mode">
       <div class="llm-generated-container">
-        <div class="generated-code-label">Generated Code</div>
+        <div class="generated-code-label">${newSubViewState.llmForm.language === 'tactic' ? 'Described tactic' : 'Generated Code'}</div>
         <div class="code-editor">
           <div class="line-numbers" id="generated-line-numbers"></div>
           <pre class="generated-code-preview hljs" id="generated-code-preview"><code class="${languageClass(newSubViewState.llmForm.language)}">${highlightCode(newSubViewState.llmForm.generatedCode || '', newSubViewState.llmForm.language)}</code></pre>
@@ -1531,6 +1533,7 @@ async function loadLLMTemplate() {
   const lang = newSubViewState.llmForm.language;
   const mode = lang === 'javascript' ? 'generation-js'
              : lang === 'rust' ? 'generation-rust'
+             : lang === 'tactic' ? 'generation-tactic'
              : 'generation';
   try {
     const response = await fetch(`/api/strategies/llm-template?mode=${mode}`);

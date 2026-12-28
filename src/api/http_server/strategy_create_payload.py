@@ -28,7 +28,7 @@ class StrategyMetaPayload(BaseModel):
     # Required when created_by == "llm". Validation happens at the strategy_library layer.
     prompt: Optional[str] = Field(default=None, max_length=MAX_PROMPT_CHARS)
     template_version: Optional[str] = Field(default=None, max_length=32)
-    language: Literal["python", "javascript", "rust"] = "python"
+    language: Literal["python", "javascript", "rust", "tactic"] = "python"
     # Generation performance metrics — sent by the UI after a successful generate call
     generation_latency_ms: Optional[float] = None
     generation_input_tokens: Optional[int] = None
@@ -53,7 +53,7 @@ class TacticsMatchPayload(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
-    language: Literal["python", "javascript", "rust"] = "python"
+    language: Literal["python", "javascript", "rust", "tactic"] = "python"
 
 
 class TacticCheckPayload(BaseModel):
@@ -79,7 +79,7 @@ class StrategyGeneratePayload(BaseModel):
     prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     provider: Optional[str] = None  # Built-in (openai/anthropic/gemini) or custom name
     model: Optional[str] = None
-    language: Literal["python", "javascript", "rust"] = "python"
+    language: Literal["python", "javascript", "rust", "tactic"] = "python"
     # Optional fields for custom providers (e.g., ollama, vllm)
     provider_type: Optional[str] = None  # "openai_compatible" for custom providers
     team: Optional[str] = Field(default=None, pattern=TEAM)  # the model gets this team's squad

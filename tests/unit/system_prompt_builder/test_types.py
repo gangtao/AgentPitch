@@ -15,13 +15,13 @@ from src.foundation.system_prompt_builder import PromptMode, PromptResult
 
 
 class TestAC1PromptModeMembership:
-    def test_exactly_three_members(self):
-        assert len(PromptMode) == 3
+    def test_one_member_per_language(self):
+        assert len(PromptMode) == 4
 
     def test_member_names(self):
         names = set(PromptMode.__members__.keys())
         assert names == {
-            "GENERATION", "GENERATION_JS", "GENERATION_RUST",
+            "GENERATION", "GENERATION_JS", "GENERATION_RUST", "GENERATION_TACTIC",
         }
 
 

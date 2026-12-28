@@ -16,6 +16,7 @@ class PromptMode(Enum):
     GENERATION = "generation"
     GENERATION_JS = "generation-js"
     GENERATION_RUST = "generation-rust"
+    GENERATION_TACTIC = "generation-tactic"      # a description in YAML, no code (src/tactic)
 
 
 @dataclass(frozen=True)

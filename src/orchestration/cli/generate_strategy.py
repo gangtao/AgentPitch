@@ -56,8 +56,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--provider", required=True, help="Provider name (built-in: openai/anthropic/gemini, or custom)")
     p.add_argument("--model", required=True, help="Provider-specific model id (e.g. gpt-4o, claude-sonnet-4-6)")
     p.add_argument("--data-dir", required=True, help="Path to data directory (used to read .secrets.json)")
-    p.add_argument("--language", default="python", choices=["python", "javascript", "rust"],
-                   help="Target language for the generated strategy")
+    p.add_argument("--language", default="python", choices=["python", "javascript", "rust", "tactic"],
+                   help="Target language for the generated strategy; tactic: a description in YAML instead of code")
     p.add_argument("--provider-type", default=None, help="Provider type for custom providers (e.g., openai_compatible)")
     p.add_argument("--base-url", default=None, help="Custom API endpoint URL for OpenAI-compatible providers")
     return p
@@ -365,6 +365,9 @@ async def _generate(args: argparse.Namespace) -> dict:
         elif args.language == "rust":
             from src.foundation.code_generation_pipeline.extraction import extract_decide_code_rust
             code, extract_err = extract_decide_code_rust(response_text)
+        elif args.language == "tactic":
+            from src.foundation.code_generation_pipeline.extraction import extract_tactic
+            code, extract_err = extract_tactic(response_text)
         else:
             code, extract_err = extract_decide_code(response_text)
         if extract_err is not None or code is None:
@@ -381,6 +384,16 @@ async def _generate(args: argparse.Namespace) -> dict:
                          head, tail, len(response_text))
             continue
 
+        source = code       # what the sandbox runs
+        if args.language == "tactic":
+            from src.tactic import TacticError, compile_tactic
+            try:
+                source = compile_tactic(code)
+            except TacticError as error:
+                last_err = f"the description cannot be used: {error}"
+                active_prompt = _repair_prompt(prompt_result.text, code, last_err)
+                continue
+
         if args.language == "javascript":
             from src.foundation.sandbox.quickjs_sandbox import QuickJSSandbox
             sandbox = QuickJSSandbox()
@@ -389,7 +402,7 @@ async def _generate(args: argparse.Namespace) -> dict:
             sandbox = WasmtimeSandbox()
         else:
             sandbox = RestrictedPythonSandbox()
-        compile_result = sandbox.compile("standalone", code)
+        compile_result = sandbox.compile("standalone", source)
         if compile_result.status != ExecutionStatus.SUCCESS:
             last_err = _describe("compile_error", compile_result)
             active_prompt = _repair_prompt(prompt_result.text, code, last_err)
