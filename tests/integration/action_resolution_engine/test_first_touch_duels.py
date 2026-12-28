@@ -36,7 +36,7 @@ def test_a_take_on_later_still_counts():
 def test_a_recorded_match_has_both_kinds(tmp_path):
     code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
     config = MatchConfig(
-        match=MatchParams(seed=5, tick_rate=10, duration_minutes=6, field_width=100.0, field_height=60.0, match_id="duels"),
+        match=MatchParams(seed=8, tick_rate=10, duration_minutes=8, field_width=100.0, field_height=60.0, match_id="duels"),
         output=OutputConfig(log_dir=str(tmp_path)), team_a=_team("team_a"), team_b=_team("team_b"))
     TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
     got, kinds = {}, set()

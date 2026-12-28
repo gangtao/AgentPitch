@@ -53,6 +53,10 @@ PATH_SECONDS = 5.0
 
 # How long a dribbled-past defender needs to get back into the duel.
 BEATEN_SECONDS = 1.0
+# How a defender stands up to a dribbler depends on how much of his own run he would have to undo to stay with
+# him: at this speed (m/s) the ratings alone count, and every further m/s costs him this share.
+FOOTING_EVEN = 1.8
+FOOTING_PER_MS = 0.1
 
 THROW_HEIGHT = 2.0
 THROW_MAX_SPEED = 17.0
@@ -65,7 +69,7 @@ SHOT_TRAP_SHARE = 0.2            # stopping a shot dead is much rarer than block
 SHOT_HEIGHT_SPREAD = 0.25        # rad at zero skill, before the spread exponent
 
 # Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
-KEEPER_REACTION = 0.25
+KEEPER_REACTION = 0.27
 KEEPER_DIVE_SPEED = 4.02
 KEEPER_FULL_VIEW = 0.25          # seconds after his reaction in which pace still surprises him
 KEEPER_BODY_REACH = 0.8
@@ -257,6 +261,17 @@ class Physics3D:
         speed = math.hypot(*self.gsm.state.players[pid]["velocity"]) / self._dt
         loss = 1.0 - body.running_control(speed, body.technique(player))
         return 1.0 - self.are._sim_float("carry_risk", 1.0) * loss
+
+    def footing(self, carrier: dict, defender: dict) -> float:
+        """How well the defender is placed for the duel, 1 = neither good nor bad (issue #302).
+
+        One who stands his ground, backs off before the carrier or runs along with him has it easy. One who comes in
+        at full speed while the carrier stops or cuts must first undo his own run.
+        """
+        # as they were before they ran into each other
+        (ax, ay), (bx, by) = carrier["velocity"], defender["velocity"]
+        wrong = min(math.hypot(ax - bx, ay - by), math.hypot(bx, by)) / self._dt
+        return max(0.6, min(1.3, 1.0 + FOOTING_PER_MS * (FOOTING_EVEN - wrong)))
 
     def speed_of(self, pid: str) -> float:
         """Current speed in m/s."""
