@@ -219,3 +219,23 @@ def test_a_taker_who_was_chosen_late_runs_all_the_way(build):  # noqa: F811
             break
     assert gsm.state.ball["carrier_id"] == "team_a_2"
     assert max(math.dist(a, b) for a, b in zip(where, where[1:])) < 1.3
+
+
+@pytest.mark.parametrize("spot, from_", [((78.0, 32.0), (70.0, 40.0)), ((78.0, 32.0), (78.0, 32.0))])
+def test_the_taker_waits_behind_the_ball_and_runs_up_once(build, spot, from_):  # noqa: F811
+    """He used to run through the ball and back until the time was over."""
+    gsm, are, sandbox = build(seed=1)
+    _place(gsm, team_a_3=from_)
+    kicker = _award(gsm, are, spot)["kicker_id"]
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    sandbox.actions[kicker] = Shoot(angle=0.0, power=20.0)
+    ball, away = are._restart_walk["spot"], []
+    for tick in range(1, 130):
+        records = are.resolve_tick(tick, [])
+        if any(r.get("action") == "Shoot" for r in records.values()):
+            break
+        away.append(math.dist(gsm.state.players[kicker]["position"], ball))
+        assert are._restart_walk is None or tick < 30 or away[-1] < 0.6 or gsm.state.players[kicker]["position"][0] < ball[0], "not past the ball"
+    waiting = away[-30:-12]
+    assert max(waiting) - min(waiting) < 0.3 and 1.5 < waiting[0] < 3.5, away

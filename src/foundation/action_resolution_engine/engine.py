@@ -46,6 +46,9 @@ DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
 RESTART_STUCK_TICKS = 10
+# With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
+RUN_UP = 2.5
+RUN_UP_TICKS = 8
 RESTART_GRACE_TICKS = 100
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
@@ -289,7 +292,7 @@ class ActionResolutionEngine:
         self._watch_penalty_keeper(actions, snap)
         validated_actions, validation_reasons = self._validate_actions(actions, snap, tick)
 
-        engine_moves = self._restart_moves(snap, actions)
+        engine_moves = self._restart_moves(snap, actions, tick)
         for pid, (move, _) in engine_moves.items():
             validated_actions[pid] = move
             validation_reasons.pop(pid, None)
@@ -1044,7 +1047,7 @@ class ActionResolutionEngine:
         sim = getattr(getattr(self.gsm, "config", None), "simulation", None)
         return getattr(sim, name, False) is True
 
-    def _restart_moves(self, snap: dict, actions: dict[str, Any]) -> dict[str, tuple[Any, str]]:
+    def _restart_moves(self, snap: dict, actions: dict[str, Any], tick: int) -> dict[str, tuple[Any, str]]:
         """The only movement the engine imposes: what the Laws ask for at a dead ball.
 
         The taker goes to the ball, opponents leave the exclusion zone. Everything else a player does is up to his strategy (#287).
@@ -1073,11 +1076,28 @@ class ActionResolutionEngine:
             moves.update(self._penalty_moves(snap))
         if self._restart_walk is not None:
             kicker = self._restart_walk["kicker"]
-            spot = self._restart_walk["spot"]
-            pos = snap["players"][kicker]["position"]
-            moves[kicker] = (Move(dx=spot[0] - pos[0], dy=spot[1] - pos[1], speed=1.0),
-                             "restart_walk")
+            moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
         return moves
+
+    def _taker_move(self, taker: dict, field: dict, tick: int) -> Any:
+        """He goes to the ball and stands there. If there is time he steps back for his run-up and starts it when he may kick."""
+        from src.foundation.action import Move
+
+        walk = self._restart_walk
+        spot = walk["spot"]
+        ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
+        kind = (self._restart or {}).get("type")
+        if kind in ("free_kick", "penalty") and ready - tick > RUN_UP_TICKS:
+            side = "team_b" if taker["team"] == "team_a" else "team_a"
+            goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
+            away = math.dist(goal, spot) or 1.0
+            walk["nearest"] = math.inf      # the run-up is a new way to the ball
+            return self._walk_to(taker, (spot[0] - (goal[0] - spot[0]) / away * RUN_UP, spot[1] - (goal[1] - spot[1]) / away * RUN_UP))
+        dx, dy = spot[0] - taker["position"][0], spot[1] - taker["position"][1]
+        running_up = kind in ("free_kick", "penalty") and walk.get("wait", 0) > RUN_UP_TICKS
+        if ready > tick and not (running_up and math.hypot(dx, dy) > RESTART_ARRIVAL_RADIUS):
+            return self._walk_to(taker, spot)       # no hurry: he does not run past the ball
+        return Move(dx=dx, dy=dy, speed=1.0)
 
     @staticmethod
     def _walk_to(player: dict, spot: tuple[float, float]) -> Any:
