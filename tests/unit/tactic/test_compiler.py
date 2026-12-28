@@ -370,3 +370,25 @@ def test_a_dribbler_stops_or_cuts_when_a_man_comes_in():
     good = _dribble(True, 19)
     assert len(good) > 10
     assert tricks(good) > 0.5
+
+
+def test_nobody_shoots_from_his_own_half():
+    """Told to shoot often, from distance and as a good finisher he still needs a chance."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    source = compile_tactic("formation: 4-3-3\nteam: {long_shots: often, shooting: shoot_early}\nplayers: {LB: {shooting: more}, LCM: {shooting: more}}")
+    for me, x, y in (("team_a_1", 35.0, 5.0), ("team_a_1", 50.0, 5.0), ("team_a_5", 55.0, 45.0), ("team_a_5", 66.0, 34.0)):
+        state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                         "position": (1.0 if t == "team_a" else 104.0, 34.0) if i == 0 else (30.0 if t == "team_a" else 80.0, 4.0 + 6.0 * i)}
+                            for t in ("team_a", "team_b") for i in range(11)}
+        state["players"][me].update(position=(x, y), has_ball=True, shooting=19)
+        state["ball"].update(position=(x, y), velocity=(0.0, 0.0), carrier_id=me, possession="team_a", path=[], height=0.0)
+        for tick in range(100, 130):
+            sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+            sandbox.compile(me, source)
+            state.update(my_team="team_a", my_player_id=me, tick=tick, ticks_remaining=10700)
+            result = sandbox.execute(me, state, {**player, **state["players"][me], "cooldown_remaining": 0}, [])
+            assert result.status.name == "SUCCESS", result.error_message
+            assert type(result.action).__name__ != "Shoot", (x, y)
