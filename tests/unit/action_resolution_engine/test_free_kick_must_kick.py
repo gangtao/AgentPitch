@@ -134,7 +134,6 @@ class TestBallNotInPlay:
         snap = base_snap()
         wire_player_state(eng, snap)
         eng.gsm.state.ball = dict(snap["ball"])
-        eng.gsm.config.simulation.tackle_settle_grace_ticks = 0
         eng.gsm.config.simulation.tackle_range = 2.0
         # Defender adjacent to the kicker.
         snap["players"]["team_b_1"]["position"] = (50.5, 30.0)

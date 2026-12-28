@@ -44,6 +44,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "won": (0, -80, 80, "ticks after winning the ball: + quickly forward, - keep it first"),
     "hunters": (2, 1, 4, "how many go to the man on the ball"),
     "tackle": (1.0, 0.5, 1.5, "from how far he tackles"),
+    "force": (1.0, 0.2, 1.5, "how hard he goes in: more balls won, more fouls"),
     "man": (0.0, 0.0, 1.0, "0 zonal marking, 1 man to man"),
     "gap": (1.6, 0.8, 4.0, "metres between a marker and his man"),
     "compact": (1.0, 0.75, 1.3, "width of the team without the ball"),
@@ -119,7 +120,7 @@ TEAM = _all(
     Setting("tightness", "Without the ball", "How tight", "Distance between a marker and his man, and from how far he picks him up.", {
         "loose": {"mark": 0.25, "gap": 2.8}, "normal": {}, "tight": {"mark": 0.85, "gap": 1.1}}),
     Setting("tackling", "Without the ball", "Tackling", "Stay on your feet, or go in hard: more balls won, more fouls.", {
-        "stay_on_feet": {"tackle": 0.65}, "normal": {}, "hard": {"tackle": 1.35}}),
+        "stay_on_feet": {"tackle": 0.65, "force": 0.8}, "normal": {}, "hard": {"tackle": 1.35, "force": 1.2}}),
     Setting("block_width", "Without the ball", "Width of the block", "Narrow closes the middle, wide closes the wings.", {
         "narrow": {"compact": 0.82}, "normal": {}, "wide": {"compact": 1.18}}),
     # ---- transitions
@@ -169,7 +170,7 @@ PLAYER = _all(
     Setting("marking", "Without the ball", "Marking", "Guard the zone, or stay close to a man.", {
         "zonal": {"man": 0.0}, "normal": {}, "tight": {"man": 0.6, "gap": 1.0, "mark": 0.9}}),
     Setting("tackling", "Without the ball", "Tackling", "Stay on his feet, or go in hard.", {
-        "stay_on_feet": {"tackle": 0.65}, "normal": {}, "hard": {"tackle": 1.35}}),
+        "stay_on_feet": {"tackle": 0.65, "force": 0.8}, "normal": {}, "hard": {"tackle": 1.35, "force": 1.2}}),
 )
 OPPONENTS = {"playmaker": "their midfielder who passes best", "striker": "their forward who shoots best",
              "dribbler": "their best dribbler"}
