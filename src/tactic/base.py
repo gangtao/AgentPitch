@@ -11,6 +11,7 @@ SLOTS = None      # line and side (+ = left) of each player in roster order; Non
 SLOTS_BACK = None      # the same without the ball
 PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
 # --- end of description ---
+KEEPER = {True: (2.9, 5.2, 10.1, 14.8, 19.7, 22.3, 22.3), False: (1.6, 2.3, 4.5, 8.0, 13.0, 17.0, 17.0)}      # metres off his line, by where the ball is
 HOOKS = {}      # the team's own code: name of the moment → function
 NOTES = {}      # what that code wants to remember
 # we attack, my run ends, my next run starts, its y, where I offer myself, when I look again, my form of the moment, until when, whom I help,
@@ -577,7 +578,16 @@ def decide(game_state, player_state, history):
             k, spot = reach(pos, 0.6)
             if k < 36 and adv(spot) < 0.075 and abs(spot[1] - gy) < 8 and near_opp(spot) > 0.8:
                 return meet()
-        out = 2.0 + max(0.0, ba - 0.35) * W * 0.28 * T["line"]
+        if cid is None and kicker is None and 0.02 < ba < 0.42 and ball["height"] < 2.2:
+            # a ball behind the back line: he sweeps up when he is there clearly before their nearest man
+            k, spot = reach(pos, 0.045 * player_state["speed"])
+            if adv(spot) < 0.34 and k + 4 < min([reach(o["position"], 0.05 * o["speed"])[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
+                    [reach(p["position"], 0.05 * p["speed"])[0] for q, p in mates] or [99]):
+                return meet()
+        # how far he stands off his line: tracking data of real matches, further with a high back line
+        k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
+        far = KEEPER[attacking]
+        out = (far[int(k)] + (far[int(k) + 1] - far[int(k)]) * (k - int(k))) * (0.7 + 0.6 * T["line"])
         bd = max(1.0, abs(bp[0] - own_x))
         if ba < 0.25:
             out = min(4.0, bd * 0.3)
@@ -586,8 +596,8 @@ def decide(game_state, player_state, history):
             out, aside = 2.0, aside * 0.3   # a cross is coming: near the middle, ready to come out
         t = (own_x + d * out, gy + aside)
         # no small steps all the time: he moves when he is well off his spot
-        MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.0)
-        return go(t) if MEM[1] else Hold()
+        MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.0 if out < 6.0 else 2.0)
+        return go(t, 1.0 if ba < 0.45 and not attacking else 0.5) if MEM[1] else Hold()
 
     # ---------- taking a restart ----------
     if player_state["has_ball"] and kicker == me_id:
