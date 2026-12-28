@@ -532,7 +532,31 @@ def decide(game_state, player_state, history):
                 break       # nobody else gets there: no need to sprint
         dx, dy = spot[0] - pos[0], spot[1] - pos[1]
         m = (dx * dx + dy * dy) ** 0.5
-        return Hold() if m < 0.3 else Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / top)))
+        touch = first_touch(spot) if t < 0.7 else None
+        if m < 0.3:
+            return Move(dx=d, dy=0.0, speed=0.01, touch=touch) if touch else Hold()
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / top)), touch=touch)
+
+    def first_touch(spot):
+        """What to do with a high ball: at goal, across to a better placed man, or on to one who is free."""
+        r, aside = dist(spot, (opp_x, gy)), abs(spot[1] - gy)
+        free = [(near_opp(ahead_of(p)), p) for q, p in mates if p["role"] != "GK" and 3.0 < dist(p["position"], spot) < 16.0]
+        if r < 13.0 and adv(spot) < 0.995:
+            if aside > 6.0:
+                # from a poor angle he heads it back across the goal to a man in front of it
+                inside = [p for n, p in free if abs(p["position"][1] - gy) < 4.5 and dist(p["position"], (opp_x, gy)) < r and adv(p["position"]) < max(off, ba)]
+                if inside:
+                    return Pass(target_pos=ahead_of(inside[0]), power=8)
+            return Shoot(angle=57.3 * (2.4 if near_side() else -2.4) / max(r, 4.0), power=15, height=0.6)
+        if adv(spot) > 0.25 and near_opp(spot) < 2.5 and free:
+            best, bs = None, -9.0
+            for n, p in free:
+                s = min(n, 6.0) + 25.0 * (adv(p["position"]) - adv(spot)) - 0.15 * abs(dist(p["position"], spot) - 8.0)
+                if s > bs and adv(p["position"]) < max(off, ba) + 0.01:
+                    best, bs = p, s
+            if best is not None:
+                return Pass(target_pos=ahead_of(best), power=8)
+        return None
 
     def opponent(who):
         """The opponent a player has been told to mark: a shirt number, or the best of them at something."""

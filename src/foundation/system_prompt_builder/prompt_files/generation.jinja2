@@ -1,4 +1,4 @@
-{# version: 2.25 #}
+{# version: 2.26 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -152,7 +152,7 @@ while you attack towards smaller x. So the side of a point is
 left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 8: ACTION SPACE ===
-7 action types: Move(dx, dy, speed), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold(), Take().
+7 action types: Move(dx, dy, speed, touch=None), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold(), Take().
 Validation: non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
 SHOOTING DISCIPLINE (avoid the "dead zone", which makes a team log ZERO shots
@@ -179,7 +179,14 @@ WHAT WORKS (measured over hundreds of simulated matches):
   - Pick receivers with 8 or more units of space: 91% success, against 73% with
     3-5. Team-mates without the ball should move to where the path is open.
   - A wide player near the opponent's goal line crosses to a tall, strong header
-    or cuts the ball back. A header inside 9 scores one time in four.
+    or cuts the ball back.
+    A header inside 9 scores one time in four.
+  - FIRST TOUCH: Move(dx, dy, speed, touch=action)
+    says what he does with a loose ball that reaches him: a Shoot heads a high
+    ball at the goal (angle and height choose the spot), a Pass heads it to a place, a Clear
+    knocks it away at once, high or low. Without it he heads at goal when near
+    it, away in front of his own, else to the nearest team-mate; a low ball in
+    front of his own goal he puts behind when an opponent is close.
 
 SHARE THE SHOTS: do not funnel every attack through one forward. A lone striker
 is the most central player on most ticks, so if everyone feeds him he ends up
