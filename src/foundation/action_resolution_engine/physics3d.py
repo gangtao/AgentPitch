@@ -26,7 +26,6 @@ from src.core.physics.ball import (
     near_frame,
     step,
 )
-from src.foundation.action import Hold, Move
 from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.simulation_utils import hash_01
 
@@ -48,8 +47,9 @@ BLOCKED_LANE = 0.8
 # A pass aimed this close to a team-mate is meant for him.
 RECEIVER_RADIUS = 3.0
 
-# An opponent this close to where the ball can be met makes it a race.
-CONTESTED_RADIUS = 5.0
+# Path of a loose ball that strategies are given: one point every so many seconds, for so long.
+PATH_STEP = 0.2
+PATH_SECONDS = 5.0
 
 # How long a dribbled-past defender needs to get back into the duel.
 BEATEN_SECONDS = 1.0
@@ -74,12 +74,6 @@ KEEPER_HEIGHT = 1.88
 
 HEADER_SHOT_RANGE = 13.0
 
-# Fastest run (m/s) from which a player strikes the ball without setting himself.
-PASS_SETUP_SPEED = 2.0
-SHORT_PASS_SETUP_SPEED = 3.0
-SHOT_SETUP_SPEED = 4.5
-SHORT_PASS = 10.0
-RUSHED_RADIUS = 1.8
 # Seconds a player reacts sooner per point of anticipation above his skill.
 ANTICIPATION = 0.03
 # A moment of genius: a kick or a trick nobody expects. Chance per kick and point
@@ -135,14 +129,9 @@ class Physics3D:
         self._surprise = 0.0
         # (carrier, defender) → tick at which the defender was beaten.
         self._beaten: dict[tuple[str, str], int] = {}
-        # Per player: direction of the last move and where it was reversed.
-        self._heading: dict[str, tuple[float, float]] = {}
-        self._mark: dict[str, tuple[float, float]] = {}
         # The ball after it has left the pitch, until play restarts.
         self._dead: BallState | None = None
         self._dead_in_net = False
-        # Players taking the pace off before a kick: (first tick, latest tick).
-        self._setup: dict[str, tuple[int, int]] = {}
 
     # ── helpers ──────────────────────────────────────────────────────
 
@@ -230,8 +219,6 @@ class Physics3D:
             else:
                 dx, dy = displacements.get(pid, (0.0, 0.0))
                 wanted = (dx / dt, dy / dt)
-                if pid != carrier:
-                    wanted = self._ease_into_mark(pid, p["position"], wanted)
             push = body.acceleration_for(p["speed"]) * self.are._injury_factor(p)
             top = body.TOP_SPEED_PER_POINT * p["speed"]
             if sprint_seconds > 0.0 and pid not in coasting:
@@ -275,28 +262,6 @@ class Physics3D:
         """Current speed in m/s."""
         return math.hypot(*self.gsm.state.players[pid]["velocity"]) / self._dt
 
-    def must_set_himself(self, pid: str, kick: str, distance: float, snap: dict, tick: int) -> bool:
-        """Is this player still running too fast to play the ball he wants to play?
-
-        He takes the pace off first, unless the pass is short or an opponent is
-        on top of him. `kick_setup_ticks` limits how long that can take.
-        """
-        longest = int(self.are._sim_float("kick_setup_ticks", 5))
-        limit = SHOT_SETUP_SPEED if kick == "Shoot" else (
-            SHORT_PASS_SETUP_SPEED if distance < SHORT_PASS else PASS_SETUP_SPEED)
-        x, y = self.gsm.state.players[pid]["position"]
-        team = snap["players"][pid]["team"]
-        rushed = any(p["team"] != team and math.hypot(p["position"][0] - x, p["position"][1] - y) < RUSHED_RADIUS
-                     for p in snap["players"].values())
-        if longest <= 0 or rushed or self.speed_of(pid) <= limit:
-            self._setup.pop(pid, None)
-            return False
-        started, last = self._setup.get(pid, (tick, tick))
-        if tick - last > 2:
-            started = tick                       # an earlier kick he thought better of
-        self._setup[pid] = (started, tick)
-        return tick - started < longest
-
     def kick_error(self, pid: str, heading: float, technique: float) -> float:
         """Factor on the error of a kick: 1 when standing, more on the run."""
         vx, vy = self.gsm.state.players[pid]["velocity"]
@@ -318,34 +283,6 @@ class Physics3D:
         self._touched(tick)
         return True
 
-    def _ease_into_mark(self, pid: str, pos: tuple[float, float],
-                        wanted: tuple[float, float]) -> tuple[float, float]:
-        """Brake in time for a spot the player has just run past.
-
-        Strategies send only a direction, so nobody knows the destination on
-        the first approach. When the order flips to "go back", the spot is
-        where it flipped; without this, players would swing around it forever.
-        """
-        speed = math.hypot(*wanted)
-        if speed < 1.0:
-            return wanted
-        heading = (wanted[0] / speed, wanted[1] / speed)
-        last = self._heading.get(pid)
-        self._heading[pid] = heading
-        if last is not None and last[0] * heading[0] + last[1] * heading[1] < -0.3:
-            self._mark[pid] = pos
-        mark = self._mark.get(pid)
-        if mark is None:
-            return wanted
-        dx, dy = mark[0] - pos[0], mark[1] - pos[1]
-        distance = math.hypot(dx, dy)
-        if distance > 8.0 or (distance > 1.0
-                              and dx * heading[0] + dy * heading[1] < 0.5 * distance):
-            del self._mark[pid]
-            return wanted
-        limit = max(1.0, body.braking_speed(distance, speed))
-        return (heading[0] * limit, heading[1] * limit) if limit < speed else wanted
-
     def recovering(self, carrier: str, defender: str, tick: int) -> bool:
         """A beaten defender must stop and turn before he can challenge again."""
         return tick - self._beaten.get((carrier, defender), -10**9) < BEATEN_SECONDS / self._dt
@@ -358,113 +295,44 @@ class Physics3D:
     def beat(self, carrier: str, defender: str, tick: int) -> None:
         self._beaten[(carrier, defender)] = tick
 
-    def pursuit_moves(self, actions: dict[str, Any], snap: dict) -> dict[str, Any]:
-        """Run to where a loose ball can be reached, not to where it is now.
+    def ball_path(self, snap: dict) -> list[tuple[float, float, float]]:
+        """Where a loose ball will be if nobody touches it: (x, y, height) every PATH_STEP seconds.
 
-        Applies to the team-mate a pass was meant for and to anyone whose own
-        strategy already sends him after the ball; nobody else is redirected.
+        Every player is told, as everybody can see a ball fly. What to do about
+        it is up to him. Empty while somebody has the ball.
         """
-        ball = self._load_ball()
-        if snap["ball"].get("carrier_id") is not None or ball.speed < 1.0:
-            return {}
-        # A player who was offside when it was played leaves it alone.
-        offside = self.are._offside_pids_at_pass
-        moves: dict[str, Any] = {}
-        path: list[tuple[float, float, float]] | None = None
-        for pid, action in actions.items():
-            p = snap["players"][pid]
-            if not isinstance(action, (Move, Hold)) or pid in offside:
-                continue
-            if pid != self._receiver and not self._chases(action, p["position"], ball):
-                continue
-            if path is None:
-                path = self._predict(ball)
-            # Unhurried first: a player who meets the ball at full tilt runs
-            # past it. Sprint only when an opponent could get there too.
-            target, seconds = self._meeting_point(p, path, 0.65)
-            rivals = (q for q in snap["players"].values() if q["team"] != p["team"])
-            if any(math.dist(q["position"], target) < CONTESTED_RADIUS for q in rivals):
-                target, seconds = self._meeting_point(p, path, 1.0)
-            dx, dy = target[0] - p["position"][0], target[1] - p["position"][1]
-            gap = math.hypot(dx, dy)
-            if gap < 0.3:
-                moves[pid] = Hold()
-                continue
-            top = max(1.0, p["speed"] * body.TOP_SPEED_PER_POINT)
-            moves[pid] = Move(dx=dx, dy=dy, speed=max(0.05, min(1.0, gap / max(0.1, seconds) / top)))
-        return moves
-
-    @staticmethod
-    def _chases(action: Any, pos: tuple[float, float], ball: BallState) -> bool:
-        if not isinstance(action, Move) or action.speed < 0.6:
-            return False
-        dx, dy = ball.x - pos[0], ball.y - pos[1]
-        reach = math.hypot(dx, dy) * math.hypot(action.dx, action.dy)
-        return reach > 1e-9 and (dx * action.dx + dy * action.dy) / reach > 0.97
-
-    def _predict(self, ball: BallState) -> list[tuple[float, float, float]]:
-        """Ball positions every tenth of a second until it stops or leaves."""
-        ahead, pitch, surface = ball.copy(), self._pitch(), self._surface
-        path = []
-        for i in range(250):
-            if i % 5 == 0:
-                path.append((ahead.x, ahead.y, ahead.z))
-            step(ahead, 0.02, surface)
-            if not (0.0 <= ahead.x <= pitch.width and 0.0 <= ahead.y <= pitch.height):
+        if snap["ball"].get("carrier_id") is not None:
+            return []
+        ball, pitch, surface = self._load_ball(), self._pitch(), self._surface
+        path = [(ball.x, ball.y, ball.z)]
+        steps = round(PATH_STEP / 0.02)
+        for _ in range(round(PATH_SECONDS / PATH_STEP)):
+            if ball.speed < 0.2:
                 break
-            if ahead.speed < 0.2:
-                path.append((ahead.x, ahead.y, ahead.z))
+            for _ in range(steps):
+                step(ball, 0.02, surface)
+            path.append((ball.x, ball.y, ball.z))
+            if not (0.0 <= ball.x <= pitch.width and 0.0 <= ball.y <= pitch.height):
                 break
         return path
 
-    def _meeting_point(self, player: dict, path: list,
-                       effort: float) -> tuple[tuple[float, float], float]:
-        """First point of the ball's path the player can reach in time at
-        `effort` times his top speed, and the seconds until the ball is there."""
-        x, y = player["position"]
-        vx, vy = (c / self._dt for c in player["velocity"])
-        top = max(1.0, effort * player["speed"] * body.TOP_SPEED_PER_POINT
-                  * self.are._injury_factor(player))
-        settle = 0.5 * top / body.acceleration_for(player["speed"])
-        reach = self._reach(player)
-        for i, (bx, by, bz) in enumerate(path):
-            t = i * 0.1
-            if bz > reach:
-                continue
-            # Momentum carries him for a moment; then he needs time to get going.
-            gap = math.hypot(bx - (x + vx * 0.2), by - (y + vy * 0.2)) - 0.6
-            if gap <= 0.0 or settle + gap / top <= t + 0.2:
-                return (bx, by), t
-        return path[-1][:2], len(path) * 0.1
-
     # ── kicks ────────────────────────────────────────────────────────
 
-    def lead_receiver(self, passer: dict, snap: dict, target: tuple[float, float],
-                      landing: tuple[float, float], power: float,
-                      loft: float) -> tuple[tuple[float, float], str | None]:
-        """Play the ball in front of a running team-mate, not behind him.
+    def intended_receiver(self, passer: dict, snap: dict, target: tuple[float, float],
+                          power: float, loft: float) -> str | None:
+        """The team-mate a pass is meant for: he is at `target` when it arrives, if he keeps running."""
+        launch = self.pass_velocity(passer, target, power, loft)
+        flight = kicks.travel_time(launch["velocity"], launch["height"],
+                                   math.dist(passer["position"], target), self._surface)
 
-        Strategies aim at where the receiver stands now, which was fine when
-        every pass arrived almost at once. `target` is what the strategy asked
-        for, `landing` includes the passer's error. Returns the new landing
-        point and the receiver.
-        """
-        mates = [(math.dist(p["position"], target), pid) for pid, p in snap["players"].items()
+        def gap(p: dict) -> float:
+            vx, vy = (c / self._dt for c in p["velocity"])
+            x, y = p["position"]
+            return min(math.dist((x, y), target), math.dist((x + vx * flight, y + vy * flight), target))
+
+        mates = [(gap(p), pid) for pid, p in snap["players"].items()
                  if p["team"] == passer["team"] and pid != passer["player_id"]]
-        if not mates or min(mates)[0] > RECEIVER_RADIUS:
-            return landing, None
-        receiver = min(mates)[1]
-        runner = snap["players"][receiver]
-        vx, vy = (c / self._dt for c in runner["velocity"])
-        pitch = self._pitch()
-        aim = landing
-        for _ in range(2):
-            launch = self.pass_velocity(passer, aim, power, loft)
-            flight = kicks.travel_time(launch["velocity"], launch["height"],
-                                       math.dist(passer["position"], aim), self._surface)
-            aim = (max(1.0, min(pitch.width - 1.0, landing[0] + vx * flight)),
-                   max(1.0, min(pitch.height - 1.0, landing[1] + vy * flight)))
-        return aim, receiver
+        return min(mates)[1] if mates and min(mates)[0] <= RECEIVER_RADIUS else None
 
     def pass_velocity(self, passer: dict, landing: tuple[float, float],
                       power: float, loft: float) -> dict:
