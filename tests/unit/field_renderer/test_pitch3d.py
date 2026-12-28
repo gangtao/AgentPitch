@@ -34,3 +34,12 @@ def test_every_player_gets_the_same_kind_of_label():
     js = (STATIC / "pitch3d.js").read_text(encoding="utf-8")
     assert "text: p.name || p.number" in js
     assert "p.name : p.number" not in js
+
+
+@pytest.mark.parametrize("page,script", [
+    (STATIC / "index.html", STATIC / "app.js"), (VIEWER, VIEWER)])
+def test_the_radar_can_be_switched_in_both_viewers(page, script):
+    """The camera shows a part of the pitch, the radar all of it (issue #312)."""
+    html, js = page.read_text(encoding="utf-8"), script.read_text(encoding="utf-8")
+    assert 'id="radar-switch"' in html
+    assert "radar: _radar" in js and "radarSwitch.hidden = !is3D" in js and '"agentpitch.radar"' in js

@@ -74,6 +74,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 | TV / CLOSE / BEHIND GOAL / HIGH | Camera presets. All but HIGH follow the ball. TV looks from high up in the stand, as broadcasts do; CLOSE shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
+| MAP (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. The choice is remembered. |
 
 In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 

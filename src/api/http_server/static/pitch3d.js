@@ -461,6 +461,66 @@ window.Pitch3D = (function () {
       ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 1; ctx.stroke();
     }
 
+    // ── Radar ──────────────────────────────────────────────────────
+    // The whole pitch from above in a small window, because the camera shows only a part of it.
+    function radarBox(w, h, field) {
+      const wide = Math.round(Math.min(Math.max(150, w * (w < 620 ? 0.36 : 0.25)), 290, w - 24));
+      const high = Math.round(wide * field.height / field.width);
+      return { x: Math.round((w - wide) / 2), y: h - high - 14, w: wide, h: high, k: wide / field.width };
+    }
+
+    // Where the ray through a point of the screen meets the grass.
+    function ground(sx, sy) {
+      const a = (sx - cam.w / 2) / cam.zoom, b = (cam.h * 0.46 - sy) / cam.zoom;
+      const ray = [0, 1, 2].map((i) => cam.f[i] + a * cam.right[i] + b * cam.up[i]);
+      const far = ray[2] < -0.004 ? Math.min(400, -cam.eye[2] / ray[2]) : 400;      // above the horizon: far away
+      return [cam.eye[0] + ray[0] * far, cam.eye[1] + ray[1] * far];
+    }
+
+    function drawRadar(ctx, w, h, scene) {
+      const { field, ball, players } = scene;
+      const box = radarBox(w, h, field), k = box.k;
+      const X = (x) => box.x + x * k, Y = (y) => box.y + y * k;
+      const rim = 5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(box.x - rim, box.y - rim, box.w + 2 * rim, box.h + 2 * rim);
+      ctx.fillStyle = "rgba(9,24,17,0.52)"; ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // The part of the pitch that the camera shows.
+      const view_ = [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => ground(x, y));
+      ctx.beginPath();
+      view_.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.38)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+      // Lines
+      ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 1;
+      ctx.strokeRect(X(0), Y(0), box.w, box.h);
+      ctx.beginPath(); ctx.moveTo(X(field.width / 2), Y(0)); ctx.lineTo(X(field.width / 2), Y(field.height)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(field.width / 2), Y(field.height / 2), 9.15 * k, 0, 2 * Math.PI); ctx.stroke();
+      const deep = Math.min(16.5, field.width / 5), broad = Math.min(40.3, field.height * 0.7);
+      for (const x of [0, field.width - deep]) ctx.strokeRect(X(x), Y((field.height - broad) / 2), deep * k, broad * k);
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      for (const x of [-0.9, field.width]) ctx.fillRect(X(x), Y((field.height - field.goalWidth) / 2), Math.max(2, 0.9 * k), field.goalWidth * k);
+      // Players, the man on the ball last
+      const r = Math.max(2.6, 1.35 * k);
+      for (const p of [...players].sort((a, b) => a.carrier - b.carrier)) {
+        ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, 2 * Math.PI);
+        ctx.fillStyle = p.shirt; ctx.fill();
+        ctx.strokeStyle = p.outline; ctx.lineWidth = 1; ctx.stroke();
+        if (!p.carrier) continue;
+        ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r + 2.5, 0, 2 * Math.PI);
+        ctx.strokeStyle = "#f2c14b"; ctx.lineWidth = 1.6; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(X(ball.x), Y(ball.y), Math.max(2, 0.8 * k), 0, 2 * Math.PI);
+      ctx.fillStyle = "#ffe27a"; ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+    }
+
     function render(ctx, w, h, scene) {
       aim(scene, w, h);
       labels = [];
@@ -492,6 +552,7 @@ window.Pitch3D = (function () {
           ctx.fillText(text, p[0] + 9, p[1]);
         }
       }
+      if (scene.radar) drawRadar(ctx, w, h, scene);
       ctx.restore();
     }
 
