@@ -186,6 +186,7 @@
   color: rgba(220, 230, 240, 0.85);
 }
 .code-source:focus { outline: none; }
+.code-source.plain { color: var(--ink); }      /* no highlighted layer below */
 
 .editor-escape-hint {
   font-size: 10px;

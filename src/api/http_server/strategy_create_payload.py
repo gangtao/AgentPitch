@@ -44,7 +44,8 @@ class StrategyCreatePayload(BaseModel):
     # Optional sidecar metadata. When omitted, server writes a manual sidecar
     # with provider="manual", model="hand-written", created_by="manual".
     meta: Optional[StrategyMetaPayload] = None
-    language: Literal["python", "javascript", "rust"] = "python"
+    # "tactic": a description in YAML instead of code (src/tactic)
+    language: Literal["python", "javascript", "rust", "tactic"] = "python"
 
 
 class TacticsMatchPayload(BaseModel):
@@ -53,6 +54,14 @@ class TacticsMatchPayload(BaseModel):
 
     prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     language: Literal["python", "javascript", "rust"] = "python"
+
+
+class TacticCheckPayload(BaseModel):
+    """Payload for POST /api/tactics/check - a described tactic, as text or as the form has it."""
+    model_config = ConfigDict(frozen=True)
+
+    source: Optional[str] = Field(default=None, max_length=200_000)
+    tactic: Optional[dict] = None
 
 
 class StrategyGeneratePayload(BaseModel):

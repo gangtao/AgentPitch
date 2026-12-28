@@ -4,7 +4,7 @@ A pack is a zip file:
 
     pack.yaml               format, id, name, version, kind and who made it
     teams/<slug>.yaml       a squad as Design → Teams saves it
-    strategies/<name>.py    .py, .js or .rs
+    strategies/<name>.py    .py, .js, .rs, or .yaml for a described tactic
     configs/<name>.yaml     optional match configs these teams were made for
 
 Installing copies the files into the libraries of the data folder, so matches,
@@ -32,6 +32,7 @@ from pathlib import Path
 import yaml
 
 from src import team_library
+from src.tactic import check_tactic
 from src.strategy_library import (
     StrategyLibraryMeta, library_dir, meta_path, write_strategy,
 )
@@ -42,13 +43,13 @@ KINDS = ("club", "league", "tournament", "collection")
 MAX_BYTES = 30_000_000        # the file, and also its content once unpacked
 MAX_FILES = 1000
 MAX_FILE = 1_000_000
-LANGUAGES = {".py": "python", ".js": "javascript", ".rs": "rust"}
+LANGUAGES = {".py": "python", ".js": "javascript", ".rs": "rust", ".yaml": "tactic"}
 
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,31}")
 _FILES = {
     "team": re.compile(r"teams/([a-z0-9_-]{1,64})\.yaml"),
-    "strategy": re.compile(r"strategies/([A-Za-z0-9_-]{1,64})(\.py|\.js|\.rs)"),
+    "strategy": re.compile(r"strategies/([A-Za-z0-9_-]{1,64})(\.py|\.js|\.rs|\.yaml)"),
     "config": re.compile(r"configs/([A-Za-z0-9_-]{1,64})\.yaml"),
 }
 _IGNORED = re.compile(r"__MACOSX/.*|(.*/)?\.DS_Store|README\.md|LICENSE(\.md|\.txt)?")
@@ -154,9 +155,12 @@ def read_pack(data: bytes, check: Check | None = None) -> Pack:
         kind = next(k for k, p in _FILES.items() if p.fullmatch(name))
         if kind == "strategy":
             try:
-                files[name].decode("utf-8")
+                text = files[name].decode("utf-8")
             except UnicodeDecodeError as error:
                 raise PackError(f"{name} is not a text file") from error
+            problem = check_tactic(text) if name.endswith(".yaml") else None
+            if problem:
+                raise PackError(f"{name}: {problem}")
             continue
         content, stem = _yaml(files[name], name), Path(name).stem
         if check:

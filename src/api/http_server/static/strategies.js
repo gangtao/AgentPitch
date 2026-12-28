@@ -5,6 +5,7 @@
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows } from './list-row.js';
 import { loadLibrary } from './entrants.js';
+import { mountTacticForm } from './tactic-form.js';
 import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
 
 // ── State ───────────────────────────────────────────────────────
@@ -198,7 +199,7 @@ function renderEmptyState() {
   `;
 }
 
-const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust' };
+const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust', tactic: 'Described' };
 
 function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified_iso: when, meta, language }) {
   return listRow({
@@ -295,6 +296,7 @@ function renderEditor() {
   if (!strategiesSection || !editorData) return;
 
   const dirtyIndicator = isDirty ? ' ●modified' : '';
+  if (editorData.language === 'tactic') return renderTacticEditor(strategiesSection, dirtyIndicator);
 
   strategiesSection.innerHTML = `
     <div class="editor-container">
@@ -346,6 +348,52 @@ function renderEditor() {
 
   // Set up editor functionality
   setupEditor();
+}
+
+/** A described tactic: a form, and the same thing as text. Saving works on the text, like for code. */
+async function renderTacticEditor(section, dirtyIndicator) {
+  section.innerHTML = `
+    <div class="editor-container">
+      <div class="editor-header"><div class="strategy-name">${editorData.name}${dirtyIndicator}</div></div>
+      <div class="tactic-editor">
+        <div class="tabs" role="tablist">
+          <button class="tab active" role="tab" data-view="form" aria-selected="true">Form</button>
+          <button class="tab" role="tab" data-view="text" aria-selected="false">Text</button>
+        </div>
+        <div id="tactic-form"></div>
+        <div class="editor-body" id="tactic-text" hidden>
+          <div class="editor-left">
+            <div class="code-editor-container"><div class="code-editor">
+              <div class="line-numbers" id="editor-line-numbers"></div>
+              <div class="code-source-wrap"><textarea class="code-source plain" id="editor-textarea" aria-label="Description of the tactic"
+                spellcheck="false" autocapitalize="off" autocorrect="off">${esc(editorData.source)}</textarea></div>
+            </div></div>
+            <div class="editor-footer">${editorData.line_count} lines · ${formatFileSize(editorData.size_bytes)}</div>
+          </div>
+        </div>
+      </div>
+      <div class="editor-action-row">
+        <button class="btn" onclick="handleEditorCancel()">Cancel</button>
+        <button class="btn" onclick="handleSaveAs()">Save a copy</button>
+        <button class="btn" onclick="playStrategy('${editorData.name}')">Play a match</button>
+        <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>Save</button>
+      </div>
+    </div>`;
+  setupEditor();
+  const box = document.getElementById('tactic-form');
+  const text = document.getElementById('tactic-text');
+  const show = async (view) => {
+    section.querySelectorAll('.tactic-editor .tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.view === view);
+      tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+    });
+    text.hidden = view !== 'text';
+    box.hidden = view === 'text';
+    if (view === 'form') await mountTacticForm(box, document.getElementById('editor-textarea'));
+    else updateLineNumbers();
+  };
+  section.querySelectorAll('.tactic-editor .tab').forEach((tab) => { tab.onclick = () => show(tab.dataset.view); });
+  await show('form').catch((error) => { console.error('[strategies.js] tactic form:', error); show('text'); });
 }
 
 function setupEditor() {
@@ -644,6 +692,10 @@ async function handleSave() {
       })
     });
 
+    if (response.status === 422) {
+      const { detail } = await response.json();
+      return showSaveError(typeof detail === 'string' ? detail : undefined);
+    }
     if (!response.ok) {
       throw new Error(`Save failed: ${response.status}`);
     }
@@ -736,7 +788,7 @@ async function handleSaveAs() {
 
 // ── New Sub-view Implementation ────────────────────────────────
 let newSubViewState = {
-  currentMode: 'llm', // 'blank' | 'llm'
+  currentMode: 'describe', // 'describe' | 'blank' | 'llm'
   blankForm: {
     name: '',
     source: null,
@@ -788,7 +840,7 @@ function renderNewSubView() {
   updateSubtitle('STRATEGIES · NEW');
 
   // Load last used mode from localStorage
-  const lastMode = localStorage.getItem('ap_strategy_lastNewMode') || 'llm';
+  const lastMode = localStorage.getItem('ap_strategy_lastNewMode') || 'describe';
   newSubViewState.currentMode = lastMode;
 
   const strategiesSection = document.getElementById('section-strategies');
@@ -796,6 +848,8 @@ function renderNewSubView() {
     strategiesSection.innerHTML = `
       <div class="new-container">
         <div class="tabs new-mode-tabs">
+          <button class="tab ${newSubViewState.currentMode === 'describe' ? 'active' : ''}"
+                  onclick="switchNewMode('describe')" aria-pressed="${newSubViewState.currentMode === 'describe'}">Describe it</button>
           <button class="tab ${newSubViewState.currentMode === 'blank' ? 'active' : ''}"
                   onclick="switchNewMode('blank')" aria-pressed="${newSubViewState.currentMode === 'blank'}">Write it yourself</button>
           <button class="tab ${newSubViewState.currentMode === 'llm' ? 'active' : ''}"
@@ -827,7 +881,7 @@ async function renderTeamChoice() {
         <option value="">Any team</option>
         ${teams.map((t) => `<option value="${esc(t.slug)}"${t.slug === team ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
       </select>
-      <div class="name-help">${team ? 'The model gets the players with their roles and attributes. The team plays this strategy once you save it.' : 'Choose a team to write tactics for its players.'}</div>`;
+      <div class="name-help">${team ? 'The team plays this strategy once you save it. A model gets the players with their roles and attributes.' : 'Choose a team to write tactics for its players.'}</div>`;
     box.querySelector('select').onchange = (event) => { setPicks({ team: event.target.value }); renderTeamChoice(); };
   } catch (error) { console.error('[strategies.js] teams:', error); }
 }
@@ -843,12 +897,59 @@ async function giveToTeam(name) {
 }
 
 function renderNewModeBody() {
+  if (newSubViewState.currentMode === 'describe') return renderDescribeModeBody();
   if (newSubViewState.currentMode === 'blank') {
     return renderBlankModeBody();
   } else {
     return renderLLMModeBody();
   }
 }
+
+function renderDescribeModeBody() {
+  return `
+    <div class="blank-mode">
+      <p class="tactic-note" style="margin:0 0 16px">Choose a formation and a style, then change what is different about your team. Everything else comes from the base tactic. No code.</p>
+      <div class="strategy-name-input-container">
+        <label for="describe-name" class="field-label">Name</label>
+        <input type="text" id="describe-name" class="ipt strategy-name-input" placeholder="my-tactic" value="${esc(newSubViewState.blankForm.name)}" aria-describedby="describe-error">
+        <div class="name-help">Alphanumeric, dash, underscore only</div>
+        <div id="describe-error" class="field-error" role="alert" style="display:none"></div>
+      </div>
+      <div class="tactic-fields" id="describe-start" style="max-width:520px"></div>
+      <div class="blank-action-row">
+        <button class="btn" onclick="handleNewCancel()">Cancel</button>
+        <button class="btn btn-primary" onclick="handleDescribe()">Describe the tactic</button>
+      </div>
+    </div>`;
+}
+
+/** Formations and styles to start from. */
+async function setupDescribeMode() {
+  const box = document.getElementById('describe-start');
+  if (!box) return;
+  const { formations, styles } = await fetch('/api/tactics/settings').then((r) => r.json());
+  const list = (id, label, names, chosen) => `<label class="tactic-field"><span>${label}</span><select class="sel" id="describe-${id}">
+    ${names.map((n) => `<option value="${n}"${n === chosen ? ' selected' : ''}>${esc(n.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()))}</option>`).join('')}</select></label>`;
+  box.innerHTML = list('formation', 'Formation', Object.keys(formations), '4-3-3') + list('style', 'Style', Object.keys(styles), 'balanced');
+}
+
+async function handleDescribe() {
+  const name = document.getElementById('describe-name').value.trim();
+  const box = document.getElementById('describe-error');
+  const fail = (text) => { box.textContent = text; box.style.display = 'block'; };
+  const { valid, error } = validateStrategyName(name);
+  if (!valid) return fail(error);
+  const value = (id) => document.getElementById(`describe-${id}`)?.value;
+  const source = `name: ${name}\nstyle: ${value('style') || 'balanced'}\nformation: ${value('formation') || '4-3-3'}\n`;
+  const response = await fetch('/api/strategies', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, source, language: 'tactic' }),
+  }).catch(() => null);
+  if (!response?.ok) return fail(response?.status === 409 ? `There is already a strategy "${name}".` : 'The tactic could not be saved.');
+  await giveToTeam(name);
+  resetNewSubViewState();
+  navigateToSubView('editor', name);
+}
+window.handleDescribe = handleDescribe;
 
 function renderBlankModeBody() {
   return `
@@ -1157,6 +1258,10 @@ function getBlankTemplate() {
 }
 
 function setupNewSubView() {
+  if (newSubViewState.currentMode === 'describe') {
+    setupDescribeMode().catch((error) => console.error('[strategies.js] describe:', error));
+    return;
+  }
   // Load active LLM config for model indicator
   loadActiveLLMConfig();
 
@@ -1587,7 +1692,9 @@ function switchNewMode(mode) {
 
   // Check if current mode has unsaved changes
   let isDirty = false;
-  if (newSubViewState.currentMode === 'blank') {
+  if (newSubViewState.currentMode === 'describe') {
+    isDirty = false;
+  } else if (newSubViewState.currentMode === 'blank') {
     isDirty = newSubViewState.blankForm.isDirty;
   } else {
     isDirty = newSubViewState.llmForm.isDirty || newSubViewState.llmForm.generatedCode !== null;
@@ -1692,7 +1799,9 @@ function handleNewExit(event) {
 
   // Check if any mode has unsaved changes
   let isDirty = false;
-  if (newSubViewState.currentMode === 'blank') {
+  if (newSubViewState.currentMode === 'describe') {
+    isDirty = false;
+  } else if (newSubViewState.currentMode === 'blank') {
     isDirty = newSubViewState.blankForm.isDirty;
   } else {
     isDirty = newSubViewState.llmForm.isDirty || newSubViewState.llmForm.generatedCode !== null;

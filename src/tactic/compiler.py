@@ -1,0 +1,313 @@
+"""From a description to a strategy.
+
+Levels, each on top of the one before: base tactic → style → team → role → player.
+Whatever a level does not mention stays as it was. `changes` describe the same team
+for a part of the match, `code` replaces single decisions.
+"""
+from __future__ import annotations
+
+import ast
+import difflib
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from src.tactic.presets import FORMATIONS, GROUPS, ROLES, STYLES
+from src.tactic.settings import NUMBERS, OPPONENTS, PLAYER, TEAM, Setting
+
+SUFFIX = ".yaml"
+MAX_CHARS = 60_000
+MAX_CHANGES = 6
+BASE = Path(__file__).with_name("base.py")
+START, END = "# --- description ---\n", "# --- end of description ---\n"
+HOOKS = ("position", "on_ball", "support", "defend", "loose_ball", "corner", "restart", "goalkeeper")
+SCORES = {"any": (-99, 99), "losing": (-99, -1), "losing_by_two": (-99, -2), "drawing": (0, 0), "winning": (1, 99),
+          "winning_by_two": (2, 99), "not_winning": (-99, 0), "not_losing": (0, 99)}
+_KEYS = ("name", "description", "style", "formation", "formation_without_ball", "team", "players", "playmakers", "changes", "tune", "code")
+_CHANGE_KEYS = ("when", "style", "team", "players", "tune")
+
+
+class TacticError(ValueError):
+    """The description cannot be used; the message says where and why."""
+
+
+def _fail(where: str, what: str) -> None:
+    raise TacticError(f"{where}: {what}" if where else what)
+
+
+def _known(value: Any, known, where: str, kind: str) -> str:
+    """`value` if it is one of `known`, otherwise an error that names the nearest."""
+    if isinstance(value, bool) or not isinstance(value, str) or value not in known:
+        near = difflib.get_close_matches(str(value), list(known), 1, 0.5)
+        hint = f"did you mean '{near[0]}'?" if near else f"choose from {', '.join(known)}"
+        _fail(where, f"unknown {kind} '{value}', {hint}")
+    return value
+
+
+def _mapping(value: Any, where: str) -> dict:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        _fail(where, "must be a list of `name: value` lines")
+    return value
+
+
+def read_tactic(text: str) -> dict:
+    """The description as a dict; the layout is checked, the settings are not yet."""
+    if len(text) > MAX_CHARS:
+        _fail("", f"the description is longer than {MAX_CHARS} characters")
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise TacticError(f"not valid YAML: {error}") from error
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        _fail("", "a description starts with lines like `formation: 4-3-3`")
+    for key in data:
+        _known(key, _KEYS, "description", "entry")
+    return data
+
+
+# ── settings → numbers ───────────────────────────────────────────────
+
+
+def _apply(numbers: dict, effect: dict[str, Any]) -> None:
+    for key, value in effect.items():
+        if key[-1] == "+":
+            numbers[key[:-1]] += value
+        elif key[-1] == "*":
+            numbers[key[:-1]] *= value
+        else:
+            numbers[key] = value
+
+
+def _settings(numbers: dict, chosen: dict, table: dict[str, Setting], where: str) -> None:
+    # mentality first: it moves other settings, and what is said about those in words counts more
+    for key in sorted(chosen, key=lambda k: k != "mentality"):
+        _known(key, table, where, "setting")
+        option = _known(chosen[key], table[key].options, f"{where} → {key}", "option")
+        _apply(numbers, table[key].options[option])
+
+
+def _tune(numbers: dict, tune: dict, where: str) -> None:
+    for key, value in tune.items():
+        _known(key, NUMBERS, where, "number")
+        _, low, high, _ = NUMBERS[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+            _fail(f"{where} → {key}", f"must be a number from {low} to {high}")
+        numbers[key] = value
+
+
+def _limit(numbers: dict) -> dict:
+    out = {}
+    for key, value in numbers.items():
+        if key in NUMBERS and value is not None:
+            _, low, high, _ = NUMBERS[key]
+            value = max(low, min(high, value))
+        out[key] = round(value, 5) if isinstance(value, float) else value
+    return out
+
+
+# ── players ──────────────────────────────────────────────────────────
+
+
+def _formation(value: Any, where: str) -> dict[str, tuple[str, float]] | None:
+    if value in (None, "auto"):
+        return None
+    return {"GK": ("GK", 0.0), **FORMATIONS[_known(value, FORMATIONS, where, "formation")]}
+
+
+def _players(data: dict, places: dict | None, where: str) -> dict[str, dict]:
+    """Settings of every place: those of its groups first, then its own."""
+    out: dict[str, dict] = {place: {} for place in places or {}}
+    for key in data:
+        if key not in GROUPS:
+            if places is None:
+                _fail(f"{where} → {key}", "choose a `formation` first, or describe a group: " + ", ".join(GROUPS))
+            _known(key, (*places, *GROUPS), where, "place")
+        _mapping(data[key], f"{where} → {key}")
+    for key in sorted(data, key=lambda k: (k not in GROUPS, -len(GROUPS.get(k, ())))):
+        for place, (line, _) in (places or {}).items():
+            if place == key or line in GROUPS.get(key, ()):
+                out[place] = {**out[place], **(data[key] or {})}
+    return out
+
+
+def _player_numbers(team: dict, entry: dict, line: str, order: list[str], where: str) -> dict:
+    numbers, entry = dict(team), dict(entry)
+    tune = _mapping(entry.pop("tune", None), f"{where} → tune")
+    role = entry.pop("role", None)
+    look_for = entry.pop("look_for", None)
+    marks = entry.pop("mark", None)
+    if role is not None:
+        _known(role, ROLES, where, "role")
+        if line not in ROLES[role]["lines"]:
+            _fail(where, f"'{role}' does not play here")
+        entry = {**ROLES[role]["settings"], **entry}
+    _settings(numbers, entry, PLAYER, where)
+    if look_for is not None:
+        names = look_for if isinstance(look_for, list) else [look_for]
+        numbers["to"] = {order.index(_known(name, order, f"{where} → look_for", "place")): 1.0 for name in names}
+    if marks is not None:
+        if isinstance(marks, bool) or not (isinstance(marks, int) and 1 <= marks <= 99):
+            _known(marks, OPPONENTS, f"{where} → mark", "opponent (a shirt number also works)")
+        numbers["target"] = marks
+    _tune(numbers, tune, f"{where} → tune")
+    return _limit(numbers)
+
+
+def _plan(data: dict, places: dict | None, where: str = "") -> list[dict]:
+    """The numbers of every player, in roster order; one entry for everybody without a formation."""
+    at = f"{where} → " if where else ""
+    style = data.get("style") or "balanced"
+    team = {**STYLES[_known(style, STYLES, f"{at}style", "style")], **_mapping(data.get("team"), f"{at}team")}
+    numbers = {key: default for key, (default, *_) in NUMBERS.items()} | {"hub": {}, "to": {}, "target": None, "corner": None}
+    _settings(numbers, team, TEAM, f"{at}team")
+    _tune(numbers, _mapping(data.get("tune"), f"{at}tune"), f"{at}tune")
+    order = list(places or {})
+    hubs = data.get("playmakers") or []
+    for n, name in enumerate(hubs if isinstance(hubs, list) else [hubs]):
+        if places is None:
+            _fail("playmakers", "choose a `formation` first")
+        numbers["hub"] = {**numbers["hub"], order.index(_known(name, order, "playmakers", "place")): 0.5 if n else 1.0}
+    entries = _mapping(data.get("players"), f"{at}players")
+    chosen = _players(entries, places, f"{at}players")
+    if places is None:
+        # the squad decides who plays where: one set of numbers for each line
+        lines = ("GK", "CB", "FB", "WB", "DM", "CM", "AM", "WM", "WG", "ST")
+        chosen = _players(entries, {line: (line, 0.0) for line in lines}, f"{at}players") if entries else {}
+        if not chosen:
+            return [_limit(numbers)]
+        return [{"place": line, **_player_numbers(numbers, chosen[line], line, [], f"{at}players → {line}")} for line in lines]
+    return [_player_numbers(numbers, chosen[place], line, order, f"{at}players → {place}") for place, (line, _) in places.items()]
+
+
+def _pair_up(first: list[tuple[str, float]], second: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    """Who takes which place of the second formation: everybody the shortest way."""
+    depth = {"GK": -9.0, "CB": 0.0, "FB": 0.05, "WB": 0.1, "DM": 0.25, "CM": 0.3, "WM": 0.36, "AM": 0.42, "WG": 0.5, "ST": 0.6}
+
+    def way(a, b):
+        return ((depth[a[0]] - depth[b[0]]) * 1.5) ** 2 + (a[1] - b[1]) ** 2
+
+    out = list(second)
+    better = True
+    while better:
+        better = False
+        for i in range(len(out)):
+            for j in range(i):
+                if way(first[i], out[j]) + way(first[j], out[i]) < way(first[i], out[i]) + way(first[j], out[j]) - 1e-9:
+                    out[i], out[j], better = out[j], out[i], True
+    return out
+
+
+# ── changes and code ─────────────────────────────────────────────────
+
+
+def _when(value: Any, where: str) -> tuple[float, float, int, int]:
+    when = _mapping(value, where)
+    if not when:
+        _fail(where, "say when: `from_minute`, `to_minute` or `score`")
+    for key in when:
+        _known(key, ("from_minute", "to_minute", "score"), where, "condition")
+    start, end = when.get("from_minute", 0), when.get("to_minute", 999)
+    for key, minute in (("from_minute", start), ("to_minute", end)):
+        if isinstance(minute, bool) or not isinstance(minute, (int, float)) or minute < 0:
+            _fail(f"{where} → {key}", "must be a minute of a 90-minute match")
+    return (start, end, *SCORES[_known(when.get("score", "any"), SCORES, f"{where} → score", "score")])
+
+
+def _code(value: Any) -> tuple[str, list[str]]:
+    """The team's own code and the hooks it defines."""
+    if value in (None, ""):
+        return "", []
+    if not isinstance(value, str):
+        _fail("code", "must be text: `code: |` and the code indented below it")
+    try:
+        tree = ast.parse(value)
+    except SyntaxError as error:
+        raise TacticError(f"code: line {error.lineno}: {error.msg}") from error
+    names = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
+    if "decide" in names:
+        _fail("code", "decide() belongs to the base tactic; write the hooks " + ", ".join(HOOKS))
+    taken = {node.name for node in ast.parse(BASE.read_text(encoding="utf-8")).body if isinstance(node, ast.FunctionDef)}
+    if taken & set(names):
+        _fail("code", f"the name {sorted(taken & set(names))[0]}() is used by the base tactic, choose another")
+    hooks = [name for name in names if name in HOOKS]
+    if not hooks:
+        _fail("code", "defines none of the hooks " + ", ".join(HOOKS))
+    return value.rstrip("\n") + "\n", hooks
+
+
+# ── the strategy ─────────────────────────────────────────────────────
+
+
+def compile_tactic(text: str) -> str:
+    """Source of the Python strategy that plays this description. TacticError says what is wrong with it."""
+    data = read_tactic(text)
+    places = _formation(data.get("formation"), "formation")
+    back = _formation(data.get("formation_without_ball"), "formation_without_ball")
+    if back and not places:
+        _fail("formation_without_ball", "needs a `formation` too")
+    plans = [(None, _plan(data, places))]
+    changes = data.get("changes") or []
+    if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
+        _fail("changes", f"must be a list of up to {MAX_CHANGES} entries")
+    for n, change in enumerate(changes, 1):
+        where = f"changes {n}"
+        change = _mapping(change, where)
+        for key in change:
+            _known(key, _CHANGE_KEYS, where, "entry")
+        # the same tactic, with what the change says on top
+        players = dict(_mapping(data.get("players"), "players"))
+        for place, entry in _mapping(change.get("players"), f"{where} → players").items():
+            players[place] = {**(players.get(place) or {}), **_mapping(entry, f"{where} → players → {place}")}
+        merged = {**data, "style": change.get("style") or data.get("style"), "players": players,
+                  "team": {**(data.get("team") or {}), **_mapping(change.get("team"), f"{where} → team")},
+                  "tune": {**(data.get("tune") or {}), **_mapping(change.get("tune"), f"{where} → tune")}}
+        plans.append((_when(change.get("when"), f"{where} → when"), _plan(merged, places, where)))
+    code, hooks = _code(data.get("code"))
+
+    slots = list(places.values()) if places else None
+    slots_back = _pair_up(slots, list(back.values())) if back else None
+    lines = [START, f"SLOTS = {slots!r}\n", f"SLOTS_BACK = {slots_back!r}\n", "PLANS = [\n"]
+    for when, players in plans:
+        lines.append(f'    {{"when": {when!r}, "players": [\n')
+        lines += [f"        {numbers!r},\n" for numbers in players]
+        lines.append("    ]},\n")
+    lines += ["]\n", END]
+    base = BASE.read_text(encoding="utf-8")
+    source = base[:base.index(START)] + "".join(lines) + base[base.index(END) + len(END):]
+    if code:
+        source += "\n\n# ---------- the team's own code ----------\n" + code + "".join(f'HOOKS["{name}"] = {name}\n' for name in hooks)
+    return source
+
+
+class _Text(yaml.SafeDumper):
+    """Writes code as a block, the way people write it."""
+
+
+_Text.add_representer(str, lambda dumper, value: dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|" if "\n" in value else None))
+
+
+def write_tactic(data: dict) -> str:
+    """The description as text, in the usual order, without empty parts."""
+    def full(value):
+        if isinstance(value, dict):
+            value = {key: full(part) for key, part in value.items()}
+            return {key: part for key, part in value.items() if part not in (None, "", {}, [])}
+        return [full(part) for part in value] if isinstance(value, list) else value
+
+    data = full(data)
+    order = sorted(data, key=lambda key: _KEYS.index(key) if key in _KEYS else len(_KEYS))
+    return yaml.dump({key: data[key] for key in order}, Dumper=_Text, sort_keys=False, allow_unicode=True, width=120)
+
+
+def check_tactic(text: str) -> str | None:
+    """What is wrong with a description, or None."""
+    try:
+        compile_tactic(text)
+    except TacticError as error:
+        return str(error)
+    return None

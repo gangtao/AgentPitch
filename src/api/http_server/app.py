@@ -33,7 +33,7 @@ from src.api.http_server.team_config_payload import TeamConfigPayload, TeamStrat
 from src.api.http_server.pack_payload import check_file
 from src.api.http_server.start_match_payload import StartMatchPayload
 from src.api.http_server.strategy_payload import StrategyPayload
-from src.api.http_server.strategy_create_payload import StrategyCreatePayload, StrategyGeneratePayload, TacticsMatchPayload
+from src.api.http_server.strategy_create_payload import StrategyCreatePayload, StrategyGeneratePayload, TacticCheckPayload, TacticsMatchPayload
 from src.api.http_server.series_payload import StartSeriesPayload
 from src.api.http_server.series_metadata import (
     series_dir as _series_dir,
@@ -82,7 +82,8 @@ from src.strategy_library import (
 
 
 from src.api.http_server.match_stats import compute_match_stats
-
+from src.tactic import TacticError, check_tactic, read_tactic, write_tactic
+from src.tactic.catalog import catalog as tactic_catalog
 _STATIC_DIR = Path(__file__).parent / "static"
 
 logger = logging.getLogger("agent_pitch.http")
@@ -1886,6 +1887,21 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "chars": len(tactics_library.for_prompt(payload.prompt, payload.language)),
         })
 
+    @app.get("/api/tactics/settings")
+    async def get_tactic_settings():
+        """Everything a tactic can be described with: the editor builds its form from this."""
+        return JSONResponse(tactic_catalog())
+
+    @app.post("/api/tactics/check")
+    async def check_described_tactic(payload: TacticCheckPayload):
+        """A description as text and as data, and what is wrong with it (null: nothing)."""
+        source = write_tactic(payload.tactic) if payload.tactic is not None else payload.source or ""
+        try:
+            tactic = read_tactic(source)
+        except TacticError as error:
+            return JSONResponse({"problem": str(error), "source": source, "tactic": None})
+        return JSONResponse({"problem": check_tactic(source), "source": source, "tactic": tactic})
+
     @app.get("/api/tactics/skill.zip")
     async def download_tactics_skill():
         """The skill folder, for assistants that support skills."""
@@ -2038,6 +2054,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         # Default blank-template body when source omitted (preserves existing behavior).
         if payload.source is not None:
             source_content = payload.source
+        elif language == "tactic":
+            source_content = f"name: {payload.name}\nstyle: balanced\nformation: 4-3-3\n"
         elif language == "javascript":
             source_content = f'// Strategy: {payload.name}\n\nfunction decide(game_state, player_state, history) {{\n    // Return one of: {{type:"Hold"}}, {{type:"Move",dx,dy,speed}}, {{type:"Pass",target_pos,power}}, {{type:"Shoot",angle,power}}, {{type:"Clear",angle,power}}, {{type:"Tackle",target_player_id}}\n    return {{type: "Hold"}};\n}}'
         elif language == "rust":
@@ -2054,6 +2072,9 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             )
         else:
             source_content = f'\"\"\"Strategy: {payload.name}\"\"\"\n\ndef decide(game_state, player_state, history):\n    \"\"\"Return one of: Hold(), Move(direction), Pass(target_id), Shoot(), Clear(), Tackle(target_id).\"\"\"\n    return Hold()\n'
+
+        if language == "tactic" and (problem := check_tactic(source_content)):
+            raise HTTPException(status_code=422, detail=problem)
 
         # Build the sidecar from payload.meta (or manual defaults).
         now = _now_iso()
@@ -2267,6 +2288,9 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except InvalidStrategyNameError as e:
             print(f"[strategies] PUT {name!r}: 400 invalid name — {e}", file=sys.stderr, flush=True)
             raise HTTPException(status_code=400, detail="Invalid strategy name format")
+
+        if existing_meta.language == "tactic" and (problem := check_tactic(payload.source)):
+            raise HTTPException(status_code=422, detail=problem)
 
         existed = src_path.exists()
         now = _now_iso()

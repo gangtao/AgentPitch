@@ -24,7 +24,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 
 | Workspace | What you do there |
 |---|---|
-| **Design** | Build teams and players, write strategies by hand or with an LLM, read the tactics guide, connect models |
+| **Design** | Build teams and players, describe their tactics or write strategies by hand or with an LLM, read the tactics guide, connect models |
 | **Play** | Play matches, arena series, cups, and leagues with them; set up match configs and game rules |
 
 ## Platform and content
@@ -40,7 +40,7 @@ In the data folder they are ordinary files:
 | Content | Where |
 |---|---|
 | Teams with their players | `data/configs/teams/<team>.yaml` |
-| Strategies | `data/strategies/<strategy>.py`, `.js` or `.rs` |
+| Strategies | `data/strategies/<strategy>.yaml` (described), `.py`, `.js` or `.rs` (code) |
 
 A team file names its strategy, so choosing the team is enough. Two invented 11-a-side teams and two 5-a-side teams come with the platform, and the `baseline` strategy plays for them.
 
@@ -50,6 +50,7 @@ A team file names its strategy, so choosing the team is enough. Two invented 11-
 |-----|-------------|
 | [Design & Architecture](docs/design.md) | System layers, data flow, sandbox internals, and key design decisions |
 | [Matches](docs/matches.md) | Running and replaying individual matches |
+| [Describing tactics](docs/tactics.md) | Formation, style, team and player settings instead of code |
 | [Strategies](docs/strategies.md) | Creating, editing, and managing player strategies |
 | [Tactics packs](docs/packs.md) | Importing and making packs of teams with their tactics |
 | [Arena](docs/arena.md) | A series of matches between two teams |
@@ -61,7 +62,7 @@ A team file names its strategy, so choosing the team is enough. Two invented 11-
 
 Each player runs a `decide(game_state, player_state, history)` callback. Writing it and playing it are separate, like design time and run time of a program:
 
-- **Design time.** You build a team and write its strategy, by hand or with an LLM, in Python, JavaScript, or Rust. Players and tactics belong together: the strategy gives a role to each of them.
+- **Design time.** You build a team and describe its tactics in settings, or write its strategy as code, by hand or with an LLM, in Python, JavaScript, or Rust. Players and tactics belong together: the strategy gives a role to each of them.
 - **Run time.** In a match, series, cup, or league, teams play their strategies. No LLM is called and no strategy changes, so a result belongs to the team and its tactics.
 
 All strategies run inside language-specific sandboxes, without access to the host.

@@ -57,7 +57,8 @@ class InvalidStrategyNameError(StrategyLibraryError):
 _NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 _VALID_CREATED_BY = frozenset({"llm", "manual"})
-_LANG_TO_EXT: dict[str, str] = {"python": ".py", "javascript": ".js", "rust": ".rs"}
+# "tactic" is a description (src/tactic): the match turns it into Python.
+_LANG_TO_EXT: dict[str, str] = {"python": ".py", "javascript": ".js", "rust": ".rs", "tactic": ".yaml"}
 _EXT_TO_LANG: dict[str, str] = {v: k for k, v in _LANG_TO_EXT.items()}
 _VALID_LANGUAGES = frozenset(_LANG_TO_EXT.keys())
 
@@ -303,7 +304,9 @@ def read_meta(
     """
     md = meta_path(data_home, name)
     if not md.exists():
-        return UNKNOWN_META
+        # a file somebody put there by hand: its extension says what it is
+        found = (lang for lang, ext in _LANG_TO_EXT.items() if (library_dir(data_home) / f"{name}{ext}").exists())
+        return replace(UNKNOWN_META, language=next(found, "python"))
     try:
         raw = json.loads(md.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
@@ -408,7 +411,7 @@ def delete_strategy(data_home: Path | str, name: str) -> None:
 def list_strategies(
     data_home: Path | str,
 ) -> list[tuple[str, StrategyLibraryMeta]]:
-    """Return `[(name, meta), …]` for every `.py` in the library.
+    """Return `[(name, meta), …]` for every strategy in the library.
 
     One `os.scandir` pass; pairs each `.py` with its sidecar (or
     `UNKNOWN_META` when absent). Names with invalid characters are skipped.
@@ -430,10 +433,8 @@ def list_strategies(
         except StrategyLibraryError:
             meta = UNKNOWN_META
         # Infer language from extension when sidecar is missing/legacy
-        if meta.language == "python" and entry.suffix == ".js":
-            meta = replace(meta, language="javascript")
-        elif meta.language == "python" and entry.suffix == ".rs":
-            meta = replace(meta, language="rust")
+        if meta.language == "python":
+            meta = replace(meta, language=_EXT_TO_LANG[entry.suffix])
         out.append((stem, meta))
     return out
 
