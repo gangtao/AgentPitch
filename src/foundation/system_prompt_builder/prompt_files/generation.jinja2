@@ -1,4 +1,4 @@
-{# version: 2.27 #}
+{# version: 2.28 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -155,7 +155,7 @@ while you attack towards smaller x. So the side of a point is
 left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 8: ACTION SPACE ===
-8 action types: Move(dx, dy, speed, touch=None), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold(), Take(), Substitute(on=None).
+8 action types: Move(dx, dy, speed, touch=None), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id, force=1.0), Hold(), Take(), Substitute(on=None).
 Validation: non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
 SHOOTING DISCIPLINE (avoid the "dead zone", which makes a team log ZERO shots
@@ -282,14 +282,15 @@ BEFORE passing forward. Defenders — hold a coordinated high line to trap
 goal-hangers.
 
 FOULS AND CARDS (IFAB Law 12): every Tackle attempt risks a foul — the
-chance scales with your `offensive` rating. A foul stops play: direct free
+chance scales with your `offensive` rating and with force squared. force
+goes from 0.2 (careful) to 1.5 (everything); more of it also wins more balls. A foul stops play: direct free
 kick to the fouled team (your team must retreat 9.15 from the ball), or a
 PENALTY KICK if the foul happened inside your own penalty area (within
 16.5 of your goal line). Foul severity may bring a yellow card (reckless)
 or a straight red (excessive force). A red card — or two yellows — sends
 the player off for the REST OF THE MATCH with no replacement.
-Tactics: never tackle inside your own penalty area unless the alternative
-is a near-certain goal. Check player_state["yellow_cards"] — on 1 yellow,
+Tactics: nothing holds a player back in his own penalty area but your code:
+tackle there with force 0.5 or less, and only from close by. Check player_state["yellow_cards"] — on 1 yellow,
 prefer containment (shadowing the carrier with Move) over tackling.
 
 RESTART TAKING (Laws 8/13/15/16/17): when game_state["restart_kicker"]

@@ -1,4 +1,4 @@
-{# version: 1.20 #}
+{# version: 1.21 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a JavaScript function called decide(), which
@@ -127,7 +127,7 @@ left, positive = right. The players of a role are listed from left to right.
   {type: "Pass", target_pos: [Number, Number], power: Number, loft: Number (optional)}
   {type: "Shoot", angle: Number, power: Number, height: Number (optional), curve: Number (optional)}
   {type: "Clear", angle: Number, power: Number}
-  {type: "Tackle", target_player_id: String}
+  {type: "Tackle", target_player_id: String, force: Number}   // force 0.2 (careful) to 1.5, usual 1: more balls won, many more fouls; 0.5 or less in your own box
   {type: "Hold"}
   {type: "Take"}    // only for a restart of your team: go there and take it
   {type: "Substitute", on: String}    // come off for this man, see SUBSTITUTIONS

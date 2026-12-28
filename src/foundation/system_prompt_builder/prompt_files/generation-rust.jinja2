@@ -1,4 +1,4 @@
-{# version: 1.19 #}
+{# version: 1.20 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -56,6 +56,8 @@ enum Action {
     #[serde(rename = "Shoot")]
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
+    #[serde(rename = "Tackle")]
+    Challenge { target_player_id: String, force: f64 },   // 0.2 (careful) to 1.5, usual 1: more balls won, many more fouls; 0.5 or less in your own box
     Hold,
     Take,   // only for a restart of your team: go there and take it
     Substitute { on: Option<String> },   // come off for this man, see SUBSTITUTIONS
@@ -360,6 +362,8 @@ enum Action {
     #[serde(rename = "Shoot")]
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
+    #[serde(rename = "Tackle")]
+    Challenge { target_player_id: String, force: f64 },   // 0.2 (careful) to 1.5, usual 1: more balls won, many more fouls; 0.5 or less in your own box
     Hold,
     Take,   // only for a restart of your team: go there and take it
     Substitute { on: Option<String> },   // come off for this man, see SUBSTITUTIONS
