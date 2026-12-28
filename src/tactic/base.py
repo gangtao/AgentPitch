@@ -64,8 +64,8 @@ def derive(t, line):
     t["patience"] = 0.27 * t["shoot"] / 0.027      # how much better a pass must be than a shot
     t["wing"] = 0.03 + 0.06 * t["cross"]      # what it is worth to have the ball where a cross can be played
     t["slack"] = 0.033 * t["behind"] - 0.012      # how far beyond the last defender a runner still looks onside to the passer
-    t["near"] = 9.0 + 4.0 * max(0.0, 1.0 - keep)      # how close the helpers of the man on the ball come
-    t["out"] = 0.002 * (0.6 + 0.8 * t["direct"]) * (1.1 - 0.35 * keep)      # what it is worth to take one opponent out of the game
+    t["near"] = 8.0 + 4.0 * max(0.0, 1.0 - keep)      # how close the helpers of the man on the ball come
+    t["out"] = 0.0035 * (0.6 + 0.8 * t["direct"]) * (1.1 - 0.35 * keep)      # what it is worth to take one opponent out of the game
     t["rest"] = 25.0 + 90.0 * (1.0 - t["behind"])      # ticks between two runs of a forward
     if t["runner"] is None:
         t["runner"] = RUNNERS.get(line, 0.0)      # from how far behind the line he runs in behind; 0: he does not
@@ -1327,7 +1327,26 @@ def decide(game_state, player_state, history):
             a = max(a, edge - 0.06 + 0.04 * T["behind"] + min(0.0, T["forward"]))
     a = min(a, edge) if line not in ("CB", "DM") else a
     burst = False
-    if ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25) and T["forward"] > -0.09:
+    # Against a team that is back in its two lines somebody has to stand between them, where nobody is responsible for him.
+    rows = sorted([adv(o["position"]) for o in opps if o["role"] != "GK"], reverse=True)
+    last_, mid_ = (sum(rows[:4]) / 4.0, sum(rows[4:8]) / 4.0) if len(rows) > 8 else (off, off)
+    settled_ = 0.42 < ba < 0.82 and tick - MEM[22] > 50 and last_ - mid_ > 0.035 and mid_ > ba - 0.12 and not quiet
+    pocket = None
+    if settled_ and not stands_in:
+        has_am = [1 for x in (shape or S) if x[0] == "AM"]
+        if line == "AM":
+            pocket = gy + (bp[1] - gy) * 0.35 + d * H * side * 0.8
+        elif line == "CM" and not has_am and T["forward"] > -0.05 and T["commit"] > 0.25:
+            pocket = gy + d * H * side * 1.0
+        elif line in ("WG", "WM") and (T["inside"] > 0 or T["wider"] < 0.95):
+            pocket = gy + d * H * side * 0.42       # he comes inside, the full-back has the wing
+        elif line == "ST" and T["forward"] < -0.05:
+            pocket = gy + (bp[1] - gy) * 0.3
+        if line in ("WG", "WM"):
+            a = min(a, max(ba, last_))
+    if pocket is not None and mid_ + 0.02 > ba - 0.1:
+        home = at(0.45 * last_ + 0.55 * mid_, pocket)
+    elif ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25) and T["forward"] > -0.09:
         wide_ball = abs(bp[1] - gy) > 13
         far = 1.0 if bp[1] < gy else -1.0
         burst = ba > 0.72
@@ -1347,7 +1366,7 @@ def decide(game_state, player_state, history):
     else:
         home = at(a, y)
     pressed = near_opp(hub) < 3.0
-    if T["runner"] > 0.0 and 0.25 < ba < 0.8 and not quiet:
+    if T["runner"] > 0.0 and 0.25 < ba < 0.8 and not quiet and (pocket is None or luck > 0.85):
         # Run in behind when a team-mate has time on the ball, into the widest gap, and not two side by side.
         # Nobody knows when the pass comes: who starts too early is offside.
         if tick >= MEM[2] and not pressed and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
@@ -1362,7 +1381,7 @@ def decide(game_state, player_state, history):
                         best, bs = t, s
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
-                MEM[2] = MEM[1] + T["rest"] * (1.0 if line == "ST" else 0.6) * min(1.0, 0.1 + tempo)
+                MEM[2] = MEM[1] + T["rest"] * (1.0 if line == "ST" else 0.6) * (2.0 if settled_ else 1.0) * min(1.0, 0.1 + tempo)
         if own_ball and adv(pos) > off + 0.05:
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
@@ -1382,16 +1401,19 @@ def decide(game_state, player_state, history):
     if tick >= MEM[5]:
         MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
         spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
-        if T["roam"] > 1.2:
+        if pocket is not None:
+            # to and fro between the lines, wherever there is room and a way for the ball
+            spots = [home] + [(home[0] + x * d, home[1] + z) for x in (-2.0, 1.5) for z in (-8.0, -4.0, 0.0, 4.0, 8.0)]
+        elif T["roam"] > 1.2:
             spots += [(home[0] + 11.0 * x, home[1] + 11.0 * z) for x, z in RING]
-        if helper:
+        if helper and pocket is None:
             spots += [(hub[0] + r * x, hub[1] + r * z) for r in (T["near"], T["near"] + 5.0) for x, z in RING]
         first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]] if helper else []
         k, best, bs = 0, home, -99.0
         for t in spots:
             k += 1
             m = dist(t, home)
-            if t[1] < 1.5 or t[1] > H - 1.5 or m > (16.0 if helper else 12.0) * T["roam"] or m > 0.1 and adv(t) > max(edge, adv(home)):
+            if t[1] < 1.5 or t[1] > H - 1.5 or pocket is None and m > (16.0 if helper else 12.0) * T["roam"] or m > 0.1 and adv(t) > max(edge, adv(home)):
                 continue
             room, away = min(9.0, near_opp(t)), dist(t, hub)
             s = 0.4 * room + (80.0 if T["runner"] > 0.0 else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m / T["roam"] - 0.2 * dist(t, pos)
@@ -1413,8 +1435,8 @@ def decide(game_state, player_state, history):
     if T["runner"] > 0.0 and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
         return run(best, min(1.0 if burst and ba > 0.8 else 0.8 if burst else 0.65, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
     late = adv(best) - adv(pos)
-    if ba > 0.5 and late > 0.08 and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
-        return run(best, min(0.9 if burst and ba > 0.8 else 0.62, 0.35 + 2.0 * late))   # the attack must not leave him behind
+    if ba > 0.5 and late > (0.05 if settled_ else 0.08) and not quiet and (line in ("DM", "CM") or line in ("FB", "WB") and side * d * (bp[1] - cy) > 0):
+        return run(best, min(0.9 if burst and ba > 0.8 else 0.68, 0.38 + 2.0 * late))   # the attack must not leave him behind
     if helper and dist(pos, best) > 3.5:
         return run(best, 0.45)
     if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
