@@ -164,6 +164,8 @@ class ActionResolutionEngine:
         # What the waiting restart is: type, team, spot. Strategies see it as `restart`.
         self._restart: dict[str, Any] | None = None
         self._new_taker: str | None = None
+        # What players want to do with the ball if it reaches them this tick (Move.touch).
+        self._touches: dict[str, Any] = {}
         # Issue #170: a penalty that is being prepared: taker, keeper, goal_x.
         self._penalty: dict[str, Any] | None = None
         # Distance of the most recent shot; None when the ball in play is no shot.
@@ -431,6 +433,7 @@ class ActionResolutionEngine:
         # clock starts when the player attempts the action, regardless of
         # whether downstream phases succeed).
         to_record_cooldowns: list[str] = []
+        self._touches = {}
 
         for pid, action in actions.items():
             player_record = players_by_id[pid]
@@ -496,6 +499,8 @@ class ActionResolutionEngine:
                     validated[pid] = Hold()
                     reasons[pid] = "non_finite_move"
                     continue
+                if self._valid_touch(action.touch):
+                    self._touches[pid] = action.touch
                 # Clamp speed to [0.0, 1.0]
                 speed = max(0.0, min(1.0, action.speed))
                 # If speed becomes 0.0 OR direction is zero, substitute Hold
@@ -1930,6 +1935,15 @@ class ActionResolutionEngine:
     def penalty_pending(self) -> bool:
         """A penalty has been awarded or is on its way to the goal."""
         return self._penalty is not None or self.physics.penalty_in_flight
+
+    @staticmethod
+    def _valid_touch(touch: Any) -> bool:
+        from src.foundation.action import Clear, Pass, Shoot
+
+        if isinstance(touch, (Shoot, Clear)):
+            return _is_finite_number(touch.angle)
+        return (isinstance(touch, Pass) and isinstance(touch.target_pos, (tuple, list))
+                and len(touch.target_pos) == 2 and all(map(_is_finite_number, touch.target_pos)))
 
     def _live_set_pieces(self) -> bool:
         """Free kicks and penalties are played out rather than resolved at once."""
