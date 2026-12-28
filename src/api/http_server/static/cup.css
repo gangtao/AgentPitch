@@ -41,22 +41,6 @@
 /* ── Status badges ──────────────────────────────────────────────*/
 
 /* ── Empty / error / loading states ────────────────────────────*/
-.cup-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 64px 32px;
-  text-align: center;
-}
-
-.cup-empty-heading {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-dim, #9aa4ad);
-}
-
 .cup-list-error,
 .cup-not-found {
   padding: 32px 16px;

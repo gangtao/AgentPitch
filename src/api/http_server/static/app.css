@@ -761,3 +761,40 @@ html, body {
 .disp { font-family: var(--font-disp); }
 .dim  { color: var(--ink-dim); }
 .dimer{ color: var(--ink-dimer); }
+
+/* ── Narrow windows and phones: the pitch on top, the event feed below ── */
+@media (max-width: 760px) {
+  .app { grid-template-rows: auto minmax(0, 1fr) 22px; }
+  .chyron { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .chyron-brand, .chyron-stats { display: none; }
+  .score-bar { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 52px; border-bottom: 1px solid var(--line); }
+  .team-block { gap: 8px; padding: 0 10px; min-width: 0; }
+  .team-ident .badge, .team-ident .model { display: none; }
+  .team-ident .name { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+  .team-swatch { flex: none; width: 4px; height: 24px; }
+  .score-plate { gap: 8px; padding: 0 8px; }
+  .score-num { min-width: 20px; font-size: 28px; }
+  .clock-bar { grid-column: 1; height: 36px; padding: 0 12px; border-left: none; }
+  .clock { font-size: 18px; }
+  .chyron-stats-toggle { padding: 0 12px; }
+
+  .body, .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(300px, 3fr) minmax(0, 2fr); }
+  .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 36px; }
+  .pitch-stage { min-height: 0; padding: 48px 0 8px; }
+  .view-controls { top: 8px; left: 8px; right: 8px; justify-content: flex-end; }
+  .view-controls .speed-pill button { padding: 0 8px; font-size: 10px; }
+  .goal-chyron { padding: 12px 20px; }
+  .goal-chyron .word { font-size: 36px; }
+
+  .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 10px; padding: 8px 10px; }
+  .scrub .tick-count { min-width: 0; }
+  .scrub #level-pill { grid-column: 1 / 3; justify-self: start; }
+  .scrub #speed-pill { justify-self: end; }
+  .scrub .speed-pill button { min-width: 0; padding: 0 8px; font-size: 10px; }
+
+  .events { border-left: none; border-top: 1px solid var(--line); }
+  .events-collapse-btn .chevron { display: inline-block; transform: rotate(90deg); }
+  .events.collapsed .events-collapse-btn { flex-direction: row; justify-content: center; padding: 0; }
+  .events.collapsed .chevron { transform: rotate(-90deg); }
+  .events.collapsed .when-collapsed { writing-mode: horizontal-tb; }
+}

@@ -208,3 +208,11 @@ details.stats-team-detail > summary .team-label-b { color: var(--b); }
   letter-spacing: 0.08em;
 }
 .stats-error { color: var(--err); }
+
+/* Narrow windows and phones: the players below the team totals, sideways if they must */
+@media (max-width: 760px) {
+  .stats-panel-body { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .stats-team-section { min-width: 0; }
+  .stats-team-table { width: 100%; }
+  .stats-players-section { overflow-x: auto; }
+}

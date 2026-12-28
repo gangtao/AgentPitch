@@ -56,8 +56,8 @@ async function openList() {
   }
   $('arena-count').textContent = `${summaries.length} series`;
   list.innerHTML = summaries.length ? summaries.map(row).join('') : `
-    <div class="arena-empty-state">
-      <div class="arena-empty-heading">No series yet. Let two teams play each other a few times.</div>
+    <div class="list-empty-state">
+      <div class="empty-heading">No series yet. Let two teams play each other a few times.</div>
       <button class="btn btn-primary" onclick="location.hash='#/arena/new'">+ New series</button>
     </div>`;
 }
