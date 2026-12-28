@@ -138,6 +138,15 @@ function teamPanel() {
     ${code.length ? `<p class="tactic-note">This tactic has its own code for: ${code.map((c) => esc(words(c))).join(', ')}. See Text.</p>` : ''}`;
 }
 
+const TAKES = { corners: 'corners', free_kicks: 'free kicks near their goal', penalties: 'penalties' };
+const takers = (id) => [form.data.takers?.[id] || []].flat();
+
+function setTaker(id, next) {
+  form.data.takers = { ...form.data.takers, [id]: next };
+  if (!next.length) delete form.data.takers[id];
+  if (!Object.keys(form.data.takers).length) delete form.data.takers;
+}
+
 function playerPanel() {
   const { place } = form;
   const { line } = places().find((p) => p.place === place);
@@ -161,7 +170,8 @@ function playerPanel() {
     </div>
     <div class="tactic-setting"><div class="tactic-label"><b>Looks for</b><span>Whom he likes to pass to.</span></div>
       <div class="seg wrap" role="group" aria-label="Looks for">${others.map((p) => `<button type="button" data-look="${p}" aria-pressed="${looks.includes(p)}" class="${looks.includes(p) ? 'on' : ''}">${p}</button>`).join('')}</div></div>
-    ${form.change === null && line !== 'GK' ? `<label class="tactic-check"><input type="checkbox" data-field="hub"${hubs.includes(place) ? ' checked' : ''}> The game is built through him</label>` : ''}
+    ${form.change === null && line !== 'GK' ? `<label class="tactic-check"><input type="checkbox" data-field="hub"${hubs.includes(place) ? ' checked' : ''}> The game is built through him</label>
+    <div class="tactic-takes"><span>Takes our</span>${Object.entries(TAKES).map(([id, name]) => `<label class="tactic-check"><input type="checkbox" data-takes="${id}"${takers(id).includes(place) ? ' checked' : ''}> ${name}</label>`).join('')}</div>` : ''}
     ${settingRows('player', (id) => own[id], (id) => playerBefore(place, id))}`;
 }
 
@@ -265,11 +275,14 @@ function clicked(event) {
 }
 
 function entered(event) {
-  const { field, when } = event.target.dataset;
+  const { field, when, takes } = event.target.dataset;
   const { value } = event.target;
   if (when) {
     put(part(), 'when', when, value === '' ? null : when === 'score' ? value : Number(value));
     part().when ??= {};
+  } else if (takes) {
+    const rest = takers(takes).filter((p) => p !== form.place);
+    setTaker(takes, event.target.checked ? [...rest, form.place] : rest);
   } else if (field === 'hub') {
     const hubs = [form.data.playmakers || []].flat();
     const next = event.target.checked ? [...hubs, form.place] : hubs.filter((p) => p !== form.place);
@@ -297,4 +310,5 @@ function changeFormation(name) {
     }));
   }
   if (form.data.playmakers) form.data.playmakers = [form.data.playmakers].flat().filter((p) => left.has(p));
+  for (const id of Object.keys(form.data.takers || {})) setTaker(id, takers(id).filter((p) => left.has(p)));
 }

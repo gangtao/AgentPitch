@@ -10,6 +10,7 @@
 SLOTS = None      # line and side (+ = left) of each player in roster order; None: from the roles in the squad
 SLOTS_BACK = None      # the same without the ball
 PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 0, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'corner_zonal': 0, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
+TAKERS = {}      # who takes corners, free kicks near their goal and penalties: places in the squad, the first choice first
 # --- end of description ---
 KEEPER = {True: (2.9, 5.2, 10.1, 14.8, 19.7, 22.3, 22.3), False: (1.6, 2.3, 4.5, 8.0, 13.0, 17.0, 17.0)}      # metres off his line, by where the ball is
 HOOKS = {}      # the team's own code: name of the moment → function
@@ -314,7 +315,11 @@ def decide(game_state, player_state, history):
 
     def dice(k):
         """0 to 1, the same for the same question `k` during one moment."""
-        n = (MOMENT[2] + 1 + k * 2654435761) % 4294967296
+        return scatter(MOMENT[2] + 1 + k * 2654435761)
+
+    def scatter(n):
+        """A number from 0 to 1 that nobody can guess from `n`."""
+        n = n % 4294967296
         n = (n ^ (n >> 15)) * 2246822519 % 4294967296
         n = (n ^ (n >> 13)) * 3266489917 % 4294967296
         return (n ^ (n >> 16)) / 4294967296.0
@@ -551,11 +556,76 @@ def decide(game_state, player_state, history):
             "go": go, "walk": shift, "meet": meet, "options": options, "play": play, "shot": shot, "clear": clearance,
         })
 
+    def taker_of(r):
+        """Who of us takes this restart; None: whoever is nearest."""
+        if r["type"] not in ("corner_kick", "free_kick", "penalty"):
+            return None
+        near_goal = dist(r["spot"], (opp_x, gy)) <= 34.0
+        for n in TAKERS.get(r["type"], ()):
+            q = me_id[:7] + str(n)
+            if q in P and dist(P[q]["position"], r["spot"]) < (99.0 if r["type"] == "penalty" else 45.0) and (r["type"] != "free_kick" or near_goal):
+                return q
+        if r["type"] == "penalty" or r["type"] == "free_kick" and not near_goal:
+            return None
+        best, bs = None, -99.0
+        for q, p in mates + [(me_id, player_state)]:
+            way = dist(p["position"], r["spot"])
+            n = int(q.split("_")[-1])
+            if n == 0 or way > (40.0 if r["type"] == "corner_kick" else 25.0):
+                continue
+            if r["type"] == "free_kick":
+                s = p["shooting"] + p["passing"] + p["skill"]
+            else:
+                # not the men who are wanted in the box
+                s = p["passing"] + 0.3 * p["skill"] - 0.2 * way - (6.0 if n < len(S) and S[n][0] in ("CB", "ST") else 0.0)
+            s -= 0.001 * n
+            if s > bs:
+                best, bs = q, s
+        return best
+
+    def in_wall(spot):
+        """My place in the wall against a free kick at `spot`, or None. Everybody works out the same wall."""
+        offset, away = spot[1] - gy, dist(spot, (own_x, gy))
+        if away > 34.0:
+            return None
+        middle = abs(offset) < 0.65 * away
+        size = (5 if middle else 3) if away < 24.0 else (4 if middle else 2) if away < 29.0 else (3 if middle else 1)
+        dx, dy = own_x - spot[0], gy + (1.8 if offset > 0 else -1.8) - spot[1]       # it covers the near half of the goal
+        m = (dx * dx + dy * dy) ** 0.5
+        if m < 9.5:
+            return None
+        dx, dy = dx / m, dy / m
+        men = [(q, p["position"]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK"]
+        for i in range(size):
+            aside = 0.65 * (i - (size - 1) / 2.0)
+            t = (spot[0] + 9.4 * dx - dy * aside, spot[1] + 9.4 * dy + dx * aside)
+            if men:
+                who = min([(dist(x[1], t), x[0]) for x in men])[1]
+                if who == me_id:
+                    return t
+                men = [x for x in men if x[0] != who]
+        return None
+
     if HOOKS and kicker is not None:
         hook = "corner" if (ba > 0.94 or ba < 0.06) and abs(bp[1] - cy) > H * 0.36 and "corner" in HOOKS else "restart"
         own = ask(hook) if hook in HOOKS else None
         if own is not None:
             return own
+
+    # ---------- a restart of ours, or theirs near our goal ----------
+    restart = game_state.get("restart")
+    if restart is not None and cid is None:
+        if restart["team"] == team:
+            if taker_of(restart) == me_id:
+                return Take()
+        elif restart["type"] == "penalty" and idx == 0:
+            # he picks a side anew every second and sometimes stays
+            luck = scatter(tick // 10 * 7919 + int(pos[0] * 9973) + 1)
+            return Hold() if luck < 0.12 else Move(dx=0.0, dy=1.0 if luck < 0.56 else -1.0, speed=1.0)
+        elif restart["type"] == "free_kick" and idx:
+            spot = in_wall(restart["spot"])
+            if spot is not None:
+                return go(spot)
 
     # ---------- keeper ----------
     if idx == 0:
@@ -605,6 +675,9 @@ def decide(game_state, player_state, history):
             return Hold()
         r = dist(pos, (opp_x, gy))
         corner = ba > 0.96 and abs(bp[1] - cy) > H * 0.4
+        if restart is not None and restart["type"] == "penalty":
+            luck = scatter(tick * 7919 + int(player_state["stamina"] * 131) + idx + 2)
+            return Shoot(angle=0.0 if luck < 0.1 else 13.0 if luck < 0.55 else -13.0, power=18)
         if corner:
             near_post = 1.0 if pos[1] > gy else -1.0
             best, bs = None, -9.0

@@ -29,6 +29,18 @@ struct GameState {
     my_player_id: String,
     #[serde(default)]
     restart_kicker: Option<String>,
+    #[serde(default)]
+    restart: Option<Restart>,
+}
+
+#[derive(Deserialize)]
+struct Restart {
+    /// kick_off, free_kick, corner_kick, throw_in, goal_kick, penalty or dropped_ball
+    #[serde(rename = "type")]
+    kind: String,
+    team: String,
+    spot: (f64, f64),
+    taker: String,
 }
 
 #[derive(Deserialize)]
@@ -83,6 +95,8 @@ enum Action {
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
     Hold,
+    /// Go to the ball and take the restart of your team.
+    Take,
 }
 
 // ── Host-injected, seeded RNG (deterministic per-player) ──────────────────

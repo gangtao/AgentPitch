@@ -1,7 +1,9 @@
 """Issues #169 and #170 — walls, free-kick takers and penalties that are really taken."""
 import math
 
-from src.foundation.action import Hold, Pass
+import pytest
+
+from src.foundation.action import Hold, Move, Pass, Shoot, Take
 from src.foundation.action_resolution_engine import set_pieces
 from tests.integration.action_resolution_engine.test_physics_3d import _place, build  # noqa: F401
 
@@ -23,45 +25,57 @@ def _until_kick(are, ticks=130):
     raise AssertionError("never taken")
 
 
-def test_a_wall_stands_between_the_ball_and_the_goal(build):  # noqa: F811
+def _seen(sandbox):
+    """What the strategies are told about the restart, tick by tick."""
+    told, execute = [], sandbox.execute
+    sandbox.execute = lambda pid, state, me, history: (told.append(state["restart"]), execute(pid, state, me, history))[1]
+    return told
+
+
+def test_the_engine_builds_no_wall(build):  # noqa: F811
+    """Whether and how a team defends a free kick is up to its strategy; it is told all it needs (#288)."""
     gsm, are, sandbox = build(seed=1)
     others = [pid for pid, p in gsm.state.players.items() if p["team"] == "team_b" and p["role"] != "GK"]
-    _place(gsm, **{pid: (88.0, 15.0 + 6.0 * i) for i, pid in enumerate(others)})
-    system = _award(gsm, are, (78.0, 32.0))
-    kicker = system["kicker_id"]
-    sandbox.actions[kicker] = Pass(target_pos=(60.0, 32.0), power=10)
-    wall = dict(are._wall)
-    tick, _ = _until_kick(are)
-    assert tick >= set_pieces.SET_PIECE_TICKS
-    assert len(wall) == min(5, len(others))
-    for pid in wall:
-        x, y = gsm.state.players[pid]["position"]
-        assert 9.0 < math.dist((x, y), (78.0, 32.0)) < 11.0
-        assert x > 86.0
-    are.resolve_tick(tick + 1, [])
-    assert not are._wall, "the wall is free to move once the kick is taken"
+    _place(gsm, **{pid: (95.0, 5.0 + 10.0 * i) for i, pid in enumerate(others)})
+    before = {pid: gsm.state.players[pid]["position"] for pid in others}
+    kicker = _award(gsm, are, (78.0, 32.0))["kicker_id"]
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    told = _seen(sandbox)
+    for tick in range(1, 20):
+        are.resolve_tick(tick, [])
+    assert {pid: gsm.state.players[pid]["position"] for pid in others} == before
+    assert told[0] == {"type": "free_kick", "team": "team_a", "spot": (78.0, 32.0), "taker": kicker}
 
 
-def test_the_best_striker_of_the_ball_takes_it(build):  # noqa: F811
-    gsm, are, _ = build(seed=1)
-    _place(gsm, team_a_3=(77.0, 32.0), team_a_4=(70.0, 20.0))
-    for key in ("shooting", "passing", "skill"):
-        gsm.state.players["team_a_4"][key] = 20
-        gsm.state.players["team_a_3"][key] = 8
-    assert _award(gsm, are, (78.0, 32.0))["kicker_id"] == "team_a_4"
-    gsm, are, _ = build(seed=1)
-    _place(gsm, team_a_3=(41.0, 32.0), team_a_4=(48.0, 20.0))
-    gsm.state.players["team_a_4"].update(shooting=20, passing=20, skill=20)
-    assert _award(gsm, are, (40.0, 32.0))["kicker_id"] == "team_a_3", "far from goal the nearest player takes it"
-    assert not are._wall
+def test_whoever_asks_takes_the_kick(build):  # noqa: F811
+    gsm, are, sandbox = build(seed=1)
+    _place(gsm, team_a_2=(60.0, 32.0), team_a_3=(76.0, 32.0), team_a_4=(70.0, 20.0), team_b_2=(95.0, 45.0))
+    assert _award(gsm, are, (78.0, 32.0))["kicker_id"] == "team_a_3", "the nearest, as long as nobody asks"
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    sandbox.actions.update(team_a_4=Take(), team_a_2=Take(), team_b_2=Take())
+    told = _seen(sandbox)
+    records = are.resolve_tick(1, [])
+    assert [pid for pid, r in records.items() if r.get("restart_taker")] == ["team_a_4"], "of several the nearest"
+    assert records["team_b_2"]["action"] == "Hold", "opponents have no say"
+    are.resolve_tick(2, [])
+    assert told[-1]["taker"] == "team_a_4"
+    _place(gsm, team_a_2=(77.0, 32.0))
+    assert not any(r.get("restart_taker") for r in are.resolve_tick(3, []).values()), "he keeps the ball while he asks"
+    sandbox.actions["team_a_4"] = Pass(target_pos=(60.0, 32.0), power=10)
+    sandbox.actions["team_a_2"] = Hold()
+    _until_kick(are)
+    assert gsm.state.players["team_a_4"]["position"] == pytest.approx((78.0, 32.0), abs=1.5)
 
 
-def test_wall_gets_smaller_with_distance_and_angle():
-    assert set_pieces.wall_size(20, 0) == 5
-    assert set_pieces.wall_size(20, 18) == 3
-    assert set_pieces.wall_size(27, 0) == 4
-    assert set_pieces.wall_size(33, 30) == 1
-    assert set_pieces.wall_size(40, 0) == 0
+def test_take_does_nothing_in_open_play(build):  # noqa: F811
+    gsm, are, sandbox = build(seed=1)
+    gsm.transfer_possession(None, "team_a_4")
+    sandbox.actions["team_a_4"] = sandbox.actions["team_a_3"] = Take()
+    records = are.resolve_tick(1, [])
+    assert records["team_a_3"]["action"] == records["team_a_4"]["action"] == "Hold"
+    assert gsm.state.ball["carrier_id"] == "team_a_4"
 
 
 def test_a_penalty_is_taken_by_the_best_with_everyone_else_outside(build):  # noqa: F811
@@ -112,6 +126,49 @@ def test_penalties_end_as_the_ratings_say(build):  # noqa: F811
 
 def test_a_better_keeper_saves_more(build):  # noqa: F811
     assert _penalties(build, 120, save=20, penalty=5)["goal"] < _penalties(build, 120, save=1, penalty=20)["goal"]
+
+
+def test_another_man_can_take_the_penalty(build):  # noqa: F811
+    gsm, are, sandbox = build(seed=3)
+    gsm.state.players["team_a_4"].update(penalty=20)
+    gsm.state.players["team_a_3"].update(penalty=1)
+    _award(gsm, are, (90.0, 25.0))
+    usual = are._penalty["chance"]
+    sandbox.actions["team_a_3"] = Take()
+    are.resolve_tick(1, [])
+    assert are._penalty["taker"] == "team_a_3" and are._penalty["chance"] < usual
+    sandbox.actions["team_a_3"] = Shoot(angle=10.0, power=18)
+    assert _until_kick(are)[1]["penalty_kick"]
+
+
+def _duel(build, angle, dive, seeds=150):
+    """Share of goals when the taker aims at `angle` and the keeper dives."""
+    goals = 0
+    for seed in range(seeds):
+        gsm, are, sandbox = build(seed=seed)
+        taker = _award(gsm, are, (90.0, 25.0))["kicker_id"]
+        sandbox.actions[taker] = Shoot(angle=angle, power=18)
+        sandbox.actions["team_b_0"] = Move(0.0, float(dive), 1.0) if dive else Hold()
+        tick, _ = _until_kick(are)
+        for later in range(tick + 1, tick + 25):
+            if any(r.get("goal_scored") for r in are.resolve_tick(later, []).values()):
+                goals += 1
+                break
+    return goals / seeds
+
+
+def test_both_choose_a_side(build):  # noqa: F811
+    """Team A attacks towards larger x, so a positive angle goes to larger y."""
+    caught, beaten = _duel(build, 12.0, 1), _duel(build, 12.0, -1)
+    assert beaten - caught > 0.2
+    assert _duel(build, -12.0, -1) < beaten - 0.2
+    assert _duel(build, 0.0, 0) < _duel(build, 0.0, 1) - 0.2, "down the middle only beats a keeper who dives"
+
+
+def test_guessing_does_not_change_the_average():
+    for chance in (0.6, 0.76):
+        guessed = [set_pieces.penalty_odds(chance, side, dive) for side in (1, -1) for dive in (1, -1)]
+        assert sum(guessed) / 4 == pytest.approx(chance)
 
 
 def test_strategies_cannot_delay_a_penalty(build):  # noqa: F811

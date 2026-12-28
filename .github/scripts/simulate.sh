@@ -9,7 +9,7 @@ if [ -f .github/simulate.env ]; then
     case "$key" in TOOL) TOOL=$value ;; ARGS) ARGS=$value ;; CONTENT_REF) CONTENT_REF=$value ;; esac
   done < .github/simulate.env
 fi
-case "$TOOL" in season_check|calibrate_clubs) ;; *) echo "unknown tool"; exit 1 ;; esac
+[ "$TOOL" = season_check ] || { echo "unknown tool"; exit 1; }
 read -ra args <<< "$ARGS"
 [ -n "${CONTENT_TOKEN:-}" ] || { echo "The secret CONTENT_TOKEN is missing."; exit 1; }
 # Password of the files that travel between the jobs; it cannot lead back to the token.
@@ -44,9 +44,8 @@ fetch)
   echo "Content fetched." ;;
 play)
   mkdir -p out sealed
-  command=(); [ "$TOOL" = calibrate_clubs ] && command=(play)
   status=0
-  python "content/tools/$TOOL.py" "${command[@]}" "${args[@]}" --part "$PART/$PARTS" --out "out/$PART" \
+  python "content/tools/$TOOL.py" "${args[@]}" --part "$PART/$PARTS" --out "out/$PART" \
     > out/log.txt 2>&1 || status=$?
   [ $status = 0 ] && rm out/log.txt || mv out/log.txt "out/log-$PART.txt"
   seal out "sealed/part-$PART.gpg"
@@ -58,16 +57,8 @@ report)
     unseal "$file" "parts/$(basename "$file" .gpg)" || echo "One part could not be opened."
   done
   status=0
-  {
-    if find parts -name games.jsonl | grep -q .; then
-      find parts -name games.jsonl -exec cat {} + > result/games.jsonl
-      python content/tools/calibrate_clubs.py fit --out result
-    else
-      python content/tools/season_check.py --join parts --out result
-    fi
-  } > result/log.txt 2>&1 || status=$?
+  python content/tools/season_check.py --join parts --out result > result/log.txt 2>&1 || status=$?
   find parts -name 'log-*.txt' -exec cp {} result/ \;
-  rm -f result/games.jsonl
   printf 'engine: %s\ncontent: %s\ntool: %s %s\nrun: %s\nstatus: %s\n' "$GITHUB_SHA" \
     "$(git -C content rev-parse HEAD)" "$TOOL" "$ARGS" "$GITHUB_RUN_ID" "$status" > result/run.txt
   branch="results/${GITHUB_REF_NAME#sim/}"

@@ -1,4 +1,4 @@
-{# version: 1.16 #}
+{# version: 1.17 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -29,6 +29,7 @@ fn decide_logic(gs: &GameState, ps: &PlayerState, hist: &[TickRecord]) -> Action
 //     my_team: String,
 //     my_player_id: String,
 //     restart_kicker: Option<String>,  // who must take the restart, if any
+//     restart: Option<Restart { kind: String, team: String, spot: (f64, f64), taker: String }>,
 // }
 // struct PlayerState {
 //     role: String,           // "GK" | "DEF" | "MID" | "FWD"
@@ -52,6 +53,7 @@ enum Action {
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
     Hold,
+    Take,   // only for a restart of your team: go there and take it
 }
 
 SHOOTING DISCIPLINE (avoid the "dead zone" — a frequent failure that makes a
@@ -176,12 +178,23 @@ CLEARING AND DEFENDING:
   - When gs.restart_kicker is Some(your my_player_id) and you have the ball,
     you are taking the restart: Pass, Shoot or Clear. Move is refused, and after
     about 2 seconds the engine passes for you.
-  - Free kicks within 34 of the opponent's goal: the best striker of the ball
-    nearby takes it after about 3 seconds, and the engine puts up to five of the
-    nearest defenders in a wall. Shoot from a central spot within 24, over the
-    wall (height about 1.9, some curve); otherwise loft it to a tall team-mate in
-    the box. The others use the wait to move into the box or to mark.
-  - Penalties are taken by the engine, but be ready for the rebound.
+  - WHO TAKES IT: gs.restart (an Option) tells everybody the kind ("kick_off", "free_kick",
+    "corner_kick", "throw_in", "goal_kick", "penalty", "dropped_ball"), the team, the spot
+    and the taker. The nearest player takes it (penalties: the highest penalty
+    rating) unless somebody returns Action::Take while the ball waits: he then goes
+    there and takes it. Let one good passer ask for corners and one good shooter
+    for free kicks near their goal.
+  - Free kicks within 34 of the opponent's goal are taken after about 3 seconds.
+    Shoot from a central spot within 24, over the wall (height about 1.9, some
+    curve); otherwise loft it to a tall team-mate in the box. The others use the
+    wait to move into the box or to mark.
+  - Against such a free kick NOBODY builds the wall for you: send 3 to 5 players to
+    stand side by side, 0.65 apart, 9.4 from the ball, between it and the near
+    half of your goal.
+  - Penalties: the taker chooses with the angle of Shoot: about 13 or -13 for a side, 0 for
+    the middle. The keeper dives with Action::Move along his line, dy = 1 or -1, or
+    waits with Action::Hold. The right side saves many, the middle only beats a keeper who
+    dives. Vary your choice. Be ready for the rebound.
 
 OFFSIDE (IFAB Law 11, judged on the x-axis at the moment a team-mate PASSES):
 a team-mate is in an offside position if they are strictly inside the
@@ -280,6 +293,12 @@ struct GameState {
     tick: u32, ball: Ball, field: Field,
     my_team: String, my_player_id: String,
     #[serde(default)] restart_kicker: Option<String>,
+    #[serde(default)] restart: Option<Restart>,
+}
+#[derive(Deserialize)]
+struct Restart {
+    #[serde(rename = "type")] kind: String,
+    team: String, spot: (f64, f64), taker: String,
 }
 #[derive(Deserialize)]
 struct Ball {
@@ -313,6 +332,7 @@ enum Action {
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
     Hold,
+    Take,   // only for a restart of your team: go there and take it
 }
 
 #[link(wasm_import_module = "host")]
