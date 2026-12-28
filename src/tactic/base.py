@@ -1170,9 +1170,9 @@ def decide(game_state, player_state, history):
                 if their_ball and mine < 1.85 * T["tackle"] and ready:
                     booked = player_state["yellow_cards"] > 0
                     goalside = adv(pos) <= adv(cp) + 0.005
-                    if (goalside or mine < 1.2 * T["tackle"]) and not (booked and (mine > 0.9 or not goalside)) and (not in_box or mine < 1.2):
+                    if (goalside or mine < 1.2 * T["tackle"]) and not ((booked or in_box) and not goalside) and not (booked and mine > 0.9) and (not in_box or mine < 1.2):
                         # careful in his own box and with a card, harder where the tactic asks for it
-                        return Tackle(target_player_id=cid, force=0.3 if in_box else min(0.7, T["force"]) if booked else T["force"])
+                        return Tackle(target_player_id=cid, force=0.2 if in_box else min(0.7, T["force"]) if booked else T["force"])
                 gx = cp[0] - d * (0.7 if mine < 3 else 1.6)
                 return go((gx, cp[1] + (gy - cp[1]) * 0.05))
             if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
