@@ -1,9 +1,9 @@
-{# version: 2.26 #}
+{# version: 2.27 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
 the simulation invokes once per tick for each player on your team. The
-function returns a single Action (Move, Pass, Shoot, Clear, Tackle, Hold, or Take)
+function returns a single Action (Move, Pass, Shoot, Clear, Tackle, Hold, Take, or Substitute)
 based on the current game state. The same function must work for both
 teams, in any roster size, on any field dimensions.
 
@@ -53,6 +53,9 @@ game_state = {
     # The same restart in full, or None:
     # {"type": str, "team": str, "spot": (x, y), "taker": str}
     "restart": dict | None,
+    # Only while play is stopped and your team can still change somebody:
+    # {"left": int, "used": int, "windows": int, "bench": [{"id": str, "role": str, "speed": int, ...}]}
+    "substitutions": dict | None,
 }
 
 === SECTION 3: PLAYER_STATE SCHEMA ===
@@ -152,7 +155,7 @@ while you attack towards smaller x. So the side of a point is
 left, positive = right. The players of a role are listed from left to right.
 
 === SECTION 8: ACTION SPACE ===
-7 action types: Move(dx, dy, speed, touch=None), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold(), Take().
+8 action types: Move(dx, dy, speed, touch=None), Pass(target_pos, power, loft=None), Shoot(angle, power, height=None, curve=0.0), Clear(angle, power), Tackle(target_player_id), Hold(), Take(), Substitute(on=None).
 Validation: non-carrier Pass/Shoot/Clear → Hold(); out-of-range Tackle → Hold(); speed clamped to [0, 1].
 
 SHOOTING DISCIPLINE (avoid the "dead zone", which makes a team log ZERO shots
@@ -313,6 +316,12 @@ your nearest teammate — better to pick a target yourself.
     the middle. The keeper dives with Move(0, dy, 1) along his line, dy = 1 or -1, or
     waits with Hold(). The right side saves many, the middle only beats a keeper who
     dives. Vary your choice. Be ready for the rebound.
+  - SUBSTITUTIONS: only somebody who cannot go on is replaced for you. While play is
+    stopped and you may still change somebody, game_state["substitutions"] holds left, used, windows and
+    the bench (id, role, attributes). A player who returns Substitute(on=id) comes off for that
+    man. Two after an hour, two more after 70 minutes and one near the end is usual, the
+    most tired (current_health) first. All eleven must work out the same list, so that one
+    man comes off and not five.
 
 === SECTION 9: ATTRIBUTE REFERENCE ===
 11 attributes (range 1-20):

@@ -151,7 +151,11 @@ def _smoke_situations() -> list[tuple]:
         state = gsm.build_tick_snapshot()
         kicker = state["ball"]["carrier_id"]
         state.update(my_player_id=player_id, my_team=player_id[:6], restart_kicker=kicker,
-                     restart={"type": "kick_off", "team": kicker[:6], "spot": state["ball"]["position"], "taker": kicker})
+                     restart={"type": "kick_off", "team": kicker[:6], "spot": state["ball"]["position"], "taker": kicker},
+                     substitutions={"left": 5, "used": 0, "windows": 3, "bench": [
+                         {"id": f"{player_id[:6]}_{11 + i}", "role": role, "number": 12 + i, **dict.fromkeys(
+                             ("speed", "skill", "strength", "save", "discipline", "dribbling", "passing", "shooting", "stamina"), 12)}
+                         for i, role in enumerate(["GK", "DEF", "MID", "FWD"])]})
         situations.append((state, gsm.build_player_state(player_id), []))
     return situations
 

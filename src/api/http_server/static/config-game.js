@@ -118,8 +118,7 @@ const GAME_FIELDS = {
       { key: 'substitutions_enabled', label: 'SUBSTITUTIONS', type: 'checkbox', unit: 'only teams with a bench are affected' },
       { key: 'max_substitutions', label: 'MAX SUBSTITUTIONS', min: 0, max: 15, step: 1, unit: 'per team' },
       { key: 'substitution_windows', label: 'SUBSTITUTION WINDOWS', min: 0, max: 15, step: 1, unit: 'stoppages, half-time is free' },
-      { key: 'extra_time_extra_substitution', label: 'EXTRA-TIME SUBSTITUTION', type: 'checkbox', unit: 'one more change in extra time' },
-      { key: 'sub_health_threshold', label: 'FATIGUE THRESHOLD', min: 0, max: 1000, unit: 'health points' }
+      { key: 'extra_time_extra_substitution', label: 'EXTRA-TIME SUBSTITUTION', type: 'checkbox', unit: 'one more change in extra time' }
     ]
   },
 
@@ -409,7 +408,6 @@ function _getDefaultValue(key) {
     max_substitutions: 5,
     substitution_windows: 3,
     extra_time_extra_substitution: true,
-    sub_health_threshold: 50.0,
     injuries_enabled: true,
     injury_tackle_prob: 0.02,
     injury_base_rate: 0.00002,

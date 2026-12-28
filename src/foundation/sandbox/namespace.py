@@ -3,7 +3,7 @@
 `make_restricted_globals()` returns a fresh dict suitable for executing
 RestrictedPython-compiled code. Per ADR-0001 + 2026-04-20 prototype:
 
-  - 8 Action classes (Action + Move/Pass/Shoot/Clear/Tackle/Hold/Take) — no import needed
+  - 9 Action classes (Action + Move/Pass/Shoot/Clear/Tackle/Hold/Take/Substitute) — no import needed
   - 28 safe builtins (numeric / sequence / type constructors / introspection / hash)
   - 5 mandatory RestrictedPython guards (_getitem_, _getattr_, _getiter_,
     _write_ = full_write_guard, _inplacevar_) — without these, ALL dict
@@ -25,7 +25,7 @@ from RestrictedPython.Guards import (
     safer_getattr,
 )
 
-from src.foundation.action import Action, Clear, Hold, Move, Pass, Shoot, Tackle, Take
+from src.foundation.action import Action, Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
 
 
 # 28 safe builtins (per GDD Core Rule 3).
@@ -99,6 +99,7 @@ def make_restricted_globals() -> dict:
     g["Tackle"] = Tackle
     g["Hold"] = Hold
     g["Take"] = Take
+    g["Substitute"] = Substitute
 
     # 5 mandatory RestrictedPython guards (per 2026-04-20 prototype)
     g["_getitem_"] = _safe_getitem
