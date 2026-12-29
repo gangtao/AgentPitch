@@ -93,7 +93,7 @@ def test_a_foul_follows_from_the_way_he_goes_in(build):
     waits = _challenge(build, (51.0, 30.0), (0.0, 0.0), (4.0, 0.0))
     behind = _challenge(build, (49.0, 30.0), (4.0, 0.0), (4.0, 0.0))
     lunges = _challenge(build, (49.0, 30.0), (9.0, 0.0), (3.0, 0.0))
-    assert waits < 0.18 < behind < lunges < 0.6
+    assert waits < 0.11 < behind < lunges < 0.5
 
 
 def test_the_length_of_the_match_makes_no_foul(build):

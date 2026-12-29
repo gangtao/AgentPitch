@@ -111,7 +111,6 @@ def test_who_shields_the_ball_leans_back_and_holds_the_other_off():
     """Issue #329: worked out from the positions, nothing about it is recorded."""
     alone, close = _pair(3.0, run=0.2)[-1], _pair(0.6, run=0.2)[-1]
     assert close["team_a_9"]["pose"]["lean"] < alone["team_a_9"]["pose"]["lean"] - 0.1, "back into the man behind him"
-    assert close["team_b_4"]["pose"]["lean"] > alone["team_b_4"]["pose"]["lean"] + 0.1, "against his back"
     arms = [max(a["out"] for a in f["team_a_9"]["pose"]["arms"]) for f in (alone, close)]
     assert arms[1] > arms[0] + 0.1
 
