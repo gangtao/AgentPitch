@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 import src.core.player_movement_system as pms
+from src.core.physics.players import top_speed
 from src.api.http_server.match_stats import compute_match_stats
 from src.core.game_state_manager import GameStateManager
 from src.foundation.action import Move, Pass, Shoot, Tackle
@@ -42,7 +43,7 @@ class TestPerformance:
         sandbox.actions["team_a_3"] = Move(1.0, 0.0, 1.0)
         for tick in range(1, 50):          # until he is at full speed
             are.resolve_tick(tick, [])
-        assert player["velocity"][0] == pytest.approx(14 * 0.05 * factor, rel=0.02)
+        assert player["velocity"][0] == pytest.approx(0.1 * top_speed(14) * factor, rel=0.02)
 
     def test_passing_gets_less_accurate(self, build):
         def error(severity):

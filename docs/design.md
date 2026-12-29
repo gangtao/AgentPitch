@@ -483,7 +483,9 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Ground contact | Restitution 0.62 and rolling deceleration 0.9 m/s² (both configurable), both inside FIFA's test ranges; friction turns skidding into rolling |
 | Goal | Posts and crossbar (2.44 m) are solid; goals and balls out of play are judged at the exact crossing point |
 | Kicks | A solver finds the launch speed and angle that reach the target with the real flight model, capped by the player's power |
-| Players | Acceleration 4–7 m/s² by speed rating, braking 8.5 m/s² |
+| Players | Top speed 5.5 + 0.225 × speed rating (m/s), acceleration 4–7 m/s² by speed rating, braking 8.5 m/s² |
+| Tiredness | Work grows with the square of the speed. It costs condition according to `stamina`; the break at half-time gives 8% back. Tired players are less accurate, sprint for a shorter time and are up to 15% slower |
+| Taking the ball off a man | Average of strength, technique and positioning of the defender, against dribbling and speed (a take-on) or strength, dribbling and technique (a tackle) |
 | Body contact | `contact.py`: discs with a mass (from `strength` and height) that meet with their momentum, see below |
 | Reach in the air | Body height plus jump height from `jumping`; keepers add their arms |
 | Contacts | Checked along the whole path of a tick, so fast balls cannot pass through players; opponents need time to react |

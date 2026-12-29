@@ -32,7 +32,7 @@ def test_the_ball_slows_a_player_down_and_technique_helps(build):
     free = _top_speed(build, False, dribbling=10, skill=10)
     average = _top_speed(build, True, dribbling=10, skill=10)
     star = _top_speed(build, True, dribbling=20, skill=20)
-    assert free == pytest.approx(8.0, abs=0.05)
+    assert free == pytest.approx(9.1, abs=0.05)
     assert average == pytest.approx(0.845 * free, rel=0.02)
     assert star == pytest.approx(0.97 * free, rel=0.02)
 

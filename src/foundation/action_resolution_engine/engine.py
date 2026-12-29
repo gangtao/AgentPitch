@@ -73,9 +73,21 @@ PASS_ERROR_REFERENCE = 25.0
 KICK_CONTRAST = 1.2
 KICK_ERROR = 1.8
 PASS_WORST = 2.2
+
+
+def kick_spread(skill: float) -> float:
+    """How far a kick goes astray for this rating: 0 for a perfect one."""
+    return KICK_ERROR * max(0.0, 1.0 - skill / 20.0) ** KICK_CONTRAST
+
+
+def pass_miss(draw: float) -> float:
+    """Most passes are nearly right and a few go badly wrong. `draw` is from 0 to 1, the mean about 0.5."""
+    return min(PASS_WORST, -0.5 * math.log(1.0 - 0.9999 * draw))
+
+
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 12.5
-FINISHING_BY_LENGTH = 1.8
+FINISHING = 18.0
+FINISHING_BY_LENGTH = 2.4
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
 PASS_PRESSURE_RANGE = 3.0
@@ -1528,7 +1540,7 @@ class ActionResolutionEngine:
         # deviation. Pass and Shoot use their specialised effective skill;
         # fall back is identical to the prior behaviour.
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
-        shot_spread = KICK_ERROR * max(0.0, 1.0 - shot_eff_skill / 20.0) ** KICK_CONTRAST
+        shot_spread = kick_spread(shot_eff_skill)
 
         if isinstance(action, (Pass, Clear)):
             self._last_shot_distance = None
@@ -1557,9 +1569,7 @@ class ActionResolutionEngine:
             # skill; direction uniform on the circle.
             dev_mag_draw = hash_01(seed, tick, current_carrier, "pass_dev_mag")
             dev_ang_draw = hash_01(seed, tick, current_carrier, "pass_dev_angle")
-            # Most passes are nearly right and a few go badly wrong, more often those of a poor passer.
-            mag = KICK_ERROR * max(0.0, 1.0 - pass_eff_skill / 20.0) ** KICK_CONTRAST * self._pass_max_deviation()
-            mag *= min(PASS_WORST, -0.5 * math.log(1.0 - 0.9999 * dev_mag_draw))
+            mag = kick_spread(pass_eff_skill) * pass_miss(dev_mag_draw) * self._pass_max_deviation()
             mag *= self._pass_error_scale(passer, snap, action.target_pos)
             px, py = passer["position"]
             heading = math.atan2(action.target_pos[1] - py, action.target_pos[0] - px)
@@ -1605,7 +1615,7 @@ class ActionResolutionEngine:
             shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
             # A shot is hit through the run more often than a pass, so it suffers less.
             rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
-            shot_spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.5
+            shot_spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.25      # mostly the keeper: a poor shot stays one
             angular_spread = shot_spread * self._shot_max_angle()
             skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
 

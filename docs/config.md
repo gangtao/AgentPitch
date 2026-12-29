@@ -78,8 +78,8 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| Health Max | `100` | Maximum health/stamina for each player. |
-| Health Drain Factor | `1.0` | Global multiplier on health drain per tick. Increase to make matches more physically demanding. |
+| Health Max | `100` | Condition of a fresh player. |
+| Health Drain Factor | `1.0` | How tired running makes. At `1.0` a player of stamina 14 loses about 15 of 100 in a match, one of 8 about 25. `0` = nobody tires. |
 | Health Floor | `0.6` | Minimum effectiveness multiplier when a player is exhausted (60% at zero stamina). |
 
 ### Match-flow timing
@@ -247,19 +247,19 @@ Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribu
 | | Name, Number | Shown above the player and on his shirt. | `Player {N}`, place in the squad |
 | | Position (`role`) | GK, DEF, MID or FWD. Exactly one GK per team. | |
 | Technical | Saving (`save`) | Goalkeepers only: reach and reliability. | position |
-| | Technique (`skill`) | Ball control, tackling and everything without a rating of its own. | position |
+| | Technique (`skill`) | Ball control, winning the ball and everything without a rating of its own. | position |
 | | Passing (`passing`) | Accuracy of passes, crosses and clearances. | technique |
 | | Shooting (`shooting`) | Accuracy of shots. | technique |
 | | Dribbling (`dribbling`) | Getting past an opponent with the ball. | position |
 | | Heading (`heading`) | Clean contact and accuracy of headers. | technique |
 | | Penalties (`penalty`) | Converting penalty kicks. | shooting |
-| Physical | Speed (`speed`) | Top speed. | position |
+| Physical | Speed (`speed`) | Top speed: 26 km/h with 8, 31 with 14, 36 with 20. | position |
 | | Stamina (`stamina`) | How slowly he tires and how long he can sprint. | 10 |
-| | Strength (`strength`) | Holding off opponents and winning duels. | position |
+| | Strength (`strength`) | Holding off opponents, keeping his feet, winning duels, hard kicks. | position |
 | | Jumping (`jumping`) | Jump height and aerial duels. | strength |
 | | Height (`height_cm`) | 150–215 cm. Taller players reach higher balls and are heavier; a tall keeper covers more of the goal. | GK 188, DEF 184, MID 179, FWD 181 |
 | Mental | Vision, Decisions, Composure, Anticipation, Off the ball, Positioning, Flair | See [mental attributes](strategies.md). | another attribute |
-| | Discipline (`discipline`) | Keeps his place in the formation. | position |
+| | Discipline (`discipline`) | Keeps his place in the back line and commits fewer fouls. | position |
 | | Aggression (`offensive`) | Wins more tackles, and commits more fouls. | 10 |
 
 "Position" means the usual value for a goalkeeper, defender, midfielder or forward (`ROLE_DEFAULTS`). The bundled teams have only a name and a position per player and rely on these.

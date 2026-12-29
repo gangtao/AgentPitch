@@ -34,9 +34,9 @@ PROMISES = {
     "skill": (("shots", ">"),),
     "strength": (("knocked_over", "<"),),
     "dribbling": (("take_ons_won", ">"),),
-    "stamina": (("last_quarter", ">"),),
-    "passing": (("completion", ">"), ("shots", ">")),
-    "shooting": (("on_target", ">"),),
+    "stamina": (("late_sprint", ">"),),
+    "passing": (("shots", ">"), ("completion", ">")),
+    "shooting": (("goals_per_shot", ">"), ("on_target", ">")),
     "offensive": (("fouls", ">"),),
     "discipline": (("fouls", "<"),),
     "save": (("saved", ">"),),
@@ -200,8 +200,8 @@ def measure(ticks: list[dict], me: str) -> dict[str, float]:
         "header_completion": c["headed_good"] / max(1, c["headed"]), "on_target": c["target"] / max(1, c["shots"]),
         "saved": 1.0 - c["goals_against"] / max(1, c["shots_against"]), "take_ons_won": c["take_ons_won"] / max(1, c["take_ons"]),
         "intercepted": c["intercepted"] / max(1, c["their_passes"]), "loose_won": c["loose_won"] / max(1, c["loose"]),
-        "ball_won": c["ball_won"] / max(1, c["tackles"]), "xg_per_shot": c["xg"] / max(1, c["shots"]),
-        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "marker_distance": st.mean(marks),
+        "goals_per_shot": c["goals"] / max(1, c["shots"]), "ball_won": c["ball_won"] / max(1, c["tackles"]), "xg_per_shot": c["xg"] / max(1, c["shots"]),
+        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "late_sprint": sorted(quarter)[int(0.98 * len(quarter))], "marker_distance": st.mean(marks),
         **{k: c[k] for k in ("passes", "forward_far", "behind_line", "shots", "xg", "goals", "take_ons", "fouls", "cards", "headers", "runs", "knocked_over", "tackles", "heavy")},
     }
 
@@ -211,8 +211,8 @@ def _quiet() -> None:
 
 
 def _kept(sign: str, pairs: list[tuple[float, float]]) -> bool:
-    better, other = (st.mean(p[i] for p in pairs) for i in (0, 1))
-    return (better - other) * (1 if sign == ">" else -1) > 0.02 * max(abs(better), abs(other), 1e-9)
+    """The right way round, and by more than half of what chance alone would do."""
+    return _sure(pairs) * (1 if sign == ">" else -1) > 0.5
 
 
 def _sure(pairs: list[tuple[float, float]]) -> float:

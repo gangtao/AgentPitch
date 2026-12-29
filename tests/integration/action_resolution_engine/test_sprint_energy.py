@@ -23,8 +23,8 @@ def _run(build, effort, ticks, stamina=10, **sim):
 
 def test_a_sprint_ends_after_about_ten_seconds(build):
     speeds, energy, *_ = _run(build, 1.0, 125)
-    assert max(speeds[20:60]) == pytest.approx(8.0, abs=0.1)
-    assert speeds[-1] < 0.82 * 8.0
+    assert max(speeds[20:60]) == pytest.approx(9.1, abs=0.1)
+    assert speeds[-1] < 0.82 * 9.1
     assert energy < 20
 
 
@@ -49,7 +49,7 @@ def test_it_can_be_switched_off(build):
 def test_half_time_restores_the_energy(build):
     _, tired, gsm, *_ = _run(build, 1.0, 120)
     assert tired < 40
-    gsm.restore_all_health()
+    gsm.half_time_rest()
     assert gsm.build_player_state("team_a_4")["sprint_energy"] == 100.0
 
 
