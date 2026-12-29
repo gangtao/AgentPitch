@@ -34,6 +34,8 @@ GK_SAVE_WEIGHT = 1.2
 # 16.5 u deep, penalty mark 11.0 u from the goal line. The offensive rating
 # weights tackle effectiveness: ±15% at the rating extremes.
 PENALTY_AREA_DEPTH = 16.5
+# How long a keeper may keep the ball in his hands (Law 12 since 2025).
+HANDS_SECONDS = 8.0
 PENALTY_MARK_DIST = 11.0
 OFFENSIVE_TACKLE_WEIGHT = 0.15
 # A duel this soon after a player got the ball is a challenge at his first touch, not a take-on.
@@ -189,6 +191,7 @@ class ActionResolutionEngine:
         self.pms = pms
         self.sandbox = sandbox
         self.fallback_handler = fallback_handler
+        self._hands_since = 0
         # Tracks the most-recent player to Pass or Shoot — used for goal
         # attribution when the ball later crosses the goal line. Per the
         # ADR-0015 amendment (2026-04-22) this no longer blocks pickup;
@@ -1371,6 +1374,8 @@ class ActionResolutionEngine:
                 continue
             if self.physics.is_down(pid) or self.physics.is_down(dribble_target):
                 continue
+            if self.gsm.state.ball.get("in_hands") is True:
+                continue
             carrier = players_by_id[pid]
             defender = players_by_id[dribble_target]
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
@@ -1747,6 +1752,9 @@ class ActionResolutionEngine:
 
             if current_carrier != target_id:
                 tackle_records[tackler_id] = {"action": "Tackle", "result": "no_op_carrier_changed"}
+                continue
+            if self.gsm.state.ball.get("in_hands") is True:
+                tackle_records[tackler_id] = {"action": "Tackle", "result": "in_hands"}
                 continue
 
             # Issue #38 (Law 13): the ball is not in play while a free kick
@@ -2264,6 +2272,10 @@ class ActionResolutionEngine:
             # Issue #31: possession established by a non-pickup path
             # (kickoff, tackle, GK save) voids pending offside flags.
             self._offside_pids_at_pass.clear()
+            held: dict[str, dict] = {}
+            self._keeper_with_the_ball(snap, tick, held)
+            if held:
+                return held, {}
             # Carried ball — snap ball position to carrier so it follows them
             # as they move, and avoid running the pickup contest on
             # an already-carried ball.) Bug surfaced 2026-04-22 in
@@ -2370,6 +2382,7 @@ class ActionResolutionEngine:
             return
         if pickup_player_id is not None:
             self._offside_pids_at_pass.clear()  # issue #31: touched → flags void
+            picks_up = self._may_use_hands(pickup_player_id, snap)
             self.gsm.transfer_possession(None, pickup_player_id)
             # Per ADR-0015 amendment (2026-04-22): a successful pickup
             # triggers the unified action cooldown — the player must
@@ -2391,6 +2404,46 @@ class ActionResolutionEngine:
                 "ball_pickup": "success",
                 "reason": "ok"
             }
+            if picks_up:
+                self._take_in_hands(tick, ball_physics_records[pickup_player_id])
+
+    def _may_use_hands(self, pid: str, snap: dict) -> bool:
+        """A keeper in his own box may pick the ball up, unless a team-mate has just kicked it to him (Law 12)."""
+        player = snap["players"].get(pid) or {}
+        if player.get("role") != "GK" or not self._is_in_penalty_area(player["position"], player["team"], snap):
+            return False
+        kicker = self._last_ball_action_pid
+        return kicker is None or kicker == pid or not str(kicker).startswith(player["team"])
+
+    def _take_in_hands(self, tick: int, record: dict) -> None:
+        self.gsm.take_in_hands()
+        self._hands_since = tick
+        record["in_hands"] = True
+
+    def _keeper_with_the_ball(self, snap: dict, tick: int, records: dict) -> None:
+        """Law 12: outside his box he has to play with his feet, and after eight seconds it is a corner."""
+        ball = self.gsm.state.ball
+        if ball.get("in_hands") is not True or ball["carrier_id"] is None:
+            return
+        keeper = ball["carrier_id"]
+        team = self.gsm.state.players[keeper]["team"]
+        position = self.gsm.state.players[keeper]["position"]
+        if not self._is_in_penalty_area(position, team, snap):
+            ball["in_hands"] = False
+            return
+        if tick - self._hands_since <= HANDS_SECONDS * self._ticks_per_second():
+            return
+        width, height = snap["field"]["width"], snap["field"]["height"]
+        spot = (0.0 if position[0] < width / 2.0 else width, 0.0 if position[1] < height / 2.0 else height)
+        others = "team_b" if team == "team_a" else "team_a"
+        self.gsm.transfer_possession(keeper, None)
+        self.gsm.update_ball_position(spot)
+        self.gsm.update_ball_velocity((0.0, 0.0))
+        kicker = self._select_restarter(others, spot, exclude_role="GK")
+        self._begin_restart(kicker, spot, others, tick, kind="corner_kick", offside_exempt=True,
+                            exclusion_radius=CORNER_EXCLUSION_RADIUS, wait=self._dead_ball_wait("corner_kick"))
+        records["system"] = {"held_too_long": keeper, "position": position, "restart_spot": spot,
+                             "restart_type": "corner_kick", "restart_team": others, "kicker_id": kicker}
 
     def _resolve_loose_ball(self, snap: dict, tick: int,
                             excluded: set[str]) -> tuple[dict[str, dict], dict[str, dict]]:
@@ -2419,17 +2472,21 @@ class ActionResolutionEngine:
             records[by] = {"shot_deflection": True, "deflected_from": shooter,
                            "deflected_kick": outcome["kick"]}
         elif event == "caught":
+            hands = shot or self._may_use_hands(by, snap)
             self.gsm.update_ball_velocity((0.0, 0.0))
             self.gsm.transfer_possession(None, by)
             self._snap_ball_to_carrier(by)
             self._offside_pids_at_pass.clear()
             self._last_ball_action_pid = None
             self._last_touching_team = snap["players"][by]["team"]
+            record = {"ball_pickup": "success", "reason": "claimed"}
             if shot:
-                goals[by] = {"goalkeeper_save": "success", "reason": "skill_sufficient",
-                             "saved_from": shooter}
+                record = goals[by] = {"goalkeeper_save": "success", "reason": "skill_sufficient",
+                                      "saved_from": shooter}
             else:
-                records[by] = {"ball_pickup": "success", "reason": "claimed"}
+                records[by] = record
+            if hands:
+                self._take_in_hands(tick, record)
         elif event == "parried":
             self._offside_pids_at_pass.clear()
             self._last_touching_team = snap["players"][by]["team"]

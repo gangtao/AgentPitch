@@ -1,4 +1,4 @@
-{# version: 2.30 #}
+{# version: 2.31 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -30,6 +30,7 @@ game_state = {
         "path": [(float, float, float)],  # loose ball: (x, y, height) every 2 ticks from now; [] while somebody has it
         "possession": str | None,    # "team_a" | "team_b" | None (loose ball)
         "carrier_id": str | None,    # player_id of the carrier, or None
+        "in_hands": bool,            # a keeper holds it: nobody can take it off him
     },
     "players": dict[str, {  # all players on the field, keyed by player_id like "team_a_3"
         "team": str, "role": str, "number": int,
@@ -266,6 +267,10 @@ CLEARING AND DEFENDING:
   - Goalkeeper: stand on the line between the ball and the CENTRE of the goal:
     y = goal_center_y + (ball_y - goal_center_y) * my_depth / ball_depth.
     Do not copy the ball's y; that leaves you at a post with the goal open.
+  - A keeper who catches the ball, or picks it up in his own box, holds it in his hands
+    (ball["in_hands"]): nobody can take it off him. After 8 seconds it is a corner. He gives his
+    team 3-6 seconds to spread out, or throws it out at once if a counter is on.
+    A ball that a team-mate has just kicked to him he has to play with his feet.
   - Long shots are easy to save. From outside the penalty area prefer a pass
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then

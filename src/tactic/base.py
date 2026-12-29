@@ -374,6 +374,10 @@ def decide(game_state, player_state, history):
             MOMENT[2] = int(pos[0] * 9973) + int(pos[1] * 7919) * 1013 + tick * 31 + idx
         MOMENT[0] = tick
 
+    def luck_of(n):
+        """0 to 1, the same for everybody who asks about the same moment `n`."""
+        return scatter(n * 7919 + 17)
+
     def dice(k):
         """0 to 1, the same for the same question `k` during one moment."""
         return scatter(MOMENT[2] + 1 + k * 2654435761)
@@ -913,6 +917,17 @@ def decide(game_state, player_state, history):
         if player_state["has_ball"]:
             if not ready:
                 return Hold()
+            if ball.get("in_hands"):
+                # Nobody can take it off him: he throws it out at once when a man is free behind some of them. Otherwise he
+                # walks to the edge of his box and gives his team time to spread out, but no more than the eight seconds he has.
+                waited = tick - MEM[12]
+                if waited < (22 if T["won"] > 0 else 38) + 24.0 * luck_of(tick - waited) + (12 if quiet else 0):
+                    if waited > 6:
+                        for o in options()[:4]:
+                            if o[5] > 0.85 and o[7] > (3 if T["won"] > 0 else 5):
+                                return play(o)
+                    out = (own_x + d * 12.0, gy + (pos[1] - gy) * 0.5)
+                    return go(out, 0.3) if dist(pos, out) > 1.5 else Hold()
             if T["launch"] > 0:
                 return long_ball()
             for o in options()[:3]:
@@ -1359,7 +1374,7 @@ def decide(game_state, player_state, history):
         # Nobody watches for ever how the others pass it to and fro: after a while the block steps up.
         engage += (0.12 + 0.36 * T["press"]) * max(0.0, min(1.0, (tick - MEM[22] - 80.0) / 150.0))
         in_box = ba < 0.165 and abs(cp[1] - gy) < 20
-        if their_ball and adv(cp) < engage or adv(cp) < 0.3:
+        if (their_ball and adv(cp) < engage or adv(cp) < 0.3) and not ball.get("in_hands"):
             # He runs to where the man will be when he gets there, not after him. What he knows of him is a moment
             # old: a straight run he follows easily, a stop or a cut sends him the wrong way until he has seen it.
             lead_t, to_ = min(14.0, 1.3 * max(0.0, mine - 1.5)), cp

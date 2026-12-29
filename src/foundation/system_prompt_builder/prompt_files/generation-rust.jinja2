@@ -22,7 +22,7 @@ fn decide_logic(gs: &GameState, ps: &PlayerState, hist: &[TickRecord]) -> Action
 // struct GameState {
 //     tick: u32,
 //     ball: Ball { position: (f64, f64), velocity: (f64, f64), height: f64,
-//                  vertical_velocity: f64, carrier_id: Option<String>,
+//                  vertical_velocity: f64, carrier_id: Option<String>, in_hands: bool,
 //                  path: Vec<(f64, f64, f64)> },  // loose ball: (x, y, height) every 2 ticks from now; empty while somebody has it
 //     field: Field { width: f64, height: f64, team_a_goal_x: f64, team_b_goal_x: f64,
 //                    goal_top: f64, goal_bottom: f64 },  // goal_top > goal_bottom (max/min y)
@@ -188,6 +188,10 @@ CLEARING AND DEFENDING:
   - Goalkeeper: stand on the line between the ball and the CENTRE of the goal:
     y = goal_center_y + (ball_y - goal_center_y) * my_depth / ball_depth.
     Do not copy the ball's y; that leaves you at a post with the goal open.
+  - A keeper who catches the ball, or picks it up in his own box, holds it in his hands
+    (gs.ball.in_hands): nobody can take it off him. After 8 seconds it is a corner. He gives his
+    team 3-6 seconds to spread out, or throws it out at once if a counter is on.
+    A ball that a team-mate has just kicked to him he has to play with his feet.
   - Long shots are easy to save. From outside the penalty area prefer a pass
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then
@@ -340,6 +344,7 @@ struct Ball {
     #[serde(default)] vertical_velocity: f64,
     #[serde(default)] path: Vec<(f64, f64, f64)>,
     carrier_id: Option<String>,
+    #[serde(default)] in_hands: bool,
 }
 #[derive(Deserialize)]
 struct Field { width: f64, height: f64, team_a_goal_x: f64, team_b_goal_x: f64 }

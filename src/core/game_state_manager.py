@@ -411,6 +411,7 @@ class GameStateManager:
                 "height": s.ball["height"],
                 "vertical_velocity": s.ball["vertical_velocity"],
                 "carrier_id": s.ball["carrier_id"],
+                "in_hands": s.ball["carrier_id"] is not None and s.ball.get("in_hands", False),
                 "possession": s.ball["possession"],
                 "path": [],     # filled in by the 3D engine while the ball is loose
             },
@@ -614,6 +615,7 @@ class GameStateManager:
                 from_id, actual_carrier,
             )
 
+        self.state.ball["in_hands"] = False
         # Reset all has_ball flags
         for pid in self.state.players:
             self.state.players[pid]["has_ball"] = False
@@ -627,6 +629,10 @@ class GameStateManager:
             # Possession derived from new carrier's team
             self.state.ball["possession"] = self.state.players[to_id]["team"]
             self._ground_ball()
+
+    def take_in_hands(self) -> None:
+        """The keeper who has the ball picks it up: nobody may take it off him (IFAB Law 12)."""
+        self.state.ball["in_hands"] = True
 
     def _ground_ball(self) -> None:
         """A carried or dead ball lies on the grass without spin."""
