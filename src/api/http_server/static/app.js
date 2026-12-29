@@ -117,6 +117,8 @@ function _scheduleRepaint() {
   }, 50);
 }
 window.addEventListener("resize", _scheduleRepaint);
+// Names and numbers on the pitch are drawn once more when their typeface has arrived.
+document.fonts?.ready.then(_scheduleRepaint);
 
 // Observe the PITCH-STAGE (not the canvas itself) so we react to layout
 // changes from font swaps / nav pin toggles / window resize, without the
