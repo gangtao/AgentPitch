@@ -18,6 +18,7 @@ from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
+from src.core.physics.players import rating_for, top_speed
 from src.core.injury_model import (
     CHALLENGE_FORCE, NONE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
 )
@@ -976,7 +977,7 @@ class ActionResolutionEngine:
         """Player state for movement: injuries slow the player down."""
         state = self._states.get(pid) or self.gsm.build_player_state(pid)
         factor = self._injury_factor(state)
-        return {**state, "speed": state["speed"] * factor} if factor < 1.0 else state
+        return {**state, "speed": rating_for(factor * top_speed(state["speed"]))} if factor < 1.0 else state
 
     def _resolve_injuries(self, actions: dict[str, Any], snap: dict, tackle_records: dict,
                           records: dict, tick: int) -> None:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 import math
 
+from src.core.physics.players import top_speed
+
 # Field constants (defaults; loaded from config in production)
 FIELD_WIDTH = 100.0
 FIELD_HEIGHT = 60.0
@@ -10,12 +12,9 @@ FIELD_HEIGHT = 60.0
 # Numerical safety threshold for near-zero direction vectors (EC-PMS-01)
 _DIRECTION_EPSILON = 1e-6
 
-# Real-world speed calibration (per ADR-0014, 2026-04-22).
-# Field is interpreted as 100m wide. At tick_rate=10/s, max player speed
-# (attribute=20) maps to 10 m/s = 1 unit/tick (Olympic-sprinter range).
-# Formula: move_dist_per_tick = speed_ratio * player_speed * MOVE_UNIT_PER_TICK.
-# Assumes tick_rate=10. If ever made variable, this should become tick_rate-aware.
-MOVE_UNIT_PER_TICK = 0.05
+# Seconds per tick (ADR-0014). One unit is a metre. Assumes tick_rate=10.
+# Formula: move_dist_per_tick = speed_ratio * top_speed(player_speed) * TICK_SECONDS.
+TICK_SECONDS = 0.1
 
 
 def compute_move_result(
@@ -27,7 +26,7 @@ def compute_move_result(
 ) -> tuple[float, float]:
     """Where a player is after this tick's move.
 
-    Implements GDD Formula 1: move_dist = clamp(speed_ratio, 0, 1) * player.speed,
+    Implements GDD Formula 1: move_dist = clamp(speed_ratio, 0, 1) * his top speed per tick,
     move_result = current_pos + normalize(dx, dy) * move_dist, clamped to field bounds.
 
     Args:
@@ -56,10 +55,8 @@ def compute_move_result(
     # AC-PMS-02: clamp speed_ratio to [0, 1] as internal safety net
     clamped_ratio = max(0.0, min(1.0, speed_ratio))
 
-    # Formula 1 (per ADR-0014): move_dist = clamp(speed_ratio, 0, 1) * player.speed * MOVE_UNIT_PER_TICK
-    # MOVE_UNIT_PER_TICK = 0.05 calibrates so that at tick_rate=10, max speed=20
-    # → 1 unit/tick → 10 m/s (real Olympic-sprinter top speed).
-    move_dist = clamped_ratio * player_speed * MOVE_UNIT_PER_TICK
+    # Formula 1 (per ADR-0014)
+    move_dist = clamped_ratio * top_speed(player_speed) * TICK_SECONDS
 
     # Normalize direction
     nx = dx / magnitude

@@ -7,8 +7,10 @@ from dataclasses import dataclass
 
 from src.core.physics import contact
 
-# Top speed is 0.5 m/s per rating point: 20 → 10 m/s.
-TOP_SPEED_PER_POINT = 0.5
+# Professionals are all quick: over a whole match most reach 30 to 35 km/h, the slowest
+# about 27 and the fastest 36. Rating 8 → 7.3 m/s, 14 → 8.65 m/s, 20 → 10 m/s.
+SLOWEST = 5.5
+TOP_SPEED_PER_POINT = 0.225
 # Elite players reach roughly 5-7 m/s² off the mark and brake a little harder.
 BASE_ACCELERATION = 4.0
 ACCELERATION_PER_SPEED_POINT = 0.15
@@ -40,6 +42,16 @@ class Body:
     met: str | None = None
     was_hit: bool = False
     behind: float = 0.0
+
+
+def top_speed(speed_rating: float) -> float:
+    """How fast (m/s) a fresh player can run."""
+    return SLOWEST + TOP_SPEED_PER_POINT * speed_rating
+
+
+def rating_for(speed: float) -> float:
+    """The other way round, also for speeds below the slowest player."""
+    return (speed - SLOWEST) / TOP_SPEED_PER_POINT
 
 
 def acceleration_for(speed_rating: float) -> float:

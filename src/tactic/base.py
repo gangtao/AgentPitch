@@ -214,16 +214,23 @@ def decide(game_state, player_state, history):
         MEM[14] = now
         return Hold() if now - MEM[13] < 5 else kick
 
+    def top(p):
+        """How fast this player can run, in metres per second."""
+        return 5.5 + 0.225 * p["speed"]
+
     def go(t, speed=1.0):
         dx, dy = t[0] - pos[0], t[1] - pos[1]
         m = (dx * dx + dy * dy) ** 0.5
         if m < 0.7:
             return Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed if speed > 1.0 else min(speed, HASTE[0]), m / 4.0)))
+        if speed <= 1.0:
+            speed = min(speed, HASTE[0])
+            speed *= (7.0 + (top(player_state) - 7.0) * speed * speed) / top(player_state)      # everybody jogs alike, only the sprint shows who is quick
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed, m / 4.0)))
 
     def stroll(t):
         """Walk or jog there in good time for a kick that is still some seconds away."""
-        return go(t, max(0.3, min(1.0, dist(pos, t) / (24.0 * 0.05 * player_state["speed"]))))
+        return go(t, max(0.3, min(1.0, dist(pos, t) / (2.4 * top(player_state)))))
 
     def run(t, speed=1.0):
         """Run there, but not shoulder to shoulder with a team-mate: both keep off each other."""
@@ -425,7 +432,7 @@ def decide(game_state, player_state, history):
         found = []
         press = min(8.0, press_me)
         ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
-        rivals = [(o["position"], o["velocity"], 0.45 * o["speed"]) for o in opps if o["role"] != "GK"]
+        rivals = [(o["position"], o["velocity"], 0.9 * top(o)) for o in opps if o["role"] != "GK"]
         goalie = [o["position"] for o in opps if o["role"] == "GK"]
         goalie = goalie[0] if goalie else None
         for q, p in mates:
@@ -457,7 +464,7 @@ def decide(game_state, player_state, history):
                     if D < 7.0 or D > 42.0 or adv(lead) > 0.94 or lead[1] < 2.0 or lead[1] > H - 2.0:
                         continue
                 # Who is there first? Seconds of the receiver, their nearest man, their keeper and the ball.
-                his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.45 * p["speed"])
+                his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.9 * top(p))
                 theirs = min([0.4 + dist((o[0] + ov[0] * 4, o[1] + ov[1] * 4), lead) / pace_ for o, ov, pace_ in rivals] or [9.0])
                 if k and theirs < his:
                     continue
@@ -577,7 +584,7 @@ def decide(game_state, player_state, history):
 
     def meet():
         """Go and get the loose ball, in time but no faster than that: who meets it at full tilt runs past it."""
-        v, top = player_state["velocity"], 0.5 * player_state["speed"]
+        v, most = player_state["velocity"], top(player_state)
         quick = 4.0 + 0.15 * player_state["speed"]
         high = player_state["height_cm"] / 100.0 + 0.3 + 0.025 * player_state["jumping"]
         here = (pos[0] + 2.0 * v[0], pos[1] + 2.0 * v[1])      # his momentum carries him on for a moment
@@ -585,7 +592,7 @@ def decide(game_state, player_state, history):
             t, spot = 0.0, None
             for x, y, z in path:
                 gap = dist(here, (x, y)) - 0.6
-                if z <= high and (gap <= 0.0 or 0.5 * effort * top / quick + gap / (effort * top) <= t + 0.2):
+                if z <= high and (gap <= 0.0 or 0.5 * effort * most / quick + gap / (effort * most) <= t + 0.2):
                     spot = (x, y)
                     break
                 t += 0.2
@@ -598,7 +605,7 @@ def decide(game_state, player_state, history):
         touch = first_touch(spot) if t < 0.7 else None
         if m < 0.3:
             return Move(dx=d, dy=0.0, speed=0.01, touch=touch) if touch else Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / top)), touch=touch)
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / most)), touch=touch)
 
     def contested():
         """Is a high ball coming down where an opponent can get to it as well?"""
@@ -921,9 +928,9 @@ def decide(game_state, player_state, history):
                 return meet()
         if cid is None and kicker is None and 0.02 < ba < 0.42 and ball["height"] < 2.2:
             # a ball behind the back line: he sweeps up when he is there clearly before their nearest man
-            k, spot = reach(pos, 0.045 * player_state["speed"])
-            if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.05 * o["speed"])[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
-                    [reach(p["position"], 0.05 * p["speed"])[0] for q, p in mates] or [99]):
+            k, spot = reach(pos, 0.09 * top(player_state))
+            if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.1 * top(o))[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
+                    [reach(p["position"], 0.1 * top(p))[0] for q, p in mates] or [99]):
                 return meet()
         # how far he stands off his line: tracking data of real matches, further with a high back line
         k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
@@ -1003,13 +1010,13 @@ def decide(game_state, player_state, history):
         if tick < MEM[20] and MEM[21]:
             way = MEM[21]
         else:
-            top, push = 0.05 * player_state["speed"] * 0.92, 0.06
+            most, push = 0.092 * top(player_state), 0.06
             fx, fy = step[0] - pos[0], step[1] - pos[1]
             m = (fx * fx + fy * fy) ** 0.5 + 0.01
             fx, fy = fx / m, fy / m
             way, bs = (fx, fy, pace), -99.0
             for c, s, speed in ((1.0, 0.0, 1.0), (1.0, 0.0, 0.5), (0.8, 0.6, 1.0), (0.8, -0.6, 1.0), (0.34, 0.94, 1.0), (0.34, -0.94, 1.0), (-0.4, 0.92, 0.8), (-0.4, -0.92, 0.8), (1.0, 0.0, 0.08)):
-                wx, wy = (fx * c - fy * s) * top * speed, (fx * s + fy * c) * top * speed
+                wx, wy = (fx * c - fy * s) * most * speed, (fx * s + fy * c) * most * speed
                 x, y, vx, vy = pos[0], pos[1], player_state["velocity"][0], player_state["velocity"][1]
                 them = [[o["position"][0], o["position"][1], o["velocity"][0], o["velocity"][1]] for o in close]
                 room, touch = 9.0, 9.0
@@ -1034,7 +1041,7 @@ def decide(game_state, player_state, history):
                     continue
                 s = 1.3 * min(3.5, room) - 2.0 * max(0.0, 1.5 - touch) + 0.45 * ((x - pos[0]) * fx + (y - pos[1]) * fy) + 0.02 * (20.0 - player_state["dribbling"]) * dice(931 + int(9.0 * c + 4.0 * s + 20.0 * speed))
                 if s > bs:
-                    way, bs = ((wx + 0.0001) / (top * speed), wy / (top * speed), speed), s
+                    way, bs = ((wx + 0.0001) / (most * speed), wy / (most * speed), speed), s
             MEM[20], MEM[21] = tick + 4, way
         return Move(dx=way[0], dy=way[1], speed=max(0.05, way[2]))
 
