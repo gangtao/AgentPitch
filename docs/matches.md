@@ -8,7 +8,7 @@ The **Matches** section is where you run individual matches, watch them, and rev
 
 ![Match list](imgs/match/match.png)
 
-When no matches have been run yet the page shows a prompt to start your first one. After matches have completed they appear here as a history list, each showing the teams, the score (with penalties), the strategies or the round of the cup, league or arena series it belongs to, the seed, the simulated length and when it was played. Click **+ Start a New Match** to configure and launch a new match.
+When no matches have been run yet the page shows a prompt to start your first one. After matches have completed they appear here as a history list, each showing the teams, the score (with penalties), the strategies or the round of the cup, league or arena series it belongs to, the seed, the simulated length and when it was played. A match that is still being played is at the top of the list. Click **+ Start a New Match** to configure and launch a new match.
 
 ---
 
@@ -29,13 +29,13 @@ The form remembers your choices for the next match.
 
 ---
 
-## Waiting for the match to start
+## While the match is being played
 
 ![Waiting for result](imgs/match/match_waiting_results.png)
 
-After clicking **Start Match** the engine plays the whole match as a background process. The page shows **Waiting for match result** with a running timer, and the match loads by itself when it is finished.
+The engine plays the whole match first, which takes from seconds to some minutes. The page names the two teams and the time so far, and opens the match when it is over. You can leave it in the meantime: the match goes on, and it is at the top of the list under **Matches**.
 
-A 5-minute 11v11 match usually takes well under a minute with Python strategies and somewhat longer with JavaScript.
+If the engine stops before the end, the page says so; the reason is in the window where the server runs. A match in progress ends with the server.
 
 ---
 
@@ -49,17 +49,18 @@ The live view plays the finished match on a top-down pitch or in 3D.
 
 | Element | Description |
 |---------|-------------|
-| Match ID / Seed | Identifies the match and the random seed used. |
-| Score | Current score for the two teams, under their names. |
+| Match, seed | The name of the match, or its place in a cup, league or series (point at it for the ID), and the random seed. |
+| Score | Current score for the two teams, under their names and the strategies they play. |
 | Possession | Which team currently holds the ball. |
-| Carrier | Player ID of the ball carrier (e.g. `#4`). |
-| State | **LIVE** while the match is being simulated, **REPLAY** once it is finished. |
-| Clock | Elapsed match time (top) and remaining time (bottom). |
+| On the ball | The player who has it. |
+| Clock | Elapsed match time and full time. |
 | STATS button | Switch to the statistics view (see below). |
+
+In windows under 1240 pixels the match, the seed and the player on the ball are left out. The bar at the bottom of the page shows seed, pitch size and tick rate.
 
 ### Pitch
 
-Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams)); goalkeepers wear their own. The pitch renders goals at each end, the centre circle, and penalty areas.
+Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams)); goalkeepers wear their own. On a small screen only the player on the ball has his name above him. The pitch renders goals at each end, the centre circle, and penalty areas.
 
 ### 3D view
 
@@ -74,7 +75,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 | TV / CLOSE / BEHIND GOAL / HIGH | Camera presets. All but HIGH follow the ball. TV looks from high up in the stand, as broadcasts do; CLOSE shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
-| MAP (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. |
+| MAP (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |
 
 In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 
@@ -95,7 +96,7 @@ Playback holds for a moment on fouls, offsides and injuries, because free kicks 
 
 ### Playback controls
 
-The control bar at the bottom lets you scrub through the match timeline.
+The control bar at the bottom lets you scrub through the match timeline. Space plays and pauses, the left and right keys go one tick back and forward, with Shift 500 ticks.
 
 | Control | Description |
 |---------|-------------|
@@ -122,20 +123,22 @@ The timeline shows the parts that will be played, and the event feed lists only 
 
 ![Event feed](imgs/match/match_live_events_feeds.png)
 
-The event feed next to the pitch lists every event of the match in order, with its minute, and follows the playback.
+The event feed next to the pitch lists every event of the match in order, with its minute, and follows the playback, unless you point at it. Click an event to go there, or walk through the list with the up and down keys.
 
 Each entry shows the minute (point at it for the tick), the acting team and player, the action taken, and any notable outcome. Players without a name appear as team and number. Example events:
 
 | Example | Meaning |
 |---------|---------|
-| `PASS by Riverside #3 → (63.7, 19.4)` | Player 3 of Riverside passed to that field coordinate. |
-| `TACKLE by Hillcrest #3` | Player 3 of Hillcrest attempted a tackle. |
+| `PASS by Riverside #3 to Riverside #9` | A pass and the man it is meant for. |
+| `PASS by Riverside #3, 24 m` | A pass into space or away from trouble, and how far it goes. |
+| `TACKLE by Hillcrest #3 wins the ball` | A tackle. `(loose ball)`: nobody has it yet; nothing: it failed. |
 | `DRIBBLE by Hillcrest #1 stolen by Riverside #2` | A dribble attempt that was intercepted. |
 | `CHALLENGE by Riverside #2 wins the ball from Hillcrest #1` | A challenge within half a second after a player got the ball. It counts as a tackle, not as a dribble. |
 | `PARRY by Hillcrest #1 from Riverside #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
 | `HEADER by Riverside #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
 | `OFF THE CROSSBAR — shot by Riverside #9` | The ball hit the goal frame and stayed in play. |
-| `FOUL by Hillcrest #4 → PENALTY: Riverside #9 to take` | Everyone leaves the area, then `PENALTY by Riverside #9` follows. |
+| `FOUL by Hillcrest #4 on Riverside #8 — free kick by Riverside #6` | A foul, with any card, and who takes the free kick. |
+| `FOUL by Hillcrest #4 on Riverside #9 → PENALTY: Riverside #9 to take` | Everyone leaves the area, then `PENALTY by Riverside #9` follows. |
 | `CORNER by Riverside #3 from bottom-right` | A corner kick awarded to Riverside. |
 | `GOAL KICK by Hillcrest #1` | Goal kick taken by Hillcrest's goalkeeper. |
 
@@ -159,17 +162,17 @@ The left column shows aggregate statistics for each team side by side:
 | Goals | Goals scored. |
 | Shots | Total shot attempts. |
 | Shots on target | Shots that required a save or resulted in a goal. |
-| Passes (attempted) | Total pass actions executed. |
+| Passes | Total pass actions executed. |
 | Tackles | Total tackle attempts. |
 | Tackles won | Tackles that successfully won possession. |
 | Dribbles | Dribble attempts (moves with the ball against a defender). |
 | Dribbles won | Successful dribbles past an opponent. |
-| GK saves (caught) | Goalkeeper saves resulting in a clean catch. |
-| GK saves (parried) | Goalkeeper saves that deflected the ball loose. |
+| Saves held | Goalkeeper saves resulting in a clean catch. |
+| Saves parried | Goalkeeper saves that deflected the ball loose. |
 | Corners | Corner kicks awarded. |
 | Throw-ins | Throw-ins awarded. |
 | Goal kicks | Goal kicks awarded. |
-| Callback failures | Ticks where the `decide()` function failed and `Hold()` was substituted. The error itself is in the action's `details.error` in `events.jsonl`. |
+| Errors in the strategy | Only shown when there are any: ticks where the `decide()` function failed and `Hold()` was substituted. The error itself is in the action's `details.error` in `events.jsonl`. |
 
 ### Per-player breakdown
 
@@ -177,26 +180,28 @@ The right panel lists every player for each team with their individual stats:
 
 | Column | Description |
 |--------|-------------|
-| # | Squad number. |
+| Player | Name and shirt number. ↑ marks a substitute who came on. |
 | Role | GK / DEF / MID / FWD. |
-| G | Goals scored. |
-| Sh | Shot attempts. |
-| SoT | Shots on target. |
-| Pass | Passes attempted. |
-| Tkl B/A | Tackles blocked / attempted. |
-| Drb B/A | Dribbles won / attempted. |
-| GK Sv | Goalkeeper saves (caught / parried). |
-| Dist | Total distance run in game units. |
-| CK Fail | Callback failures for this player. |
+| Min | Minutes played, for a match of 90. |
+| G, A | Goals and assists. |
+| Sh, SoT | Shots, and shots on target. |
+| Pass | Passes. |
+| Tkl, Drb | Tackles and dribbles: won / all. |
+| Sav | Saves of a goalkeeper: held / all. |
+| Fls, Cards | Fouls, yellow and red cards. |
+| Dist | Distance run in metres of simulated time. |
+| Err | Errors of the strategy for this player, only when there are any. |
+
+Point at a heading to see what it means. Click a team to fold its players away.
 
 ---
 
 ## Match output files
 
-Each match is saved under `data/logs/<match-id>/` and contains:
+Each match is saved under `data/matches/match_<match-id>/` and contains:
 
 | File | Contents |
 |------|----------|
-| `meta.json` | Match metadata: config name, strategies used, seed, team rosters, final score. |
+| `meta.json` | Match metadata: strategies used, seed, team rosters, final score. |
 | `events.jsonl` | One JSON record per tick: player positions, ball state, all actions and their outcomes. Used to compute stats and replay the match. |
-| `strategies/` | Snapshot of the strategy files used for each team, archived for reproducibility. |
+| `strategy_team_a.<ext>`, `strategy_team_b.<ext>` | The strategies as they were played, archived for reproducibility. |

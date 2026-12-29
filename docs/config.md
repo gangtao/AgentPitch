@@ -8,7 +8,7 @@ The switch at the top chooses between two workspaces. **Design** is where you pr
 | Design → Teams | [Teams and players](#teams) |
 | Design → Models | [LLM providers](#models) |
 
-Changes take effect on the next match unless otherwise noted. Every form has **Discard** and **Save** buttons; use **Reset to Defaults** to restore factory values.
+Changes take effect on the next match unless otherwise noted. Forms have **Discard** and **Save** buttons, which can be used when something has changed. If something is missing or out of range, the line beside them says what. **Reset to defaults** brings back the values the game comes with.
 
 ---
 
@@ -18,17 +18,17 @@ Changes take effect on the next match unless otherwise noted. Every form has **D
 
 The Game rules page controls simulation physics and rules for every match. These values are loaded from `data/global-defaults.yaml` and saved back there on **Save**.
 
-### A. Match defaults
+### Match defaults
 
-> These values do not change matches. Tick rate, duration, field size, and seed come from the match configuration ([Match configs](#match-configs)), and the goal is always 7.32 units wide unless its YAML sets `goal_height`. Sections B to J apply to every match.
+> These values do not change matches. Tick rate, duration, field size, and seed come from the match configuration ([Match configs](#match-configs)), and the goal is always 7.32 units wide unless its YAML sets `goal_height`. The other sections apply to every match.
 
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
 | Tick Rate | `10` | ticks/sec | How many simulation steps run per real second. Higher values increase physics fidelity at the cost of CPU. |
 | Duration | `18` | minutes | Simulated length of a match. The match clock always shows 90 minutes; see [Match length](#match-length). |
-| Field Width | `100` | units | Horizontal span of the pitch. |
-| Field Height | `60` | units | Vertical span of the pitch. |
-| Goal Width | `7.32` | units | Distance between the posts. Stored as `goal_height` in config files for historical reasons. |
+| Pitch Length | `100` | m | Horizontal span of the pitch. |
+| Pitch Width | `60` | m | Vertical span of the pitch. |
+| Goal Width | `7.32` | m | Distance between the posts. Stored as `goal_height` in config files for historical reasons. |
 | Default Seed | `42` | integer | Random seed used when a match config does not specify one, ensuring reproducible results. |
 
 ### Match length
@@ -41,7 +41,7 @@ A match is simulated in fewer minutes than the 90 it stands for. At **18 minutes
 - At **45 minutes** the totals are the same, and players also run, walk and pass about as much as in reality. Such a match takes 2.5 times as long to simulate.
 - Matches shorter than 18 minutes have fewer chances and goals, in proportion to their length.
 
-### B. Action mechanics
+### Action mechanics
 
 These knobs govern how player actions resolve during each tick.
 
@@ -58,7 +58,7 @@ These knobs govern how player actions resolve during each tick.
 
 The page also exposes additional sections (C–I) for goalkeeper physics, stamina, match-flow timing, match rules, realism, substitutions and injuries — all scrollable below the visible area.
 
-### C. Goalkeeper / ball physics
+### Goalkeeper / ball physics
 
 Controls how the goalkeeper interacts with shots and how the ball behaves on deflections.
 
@@ -69,7 +69,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Ball Control Range GK | `1.5` | Radius within which the GK can claim the ball. |
 | Ball Control Range Outfield | `1.0` | Radius within which outfield players can claim the ball. |
 
-### D. Stamina / health
+### Stamina / health
 
 | Field | Default | Description |
 |-------|---------|-------------|
@@ -77,7 +77,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Health Drain Factor | `1.0` | Global multiplier on health drain per tick. Increase to make matches more physically demanding. |
 | Health Floor | `0.6` | Minimum effectiveness multiplier when a player is exhausted (60% at zero stamina). |
 
-### E. Match-flow timing
+### Match-flow timing
 
 | Field | Default | Unit | Description |
 |-------|---------|------|-------------|
@@ -85,12 +85,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Half-time Pause Ticks | `60` | ticks | Pause at half-time before the second half begins. |
 | Min Player Separation | `1.0` | units | Minimum enforced distance between players to prevent overlap. |
 
-### F. Formation system
-
-| Field | Default | Description |
-|-------|---------|-------------|
-
-### G. Match rules
+### Match rules
 
 | Field | Default | Description |
 |-------|---------|-------------|
@@ -103,7 +98,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 
 With these defaults an 18-minute match has about 23 fouls and 4 yellow cards, as many as a real one. Shorter matches have fewer of both.
 
-### H. Realism
+### Realism
 
 ![Realism settings](imgs/config/config_game_realism.png)
 
@@ -121,7 +116,7 @@ With these defaults an 18-minute match has about 23 fouls and 4 yellow cards, as
 | Sprint Endurance | `9` | Seconds a player of stamina 10 can sprint flat out. Then he runs at 70% of his top speed until he has jogged for a while. `0` = everybody can sprint all match. |
 | Error on the Run | `1.0` | Scales how much running spoils passes and shots. |
 
-### I. Substitutions
+### Substitutions
 
 Only teams with a `bench` make substitutions.
 
@@ -132,7 +127,7 @@ Only teams with a `bench` make substitutions.
 | Substitution Windows | `3` | Stoppages in which a team may make changes. Half-time does not count. |
 | Extra-time Substitution | `on` | One more change and window in extra time. |
 
-### J. Injuries
+### Injuries
 
 | Severity | Performance | What happens |
 |----------|-------------|--------------|
@@ -188,7 +183,7 @@ Below the match parameters, pick the two teams that will play. **Home** and **Aw
 
 To create, edit, or delete teams, open **Design → Teams** (next section).
 
-Click **Save** to write the configuration to disk. Click **Back to list** (top-right) to return without saving.
+Click **Save** to write the configuration to disk, or **Save as…** beside its name for another copy. Click **Back to list** (top-right) to return without saving.
 
 ---
 
@@ -207,7 +202,7 @@ Four built-in teams ship out of the box. They play the `baseline` strategy:
 | `red5` | Red Lions (5) | 5 |
 | `blue5` | Blue Sharks (5) | 5 |
 
-Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Delete** to remove it (refused with an inline error if any match config still references the slug), **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
+Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Delete** to remove it (refused while a match config still uses the team), **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
 
 ### Creating / editing a team
 
@@ -216,7 +211,7 @@ Each row in the list shows the name, the tactics, and the size of the squad. Use
 | Field | Description |
 |-------|-------------|
 | Name | 1–64 character name shown in the live and replay viewers, match list, and cup pages. |
-| Team ID | Filename stem. Must match `^[a-z0-9_-]+$`. Read-only when editing an existing team. |
+| Team ID | Filename stem. Must match `^[a-z0-9_-]+$`. Made from the name unless you type another one. Read-only when editing an existing team. |
 | Home shirt / Away shirt | Shirt colors as `#rrggbb` or from the picker, both optional. When two teams would look alike, the visitors change first. Goalkeepers get their own color automatically. |
 | Tactics | The strategy this team plays. A team without tactics of its own plays a strategy that is called like the team, otherwise `baseline`. |
 
