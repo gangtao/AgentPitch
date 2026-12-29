@@ -243,3 +243,42 @@ def test_the_ball_goes_round_before_the_man():
     moment = next(k for k, (ahead, _) in enumerate(turned) if ahead < 0)
     assert turned[moment][1] < 1.6, "the ball is already on the other side while he still faces the old way"
     assert turned[-1][1] > 2.8
+
+
+def _tackle(gap):
+    """team_b_4 stands at x = 50 and takes the ball from team_a_9, who comes from the left; it is `gap` metres from him."""
+    ticks = []
+    for n in range(50):
+        t = _tick(n, 0.0, ball=(50.0 - gap, 30.0))
+        t["player_positions"].update({"team_a_9": [50.0 - gap - 0.4, 30.0], "team_b_4": [50.0, 30.0]})
+        t["ball_possession"] = "team_a" if n < 30 else "team_b"
+        if n >= 30:
+            t["ball_position"] = [50.0, 30.0]
+        ticks.append(t)
+    ticks[30]["actions"] = [{**_act("team_b_4", "Tackle"), "result": "controlled"}]
+    return ticks
+
+
+@pytest.mark.parametrize("gap", [0.7, 1.4])
+def test_a_tackle_reaches_the_ball(gap):
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + FIGURE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    foot, others = json.loads(context.eval("""(() => {
+        const ticks = %s, ball = [%f, 30.0, 0.0], out = new Float32Array(window.Scene3D.BONES.length * 12);
+        let f; for (let n = 10; n <= 30; n++) f = motion.frame(ticks, n, 0, ball, n < 30 ? "team_a_9" : "team_b_4");
+        const p = f.players.team_b_4, a = f.players.team_a_9;
+        window.Scene3D.skeleton({ x: p.x, y: p.y, tall: 1.8, pose: p.pose }, out);
+        const at = (bone) => { const k = window.Scene3D.BONES.indexOf(bone) * 12; return Math.hypot(out[k + 3] - ball[0], out[k + 7] - ball[1], out[k + 11]); };
+        return JSON.stringify([Math.min(at("toeL"), at("toeR")), Math.hypot(p.x - a.x, p.y - a.y)]); })()""" % (json.dumps(_tackle(gap)), 50.0 - gap)))
+    assert foot < 0.35, "metres from the foot to the ball"
+    assert others > 0.55, "he does not walk through him"
+
+
+def test_the_ball_rolls_from_one_foot_to_the_other():
+    ticks, last = _tackle(1.4), None
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    where = json.loads(context.eval("""(() => { const ticks = %s, out = [];
+        for (let t = 20; t < 40; t += 0.25) out.push(motion.frame(ticks, Math.floor(t), t %% 1, [...ticks[Math.floor(t)].ball_position, 0], t < 30 ? "team_a_9" : "team_b_4").ball[0]);
+        return JSON.stringify(out); })()""" % json.dumps(ticks)))
+    assert max(abs(b - a) for a, b in zip(where, where[1:])) < 0.45
