@@ -106,3 +106,66 @@ def test_every_restart_type_of_the_engine_has_a_notice():
     assert "throw_in" in kinds and "free_kick_foul" in kinds
     names = _stop_notice_code(STATIC / "app.js")
     assert [k for k in sorted(kinds) if f"{k}:" not in names] == []
+
+
+def test_a_match_is_loaded_only_by_its_own_page():
+    """The app loaded the latest match, megabytes, on every page, and an opened replay twice."""
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert not re.search(r"^bootstrap\(\);", js, re.M)
+    assert "window.reloadLiveViewer()" in (STATIC / "matches.js").read_text(encoding="utf-8")
+
+
+def _between(path, start, end):
+    text = path.read_text(encoding="utf-8")
+    i = text.index(start)
+    return " ".join(text[i:text.index(end, i)].split())
+
+
+VIEWER = STATIC.parents[3] / "tools" / "match-viewer.html"
+
+
+@pytest.mark.parametrize("start, end", [
+    ("// A click with the mouse does not keep", "// Event Log (ticker)"),
+    ("let _nearRow = null;", "// ── Goal flash overlay"),
+    ("// Up and down go from event to event", "let _nearRow = null;"),
+])
+def test_both_viewers_answer_the_same_keys(start, end):
+    assert _between(STATIC / "app.js", start, end) == _between(VIEWER, start, end)
+
+
+def test_the_keys_of_the_replay_stay_away_from_other_pages():
+    """Space did not press a button that was reached with the keyboard, on any page of the app."""
+    keys = _between(STATIC / "app.js", "// A click with the mouse does not keep", "// Event Log (ticker)")
+    assert "!canvas.offsetParent" in keys and "button:focus-visible" in keys and "select" in keys
+
+
+def test_the_scoreboard_names_the_strategy_and_its_model():
+    """It said "manual/hand-written · PY" in exported replays and "pressing · PY" in the app."""
+    quickjs = pytest.importorskip("quickjs")
+    code = [_between(p, "function _strategyText(s) {", "function _setTeamDisplayNames") for p in (STATIC / "app.js", VIEWER)]
+    assert code[0] == code[1]
+    context = quickjs.Context()
+    context.eval(code[0])
+    text = lambda js: context.eval(f"_strategyText({js})")  # noqa: E731
+    assert text("{name: 'press', provider: 'manual', model: 'hand-written', language: 'python'}") == "press"
+    assert text("{name: 'press', provider: 'x', model: 'some-model'}") == "press · some-model"
+    assert text("undefined") == ""
+
+
+def test_a_match_of_a_competition_has_a_readable_title():
+    quickjs = pytest.importorskip("quickjs")
+    code = [_between(p, "function _matchTitle(id) {", "function _deriveSeed") for p in (STATIC / "app.js", VIEWER)]
+    assert code[0] == code[1]
+    context = quickjs.Context()
+    context.eval(code[0])
+    title = lambda match_id: context.eval(f"_matchTitle('{match_id}')")  # noqa: E731
+    assert title("cup-20260102-0304-ab12cd-R1M2") == "Cup, round 1, match 2"
+    assert title("league-20260102-0304-ab12cd-D3M1") == "League, matchday 3, match 1"
+    assert title("series-20260102-0304-m2") == "Series, match 2"
+    assert title("m1") == "m1"
+
+
+@pytest.mark.parametrize("page", [STATIC / "index.html", VIEWER], ids=lambda p: p.name)
+def test_phones_show_the_layout_for_narrow_windows(page):
+    """A fixed width of 1440 made phones shrink the desktop page until nobody could read it."""
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page.read_text(encoding="utf-8")

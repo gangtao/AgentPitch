@@ -40,3 +40,16 @@
 .guide-start a { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: var(--panel); color: var(--ink); text-decoration: none; }
 .guide-start a:hover { background: #1b232a; }
 .guide-start span { font-size: 13px; color: var(--ink-dim); }
+
+/* Narrow windows and phones: the list of topics above the text */
+@media (max-width: 760px) {
+  .guide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .guide-index { max-height: 34vh; border-right: none; border-bottom: 1px solid var(--line); }
+  .guide-index .ipt { margin: 10px 14px; }
+  .guide-download { display: none; }
+  .guide-article { padding: 20px 16px 40px; }
+  .guide-article h1 { font-size: 23px; }
+  .guide-article header { flex-wrap: wrap; gap: 10px; }
+  .guide-article table { display: block; overflow-x: auto; }
+  .guide-start { grid-template-columns: minmax(0, 1fr); }
+}

@@ -49,6 +49,7 @@ from src.cup_metadata import (
     list_cups as _list_cups,
     generate_bracket as _generate_bracket,
 )
+from src.api.http_server.contests import contests
 from src.api.http_server.league_payload import StartLeaguePayload
 from src.league_metadata import (
     league_dir as _league_dir,
@@ -1579,6 +1580,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not matches_dir.exists():
             return JSONResponse([])
 
+        met = contests(data_home)
         matches = []
         try:
             for match_dir in matches_dir.iterdir():
@@ -1671,6 +1673,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                             "team_a": team_a_name,
                             "team_b": team_b_name,
                         },
+                        # The cup or league and who met in it, None for other matches.
+                        "contest": met.get(match_id),
                     }
 
                     matches.append((mtime, match_data))
@@ -1686,6 +1690,16 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         # Sort by mtime descending, extract match data
         matches.sort(key=lambda x: x[0], reverse=True)
         return JSONResponse([match[1] for match in matches])
+
+    @app.get("/api/matches/running")
+    async def get_running_matches():
+        """Matches that this server has started and that are still being played, newest first."""
+        running = [(entry["started_at"], match_id, entry) for match_id, entry in app.state.running_matches.items()
+                   if entry["popen"].poll() is None]
+        return JSONResponse([
+            {"match_id": match_id, "team_names": entry.get("team_names"), "duration_minutes": entry.get("duration_minutes"),
+             "elapsed_sec": int(time.time() - started)}
+            for started, match_id, entry in sorted(running, key=lambda row: row[0], reverse=True)])
 
     @app.get("/api/matches/{match_id}/status")
     async def get_match_status(match_id: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,128}$")):
@@ -1784,6 +1798,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "exit_code": exit_code,
             "progress": progress,
             "completed": state == "completed",
+            "team_names": (entry or {}).get("team_names"),
+            "duration_minutes": (entry or {}).get("duration_minutes"),
         })
 
     @app.delete("/api/matches/{match_id}")
@@ -2720,9 +2736,10 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             with open(config_path, 'r') as f:
                 cfg_data = yaml.safe_load(f) or {}
             mp = cfg_data.get("match", {}) or {}
-            total_ticks = int(mp.get("tick_rate", 10)) * int(mp.get("duration_minutes", 18)) * 60
+            duration_minutes = int(mp.get("duration_minutes", 18))
+            total_ticks = int(mp.get("tick_rate", 10)) * duration_minutes * 60
         except Exception:
-            total_ticks = 0
+            total_ticks, duration_minutes = 0, None
 
         # Track for /api/matches/<id>/status. started_at is wall-clock so the
         # UI can show "elapsed: 2m 34s".
@@ -2731,6 +2748,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "pid": popen.pid,
             "started_at": time.time(),
             "total_ticks": total_ticks,
+            "duration_minutes": duration_minutes,
+            "team_names": {side: _shirt_name(data_home, entry) for side, entry in sides.items()},
         }
 
         return JSONResponse(
@@ -3313,6 +3332,13 @@ def _sides(data_home: Path, config_path: Path, payload) -> dict[str, dict]:
         team, strategy = getattr(payload, side), getattr(payload, f"strategy_{side[-1]}")
         sides[side] = _entrant(data_home, team or (None if strategy else config.get(side)), strategy)
     return sides
+
+
+def _shirt_name(data_home: Path, entry: dict) -> str:
+    """The name of a side on the scoreboard, without the strategy it plays today."""
+    if not entry["team"]:
+        return entry["name"]
+    return team_library.read_team(data_home, entry["team"]).get("name") or entry["team"]
 
 
 def _side_args(data_home: Path, sides: dict[str, dict]) -> list[str]:

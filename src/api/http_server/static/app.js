@@ -117,6 +117,8 @@ function _scheduleRepaint() {
   }, 50);
 }
 window.addEventListener("resize", _scheduleRepaint);
+// Names and numbers on the pitch are drawn once more when their typeface has arrived.
+document.fonts?.ready.then(_scheduleRepaint);
 
 // Observe the PITCH-STAGE (not the canvas itself) so we react to layout
 // changes from font swaps / nav pin toggles / window resize, without the
@@ -135,7 +137,6 @@ const scoreTeamB = document.getElementById("score-team-b");
 const clockCur = document.getElementById("clock-cur");
 const clockTot = document.getElementById("clock-tot");
 const bugSeed = document.getElementById("bug-seed");
-const bugTickRate = document.getElementById("bug-tick-rate");
 const bugPossession = document.getElementById("bug-possession");
 const bugCarrier = document.getElementById("bug-carrier");
 const goalFlash = document.getElementById("goal-flash");
@@ -150,10 +151,12 @@ const speedPill = document.getElementById("speed-pill");
 const eventList = document.getElementById("event-log-list");
 const eventsCount = document.getElementById("events-count");
 const filterPills = document.getElementById("filter-pills");
-const sbLog = document.getElementById("sb-log");
-const sbSeed = document.getElementById("sb-seed");
-const sbApi = document.getElementById("sb-api");
-if (sbApi) sbApi.textContent = `API · ${window.location.host}`;
+const sbMatch = document.getElementById("sb-match");
+
+// The conditions of the match, in the status bar.
+function _showConditions() {
+  sbMatch.textContent = `Seed ${_seed} · pitch ${FIELD_W} × ${FIELD_H} m · ${_tickRate} ticks per second`;
+}
 
 // ============================================================================
 // Field Renderer (Canvas) — broadcast palette
@@ -375,8 +378,9 @@ function paintTick(tickIdx, fraction = 0) {
     ctx.fillText(String(num), cx, cy);
 
     // Player name above the dot (only when name is known from roster).
+    // On a small pitch they would cover each other: only the man on the ball.
     const nm = _playerNames[who];
-    if (nm) {
+    if (nm && (cssW >= 520 || playerId === carrier)) {
       const nameY = cy - PLAYER_RADIUS - 4;
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
       ctx.textBaseline = "bottom";
@@ -434,14 +438,12 @@ function paintTick(tickIdx, fraction = 0) {
   // Statbug — possession (team) + carrier (player, if anyone is on the ball)
   const possText = possessingTeam
     ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : "LOOSE";
+    : "Loose ball";
   bugPossession.textContent = possText;
   bugPossession.style.color = possessingTeam
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
     : "var(--ink-dim)";
-  bugCarrier.textContent = carrier
-    ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
-    : "—";
+  bugCarrier.textContent = carrier ? _playerLabels[_occupant(carrier, currentTick)] || "—" : "—";
   if (_view3D) _paint3D(tickIdx, 0);
 }
 
@@ -462,7 +464,9 @@ const _motion = window.Pitch3D.createMotion({
 let _last3D = { time: 0, tick: 0 };
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
 try {
-  _radar = localStorage.getItem("agentpitch.radar") !== "off";
+  // On a phone the map hides too much of the pitch, so it starts folded there.
+  const saved = localStorage.getItem("agentpitch.radar");
+  _radar = saved ? saved !== "off" : window.innerWidth > 760;
   const at = JSON.parse(localStorage.getItem("agentpitch.radar-at"));
   if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) _radarAt = at;
 } catch { /* private mode */ }
@@ -1008,20 +1012,23 @@ speedPill.addEventListener("click", (e) => {
     b.classList.toggle("active", b === btn));
 });
 
+// A click with the mouse does not keep the keys on that button: Space goes on playing.
+document.querySelector(".body")?.addEventListener("click", (e) => { if (e.detail) e.target.closest("button")?.blur(); });
+
 window.addEventListener("keydown", (e) => {
-  // Skip when focus is in any text-input element — otherwise this handler
-  // eats space (and arrow keys) inside textareas, name inputs, the LLM
-  // prompt box, etc. `INPUT` covers `<input>`; `TEXTAREA` covers
-  // `<textarea>`; isContentEditable covers contenteditable divs.
+  // Only while the pitch is on the screen, and not where the key is needed for something else:
+  // in fields, and on a control that was reached with the keyboard. The timeline is a field too,
+  // but the keys mean the same there.
   const t = e.target;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (!canvas.offsetParent || e.defaultPrevented) return;
+  if (t && t !== scrub && t.matches?.("input, textarea, select, [contenteditable]")) return;
   if (e.code === "Space") {
+    if (t && t !== playPauseBtn && t.matches?.("button:focus-visible, a:focus-visible")) return;
     e.preventDefault();
     playPauseBtn.click();
-  } else if (e.code === "ArrowLeft") {
-    _goTo(currentTick - (e.shiftKey ? 500 : 1));
-  } else if (e.code === "ArrowRight") {
-    _goTo(currentTick + (e.shiftKey ? 500 : 1));
+  } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+    e.preventDefault();
+    _goTo(currentTick + (e.shiftKey ? 500 : 1) * (e.code === "ArrowLeft" ? -1 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
   } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1082,7 +1089,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
+  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -1202,6 +1209,13 @@ function ingestRosters(teams) {
   }
 }
 
+/** What a team plays: the name of its strategy, and the model that wrote it. */
+function _strategyText(s) {
+  if (!s || !s.name || s.name === "unknown") return "";
+  const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
+  return byHand ? s.name : `${s.name} · ${s.model}`;
+}
+
 function _setTeamDisplayNames(teams) {
   function nameFor(slot, fallback) {
     const td = teams && teams[slot];
@@ -1210,8 +1224,9 @@ function _setTeamDisplayNames(teams) {
   }
   _teamADisplay = nameFor("team_a", "HOME");
   _teamBDisplay = nameFor("team_b", "AWAY");
-  if (teamAName) teamAName.textContent = _teamADisplay;
-  if (teamBName) teamBName.textContent = _teamBDisplay;
+  // Long names are cut on the scoreboard; pointing at them shows the whole.
+  teamAName.textContent = teamAName.title = _teamADisplay;
+  teamBName.textContent = teamBName.title = _teamBDisplay;
   for (const slot of ["team_a", "team_b"]) {
     const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
     if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
@@ -1276,19 +1291,21 @@ function extractEventRows(allTicksData) {
         const cardTxt = card === "red" ? " 🟥 RED CARD"
           : card === "yellow" ? " 🟨 YELLOW CARD" : "";
         const sentTxt = details.sent_off ? " — SENT OFF" : "";
+        const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
+        const onTxt = victim ? ` on ${_label(victim)}` : "";
         if (details.restart_type === "penalty_kick") {
           const out = details.penalty_outcome === "goal"
             ? `⚽ GOAL by ${_label(details.kicker_id)}`
             : details.penalty_outcome ? `saved (${_label(details.kicker_id)})`
             : `${_label(details.kicker_id)} to take`;
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${cardTxt}${sentTxt} → PENALTY: ${out}`,
+            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt} → PENALTY: ${out}`,
             cls: details.penalty_outcome === "goal" ? "ev-goal" : "ev-foul" });
         } else {
           const kicker = details.kicker_id;
           const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : "";
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${cardTxt}${sentTxt}${kTxt}`,
+            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt}${kTxt}`,
             cls: "ev-foul" });
         }
         continue;
@@ -1344,7 +1361,7 @@ function extractEventRows(allTicksData) {
           if (restart === "throw_in") {
             const spot = details.restart_spot || details.position;
             const where = (Array.isArray(spot) && spot[1] <= 1) ? "top side"
-                        : (Array.isArray(spot) && spot[1] >= 59) ? "bottom side" : "";
+                        : (Array.isArray(spot) && spot[1] >= FIELD_H - 1) ? "bottom side" : "";
             icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
           } else if (restart === "goal_kick") {
             icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
@@ -1365,8 +1382,8 @@ function extractEventRows(allTicksData) {
         const pos = details.position; const last = details.last_touched_by;
         let where = "";
         if (Array.isArray(pos)) {
-          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= 99.5;
-          const isTop = pos[1] >= 59.5; const isBottom = pos[1] <= 0.5;
+          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= FIELD_W - 0.5;
+          const isTop = pos[1] >= FIELD_H - 0.5; const isBottom = pos[1] <= 0.5;
           if (isLeft || isRight) where = " (end line)";
           else if (isTop || isBottom) where = " (side line)";
         }
@@ -1413,19 +1430,19 @@ function extractEventRows(allTicksData) {
         continue;
       }
       // Cooldown-blocked: action="Hold" (effective), intended_action=original intent.
-      // Render as "[intended] by [pid] [on cooldown]" so it's clear the system
+      // Render as "[intended] by [pid] (not ready yet)" so it's clear the system
       // suppressed the action — not a defender block.
       if (result === "cooldown_blocked") {
         const intended = details.intended_action || action;
         let icon = "⏳"; let label = "";
         if (intended === "Shoot") {
-          icon = "🎯"; label = `SHOT by ${_label(pid)} [on cooldown]`;
+          icon = "🎯"; label = `SHOT by ${_label(pid)} (not ready yet)`;
         } else if (intended === "Pass") {
-          icon = "→"; label = `PASS by ${_label(pid)} [on cooldown]`;
+          icon = "→"; label = `PASS by ${_label(pid)} (not ready yet)`;
         } else if (intended === "Tackle") {
-          icon = "⚔"; label = `TACKLE by ${_label(pid)} [on cooldown]`;
+          icon = "⚔"; label = `TACKLE by ${_label(pid)} (not ready yet)`;
         } else {
-          label = `${intended} by ${_label(pid)} [on cooldown]`;
+          label = `${intended} by ${_label(pid)} (not ready yet)`;
         }
         rows.push({ tick: t.tick, team, icon, label, cls: "ev-blocked" });
         continue;
@@ -1434,7 +1451,7 @@ function extractEventRows(allTicksData) {
         // xG + distance since issue #30; older logs fall back to power.
         const info = details.xg != null
           ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
-          : `power=${details.effective_power || details.power || "?"}`;
+          : `power ${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
           label: `${details.penalty_kick ? "PENALTY" : details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
@@ -1446,10 +1463,12 @@ function extractEventRows(allTicksData) {
         continue;
       }
       if (action === "Pass") {
-        let target = "";
+        // For whom it is meant, or how far it goes when it is for nobody in particular.
+        const from = (t.player_positions || {})[pid];
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
-        if (pos) target = ` → (${pos[0].toFixed(1)},${pos[1].toFixed(1)})`;
+        const target = details.receiver ? ` to ${_label(details.receiver)}`
+          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))}\u00a0m` : "";
         rows.push({ tick: t.tick, team, icon: "→",
           label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
@@ -1466,11 +1485,14 @@ function extractEventRows(allTicksData) {
           label: `PICKUP failed by ${_label(pid)} (${reason})`, cls: "ev-pickup-bad" });
         continue;
       }
+      // A foul has its own row, from the restart that follows it.
+      if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
       if (action === "Tackle") {
         let suffix = ""; let cls = "ev-tackle";
-        if (result === "controlled") { suffix = " ✓ (won possession)"; cls = "ev-tackle-good"; }
-        else if (result === "blocked") { suffix = " ⚡ (deflected — loose)"; cls = "ev-tackle-blocked"; }
-        else if (result === "no_op_carrier_changed") suffix = " (carrier moved)";
+        if (result === "controlled") { suffix = " wins the ball"; cls = "ev-tackle-good"; }
+        else if (result === "blocked") { suffix = " (loose ball)"; cls = "ev-tackle-blocked"; }
+        else if (result === "foul") suffix = `: foul${details.fouled_player ? ` on ${_label(details.fouled_player)}` : ""}`;
+        else if (result === "no_op_carrier_changed") suffix = " (too late)";
         else if (result === "out_of_range") suffix = " (out of range)";
         rows.push({ tick: t.tick, team, icon: "⚔",
           label: `TACKLE by ${_label(pid)}${suffix}`, cls });
@@ -1511,12 +1533,13 @@ function _filterRow(ev) {
 
 function renderEventRows() {
   eventList.innerHTML = "";
+  _nearRow = null;
   const visible = _eventRows.filter(_filterRow);
   eventsCount.textContent = `${visible.length}/${_eventRows.length}`;
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
-    placeholder.textContent = "(no events match filter)";
+    placeholder.textContent = "Nothing of this kind happened.";
     eventList.appendChild(placeholder);
     return;
   }
@@ -1552,6 +1575,16 @@ function renderEventRows() {
   }
 }
 
+// Up and down go from event to event, as a click on them does.
+eventList.addEventListener("keydown", (e) => {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
+  const rows = step ? [...eventList.querySelectorAll(".evt[data-tick]")] : [];
+  if (rows.length === 0) return;
+  e.preventDefault();
+  const at = rows.indexOf(eventList.querySelector(".evt.selected") || eventList.querySelector(".evt.proximity"));
+  rows[Math.max(0, Math.min(rows.length - 1, at + step))].click();
+});
+
 filterPills.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-filter]");
   if (!btn) return;
@@ -1561,9 +1594,9 @@ filterPills.addEventListener("click", (e) => {
   renderEventRows();
 });
 
+let _nearRow = null;
 window.addEventListener("renderer:tickChanged", (e) => {
   const t = e.detail.tick;
-  eventList.querySelectorAll(".evt.proximity").forEach((el) => el.classList.remove("proximity"));
   const items = [...eventList.querySelectorAll(".evt[data-tick]")];
   if (items.length === 0) return;
   let closest = items[0];
@@ -1572,7 +1605,12 @@ window.addEventListener("renderer:tickChanged", (e) => {
     const d = Math.abs(parseInt(item.dataset.tick) - t);
     if (d < closestDist) { closest = item; closestDist = d; }
   }
+  if (closest === _nearRow) return;
+  _nearRow?.classList.remove("proximity");
+  _nearRow = closest;
   closest.classList.add("proximity");
+  // Somebody is reading: do not pull the list away.
+  if (playing && eventList.matches(":hover")) return;
   // A jump along the timeline takes the feed with it at once.
   closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "instant" });
 });
@@ -1706,6 +1744,14 @@ function renderScrubMarkers() {
 // Bootstrap — fetch all data on load
 // ============================================================================
 
+// Matches of a competition have long ids: cup-<id>-R1M2, league-<id>-D3M1, series-<id>-m2.
+function _matchTitle(id) {
+  const [, kind, stage, match] = /^(cup|league|series)-.*?-(?:[RD](\d+))?M(\d+)$/i.exec(id) || [];
+  if (!kind) return id || "—";
+  return { cup: `Cup, round ${stage}, match ${match}`, league: `League, matchday ${stage}, match ${match}`,
+           series: `Series, match ${match}` }[kind.toLowerCase()];
+}
+
 function _deriveSeed(matchId) {
   // Match IDs commonly look like "iter11v4_r6_seed600" — pull the trailing seed.
   const m = /seed(\d+)/i.exec(matchId || "");
@@ -1728,131 +1774,95 @@ function _matchQuery() {
   return id ? `?match_id=${encodeURIComponent(id)}` : "";
 }
 
-// Poll /api/matches/<id>/status until the match completes, the subprocess
-// exits, or we hit the safety cap. Each successful "completed" / "exited"
-// triggers a single reloadLiveViewer() so the rest of the app picks up the
-// fully-written meta.json. While running, the overlay shows live tick
-// progress (tick X / Y · NN%) plus elapsed time so the user knows the
-// engine is alive — particularly important for slow 11v11 matches that can
-// run a minute or more after spawn.
-// Generation token. Bumped by reloadLiveViewer() — every poll iteration
-// captures its myGen at start and bails out if the global counter has
-// changed (= the user navigated to a different match). Without this, two
-// polls run in parallel after a fast nav and race to call reloadLiveViewer.
+// The page shown for a match that is still being played, or that does not exist.
+const waitingOverlay = document.getElementById("match-waiting-overlay");
+function _showWaiting(title, subtitle, hint = "", busy = false) {
+  waitingOverlay.hidden = false;
+  waitingOverlay.querySelector(".waiting-spinner").hidden = !busy;
+  waitingOverlay.querySelector(".waiting-title").textContent = title;
+  waitingOverlay.querySelector(".waiting-subtitle").textContent = subtitle;
+  waitingOverlay.querySelector(".waiting-hint").textContent = hint;
+  document.getElementById("stats-toggle").disabled = true;
+}
+function _hideWaiting() {
+  waitingOverlay.hidden = true;
+  document.getElementById("stats-toggle").disabled = false;
+}
+
+function _elapsed(seconds) {
+  const m = Math.floor((seconds || 0) / 60), s = (seconds || 0) % 60;
+  return m > 0 ? `${m} min ${s} s` : `${s} s`;
+}
+
+// Ask /api/matches/<id>/status until the match is over, then load it. The engine
+// writes a match at the end, so there is nothing to see before.
+// Every call of reloadLiveViewer() raises window._pollGen: whoever holds an older
+// number belongs to a match that the reader has left, and stops.
 window._pollGen = window._pollGen || 0;
 
-async function _pollMatchStatus(matchId, showWaiting) {
+async function _pollMatchStatus(matchId) {
   const POLL_MS = 1500;
-  // 30-min ceiling: a long 11v11 match can take 10-15 min.
-  // The user can always navigate away to abort.
-  const MAX_POLLS = 1200;
   const myGen = window._pollGen;
-  for (let i = 0; i < MAX_POLLS; i++) {
-    // Cancellation: if the user navigated to a different match (or back to
-    // the list), bail silently. The new context owns its own poll loop.
-    if (window._pollGen !== myGen) return;
-
-    let status;
+  let unknown = 0;
+  while (window._pollGen === myGen) {
+    let status = null;
     try {
       const resp = await fetch(`/api/matches/${encodeURIComponent(matchId)}/status`);
-      if (window._pollGen !== myGen) return;          // cancellation check after await
-      if (!resp.ok) {
-        showWaiting(`Status check failed (HTTP ${resp.status}) — retrying…`);
-        await new Promise(r => setTimeout(r, POLL_MS));
-        continue;
-      }
-      status = await resp.json();
-      if (window._pollGen !== myGen) return;
-    } catch (e) {
-      if (window._pollGen !== myGen) return;
-      showWaiting(`Status check errored — retrying…`);
-      await new Promise(r => setTimeout(r, POLL_MS));
-      continue;
-    }
+      if (resp.ok) status = await resp.json();
+    } catch { /* the server is away; the banner at the bottom says so */ }
+    if (window._pollGen !== myGen) return;
 
-    const fmtElapsed = (sec) => {
-      if (sec == null) return "0s";
-      const m = Math.floor(sec / 60), s = sec % 60;
-      return m > 0 ? `${m}m ${s}s` : `${s}s`;
-    };
-    const p = status.progress || {};
-    // Prefer the top-level elapsed_sec (always present once the process
-    // is tracked, even before events.jsonl appears). Fall back to the
-    // progress-block value for older server builds.
-    const elapsed = fmtElapsed(status.elapsed_sec ?? p.elapsed_sec);
-
-    if (status.state === "completed") {
-      // meta.json is on disk — reload to pick it up.
-      if (typeof window.reloadLiveViewer === "function") window.reloadLiveViewer();
+    if (status?.state === "completed") {
+      window.reloadLiveViewer();
       return;
     }
-    if (status.state === "exited") {
-      const code = status.exit_code != null ? ` (exit ${status.exit_code})` : "";
-      showWaiting(`Engine exited without writing match data${code} — check server terminal`);
+    if (status?.state === "exited") {
+      _showWaiting("The match could not be played", `The engine stopped before the end${status.exit_code != null ? ` (code ${status.exit_code})` : ""}.`,
+        "Its message is in the window where the server runs.");
       return;
     }
-    if (status.state === "unknown") {
-      // Server doesn't know about this match (likely restart). Fall back to
-      // a couple more polls then give up — meta.json may still appear.
-      showWaiting(`Match "${matchId}" — no engine record (server may have restarted)…`);
-    } else if (status.state === "running") {
-      if (p.total_ticks > 0 && p.current_tick > 0) {
-        showWaiting(
-          `Match "${matchId}" — running · tick ${p.current_tick} / ${p.total_ticks}` +
-          ` (${p.percent}%) · elapsed ${elapsed}`
-        );
-      } else {
-        showWaiting(`Match "${matchId}" — engine starting · elapsed ${elapsed}`);
+    if (status?.state === "running") {
+      if (status.team_names) {
+        _setTeamDisplayNames({ team_a: { name: status.team_names.team_a }, team_b: { name: status.team_names.team_b } });
       }
+      _showWaiting("The match is being played", `${_elapsed(status.elapsed_sec)} so far`,
+        "It opens here when it is over. You can leave this page in the meantime.", true);
+    } else if (status && ++unknown > 1) {
+      // A match in progress ends with the server, so nothing more will come.
+      _showWaiting("There is no such match", matchId, "It was deleted, or the server stopped before it was over.");
+      return;
     }
     await new Promise(r => setTimeout(r, POLL_MS));
   }
-  showWaiting(`Timed out polling match status (30 min) — check server terminal`);
 }
 
 async function bootstrap() {
-  const waitingOverlay = document.getElementById("match-waiting-overlay");
-  const waitingSubtitle = document.getElementById("waiting-subtitle");
-  const showWaiting = (subtitle) => {
-    if (waitingOverlay) {
-      waitingOverlay.hidden = false;
-      if (waitingSubtitle && subtitle) waitingSubtitle.textContent = subtitle;
-    }
-  };
-  const hideWaiting = () => {
-    if (waitingOverlay) waitingOverlay.hidden = true;
-  };
-
+  const myGen = window._pollGen;   // see _pollMatchStatus
   let meta = null;
   try {
     const r = await fetch(`/api/match${_matchQuery()}`);
-    // 202 = match queued but engine subprocess hasn't created meta.json yet.
-    // Poll /api/matches/<id>/status (rather than blind retry) so we can:
-    //   1. tell "still running" from "subprocess crashed"
-    //   2. show real progress (tick X / Y) instead of a generic spinner
-    //   3. only time out when the subprocess is actually gone
+    // 202: there is no result yet.
+    const data = await r.json();
+    if (window._pollGen !== myGen) return;
     if (r.status === 202) {
-      const stub = await r.json();
-      matchTitle.textContent = stub.match_id;
-      showWaiting(`Match "${stub.match_id}" — engine starting…`);
-      _pollMatchStatus(stub.match_id, showWaiting);
+      matchTitle.textContent = _matchTitle(data.match_id);
+      matchTitle.title = data.match_id;
+      _showWaiting("Looking for the match", data.match_id);
+      _pollMatchStatus(data.match_id);
       return;
     }
-    window._matchStartingRetries = 0;
-    hideWaiting();
+    _hideWaiting();
     if (r.ok) {
-      meta = await r.json();
+      meta = data;
       _matchId = meta.match_id || "";
       // Prefer explicit meta.seed (engine writes it as of 2026-04-24);
       // fall back to deriving from match_id for legacy logs.
       _seed = (meta.seed !== undefined && meta.seed !== null)
         ? String(meta.seed)
         : _deriveSeed(_matchId);
-      matchTitle.textContent = _matchId || "—";
+      matchTitle.textContent = _matchTitle(_matchId);
+      matchTitle.title = _matchId;
       bugSeed.textContent = _seed;
-      sbSeed.textContent = `DETERMINISTIC · SEED ${_seed}`;
-      const _dataDir = meta.data_dir || "data";
-      sbLog.textContent = `LOG · ${_dataDir}/matches/match_${_matchId}`;
       document.getElementById("match-state").textContent = meta.final_score ? "REPLAY" : "LIVE";
       if (meta.final_score) {
         scoreTeamA.textContent = meta.final_score.team_a;
@@ -1861,10 +1871,7 @@ async function bootstrap() {
       _setTeamDisplayNames(meta.teams);
       ingestRosters(meta.teams);
       _phaseTransitions = meta.phase_transitions || [];
-      if (typeof meta.tick_rate === "number") {
-        _tickRate = meta.tick_rate;
-        bugTickRate.textContent = `${_tickRate}/s`;
-      }
+      if (typeof meta.tick_rate === "number") _tickRate = meta.tick_rate;
       if (typeof meta.total_ticks === "number") _totalTicks = meta.total_ticks;
 
       // Per-match field dimensions + goal mouth (engine writes these as of
@@ -1883,8 +1890,6 @@ async function bootstrap() {
         // aspect-ratio dance. Just clear any stale inline aspect-ratio from
         // earlier builds and let the resize compute the new size.
         if (canvas) canvas.style.aspectRatio = "";
-        const sbField = document.getElementById("sb-field");
-        if (sbField) sbField.textContent = `FIELD · ${FIELD_W}×${FIELD_H}m`;
         // _resizeCanvas() reads the live aspect-ratio from CSS via the
         // computed bounding rect, so a fresh resize trigger picks up the
         // new dims without us recomputing widths/heights manually here.
@@ -1894,45 +1899,17 @@ async function bootstrap() {
       // field_width/field_height is fine here: the defaults (100×60) will
       // match those matches' actual pitch.
       canvas.style.visibility = "visible";
-      // Strategy provenance per team in the chyron's small mono slot.
-      // Per ADR-0023, provider/model in `meta.strategies[team]` is sourced
-      // from the strategy's sidecar — so it's truthful for LLM-generated
-      // library strategies (no longer collapsed to "baseline"). Special-case
-      // `provider === "baseline"`: the seeded baseline shows just its
-      // file stem (provider+model are uninformative). Legacy matches without
-      // strategies meta fall back to a roster-size hint.
-      const rosterSize = (teamId) => (meta.teams && meta.teams[teamId] || []).length;
-      // Language tag — added 2026-04-26 so JS vs Python strategies are
-      // distinguishable in the live chyron. Legacy meta without `language`
-      // is assumed Python (the only language pre-2026-04-26).
-      const langTag = (s) => {
-        const lang = s && s.language;
-        if (lang === "javascript") return " · JS";
-        if (lang === "rust")       return " · RS";
-        if (lang === "python")     return " · PY";
-        return "";  // unknown — omit rather than mislabel
-      };
-      const formatStrategy = (teamId) => {
-        const s = meta.strategies && meta.strategies[teamId];
-        const n = rosterSize(teamId);
-        const playersHint = n ? ` · ${n}P` : "";
-        if (!s || s.provider === "unknown") {
-          return n ? `${n} PLAYERS` : "—";
-        }
-        if (s.provider === "baseline" || s.provider === "manual") {
-          return `${s.name || "baseline"}${playersHint}${langTag(s)}`;
-        }
-        const head = (s.model && s.model !== "unknown") ? `${s.provider}/${s.model}` : s.provider;
-        const ver = (typeof s.version === "number" && s.version > 0) ? ` · v${s.version}` : "";
-        return `${head}${ver}${playersHint}${langTag(s)}`;
-      };
-      teamAModel.textContent = formatStrategy("team_a");
-      teamBModel.textContent = formatStrategy("team_b");
+      _showConditions();
+      for (const [el, side] of [[teamAModel, "team_a"], [teamBModel, "team_b"]]) {
+        el.textContent = el.title = _strategyText(meta.strategies?.[side]);
+      }
     } else {
-      matchTitle.textContent = "(no match data — start a simulation)";
+      _showWaiting("The match could not be loaded", _activeMatchIdFromHash());
     }
   } catch (err) {
-    matchTitle.textContent = "(server error)";
+    if (window._pollGen !== myGen) return;
+    console.error("[app.js] loading the match failed:", err);
+    _showWaiting("The match could not be loaded", "Is the server running?", "Reload the page to try again.");
   }
 
   if (meta) {
@@ -1950,7 +1927,8 @@ async function bootstrap() {
         const page = (await r.json()).ticks || [];
         for (const t of page) ticks.push(t);
         if (page.length < PAGE) break;
-      } while (true);
+      } while (window._pollGen === myGen);
+      if (window._pollGen !== myGen) return;
       if (r.ok) {
         allTicks = ticks;
         realTickToIdx = new Map();
@@ -1997,29 +1975,15 @@ async function bootstrap() {
 
 }
 
-bootstrap();
-
 // Public export for testability
 window.seekToTick = seekToTick;
 
-// Tracks the match_id of the most recent reloadLiveViewer call so we can
-// detect when the user navigates to a DIFFERENT match (and reset retry state).
-let _lastReloadedMatchId = "";
-
-// Public re-init: matches.js calls this when navigating to a different
-// #/matches/<id> URL so the live viewer re-fetches data for THAT match
-// instead of staying on whichever match was active at page load.
+// matches.js calls this for every #/matches/<id>, also when the page opens
+// with one. Nothing is loaded before: a match has megabytes.
 window.reloadLiveViewer = function reloadLiveViewer() {
-  console.log(`[app.js] reloadLiveViewer() — match_id from hash: "${_activeMatchIdFromHash()}"`);
   // Cancel any in-flight _pollMatchStatus loops bound to the previous match.
   // Polls capture window._pollGen at start and bail when it changes.
   window._pollGen = (window._pollGen || 0) + 1;
-  // If user navigates to a different match while we're mid-retry-loop for
-  // another, reset the retry counter so the new match starts fresh.
-  if (_lastReloadedMatchId !== _activeMatchIdFromHash()) {
-    window._matchStartingRetries = 0;
-    _lastReloadedMatchId = _activeMatchIdFromHash();
-  }
 
   // ── Reset ALL per-match state so the new match doesn't show ghost
   //    data from the previous one. Without this the user sees:
@@ -2076,8 +2040,10 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   scoreTeamA.textContent = "—";
   scoreTeamB.textContent = "—";
   _setTeamDisplayNames(null);
-  if (teamAModel)  teamAModel.textContent  = "—";
-  if (teamBModel)  teamBModel.textContent  = "—";
+  teamAName.textContent = teamBName.textContent = "—";
+  sbMatch.textContent = "";
+  document.getElementById("match-state").textContent = "";
+  teamAModel.textContent = teamBModel.textContent = "";
   if (clockCur)    clockCur.textContent    = "00:00";
   if (clockTot)    clockTot.textContent    = "00:00";
   if (bugPossession) bugPossession.textContent = "—";
@@ -2092,7 +2058,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   // Reset event log to placeholder so the previous match's events disappear.
   const eventLogList = document.getElementById("event-log-list");
   if (eventLogList) {
-    eventLogList.innerHTML = '<div class="evt placeholder">(no events yet)</div>';
+    eventLogList.innerHTML = '<div class="evt placeholder">No events yet</div>';
   }
   const eventsCount = document.getElementById("events-count");
   if (eventsCount) eventsCount.textContent = "0/0";

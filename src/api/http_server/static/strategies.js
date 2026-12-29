@@ -178,7 +178,7 @@ function renderStrategiesList() {
   listView.innerHTML = `
     <div class="list-action-bar">
       <button class="btn btn-primary" onclick="navigateStrategiesSubView('new')">+ New strategy</button>
-      <div class="list-count">${strategyCount} strategies</div>
+      <div class="list-count">${count(strategyCount, 'strategy', 'strategies')}</div>
     </div>
     <div class="list-body strategies-list">
       ${rowsHTML}
@@ -295,7 +295,7 @@ function renderEditor() {
   const strategiesSection = document.getElementById('section-strategies');
   if (!strategiesSection || !editorData) return;
 
-  const dirtyIndicator = isDirty ? ' ●modified' : '';
+  const dirtyIndicator = isDirty ? ' ● changed' : '';
   if (editorData.language === 'tactic') return renderTacticEditor(strategiesSection, dirtyIndicator);
 
   strategiesSection.innerHTML = `
@@ -485,7 +485,7 @@ function updateDirtyState() {
 function updateEditorHeader() {
   const headerEl = document.querySelector('.strategy-name');
   if (headerEl && editorData) {
-    const dirtyIndicator = isDirty ? ' ●modified' : '';
+    const dirtyIndicator = isDirty ? ' ● changed' : '';
     headerEl.textContent = `${editorData.name}${dirtyIndicator}`;
   }
 }
@@ -723,7 +723,6 @@ async function handleSave() {
     // Show brief "Saved" feedback
     showSavedFeedback();
 
-    console.log(`[strategies.js] Successfully saved strategy: ${editorData.name}`);
 
   } catch (error) {
     console.error('[strategies.js] Failed to save strategy:', error);
@@ -912,7 +911,7 @@ function renderDescribeModeBody() {
       <div class="strategy-name-input-container">
         <label for="describe-name" class="field-label">Name</label>
         <input type="text" id="describe-name" class="ipt strategy-name-input" placeholder="my-tactic" value="${esc(newSubViewState.blankForm.name)}" aria-describedby="describe-error">
-        <div class="name-help">Alphanumeric, dash, underscore only</div>
+        <div class="name-help">Letters, digits, - and _</div>
         <div id="describe-error" class="field-error" role="alert" style="display:none"></div>
       </div>
       <div class="tactic-fields" id="describe-start" style="max-width:520px"></div>
@@ -962,7 +961,7 @@ function renderBlankModeBody() {
                placeholder="my-strategy"
                value="${newSubViewState.blankForm.name}"
                aria-describedby="blank-name-help blank-name-error">
-        <div id="blank-name-help" class="name-help">Alphanumeric, dash, underscore only</div>
+        <div id="blank-name-help" class="name-help">Letters, digits, - and _</div>
         <div id="blank-name-error" class="field-error" style="display: none;"></div>
       </div>
 
@@ -1050,6 +1049,7 @@ function renderLLMPreGenerateBody() {
                 onclick="handleLLMGenerate()"
                 disabled>Generate</button>
       </div>
+      <p id="llm-no-key" class="llm-no-key" hidden>There is no key for this provider yet. Enter one in <a href="#/config/llm">Models</a>.</p>
 
       <div id="llm-generate-status"
            class="llm-generate-status"
@@ -1156,7 +1156,7 @@ function renderLLMPostGenerateBody() {
                  placeholder="generated-strategy"
                  value="${newSubViewState.llmForm.name}"
                  aria-describedby="generated-name-help generated-name-error">
-          <div id="generated-name-help" class="name-help">Alphanumeric, dash, underscore only</div>
+          <div id="generated-name-help" class="name-help">Letters, digits, - and _</div>
           <div id="generated-name-error" class="field-error" style="display: none;"></div>
         </div>
 
@@ -1281,7 +1281,7 @@ function renderLLMProviderOptions() {
   }
   const selected = newSubViewState.llmForm.provider;
   return providers.map(p =>
-    `<option value="${p.name}" ${p.name === selected ? 'selected' : ''}>${p.name}</option>`
+    `<option value="${p.name}" ${p.name === selected ? 'selected' : ''}>${p.name}${p.keyless ? ' (no key)' : ''}</option>`
   ).join('');
 }
 
@@ -1317,6 +1317,7 @@ async function loadActiveLLMConfig() {
       model: p.model,
       type: p.type || null,  // Custom providers have "openai_compatible", built-in are null
       url: p.url || null,    // Custom endpoint URL (ollama, vllm, etc.)
+      keyless: !!p.builtin && p.key_status === 'unset',
     }));
 
     newSubViewState.llmForm.availableProviders = providers;
@@ -1355,8 +1356,12 @@ function refreshLLMSelectors() {
   if (modelSelect) modelSelect.innerHTML = renderLLMModelOptions();
 }
 
+const providerHasNoKey = () => !!newSubViewState.llmForm.availableProviders
+  .find((p) => p.name === newSubViewState.llmForm.provider)?.keyless;
+
 async function fetchAvailableModels(provider) {
-  if (!provider) return;
+  updateLLMGenerateButton();
+  if (!provider || providerHasNoKey()) return;
   try {
     // Build request body. For custom providers (ollama, vllm, etc.), include
     // type and url so the backend knows how to route the test request.
@@ -1591,10 +1596,13 @@ function validateBlankForm() {
 
   const validation = validateStrategyName(name);
 
-  if (validation.valid) {
+  // An empty field is no mistake before anything has been typed.
+  const untouched = !name && !nameInput.dataset.typed;
+  if (name) nameInput.dataset.typed = '1';
+  if (validation.valid || untouched) {
     nameInput.classList.remove('field-error-state');
     errorDiv.style.display = 'none';
-    saveBtn.disabled = false;
+    saveBtn.disabled = !validation.valid;
   } else {
     nameInput.classList.add('field-error-state');
     errorDiv.textContent = validation.error;
@@ -1615,10 +1623,13 @@ function validateLLMAcceptForm() {
 
   const validation = validateStrategyName(name);
 
-  if (validation.valid) {
+  // An empty field is no mistake before anything has been typed.
+  const untouched = !name && !nameInput.dataset.typed;
+  if (name) nameInput.dataset.typed = '1';
+  if (validation.valid || untouched) {
     nameInput.classList.remove('field-error-state');
     errorDiv.style.display = 'none';
-    acceptBtn.disabled = false;
+    acceptBtn.disabled = !validation.valid;
   } else {
     nameInput.classList.add('field-error-state');
     errorDiv.textContent = validation.error;
@@ -1629,15 +1640,15 @@ function validateLLMAcceptForm() {
 
 function validateStrategyName(name) {
   if (!name) {
-    return { valid: false, error: 'Strategy name is required' };
+    return { valid: false, error: 'Give it a name' };
   }
 
   if (name.length > 64) {
-    return { valid: false, error: 'Strategy name must be 64 characters or less' };
+    return { valid: false, error: 'At most 64 characters' };
   }
 
   if (!/^[A-Za-z0-9_-]+$/.test(name)) {
-    return { valid: false, error: 'Strategy name can only contain letters, numbers, dashes, and underscores' };
+    return { valid: false, error: 'Only letters, digits, - and _' };
   }
 
   // TODO: Check for uniqueness against existing strategies
@@ -1652,7 +1663,9 @@ function updateLLMGenerateButton() {
 
   // Empty prompt is allowed (template's USER INTENT section has a fallback);
   // only block while a generation is already in flight.
-  generateBtn.disabled = newSubViewState.llmForm.isGenerating;
+  const noKey = providerHasNoKey();
+  generateBtn.disabled = newSubViewState.llmForm.isGenerating || noKey;
+  document.getElementById('llm-no-key').hidden = !noKey;
 
   if (newSubViewState.llmForm.isGenerating) {
     generateBtn.textContent = 'Generating…';
@@ -1934,7 +1947,6 @@ async function handleBlankSave() {
     }
 
     const result = await response.json();
-    console.log(`[strategies.js] Successfully created strategy: ${name}`);
 
     // Clear blank-form dirty flag — the strategy is now persisted, so the
     // "discard unsaved work?" prompt would be a lie if the user leaves.
@@ -2199,7 +2211,6 @@ async function handleLLMAccept() {
     }
 
     const result = await response.json();
-    console.log(`[strategies.js] Successfully created strategy from LLM: ${name}`);
 
     // Clear LLM-form state — the work is now persisted, so leaving the
     // workflow should NOT trigger the "discard unsaved" modal. (The form
@@ -2258,7 +2269,6 @@ function openDeleteStrategyConfirm(strategyName) {
       }
       ctx.close();
       await loadStrategies();
-      console.log(`[strategies.js] Successfully deleted strategy: ${strategyName}`);
     },
   });
 }
@@ -2272,7 +2282,6 @@ function updateSubtitle(subtitle) {
 
 // ── Main Section API ────────────────────────────────────────────
 function activate(route = {}) {
-  console.log('[strategies.js] Activating with route:', route);
 
   // Parse route and render appropriate sub-view
   const { subView, strategyName } = parseRoute(route);
@@ -2339,7 +2348,6 @@ function deactivate() {
   // user navigates to a different top-level section.
   removeBackButton();
 
-  console.log('[strategies.js] Deactivated strategies section');
 }
 
 // ── Export Section Object ───────────────────────────────────────
@@ -2388,4 +2396,3 @@ window.handleLLMModelChange = handleLLMModelChange;
 window.switchBlankLanguage = switchBlankLanguage;
 window.switchLLMLanguage = switchLLMLanguage;
 
-console.log('[strategies.js] Strategies section module loaded (Phase 3a)');

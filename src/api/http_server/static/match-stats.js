@@ -155,7 +155,7 @@
       ['Shots',         ta.shots ?? 0,                  tb.shots ?? 0],
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
       ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
-      ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Passes', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
       ['Injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
       ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
       ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
@@ -163,8 +163,8 @@
       ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
       ['Dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
       ['Dribbles won',  ta.dribbles_successful ?? 0,     tb.dribbles_successful ?? 0],
-      ['GK saves (caught)', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
-      ['GK saves (parried)', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
+      ['Saves held', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
+      ['Saves parried', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
       ['Corners',       ta.oob_corners ?? 0,             tb.oob_corners ?? 0],
       ['Throw-ins',     ta.oob_throw_ins ?? 0,           tb.oob_throw_ins ?? 0],
       ['Goal kicks',    ta.oob_goal_kicks ?? 0,          tb.oob_goal_kicks ?? 0],
@@ -176,27 +176,29 @@
       ['Penalties (scored)',
         `${ta.penalties_scored ?? 0}/${ta.penalties_awarded ?? 0}`,
         `${tb.penalties_scored ?? 0}/${tb.penalties_awarded ?? 0}`],
-      // Engine-specific metrics
-      ['Callback failures', _engineVal(ta.callback_failures ?? 0), _engineVal(tb.callback_failures ?? 0), true],
     ];
+    // decide() failed and the player stood still: nobody needs a row of zeros about it.
+    if (ta.callback_failures || tb.callback_failures) {
+      rows.push(['Errors in the strategy', ta.callback_failures ?? 0, tb.callback_failures ?? 0, true]);
+    }
 
-    const rowsHtml = rows.map(([label, aVal, bVal, isEngine]) => `
+    const rowsHtml = rows.map(([label, aVal, bVal, isError]) => `
       <tr>
         <td>${_esc(label)}</td>
-        <td class="${isEngine ? 'val-engine' : 'val-a'}">${_esc(String(aVal))}</td>
-        <td class="${isEngine ? 'val-engine' : 'val-b'}">${_esc(String(bVal))}</td>
+        <td class="${isError ? 'val-error' : 'val-a'}">${_esc(aVal)}</td>
+        <td class="${isError ? 'val-error' : 'val-b'}">${_esc(bVal)}</td>
       </tr>
     `).join('');
 
     return `
       <div class="stats-team-section">
-        <div class="stats-section-label">Team Summary</div>
+        <div class="stats-section-label">Teams</div>
         <table class="stats-team-table" aria-label="Team statistics">
           <thead>
             <tr>
               <th></th>
-              <th class="col-a">${_esc((ta.name || 'Home').toUpperCase())}</th>
-              <th class="col-b">${_esc((tb.name || 'Away').toUpperCase())}</th>
+              <th class="col-a">${_esc(ta.name || 'Home')}</th>
+              <th class="col-b">${_esc(tb.name || 'Away')}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -215,55 +217,55 @@
 
     return `
       <div class="stats-players-section">
-        <div class="stats-section-label">Per Player</div>
+        <div class="stats-section-label">Players</div>
         ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'Home', teamAPlayers)}
         ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'Away', teamBPlayers)}
       </div>
     `;
   }
 
+  // title, what it means, value of a player
+  const COLUMNS = [
+    ['Min', 'Minutes played, for a match of 90 (↑ came on)', (p, full) => (p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / full))],
+    ['G', 'Goals', (p) => p.goals ?? 0],
+    ['A', 'Assists', (p) => p.assists ?? 0],
+    ['Sh', 'Shots', (p) => p.shots ?? 0],
+    ['SoT', 'Shots on target', (p) => p.shots_on_target ?? 0],
+    ['Pass', 'Passes', (p) => p.passes_attempted ?? 0],
+    ['Tkl', 'Tackles: won / all', (p) => `${p.tackles_successful ?? 0}/${p.tackles_attempted ?? 0}`],
+    ['Drb', 'Dribbles: won / all', (p) => `${p.dribbles_successful ?? 0}/${p.dribbles_attempted ?? 0}`],
+    ['Sav', 'Saves: held / all', (p) => (p.role === 'GK' ? `${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}` : '—')],
+    ['Fls', 'Fouls', (p) => p.fouls ?? 0],
+    ['Cards', 'Yellow and red cards', (p) => '🟨'.repeat(p.yellow_cards ?? 0) + '🟥'.repeat(p.red_cards ?? 0) || '—'],
+    ['Dist', 'Distance run', (p) => (p.distance_run == null ? '—' : `${p.distance_run.toFixed(0)} m`)],
+  ];
+  const ERRORS = ['Err', 'Errors in the strategy: the player stood still instead', (p) => p.callback_failures ?? 0];
+
   function _teamPlayerTableHtml(teamId, label, entries) {
-    const isA = teamId === 'team_a';
-    const labelClass = isA ? 'team-label-a' : 'team-label-b';
-    label = label.toUpperCase();
     // Issue #101: playing time scaled so that a full match reads 90.
-    const fullMatch = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
-    const minutes = (p) => p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / fullMatch);
+    const full = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
+    const columns = entries.some(([, p]) => p.callback_failures) ? [...COLUMNS, ERRORS] : COLUMNS;
 
     const rowsHtml = entries.map(([pid, p]) => {
-      const numTag = p.number ? `#${p.number}` : pid.replace('team_a_', '#').replace('team_b_', '#');
-      const shortPid = (p.name ? `${p.name} ${numTag}` : numTag) + (p.started === false ? ' ↑' : '');
-      const gkCols = p.role === 'GK'
-        ? `<td>${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}</td>`
-        : `<td class="val-dim">—</td>`;
+      const number = `#${p.number || pid.split('_').pop()}`;
+      const name = (p.name ? `${p.name} ${number}` : number) + (p.started === false ? ' ↑' : '');
       return `
         <tr>
-          <td class="pid-cell">${_esc(shortPid)}</td>
+          <th scope="row" title="${_esc(name)}">${_esc(name)}</th>
           <td class="role-cell">${_esc(p.role)}</td>
-          <td>${minutes(p)}</td>
-          <td>${p.goals ?? 0}</td>
-          <td>${p.assists ?? 0}</td>
-          <td>${p.shots ?? 0}</td>
-          <td>${p.shots_on_target ?? 0}</td>
-          <td>${p.passes_attempted ?? 0}</td>
-          <td>${p.tackles_attempted ?? 0}/${p.tackles_successful ?? 0}</td>
-          <td>${p.dribbles_attempted ?? 0}/${p.dribbles_successful ?? 0}</td>
-          ${gkCols}
-          <td class="dist-cell">${p.distance_run?.toFixed(0) ?? '—'}m</td>
-          <td>${p.callback_failures ?? 0}</td>
+          ${columns.map(([, , value]) => { const v = value(p, full); return `<td${v === '—' || v === 0 || v === '0/0' ? ' class="val-none"' : ''}>${v}</td>`; }).join('')}
         </tr>
       `;
     }).join('');
 
     return `
       <details class="stats-team-detail" open>
-        <summary><span class="${labelClass}">${label}</span> PLAYERS</summary>
-        <table class="stats-player-table" aria-label="${label} player statistics">
+        <summary><span class="team-label-${teamId.slice(-1)}">${_esc(label)}</span></summary>
+        <table class="stats-player-table" aria-label="Players of ${_esc(label)}">
           <thead>
             <tr>
-              <th>#</th><th>Role</th><th title="Minutes played, scaled to 90 (↑ = came on)">Min</th><th>G</th><th title="Assists">A</th><th>Sh</th><th>SoT</th>
-              <th>Pass</th><th>Tkl W/A</th><th>Drb W/A</th><th>GK Sv</th>
-              <th>Dist</th><th title="Callback failures">CB Fail</th>
+              <th class="player-col">Player</th><th class="role-col">Role</th>
+              ${columns.map(([title, meaning]) => `<th title="${_esc(meaning)}">${title}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -277,11 +279,6 @@
   function _pct(val) {
     if (val == null) return '—';
     return `${val.toFixed(1)}%`;
-  }
-
-  function _engineVal(val) {
-    // Engine-specific metric — display as plain number
-    return val;
   }
 
   function _esc(str) {

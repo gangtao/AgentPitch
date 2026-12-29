@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Agent Pitch · Match Viewer</title>
-  <meta name="viewport" content="width=1440">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     /* JetBrains Mono and Space Grotesk (SIL Open Font License), embedded: a replay needs no other server. */
     @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800; font-display: swap; src: url(data:font/woff2;base64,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) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
@@ -32,7 +32,7 @@
       /* ── Ink ── */
       --ink:       #e8edf1;
       --ink-dim:   #9aa4ad;
-      --ink-dimer: #5b6872;
+      --ink-dimer: #7b8892;
       --ink-faint: #3a4550;
 
       /* ── Accent ── */
@@ -992,6 +992,8 @@
       background: #000;
       border-bottom: 1px solid var(--line);
       min-width: 0;
+      min-height: 72px;
+      flex: none;
     }
     .chyron-brand {
       display: flex; align-items: center; gap: 10px;
@@ -1036,13 +1038,14 @@
     /* Center score block */
     .score-bar {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center;
     }
     .team-block {
       display: flex; align-items: center; gap: 14px;
       padding: 0 18px;
       height: 100%;
+      min-width: 0;
     }
     .team-block.home { justify-content: flex-end; }
     /* row-reverse mirrors the home block (swatch sits adjacent to the
@@ -1051,7 +1054,7 @@
        — i.e. snug against the score plate, mirroring the home side. */
     .team-block.away { justify-content: flex-end; flex-direction: row-reverse; }
     .team-swatch {
-      width: 6px; height: 36px; border-radius: 1px;
+      flex: none; width: 6px; height: 36px; border-radius: 1px;
     }
     .team-swatch.a { background: var(--a); box-shadow: 0 0 18px -4px var(--a); }
     .team-swatch.b { background: var(--b); box-shadow: 0 0 18px -4px var(--b); }
@@ -1066,6 +1069,7 @@
       align-items: flex-start;
     }
     .team-ident .badge {
+      padding: 0; border: 0; background: none;
       font-family: var(--font-disp);
       font-weight: 700; font-size: 11px;
       letter-spacing: 0.12em;
@@ -1078,6 +1082,8 @@
       letter-spacing: -0.01em;
       color: var(--ink);
       line-height: 1.1;
+      max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .team-ident .model {
       font-family: var(--font-mono);
@@ -1185,8 +1191,7 @@
       position: relative;
       min-height: 220px;
       overflow: hidden;
-      background:
-        radial-gradient(ellipse at 50% 45%, #254633 0%, #182e22 55%, #0d1a13 100%);
+      background: #17291f;   /* the grass around the flat pitch */
       display: grid;
       place-items: center;
       /* Explicit padding so the canvas (centered via place-items) physically
@@ -1202,7 +1207,7 @@
     .match-waiting-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(10, 13, 16, 0.92);
+      background: var(--bg);
       z-index: 10;
       display: flex;
       flex-direction: column;
@@ -1270,7 +1275,8 @@
       display: flex; gap: 8px;
     }
     .view-controls [hidden] { display: none; }
-    #field-canvas.view-3d { cursor: grab; touch-action: none; }
+    .pitch-stage:has(.view-3d) { padding: 0; }
+#field-canvas.view-3d { cursor: grab; touch-action: none; }
     #field-canvas.view-3d:active { cursor: grabbing; }
 
     /* Live-stats column inside the chyron — POSSESSION + CARRIER. */
@@ -1285,8 +1291,10 @@
     .chyron-stats .stat-cell {
       display: flex; flex-direction: column; gap: 2px;
       text-align: left;
-      min-width: 70px;
+      width: 118px;
     }
+    /* A fixed width: the score must not jump whenever the ball changes hands. */
+    .chyron-stats .stat-cell:first-child { width: 128px; }
     .chyron-stats .stat-cell label {
       font-family: var(--font-mono);
       font-size: 9px;
@@ -1302,6 +1310,7 @@
       font-variant-numeric: tabular-nums;
       line-height: 1.1;
       letter-spacing: -0.01em;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
 
     /* Goal flash + chyron */
@@ -1618,9 +1627,14 @@
     .events-list::-webkit-scrollbar-track { background: var(--panel); }
     .events-list::-webkit-scrollbar-thumb { background: var(--line-2); }
 
+    /* Reached with the keyboard: the same amber frame everywhere in the viewer. */
+    .speed-pill button:focus-visible, .scrub-btn:focus-visible, .events-list:focus-visible, .events-collapse-btn:focus-visible,
+    .filter-pills button:focus-visible, #stats-toggle:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; }
+    .scrub-track:has(#scrub-bar:focus-visible) { outline: 1px solid var(--a); outline-offset: 4px; }
+
     .evt {
       display: grid;
-      grid-template-columns: 56px 18px 1fr;
+      grid-template-columns: 30px 18px 1fr;
       gap: 8px;
       align-items: baseline;
       padding: 5px 14px;
@@ -1776,7 +1790,7 @@
       background: var(--panel);
       border-top: 1px solid var(--line);
       font-family: var(--font);
-      font-size: 11px;
+      font-size: 12px;
     }
     /* Fullview mode: panel expands to fill the space vacated by the field */
     #match-stats-panel.stats-fullview {
@@ -1813,7 +1827,7 @@
 
     /* ── Team summary table ── */
     .stats-team-section {
-      min-width: 320px;
+      width: 380px;
     }
     .stats-section-label {
       font-size: 10px;
@@ -1825,10 +1839,12 @@
     .stats-team-table {
       border-collapse: collapse;
       width: 100%;
+      table-layout: fixed;   /* a long name does not push the numbers away */
     }
+    .stats-team-table th:first-child { width: 44%; }
+    .stats-team-table th { overflow-wrap: anywhere; vertical-align: bottom; }
     .stats-team-table th {
-      font-size: 10px;
-      letter-spacing: 0.1em;
+      font-size: 12px;
       color: var(--ink-dimer);
       font-weight: 500;
       text-align: right;
@@ -1855,20 +1871,19 @@
     }
     .stats-team-table td.val-a { color: var(--a); }
     .stats-team-table td.val-b { color: var(--b); }
-    .stats-team-table td.val-engine { color: var(--ok); }
+    .stats-team-table td.val-error { color: var(--err); }
 
     /* ── Per-player expandable section ── */
     .stats-players-section {
       min-width: 0;
+      overflow-x: auto;
     }
     details.stats-team-detail {
       margin-bottom: 8px;
     }
     details.stats-team-detail > summary {
-      font-size: 10px;
-      letter-spacing: 0.14em;
+      font: 600 14px var(--font-disp);
       color: var(--ink-dim);
-      text-transform: uppercase;
       cursor: pointer;
       padding: 4px 0;
       list-style: none;
@@ -1892,8 +1907,14 @@
     .stats-player-table {
       border-collapse: collapse;
       width: 100%;
-      font-size: 11px;
+      min-width: 580px;
+      table-layout: fixed;   /* both teams have the same columns below each other */
+      font-size: 12px;
     }
+    .stats-player-table .player-col { width: 23%; }
+.stats-player-table th:last-child { width: 58px; }
+.stats-player-table td { white-space: nowrap; }
+    .stats-player-table .role-col { width: 44px; }
     .stats-player-table th {
       font-size: 10px;
       letter-spacing: 0.08em;
@@ -1921,17 +1942,17 @@
       text-align: left;
       padding-left: 0;
     }
-    .stats-player-table td.pid-cell {
-      color: var(--ink-dim);
-      font-size: 10px;
+    .stats-player-table tbody th {
+      font-size: 12px;
+      letter-spacing: 0;
+      color: var(--ink);
+      font-weight: 400;
+      border-bottom-color: var(--line-soft);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .stats-player-table td.role-cell {
-      color: var(--ink-dimer);
-      font-size: 10px;
-    }
-    .stats-player-table td.dist-cell {
-      color: var(--ink-dim);
-    }
+    .stats-player-table td.role-cell { color: var(--ink-dim); font-size: 10px; }
+    .stats-player-table td.val-none { color: var(--ink-dimer); }
 
     /* ── Loading / error state ── */
     .stats-loading,
@@ -1997,11 +2018,27 @@
       display: none;
     }
     #loader-error.visible { display: block; }
+    /* ── Smaller windows: the score comes first ── */
+    @media (max-width: 1240px) {
+      .chyron { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+      .chyron-brand, .live-pip { display: none; }
+      .clock-bar { grid-template-columns: auto; }
+      .team-block { padding: 0 12px; gap: 10px; }
+      .score-plate { gap: 8px; padding: 0 8px; }
+      .chyron-stats, .clock-bar { padding: 0 12px; }
+  .chyron-stats .stat-cell + .stat-cell { display: none; }
+      .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; }
+      .scrub #level-pill { grid-column: 1 / 3; justify-self: start; }
+      .scrub #speed-pill { justify-self: end; }
+    }
+
     /* ── Narrow windows and phones: the pitch on top, the event feed below ── */
     @media (max-width: 760px) {
       .app { grid-template-rows: auto minmax(0, 1fr) 22px; }
       .chyron { grid-template-columns: minmax(0, 1fr) auto auto; }
       .chyron-brand, .chyron-stats { display: none; }
+      .live-pip { display: flex; }
+      .clock-bar { grid-template-columns: 1fr auto; }
       .score-bar { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 52px; border-bottom: 1px solid var(--line); }
       .team-block { gap: 8px; padding: 0 10px; min-width: 0; }
       .team-ident .badge, .team-ident .model { display: none; }
@@ -2034,10 +2071,13 @@
       .events.collapsed .when-collapsed { writing-mode: horizontal-tb; }
     }
 
-    /* Narrow windows and phones: the players below the team totals, sideways if they must */
+    @media (max-width: 1240px) {
+  .stats-team-section { width: 300px; }
+}
+/* Narrow windows and phones: the players below the team totals, sideways if they must */
     @media (max-width: 760px) {
       .stats-panel-body { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-      .stats-team-section { min-width: 0; }
+      .stats-team-section { width: auto; }
       .stats-team-table { width: 100%; }
       .stats-players-section { overflow-x: auto; }
     }
@@ -2071,7 +2111,7 @@
         <div class="team-ident">
           <div class="badge">HOME</div>
           <div class="name" id="team-a-name">—</div>
-          <div class="model" id="team-a-model">strategy</div>
+          <div class="model" id="team-a-model"></div>
         </div>
         <div class="team-swatch a"></div>
       </div>
@@ -2084,7 +2124,7 @@
         <div class="team-ident">
           <div class="badge">AWAY</div>
           <div class="name" id="team-b-name">—</div>
-          <div class="model" id="team-b-model">strategy</div>
+          <div class="model" id="team-b-model"></div>
         </div>
         <div class="team-swatch b"></div>
       </div>
@@ -2095,7 +2135,7 @@
         <div class="big" id="bug-possession">—</div>
       </div>
       <div class="stat-cell">
-        <label>CARRIER</label>
+        <label>ON THE BALL</label>
         <div class="big" id="bug-carrier">—</div>
       </div>
     </div>
@@ -2142,11 +2182,11 @@
         <div id="match-waiting-overlay" class="match-waiting-overlay" hidden></div>
       </div>
       <div class="scrub">
-        <button class="scrub-btn play" id="play-pause" title="Play/pause (Space)">▶</button>
+        <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" aria-label="Play or pause (Space)">▶</button>
         <div class="scrub-track" id="scrub-track">
           <div class="scrub-fill" id="scrub-fill"></div>
           <div class="scrub-markers" id="scrub-markers"></div>
-          <input type="range" id="scrub-bar" min="0" max="0" value="0">
+          <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline">
         </div>
         <div class="tick-count" id="tick-display">T0000 / 0000</div>
         <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch">
@@ -2172,8 +2212,8 @@
           <button data-filter="team_b">Away</button>
         </div>
       </div>
-      <div class="events-list" id="event-log-list">
-        <div class="evt placeholder">(no events yet)</div>
+      <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them">
+        <div class="evt placeholder">No events yet</div>
       </div>
     </div>
   </div>
@@ -2181,12 +2221,9 @@
   <div id="match-stats-panel" hidden></div>
 
   <footer class="status-bar" id="status-bar">
-    <span id="sb-mode">OFFLINE · LOCAL FILE</span>
-    <span id="sb-log">LOG · —</span>
-    <span id="sb-field">FIELD · 100×60m</span>
-    <span>TICK · <b id="bug-tick-rate">10/s</b></span>
+    <span id="sb-match" class="sb-shrink"></span>
     <span class="spacer"></span>
-    <span id="sb-seed">DETERMINISTIC</span>
+    <span>Agent Pitch</span>
   </footer>
 </div>
 
@@ -2770,7 +2807,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       ['Shots',         ta.shots ?? 0,                  tb.shots ?? 0],
       ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
       ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
-      ['Passes (attempted)', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['Passes', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
       ['Injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
       ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
       ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
@@ -2778,8 +2815,8 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
       ['Dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
       ['Dribbles won',  ta.dribbles_successful ?? 0,     tb.dribbles_successful ?? 0],
-      ['GK saves (caught)', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
-      ['GK saves (parried)', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
+      ['Saves held', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
+      ['Saves parried', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
       ['Corners',       ta.oob_corners ?? 0,             tb.oob_corners ?? 0],
       ['Throw-ins',     ta.oob_throw_ins ?? 0,           tb.oob_throw_ins ?? 0],
       ['Goal kicks',    ta.oob_goal_kicks ?? 0,          tb.oob_goal_kicks ?? 0],
@@ -2791,27 +2828,29 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       ['Penalties (scored)',
         `${ta.penalties_scored ?? 0}/${ta.penalties_awarded ?? 0}`,
         `${tb.penalties_scored ?? 0}/${tb.penalties_awarded ?? 0}`],
-      // Engine-specific metrics
-      ['Callback failures', _engineVal(ta.callback_failures ?? 0), _engineVal(tb.callback_failures ?? 0), true],
     ];
+    // decide() failed and the player stood still: nobody needs a row of zeros about it.
+    if (ta.callback_failures || tb.callback_failures) {
+      rows.push(['Errors in the strategy', ta.callback_failures ?? 0, tb.callback_failures ?? 0, true]);
+    }
 
-    const rowsHtml = rows.map(([label, aVal, bVal, isEngine]) => `
+    const rowsHtml = rows.map(([label, aVal, bVal, isError]) => `
       <tr>
         <td>${_esc(label)}</td>
-        <td class="${isEngine ? 'val-engine' : 'val-a'}">${_esc(String(aVal))}</td>
-        <td class="${isEngine ? 'val-engine' : 'val-b'}">${_esc(String(bVal))}</td>
+        <td class="${isError ? 'val-error' : 'val-a'}">${_esc(aVal)}</td>
+        <td class="${isError ? 'val-error' : 'val-b'}">${_esc(bVal)}</td>
       </tr>
     `).join('');
 
     return `
       <div class="stats-team-section">
-        <div class="stats-section-label">Team Summary</div>
+        <div class="stats-section-label">Teams</div>
         <table class="stats-team-table" aria-label="Team statistics">
           <thead>
             <tr>
               <th></th>
-              <th class="col-a">${_esc((ta.name || 'Home').toUpperCase())}</th>
-              <th class="col-b">${_esc((tb.name || 'Away').toUpperCase())}</th>
+              <th class="col-a">${_esc(ta.name || 'Home')}</th>
+              <th class="col-b">${_esc(tb.name || 'Away')}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -2830,63 +2869,55 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 
     return `
       <div class="stats-players-section">
-        <div class="stats-section-label">Per Player</div>
+        <div class="stats-section-label">Players</div>
         ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'Home', teamAPlayers)}
         ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'Away', teamBPlayers)}
       </div>
     `;
   }
 
+  // title, what it means, value of a player
+  const COLUMNS = [
+    ['Min', 'Minutes played, for a match of 90 (↑ came on)', (p, full) => (p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / full))],
+    ['G', 'Goals', (p) => p.goals ?? 0],
+    ['A', 'Assists', (p) => p.assists ?? 0],
+    ['Sh', 'Shots', (p) => p.shots ?? 0],
+    ['SoT', 'Shots on target', (p) => p.shots_on_target ?? 0],
+    ['Pass', 'Passes', (p) => p.passes_attempted ?? 0],
+    ['Tkl', 'Tackles: won / all', (p) => `${p.tackles_successful ?? 0}/${p.tackles_attempted ?? 0}`],
+    ['Drb', 'Dribbles: won / all', (p) => `${p.dribbles_successful ?? 0}/${p.dribbles_attempted ?? 0}`],
+    ['Sav', 'Saves: held / all', (p) => (p.role === 'GK' ? `${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}` : '—')],
+    ['Fls', 'Fouls', (p) => p.fouls ?? 0],
+    ['Cards', 'Yellow and red cards', (p) => '🟨'.repeat(p.yellow_cards ?? 0) + '🟥'.repeat(p.red_cards ?? 0) || '—'],
+    ['Dist', 'Distance run', (p) => (p.distance_run == null ? '—' : `${p.distance_run.toFixed(0)} m`)],
+  ];
+  const ERRORS = ['Err', 'Errors in the strategy: the player stood still instead', (p) => p.callback_failures ?? 0];
+
   function _teamPlayerTableHtml(teamId, label, entries) {
-    const isA = teamId === 'team_a';
-    const labelClass = isA ? 'team-label-a' : 'team-label-b';
-    label = label.toUpperCase();
     // Issue #101: playing time scaled so that a full match reads 90.
-    const fullMatch = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
-    const minutes = (p) => p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / fullMatch);
+    const full = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
+    const columns = entries.some(([, p]) => p.callback_failures) ? [...COLUMNS, ERRORS] : COLUMNS;
 
     const rowsHtml = entries.map(([pid, p]) => {
-      const numTag = p.number ? `#${p.number}` : pid.replace('team_a_', '#').replace('team_b_', '#');
-      const shortPid = (p.name ? `${p.name} ${numTag}` : numTag) + (p.started === false ? ' ↑' : '');
-      const gkCols = p.role === 'GK'
-        ? `<td>${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}</td>`
-        : `<td class="val-dim">—</td>`;
-      // Issue #38 (IFAB Law 12): fouls committed + card badges per player.
-      const yc = p.yellow_cards ?? 0, rc = p.red_cards ?? 0;
-      const cardBadges = (yc || rc)
-        ? `${'🟨'.repeat(yc)}${'🟥'.repeat(rc)}`
-        : '<span class="val-dim">—</span>';
+      const number = `#${p.number || pid.split('_').pop()}`;
+      const name = (p.name ? `${p.name} ${number}` : number) + (p.started === false ? ' ↑' : '');
       return `
         <tr>
-          <td class="pid-cell">${_esc(shortPid)}</td>
+          <th scope="row" title="${_esc(name)}">${_esc(name)}</th>
           <td class="role-cell">${_esc(p.role)}</td>
-          <td>${minutes(p)}</td>
-          <td>${p.goals ?? 0}</td>
-          <td>${p.assists ?? 0}</td>
-          <td>${p.shots ?? 0}</td>
-          <td>${p.shots_on_target ?? 0}</td>
-          <td>${p.passes_attempted ?? 0}</td>
-          <td>${p.tackles_attempted ?? 0}/${p.tackles_successful ?? 0}</td>
-          <td>${p.dribbles_attempted ?? 0}/${p.dribbles_successful ?? 0}</td>
-          ${gkCols}
-          <td>${p.fouls ?? 0}</td>
-          <td class="cards-cell">${cardBadges}</td>
-          <td class="dist-cell">${p.distance_run?.toFixed(0) ?? '—'}m</td>
-          <td>${p.callback_failures ?? 0}</td>
+          ${columns.map(([, , value]) => { const v = value(p, full); return `<td${v === '—' || v === 0 || v === '0/0' ? ' class="val-none"' : ''}>${v}</td>`; }).join('')}
         </tr>
       `;
     }).join('');
 
     return `
       <details class="stats-team-detail" open>
-        <summary><span class="${labelClass}">${label}</span> PLAYERS</summary>
-        <table class="stats-player-table" aria-label="${label} player statistics">
+        <summary><span class="team-label-${teamId.slice(-1)}">${_esc(label)}</span></summary>
+        <table class="stats-player-table" aria-label="Players of ${_esc(label)}">
           <thead>
             <tr>
-              <th>#</th><th>Role</th><th title="Minutes played, scaled to 90 (↑ = came on)">Min</th><th>G</th><th title="Assists">A</th><th>Sh</th><th>SoT</th>
-              <th>Pass</th><th>Tkl W/A</th><th>Drb W/A</th><th>GK Sv</th>
-              <th title="Fouls committed">Fls</th><th title="Yellow / red cards">Cards</th>
-              <th>Dist</th><th title="Callback failures">CB Fail</th>
+              <th class="player-col">Player</th><th class="role-col">Role</th>
+              ${columns.map(([title, meaning]) => `<th title="${_esc(meaning)}">${title}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -2900,11 +2931,6 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
   function _pct(val) {
     if (val == null) return '—';
     return `${val.toFixed(1)}%`;
-  }
-
-  function _engineVal(val) {
-    // Engine-specific metric — display as plain number
-    return val;
   }
 
   function _esc(str) {
@@ -3934,6 +3960,8 @@ function _scheduleRepaint() {
   }, 50);
 }
 window.addEventListener("resize", _scheduleRepaint);
+// Names and numbers on the pitch are drawn once more when their typeface has arrived.
+document.fonts?.ready.then(_scheduleRepaint);
 
 // Observe the PITCH-STAGE (not the canvas itself) so we react to layout
 // changes from font swaps / nav pin toggles / window resize, without the
@@ -3952,7 +3980,6 @@ const scoreTeamB = document.getElementById("score-team-b");
 const clockCur = document.getElementById("clock-cur");
 const clockTot = document.getElementById("clock-tot");
 const bugSeed = document.getElementById("bug-seed");
-const bugTickRate = document.getElementById("bug-tick-rate");
 const bugPossession = document.getElementById("bug-possession");
 const bugCarrier = document.getElementById("bug-carrier");
 const goalFlash = document.getElementById("goal-flash");
@@ -3967,10 +3994,12 @@ const speedPill = document.getElementById("speed-pill");
 const eventList = document.getElementById("event-log-list");
 const eventsCount = document.getElementById("events-count");
 const filterPills = document.getElementById("filter-pills");
-const sbLog = document.getElementById("sb-log");
-const sbSeed = document.getElementById("sb-seed");
-const sbApi = document.getElementById("sb-api");
-if (sbApi) sbApi.textContent = `API · ${window.location.host}`;
+const sbMatch = document.getElementById("sb-match");
+
+// The conditions of the match, in the status bar.
+function _showConditions() {
+  sbMatch.textContent = `Seed ${_seed} · pitch ${FIELD_W} × ${FIELD_H} m · ${_tickRate} ticks per second`;
+}
 
 // ============================================================================
 // Field Renderer (Canvas) — broadcast palette
@@ -4192,8 +4221,9 @@ function paintTick(tickIdx, fraction = 0) {
     ctx.fillText(String(num), cx, cy);
 
     // Player name above the dot (only when name is known from roster).
+    // On a small pitch they would cover each other: only the man on the ball.
     const nm = _playerNames[who];
-    if (nm) {
+    if (nm && (cssW >= 520 || playerId === carrier)) {
       const nameY = cy - PLAYER_RADIUS - 4;
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
       ctx.textBaseline = "bottom";
@@ -4251,14 +4281,12 @@ function paintTick(tickIdx, fraction = 0) {
   // Statbug — possession (team) + carrier (player, if anyone is on the ball)
   const possText = possessingTeam
     ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : "LOOSE";
+    : "Loose ball";
   bugPossession.textContent = possText;
   bugPossession.style.color = possessingTeam
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
     : "var(--ink-dim)";
-  bugCarrier.textContent = carrier
-    ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
-    : "—";
+  bugCarrier.textContent = carrier ? _playerLabels[_occupant(carrier, currentTick)] || "—" : "—";
   if (_view3D) _paint3D(tickIdx, 0);
 }
 
@@ -4279,7 +4307,9 @@ const _motion = window.Pitch3D.createMotion({
 let _last3D = { time: 0, tick: 0 };
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
 try {
-  _radar = localStorage.getItem("agentpitch.radar") !== "off";
+  // On a phone the map hides too much of the pitch, so it starts folded there.
+  const saved = localStorage.getItem("agentpitch.radar");
+  _radar = saved ? saved !== "off" : window.innerWidth > 760;
   const at = JSON.parse(localStorage.getItem("agentpitch.radar-at"));
   if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) _radarAt = at;
 } catch { /* private mode */ }
@@ -4825,20 +4855,23 @@ speedPill.addEventListener("click", (e) => {
     b.classList.toggle("active", b === btn));
 });
 
+// A click with the mouse does not keep the keys on that button: Space goes on playing.
+document.querySelector(".body")?.addEventListener("click", (e) => { if (e.detail) e.target.closest("button")?.blur(); });
+
 window.addEventListener("keydown", (e) => {
-  // Skip when focus is in any text-input element — otherwise this handler
-  // eats space (and arrow keys) inside textareas, name inputs, the LLM
-  // prompt box, etc. `INPUT` covers `<input>`; `TEXTAREA` covers
-  // `<textarea>`; isContentEditable covers contenteditable divs.
+  // Only while the pitch is on the screen, and not where the key is needed for something else:
+  // in fields, and on a control that was reached with the keyboard. The timeline is a field too,
+  // but the keys mean the same there.
   const t = e.target;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (!canvas.offsetParent || e.defaultPrevented) return;
+  if (t && t !== scrub && t.matches?.("input, textarea, select, [contenteditable]")) return;
   if (e.code === "Space") {
+    if (t && t !== playPauseBtn && t.matches?.("button:focus-visible, a:focus-visible")) return;
     e.preventDefault();
     playPauseBtn.click();
-  } else if (e.code === "ArrowLeft") {
-    _goTo(currentTick - (e.shiftKey ? 500 : 1));
-  } else if (e.code === "ArrowRight") {
-    _goTo(currentTick + (e.shiftKey ? 500 : 1));
+  } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+    e.preventDefault();
+    _goTo(currentTick + (e.shiftKey ? 500 : 1) * (e.code === "ArrowLeft" ? -1 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
   } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -4899,7 +4932,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
+  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -5017,6 +5050,13 @@ function ingestRosters(teams) {
   }
 }
 
+/** What a team plays: the name of its strategy, and the model that wrote it. */
+function _strategyText(s) {
+  if (!s || !s.name || s.name === "unknown") return "";
+  const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
+  return byHand ? s.name : `${s.name} · ${s.model}`;
+}
+
 function _setTeamDisplayNames(teams) {
   function nameFor(slot, fallback) {
     const td = teams && teams[slot];
@@ -5025,8 +5065,9 @@ function _setTeamDisplayNames(teams) {
   }
   _teamADisplay = nameFor("team_a", "HOME");
   _teamBDisplay = nameFor("team_b", "AWAY");
-  if (teamAName) teamAName.textContent = _teamADisplay;
-  if (teamBName) teamBName.textContent = _teamBDisplay;
+  // Long names are cut on the scoreboard; pointing at them shows the whole.
+  teamAName.textContent = teamAName.title = _teamADisplay;
+  teamBName.textContent = teamBName.title = _teamBDisplay;
   for (const slot of ["team_a", "team_b"]) {
     const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
     if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
@@ -5082,6 +5123,34 @@ function extractEventRows(allTicksData) {
         continue;
       }
 
+      if (details.foul) {
+        // Issue #38 (IFAB Law 12): foul → free kick or penalty; cards.
+        // Must precede the goal_scored branch so a converted penalty
+        // renders with its penalty context instead of as a plain goal.
+        const offender = details.offender_id;
+        const card = details.card;
+        const cardTxt = card === "red" ? " 🟥 RED CARD"
+          : card === "yellow" ? " 🟨 YELLOW CARD" : "";
+        const sentTxt = details.sent_off ? " — SENT OFF" : "";
+        const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
+        const onTxt = victim ? ` on ${_label(victim)}` : "";
+        if (details.restart_type === "penalty_kick") {
+          const out = details.penalty_outcome === "goal"
+            ? `⚽ GOAL by ${_label(details.kicker_id)}`
+            : details.penalty_outcome ? `saved (${_label(details.kicker_id)})`
+            : `${_label(details.kicker_id)} to take`;
+          rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
+            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt} → PENALTY: ${out}`,
+            cls: details.penalty_outcome === "goal" ? "ev-goal" : "ev-foul" });
+        } else {
+          const kicker = details.kicker_id;
+          const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : "";
+          rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
+            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt}${kTxt}`,
+            cls: "ev-foul" });
+        }
+        continue;
+      }
       if (details.withdrawal) {
         rows.push({ tick: t.tick, team: details.team, icon: "🩹",
           label: `OFF INJURED ${_playerLabels[details.player_off] || details.player_off} — no replacement`,
@@ -5133,7 +5202,7 @@ function extractEventRows(allTicksData) {
           if (restart === "throw_in") {
             const spot = details.restart_spot || details.position;
             const where = (Array.isArray(spot) && spot[1] <= 1) ? "top side"
-                        : (Array.isArray(spot) && spot[1] >= 59) ? "bottom side" : "";
+                        : (Array.isArray(spot) && spot[1] >= FIELD_H - 1) ? "bottom side" : "";
             icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
           } else if (restart === "goal_kick") {
             icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
@@ -5154,34 +5223,14 @@ function extractEventRows(allTicksData) {
         const pos = details.position; const last = details.last_touched_by;
         let where = "";
         if (Array.isArray(pos)) {
-          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= 99.5;
-          const isTop = pos[1] >= 59.5; const isBottom = pos[1] <= 0.5;
+          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= FIELD_W - 0.5;
+          const isTop = pos[1] >= FIELD_H - 0.5; const isBottom = pos[1] <= 0.5;
           if (isLeft || isRight) where = " (end line)";
           else if (isTop || isBottom) where = " (side line)";
         }
         const fromTxt = last ? ` — last touched by ${_label(last)}` : "";
         rows.push({ tick: t.tick, team: null, icon: "🚩",
           label: `OUT OF BOUNDS${where}${fromTxt}`, cls: "ev-oob" });
-        continue;
-      }
-      if (details.foul) {
-        // Issue #38 (IFAB Law 12): system restart record for a foul. The
-        // offence itself (offender, victim, card) renders from the offending
-        // player's Tackle record below; here we show the resulting restart.
-        const restart = details.restart_type;
-        const rTeam = details.restart_team;
-        const kicker = details.kicker_id;
-        if (restart === "penalty_kick") {
-          const kTxt = kicker ? ` — ${_label(kicker)} to take` : "";
-          const outcome = details.penalty_outcome
-            ? ` [${String(details.penalty_outcome).toUpperCase()}]` : "";
-          rows.push({ tick: t.tick, team: rTeam, icon: "⚠️",
-            label: `PENALTY to ${_teamName(rTeam)}${kTxt}${outcome}`, cls: "ev-penalty" });
-        } else {
-          const kTxt = kicker ? ` by ${_label(kicker)}` : ` to ${_teamName(rTeam)}`;
-          rows.push({ tick: t.tick, team: rTeam, icon: "🟩",
-            label: `FREE KICK${kTxt}`, cls: "ev-freekick" });
-        }
         continue;
       }
       if (details.dribble_result) {
@@ -5222,19 +5271,19 @@ function extractEventRows(allTicksData) {
         continue;
       }
       // Cooldown-blocked: action="Hold" (effective), intended_action=original intent.
-      // Render as "[intended] by [pid] [on cooldown]" so it's clear the system
+      // Render as "[intended] by [pid] (not ready yet)" so it's clear the system
       // suppressed the action — not a defender block.
       if (result === "cooldown_blocked") {
         const intended = details.intended_action || action;
         let icon = "⏳"; let label = "";
         if (intended === "Shoot") {
-          icon = "🎯"; label = `SHOT by ${_label(pid)} [on cooldown]`;
+          icon = "🎯"; label = `SHOT by ${_label(pid)} (not ready yet)`;
         } else if (intended === "Pass") {
-          icon = "→"; label = `PASS by ${_label(pid)} [on cooldown]`;
+          icon = "→"; label = `PASS by ${_label(pid)} (not ready yet)`;
         } else if (intended === "Tackle") {
-          icon = "⚔"; label = `TACKLE by ${_label(pid)} [on cooldown]`;
+          icon = "⚔"; label = `TACKLE by ${_label(pid)} (not ready yet)`;
         } else {
-          label = `${intended} by ${_label(pid)} [on cooldown]`;
+          label = `${intended} by ${_label(pid)} (not ready yet)`;
         }
         rows.push({ tick: t.tick, team, icon, label, cls: "ev-blocked" });
         continue;
@@ -5243,7 +5292,7 @@ function extractEventRows(allTicksData) {
         // xG + distance since issue #30; older logs fall back to power.
         const info = details.xg != null
           ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
-          : `power=${details.effective_power || details.power || "?"}`;
+          : `power ${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
           label: `${details.penalty_kick ? "PENALTY" : details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
@@ -5255,10 +5304,12 @@ function extractEventRows(allTicksData) {
         continue;
       }
       if (action === "Pass") {
-        let target = "";
+        // For whom it is meant, or how far it goes when it is for nobody in particular.
+        const from = (t.player_positions || {})[pid];
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
-        if (pos) target = ` → (${pos[0].toFixed(1)},${pos[1].toFixed(1)})`;
+        const target = details.receiver ? ` to ${_label(details.receiver)}`
+          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))}\u00a0m` : "";
         rows.push({ tick: t.tick, team, icon: "→",
           label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
@@ -5275,27 +5326,14 @@ function extractEventRows(allTicksData) {
           label: `PICKUP failed by ${_label(pid)} (${reason})`, cls: "ev-pickup-bad" });
         continue;
       }
-      if (result === "foul") {
-        // Issue #38 (IFAB Law 12): the offending player's own record carries
-        // the victim, severity and any card. Render this as the foul/card
-        // headline; the system record above renders the resulting restart.
-        const victim = details.fouled_player;
-        const card = details.card;
-        const vTxt = victim ? ` on ${_label(victim)}` : "";
-        const sev = details.foul_severity
-          ? ` (${String(details.foul_severity).replace(/_/g, " ")})` : "";
-        let icon = "🎽"; let cls = "ev-foul"; let cardTxt = "";
-        if (card === "yellow") { icon = "🟨"; cls = "ev-card-yellow"; cardTxt = " — 🟨 YELLOW"; }
-        else if (card === "red") { icon = "🟥"; cls = "ev-card-red"; cardTxt = " — 🟥 RED, SENT OFF"; }
-        rows.push({ tick: t.tick, team, icon,
-          label: `FOUL by ${_label(pid)}${vTxt}${sev}${cardTxt}`, cls });
-        continue;
-      }
+      // A foul has its own row, from the restart that follows it.
+      if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
       if (action === "Tackle") {
         let suffix = ""; let cls = "ev-tackle";
-        if (result === "controlled") { suffix = " ✓ (won possession)"; cls = "ev-tackle-good"; }
-        else if (result === "blocked") { suffix = " ⚡ (deflected — loose)"; cls = "ev-tackle-blocked"; }
-        else if (result === "no_op_carrier_changed") suffix = " (carrier moved)";
+        if (result === "controlled") { suffix = " wins the ball"; cls = "ev-tackle-good"; }
+        else if (result === "blocked") { suffix = " (loose ball)"; cls = "ev-tackle-blocked"; }
+        else if (result === "foul") suffix = `: foul${details.fouled_player ? ` on ${_label(details.fouled_player)}` : ""}`;
+        else if (result === "no_op_carrier_changed") suffix = " (too late)";
         else if (result === "out_of_range") suffix = " (out of range)";
         rows.push({ tick: t.tick, team, icon: "⚔",
           label: `TACKLE by ${_label(pid)}${suffix}`, cls });
@@ -5336,12 +5374,13 @@ function _filterRow(ev) {
 
 function renderEventRows() {
   eventList.innerHTML = "";
+  _nearRow = null;
   const visible = _eventRows.filter(_filterRow);
   eventsCount.textContent = `${visible.length}/${_eventRows.length}`;
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
-    placeholder.textContent = "(no events match filter)";
+    placeholder.textContent = "Nothing of this kind happened.";
     eventList.appendChild(placeholder);
     return;
   }
@@ -5377,6 +5416,16 @@ function renderEventRows() {
   }
 }
 
+// Up and down go from event to event, as a click on them does.
+eventList.addEventListener("keydown", (e) => {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
+  const rows = step ? [...eventList.querySelectorAll(".evt[data-tick]")] : [];
+  if (rows.length === 0) return;
+  e.preventDefault();
+  const at = rows.indexOf(eventList.querySelector(".evt.selected") || eventList.querySelector(".evt.proximity"));
+  rows[Math.max(0, Math.min(rows.length - 1, at + step))].click();
+});
+
 filterPills.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-filter]");
   if (!btn) return;
@@ -5386,9 +5435,9 @@ filterPills.addEventListener("click", (e) => {
   renderEventRows();
 });
 
+let _nearRow = null;
 window.addEventListener("renderer:tickChanged", (e) => {
   const t = e.detail.tick;
-  eventList.querySelectorAll(".evt.proximity").forEach((el) => el.classList.remove("proximity"));
   const items = [...eventList.querySelectorAll(".evt[data-tick]")];
   if (items.length === 0) return;
   let closest = items[0];
@@ -5397,7 +5446,12 @@ window.addEventListener("renderer:tickChanged", (e) => {
     const d = Math.abs(parseInt(item.dataset.tick) - t);
     if (d < closestDist) { closest = item; closestDist = d; }
   }
+  if (closest === _nearRow) return;
+  _nearRow?.classList.remove("proximity");
+  _nearRow = closest;
   closest.classList.add("proximity");
+  // Somebody is reading: do not pull the list away.
+  if (playing && eventList.matches(":hover")) return;
   // A jump along the timeline takes the feed with it at once.
   closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "instant" });
 });
@@ -5531,6 +5585,14 @@ function renderScrubMarkers() {
 // Bootstrap — fetch all data on load
 // ============================================================================
 
+// Matches of a competition have long ids: cup-<id>-R1M2, league-<id>-D3M1, series-<id>-m2.
+function _matchTitle(id) {
+  const [, kind, stage, match] = /^(cup|league|series)-.*?-(?:[RD](\d+))?M(\d+)$/i.exec(id) || [];
+  if (!kind) return id || "—";
+  return { cup: `Cup, round ${stage}, match ${match}`, league: `League, matchday ${stage}, match ${match}`,
+           series: `Series, match ${match}` }[kind.toLowerCase()];
+}
+
 function _deriveSeed(matchId) {
   // Match IDs commonly look like "iter11v4_r6_seed600" — pull the trailing seed.
   const m = /seed(\d+)/i.exec(matchId || "");
@@ -5547,11 +5609,9 @@ function startFromData(meta, ticks) {
   _seed = (meta.seed !== undefined && meta.seed !== null)
     ? String(meta.seed)
     : _deriveSeed(_matchId);
-  matchTitle.textContent = _matchId || '—';
+  matchTitle.textContent = _matchTitle(_matchId);
+  matchTitle.title = _matchId;
   bugSeed.textContent = _seed;
-  sbSeed.textContent = `DETERMINISTIC · SEED ${_seed}`;
-  const sbLog = document.getElementById('sb-log');
-  if (sbLog) sbLog.textContent = `LOG · ${_matchId}`;
 
   if (meta.final_score) {
     scoreTeamA.textContent = meta.final_score.team_a;
@@ -5560,10 +5620,7 @@ function startFromData(meta, ticks) {
   _setTeamDisplayNames(meta.teams);
   ingestRosters(meta.teams);
   _phaseTransitions = meta.phase_transitions || [];
-  if (typeof meta.tick_rate === 'number') {
-    _tickRate = meta.tick_rate;
-    bugTickRate.textContent = `${_tickRate}/s`;
-  }
+  if (typeof meta.tick_rate === 'number') _tickRate = meta.tick_rate;
   if (typeof meta.total_ticks === 'number') _totalTicks = meta.total_ticks;
   if (typeof meta.field_width === 'number' && typeof meta.field_height === 'number') {
     FIELD_W = meta.field_width;
@@ -5571,33 +5628,14 @@ function startFromData(meta, ticks) {
     if (typeof meta.goal_height === 'number') _goalHeight = meta.goal_height;
     if (typeof meta.crossbar_height === 'number') _crossbar = meta.crossbar_height;
     if (canvas) canvas.style.aspectRatio = '';
-    const sbField = document.getElementById('sb-field');
-    if (sbField) sbField.textContent = `FIELD · ${FIELD_W}×${FIELD_H}m`;
     if (typeof _resizeCanvas === 'function') _resizeCanvas();
   }
   canvas.style.visibility = 'visible';
+  _showConditions();
 
-  // Strategy labels in chyron
-  const rosterSize = (teamId) => (meta.teams && meta.teams[teamId] || []).length;
-  const langTag = (s) => {
-    const lang = s && s.language;
-    if (lang === 'javascript') return ' · JS';
-    if (lang === 'rust')       return ' · RS';
-    if (lang === 'python')     return ' · PY';
-    return '';
-  };
-  const formatStrategy = (teamId) => {
-    const s = meta.strategies && meta.strategies[teamId];
-    const n = rosterSize(teamId);
-    const playersHint = n ? ` · ${n}P` : '';
-    if (!s || s.provider === 'unknown') return n ? `${n} PLAYERS` : '—';
-    if (s.provider === 'baseline') return `${s.name || 'baseline'}${playersHint}${langTag(s)}`;
-    const head = (s.model && s.model !== 'unknown') ? `${s.provider}/${s.model}` : s.provider;
-    const ver = (typeof s.version === 'number' && s.version > 0) ? ` · v${s.version}` : '';
-    return `${head}${ver}${playersHint}${langTag(s)}`;
-  };
-  teamAModel.textContent = formatStrategy('team_a');
-  teamBModel.textContent = formatStrategy('team_b');
+  for (const [el, side] of [[teamAModel, 'team_a'], [teamBModel, 'team_b']]) {
+    el.textContent = el.title = _strategyText(meta.strategies?.[side]);
+  }
 
   // ── Ticks ─────────────────────────────────────────────────────────────
   allTicks = ticks;

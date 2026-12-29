@@ -4,7 +4,8 @@
 // .btn, .form-section, .section-title, .field-label) — this file does
 // not introduce its own colors / fonts / borders, only layout glue.
 
-import { count as plural, esc, listRow, loadingRows } from './list-row.js';
+import { count as plural, esc, listRow, notFound } from './list-row.js';
+import { showDeleteConfirmModal } from './modals.js';
 import { ATTRIBUTES, mountSquad } from './squad-editor.js';
 import { tacticsText } from './entrants.js';
 import { setPicks } from './tactics-picks.js';
@@ -30,10 +31,9 @@ function parseTeamsSubRoute() {
 
 function navigateToSubView(subView, slug = null) {
   const route = slug ? `#/config/teams/${slug}` : (subView === 'new' ? '#/config/teams/new' : '#/config/teams');
-  if (window.location.hash !== route) {
-    window.location.hash = route;
-  }
-  renderSubView(subView, slug);
+  // The shell of the app opens what the address says; the same address again only draws it anew.
+  if (window.location.hash === route) renderSubView(subView, slug);
+  else window.location.hash = route;
 }
 
 function renderSubView(subView, slug = null) {
@@ -189,7 +189,7 @@ async function refreshList() {
   } catch (e) {
     if (body) body.innerHTML = `
       <div class="list-error">
-        <div class="error-message">Failed to load teams: ${e.message}</div>
+        <div class="error-message">Could not load the teams: ${esc(e.message)}</div>
         <button class="btn" onclick="window.configTeamsTab.refresh()">Retry</button>
       </div>`;
     if (count) count.textContent = 'Error';
@@ -212,6 +212,7 @@ async function refreshList() {
     return;
   }
   installed = data.packs;
+  names = Object.fromEntries(entries.map(([slug, t]) => [slug, t.name || slug]));
   const byName = entries.sort(([a, x], [b, y]) => (x.name || a).localeCompare(y.name || b));
   const from = (slug) => data.packs.filter((p) => p.teams.includes(slug)).map((p) => p.name).join(', ');
   body.innerHTML = (data.packs.length ? `<h3 class="list-group">Packs</h3>${packRows(data.packs)}<h3 class="list-group">Teams</h3>` : '') + byName.map(([slug, t]) => listRow({
@@ -222,20 +223,29 @@ async function refreshList() {
   })).join('');
 }
 
-async function handleDelete(slug) {
-  if (!confirm(`Delete team "${slug}"?`)) return;
-  const res = await fetch(`${apiBase()}/api/config/teams/${slug}`, { method: 'DELETE' });
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const err = await res.json();
-      detail = err.detail || detail;
-    } catch (_) { /* ignore */ }
-    alert(`Delete failed: ${detail}`);
-    return;
-  }
-  await refreshList();
+let names = {};   // slug to name of the teams in the list
+
+function handleDelete(slug) {
+  showDeleteConfirmModal({
+    title: `Delete ${names[slug] || slug}?`,
+    body: 'The team and its players are removed for good. Its strategy and its matches stay.',
+    onConfirm: async (ctx) => {
+      ctx.setBusy('Deleting…');
+      const res = await fetch(`${apiBase()}/api/config/teams/${slug}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const { detail } = await res.json().catch(() => ({}));
+        ctx.close();
+        packMessage(`${esc(names[slug] || slug)} was not deleted: ${esc(errorText(detail) || res.statusText)}`, 'err');
+        return;
+      }
+      ctx.close();
+      await refreshList();
+    },
+  });
 }
+
+/** The reasons of a refused request: a text, or a list of {msg}. */
+const errorText = (detail) => (Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail);
 
 // ── Editor / New sub-views ──────────────────────────────────────
 async function renderEditorSubView(slug) {
@@ -245,15 +255,9 @@ async function renderEditorSubView(slug) {
     if (!res.ok) throw new Error(res.statusText);
     data = await res.json();
   } catch (e) {
-    rootElement.innerHTML = `
-      <div class="teams-editor-view">
-        <div class="match-form-column">
-          <div class="banner err">
-            <span class="b-mark">ERR</span>
-            <span>Team not found: ${slug} (${e.message})</span>
-          </div>
-        </div>
-      </div>`;
+    console.error('[config-teams] loading a team:', e);
+    rootElement.innerHTML = notFound(`There is no team "${slug}"`, '#/config/teams');
+    document.getElementById('config-action-row').hidden = true;
     return;
   }
   savedFormData = data;
@@ -287,7 +291,7 @@ function renderEditorForm(slug, isNew) {
   rootElement.innerHTML = `
     <div class="${wrapperClass}">
       <div class="editor-header">
-        <h2 class="config-title">${title}</h2>
+        <h2 class="config-title">${esc(title)}</h2>
       </div>
 
       <div class="team-fields">
@@ -296,7 +300,7 @@ function renderEditorForm(slug, isNew) {
         </label>
         <label class="team-field">Team ID
           <input id="team-id-input" type="text" class="ipt" value="${attr(tid)}" ${idDisabled} pattern="^[a-z0-9_-]+$" maxlength="64"
-            placeholder="lower_case_id" spellcheck="false" autocapitalize="none" autocorrect="off"
+            placeholder="made from the name" spellcheck="false" autocapitalize="none" autocorrect="off"
             title="Lower-case letters, digits, _ and -. It names the file and cannot be changed later.">
         </label>
         ${COLORS.map(([key, label, hint]) => `
@@ -322,12 +326,16 @@ function renderEditorForm(slug, isNew) {
     </div>
   `;
 
-  document.getElementById('team-id-input').oninput = (e) => {
-    currentFormData.team_id = e.target.value;
+  const idInput = document.getElementById('team-id-input');
+  let ownId = !isNew || !!tid;     // typed by the user; until then the name makes it
+  idInput.oninput = () => {
+    ownId = !!idInput.value;
+    currentFormData.team_id = idInput.value;
     markDirty();
   };
   document.getElementById('team-name-input').oninput = (e) => {
     currentFormData.name = e.target.value;
+    if (!ownId) currentFormData.team_id = idInput.value = idFrom(e.target.value);
     markDirty();
   };
   mountTactics(slug);
@@ -387,31 +395,34 @@ const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 let squad = null;
 
+/** "FC Übersee 04" to "fc_ubersee_04". */
+const idFrom = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 64);
+
 // ── Dirty / valid state ─────────────────────────────────────────
 function markDirty() {
   const dirty = JSON.stringify(savedFormData) !== JSON.stringify(currentFormData);
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
-    detail: { tab: 'teams', dirty, valid: validateForm() }
+    detail: { tab: 'teams', dirty, valid: !problem(), why: problem() }
   }));
 }
 
-function validateForm() {
-  if (!currentFormData.team_id || !/^[a-z0-9_-]+$/.test(currentFormData.team_id)) return false;
-  if (!currentFormData.name || currentFormData.name.length > 64) return false;
-  if (!currentFormData.players || currentFormData.players.length < 5 || currentFormData.players.length > 11) return false;
-  if ((currentFormData.bench || []).length > MAX_BENCH) return false;
-  if (['color', 'away_color'].some((k) => currentFormData[k] && !COLOR_RE.test(currentFormData[k]))) return false;
-  const gkCount = currentFormData.players.filter(p => p.role === 'GK').length;
-  if (gkCount !== 1) return false;
-  return true;
+/** What is missing before the team can be saved, or ''. */
+function problem() {
+  const { team_id: id, name, players = [], bench = [] } = currentFormData;
+  if (!name?.trim()) return 'Give the team a name.';
+  if (!/^[a-z0-9_-]+$/.test(id || '')) return 'The team ID can have small letters, digits, _ and -.';
+  if (players.length < 5 || players.length > 11) return `A team starts with 5 to 11 players, this one has ${players.length}.`;
+  if (bench.length > MAX_BENCH) return `At most ${MAX_BENCH} substitutes.`;
+  if (COLORS.some(([key]) => currentFormData[key] && !COLOR_RE.test(currentFormData[key]))) return 'A shirt colour looks like #1d7a4c.';
+  const keepers = players.filter((p) => p.role === 'GK').length;
+  if (keepers !== 1) return keepers ? 'Only one goalkeeper can start.' : 'One of the starting players must be the goalkeeper.';
+  return '';
 }
 
 // ── Save / discard / reset ──────────────────────────────────────
 async function save() {
-  if (!validateForm()) {
-    alert('Form invalid: check team_id (lowercase letters/digits/_-), name (1-64 chars), 5-11 players, exactly one GK, colors as #rrggbb.');
-    return;
-  }
+  if (problem()) return;
   const slug = currentFormData.team_id;
   // Strip empty fields per player so role defaults apply server-side
   const cleanPlayer = (p) => {
@@ -438,18 +449,15 @@ async function save() {
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const err = await res.json();
-      detail = err.detail || detail;
-    } catch (_) { /* ignore */ }
-    alert(`Save failed: ${detail}`);
+    const { detail } = await res.json().catch(() => ({}));
+    window.configFeedback(`Not saved: ${errorText(detail) || res.statusText}`, 'error');
     return;
   }
   savedFormData = JSON.parse(JSON.stringify(currentFormData));
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
     detail: { tab: 'teams', dirty: false, valid: true }
   }));
+  window.configFeedback(`${currentFormData.name} saved`);
   // After a successful save from "new", switch to editor view of the saved slug
   if (currentSubView === 'new') {
     navigateToSubView('editor', slug);
@@ -460,7 +468,7 @@ function discard() {
   currentFormData = JSON.parse(JSON.stringify(savedFormData));
   renderEditorForm(currentFormData.team_id, currentSubView === 'new');
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
-    detail: { tab: 'teams', dirty: false, valid: validateForm() }
+    detail: { tab: 'teams', dirty: false, valid: !problem() }
   }));
 }
 
@@ -495,4 +503,3 @@ window.configTeamsTab = {
   },
   edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList,
 };
-console.log('[config-teams] module loaded');

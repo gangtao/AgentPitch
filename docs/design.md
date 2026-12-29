@@ -67,7 +67,7 @@ Match execution and tournament coordination.
 
 ### API (`src/api/http_server/`)
 
-FastAPI HTTP server on port 8765 with a browser UI. The UI has two workspaces: Design (teams, strategies, models) and Play (matches, arena, cup, league, setup). `static/shell.js` lists the pages of each.
+FastAPI HTTP server on port 8765 with a browser UI. The UI has two workspaces: Design (teams, strategies, models) and Play (matches, arena, cup, league, setup). `static/shell.js` lists the pages of each. The pages load nothing from other servers; the two typefaces are in `static/fonts/`, and as data in `tools/match-viewer.html`, so that an exported replay stays one file.
 
 - Accepts match/tournament creation requests, validates them against its own independent Pydantic models, and spawns CLI subprocesses for long-running work (strategy generation, cup/league runs).
 - Serves live match events over SSE for the browser viewer.

@@ -3,7 +3,7 @@
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
 import { loadLibrary, tacticsText, teamGroups, toEntrant } from './entrants.js';
-import { count, listRow, loadingRows, statusPill } from './list-row.js';
+import { count, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
 // ── State ───────────────────────────────────────────────────────
@@ -193,7 +193,8 @@ async function loadLeagueList() {
   if (leagueListData.length === 0) {
     listEl.innerHTML = `
       <div class="list-empty-state">
-        <div class="empty-heading">No leagues yet — create your first league</div>
+        <div class="empty-heading">No leagues yet</div>
+        <div class="empty-subtext">Everybody plays everybody, once or twice</div>
         <button class="btn btn-primary" onclick="window.leagueNavigateSubView('new')">+ New league</button>
       </div>`;
     return;
@@ -232,7 +233,7 @@ async function loadLeagueDetail(leagueId) {
     const response = await fetch(`/api/leagues/${encodeURIComponent(leagueId)}`);
     if (!response.ok) {
       if (response.status === 404) {
-        if (headerEl) headerEl.innerHTML = `<div class="league-error-message">League "${escapeHtml(leagueId)}" not found</div>`;
+        if (headerEl) headerEl.innerHTML = notFound('There is no such league', '#/league');
         return;
       }
       throw new Error(`${response.status}`);
@@ -380,7 +381,7 @@ async function initLeagueNewForm() {
   // Populate config dropdown
   const configSelect = document.getElementById('league-config-select');
   if (configSelect) {
-    configSelect.innerHTML = '<option value="">— select a config —</option>';
+    configSelect.innerHTML = '<option value="">Choose a config</option>';
     try {
       const resp = await fetch('/api/config/match');
       if (resp.ok) {
@@ -459,7 +460,7 @@ async function submitLeagueForm() {
   const numRounds = roundsRadio ? parseInt(roundsRadio.value, 10) : 1;
 
   if (!name) { showLeagueFormError('League name is required.'); return; }
-  if (!configName) { showLeagueFormError('Please select a config.'); return; }
+  if (!configName) { showLeagueFormError('Choose a match config.'); return; }
   if (selectedTeams.length < 2) { showLeagueFormError('Choose at least 2.'); return; }
   if (selectedTeams.length > 32) { showLeagueFormError('Choose at most 32.'); return; }
 

@@ -2,6 +2,9 @@
 // Implements 4-tab navigation, hash routing, action row, and placeholder tab bodies
 // Phase 3a scope: shell structure only, tab content comes in later phases
 
+/** Are there changes on the open page that a move to another one would lose? */
+let unsaved = false;
+
 // ── State ───────────────────────────────────────────────────────
 let isActive = false;
 let currentTab = 'match';
@@ -22,7 +25,7 @@ let actionRow;
 let gameTabBtn, llmTabBtn, storageTabBtn, matchTabBtn, teamsTabBtn;
 
 // Action buttons
-let resetBtn, discardBtn, saveBtn;
+let resetBtn, discardBtn, saveBtn, saveWhy;
 
 // ── Initialization ──────────────────────────────────────────────
 function initializeElements() {
@@ -81,6 +84,7 @@ function parseConfigRoute() {
 
 function activateTab(tab, subtab = null) {
   currentTab = tab;
+  unsaved = false;
 
   // Update tab button states (visual + ARIA in tandem so screen readers
   // and sighted users see the same active-tab signal).
@@ -112,15 +116,21 @@ function activateTab(tab, subtab = null) {
   if (actionRow) {
     const matchListView = tab === 'match' && (!subtab || subtab === '');
     const teamsListView = tab === 'teams' && (!subtab || subtab === '');
-    actionRow.style.display = (matchListView || teamsListView) ? 'none' : 'flex';
+    // Nothing to save on a list and on the page about storage.
+    actionRow.hidden = matchListView || teamsListView || tab === 'storage';
+    resetBtn.hidden = !['game', 'match'].includes(tab);
+    resetBtn.disabled = false;
+    [saveBtn.disabled, discardBtn.disabled, saveWhy.textContent] = [true, true, ''];
     tabBody.classList.toggle('is-list', matchListView || teamsListView);
   }
 
-  // Render tab body content
+  // "Back to list" belongs to the editors, which put it there themselves.
+  if (!subtab) document.getElementById('right-cap').textContent = '';
+
   renderTabBody(tab, subtab);
 
   // Update subtitle
-  const subtitles = { game: 'SETUP · GAME', storage: 'SETUP · STORAGE', match: 'SETUP · MATCH', llm: 'MODELS', teams: 'TEAMS' };
+  const subtitles = { game: 'SETUP · RULES', storage: 'SETUP · STORAGE', match: 'SETUP · MATCH', llm: 'MODELS', teams: 'TEAMS' };
   if (tabStrip) tabStrip.hidden = !SETUP_TABS.includes(tab);
 
   window.dispatchEvent(new CustomEvent('shell:subtitleChanged', {
@@ -141,35 +151,35 @@ function renderTabBody(tab, subtab = null) {
     if (window.configGameTab && configData?.game) {
       window.configGameTab.mount(tabBody, configData.game);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">Loading Game tab...</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
     }
   } else if (tab === 'storage') {
     // Storage tab is now implemented - mount the actual tab
     if (window.configStorageTab && configData?.storage) {
       window.configStorageTab.mount(tabBody, configData.storage);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">Loading Storage tab...</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
     }
   } else if (tab === 'llm') {
     // LLM tab is now implemented - mount the actual tab
     if (window.configLLMTab && configData?.llm) {
       window.configLLMTab.mount(tabBody, configData.llm);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">Loading LLM tab...</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
     }
   } else if (tab === 'match') {
     // Match tab is now implemented - mount the actual tab
     if (window.configMatchTab && configData?.match) {
       window.configMatchTab.mount(tabBody, configData.match);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">Loading Match tab...</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
     }
   } else if (tab === 'teams') {
     // Teams tab - mount the Teams module (list/editor/new routed by subtab)
     if (window.configTeamsTab) {
       window.configTeamsTab.mount(tabBody, configData?.teams || null);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">Loading Teams tab...</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
     }
   } else {
     // Other tabs still show placeholder
@@ -205,6 +215,7 @@ function renderConfigShell() {
         <button class="btn config-reset-btn" id="config-reset-btn" disabled>
           Reset to defaults
         </button>
+        <div class="action-why" id="config-save-why" role="status"></div>
         <div class="action-row-right">
           <button class="btn config-discard-btn" id="config-discard-btn" disabled>
             Discard
@@ -229,6 +240,7 @@ function renderConfigShell() {
   teamsTabBtn = document.getElementById('config-teams-tab');
 
   resetBtn = document.getElementById('config-reset-btn');
+  saveWhy = document.getElementById('config-save-why');
   discardBtn = document.getElementById('config-discard-btn');
   saveBtn = document.getElementById('config-save-btn');
 
@@ -237,11 +249,7 @@ function renderConfigShell() {
     if (btn) {
       btn.addEventListener('click', () => {
         const tab = btn.dataset.tab;
-        const route = `#/config/${tab}`;
-        if (window.location.hash !== route) {
-          window.location.hash = route;
-        }
-        activateTab(tab);
+        window.location.hash = `#/config/${tab}`;   // the shell of the app then opens it
       });
     }
   });
@@ -264,14 +272,6 @@ function renderConfigShell() {
       handleSave();
     });
   }
-}
-
-// ── Route Handling ──────────────────────────────────────────────
-function handleConfigRoute() {
-  if (!isActive) return;
-
-  const route = parseConfigRoute();
-  activateTab(route.tab, route.subtab);
 }
 
 // ── Lifecycle Management ────────────────────────────────────────
@@ -299,11 +299,11 @@ async function activate({ section, subsection } = {}) {
   // Activate the initial tab
   activateTab(initialTab, route.subtab);
 
-  console.log('[config-shell] Activated with tab:', initialTab);
 }
 
 function deactivate() {
   isActive = false;
+  unsaved = false;
 
   // Clear cached elements
   tabStrip = null;
@@ -312,7 +312,6 @@ function deactivate() {
   gameTabBtn = llmTabBtn = storageTabBtn = matchTabBtn = teamsTabBtn = null;
   resetBtn = discardBtn = saveBtn = null;
 
-  console.log('[config-shell] Deactivated');
 }
 
 // ── Action Handlers ─────────────────────────────────────────────
@@ -336,7 +335,6 @@ async function handleSave() {
       await window.configTeamsTab.save();
     }
   } else {
-    console.log(`[config-shell] Save not implemented for ${currentTab} tab`);
   }
 }
 
@@ -350,7 +348,6 @@ async function handleGameSave() {
     const values = window.configGameTab.getValues();
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
 
-    console.log('[config-shell] Saving Game tab values:', values);
 
     const response = await fetch(`${apiBase}/api/config/game`, {
       method: 'PUT',
@@ -362,14 +359,13 @@ async function handleGameSave() {
 
     if (response.ok) {
       const result = await response.json();
-      console.log('[config-shell] Game save successful:', result);
 
       // Fire saved event
       window.dispatchEvent(new CustomEvent('config:gameSaved', {
         detail: { timestamp: result.timestamp }
       }));
 
-      // Show success feedback
+      window.configGameTab.saved();
       showActionFeedback('Saved');
 
     } else {
@@ -400,7 +396,6 @@ async function handleStorageSave() {
     const values = window.configStorageTab.getValues();
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
 
-    console.log('[config-shell] Saving Storage tab values:', values);
 
     const response = await fetch(`${apiBase}/api/config/storage`, {
       method: 'PUT',
@@ -412,7 +407,6 @@ async function handleStorageSave() {
 
     if (response.ok) {
       const result = await response.json();
-      console.log('[config-shell] Storage save successful:', result);
 
       // Fire saved event
       window.dispatchEvent(new CustomEvent('config:storageSaved', {
@@ -457,7 +451,6 @@ async function handleLLMSave() {
     const values = window.configLLMTab.getValues();
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
 
-    console.log('[config-shell] Saving LLM tab values:', values);
 
     const response = await fetch(`${apiBase}/api/config/llm`, {
       method: 'PUT',
@@ -469,7 +462,6 @@ async function handleLLMSave() {
 
     if (response.ok) {
       const result = await response.json();
-      console.log('[config-shell] LLM save successful:', result);
 
       // Fire saved event
       window.dispatchEvent(new CustomEvent('config:llmSaved', {
@@ -479,8 +471,9 @@ async function handleLLMSave() {
       // Show success feedback
       showActionFeedback('Saved');
 
-      // Re-fetch config data to refresh all tabs
+      // The page shows what was saved, and has no changes any more.
       await refetchConfigData();
+      if (isActive && currentTab === 'llm' && configData) window.configLLMTab.mount(tabBody, configData.llm);
 
     } else {
       const error = await response.json();
@@ -504,7 +497,6 @@ function handleResetToDefaults() {
   if (currentTab === 'game' || currentTab === 'storage' || currentTab === 'llm' || currentTab === 'match' || currentTab === 'teams') {
     showResetConfirmModal();
   } else {
-    console.log(`[config-shell] Reset not implemented for ${currentTab} tab`);
   }
 }
 
@@ -512,7 +504,6 @@ function handleDiscardChanges() {
   if (currentTab === 'game' || currentTab === 'storage' || currentTab === 'llm' || currentTab === 'match' || currentTab === 'teams') {
     showDiscardConfirmModal();
   } else {
-    console.log(`[config-shell] Discard not implemented for ${currentTab} tab`);
   }
 }
 
@@ -525,7 +516,6 @@ function handleValidationErrors(errors) {
 
 function showActionFeedback(message, type = 'success') {
   // Simple feedback - could be enhanced with proper toast/notification system
-  console.log(`[config-shell] ${type}: ${message}`);
 
   // Update action row with temporary feedback
   if (actionRow) {
@@ -548,7 +538,6 @@ async function refetchConfigData() {
   try {
     configData = null; // Clear cache
     await fetchConfigData(); // Re-fetch
-    console.log('[config-shell] Config cache refreshed');
   } catch (e) {
     console.warn('[config-shell] Failed to refresh config cache:', e);
   }
@@ -556,13 +545,12 @@ async function refetchConfigData() {
 
 // ── Modal Handlers ──────────────────────────────────────────────
 function showResetConfirmModal() {
-  const tabDisplayName = currentTab.charAt(0).toUpperCase() + currentTab.slice(1);
   const modal = document.createElement('dialog');
   modal.className = 'confirm-modal reset-confirm-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Reset all ${tabDisplayName}-tab values to defaults?</h3>
-      <p class="modal-body">This will reset all fields in the ${tabDisplayName} tab to their schema defaults. Your current changes will be lost.</p>
+      <h3 class="modal-title">Reset everything on this page?</h3>
+      <p class="modal-body">All fields get the values the game comes with. Nothing is kept until you save.</p>
       <div class="modal-actions">
         <button class="btn modal-cancel-btn">Cancel</button>
         <button class="btn btn-danger modal-confirm-btn" data-action="reset">Reset to defaults</button>
@@ -606,13 +594,12 @@ function showResetConfirmModal() {
 }
 
 function showDiscardConfirmModal() {
-  const tabDisplayName = currentTab.charAt(0).toUpperCase() + currentTab.slice(1);
   const modal = document.createElement('dialog');
   modal.className = 'confirm-modal discard-confirm-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Discard unsaved changes to ${tabDisplayName} tab?</h3>
-      <p class="modal-body">Your edits will be lost.</p>
+      <h3 class="modal-title">Discard your changes?</h3>
+      <p class="modal-body">The page goes back to what was saved last.</p>
       <div class="modal-actions">
         <button class="btn modal-cancel-btn">Cancel</button>
         <button class="btn btn-danger modal-discard-btn" data-action="discard">Discard</button>
@@ -656,10 +643,36 @@ function showDiscardConfirmModal() {
   modal.showModal();
 }
 
+/** Ask before leaving a page with changes; `leave` runs when the answer is yes. */
+function confirmLeave(leave) {
+  document.querySelector('.leave-confirm-modal')?.remove();
+  const modal = document.createElement('dialog');
+  modal.className = 'confirm-modal leave-confirm-modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <h3 class="modal-title">Leave without saving?</h3>
+      <p class="modal-body">What you have changed on this page will be lost.</p>
+      <div class="modal-actions">
+        <button class="btn" data-answer="stay" autofocus>Stay here</button>
+        <button class="btn btn-danger" data-answer="leave">Leave</button>
+      </div>
+    </div>`;
+  modal.onclick = (event) => {
+    const answer = event.target.dataset.answer;
+    if (!answer) return;
+    modal.close();
+    if (answer === 'leave') { unsaved = false; leave(); }
+  };
+  modal.onclose = () => modal.remove();
+  document.body.appendChild(modal);
+  modal.showModal();
+}
+
 // ── Event Handlers ──────────────────────────────────────────────
 function setupEventHandlers() {
-  // Listen for hash changes to handle routing
-  window.addEventListener('hashchange', handleConfigRoute);
+  // Reloading or closing the page: the browser asks in its own words.
+  window.addEventListener('beforeunload', (event) => { if (unsaved) event.preventDefault(); });
+  window.addEventListener('config:matchConfigSaved', () => { unsaved = false; });
 
   // Listen for shell section changes to deactivate when leaving config
   window.addEventListener('app:sectionChanged', (event) => {
@@ -682,9 +695,10 @@ function setupEventHandlers() {
 function handleTabDirtyChanged(detail) {
   if (!actionRow) return;
 
-  const { tab, dirty, valid } = detail;
+  const { tab, dirty, valid, why } = detail;
 
   if (tab === currentTab) {
+    unsaved = detail.unsaved ?? dirty;
     // Update action row button states
     if (saveBtn) {
       saveBtn.disabled = !dirty || !valid;
@@ -692,7 +706,7 @@ function handleTabDirtyChanged(detail) {
     if (discardBtn) {
       discardBtn.disabled = !dirty;
     }
-    // Reset to defaults stays enabled at all times per spec
+    saveWhy.textContent = dirty && !valid && why ? why : '';
 
     // Update tab label with dirty indicator
     const tabBtn = {
@@ -718,7 +732,6 @@ async function handleGameSaved() {
   try {
     configData = null; // Clear cache
     await fetchConfigData(); // Re-fetch
-    console.log('[config-shell] Config cache refreshed after save');
   } catch (e) {
     console.warn('[config-shell] Failed to refresh config cache:', e);
   }
@@ -733,9 +746,12 @@ async function handleGameSaved() {
 }
 
 // ── Module Exports ──────────────────────────────────────────────
+window.configFeedback = showActionFeedback;
 window.configSection = {
   activate,
-  deactivate
+  deactivate,
+  hasUnsaved: () => unsaved,
+  confirmLeave,
 };
 
 // ── Bootstrap ───────────────────────────────────────────────────
@@ -743,4 +759,3 @@ document.addEventListener('DOMContentLoaded', () => {
   setupEventHandlers();
 });
 
-console.log('[config-shell] Config shell module loaded');

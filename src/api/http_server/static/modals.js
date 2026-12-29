@@ -16,12 +16,13 @@
  * @param {string}   opts.body          One-line explanation above the input
  * @param {string}   [opts.expectedText] User must type this exactly to enable Delete;
  *                                       without it one click confirms
+ * @param {string}   [opts.option]      A choice to tick, off at first; ctx.option() says whether it is on
  * @param {function} opts.onConfirm     async (ctx) => void; ctx exposes:
  *                                       - setBusy(label)  flip button to "Deleting…", disable inputs
  *                                       - setError(msg)   flash an error label on the button (auto-resets)
  *                                       - close()         dismiss the modal
  */
-export function showDeleteConfirmModal({ title, body, expectedText, onConfirm }) {
+export function showDeleteConfirmModal({ title, body, expectedText, option, onConfirm }) {
   const triggerElement = document.activeElement;
 
   const modal = document.createElement('div');
@@ -37,6 +38,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
         <label class="delete-confirm-label" ${expectedText ? '' : 'hidden'}>Type the name to confirm:
           <input type="text" class="ipt delete-confirm-input" autocomplete="off">
         </label>
+        <label class="delete-option" ${option ? '' : 'hidden'}><input type="checkbox"> <span></span></label>
       </div>
       <div class="delete-modal-actions">
         <button class="btn delete-modal-cancel">Cancel</button>
@@ -49,6 +51,8 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
   // never get HTML-interpreted even if they contain <, >, or &).
   modal.querySelector('.delete-modal-title').textContent = title;
   modal.querySelector('.delete-modal-body-text').textContent = body;
+  const extra = modal.querySelector('.delete-option');
+  extra.querySelector('span').textContent = option || '';
   const input = modal.querySelector('.delete-confirm-input');
   input.placeholder = expectedText || '';
 
@@ -83,7 +87,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
     }, 2000);
   }
 
-  const ctx = { setBusy, setError, close };
+  const ctx = { setBusy, setError, close, option: () => extra.querySelector('input').checked };
 
   // ── Wire interaction ─────────────────────────────────────────────────
   input.oninput = () => {
@@ -107,7 +111,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, onConfirm })
   };
 
   // Focus trap + ESC handler (Pattern 18).
-  const focusableSelectors = '.delete-confirm-input, .delete-modal-cancel, .delete-modal-confirm';
+  const focusableSelectors = '.delete-confirm-input, .delete-option input, .delete-modal-cancel, .delete-modal-confirm';
   function trapHandler(e) {
     if (e.key === 'Escape') {
       e.preventDefault();

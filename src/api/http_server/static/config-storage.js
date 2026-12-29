@@ -34,7 +34,6 @@ function renderStorageTab() {
   if (!rootElement) return;
 
   const dataHomePath = currentValues.data_home || '';
-  const resolvedPath = _computeResolvedPath(dataHomePath);
   const subdirs = currentValues.subdirs || {};
   const freeBytes = currentValues.free_bytes || 0;
 
@@ -43,26 +42,22 @@ function renderStorageTab() {
       <!-- Data Home Section (READ-ONLY) -->
       <section class="form-section" data-section="data_home">
         <div class="section-header">
-          <span class="section-title">── DATA HOME ──</span>
+          <span class="section-title">DATA HOME</span>
         </div>
         <div class="form-field-row" data-field="data_home">
           <label class="field-label">DATA HOME PATH</label>
           <div class="readonly-value" style="grid-column: 2 / -1; justify-self: start;" id="field-data-home">${dataHomePath || '(not set)'}</div>
         </div>
-        <div class="resolved-path-display">
-          <span class="resolved-label">Resolved to:</span>
-          <span class="resolved-value">${resolvedPath}</span>
-        </div>
         <div class="readonly-hint">
-          The data directory is fixed at server startup.
-          To change it, restart with <code>agent-pitch serve --data-dir &lt;path&gt;</code>.
+          All teams, strategies and matches are in this folder.
+          To use another one, start the server with <code>agent-pitch serve --data-dir &lt;path&gt;</code>.
         </div>
       </section>
 
       <!-- Computed Paths Section -->
       <section class="form-section" data-section="computed_paths">
         <div class="section-header">
-          <span class="section-title">── COMPUTED PATHS ──</span>
+          <span class="section-title">WHAT IS IN IT</span>
         </div>
         <div class="computed-paths-list">
           ${_renderComputedPaths(subdirs)}
@@ -72,11 +67,11 @@ function renderStorageTab() {
       <!-- Disk Usage Section -->
       <section class="form-section" data-section="disk">
         <div class="section-header">
-          <span class="section-title">── DISK ──</span>
+          <span class="section-title">DISK</span>
         </div>
         <div class="disk-stats">
           <div class="disk-free-space">
-            Free space: ${_formatBytes(freeBytes)} on volume
+            ${_formatBytes(freeBytes)} free
           </div>
         </div>
       </section>
@@ -202,12 +197,12 @@ function _renderComputedPaths(subdirs) {
     { path: 'leagues/', label: 'leagues/' },
     { path: 'global-defaults.yaml', label: 'global-defaults.yaml' },
     { path: 'llm-providers.yaml', label: 'llm-providers.yaml' },
-    { path: '.secrets.json', label: '.secrets.json (hidden — gitignored)' }
+    { path: '.secrets.json', label: '.secrets.json (your API keys)' }
   ];
 
   return paths.map(pathInfo => {
     const stats = subdirs[pathInfo.path] || { entries: 0, size_mb: 0.0 };
-    const statsText = `${stats.entries} entries · ${stats.size_mb} MB`;
+    const statsText = stats.entries ? `${stats.entries} ${stats.entries === 1 ? 'file' : 'files'} · ${stats.size_mb < 0.1 ? 'under 0.1' : stats.size_mb} MB` : 'empty';
 
     return `
       <div class="computed-path-row" data-path="${pathInfo.path}">
@@ -281,7 +276,6 @@ function mount(element, initialValues = {}) {
   renderStorageTab();
   _emitDirtyChangedEvent();
 
-  console.log('[config-storage] Mounted with values:', savedValues);
 }
 
 function unmount() {
@@ -291,7 +285,6 @@ function unmount() {
   isDirty = false;
   isValid = true;
 
-  console.log('[config-storage] Unmounted');
 }
 
 function getDirty() {
@@ -345,7 +338,6 @@ function reset() {
   _updateDirtyState();
   validateAllFields();
 
-  console.log('[config-storage] Reset to defaults');
 }
 
 // ── Module Exports ──────────────────────────────────────────────
@@ -357,4 +349,3 @@ window.configStorageTab = {
   reset
 };
 
-console.log('[config-storage] Config Storage tab module loaded');
