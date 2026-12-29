@@ -478,3 +478,16 @@ def test_the_striker_stays_within_reach_of_a_deep_team():
     theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (52, 52), (50, 40), (50, 28), (52, 14), (40, 30), (40, 42)]
     moves = [a for a in _one_man(9, ours, theirs, (28.0, 26.0), "team_a_2", ticks=30) if type(a).__name__ == "Move"]
     assert len(moves) > 20 and sum(a.dx < 0 for a in moves) > 0.8 * len(moves)
+
+
+def test_the_full_back_takes_the_throw_in_and_others_come():
+    """In real matches four team-mates are within 9 to 22 m of the taker (issue #319)."""
+    spot = (50.0, 0.5)
+    moves = _at_a_restart("throw_in", spot, True)
+    assert _askers(moves) == ["team_a_1"], "the left-back, on the side of the throw-in"
+    towards = 0
+    for i in range(2, 11):
+        action, start = moves[f"team_a_{i}"], (35.0, 4.0 + 6.0 * i)
+        if type(action).__name__ == "Move" and action.speed > 0.3:
+            towards += (spot[0] - start[0]) * action.dx + (spot[1] - start[1]) * action.dy > 0
+    assert towards >= 3
