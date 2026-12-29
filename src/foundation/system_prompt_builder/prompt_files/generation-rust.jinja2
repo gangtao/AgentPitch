@@ -1,4 +1,4 @@
-{# version: 1.21 #}
+{# version: 1.22 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -275,7 +275,7 @@ left, positive = right. The players of a role are listed from left to right.
 You compile to wasm32-wasip1 inside a Wasmtime sandbox. Constraints:
   - No filesystem, network, env, clock, or stdio access (capability sandbox).
   - The only host import available is `host::random_u64() -> u64` for seeded randomness.
-  - 5ms per-tick timeout (epoch interruption); long loops will trap.
+  - 25ms per-tick timeout (epoch interruption); long loops will trap.
   - Cross-tick persistent state via `static mut` is allowed but discouraged
     (linear memory persists for the whole match per player).
   - Output Action MUST be serialized via `rmp_serde::to_vec_named` — already

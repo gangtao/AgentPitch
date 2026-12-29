@@ -13,6 +13,11 @@ from typing import Protocol, runtime_checkable
 from src.foundation.sandbox.result import SandboxResult
 
 
+# CPU time one decision may take. The base tactic needs up to 2 ms on a fast computer; an old laptop is several times
+# slower, and there men stood still for a moment when the limit was 5 ms.
+DECISION_MS = 25.0
+
+
 @runtime_checkable
 class Sandbox(Protocol):
     """Language-agnostic sandbox protocol."""

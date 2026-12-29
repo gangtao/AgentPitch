@@ -41,6 +41,7 @@ import msgpack
 import wasmtime
 
 from src.foundation.action import Action, Hold
+from src.foundation.sandbox.base import DECISION_MS
 from src.foundation.sandbox.result import SandboxResult
 from src.foundation.sandbox.shared_argument import SharedArgument
 from src.foundation.sandbox.status import ExecutionStatus
@@ -139,7 +140,7 @@ class WasmtimeSandbox:
 
     def __init__(
         self,
-        timeout_ms: float = 5.0,
+        timeout_ms: float = DECISION_MS,
         consecutive_failures_limit: int = 10,
         cache_dir: Optional[Path] = None,
         rng_seed: int = 0xCAFEBABE,
