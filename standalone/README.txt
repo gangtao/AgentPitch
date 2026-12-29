@@ -6,7 +6,7 @@ Close the window or press Ctrl+C to stop it. Keep the program and the folder "_i
 Teams, tactics and matches are kept in the folder AgentPitch in your home folder, also when you update the program.
 
 The first start
-  macOS    The program is not signed. In a terminal, in this folder:   xattr -dr com.apple.quarantine .
+  macOS    For Macs with Apple silicon. The program is not signed. In a terminal, in this folder:   xattr -dr com.apple.quarantine .
            Then start it with   ./agentpitch
   Windows  "Windows protected your PC": click "More info", then "Run anyway".
   Linux    ./agentpitch      (needs glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36)
