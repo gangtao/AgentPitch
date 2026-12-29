@@ -491,3 +491,12 @@ def test_the_full_back_takes_the_throw_in_and_others_come():
         if type(action).__name__ == "Move" and action.speed > 0.3:
             towards += (spot[0] - start[0]) * action.dx + (spot[1] - start[1]) * action.dy > 0
     assert towards >= 3
+
+
+def test_a_wide_man_does_not_run_to_the_corner_flag():
+    """Level with the box, with team-mates in it and room to kick, he crosses."""
+    ours = [(20, 34), (75, 12), (55, 26), (55, 42), (65, 58), (86, 40), (75, 30), (78, 44), (90, 9), (95, 32), (94, 44)]
+    theirs = [(103, 34), (94, 38), (95, 30), (93, 46), (95, 13), (84, 38), (82, 30), (82, 46), (80, 14), (60, 30), (60, 42)]
+    actions = _one_man(8, ours, theirs, (90.0, 9.0), "team_a_8", ticks=25)
+    kicks = [a for a in actions if type(a).__name__ == "Pass"]
+    assert kicks and any(a.target_pos[0] > 86 and abs(a.target_pos[1] - 34) < 16 for a in kicks)
