@@ -647,7 +647,7 @@ def decide(game_state, player_state, history):
         """The man who replaces me now, or None. Everybody works out the same list of changes and looks for himself."""
         now = tick / max(1.0, tick + game_state["ticks_remaining"]) - T["fresh"]
         planned = max([n for share, n in CHANGES if now >= share] or [0]) - bench["used"]
-        ours = [(p["current_health"], q, p) for q, p in mates + [(me_id, player_state)] if q not in (kicker, cid)]
+        ours = [(p["current_health"], q, p) for q, p in mates + [(me_id, P[me_id])] if q not in (kicker, cid)]
         hurt = {"major": 0, "minor": 1}
         off = [(hurt[p["injury_severity"]], h, q, p) for h, q, p in ours if p.get("injury_severity") in hurt]
         if now >= 0.55:
@@ -1381,7 +1381,7 @@ def decide(game_state, player_state, history):
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
         beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE[line])
         if beaten > 0.0 and mine > 4.0:
-            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min(1.0 if line in ("CB", "FB", "WB") else 0.9, (0.72 if line in ("CB", "FB", "WB") else 0.6) + 0.05 * beaten))
+            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min((1.0 if line in ("CB", "FB", "WB") else 0.9) if player_state["sprint_energy"] > 20 else 0.72, (0.72 if line in ("CB", "FB", "WB") else 0.6) + 0.05 * beaten))
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
             # They move as one line: who is behind the others waits for them, who is ahead of them hurries back.
             row = []
@@ -1550,10 +1550,13 @@ def decide(game_state, player_state, history):
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
                 MEM[2] = MEM[1] + T["rest"] * (1.0 if line == "ST" else 0.8) * (1.5 if ba < 0.42 else 1.0) * min(1.0, 0.1 + tempo)
-        if own_ball and adv(pos) > off + 0.05 or adv(pos) > ba + 0.42:
+        if own_ball and adv(pos) > off + 0.022 or adv(pos) > ba + 0.42:
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.1)
+    if own_ball and cid != me_id and adv(pos) > max(off, ba, 0.5) + 0.012 and line in ("ST", "WG", "WM", "AM", "CM"):
+        # offside he is of no use to anybody: back at once, in an arc across the line of the defenders
+        return run(at(max(off, ba, 0.5) - 0.012, pos[1] + (4.0 if pos[1] < bp[1] else -4.0)), 0.62)
     if tick < MEM[25] and cid != me_id and dist(pos, hub) < 25.0:
         # after his throw-in he steps onto the pitch and stays near the line: whoever got the ball can give it back to him
         return go((pos[0] + 0.15 * (hub[0] - d * 5.0 - pos[0]), 4.0 if pos[1] < cy else H - 4.0), 0.3)

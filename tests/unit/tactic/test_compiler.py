@@ -500,3 +500,24 @@ def test_a_wide_man_does_not_run_to_the_corner_flag():
     actions = _one_man(8, ours, theirs, (90.0, 9.0), "team_a_8", ticks=25)
     kicks = [a for a in actions if type(a).__name__ == "Pass"]
     assert kicks and any(a.target_pos[0] > 86 and abs(a.target_pos[1] - 34) < 16 for a in kicks)
+
+
+def test_a_hurt_player_asks_for_his_change():
+    """What a player is told about himself says nothing of an injury; he limped on for minutes until he was tired as well."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": False, "velocity": (0.0, 0.0), "current_health": 90.0,
+                                     "injury_severity": "none", "position": (10.0 + 8.0 * i, 34.0)} for t in ("team_a", "team_b") for i in range(11)}
+    state["players"]["team_a_1"]["injury_severity"] = "minor"
+    bench = {"left": 5, "used": 0, "windows": 3, "bench": [{**{k: v for k, v in man.items() if isinstance(v, (int, float))}, "id": "team_a_12", "role": "DEF"}]}
+    source, me = compile_tactic("formation: 4-3-3"), "team_a_1"
+    state.update(my_team="team_a", my_player_id=me, tick=3000, ticks_remaining=7800, restart_kicker="team_b_3", substitutions=bench,
+                 restart={"type": "throw_in", "team": "team_b", "spot": (50.0, 0.0)})
+    sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+    sandbox.compile(me, source)
+    told = {k: v for k, v in {**player, **state["players"][me]}.items() if k != "injury_severity"}
+    result = sandbox.execute(me, state, told, [])
+    assert result.status.name == "SUCCESS", result.error_message
+    assert type(result.action).__name__ == "Substitute" and result.action.on == "team_a_12"
