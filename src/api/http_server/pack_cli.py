@@ -48,7 +48,7 @@ def _remove(args: argparse.Namespace) -> None:
 
 def _build(args: argparse.Namespace) -> None:
     info = {k: getattr(args, k) for k in ("id", "name", "version", "kind", "season", "author", "description", "license")}
-    data = tactics_pack.build(args.data_dir, info, args.teams, args.config, check_file)
+    data = tactics_pack.build(args.data_dir, info, args.teams, args.config, check_file, args.languages)
     out = Path(args.out or f"{args.id}-{args.version}{tactics_pack.SUFFIX}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
@@ -76,6 +76,7 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--config", action="append", default=[], metavar="NAME", help="also include this match config")
     for text in ("season", "author", "description", "license"):
         c.add_argument(f"--{text}")
+    c.add_argument("--languages", metavar="FOLDER", help="folder with the names and notes in other languages: zh.yaml, ...")
     c.add_argument("--out", help=f"file to write (default ID-VERSION{tactics_pack.SUFFIX})")
     args = parser.parse_args(sys.argv[2:] if argv is None else argv)
     try:

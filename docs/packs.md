@@ -54,6 +54,7 @@ This takes the teams `otters` and `herons` from the data folder, each with the s
 | `--name`, `--version` | What people see. |
 | `--kind` | `club`, `league`, `tournament` or `collection` (default). |
 | `--config` | Also include this match config. Both of its teams have to be in the pack. Can be repeated. |
+| `--languages` | A folder with names and notes in [other languages](#other-languages): `zh.yaml`, … |
 | `--season`, `--author`, `--description`, `--license` | Optional. |
 | `--out` | File to write. |
 
@@ -68,6 +69,7 @@ pack.yaml
 teams/<slug>.yaml           required, at least one
 strategies/<name>.py        .py, .js, .rs, or .yaml for a described tactic
 configs/<name>.yaml         optional
+lang/<language>.yaml        optional: names and notes in another language
 ```
 
 ```yaml
@@ -90,6 +92,36 @@ license: CC-BY-4.0
 
 The data folder records what came from a pack in `data/packs/<id>.json`.
 
+### Other languages
+
+A pack can bring its names and notes in more languages than one. The file is called like the language: `lang/zh.yaml` for Chinese, `lang/en.yaml` for a pack that is written in another language than English.
+
+```yaml
+# lang/zh.yaml
+name: 河流联赛                    # the pack itself
+description: 两支来自河边的球队。
+season: 2026-27 赛季
+names:                            # any other name: the author, a coach, a ground
+  Jane Wade: 简·韦德
+teams:
+  otters:                         # like the file teams/otters.yaml
+    name: 河獭队
+    players:                      # by the name in the team file, substitutes as well
+      Ola Reed: 奥拉·里德
+strategies:
+  otters:                         # like the file strategies/otters.yaml
+    name: 急流
+    description: 前场抢下球，马上向前打。
+    notes:                        # by place or group, like `note` in the description
+      ST: 回撤接应，给边锋让出空当。
+```
+
+- Everything is optional. What is missing is shown as it is in the pack, and a pack without `lang/` works as before.
+- A team, player or strategy that the pack does not have is an error, so that a misspelt name does not go unnoticed.
+- The team, strategy and config files stay as they are. The app only shows the other names: in lists and forms, on the scoreboard and the pitch, in the event feed, the statistics, cups and leagues. Matches that were recorded before the translation came show it too.
+- [Exported replays](matches.md) carry the names of their two teams in every language the pack has.
+- Versions of Agent Pitch before 0.9 refuse a pack with a `lang/` folder.
+
 ## HTTP
 
 | Request | Does |
@@ -97,3 +129,4 @@ The data folder records what came from a pack in `data/packs/<id>.json`.
 | `GET /api/packs` | Installed packs with their teams and what you have changed |
 | `POST /api/packs` | Installs the pack in the body (`Content-Type: application/zip`). `409` lists conflicts; repeat with `?on_conflict=keep` or `replace`. |
 | `DELETE /api/packs/<id>` | Removes a pack |
+| `GET /api/packs/names` | Language → the names that installed packs translate |

@@ -1,5 +1,7 @@
 # Matches
 
+English | [简体中文](matches.zh-CN.md)
+
 The **Matches** section is where you run individual matches, watch them, and review the results. Find it under **Play**.
 
 ---

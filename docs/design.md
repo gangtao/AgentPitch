@@ -24,7 +24,7 @@ The system has four layers:
 └─────────────────────────────────────────────────────┘
 ```
 
-**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py`, `src/tactics_pack.py`, and `src/tactic/` — pure file I/O with no engine code.
+**Hard boundary:** The API layer must not import from `src/foundation/`. API-layer Pydantic models in `src/api/http_server/` mirror `src/foundation/config_models.py` independently. The only cross-layer exceptions are `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py`, `src/tactics_pack.py`, `src/languages.py`, and `src/tactic/` — pure file I/O with no engine code.
 
 ---
 
@@ -380,6 +380,30 @@ data/leagues/league_<id>/
 ├── league.json            # standings, matchdays, results
 └── matches/<match-id>/    # standard match output per fixture
 ```
+
+---
+
+## Languages
+
+The app speaks the language of the browser until one is chosen at the top right. The choice stays in the browser.
+
+**One file per language.** `static/lang/en.json` and `static/lang/zh.json` hold key → text. English is the source; a text that a language lacks is shown in English. `static/lang.js` is all there is to it: `tr('key', { name })` in scripts, `data-t="key"` in HTML, and `{"one": …, "other": …}` where a number decides the form. A text is always a whole sentence with places for names and numbers, because their order differs between languages.
+
+| Text | English stands in | Key |
+|---|---|---|
+| The page | `static/lang/en.json` | as the page names it |
+| Messages of the server | the code: `say("pack.no_teams", "The pack has no teams")` (`src/languages.py`) | `api.<code>` |
+| Settings, roles, styles, places of a [described tactic](tactics.md) | `src/tactic/settings.py`, `presets.py`, `catalog.py` | `tactic.…`, from the id |
+| The tactics guide | `skills/soccer-tactics/` | whole files, `skills/guide/<language>/` |
+| Names in a [tactics pack](packs.md#other-languages) | the pack | the original name |
+
+The API sends `detail` in English and, for messages of its own, `code` and `values`. Ids in strategy files, the API, and match logs are the same in every language, and a model always gets the English tactics.
+
+**A new language** is a copy of `en.json` with another name, for example `de.json`, with `language.name` and `language.locale` set. `python tools/languages.py` lists what is missing, with the English text; `--write` copies the texts of the replay viewer into `tools/match-viewer.html`, which has to stay one file. The guide is optional.
+
+**After a change of the interface**, `tests/unit/test_languages.py` fails when a language lacks a text or has one too many, when a text is not used, and when a page or script writes words that are not in the files.
+
+Chinese characters come from the fonts of the system (PingFang SC, Microsoft YaHei, Noto Sans CJK SC); nothing is downloaded.
 
 ---
 

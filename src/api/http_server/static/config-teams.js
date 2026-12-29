@@ -141,7 +141,7 @@ async function importPack(file, onConflict = '') {
   if (response.status === 409 && result.conflicts) {
     const box = packMessage(`
       <p>${tr('pack.conflicts')}</p>
-      <ul>${result.conflicts.slice(0, 12).map((c) => `<li>${tr('pack.conflict', { what: tr('pack.item', { kind: kindOf(c), name: `<b>${esc(c.name)}</b>` }), why: tr(`pack.why.${c.reason}`, { pack: esc(c.pack) }) })}</li>`).join('')}
+      <ul>${result.conflicts.slice(0, 12).map((c) => `<li>${tr('pack.conflict', { what: tr('pack.item', { kind: kindOf(c), name: `<b>${esc(c.name)}</b>` }), why: esc(Lang.message(c.said)) })}</li>`).join('')}
         ${result.conflicts.length > 12 ? `<li>${tr('pack.more', { n: result.conflicts.length - 12 })}</li>` : ''}</ul>
       <div class="pack-choices">
         <button class="btn btn-primary" data-how="keep">${tr('pack.keep')}</button>
@@ -206,7 +206,7 @@ async function refreshList() {
   const teams = data.teams || {};
   const entries = Object.entries(teams);
   if (count) {
-    count.textContent = `${entries.length} ${entries.length === 1 ? 'team' : 'teams'}`;
+    count.textContent = tr('count.team', { n: entries.length });
   }
   if (entries.length === 0) {
     if (body) body.innerHTML = `

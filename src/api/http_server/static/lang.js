@@ -61,12 +61,12 @@
   // ── Names from tactics packs; without a translation the original ──
   const own = () => names[code] || {};
   // What Agent Pitch itself brings (its teams, the base tactic) stands in the languages as builtin.*
-  const builtin = Object.fromEntries(Object.entries(LANGUAGES.en).filter(([key]) => key.startsWith('builtin.')).map(([key, original]) => [original, key]));
-  const text = (original) => own().texts?.[original] ?? (Object.hasOwn(builtin, original) ? t(builtin[original]) : original);
+  const builtin = new Map(Object.entries(LANGUAGES.en).filter(([key]) => key.startsWith('builtin.')).map(([key, original]) => [original, key]));
+  const text = (original) => own().texts?.[original] ?? (builtin.has(original) ? t(builtin.get(original)) : original);
   function team(original) {
     const teams = own().teams || {};
     if (teams[original]) return teams[original];
-    if (Object.hasOwn(builtin, original ?? '')) return text(original);
+    if (builtin.has(original)) return text(original);
     const [, name, rest] = /^(.*) (\(.*\))$/.exec(original || '') || [];   // "Red Lions (press)": other tactics
     if (teams[name]) return `${teams[name]} ${rest}`;
     // What the server calls the sides of a recording without names

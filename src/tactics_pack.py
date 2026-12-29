@@ -67,7 +67,7 @@ class PackError(ValueError):
 
 
 class PackConflict(PackError):
-    """Files of the same name are the user's own. `items`: {"kind", "name", "why", "reason", "pack"}."""
+    """Files of the same name are the user's own. `items`: {"kind", "name", "why"}."""
 
     def __init__(self, items: list[dict]):
         super().__init__(say("pack.conflict", "These are already in your library: {names}", names=", ".join(f"{i['kind']} {i['name']}" for i in items)))
@@ -378,9 +378,9 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
             owned[name] = _hash(data)
             continue
         if there and (name in others or name not in before or not _untouched(home, name, before[name])):
-            reason = "pack" if name in others else "changed" if name in before else "own"
-            why = {"pack": f"from the pack {others.get(name)}", "changed": "changed by you", "own": "your own"}[reason]
-            conflicts.append({**_kind_and_name(name), "why": why, "reason": reason, "pack": others.get(name)})
+            why = (say("pack.why_pack", "from the pack {pack}", pack=others[name]) if name in others
+                   else say("pack.why_changed", "changed by you") if name in before else say("pack.why_own", "your own"))
+            conflicts.append({**_kind_and_name(name), "why": why})
             if on_conflict == "keep":
                 result["kept"].append(_kind_and_name(name))
                 if name in before:

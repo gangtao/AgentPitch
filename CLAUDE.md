@@ -85,6 +85,11 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 `src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D renderer `static/pitch3d.js` is embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` fails when they differ.
 
+### Languages
+
+- Every text people see is in `static/lang/*.json` and shown with `tr('key')` or `data-t`; messages of the server are written with `say("code", "English")`. See `docs/design.md`, Languages. `python tools/languages.py` lists what is missing; run it with `--write` after a change of `lang.js`, a language file or `match-viewer.html`.
+- The ids in strategy files, the API and logs stay English.
+
 ### Settings and prompts
 
 - The UI has two workspaces (`PAGES` in `static/shell.js`): Design produces teams and strategies, Play only uses them. Nothing in Play may call an LLM or change a strategy, and Play has no control for a strategy: one chooses teams, and `playsHtml` in `static/entrants.js` shows what each plays.

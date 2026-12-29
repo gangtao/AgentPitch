@@ -1585,7 +1585,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             pack = tactics_pack.read_pack(bytes(data), check_file)
             done = tactics_pack.install(data_home, pack, on_conflict)
         except tactics_pack.PackConflict as conflict:
-            return JSONResponse(status_code=409, content={**as_json(str(conflict)), "conflicts": conflict.items})
+            return JSONResponse(status_code=409, content={**as_json(str(conflict)), "conflicts": [{**item, "said": as_json(item["why"])} for item in conflict.items]})
         except tactics_pack.PackError as error:
             raise HTTPException(status_code=422, detail=str(error))
         return JSONResponse(status_code=201, content={"pack": pack.info, "teams": pack.names("team"), **done})
