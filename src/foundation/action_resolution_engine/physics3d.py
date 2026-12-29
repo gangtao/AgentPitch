@@ -91,7 +91,7 @@ HEADER_SHOT_RANGE = 13.0
 READY_SECONDS = 0.25
 
 # Seconds a player reacts sooner per point of anticipation above his skill.
-ANTICIPATION = 0.03
+ANTICIPATION = 0.04
 # A moment of genius: a kick or a trick nobody expects. Chance per kick and point
 # of flair above ordinary, and the seconds by which opponents react later.
 FLAIR_ORDINARY = 10
@@ -241,7 +241,8 @@ class Physics3D:
                 dx, dy = displacements.get(pid, (0.0, 0.0))
                 wanted = (dx / dt, dy / dt)
             push = body.acceleration_for(p["speed"]) * self.are._injury_factor(p)
-            top = body.TOP_SPEED_PER_POINT * p["speed"]
+            fit = p.get("current_health", 100.0) / self.are._health_max()
+            top = body.top_speed(p["speed"]) * (1.0 - body.TIRED_LEGS * (1.0 - fit))
             if sprint_seconds > 0.0 and pid not in coasting:
                 limit = top * body.sprint_speed_share(state.players[pid].get("sprint_energy", 100.0))
                 pace = math.hypot(*wanted)
@@ -273,9 +274,9 @@ class Physics3D:
             live["velocity"] = (b.vx * dt, b.vy * dt)
             if sprint_seconds > 0.0:
                 p = snap["players"][pid]
-                pace = math.hypot(b.vx, b.vy) / (body.TOP_SPEED_PER_POINT * max(1, p["speed"]))
+                pace = math.hypot(b.vx, b.vy) / body.top_speed(p["speed"])
                 live["sprint_energy"] = body.sprint_energy_after(
-                    live.get("sprint_energy", 100.0), pace, p.get("stamina", 10), dt, sprint_seconds)
+                    live.get("sprint_energy", 100.0), pace, p.get("stamina", 10) * p.get("current_health", 100.0) / self.are._health_max(), dt, sprint_seconds)
         self._lose_footing(bodies)
         return {pid: (b.x, b.y) for pid, b in bodies.items()}
 
@@ -1084,7 +1085,8 @@ class Physics3D:
             rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if self._penalty is None:
             # Most of all from close range: a shot he sees coming he saves in a short match too.
-            easier = 1.0 + (self.are._finishing() - 1.0) * self.surprise(elapsed)
+            # The help works less against a good keeper, or he would be worth nothing in a short match.
+            easier = (1.0 + (max(0.1, self.are._finishing()) - 1.0) * self.surprise(elapsed)) ** (1.0 + (15.0 - rating) / 40.0)
             chance = chance / (chance + (1.0 - chance) * max(0.1, easier))
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0

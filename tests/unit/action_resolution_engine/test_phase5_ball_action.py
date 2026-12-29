@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 import math
 import pytest
 
-from src.foundation.action_resolution_engine.engine import ActionResolutionEngine
+from src.foundation.action_resolution_engine.engine import ActionResolutionEngine, kick_spread, pass_miss
 from src.foundation.action import Pass, Shoot, Hold, Move
 
 
@@ -118,10 +118,8 @@ def test_ac_are_06_pass_accuracy_formula(mock_dependencies, sample_snap):
 
 def test_ac_are_07_pass_landing_continuous_deviation(mock_dependencies, sample_snap):
     """AC-ARE-07 (ADR-0018, 2026-04-22): pass landing uses continuous
-    skill-based deviation. With skill=16 and pass_max_deviation default
-    8.0u, the spread_factor = (1 - 16/20)^0.7 ≈ 0.3247, so max landing
-    deviation is 0.3247 * 8.0 ≈ 2.598u. mag_draw=0.5 + ang_draw=0 yields
-    a landing 1.299u along +x of the target."""
+    skill-based deviation: spread of the rating times the drawn miss, here
+    along +x of the target (ang_draw=0)."""
     engine = ActionResolutionEngine(**mock_dependencies)
 
     def mock_build_player_state(pid):
@@ -140,8 +138,7 @@ def test_ac_are_07_pass_landing_continuous_deviation(mock_dependencies, sample_s
 
         result = engine._resolve_phase5(validated_actions, sample_snap, 50, "team_a_0")
 
-        # spread_factor * pass_max_deviation * mag_draw = 0.3247 * 8.0 * 0.5
-        expected_mag = ((1 - 16/20) ** 0.7) * 8.0 * 0.5 * engine._pass_error_scale(
+        expected_mag = kick_spread(16) * 8.0 * pass_miss(0.5) * engine._pass_error_scale(
             sample_snap["players"]["team_a_0"], sample_snap, (60.0, 30.0))
         landing = result["team_a_0"]["landing_pos"]
         assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
@@ -152,8 +149,7 @@ def test_ac_are_07_pass_landing_continuous_deviation(mock_dependencies, sample_s
 
 def test_ac_are_08_pass_max_deviation_low_skill(mock_dependencies, sample_snap):
     """AC-ARE-08 (ADR-0018, 2026-04-22): low-skill players have wider spread.
-    With skill=1, spread_factor = (19/20)^0.7 ≈ 0.928, so max deviation is
-    ~7.4u. Verifies the formula behaves correctly at the low-skill extreme.
+    Verifies the formula at the low-skill extreme and with the worst draw.
 
     Replaces the pre-ADR-0018 "inaccurate at exactly MAX_DEVIATION" test —
     that binary outcome no longer exists."""
@@ -180,7 +176,7 @@ def test_ac_are_08_pass_max_deviation_low_skill(mock_dependencies, sample_snap):
 
         result = engine._resolve_phase5(validated_actions, snap, 50, "team_a_0")
 
-        expected_mag = ((1 - 1/20) ** 0.7) * 8.0 * engine._pass_error_scale(
+        expected_mag = kick_spread(1) * 8.0 * pass_miss(1.0) * engine._pass_error_scale(
             snap["players"]["team_a_0"], snap, (60.0, 30.0))
         landing = result["team_a_0"]["landing_pos"]
         assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6

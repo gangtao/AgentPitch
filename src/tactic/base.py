@@ -214,16 +214,23 @@ def decide(game_state, player_state, history):
         MEM[14] = now
         return Hold() if now - MEM[13] < 5 else kick
 
+    def top(p):
+        """How fast this player can run, in metres per second."""
+        return 5.5 + 0.225 * p["speed"]
+
     def go(t, speed=1.0):
         dx, dy = t[0] - pos[0], t[1] - pos[1]
         m = (dx * dx + dy * dy) ** 0.5
         if m < 0.7:
             return Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed if speed > 1.0 else min(speed, HASTE[0]), m / 4.0)))
+        if speed <= 1.0:
+            speed = min(speed, HASTE[0])
+            speed *= (7.0 + (top(player_state) - 7.0) * speed * speed) / top(player_state)      # everybody jogs alike, only the sprint shows who is quick
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed, m / 4.0)))
 
     def stroll(t):
         """Walk or jog there in good time for a kick that is still some seconds away."""
-        return go(t, max(0.3, min(1.0, dist(pos, t) / (24.0 * 0.05 * player_state["speed"]))))
+        return go(t, max(0.3, min(1.0, dist(pos, t) / (2.4 * top(player_state)))))
 
     def run(t, speed=1.0):
         """Run there, but not shoulder to shoulder with a team-mate: both keep off each other."""
@@ -390,7 +397,7 @@ def decide(game_state, player_state, history):
         x = 2.0 * dice(k) - 1.0
         return spread * x * (1.0 + 2.0 * x ** 4)
 
-    spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
+    spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 28.0 - 1.5 * decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
 
     # ---------- danger in front of our own goal ----------
     crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 and player_state["has_ball"] else 0.0
@@ -425,7 +432,7 @@ def decide(game_state, player_state, history):
         found = []
         press = min(8.0, press_me)
         ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
-        rivals = [(o["position"], o["velocity"], 0.45 * o["speed"]) for o in opps if o["role"] != "GK"]
+        rivals = [(o["position"], o["velocity"], 0.9 * top(o)) for o in opps if o["role"] != "GK"]
         goalie = [o["position"] for o in opps if o["role"] == "GK"]
         goalie = goalie[0] if goalie else None
         for q, p in mates:
@@ -435,16 +442,18 @@ def decide(game_state, player_state, history):
             if L > 55.0 or a > off + T["slack"] and a > ba:
                 continue
             key = int(q.split("_")[-1]) * 10
+            if L > 12.0 and a > ba - 0.05 and dice(key + 310) > 0.2 + 0.06 * vision:
+                continue        # he has not looked up: the man further forward stays unseen
             v = p["velocity"]
             spots = [(0, 0)]
             if p["role"] != "GK" and L < 40.0 and a > 0.2:
-                spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.2 + 0.04 * vision]
-                if T["through"] > 0.02 and a > off - 0.15:
+                spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.07 * (vision - 3.0)]
+                if T["through"] > 0.02 and a > off - 0.15 and dice(key + 420) < 0.075 * vision:
                     spots += [(9, 0), (17, 0)]
             for k, x in enumerate(spots):
                 loft, power = None, None
                 if k == 0:
-                    if L < 4.0 or L > 28.0 and dice(key + 300) > 0.5 + 0.035 * vision:
+                    if L < 4.0 or L > 28.0 and dice(key + 300) > 0.1 + 0.065 * vision:
                         continue
                     # to him: into his stride, he is there when it arrives
                     n = 7.0 + 0.36 * L
@@ -457,7 +466,7 @@ def decide(game_state, player_state, history):
                     if D < 7.0 or D > 42.0 or adv(lead) > 0.94 or lead[1] < 2.0 or lead[1] > H - 2.0:
                         continue
                 # Who is there first? Seconds of the receiver, their nearest man, their keeper and the ball.
-                his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.45 * p["speed"])
+                his = 0.3 + dist((t[0] + v[0] * 4, t[1] + v[1] * 4), lead) / (0.9 * top(p))
                 theirs = min([0.4 + dist((o[0] + ov[0] * 4, o[1] + ov[1] * 4), lead) / pace_ for o, ov, pace_ in rivals] or [9.0])
                 if k and theirs < his:
                     continue
@@ -577,7 +586,7 @@ def decide(game_state, player_state, history):
 
     def meet():
         """Go and get the loose ball, in time but no faster than that: who meets it at full tilt runs past it."""
-        v, top = player_state["velocity"], 0.5 * player_state["speed"]
+        v, most = player_state["velocity"], top(player_state)
         quick = 4.0 + 0.15 * player_state["speed"]
         high = player_state["height_cm"] / 100.0 + 0.3 + 0.025 * player_state["jumping"]
         here = (pos[0] + 2.0 * v[0], pos[1] + 2.0 * v[1])      # his momentum carries him on for a moment
@@ -585,7 +594,7 @@ def decide(game_state, player_state, history):
             t, spot = 0.0, None
             for x, y, z in path:
                 gap = dist(here, (x, y)) - 0.6
-                if z <= high and (gap <= 0.0 or 0.5 * effort * top / quick + gap / (effort * top) <= t + 0.2):
+                if z <= high and (gap <= 0.0 or 0.5 * effort * most / quick + gap / (effort * most) <= t + 0.2):
                     spot = (x, y)
                     break
                 t += 0.2
@@ -598,7 +607,7 @@ def decide(game_state, player_state, history):
         touch = first_touch(spot) if t < 0.7 else None
         if m < 0.3:
             return Move(dx=d, dy=0.0, speed=0.01, touch=touch) if touch else Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / top)), touch=touch)
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / most)), touch=touch)
 
     def contested():
         """Is a high ball coming down where an opponent can get to it as well?"""
@@ -655,7 +664,7 @@ def decide(game_state, player_state, history):
         hurt = {"major": 0, "minor": 1}
         off = [(hurt[p["injury_severity"]], h, q, p) for h, q, p in ours if p.get("injury_severity") in hurt]
         if now >= 0.55:
-            off += [(2, h, q, p) for h, q, p in ours if h < 50.0 and p.get("injury_severity") not in hurt]
+            off += [(2, h, q, p) for h, q, p in ours if h < 60.0 and p.get("injury_severity") not in hurt]
         off = sorted(off, key=lambda x: x[:3])
         chosen = [x[2] for x in off]
         off += [(3, h, q, p) for h, q, p in sorted(ours, key=lambda x: x[:2]) if q not in chosen and p["role"] != "GK"]
@@ -921,9 +930,9 @@ def decide(game_state, player_state, history):
                 return meet()
         if cid is None and kicker is None and 0.02 < ba < 0.42 and ball["height"] < 2.2:
             # a ball behind the back line: he sweeps up when he is there clearly before their nearest man
-            k, spot = reach(pos, 0.045 * player_state["speed"])
-            if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.05 * o["speed"])[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
-                    [reach(p["position"], 0.05 * p["speed"])[0] for q, p in mates] or [99]):
+            k, spot = reach(pos, 0.09 * top(player_state))
+            if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.1 * top(o))[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
+                    [reach(p["position"], 0.1 * top(p))[0] for q, p in mates] or [99]):
                 return meet()
         # how far he stands off his line: tracking data of real matches, further with a high back line
         k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
@@ -1003,13 +1012,13 @@ def decide(game_state, player_state, history):
         if tick < MEM[20] and MEM[21]:
             way = MEM[21]
         else:
-            top, push = 0.05 * player_state["speed"] * 0.92, 0.06
+            most, push = 0.092 * top(player_state), 0.06
             fx, fy = step[0] - pos[0], step[1] - pos[1]
             m = (fx * fx + fy * fy) ** 0.5 + 0.01
             fx, fy = fx / m, fy / m
             way, bs = (fx, fy, pace), -99.0
             for c, s, speed in ((1.0, 0.0, 1.0), (1.0, 0.0, 0.5), (0.8, 0.6, 1.0), (0.8, -0.6, 1.0), (0.34, 0.94, 1.0), (0.34, -0.94, 1.0), (-0.4, 0.92, 0.8), (-0.4, -0.92, 0.8), (1.0, 0.0, 0.08)):
-                wx, wy = (fx * c - fy * s) * top * speed, (fx * s + fy * c) * top * speed
+                wx, wy = (fx * c - fy * s) * most * speed, (fx * s + fy * c) * most * speed
                 x, y, vx, vy = pos[0], pos[1], player_state["velocity"][0], player_state["velocity"][1]
                 them = [[o["position"][0], o["position"][1], o["velocity"][0], o["velocity"][1]] for o in close]
                 room, touch = 9.0, 9.0
@@ -1034,7 +1043,7 @@ def decide(game_state, player_state, history):
                     continue
                 s = 1.3 * min(3.5, room) - 2.0 * max(0.0, 1.5 - touch) + 0.45 * ((x - pos[0]) * fx + (y - pos[1]) * fy) + 0.02 * (20.0 - player_state["dribbling"]) * dice(931 + int(9.0 * c + 4.0 * s + 20.0 * speed))
                 if s > bs:
-                    way, bs = ((wx + 0.0001) / (top * speed), wy / (top * speed), speed), s
+                    way, bs = ((wx + 0.0001) / (most * speed), wy / (most * speed), speed), s
             MEM[20], MEM[21] = tick + 4, way
         return Move(dx=way[0], dy=way[1], speed=max(0.05, way[2]))
 
@@ -1126,7 +1135,7 @@ def decide(game_state, player_state, history):
             keepup = 0.95
             if rival is not None and ahead < 5.0:
                 mine = ((player_state["dribbling"] + player_state["speed"]) / 2.0) ** 2.5
-                duel = mine / (mine + (1.2 * rival["strength"]) ** 2.5)
+                duel = mine / (mine + (0.4 * (rival["strength"] + rival["skill"] + rival["positioning"])) ** 2.5)
                 keepup = duel + (0.95 - duel) * ahead / 5.0
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
             if launch > 0.25 and dice(907) < 0.2 + 0.5 * launch and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):
@@ -1143,7 +1152,7 @@ def decide(game_state, player_state, history):
             free = max(0.0, min(1.0, (min(press, ahead) - 5.0) / 4.0)) * calm if line in ("CB", "FB", "WB", "DM", "CM") and adv(pos) < 0.62 else 0.0
             carry += (0.006 + 0.012 * stale) * free      # nobody attacks him: he brings it forward until somebody has to leave his man
             carry += slip(1) - 0.012 * max(0, crowded - 1) - 0.4 * peril(pos)
-            carry -= 0.02 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
+            carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
                 away = clearance()
                 if away[0] > max(u, carry):
@@ -1187,7 +1196,8 @@ def decide(game_state, player_state, history):
     luck = MEM[6]
     sense = player_state["off_ball" if attacking else "positioning"]
     sense *= 0.0425 + 0.000075 * player_state["sprint_energy"]
-    asleep = luck > 0.8 + 0.2 * sense
+    lapse = max(0.0, 1.35 - 1.6 * sense)       # 0 for the best, 0.3 for an ordinary player, 0.7 for one who has no idea of it
+    asleep = luck > 1.0 - 0.2 * lapse
 
     # ---------- team shape ----------
     if attacking:
@@ -1402,7 +1412,7 @@ def decide(game_state, player_state, history):
             if len(row) > 1:
                 level = (sum(row) + adv(pos)) / (len(row) + 1)
                 # and nobody judges the line to the metre, some less than others
-                a = max(level - 0.045, min(level + 0.03, a)) + 0.04 * (luck - 0.5) * (1.4 - sense)
+                a = max(level - 0.045, min(level + 0.03, a)) + 0.04 * (luck - 0.5) * (0.4 + 0.7 * lapse + 0.04 * (13 - player_state["discipline"]))
                 home = at(a, y)
         # mark the nearest runner in my zone
         # a pressing team also takes away the short passes high up the pitch
@@ -1550,7 +1560,7 @@ def decide(game_state, player_state, history):
         # attack is built and 6% later, and walk most of the rest.
         if tick >= MEM[2] and not pressed and adv(pos) < max(adv(home), a) + 0.05 and off - ba < 0.36 and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             best, bs = None, GAP
-            if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
+            if luck * 7.0 % 1.0 > 1.0 - 0.8 * lapse:
                 MEM[2] = tick + 40      # he does not see it this time
             elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12 and dist(p["position"], pos) < 15.0]:
                 for k in (0.0, 5.0, -5.0, 10.0, -10.0):
@@ -1582,9 +1592,9 @@ def decide(game_state, player_state, history):
     helpers = [q for _, q in sorted([(dist(p["position"], hub) - 7.0 * HUB.get(int(q.split("_")[-1]), 0.0), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub) - 7.0 * HUB.get(idx, 0.0), me_id)])][:3]
     helper = me_id in helpers and not asleep and not burst and line != "ST"     # near the box the attackers stay in it
     if man != MEM[8]:
-        MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
+        MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * lapse))
     if tick >= MEM[5]:
-        MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
+        MEM[5] = tick + 4 + int(8.0 * luck * lapse)      # how soon he looks around again
         spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
         if line == "CB" and not helper:
             spots = spots[:3]       # he keeps the team together instead of dropping off to where he is all alone
@@ -1605,7 +1615,7 @@ def decide(game_state, player_state, history):
                 continue
             room, away = min(9.0, near_opp(t)), dist(t, hub)
             s = 0.4 * room + (80.0 if T["runner"] > 0.0 else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m / T["roam"] - 0.2 * dist(t, pos)
-            s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
+            s += 6.0 * lapse * (luck * 13.7 * k % 1.0)       # he misjudges it
             s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
                 if q != man:

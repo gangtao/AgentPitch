@@ -18,6 +18,7 @@ from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
+from src.core.physics.players import kick_power, rating_for, top_speed
 from src.core.injury_model import (
     CHALLENGE_FORCE, NONE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
 )
@@ -49,6 +50,10 @@ RESTART_ARRIVAL_RADIUS = 0.5
 RESTART_STUCK_TICKS = 10
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
+# Condition (of 100) that an ordinary match costs a player of stamina 14 per second of the reference
+# length, a sixth of it in all, and the speed (m/s, root of the mean square) of an ordinary match.
+TIRING = 0.028
+USUAL_PACE = 3.3
 RUN_UP_TICKS = 8
 BRAKING = 7.0            # m/s² of a man who runs and has to stop
 # How long a man who was fouled stays down.
@@ -63,9 +68,26 @@ PRESSURE_RADIUS = 3.0
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
+# How fast the error of a kick shrinks with the rating (8 misses by three times as much as 18), its
+# size for an ordinary player, and the worst pass compared with his usual one times two.
+KICK_CONTRAST = 1.2
+KICK_ERROR = 1.8
+PASS_WORST = 2.2
+
+
+def kick_spread(skill: float) -> float:
+    """How far a kick goes astray for this rating: 0 for a perfect one."""
+    return KICK_ERROR * max(0.0, 1.0 - skill / 20.0) ** KICK_CONTRAST
+
+
+def pass_miss(draw: float) -> float:
+    """Most passes are nearly right and a few go badly wrong. `draw` is from 0 to 1, the mean about 0.5."""
+    return min(PASS_WORST, -0.5 * math.log(1.0 - 0.9999 * draw))
+
+
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 12.5
-FINISHING_BY_LENGTH = 1.8
+FINISHING = 18.0
+FINISHING_BY_LENGTH = 2.4
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
 PASS_PRESSURE_RANGE = 3.0
@@ -76,6 +98,8 @@ CLEAR_MAX_ANGLE_SPREAD = 0.35
 
 
 CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
+# Whoever keeps his head commits a tenth of the fouls less for every point above this.
+ORDINARY_DISCIPLINE = 13
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -423,7 +447,7 @@ class ActionResolutionEngine:
         # Stamina / health drain + recovery (added 2026-04-23). Runs
         # AFTER all phases so the formulas this tick used the players'
         # pre-tick health.
-        self._apply_health_drain(validated_actions, snap, tick)
+        self._apply_health_drain(snap, tick)
 
         return action_records
 
@@ -589,7 +613,7 @@ class ActionResolutionEngine:
 
                     # Floor power to 1, then cap by strength
                     floored_power = max(1, action.power)
-                    effective_power = min(floored_power, player_strength)
+                    effective_power = min(floored_power, kick_power(player_strength))
 
                     loft = action.loft if _is_finite_number(action.loft) else None
                     validated[pid] = Pass(target_pos=action.target_pos, power=effective_power,
@@ -613,7 +637,7 @@ class ActionResolutionEngine:
 
                     # Floor power to 1, then cap by strength
                     floored_power = max(1, action.power)
-                    effective_power = min(floored_power, player_strength)
+                    effective_power = min(floored_power, kick_power(player_strength))
 
                     validated[pid] = Shoot(
                         angle=action.angle, power=effective_power,
@@ -633,7 +657,7 @@ class ActionResolutionEngine:
                     reasons[pid] = "invalid_angle"
                 else:
                     strength = self.gsm.build_player_state(pid)["strength"]
-                    effective_power = min(max(1, action.power), strength)
+                    effective_power = min(max(1, action.power), kick_power(strength))
                     validated[pid] = Clear(angle=action.angle, power=effective_power)
                     if effective_power < action.power:
                         reasons[pid] = "power_capped"
@@ -758,6 +782,13 @@ class ActionResolutionEngine:
         contrast = self._sim_float("duel_contrast", 1.0)
         a, b = max(a, 1e-6) ** contrast, max(b, 1e-6) ** contrast
         return a / (a + b)
+
+    @staticmethod
+    def _defending(man: dict) -> float:
+        """How well he takes the ball off a man: body, technique, and being in the right place."""
+        parts = [man["strength"], man.get("skill"), man.get("positioning")]
+        parts = [p for p in parts if isinstance(p, (int, float))]
+        return sum(parts) / len(parts)
 
     @staticmethod
     def _ball_security(carrier: dict) -> float:
@@ -976,7 +1007,7 @@ class ActionResolutionEngine:
         """Player state for movement: injuries slow the player down."""
         state = self._states.get(pid) or self.gsm.build_player_state(pid)
         factor = self._injury_factor(state)
-        return {**state, "speed": state["speed"] * factor} if factor < 1.0 else state
+        return {**state, "speed": rating_for(factor * top_speed(state["speed"]))} if factor < 1.0 else state
 
     def _resolve_injuries(self, actions: dict[str, Any], snap: dict, tackle_records: dict,
                           records: dict, tick: int) -> None:
@@ -1052,49 +1083,25 @@ class ActionResolutionEngine:
             "restart_spot": spot, "kicker_id": taker,
         }
 
-    # Per-action base health cost. Positive = drain, applied as
-    # `-base × (1 - stamina/20) × drain_factor`. Recovery values
-    # (Hold, low-Move) are flat positive amounts.
-    _BASE_DRAIN = {"Move": 0.3, "Pass": 2.0, "Shoot": 4.0, "Clear": 3.0, "Tackle": 4.0}
-    _RECOVER_HOLD = 1.5
-    _RECOVER_MOVE_LOW = 0.5
-    _MOVE_LOW_SPEED = 0.5  # Move actions with speed ≤ this are jogging
+    def _apply_health_drain(self, snap: dict, tick: int) -> None:
+        """Running makes tired, and the tiredness stays (issue #355).
 
-    def _apply_health_drain(self, validated_actions, snap, tick):
-        """Walk every actor and adjust current_health based on what they
-        chose this tick. Called once at the end of resolve_tick.
-
-        Cooldown-blocked players get the substituted Hold's recovery
-        (they didn't actually pass/shoot), which is intentional —
-        cooldown already throttles them; piling on health drain would
-        over-punish.
+        Work grows with the square of the speed, so sprints count most and even
+        standing about for a match costs a little. Stamina decides how much of it
+        a player feels. Only the half-time break gives some of it back.
         """
         if not hasattr(self.gsm, "adjust_health"):
             return  # mock GSM in tests
-        drain_factor = self._health_drain_factor()
-        scale = self._match_scale()  # as tired after 90 minutes, whatever the length
-        for pid, action in validated_actions.items():
-            pstate = snap.get("players", {}).get(pid, {})
-            stamina = pstate.get("stamina", 10)
-            drain_mod = max(0.0, 1.0 - stamina / 20.0)
-            name = type(action).__name__
-            if name == "Hold":
-                delta = self._RECOVER_HOLD
-            elif name == "Move":
-                speed = float(getattr(action, "speed", 1.0))
-                if speed <= self._MOVE_LOW_SPEED:
-                    delta = self._RECOVER_MOVE_LOW
-                else:
-                    delta = -self._BASE_DRAIN["Move"] * drain_mod * drain_factor
-            elif name in ("Pass", "Shoot", "Clear", "Tackle"):
-                delta = -self._BASE_DRAIN[name] * drain_mod * drain_factor
-            else:
-                delta = 0.0
-            if delta != 0.0:
-                try:
-                    self.gsm.adjust_health(pid, delta * scale)
-                except Exception:
-                    pass  # defensive: mock GSM with non-functional adjust_health
+        rate = self._ticks_per_second()
+        # As tired after a short match as after 90 minutes.
+        scale = TIRING * self._health_drain_factor() * self._match_scale() / rate
+        for pid, player in snap.get("players", {}).items():
+            velocity = player.get("velocity")
+            if not isinstance(velocity, (tuple, list)):
+                continue
+            speed = math.hypot(*velocity) * rate
+            work = 0.4 + 0.6 * (speed / USUAL_PACE) ** 2
+            self.gsm.adjust_health(pid, -scale * work * (2.4 - 0.1 * player.get("stamina", 10)))
 
     # ── Movement the Laws ask for ─────────────────────────────────
     def _sim_flag(self, name: str) -> bool:
@@ -1372,7 +1379,7 @@ class ActionResolutionEngine:
             attacker_power *= self.physics.shielding(carrier, defender) * self.physics.balance(pid)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
-            defender_power = (defender["strength"] * self._injury_factor(defender)
+            defender_power = (self._defending(defender) * self._injury_factor(defender)
                               * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target) * POKE)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
@@ -1533,7 +1540,7 @@ class ActionResolutionEngine:
         # deviation. Pass and Shoot use their specialised effective skill;
         # fall back is identical to the prior behaviour.
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
-        shot_spread = max(0.0, 1.0 - shot_eff_skill / 20.0) ** 0.7
+        shot_spread = kick_spread(shot_eff_skill)
 
         if isinstance(action, (Pass, Clear)):
             self._last_shot_distance = None
@@ -1558,11 +1565,11 @@ class ActionResolutionEngine:
             return {current_carrier: record}
 
         if isinstance(action, Pass):
-            # ADR-0018 F1: continuous deviation. magnitude in [0, max] modulated
-            # by effective passing skill; direction uniform on the circle.
+            # ADR-0018 F1: continuous deviation, modulated by effective passing
+            # skill; direction uniform on the circle.
             dev_mag_draw = hash_01(seed, tick, current_carrier, "pass_dev_mag")
             dev_ang_draw = hash_01(seed, tick, current_carrier, "pass_dev_angle")
-            mag = pass_spread * self._pass_max_deviation() * dev_mag_draw
+            mag = kick_spread(pass_eff_skill) * pass_miss(dev_mag_draw) * self._pass_max_deviation()
             mag *= self._pass_error_scale(passer, snap, action.target_pos)
             px, py = passer["position"]
             heading = math.atan2(action.target_pos[1] - py, action.target_pos[0] - px)
@@ -1608,7 +1615,7 @@ class ActionResolutionEngine:
             shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
             # A shot is hit through the run more often than a pass, so it suffers less.
             rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
-            shot_spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.5
+            shot_spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.25      # mostly the keeper: a poor shot stays one
             angular_spread = shot_spread * self._shot_max_angle()
             skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
 
@@ -1770,7 +1777,7 @@ class ActionResolutionEngine:
             tackler_state = self.gsm.build_player_state(tackler_id)
             target_state = self.gsm.build_player_state(target_id)
 
-            tackler_strength = tackler_state["strength"]
+            tackler_strength = self._defending(tackler_state)
             target_strength = self._ball_security(target_state)
             target_strength *= self.physics.running_control(target_id, target)
             # Who comes from behind has the man between himself and the ball: he has to go round him (issue #329).
@@ -1790,7 +1797,7 @@ class ActionResolutionEngine:
             tackler_strength *= (0.6 + 0.4 * _force(action)) * self.physics.balance(tackler_id)
 
             # Per ADR-0018 (2026-04-22): 3-outcome resolution.
-            # Base contest: the tackler's strength against the carrier's hold
+            # Base contest: how well the tackler defends against the carrier's hold
             # on the ball (issue #135).
             # Of that "win zone", `tackle_clean_share` is a clean take; the rest
             # is a deflection (ball squirts loose). Even on a "lose", a
@@ -1843,15 +1850,18 @@ class ActionResolutionEngine:
         return tackle_records
 
     def _foul_probability(self, base: float, pid: str, force: float) -> float:
-        """Chance that this player's challenge is a foul: his own aggression
-        counts, how hard he chose to go in, and from where and how fast.
+        """Chance that this player's challenge is a foul: his own aggression and
+        discipline count, how hard he chose to go in, and from where and how fast.
 
         It does not depend on the length of the match: a short match simply has
         fewer fouls."""
-        offensive = self.gsm.build_player_state(pid).get("offensive", 10)
+        player = self.gsm.build_player_state(pid)
+        offensive, discipline = player.get("offensive", 10), player.get("discipline", ORDINARY_DISCIPLINE)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        return base * force * (offensive / 10.0)
+        if not isinstance(discipline, int):
+            discipline = ORDINARY_DISCIPLINE
+        return base * force * (offensive / 10.0) * (1.0 + 0.1 * (ORDINARY_DISCIPLINE - discipline))
 
     def _foul_beaten_defenders(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
         """A defender who has just been dribbled past sometimes brings the man down, seldom if he did not tackle."""

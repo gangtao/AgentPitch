@@ -7,8 +7,10 @@ from dataclasses import dataclass
 
 from src.core.physics import contact
 
-# Top speed is 0.5 m/s per rating point: 20 → 10 m/s.
-TOP_SPEED_PER_POINT = 0.5
+# Professionals are all quick: over a whole match most reach 30 to 35 km/h, the slowest
+# about 27 and the fastest 36. Rating 8 → 7.3 m/s, 14 → 8.65 m/s, 20 → 10 m/s.
+SLOWEST = 5.5
+TOP_SPEED_PER_POINT = 0.225
 # Elite players reach roughly 5-7 m/s² off the mark and brake a little harder.
 BASE_ACCELERATION = 4.0
 ACCELERATION_PER_SPEED_POINT = 0.15
@@ -42,6 +44,16 @@ class Body:
     behind: float = 0.0
 
 
+def top_speed(speed_rating: float) -> float:
+    """How fast (m/s) a fresh player can run."""
+    return SLOWEST + TOP_SPEED_PER_POINT * speed_rating
+
+
+def rating_for(speed: float) -> float:
+    """The other way round, also for speeds below the slowest player."""
+    return (speed - SLOWEST) / TOP_SPEED_PER_POINT
+
+
 def acceleration_for(speed_rating: float) -> float:
     return BASE_ACCELERATION + ACCELERATION_PER_SPEED_POINT * speed_rating
 
@@ -54,6 +66,10 @@ SECONDS_TO_RECOVER = 24.0
 # Speed that is left when the energy is gone, and the level at which it starts to show.
 TIRED_SPEED = 0.70
 FRESH_ENERGY = 30.0
+
+
+# Share of his top speed that a player loses when nothing is left of his condition.
+TIRED_LEGS = 0.15
 
 
 def sprint_speed_share(energy: float) -> float:
@@ -118,6 +134,11 @@ def mass_for(strength_rating: float, height_cm: float = 180.0) -> float:
     """Body mass in kg: 63 kg at strength 1, 88 kg at strength 20 for a player
     of 180 cm, and 0.6 kg more or less for every centimetre."""
     return 62.0 + 1.3 * strength_rating + 0.6 * (height_cm - 180.0)
+
+
+def kick_power(strength_rating: float) -> float:
+    """The hardest kick (1-20) a player has in him. Technique does most of it, so a slight man still strikes a ball."""
+    return 7.0 + 0.5 * strength_rating
 
 
 def jump_height(jumping_rating: float) -> float:

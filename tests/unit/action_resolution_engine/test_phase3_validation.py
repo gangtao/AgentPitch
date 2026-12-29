@@ -161,7 +161,7 @@ def test_ac3_pass_power_capped(engine_and_deps):
     carrier_record = records["team_a_2"]
     assert carrier_record["action"] == "Pass"
     assert carrier_record["result"] == "power_capped"
-    assert carrier_record["effective_power"] == 10  # Capped to strength
+    assert carrier_record["effective_power"] == 12  # strength 10: 7 + 10 / 2
 
 
 def test_ac4_pass_power_within_cap_unchanged(engine_and_deps):
@@ -348,7 +348,7 @@ def test_shoot_power_cap_and_effective_power(engine_and_deps):
     carrier_record = records["team_a_2"]
     assert carrier_record["action"] == "Shoot"
     assert carrier_record["result"] == "power_capped"
-    assert carrier_record["effective_power"] == 8
+    assert carrier_record["effective_power"] == 11      # strength 8: 7 + 8 / 2
 
 
 def test_shoot_non_real_angle_substituted(engine_and_deps):
@@ -460,7 +460,7 @@ def test_mixed_actions_validation(engine_and_deps):
 
     assert records["team_a_2"]["action"] == "Pass"  # Carrier can pass, power capped
     assert records["team_a_2"]["result"] == "power_capped"
-    assert records["team_a_2"]["effective_power"] == 10
+    assert records["team_a_2"]["effective_power"] == 12
 
     assert records["team_a_3"]["action"] == "Hold"  # Non-carrier pass substituted
     assert records["team_a_3"]["result"] == "not_carrier"

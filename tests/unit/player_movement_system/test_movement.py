@@ -5,15 +5,14 @@ from src.core.player_movement_system import compute_move_result
 
 
 def test_speed_constraint_enforced():
-    """AC-1 (Speed constraint — AC-PMS-01): per ADR-0014, speed=10, ratio=1.0 → 0.5 units/tick (5 m/s)."""
+    """AC-1 (Speed constraint — AC-PMS-01): speed=10, ratio=1.0 → 0.775 units/tick (7.75 m/s)."""
     current_pos = (50.0, 30.0)
     action = {"type": "move", "dx": 1, "dy": 0, "speed": 1.0}
     player_speed = 10
 
     result = compute_move_result(current_pos, action, player_speed)
 
-    # move_dist = 1.0 * 10 * 0.05 = 0.5
-    assert result == (50.5, 30.0)
+    assert result == pytest.approx((50.775, 30.0))
 
 
 def test_speed_ratio_clamping():
@@ -26,14 +25,13 @@ def test_speed_ratio_clamping():
     result_normal = compute_move_result(current_pos, action_normal, player_speed)
     result_over = compute_move_result(current_pos, action_over, player_speed)
 
-    # Both → move_dist = 0.5 (per ADR-0014)
-    assert result_normal == result_over == (50.5, 30.0)
+    assert result_normal == result_over == pytest.approx((50.775, 30.0))
 
 
 def test_boundary_clamp():
     """AC-3 (Boundary clamp — AC-PMS-03): Player near edge, full-speed inward → clamped to bounds.
 
-    Per ADR-0014: max move_dist = speed*0.05 = 1.0 unit at speed=20 ratio=1.0.
+    The fastest player (speed=20) covers 1.0 unit in a tick.
     Start at (0.5, 30.0) so move(-1) attempts to go to -0.5 → clamped to 0.0.
     """
     current_pos = (0.5, 30.0)
@@ -56,9 +54,8 @@ def test_direction_only_normalization():
     result_small = compute_move_result(current_pos, action_small, player_speed)
     result_large = compute_move_result(current_pos, action_large, player_speed)
 
-    # normalize(3,4) = (0.6, 0.8); move_dist = 0.5 * 10 * 0.05 = 0.25
-    # result = (50 + 0.6*0.25, 30 + 0.8*0.25) = (50.15, 30.20)
-    expected = (50.15, 30.20)
+    # normalize(3,4) = (0.6, 0.8); move_dist = 0.5 * 0.775
+    expected = pytest.approx((50.2325, 30.31))
     assert result_small == expected
     assert result_large == expected
 

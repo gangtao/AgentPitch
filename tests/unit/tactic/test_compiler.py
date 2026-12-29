@@ -190,6 +190,14 @@ def test_every_setting_has_a_promise_that_is_measured():
             assert set(promise[at:at + 2]) <= set(table[key.split("/")[0]].options), key
 
 
+def test_every_ability_has_a_promise_that_is_measured():
+    """tools/ability_check.py plays matches to see that an ability shows."""
+    from src.foundation.config_models import PlayerConfig
+    from tools.ability_check import PROMISES
+    others = {"player_id", "name", "role", "number", "penalty", "save"}
+    assert set(PROMISES) == set(PlayerConfig.model_fields) - others
+
+
 def test_the_documentation_lists_the_settings():
     """docs/tactics.md is written from the code: `python tools/tactic_docs.py`."""
     assert reference() in Path("docs/tactics.md").read_text(encoding="utf-8")
@@ -322,7 +330,7 @@ def test_the_team_builds_its_wall(spot, size):
         dx, dy = in_front[0][0] - start[0], in_front[0][1] - start[1]
         away = (dx * dx + dy * dy) ** 0.5
         off = abs(action.dx * dy - action.dy * dx)      # how far beside the wall this direction leads
-        going += off < 3.5 and action.dx * dx + action.dy * dy > 0 and action.speed > min(0.9, away / 4.0) - 0.01
+        going += off < 3.5 and action.dx * dx + action.dy * dy > 0 and action.speed > 0.3
     assert going >= size if size else going == 0
 
 

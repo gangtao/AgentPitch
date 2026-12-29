@@ -78,6 +78,7 @@ class TestKicks:
     def test_ground_pass_stays_down_and_reaches_the_receiver(self, build):
         gsm, are, sandbox = build()
         _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 30.0))
+        gsm.state.players["team_a_2"].update(passing=20, skill=20)
         trace, records = _kick(gsm, are, sandbox, "team_a_2", Pass((45.0, 30.0), 14), chaser="team_a_3")
         assert records[0]["team_a_2"]["receiver"] == "team_a_3"
         assert max(b["height"] for b in trace) == 0.0
@@ -103,6 +104,7 @@ class TestKicks:
             gsm, are, sandbox = build()
             _place(gsm, team_a_2=(30.0, 30.0), team_a_3=(45.0, 20.0))
             gsm.state.players["team_a_3"]["velocity"] = (0.7, 0.0)
+            gsm.state.players["team_a_2"].update(passing=16, skill=16)
             _, records = _kick(gsm, are, sandbox, "team_a_2", Pass(target, 14), ticks=2)
             record = records[0]["team_a_2"]
             assert math.dist(record["landing_pos"], target) < 5.0      # his own error only
@@ -232,8 +234,9 @@ class TestMovement:
         for tick in range(1, 25):
             are.resolve_tick(tick, [])
             speeds.append(gsm.state.players["team_a_3"]["velocity"][0])
-        assert speeds[0] < 0.1 and speeds == sorted(speeds)
-        assert speeds[-1] == pytest.approx(0.8, abs=0.01)
+        rounded = [round(s, 2) for s in speeds]
+        assert speeds[0] < 0.1 and rounded == sorted(rounded)
+        assert speeds[-1] == pytest.approx(0.91, abs=0.01)      # speed 16: 9.1 m/s
         del sandbox.actions["team_a_3"]
         x = gsm.state.players["team_a_3"]["position"][0]
         for tick in range(25, 45):

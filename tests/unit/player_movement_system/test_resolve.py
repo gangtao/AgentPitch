@@ -83,10 +83,10 @@ def test_compute_all_then_commit():
     # Simulate commit phase: mutate snapshot's player B position
     game_state_snapshot["players"]["team_a_1"]["position"] = (45.0, 35.0)
 
-    # Per ADR-0014: move_dist = 0.5 * 10 * 0.05 = 0.25, move_result = (50.25, 30)
+    # half of his 0.775 units per tick
     # Per ADR-0013 amendment: speed_ratio=0.5 == ACTIVE_SPEED_THRESHOLD,
     # counts as active intent → snap bypassed. final_pos = move_result.
-    assert abs(result_a[0][0] - 50.25) < 1e-10
+    assert abs(result_a[0][0] - 50.3875) < 1e-10
     assert abs(result_a[0][1] - 30.0) < 1e-10
 
 
@@ -140,9 +140,9 @@ def test_compose_with_movement_formula():
 
     final_pos, dribble_target = resolve_movement("team_a_0", action, player_state, game_state_snapshot)
 
-    # Per ADR-0014: move_dist = 1.0 * 10 * 0.05 = 0.5, move_result = (50.5, 30)
+    # 0.775 units per tick
     # Per ADR-0013 amendment: active Move (speed=1.0 >= 0.5) bypasses snap.
-    assert abs(final_pos[0] - 50.5) < 1e-10
+    assert abs(final_pos[0] - 50.775) < 1e-10
     assert abs(final_pos[1] - 30.0) < 1e-10
     assert dribble_target is None
 

@@ -1,4 +1,4 @@
-{# version: 2.29 #}
+{# version: 2.30 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -329,14 +329,17 @@ your nearest teammate — better to pick a target yourself.
 
 === SECTION 9: ATTRIBUTE REFERENCE ===
 11 attributes (range 1-20):
-  speed: maximum movement per tick.
+  speed: top speed, 5.5 + 0.225 * speed metres per second: 7.3 for a rating of
+    8, 10 for 20. A tenth of that per tick at Move speed 1.0.
   skill: ball control under pressure + tackle/save fallback.
-  strength: tackle outcome + max kick power.
+  strength: holds opponents off and keeps his feet in a collision; hardest kick
+    7 + strength / 2. How well a man takes the ball off another is the average of
+    his strength, skill and positioning.
   save: GK-only; goal-line save radius.
-  discipline: composure and positioning of a player who has no rating of his
-    own for them. It never moves a player.
+  discipline: a tenth of the fouls less for every point above 13. Also composure
+    and positioning of a player who has no rating of his own for them.
   dribbling: success rate when carrying the ball past a defender.
-  passing: pass landing accuracy. Effective skill in pass formula =
+  passing: pass landing accuracy: 8 misses by three times as much as 18. Effective skill in pass formula =
     (2 * passing + skill) / 3 — specialist dominates, skill cushions.
   shooting: shot angular accuracy. Same blend with skill as passing.
   height_cm, jumping, heading: play in the air (see BALL FLIGHT).
@@ -346,18 +349,19 @@ your nearest teammate — better to pick a target yourself.
   composure: how little an opponent close to him spoils accuracy and choice.
   anticipation: reacts early to passes and loose balls (done by the engine).
   off_ball: when and where he runs and offers himself.
-  positioning: marking and cover; low values lose their man now and then.
+  positioning: marking and cover; low values lose their man now and then. Part of
+    every duel he defends.
   flair: now and then tries what nobody expects. The engine lets such a kick
     or trick surprise the opponents, so it often comes off.
   Football is chance, not law. Turn scores into probabilities: take the best
   option most of the time, a clever, calm player more often than a poor one or
   one under pressure. For repeatable chance use the tick and the player's
   number, for example ((tick // 10) * 7919 + index * 104729) % 1000 / 1000.
-  stamina: endurance. Each non-Hold action drains current_health by
-    base_cost × (1 - stamina/20). stamina=20 burns no health.
-    All success formulas multiply by health_factor = 0.6 + 0.4 ×
-    current_health/100, so a tired player is 60-100% as effective.
-    Hold and low-speed Move recover health; half-time restores fully.
+  stamina: endurance. Running costs current_health, a sprint far more than a jog,
+    and it does not come back except 8 points at half-time. At the end of a match
+    about 95 are left with stamina 18 and 75 with 8. A tired player kicks, tackles
+    and saves worse (0.6 + 0.4 × current_health/100), sprints for a shorter time
+    and is up to 15% slower. Do not send everybody everywhere.
   offensive: aggression (IFAB Law 12 trade-off). High offensive boosts
     tackle effectiveness (±15% at the extremes) BUT raises foul chance
     proportionally (foul risk doubles at 20, vanishes near 1). See the

@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.foundation.action_resolution_engine.engine import ActionResolutionEngine
+from src.foundation.action_resolution_engine.engine import ActionResolutionEngine, kick_spread, pass_miss
 from src.foundation.action import Pass, Shoot
 
 
@@ -52,8 +52,7 @@ def _patch_hash_const(value):
     return lambda *a, **kw: value
 
 
-def _spread(eff_skill: float) -> float:
-    return max(0.0, 1.0 - eff_skill / 20.0) ** 0.7
+_spread = kick_spread
 
 
 # -----------------------------------------------------------------------------
@@ -76,12 +75,12 @@ def test_pass_passing_attr_dominates_skill(mock_dependencies):
         result = engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
     eff_skill = (2.0 * 20 + 10) / 3.0     # 16.667
-    expected_mag = _spread(eff_skill) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
+    expected_mag = _spread(eff_skill) * 8.0 * pass_miss(0.5) * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     landing = result["team_a_0"]["landing_pos"]
     assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
     # Sanity: the specialised passer's spread should be MUCH less than
     # what plain skill=10 would produce.
-    plain_mag = _spread(10) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
+    plain_mag = _spread(10) * 8.0 * pass_miss(0.5) * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     assert expected_mag < plain_mag * 0.7  # roughly 1.07 vs 2.50
 
 
@@ -99,10 +98,10 @@ def test_pass_low_passing_attr_widens_spread(mock_dependencies):
         result = engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
     eff_skill = (2.0 * 1 + 10) / 3.0   # 4.0
-    expected_mag = _spread(eff_skill) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
+    expected_mag = _spread(eff_skill) * 8.0 * pass_miss(0.5) * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     landing = result["team_a_0"]["landing_pos"]
     assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
-    plain_mag = _spread(10) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
+    plain_mag = _spread(10) * 8.0 * pass_miss(0.5) * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     assert expected_mag > plain_mag
 
 
@@ -120,7 +119,7 @@ def test_pass_no_passing_attr_falls_back_to_skill(mock_dependencies):
         h.side_effect = lambda seed, tick, pid, ctx: 0.5 if ctx == "pass_dev_mag" else 0.0
         result = engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
-    expected_mag = _spread(10) * 8.0 * 0.5 * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
+    expected_mag = _spread(10) * 8.0 * pass_miss(0.5) * engine._pass_error_scale(snap["players"]["team_a_0"], snap, (60.0, 30.0))
     landing = result["team_a_0"]["landing_pos"]
     assert abs(landing[0] - (60.0 + expected_mag)) < 1e-6
 
