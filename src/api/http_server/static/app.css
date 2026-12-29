@@ -495,6 +495,31 @@ html, body {
   .stop-notice, .stop-notice .next { animation: none; }
 }
 
+/* Substitutions, in the lower corner like a caption on television */
+.sub-notice {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  pointer-events: none;
+  font-family: var(--font-disp);
+  z-index: 4;
+}
+.sub-notice[hidden] { display: none; }
+.sub-notice .subs { background: #000; color: #fff; padding: 0 14px 9px; min-width: 190px; border-top: 4px solid var(--a); }
+.sub-notice .subs.b { border-color: var(--b); }
+.sub-notice .team { padding: 7px 0 5px; font-size: 13px; color: #d5dae2; }
+.sub-notice .on, .sub-notice .off { font-size: 16px; line-height: 1.4; white-space: nowrap; }
+.sub-notice .on { font-weight: 700; color: #5be08a; }
+.sub-notice .off { color: #ff8a80; }
+.sub-notice .off + .on { margin-top: 5px; }
+@media (max-width: 700px) {
+  .sub-notice .subs { padding: 0 9px 6px; min-width: 0; }
+  .sub-notice .on, .sub-notice .off { font-size: 13px; }
+}
+
 /* ── Scrubber ────────────────────────────────────────────── */
 .scrub {
   display: grid;

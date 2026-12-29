@@ -74,6 +74,8 @@ In windows under 1240 pixels the match, the seed and the player on the ball are 
 
 Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams)); goalkeepers wear their own. On a small screen only the player on the ball has his name above him. The pitch renders goals at each end, the centre circle, and penalty areas.
 
+**Substitutions** are captioned in the lower left corner for five seconds: who comes on (▲) and who goes off (▼). The one who goes off walks to the halfway line, where the other has come on. A player who is sent off walks as well. Most changes are made after about an hour of the match clock; a team without a bench makes none.
+
 ### 3D view
 
 The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view; a match opens in 3D, or in the view you chose last. The 3D view shows the ball's height and what the players do: their steps follow the distance they cover from a walk to a sprint, and they kick, jump for headers together with their opponent, tackle, slide, take throw-ins over the head, dive, catch, fall after a foul and celebrate. Name and number are on their shirts. It works the same way in bundled replays. The browser needs WebGL 2, which all current ones have.
@@ -124,7 +126,7 @@ The switch next to the timeline chooses how much of a match is played. It works 
 | Level | Plays |
 |-------|-------|
 | ALL | The whole match. |
-| KEY MOMENTS | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides and injuries, each with the seconds around it. |
+| KEY MOMENTS | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides, substitutions and injuries, each with the seconds around it. |
 | GOALS | Every goal with the 12 seconds that led to it, and the celebration. |
 
 The timeline shows the parts that will be played, and the event feed lists only what belongs to the level. Point at a button to see how long it takes. Dragging the timeline or clicking an event still goes anywhere; the match then plays on from there and returns to the chosen parts at the next one. When the last part is over, the replay goes to the final whistle.
