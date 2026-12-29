@@ -202,7 +202,7 @@
             </div>
 
             <div class="clock-bar">
-              <div class="live-pip" id="match-state">WAITING</div>
+              <div class="live-pip" id="match-state"></div>
               <div class="clock">
                 <span id="clock-cur">00:00</span>
                 <span class="total"> / <span id="clock-tot">00:00</span></span>
@@ -245,9 +245,9 @@
                 </div>
                 <div id="match-waiting-overlay" class="match-waiting-overlay" hidden>
                   <div class="waiting-spinner">▶</div>
-                  <div class="waiting-title">WAITING FOR MATCH RESULT</div>
-                  <div class="waiting-subtitle" id="waiting-subtitle">Engine is starting…</div>
-                  <div class="waiting-hint">Live view will load when the match starts producing data.</div>
+                  <div class="waiting-title">Looking for the match</div>
+                  <div class="waiting-subtitle"></div>
+                  <div class="waiting-hint"></div>
                 </div>
               </div>
 
@@ -532,19 +532,15 @@
 
     <!-- Status bar -->
     <footer class="status-bar" id="status-bar">
-      <span><span class="status-dot"></span> SANDBOX OK</span>
-      <span id="sb-api">API · —</span>
-      <span id="sb-log" class="sb-shrink">LOG · —</span>
-      <span id="sb-field">FIELD · 100×60m</span>
-      <span>TICK · <b id="bug-tick-rate">10/s</b></span>
+      <span><span class="status-dot"></span> Connected</span>
+      <span id="sb-match" class="sb-shrink"></span>
       <span class="spacer"></span>
-      <span id="sb-seed">DETERMINISTIC</span>
-      <span id="sb-version">PYTHON 3.11 · agent-pitch</span>
+      <span id="sb-version"></span>
     </footer>
 
     <!-- Connection lost banner (hidden by default) -->
     <div class="connection-lost-banner" id="connection-lost-banner" hidden role="status" aria-live="assertive" aria-atomic="true">
-      SERVER DOWN · waiting for connection
+      The server does not answer. Trying again…
     </div>
   </div>
 

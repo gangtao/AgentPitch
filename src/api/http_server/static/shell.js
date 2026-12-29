@@ -22,7 +22,6 @@ const rightCap = document.getElementById('right-cap');
 const statusBar = document.getElementById('status-bar');
 const connectionLostBanner = document.getElementById('connection-lost-banner');
 const tooltip = document.getElementById('nav-tooltip');
-const sbApi = document.getElementById('sb-api');
 const sbVersion = document.getElementById('sb-version');
 let versionUpdated = false;
 
@@ -180,7 +179,8 @@ async function checkHealth() {
         try {
           const data = await response.json();
           if (data.version) {
-            sbVersion.textContent = `PYTHON 3.11 · agent-pitch v${data.version}`;
+            sbVersion.textContent = `Agent Pitch ${data.version.split('+')[0]}`;
+            sbVersion.title = data.version;
             versionUpdated = true;
           }
         } catch (_) {
@@ -201,7 +201,7 @@ function connectionLost() {
   if (connectionLostCount >= 3) {
     // Show banner after 3 consecutive failures
     if (connectionLostBanner.hidden) {
-      statusBar.style.display = 'none';
+      statusBar.hidden = true;
       connectionLostBanner.hidden = false;
 
       window.dispatchEvent(new CustomEvent('app:connectionLost', {
@@ -216,7 +216,7 @@ function connectionRestored() {
     connectionLostCount = 0;
 
     if (!connectionLostBanner.hidden) {
-      statusBar.style.display = 'flex';
+      statusBar.hidden = false;
       connectionLostBanner.hidden = true;
 
       window.dispatchEvent(new CustomEvent('app:connectionRestored', {
@@ -228,11 +228,6 @@ function connectionRestored() {
 
 function getApiBase() {
   return `${window.location.protocol}//${window.location.host}`;
-}
-
-function updateApiEndpoint() {
-  const host = window.location.host;
-  sbApi.textContent = `API · ${host}`;
 }
 
 // ── Event Handlers ──────────────────────────────────────────────
@@ -318,7 +313,6 @@ function initializeShell() {
   }
 
   updateNavPinState();
-  updateApiEndpoint();
 
   // Set up periodic health checks (every 5 seconds)
   healthCheckInterval = setInterval(checkHealth, 5000);

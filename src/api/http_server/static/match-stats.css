@@ -25,7 +25,8 @@
   transition: border-color 0.15s, color 0.15s;
   white-space: nowrap;
 }
-#stats-toggle:hover {
+#stats-toggle:disabled { opacity: 0.35; cursor: default; }
+#stats-toggle:hover:enabled {
   color: var(--ink);
   border-color: var(--line-2);
 }

@@ -106,3 +106,10 @@ def test_every_restart_type_of_the_engine_has_a_notice():
     assert "throw_in" in kinds and "free_kick_foul" in kinds
     names = _stop_notice_code(STATIC / "app.js")
     assert [k for k in sorted(kinds) if f"{k}:" not in names] == []
+
+
+def test_a_match_is_loaded_only_by_its_own_page():
+    """The app loaded the latest match, megabytes, on every page, and an opened replay twice."""
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert not re.search(r"^bootstrap\(\);", js, re.M)
+    assert "window.reloadLiveViewer()" in (STATIC / "matches.js").read_text(encoding="utf-8")

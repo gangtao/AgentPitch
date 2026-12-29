@@ -265,7 +265,7 @@ html, body {
 .match-waiting-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(10, 13, 16, 0.92);
+  background: var(--bg);
   z-index: 10;
   display: flex;
   flex-direction: column;
@@ -278,6 +278,10 @@ html, body {
 .match-waiting-overlay[hidden] {
   display: none;
 }
+/* Nothing to play and no events yet: no controls for them either. */
+.body:has(.match-waiting-overlay:not([hidden])) { display: block; }
+.body:has(.match-waiting-overlay:not([hidden])) .pitch-wrap { height: 100%; }
+.body:has(.match-waiting-overlay:not([hidden])) :is(.events, .scrub) { display: none; }
 .match-waiting-overlay .waiting-spinner {
   font-size: 32px;
   color: var(--ink-dim);

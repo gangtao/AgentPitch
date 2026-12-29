@@ -333,10 +333,9 @@
   align-items: center;
   gap: 22px;
   font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink-dimer);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
 }
 
 .status-dot {
