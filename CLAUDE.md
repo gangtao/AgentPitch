@@ -51,12 +51,12 @@ Two teams (squad + strategy file) and a match config → MatchConfig
                → ActionResolutionEngine.resolve()
                → Physics3D moves players and ball
                → MatchLog records tick
-  → Replay (events.jsonl) and statistics (meta.json)
+  → Recording (events.jsonl.gz, written while the match runs) and result (meta.json, written last)
 ```
 
 ### Layer boundaries (ADR-0006)
 
-The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py`, `src/tactics_pack.py` and `src/tactic/` (pure file I/O, no engine code).
+The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydantic models (in `src/api/http_server/`) mirror `src/foundation/config_models.py` independently. Cross-layer exceptions: `src/secrets_store.py`, `src/strategy_library.py`, `src/team_library.py`, `src/tactics_library.py`, `src/tactics_pack.py`, `src/match_recording.py` and `src/tactic/` (pure file I/O, no engine code).
 
 ### Key modules
 
@@ -78,12 +78,13 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/foundation/action_resolution_engine/set_pieces.py` | How penalties end (pure functions) |
 | `src/core/player_movement_system.py` | Where a `Move` aims, and whom a carrier runs into |
 | `src/orchestration/tick_engine/` | Composition root: constructs the subsystems, runs tick loop |
+| `src/match_recording.py` | The format of recordings, writing and reading: `read_ticks(match_dir)` gives the ticks of any version. Nothing else opens `events.jsonl(.gz)`; `static/recording.js` is its reader for the browser |
 | `src/api/http_server/app.py` | FastAPI app; spawns CLI subprocesses for strategy generation, cup-run, league-run |
 | `data/global-defaults.yaml` | Default simulation constants (field size, tick rate, physics knobs) |
 
 ### Two match viewers
 
-`src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D renderer `static/pitch3d.js` is embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` fails when they differ.
+`src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D renderer `static/pitch3d.js` and the reader of recordings `static/recording.js` are embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` and `tests/unit/test_match_recording.py` fail when they differ.
 
 ### Languages
 

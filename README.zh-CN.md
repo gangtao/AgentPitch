@@ -133,7 +133,7 @@ make serve
 
 `tools/match-viewer.html` 是一个独立的 HTML 文件，不需要服务器就能回放任何保存下来的比赛，直接用浏览器打开即可。
 
-**选择文件夹**：选中一场比赛的目录（里面有 `meta.json` 和 `events.jsonl`）：
+**选择文件夹**：选中一场比赛的目录（里面有 `meta.json` 和录像 `events.jsonl.gz`）：
 
 ```
 打开 tools/match-viewer.html → 点击“选择比赛文件夹” → 选 data/matches/<match_id>/
