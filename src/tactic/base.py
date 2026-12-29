@@ -48,8 +48,8 @@ RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and fro
 # How each line passes: fear of losing the ball, pull towards passes that take opponents out, towards the wing (+) or the middle (-)
 PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 0.7, 0.0),
           "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
-# Whom the others look for while the attack is built: the men at the back, on the outside most, and in the middle, seldom the striker with a man at his back
-SEEK = {"GK": 0.0, "CB": 0.010, "FB": 0.012, "WB": 0.012, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
+# Whom the others look for while the attack is built: the men at the back, on the outside too, and in the middle, seldom the striker with a man at his back
+SEEK = {"GK": 0.0, "CB": 0.010, "FB": 0.007, "WB": 0.007, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
 # Throw-ins: who takes them (metres he may be further away than another man), and where the others offer themselves, by third of the
 # pitch: metres forward and into the pitch from the spot. One comes short, one goes down the line, one is behind the ball, one inside.
 THROWER = {"FB": 16.0, "WB": 16.0, "WM": 5.0, "WG": 2.0, "CB": -10.0, "ST": -14.0}
@@ -482,7 +482,7 @@ def decide(game_state, player_state, history):
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
-                    gain += 0.02 * (T["serve"] - 1.0)      # a cross by another name
+                    gain += 0.06 * (min(2.5, T["serve"]) - 1.0)      # a cross by another name
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
