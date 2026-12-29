@@ -463,7 +463,9 @@ const _motion = window.Pitch3D.createMotion({
 let _last3D = { time: 0, tick: 0 };
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
 try {
-  _radar = localStorage.getItem("agentpitch.radar") !== "off";
+  // On a phone the map hides too much of the pitch, so it starts folded there.
+  const saved = localStorage.getItem("agentpitch.radar");
+  _radar = saved ? saved !== "off" : window.innerWidth > 760;
   const at = JSON.parse(localStorage.getItem("agentpitch.radar-at"));
   if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) _radarAt = at;
 } catch { /* private mode */ }
