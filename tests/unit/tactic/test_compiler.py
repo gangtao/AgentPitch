@@ -450,3 +450,53 @@ def test_the_number_ten_waits_between_the_lines():
         if type(result.action).__name__ == "Move":
             x, y = x + 0.6 * result.action.dx * result.action.speed, y + 0.6 * result.action.dy * result.action.speed
     assert 74.0 < x < 82.0
+
+
+def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100) -> list:
+    """What player `me` of team_a does. We attack larger x."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == carrier, "velocity": (0.0, 0.0),
+                                     "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession=carrier[:6], path=[], height=0.0)
+    pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
+    sandbox.compile(pid, compile_tactic(f"formation: {formation}"))
+    for tick in range(start, start + ticks):
+        state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
+        result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        out.append(result.action)
+    return out
+
+
+def test_the_striker_stays_within_reach_of_a_deep_team():
+    """The ball is 28 m from our goal, their last line 78: he comes back towards his team instead of waiting up there."""
+    ours = [(6, 34), (30, 8), (22, 26), (22, 44), (30, 60), (42, 24), (34, 34), (42, 46), (56, 8), (76, 34), (56, 60)]
+    theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (52, 52), (50, 40), (50, 28), (52, 14), (40, 30), (40, 42)]
+    moves = [a for a in _one_man(9, ours, theirs, (28.0, 26.0), "team_a_2", ticks=30) if type(a).__name__ == "Move"]
+    assert len(moves) > 20 and sum(a.dx < 0 for a in moves) > 0.8 * len(moves)
+
+
+def test_the_full_back_takes_the_throw_in_and_others_come():
+    """In real matches four team-mates are within 9 to 22 m of the taker (issue #319)."""
+    spot = (50.0, 0.5)
+    moves = _at_a_restart("throw_in", spot, True)
+    assert _askers(moves) == ["team_a_1"], "the left-back, on the side of the throw-in"
+    towards = 0
+    for i in range(2, 11):
+        action, start = moves[f"team_a_{i}"], (35.0, 4.0 + 6.0 * i)
+        if type(action).__name__ == "Move" and action.speed > 0.3:
+            towards += (spot[0] - start[0]) * action.dx + (spot[1] - start[1]) * action.dy > 0
+    assert towards >= 3
+
+
+def test_a_wide_man_does_not_run_to_the_corner_flag():
+    """Level with the box, with team-mates in it and room to kick, he crosses."""
+    ours = [(20, 34), (75, 12), (55, 26), (55, 42), (65, 58), (86, 40), (75, 30), (78, 44), (90, 9), (95, 32), (94, 44)]
+    theirs = [(103, 34), (94, 38), (95, 30), (93, 46), (95, 13), (84, 38), (82, 30), (82, 46), (80, 14), (60, 30), (60, 42)]
+    actions = _one_man(8, ours, theirs, (90.0, 9.0), "team_a_8", ticks=25)
+    kicks = [a for a in actions if type(a).__name__ == "Pass"]
+    assert kicks and any(a.target_pos[0] > 86 and abs(a.target_pos[1] - 34) < 16 for a in kicks)
