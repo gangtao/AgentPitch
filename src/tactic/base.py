@@ -1423,7 +1423,7 @@ def decide(game_state, player_state, history):
         # The ball is past me, or about to be: get back on the goal side of it first. He looks a moment ahead.
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
         # With the ball in front of the goal the back line is there; the midfield holds the edge of the box, where the ball comes out.
-        beaten = adv(pos) * W - max({"DM": 12.0, "CM": 14.0, "WM": 14.0, "AM": 17.0, "WG": 17.0}.get(line, 6.0), ball_next - GOALSIDE[line] - (1.5 if line in ("DM", "CM", "WM") else 0.0))
+        beaten = adv(pos) * W - max({"DM": 16.0, "CM": 19.0, "WM": 20.0, "AM": 24.0, "WG": 24.0}.get(line, 6.0), ball_next - GOALSIDE[line] - (1.5 if line in ("DM", "CM", "WM") else 0.0))
         if beaten > 0.0 and mine > 4.0:
             return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min((1.0 if line in ("CB", "FB", "WB") else 0.9) if player_state["sprint_energy"] > 20 else 0.72, (0.72 if line in ("CB", "FB", "WB") else 0.7) + 0.05 * beaten))
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
