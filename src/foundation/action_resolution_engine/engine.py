@@ -64,10 +64,10 @@ PRESSURE_RADIUS = 3.0
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
-# How fast the error shrinks with the rating (a passer of 8 misses by three times as much as one of 18),
-# its size for an ordinary passer, and the worst one compared with his usual one times two.
-PASS_CONTRAST = 1.2
-PASS_ERROR = 1.8
+# How fast the error of a kick shrinks with the rating (8 misses by three times as much as 18), its
+# size for an ordinary player, and the worst pass compared with his usual one times two.
+KICK_CONTRAST = 1.2
+KICK_ERROR = 1.8
 PASS_WORST = 2.2
 # How much easier scoring is at the reference length, and how that changes with the length.
 FINISHING = 12.5
@@ -82,6 +82,8 @@ CLEAR_MAX_ANGLE_SPREAD = 0.35
 
 
 CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
+# Whoever keeps his head commits a tenth of the fouls less for every point above this.
+ORDINARY_DISCIPLINE = 13
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -1546,7 +1548,7 @@ class ActionResolutionEngine:
         # deviation. Pass and Shoot use their specialised effective skill;
         # fall back is identical to the prior behaviour.
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
-        shot_spread = max(0.0, 1.0 - shot_eff_skill / 20.0) ** 0.7
+        shot_spread = KICK_ERROR * max(0.0, 1.0 - shot_eff_skill / 20.0) ** KICK_CONTRAST
 
         if isinstance(action, (Pass, Clear)):
             self._last_shot_distance = None
@@ -1576,7 +1578,7 @@ class ActionResolutionEngine:
             dev_mag_draw = hash_01(seed, tick, current_carrier, "pass_dev_mag")
             dev_ang_draw = hash_01(seed, tick, current_carrier, "pass_dev_angle")
             # Most passes are nearly right and a few go badly wrong, more often those of a poor passer.
-            mag = PASS_ERROR * max(0.0, 1.0 - pass_eff_skill / 20.0) ** PASS_CONTRAST * self._pass_max_deviation()
+            mag = KICK_ERROR * max(0.0, 1.0 - pass_eff_skill / 20.0) ** KICK_CONTRAST * self._pass_max_deviation()
             mag *= min(PASS_WORST, -0.5 * math.log(1.0 - 0.9999 * dev_mag_draw))
             mag *= self._pass_error_scale(passer, snap, action.target_pos)
             px, py = passer["position"]
@@ -1858,15 +1860,18 @@ class ActionResolutionEngine:
         return tackle_records
 
     def _foul_probability(self, base: float, pid: str, force: float) -> float:
-        """Chance that this player's challenge is a foul: his own aggression
-        counts, how hard he chose to go in, and from where and how fast.
+        """Chance that this player's challenge is a foul: his own aggression and
+        discipline count, how hard he chose to go in, and from where and how fast.
 
         It does not depend on the length of the match: a short match simply has
         fewer fouls."""
-        offensive = self.gsm.build_player_state(pid).get("offensive", 10)
+        player = self.gsm.build_player_state(pid)
+        offensive, discipline = player.get("offensive", 10), player.get("discipline", ORDINARY_DISCIPLINE)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        return base * force * (offensive / 10.0)
+        if not isinstance(discipline, int):
+            discipline = ORDINARY_DISCIPLINE
+        return base * force * (offensive / 10.0) * (1.0 + 0.1 * (ORDINARY_DISCIPLINE - discipline))
 
     def _foul_beaten_defenders(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
         """A defender who has just been dribbled past sometimes brings the man down, seldom if he did not tackle."""

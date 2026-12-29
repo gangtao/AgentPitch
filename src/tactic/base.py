@@ -397,7 +397,7 @@ def decide(game_state, player_state, history):
         x = 2.0 * dice(k) - 1.0
         return spread * x * (1.0 + 2.0 * x ** 4)
 
-    spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 21.0 - decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
+    spread = 0.0012 * (0.25 + 5.0 * hold) * max(1.0, 28.0 - 1.5 * decisions) * (1.0 + max(0.0, rush)) * (1.3 if player_state["sprint_energy"] < 25 else 1.0)
 
     # ---------- danger in front of our own goal ----------
     crowd = min(1.0, 0.6 * len([o for o in opos if adv(o) < 0.19 and abs(o[1] - gy) < 21])) if ba < 0.3 and player_state["has_ball"] else 0.0
@@ -445,13 +445,13 @@ def decide(game_state, player_state, history):
             v = p["velocity"]
             spots = [(0, 0)]
             if p["role"] != "GK" and L < 40.0 and a > 0.2:
-                spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.2 + 0.04 * vision]
+                spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.07 * (vision - 3.0)]
                 if T["through"] > 0.02 and a > off - 0.15:
                     spots += [(9, 0), (17, 0)]
             for k, x in enumerate(spots):
                 loft, power = None, None
                 if k == 0:
-                    if L < 4.0 or L > 28.0 and dice(key + 300) > 0.5 + 0.035 * vision:
+                    if L < 4.0 or L > 28.0 and dice(key + 300) > 0.1 + 0.065 * vision:
                         continue
                     # to him: into his stride, he is there when it arrives
                     n = 7.0 + 0.36 * L
@@ -1194,7 +1194,8 @@ def decide(game_state, player_state, history):
     luck = MEM[6]
     sense = player_state["off_ball" if attacking else "positioning"]
     sense *= 0.0425 + 0.000075 * player_state["sprint_energy"]
-    asleep = luck > 0.8 + 0.2 * sense
+    lapse = max(0.0, 1.35 - 1.6 * sense)       # 0 for the best, 0.3 for an ordinary player, 0.7 for one who has no idea of it
+    asleep = luck > 1.0 - 0.2 * lapse
 
     # ---------- team shape ----------
     if attacking:
@@ -1409,7 +1410,7 @@ def decide(game_state, player_state, history):
             if len(row) > 1:
                 level = (sum(row) + adv(pos)) / (len(row) + 1)
                 # and nobody judges the line to the metre, some less than others
-                a = max(level - 0.045, min(level + 0.03, a)) + 0.04 * (luck - 0.5) * (1.4 - sense)
+                a = max(level - 0.045, min(level + 0.03, a)) + 0.04 * (luck - 0.5) * (0.4 + 0.7 * lapse + 0.04 * (13 - player_state["discipline"]))
                 home = at(a, y)
         # mark the nearest runner in my zone
         # a pressing team also takes away the short passes high up the pitch
@@ -1557,7 +1558,7 @@ def decide(game_state, player_state, history):
         # attack is built and 6% later, and walk most of the rest.
         if tick >= MEM[2] and not pressed and adv(pos) < max(adv(home), a) + 0.05 and off - ba < 0.36 and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             best, bs = None, GAP
-            if luck * 7.0 % 1.0 > 0.5 + 0.5 * sense:
+            if luck * 7.0 % 1.0 > 1.0 - 0.5 * lapse:
                 MEM[2] = tick + 40      # he does not see it this time
             elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12 and dist(p["position"], pos) < 15.0]:
                 for k in (0.0, 5.0, -5.0, 10.0, -10.0):
@@ -1589,9 +1590,9 @@ def decide(game_state, player_state, history):
     helpers = [q for _, q in sorted([(dist(p["position"], hub) - 7.0 * HUB.get(int(q.split("_")[-1]), 0.0), q) for q, p in mates if p["role"] != "GK" and q != man] + [(dist(pos, hub) - 7.0 * HUB.get(idx, 0.0), me_id)])][:3]
     helper = me_id in helpers and not asleep and not burst and line != "ST"     # near the box the attackers stay in it
     if man != MEM[8]:
-        MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * (1.0 - sense)))
+        MEM[8], MEM[5] = man, min(MEM[5], tick + int(8.0 * luck * lapse))
     if tick >= MEM[5]:
-        MEM[5] = tick + 4 + int(8.0 * luck * (1.0 - sense))      # how soon he looks around again
+        MEM[5] = tick + 4 + int(8.0 * luck * lapse)      # how soon he looks around again
         spots = [home, (home[0], home[1] + 5.0), (home[0], home[1] - 5.0), (home[0] - 4.0 * d, home[1]), (home[0] + 4.0 * d, home[1])]
         if line == "CB" and not helper:
             spots = spots[:3]       # he keeps the team together instead of dropping off to where he is all alone
@@ -1612,7 +1613,7 @@ def decide(game_state, player_state, history):
                 continue
             room, away = min(9.0, near_opp(t)), dist(t, hub)
             s = 0.4 * room + (80.0 if T["runner"] > 0.0 else 50.0) * value(t, player_state) - (0.12 if helper else 0.25) * m / T["roam"] - 0.2 * dist(t, pos)
-            s += 6.0 * (1.0 - sense) * (luck * 13.7 * k % 1.0)       # he misjudges it
+            s += 6.0 * lapse * (luck * 13.7 * k % 1.0)       # he misjudges it
             s += (10.0 if helper else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
             for q, p in mates:
                 if q != man:
