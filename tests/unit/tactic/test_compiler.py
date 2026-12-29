@@ -414,21 +414,22 @@ def test_nobody_shoots_from_his_own_half():
             assert type(result.action).__name__ != "Shoot", (x, y)
 
 
-def _shape_after_a_loss(right_back_x: float) -> dict:
+def _shape_after_a_loss(right_back_x: float, who=(5, 6, 7), team="", centre_backs_x=33.0, ball_x=60.0) -> dict:
     """Where the midfield of a 4-3-3 goes 5 s after the ball was lost, with the right-back far forward or in his place."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
-    ours = [(5, 34), (33, 14), (33, 27), (33, 41), (right_back_x, 58), (44, 24), (42, 36), (44, 46), (50, 12), (55, 34), (52, 60)]      # GK, LB, LCB, RCB, RB, LCM, DM, RCM, ...
+    ours = [(5, 34), (centre_backs_x, 14), (centre_backs_x, 27), (centre_backs_x, 41), (right_back_x, 58), (44, 24), (42, 36), (44, 46), (50, 12), (55, 34), (52, 60)]      # GK, LB, LCB, RCB, RB, LCM, DM, RCM, ...
     theirs = [(100, 34), (75, 60), (78, 40), (78, 28), (75, 8), (62, 20), (60, 34), (64, 50), (45, 62), (36, 33), (45, 6)]
     roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
     state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": False, "velocity": (0.0, 0.0),
                                      "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
     state["players"]["team_b_6"]["has_ball"] = True
-    state["ball"].update(position=(60.0, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_6", possession="team_b", path=[], height=0.0)
-    out, source = {}, compile_tactic("formation: 4-3-3\nformation_without_ball: 4-3-3")
-    for i in (5, 6, 7):
+    state["players"]["team_b_6"]["position"] = (ball_x, 34.0)
+    state["ball"].update(position=(ball_x, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_6", possession="team_b", path=[], height=0.0)
+    out, source = {}, compile_tactic(f"formation: 4-3-3\nformation_without_ball: 4-3-3\n{team}")
+    for i in who:
         sandbox, me = RestrictedPythonSandbox(timeout_ms=500.0), f"team_a_{i}"
         sandbox.compile(me, source)
         state.update(my_team="team_a", my_player_id=me, tick=200, ticks_remaining=10700, restart_kicker=None, restart=None, substitutions=None)
@@ -445,6 +446,13 @@ def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
     before = in_place[7]
     assert type(before).__name__ != "Move" or not (before.dx < -0.3 and before.dy > 0.3)
     assert type(forward[5]).__name__ != "Move" or forward[5].dy < 0.5, "only one of them goes"
+
+
+@pytest.mark.parametrize("marking", ["zonal", "mixed", "man_to_man"])
+def test_nobody_without_a_man_drops_far_behind_the_line(marking):
+    """The three others stand 40 m from their goal: the right-back at 38 m has no reason to run back alone."""
+    action = _shape_after_a_loss(38.0, (4,), f"team: {{marking: {marking}}}", centre_backs_x=40.0, ball_x=48.0)[4]
+    assert type(action).__name__ != "Move" or action.dx * action.speed > -0.3
 
 
 def test_the_number_ten_waits_between_the_lines():
