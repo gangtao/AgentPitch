@@ -1435,7 +1435,8 @@ def decide(game_state, player_state, history):
                 best = seen(him)
                 spot = (best[0] - d * T["gap"], best[1] + (gy - best[1]) * 0.08)
                 # nobody leaves his line for a man who is dropping off: he is somebody else's
-                ahead = adv(spot) - a - (LEAVE if line in ("CB", "FB", "WB") else 0.06) - 0.4 * T["man"]
+                # (a side that marks tightly steps out a little further, a loose one less)
+                ahead = adv(spot) - a - max(0.0, (LEAVE if line in ("CB", "FB", "WB") else 0.06) + 0.08 * (T["mark"] - 0.55)) - 0.4 * T["man"]
                 if ahead > 0.0 and (not hunt or line in ("CB", "FB", "WB")):
                     spot = (spot[0] - d * W * ahead, spot[1])
                 if line in ("CB", "FB", "WB") and T["man"] == 0.0:
