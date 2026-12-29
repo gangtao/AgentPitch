@@ -614,3 +614,9 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   .form-sect { padding: 16px 14px; }
   .form-page .side-picker { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
+
+/* Nothing in the list yet: its button is in the middle of the page. */
+.list-action-bar:has(+ .list-body > .list-empty-state) { display: none; }
+/* The cup, league or series in the address does not exist: only the note about it. */
+:is(#arena-detail-view, #cup-detail-view, #league-detail-view):has(.list-empty-state) > :not(:has(.list-empty-state)) { display: none; }
+:is(#arena-detail-view, #cup-detail-view, #league-detail-view) :has(> .list-empty-state) { display: block; border: 0; background: none; }

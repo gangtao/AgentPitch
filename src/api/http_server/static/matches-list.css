@@ -50,6 +50,9 @@
   margin-bottom: 32px;
 }
 
+.delete-option { display: flex; align-items: center; gap: 8px; margin-top: 14px; cursor: pointer; }
+.delete-option input { accent-color: var(--a); }
+
 /* ── Delete Confirmation Modal ──────────────────────────────────── */
 .delete-modal-overlay {
   position: fixed;

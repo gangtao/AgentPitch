@@ -5,7 +5,7 @@
 // last (issue #236). Every match has its own seed.
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
-import { count, esc, listRow, loadingRows } from './list-row.js';
+import { count, esc, listRow, notFound, loadingRows } from './list-row.js';
 import { loadLibrary, sidePicker, sideProblem } from './entrants.js';
 
 const FORM_KEY = 'ap_arena_lastForm';
@@ -57,7 +57,8 @@ async function openList() {
   $('arena-count').textContent = `${summaries.length} series`;
   list.innerHTML = summaries.length ? summaries.map(row).join('') : `
     <div class="list-empty-state">
-      <div class="empty-heading">No series yet. Let two teams play each other a few times.</div>
+      <div class="empty-heading">No series yet</div>
+      <div class="empty-subtext">Two teams play each other 3 or 5 times</div>
       <button class="btn btn-primary" onclick="location.hash='#/arena/new'">+ New series</button>
     </div>`;
 }
@@ -80,16 +81,14 @@ function row(s) {
 function deleteSeries(id) {
   const score = totalScore(summaries.find((s) => s.series_id === id) || {});
   const played = score.team_a + score.team_b + score.ties;
-  const cascade = played > 0 && window.confirm(
-    `Also delete the ${count(played, 'match', 'matches')} of this series?\n\nOK: delete the matches too\nCancel: keep them in Matches`);
   showDeleteConfirmModal({
     title: 'Delete this series?',
-    body: cascade ? `This deletes the series and its ${count(played, 'match', 'matches')} for good.`
-      : 'This deletes the series for good. Its matches stay in Matches.',
+    body: 'The result of the series is removed for good.',
+    option: played ? `Delete its ${count(played, 'match', 'matches')} as well` : '',
     onConfirm: async (ctx) => {
       ctx.setBusy('Deleting…');
       try {
-        const response = await fetch(`/api/arena/${encodeURIComponent(id)}${cascade ? '?cascade=true' : ''}`, { method: 'DELETE' });
+        const response = await fetch(`/api/arena/${encodeURIComponent(id)}${ctx.option() ? '?cascade=true' : ''}`, { method: 'DELETE' });
         if (!response.ok) throw new Error(`Server returned ${response.status}`);
         ctx.close();
         openList();
@@ -120,14 +119,15 @@ async function loadSeries() {
   try {
     const response = await fetch(`/api/arena/${encodeURIComponent(id)}`);
     if (response.ok) series = await response.json();
-    else problem = response.status === 404 ? 'This series does not exist. It may have been deleted.' : `Server returned ${response.status}`;
+    else if (response.status === 404) problem = 'none';
+    else problem = `Server returned ${response.status}`;
   } catch {
     problem = 'Could not load the series. Is the server running?';
   }
   if (seriesId !== id) return;
   if (problem) {
     series = null;
-    $('arena-series-header').innerHTML = `<div class="arena-not-found"><div class="arena-error-message">${esc(problem)}</div>
+    $('arena-series-header').innerHTML = problem === 'none' ? notFound('There is no such series', '#/arena') : `<div class="arena-not-found"><div class="arena-error-message">${esc(problem)}</div>
       <button class="btn btn-sm" onclick="arenaRetryDetail()">Retry</button></div>`;
     return;
   }

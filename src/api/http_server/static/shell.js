@@ -70,19 +70,22 @@ function activateSection(section, subsection = null) {
   }
   currentSection = section;
 
-  const title = page ? page.title : section.toUpperCase();
+  const title = page ? page.title : 'NOT FOUND';
   sectionTitle.textContent = shellSubtitle.textContent = title;
   document.title = `Agent Pitch — ${title}`;
   if (page) {
     try { localStorage.setItem(`ap_last_${page.workspace}`, window.location.hash); } catch { /* private mode */ }
+  }
+  {
+    const workspace = page ? page.workspace : 'play';
     for (const button of workspaceButtons) {
-      const active = button.dataset.workspace === page.workspace;
+      const active = button.dataset.workspace === workspace;
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     }
     for (const item of navItems) {
-      item.hidden = item.dataset.workspace !== page.workspace;
-      const active = item.id === `nav-${page.id}`;
+      item.hidden = item.dataset.workspace !== workspace;
+      const active = item.id === `nav-${page?.id}`;
       item.classList.toggle('active', active);
       if (active) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');

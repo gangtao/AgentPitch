@@ -38,6 +38,7 @@
 
 /* ── Status badge ───────────────────────────────────────────────*/
 .arena-running-dot {
+  margin-right: 6px;
   color: var(--amber, #f2c14b);
 }
 

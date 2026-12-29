@@ -259,7 +259,7 @@ function renderEmptyState() {
   listView.innerHTML = `
     <div class="list-empty-state">
       <div class="empty-heading">no matches yet</div>
-      <div class="empty-subtext">start your first one to see it here</div>
+      <div class="empty-subtext">Choose two teams and let them play</div>
       <button class="btn btn-primary btn-lg" onclick="navigateMatchesSubView('new')">+ Start a new match</button>
     </div>
   `;

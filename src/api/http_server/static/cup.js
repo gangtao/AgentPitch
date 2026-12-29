@@ -4,7 +4,7 @@
 
 import { entrantOptions, loadLibrary, teamGroups, toEntrant } from './entrants.js';
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
-import { count, esc, listRow, loadingRows, statusPill } from './list-row.js';
+import { count, esc, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';  // 'list' | 'detail' | 'new'
@@ -177,7 +177,8 @@ function renderCupList() {
   if (cupListData.length === 0) {
     listEl.innerHTML = `
       <div class="list-empty-state">
-        <div class="empty-heading">No cups yet — create your first tournament</div>
+        <div class="empty-heading">No cups yet</div>
+        <div class="empty-subtext">4 to 32 teams, the loser goes home</div>
         <button class="btn btn-primary" onclick="window.cupNavigateSubView('new')">+ New cup</button>
       </div>
     `;
@@ -256,12 +257,7 @@ function clearDetailPanels() {
 function renderCupNotFound(cupId) {
   const headerEl = document.getElementById('cup-detail-header');
   if (headerEl) {
-    headerEl.innerHTML = `
-      <div class="cup-not-found">
-        <div class="cup-error-message">Cup "${escapeHtml(cupId)}" not found — it may have been deleted</div>
-        <button class="btn btn-sm" onclick="window.cupNavigateSubView('list')">Back to list</button>
-      </div>
-    `;
+    headerEl.innerHTML = notFound('There is no such cup', '#/cup');
   }
 }
 
@@ -550,7 +546,7 @@ async function loadConfigsForCupPicker() {
       catch { return ''; }
     })();
 
-    selectEl.innerHTML = '<option value="">— select a config —</option>';
+    selectEl.innerHTML = '<option value="">Choose a config</option>';
     configs.forEach(cfg => {
       const name = typeof cfg === 'string' ? cfg : (cfg.name || cfg);
       const opt = document.createElement('option');
@@ -709,7 +705,7 @@ async function handleCupCreate() {
   }
 
   if (!configName) {
-    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = 'Please select a config.'; }
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = 'Choose a match config.'; }
     if (configEl) configEl.setAttribute('aria-invalid', 'true');
     return;
   }
