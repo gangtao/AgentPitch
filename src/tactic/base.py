@@ -48,8 +48,8 @@ RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and fro
 # How each line passes: fear of losing the ball, pull towards passes that take opponents out, towards the wing (+) or the middle (-)
 PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 0.7, 0.0),
           "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
-# Whom the others look for while the attack is built: the men at the back, on the outside too, and in the middle, seldom the striker with a man at his back
-SEEK = {"GK": 0.0, "CB": 0.010, "FB": 0.007, "WB": 0.007, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
+# Whom the others look for while the attack is built: the men at the back and in the middle, seldom the striker with a man at his back
+SEEK = {"GK": 0.0, "CB": 0.010, "FB": -0.004, "WB": -0.004, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
 # Throw-ins: who takes them (metres he may be further away than another man), and where the others offer themselves, by third of the
 # pitch: metres forward and into the pitch from the spot. One comes short, one goes down the line, one is behind the ball, one inside.
 THROWER = {"FB": 16.0, "WB": 16.0, "WM": 5.0, "WG": 2.0, "CB": -10.0, "ST": -14.0}
@@ -492,6 +492,8 @@ def decide(game_state, player_state, history):
                 if q == MEM[10] and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
                 place = int(q.split("_")[-1])
+                if a < 0.42 and S[place][0] in ("FB", "WB"):
+                    u += 0.016 * prob      # out of the own third the way leads over the full-backs: 4 of 10 real passes there go to the wing
                 u += (SEEK[S[place][0]] + 0.012 * HUB.get(place, 0.0)) * calm * prob
                 if place in T["to"]:
                     u += 0.02 * T["to"][place] * prob      # the man he has been told to look for
@@ -1186,6 +1188,8 @@ def decide(game_state, player_state, history):
             a = 0.2 * 0.5 + 0.8 * a
         wide = {"CB": 1.1, "FB": 1.05, "WB": 1.05}.get(line, 1.0) * T["width"] * T["wider"]
         slide = 0.22
+        if line in ("WG", "WM") and ba < 0.7 and T["inside"] >= 0 and T["wider"] <= 1.0 and [1 for x in (shape or S) if x[0] in ("FB", "WB")]:
+            wide *= 0.78      # the full-back has the line: the two are never one behind the other, or the ball only goes up and down it
     else:
         lo, hi = {"CB": (0.115, 0.67), "FB": (0.115, 0.68), "WB": (0.125, 0.69), "DM": (0.13, 0.50),
                   "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
