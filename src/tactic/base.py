@@ -1501,6 +1501,15 @@ def decide(game_state, player_state, history):
                     return run(spot, min(0.9, HURRY + 0.05 * late))
                 # stay with a man who is running away, or who could be played in
                 return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01)
+        if line in ("CB", "FB", "WB") and T["man"] > 0.0 and ba > 0.17:
+            # Nobody to mark: he goes with the others at the back, and not far behind them where he plays everybody onside.
+            row = [adv(pos)]
+            for q, p in mates:
+                n = int(q.split("_")[-1])
+                if n < len(shape or S) and (shape or S)[n][0] in ("CB", "FB", "WB") and dist(p["position"], cp) > 3.0 and abs(adv(p["position"]) - adv(pos)) < 0.14:
+                    row.append(adv(p["position"]))
+            if len(row) > 1:
+                home = at(max(a, min(ba - 0.03, sum(row) / len(row) - 0.045)), home[1])
         # get back into the line, the harder the further he is ahead of it
         late = (adv(pos) - adv(home)) * W
         if late > (1.5 if line in ("CB", "FB", "WB") else 3.0) and line != "ST":
