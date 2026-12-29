@@ -723,7 +723,7 @@
  "rule.injury_tackle_prob.unit": "概率，犯规时会放大",
  "rule.max_substitutions": "换人名额",
  "rule.max_substitutions.unit": "每队",
- "rule.min_player_separation": "球员最小间距",
+ "rule.min_player_separation": "身体接触距离",
  "rule.min_player_separation.unit": "米",
  "rule.offside_enabled": "越位",
  "rule.offside_enabled.unit": "足球规则第 11 章：越位球员触球判任意球",

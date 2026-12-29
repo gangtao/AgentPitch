@@ -216,10 +216,9 @@ class SimulationConfig(BaseModel):
     # touch. Never longer than action_cooldown_ticks.
     pickup_cooldown_ticks: int = Field(default=4, ge=0, le=120)
 
-    # Minimum distance between any two players, enforced post-movement-commit
-    # in ARE Phase 4 (per ADR-0017). Default 1.0u ≈ 1m on the 100m-wide field
-    # — matches real footballer diameter. Set to 0.0 to disable separation.
-    min_player_separation: float = Field(default=1.0, ge=0.0, le=5.0)
+    # Distance (m) at which two bodies touch: a man is about 0.5 m wide, his arms add a little.
+    # From there on they meet with their momentum (src/core/physics/contact.py). 0 = no contact at all.
+    min_player_separation: float = Field(default=0.6, ge=0.0, le=5.0)
 
     # ADR-0018 (2026-04-22): realism-pass tuning knobs.
     # Pass landing deviation max at skill=1; scaled down for higher skill via

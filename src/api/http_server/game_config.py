@@ -109,7 +109,7 @@ class GameConfig(BaseModel):
     goals_level: float = Field(default=1.0, ge=0.1, le=5.0, description="How easy it is to score: 1 = about as many goals as in a real match, whatever the length")
 
     # Source: SimulationConfig.min_player_separation
-    min_player_separation: float = Field(default=1.0, ge=0.0, le=5.0, description="Minimum distance between players")
+    min_player_separation: float = Field(default=0.6, ge=0.0, le=5.0, description="Distance at which two bodies touch")
 
     # ── G. Match rules ──
     # Source: SimulationConfig.offside_enabled (issue #31, IFAB Law 11)
