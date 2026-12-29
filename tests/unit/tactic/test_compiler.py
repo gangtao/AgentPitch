@@ -194,7 +194,7 @@ def test_every_ability_has_a_promise_that_is_measured():
     """tools/ability_check.py plays matches to see that an ability shows."""
     from src.foundation.config_models import PlayerConfig
     from tools.ability_check import PROMISES
-    others = {"player_id", "name", "role", "number", "penalty"}
+    others = {"player_id", "name", "role", "number", "penalty", "save"}
     assert set(PROMISES) == set(PlayerConfig.model_fields) - others
 
 

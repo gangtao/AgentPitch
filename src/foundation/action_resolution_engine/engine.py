@@ -1084,7 +1084,7 @@ class ActionResolutionEngine:
         }
 
     def _apply_health_drain(self, snap: dict, tick: int) -> None:
-        """Running makes tired, and the tiredness stays (issue #353).
+        """Running makes tired, and the tiredness stays (issue #355).
 
         Work grows with the square of the speed, so sprints count most and even
         standing about for a match costs a little. Stamina decides how much of it

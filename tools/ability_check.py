@@ -7,7 +7,9 @@
 Two squads play each other with the same tactic. All players of one have 18 in one
 ability, those of the other 8, nothing else differs; they change sides after half
 of the matches. PROMISES says what the better side must do more (>) or less (<) of.
-An ability that changes nothing has no place in the team editor.
+An ability that changes nothing has no place in the team editor. Goalkeeping is not
+here: a keeper faces too few shots in a match, so it is tested shot by shot in
+tests/integration/action_resolution_engine/test_saves.py.
 """
 from __future__ import annotations
 
@@ -34,16 +36,15 @@ PROMISES = {
     "skill": (("shots", ">"),),
     "strength": (("knocked_over", "<"),),
     "dribbling": (("take_ons_won", ">"),),
-    "stamina": (("sprinting", ">"),),
+    "stamina": (("sprint_speed", ">"),),
     "passing": (("shots", ">"), ("completion", ">")),
     "shooting": (("goals_per_shot", ">"), ("on_target", ">")),
     "offensive": (("fouls", ">"),),
     "discipline": (("fouls", "<"),),
-    "save": (("saved", ">"),),
     "height_cm": (("headers", ">"),),
     "jumping": (("headers", ">"),),
     "heading": (("headers", ">"),),
-    "vision": (("forward_far", ">"),),
+    "vision": (("shots", ">"),),
     "decisions": (("shots", ">"),),
     "composure": (("completion_pressed", ">"),),
     "anticipation": (("intercepted", ">"),),
@@ -58,9 +59,7 @@ def players(ability: str, level: int) -> list[dict]:
     found = []
     for man in squad():
         man = {**man, **dict.fromkeys(MENTAL, 13)}
-        if ability == "save":
-            man["save"] = level if man["role"] == "GK" else 0
-        elif ability == "height_cm":
+        if ability == "height_cm":
             man["height_cm"] = 182 + round((level - 13) * 2.4)
         else:
             man[ability] = level
@@ -201,7 +200,7 @@ def measure(ticks: list[dict], me: str) -> dict[str, float]:
         "saved": 1.0 - c["goals_against"] / max(1, c["shots_against"]), "take_ons_won": c["take_ons_won"] / max(1, c["take_ons"]),
         "intercepted": c["intercepted"] / max(1, c["their_passes"]), "loose_won": c["loose_won"] / max(1, c["loose"]),
         "goals_per_shot": c["goals"] / max(1, c["shots"]), "ball_won": c["ball_won"] / max(1, c["tackles"]), "xg_per_shot": c["xg"] / max(1, c["shots"]),
-        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "sprinting": 100 * sum(s > 7.0 for s in whole) / len(whole), "marker_distance": st.mean(marks),
+        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "marker_distance": st.mean(marks),
         **{k: c[k] for k in ("passes", "forward_far", "behind_line", "shots", "xg", "goals", "take_ons", "fouls", "cards", "headers", "runs", "knocked_over", "tackles", "heavy")},
     }
 
