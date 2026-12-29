@@ -169,7 +169,7 @@ def test_actions_other_than_move_do_not_move_players(mock_dependencies, sample_s
 
 
 def test_dribble_contest_formula(mock_dependencies, sample_snap):
-    """Dribble contest formula: attacker_power = (dribbling + speed)/2, prob = attacker_power / (attacker_power + defender.strength)."""
+    """Dribble contest formula: attacker_power = (dribbling + speed)/2, prob = attacker_power / (attacker_power + POKE * defender.strength)."""
     engine = ActionResolutionEngine(**mock_dependencies)
 
     # Configure PMS to return a dribble target
@@ -178,7 +178,7 @@ def test_dribble_contest_formula(mock_dependencies, sample_snap):
     # Mock hash_01 to return specific value for testing
     import src.foundation.action_resolution_engine.engine as engine_mod
     original_hash_01 = engine_mod.hash_01
-    engine_mod.hash_01 = MagicMock(return_value=0.4)
+    engine_mod.hash_01 = MagicMock(return_value=0.35)
 
     try:
         validated_actions = {
@@ -197,8 +197,8 @@ def test_dribble_contest_formula(mock_dependencies, sample_snap):
         # carrier = team_a_0: dribbling=10, speed=15
         # attacker_power = (10 + 15) / 2 = 12.5
         # defender = team_b_0: strength=16
-        # prob = 12.5 / (12.5 + 16) = 12.5 / 28.5 ≈ 0.439
-        # draw = 0.4 < prob ≈ 0.439 → SUCCESS, no transfer
+        # prob = 12.5 / (12.5 + 1.2 * 16) ≈ 0.394
+        # draw = 0.35 < prob ≈ 0.394 → SUCCESS, no transfer
         assert mock_dependencies["gsm"].transfer_possession.call_count == 0
         assert result == {"team_b_0"}  # Defender consumed by dribble
 

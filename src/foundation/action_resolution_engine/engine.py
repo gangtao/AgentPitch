@@ -54,13 +54,14 @@ BRAKING = 7.0            # m/s² of a man who runs and has to stop
 # How long a man who was fouled stays down.
 DOWN_SECONDS = 1.5
 RESTART_GRACE_TICKS = 100
+# Getting a toe to the ball is easier than keeping it: half of all real take-ons fail.
+POKE = 1.2
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
 # How much easier scoring is at the reference length, and how that changes with the length.
-POKE = 1.2      # getting a toe to the ball is easier than keeping it: half of all real take-ons fail
 FINISHING = 6.4
 FINISHING_BY_LENGTH = 1.8
 PASS_PRESSURE_RANGE = 3.0
