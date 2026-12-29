@@ -155,7 +155,7 @@ class TestSeverityCards:
         threshold arithmetic (red < red+yellow < 1)."""
         seen = set()
         for tick in range(3000):
-            if hash_01(42, tick, "team_b_1", "foul") >= 0.10:
+            if hash_01(42, tick, "team_b_1", "foul") >= 0.05:
                 continue
             _, records = self._run_foul_at(tick)
             seen.add(records["team_b_1"]["foul_severity"])

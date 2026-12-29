@@ -96,18 +96,16 @@ pip install -e .
 
 ## Quickstart
 
-**Nothing installed?** Each release from v0.8.0 on has a program for macOS, Windows and Linux that brings everything it needs, Python included, and works without the internet. Download it from the [releases](https://github.com/gangtao/AgentPitch/releases), unpack it, and start `agentpitch`; the browser opens by itself. The programs are not signed, so macOS and Windows ask at the first start; `README.txt` in the package says what to do. Teams, tactics and matches are kept in `AgentPitch` in your home folder. Only two things need more: models that write tactics (an API key, or a model on your computer) and strategies in Rust (the Rust compiler).
-
-One line, without cloning anything. With Docker, the latest release:
+One line, without cloning anything. With Docker:
 
 ```bash
 docker run --rm -p 8765:8765 -v "$PWD/data:/app/data" ghcr.io/gangtao/agentpitch:latest
 ```
 
-Or with [uv](https://docs.astral.sh/uv/), the newest version from the main branch (`--refresh` looks for a newer one than last time):
+Or with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --refresh --python 3.12 --from "agent-pitch[all] @ git+https://github.com/gangtao/AgentPitch" agent-pitch serve
+uvx --python 3.12 --from "agent-pitch[all] @ git+https://github.com/gangtao/AgentPitch" agent-pitch serve
 ```
 
 Both keep teams, strategies, and matches in the folder `data` where you run them. From a checkout:

@@ -33,13 +33,18 @@ The Game rules page controls simulation physics and rules for every match. These
 
 ### Match length
 
-A match is simulated in fewer minutes than the 90 it stands for. At **18 minutes** the 2026 clubs produce about as many shots, fouls, corners and goals as real matches. Ball and players always move at real speed, so the number of attacks depends on the length you choose:
+A match is simulated in fewer minutes than the 90 it stands for. Ball and players always move at real speed and teams play at a natural pace, so a short match has fewer of everything: at the default of **18 minutes** about a quarter of the fouls and corners and half of the shots of a real match. Only two things do not depend on the length:
 
-- **Reference Length** (`reference_minutes`, default `18`) is the length at which tiredness, injuries and fouls match a real game. In matches of another length the engine scales them: after 30 minutes players are as tired as after 18, and just as many get hurt. Set `0` to switch this off.
-- Success rates (passes, shots, duels, saves) never change with the length.
-- A strategy can do the same for its tempo: `tick + ticks_remaining` is the length of the match in ticks. The 2026 clubs alternate attacking phases with calm possession when a match lasts longer than 18 minutes.
-- At **45 minutes** the totals are the same, and players also run, walk and pass about as much as in reality. Such a match takes 2.5 times as long to simulate.
-- Matches shorter than 18 minutes have fewer chances and goals, in proportion to their length.
+- **Goals.** A match brings about as many as a real one, whatever its length, because scoring is easier the shorter it is: shots go nearer to where they were aimed, and keepers save fewer of them, above all from close range. **Goals** (`goals_level`, default `1`) makes it easier or harder.
+- **Tiredness and injuries.** After 18 minutes players are as tired as after 90, and as many get hurt.
+
+What to know when you change it:
+
+- **Reference Length** (`reference_minutes`, default `18`) is the length from which goals, tiredness and injuries are scaled. Set `0` to switch the scaling off: every shot is then as hard as the physics make it.
+- To compare with real matches, compare **per minute of play**. In a real match the ball is in play for about 56 of 90 minutes, in a simulated one almost all the time.
+- At **90 minutes** shots, fouls, corners and throw-ins come about as often per minute of play as in reality. Such a match takes five times as long to simulate.
+- Passes, duels and fouls never depend on the length.
+- A strategy sees the length as `tick + ticks_remaining`, in ticks. Described tactics slow down now and then when a match lasts longer than 18 minutes.
 
 ### B. Action mechanics
 
@@ -96,12 +101,12 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 |-------|---------|-------------|
 | Offside | `on` | IFAB Law 11: a free kick when an offside player plays a pass. |
 | Fouls and Cards | `on` | Challenges can be fouls: free kick, penalty, yellow or red card. |
-| Foul per Tackle | `0.34` | Chance that a tackle is a foul, for a player with `offensive` 10 and usual force. It grows in proportion to that rating and to the square of the `force` his strategy chooses. |
-| Foul when Dribbled Past | `0.4` | Chance that a defender who tackled and was dribbled past brings the carrier down. One who did not tackle does so 0.4 times as often. |
+| Foul per Tackle | `0.2` | Chance that an ordinary tackle is a foul, for a player with `offensive` 10 and usual force. It grows in proportion to that rating and to the square of the `force` his strategy chooses, and it is up to three times as high from behind and at speed, and less than half from the front. |
+| Foul when Dribbled Past | `0.22` | Chance that a defender who tackled and was dribbled past brings the carrier down; it depends on the challenge in the same way. One who did not tackle hardly ever does. |
 | Yellow Card Share | `0.18` | Share of fouls that bring a yellow card. |
 | Straight Red Share | `0.006` | Share of fouls that bring a red card. Two yellow cards also send a player off. |
 
-With these defaults an 18-minute match has about 23 fouls and 4 yellow cards, as many as a real one. Shorter matches have fewer of both.
+Whether a challenge is a foul depends on how it is made: most of all from behind, at speed and from too far away, seldom by a man who stands in the way. With these defaults an 18-minute match has about nine fouls and one or two yellow cards, a little more per minute of play than a real one.
 
 ### H. Realism
 
