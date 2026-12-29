@@ -458,7 +458,8 @@ window.Scene3D = (function () {
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform vec4 uField;         // length, width, goal width, size of the markings
     ${NOISE}${LIGHT}
-    float line(float d, float wide) { float f = max(fwidth(d), 1e-4); return clamp((wide - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * wide / f + 0.35); }
+    // A line far away is drawn a little wider than a point of the picture, and fainter: thinner ones break into dashes.
+    float line(float d, float wide) { float f = max(fwidth(d), 1e-4), w = max(wide, 0.7 * f); return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, wide / w * 0.6 + 0.4); }
     float box(vec2 p, vec2 at, vec2 half_) { vec2 q = abs(p - at) - half_; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
     void main() {
       vec2 p = vPos.xy, size = uField.xy; float k = uField.w, away = length(uEye - vPos);

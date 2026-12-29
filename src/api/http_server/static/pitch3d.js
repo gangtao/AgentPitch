@@ -14,7 +14,7 @@ window.Pitch3D = (function () {
     // yaw 90° looks across the pitch from the near touchline.
     // Far away and high up with a long lens, like the main camera in a stadium: the
     // players near the camera are then hardly larger than those on the far side.
-    tv:     { yaw: 90, pitch: 22, distance: 80, follow: 1, lens: 2.5 },
+    tv:     { yaw: 90, pitch: 22, distance: 80, follow: 1, lens: 2.5, sway: 13 },
     close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
     behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
     high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
@@ -59,8 +59,10 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      // Keep the picture on the pitch when the ball is near an edge.
-      const inset = (view.lens > 1.8 ? 26 : 14) * scale;
+      const lens = 1.15 * view.lens * Math.max(h, w * 0.5), d = view.distance * scale;
+      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
+      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
+      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const want = view.follow
         ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
            height / 2 + (scene.ball.y - height / 2) * (view.lens > 1.8 ? 0.62 : 0.8)]
@@ -69,8 +71,14 @@ window.Pitch3D = (function () {
       focus = focus
         ? [focus[0] + (want[0] - focus[0]) * ease, focus[1] + (want[1] - focus[1]) * ease]
         : want;
-      const yaw = view.yaw * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
-      const d = view.distance * scale;
+      // However fast it is, the ball does not leave the picture.
+      if (view.follow && Math.abs(Math.sin(view.yaw * Math.PI / 180)) > 0.7) {
+        const ball = Math.max(0, Math.min(width, scene.ball.x));
+        focus[0] = Math.max(ball - reach * 0.75, Math.min(ball + reach * 0.75, focus[0]));
+      }
+      // The television camera stands nearer to the halfway line and turns towards the goals.
+      const turn = (view.sway || 0) * Math.sin(view.yaw * Math.PI / 180) * (focus[0] / width - 0.5) * 2;
+      const yaw = (view.yaw + turn) * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
       const eye = [focus[0] + Math.cos(yaw) * Math.cos(pitch) * d,
                    focus[1] + Math.sin(yaw) * Math.cos(pitch) * d,
                    1 + Math.sin(pitch) * d];
@@ -81,7 +89,7 @@ window.Pitch3D = (function () {
       const flat = Math.hypot(f[0], f[1]) || 1e-6;
       const right = [-f[1] / flat, f[0] / flat, 0];
       const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
-      cam = { eye, f, right, up, w, h, zoom: 1.15 * view.lens * Math.max(h, w * 0.5) };
+      cam = { eye, f, right, up, w, h, zoom: lens };
     }
 
     // World → camera space: [sideways, upward, depth].
@@ -299,7 +307,7 @@ window.Pitch3D = (function () {
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, radarHit, radarMove, get preset() { return preset; } };
+    return { render, orbit, zoom, setPreset, radarHit, radarMove, project, get preset() { return preset; } };
   }
 
 
