@@ -145,7 +145,7 @@ Each entry shows the minute (point at it for the tick), the acting team and play
 | `PASS by Riverside #3, 24 m` | A pass into space or away from trouble, and how far it goes. |
 | `TACKLE by Hillcrest #3 wins the ball` | A tackle. `(loose ball)`: nobody has it yet; nothing: it failed. |
 | `DRIBBLE by Hillcrest #1 stolen by Riverside #2` | A dribble attempt that was intercepted. |
-| `CHALLENGE by Riverside #2 wins the ball from Hillcrest #1` | A challenge within half a second after a player got the ball. It counts as a tackle, not as a dribble. |
+| `CHALLENGE by Riverside #2 wins the ball from Hillcrest #1` | A challenge to a man who is not running at the defender: he has just got the ball, shields it, or turns away. It counts as a tackle, not as a dribble. |
 | `PARRY by Hillcrest #1 from Riverside #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
 | `HEADER by Riverside #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
 | `OFF THE CROSSBAR — shot by Riverside #9` | The ball hit the goal frame and stayed in play. |
@@ -177,7 +177,7 @@ The left column shows aggregate statistics for each team side by side:
 | Passes | Total pass actions executed. |
 | Tackles | Total tackle attempts. |
 | Tackles won | Tackles that successfully won possession. |
-| Dribbles | Dribble attempts (moves with the ball against a defender). |
+| Dribbles | Attempts to take on an opponent: running at him, or past him, towards the goal. Shielding the ball from him does not count. |
 | Dribbles won | Successful dribbles past an opponent. |
 | Saves held | Goalkeeper saves resulting in a clean catch. |
 | Saves parried | Goalkeeper saves that deflected the ball loose. |

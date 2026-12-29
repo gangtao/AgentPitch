@@ -54,6 +54,8 @@ BRAKING = 7.0            # m/s² of a man who runs and has to stop
 # How long a man who was fouled stays down.
 DOWN_SECONDS = 1.5
 RESTART_GRACE_TICKS = 100
+# A man on the ball who moves slower than this (m/s) shields it: he does not take anybody on.
+TAKE_ON_SPEED = 2.0
 # Getting a toe to the ball is easier than keeping it: half of all real take-ons fail.
 POKE = 1.2
 # An opponent this close puts the player on the ball under pressure.
@@ -1383,8 +1385,9 @@ class ActionResolutionEngine:
                     "dribble_result": "success",
                     "dribble_target": dribble_target,
                 }
-            if self._just_received(pid, tick):
-                # He is challenged while he takes the ball: a tackle, nobody is taken on.
+            if self._just_received(pid, tick) or not self._takes_on(carrier, defender, snap.get("field")):
+                # He is challenged while he takes the ball, or shields it, or runs away from the man:
+                # a tackle, nobody is taken on. ("first_touch" is the name of the mark since the first case.)
                 self._dribble_records[pid]["first_touch"] = True
             dribble_consumed.add(dribble_target)
 
@@ -1404,6 +1407,16 @@ class ActionResolutionEngine:
         """Less than half a second since the player got the ball?"""
         since = self.gsm.get_last_action_tick(pid)
         return isinstance(since, int) and 0 <= tick - since < FIRST_TOUCH_SECONDS * self._ticks_per_second()
+
+    def _takes_on(self, carrier: dict, defender: dict, field: dict | None) -> bool:
+        """Does he run at this man, or past him, towards the goal?"""
+        if not field:
+            return True
+        ahead = 1.0 if field[f"{'team_b' if carrier['team'] == 'team_a' else 'team_a'}_goal_x"] > field["width"] / 2.0 else -1.0
+        vx, vy = (v * self._ticks_per_second() for v in carrier["velocity"])
+        speed = math.hypot(vx, vy)
+        return (speed > TAKE_ON_SPEED and vx * ahead > 0.4 * speed
+                and (defender["position"][0] - carrier["position"][0]) * ahead > -0.3)
 
     def _heavy_touch(self, actions: dict, players: dict, contested: set[str], tick: int) -> None:
         """The faster a player runs with the ball, the easier he loses it on his own."""
