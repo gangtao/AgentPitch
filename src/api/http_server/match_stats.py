@@ -395,6 +395,12 @@ def _process_action(
                     taker_ps["shots_on_target"] += 1
         return  # foul restart: system record, no other counters
 
+    if details.get("held_too_long"):
+        rts = team_stats.get(details.get("restart_team", ""))
+        if rts is not None:
+            rts["oob_corners"] += 1
+        return
+
     # OOB restart — keyed to the team that takes the restart
     if details.get("out_of_bounds"):
         restart_type = details.get("restart_type", "")

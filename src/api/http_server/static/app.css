@@ -495,6 +495,38 @@ html, body {
   .stop-notice, .stop-notice .next { animation: none; }
 }
 
+/* Half-time and full-time: the score and the figures so far */
+.break-notice {
+  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
+  min-width: min(440px, 92%); max-width: 92%; padding: 18px 26px 16px;
+  background: #000; color: #fff; border-top: 4px solid var(--ink);
+  font-family: var(--font-disp); text-align: center; pointer-events: none; z-index: 5;
+  animation: breakIn 260ms ease-out;
+}
+.break-notice[hidden] { display: none; }
+.break-notice .what { font-size: 17px; font-weight: 600; color: #d5dae2; }
+.break-notice .result { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 14px; margin: 8px 0 12px; }
+.break-notice .team { font-size: 19px; font-weight: 700; line-height: 1.15; }
+.break-notice .team.a { text-align: right; }
+.break-notice .team.b { text-align: left; }
+.break-notice .goals { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.break-notice .colon { font-size: 26px; color: #6b7480; }
+.break-notice .goals.a { color: var(--a); }
+.break-notice .goals.b { color: var(--b); }
+.break-notice .figures { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.break-notice .figures th { font-weight: 400; color: #aab2bf; }
+.break-notice .figures td { width: 25%; font-weight: 600; }
+.break-notice .figures :is(td, th) { padding: 4px 0; border-top: 1px solid #23282f; }
+@keyframes breakIn { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 700px) {
+  .break-notice { padding: 10px 14px; }
+  .break-notice .goals { font-size: 30px; }
+  .break-notice .team { font-size: 15px; }
+  .break-notice .figures { font-size: 13px; }
+  .break-notice .figures :is(td, th) { padding: 2px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .break-notice { animation: none; } }
+
 /* Substitutions, in the lower corner like a caption on television */
 .sub-notice {
   position: absolute;
@@ -523,7 +555,7 @@ html, body {
 /* ── Scrubber ────────────────────────────────────────────── */
 .scrub {
   display: grid;
-  grid-template-columns: auto 1fr auto auto auto;
+  grid-template-columns: auto auto 1fr auto auto auto;
   align-items: center;
   gap: 14px;
   padding: 10px 20px;
@@ -545,6 +577,11 @@ html, body {
 }
 .scrub-btn:hover { background: var(--panel-3); }
 .scrub-btn.play { width: 38px; height: 38px; }
+/* Whose goals and cards are above the bar and whose below it */
+.scrub-teams { display: grid; gap: 4px; max-width: 130px; font-family: var(--font-disp); font-size: 12px; line-height: 1.25; text-align: right; }
+.scrub-teams span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.scrub-teams .a { color: var(--a); }
+.scrub-teams .b { color: var(--b); }
 .scrub-track {
   position: relative;
   height: 14px;
@@ -560,19 +597,52 @@ html, body {
   position: absolute;
   left: 0; top: 4px;
   height: 6px;
-  background: linear-gradient(90deg, var(--a), var(--b));
+  background: #8b95a5;
   pointer-events: none;
 }
 .scrub-markers { position: absolute; inset: 0; pointer-events: none; }
 .scrub-marker {
   position: absolute;
-  top: -2px;
-  width: 2px; height: 18px;
-  background: var(--ink-dimer);
-  opacity: 0.6;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.scrub-marker.goal.a { background: var(--a); opacity: 1; box-shadow: 0 0 6px var(--a); }
-.scrub-marker.goal.b { background: var(--b); opacity: 1; box-shadow: 0 0 6px var(--b); }
+/* Home above the bar, away below it, on a short stem in the team's colour */
+.scrub-marker:is(.goal, .yellow, .red) {
+  width: 18px; height: 23px;
+  margin-left: -9px;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 3;
+}
+.scrub-marker.a { top: -19px; }
+.scrub-marker.b { top: 10px; }
+.scrub-marker:is(.goal, .yellow, .red)::before {
+  content: ""; position: absolute; left: 8px; width: 2px; height: 7px;
+}
+.scrub-marker.a::before { bottom: 0; background: var(--a); }
+.scrub-marker.b::before { top: 0; background: var(--b); }
+.scrub-marker.goal { z-index: 4; }
+.scrub-marker.goal svg { position: absolute; left: 0; width: 18px; height: 18px; border-radius: 50%; }
+.scrub-marker.goal.a svg { top: 0; }
+.scrub-marker.goal.b svg { bottom: 0; }
+.scrub-marker:is(.yellow, .red)::after {
+  content: ""; position: absolute; left: 5px; width: 8px; height: 12px; border-radius: 1px; background: #ffd60a;
+}
+.scrub-marker.red::after { background: #e5202b; }
+.scrub-marker:is(.yellow, .red).a::after { top: 4px; }
+.scrub-marker:is(.yellow, .red).b::after { bottom: 4px; }
+.scrub-marker:hover { z-index: 6; }
+.scrub-marker.half { top: 0; width: 2px; height: 14px; margin-left: -1px; background: var(--ink-dim); }
+.scrub-tip {
+  position: absolute; bottom: 36px; max-width: min(420px, 80vw);
+  padding: 5px 9px; background: #000; color: #fff; border: 1px solid var(--line-2);
+  font-family: var(--font-disp); font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none; z-index: 7; transform: translateX(-50%);
+}
+.scrub-tip[hidden] { display: none; }
+.scrub-tip.start { transform: translateX(-12px); }
+.scrub-tip.end { transform: translateX(calc(-100% + 12px)); }
 /* Native range overlays the track but stays transparent — captures input */
 #scrub-bar {
   position: absolute;
@@ -814,8 +884,8 @@ html, body {
   .score-plate { gap: 8px; padding: 0 8px; }
   .chyron-stats, .clock-bar { padding: 0 12px; }
   .chyron-stats .stat-cell + .stat-cell { display: none; }
-  .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; }
-  .scrub #level-pill { grid-column: 1 / 3; justify-self: start; }
+  .scrub { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 14px; }
+  .scrub #level-pill { grid-column: 1 / 4; justify-self: start; }
   .scrub #speed-pill { justify-self: end; }
 }
 
@@ -845,9 +915,10 @@ html, body {
   .goal-chyron { padding: 12px 20px; }
   .goal-chyron .word { font-size: 36px; }
 
-  .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 10px; padding: 8px 10px; }
+  .scrub { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 10px; padding: 8px 10px; }
+  .scrub-teams { max-width: 64px; font-size: 10px; }
   .scrub .tick-count { min-width: 0; }
-  .scrub #level-pill { grid-column: 1 / 3; justify-self: start; }
+  .scrub #level-pill { grid-column: 1 / 4; justify-self: start; }
   .scrub #speed-pill { justify-self: end; }
   .scrub .speed-pill button { min-width: 0; padding: 0 8px; font-size: 10px; }
 
