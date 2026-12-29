@@ -1517,7 +1517,8 @@ def decide(game_state, player_state, history):
         return shift(apart(home), adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
-    edge = off - 0.022 + 0.015 * T["behind"]
+    # While the ball is far away he keeps a little more distance: the line can step up at any moment.
+    edge = off - 0.022 + 0.015 * T["behind"] - 0.05 * max(0.0, min(0.5, off - ba) - 0.15)
     if ba > 0.25:
         # The striker plays on the shoulder of the last defender, the wingers just behind. But only as far up as the team
         # can reach them: in real matches the whole side is 33 to 36 m long, and with a deep defence there is room in front of it.
@@ -1582,7 +1583,8 @@ def decide(game_state, player_state, history):
         # Nobody knows when the pass comes: who starts too early is offside. He starts from his place, not from where the last run
         # has left him, and only when a pass can reach him: in real matches forwards run forward fast for 2% of the time while the
         # attack is built and 6% later, and walk most of the rest.
-        if tick >= MEM[2] and not pressed and adv(pos) < max(adv(home), a) + 0.05 and off - ba < 0.36 and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
+        # Close to the goal line there is nothing to run into.
+        if tick >= MEM[2] and not pressed and off < 0.9 and adv(pos) < off + 0.01 and adv(pos) < max(adv(home), a) + 0.05 and off - ba < 0.36 and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             best, bs = None, GAP
             if luck * 7.0 % 1.0 > 1.0 - 0.8 * lapse:
                 MEM[2] = tick + 40      # he does not see it this time
@@ -1595,13 +1597,21 @@ def decide(game_state, player_state, history):
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
                 MEM[2] = MEM[1] + T["rest"] * (1.0 if line == "ST" else 0.8) * (1.5 if ba < 0.42 else 1.0) * min(1.0, 0.1 + tempo)
-        if own_ball and adv(pos) > off + 0.022 or adv(pos) > ba + 0.42:
+        if own_ball and adv(pos) > off + 0.012 or adv(pos) > ba + 0.42 or adv(pos) > max(0.92, ba):
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
+            played = cid is None and bv[0] * d > 0.5
+            if not played and adv(pos) + 5.0 * player_state["velocity"][0] * d / W > off - 0.004:
+                # The pass is not on its way yet: he bends his run along the line of the defenders, and goes when it is played.
+                HASTE[0] = 1.0
+                return go(at(off - 0.012, pos[1] + (7.0 if MEM[3] > pos[1] or MEM[3] == pos[1] and pos[1] < gy else -7.0)), 0.75)
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.1)
-    if own_ball and cid != me_id and adv(pos) > max(off, ba, 0.5) + 0.012 and line in ("ST", "WG", "WM", "AM", "CM"):
+    level = max(off, ba, 0.5)
+    late_ = (adv(pos) - level) * W
+    if cid != me_id and late_ > 0.5 and (own_ball or ball["velocity"][0] * d < 0.5 or ba > adv(pos)):
         # offside he is of no use to anybody: back at once, in an arc across the line of the defenders
-        return run(at(max(off, ba, 0.5) - 0.012, pos[1] + (4.0 if pos[1] < bp[1] else -4.0)), 0.62)
+        HASTE[0] = 1.0
+        return run(at(level - 0.02, pos[1] + (4.0 if pos[1] < bp[1] else -4.0)), min(0.9, 0.45 + 0.06 * late_))
     if tick < MEM[25] and cid != me_id and dist(pos, hub) < 25.0:
         # after his throw-in he steps onto the pitch and stays near the line: whoever got the ball can give it back to him
         return go((pos[0] + 0.15 * (hub[0] - d * 5.0 - pos[0]), 4.0 if pos[1] < cy else H - 4.0), 0.3)
