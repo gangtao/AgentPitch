@@ -22,16 +22,16 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 
 | Field | Description |
 |-------|-------------|
-| **Home / Away** | The two teams. Each brings its players and plays the strategy it has in [Design → Teams](config.md#teams). |
-| **Match config** | Pitch, duration and seed (see [Match configs](config.md#match-configs)). Its two teams are filled in if you have not chosen any. |
+| **Match config** | The conditions: players per side, length, pitch and seed (see [Match configs](config.md#match-configs)). The line below shows them. |
+| **Home / Away** | The two teams. Each brings its players and plays the strategy it has in [Design → Teams](config.md#teams). Only teams that start with as many players as the config says are in the lists. |
 | **Seed** | Optional. The same seed with the same teams, strategies and config gives the same match again. |
 | **Match ID** | Name of this match, filled in for you. Letters, digits, dashes and underscores. |
 
-The form remembers your choices for the next match.
+The form remembers your choices for the next match. The first time it suggests two teams, so that you can start at once. If you change to a config with another number of players, it offers other teams, and brings yours back when they fit again.
 
 ### What a team plays
 
-A team and its strategy belong together, so there is nothing else to choose. Below each chosen team stand the name of its strategy and, for a [described tactic](tactics.md), the formation and the first line of the description. **Change in Design** opens the team, where you can give it another strategy. This is the same in the arena, in cups and leagues, and in match configs.
+A team and its strategy belong together, so there is nothing else to choose. Below each chosen team stand the name of its strategy and, for a [described tactic](tactics.md), the formation and the first line of the description. **Change in Design** opens the team, where you can give it another strategy. This is the same in the arena and in cups and leagues.
 
 A team without a strategy, or whose strategy has been deleted, cannot play. The form says why, and the link beside it leads to the team. Nothing else is played in its place.
 

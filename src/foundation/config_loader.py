@@ -78,7 +78,8 @@ def load_config(path: str, teams: dict[str, str] | None = None) -> "MatchConfig"
 
     Args:
         path: Filesystem path to YAML configuration file
-        teams: Teams that play instead of those in the file, e.g. {"team_a": "red"}
+        teams: Who plays, e.g. {"team_a": "red", "team_b": "blue"}. Only a file from
+            before names teams itself; then these play instead.
 
     Returns:
         Immutable MatchConfig instance ready for simulation use
@@ -116,13 +117,14 @@ def _check_required_sections(raw: dict, path: str) -> None:
     """
     for section in REQUIRED_SECTIONS:
         if section not in raw:
-            raise ConfigError(f"{os.path.basename(path)} is missing required section: {section}")
+            hint = ". A match config does not say who plays: use --team-a and --team-b" if section.startswith("team_") else ""
+            raise ConfigError(f"{os.path.basename(path)} is missing required section: {section}{hint}")
 
 
 def _preprocess(raw: dict, match_path: str) -> dict:
     """Apply role defaults, assign player IDs, read API keys per team.
 
-    `team_a` and `team_b` in the match YAML are team-id slugs that resolve to
+    `team_a` and `team_b` are team-id slugs that resolve to
     `<configs_dir>/teams/<slug>.yaml`. Inline team dicts are rejected with a
     migration hint.
     """

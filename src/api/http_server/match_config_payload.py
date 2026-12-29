@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class MatchSection(BaseModel):
     model_config = ConfigDict(frozen=True)
+    players_per_side: Optional[int] = Field(default=None, ge=5, le=11)
+    """Players a team starts with. None: a config from before, where the two teams decide."""
     seed: int = Field(ge=0, le=2**31 - 1)
     tick_rate: int = Field(ge=1, le=60)
     duration_minutes: int = Field(ge=1, le=120)
@@ -44,11 +46,10 @@ class MatchConfigPayload(BaseModel):
 
     Schema is post-ADR-0021: NO llm_provider / llm_model fields anywhere.
 
-    `team_a` / `team_b` are team-id slugs referencing
-    ``<data_home>/configs/teams/<slug>.yaml`` (per the team-config split).
-    Roster details live entirely in those team YAMLs; the match config only
-    points at them. The PUT handler additionally verifies that both slugs
-    exist on disk before saving.
+    A config holds the conditions of a match, not who plays (issue #328).
+    `team_a` / `team_b` are in configs from before: slugs of
+    ``<data_home>/configs/teams/<slug>.yaml``, for `agent-pitch run --config`.
+    The interface neither shows nor sends them.
 
     `simulation` and `output` are Optional. Both are runtime concerns supplied
     at match-start time:
@@ -62,5 +63,6 @@ class MatchConfigPayload(BaseModel):
     match: MatchSection
     simulation: Optional[SimulationSection] = None
     output: Optional[OutputSection] = None
-    team_a: str = Field(pattern=r"^[a-z0-9_-]+$")
-    team_b: str = Field(pattern=r"^[a-z0-9_-]+$")
+    team_a: Optional[str] = Field(default=None, pattern=r"^[a-z0-9_-]+$")
+    team_b: Optional[str] = Field(default=None, pattern=r"^[a-z0-9_-]+$")
+

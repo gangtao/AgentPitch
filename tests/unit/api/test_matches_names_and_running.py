@@ -54,7 +54,7 @@ def test_a_match_that_is_being_played_is_listed_with_its_teams(client):
     process = mock.MagicMock(pid=1)
     process.poll.return_value = None
     with mock.patch("subprocess.Popen", return_value=process):
-        assert client.post("/api/matches", json={"config_name": "11v11", "match_id": "m1"}).status_code == 202
+        assert client.post("/api/matches", json={"config_name": "11v11-18min", "match_id": "m1", "team_a": "red", "team_b": "blue"}).status_code == 202
     [row] = client.get("/api/matches/running").json()
     assert (row["match_id"], row["team_names"]) == ("m1", {"team_a": "Red Lions", "team_b": "Blue Sharks"})
     assert client.get("/api/matches/m1/status").json()["team_names"] == row["team_names"]
@@ -68,5 +68,5 @@ def test_a_strategy_for_today_does_not_change_the_name_on_the_scoreboard(client)
     process = mock.MagicMock(pid=1)
     process.poll.return_value = None
     with mock.patch("subprocess.Popen", return_value=process):
-        client.post("/api/matches", json={"config_name": "11v11", "match_id": "m1", "team_a": "red", "strategy_a": "press"})
+        client.post("/api/matches", json={"config_name": "11v11-18min", "match_id": "m1", "team_a": "red", "team_b": "blue", "strategy_a": "press"})
     assert client.get("/api/matches/running").json()[0]["team_names"]["team_a"] == "Red Lions"

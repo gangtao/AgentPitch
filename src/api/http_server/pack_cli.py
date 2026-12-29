@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--name", required=True)
     c.add_argument("--version", required=True)
     c.add_argument("--kind", choices=tactics_pack.KINDS, default="collection")
-    c.add_argument("--config", action="append", default=[], metavar="NAME", help="also include this match config")
+    c.add_argument("--config", action="append", default=[], metavar="NAME", help="also include this match config; not needed to play the teams")
     for text in ("season", "author", "description", "license"):
         c.add_argument(f"--{text}")
     c.add_argument("--languages", metavar="FOLDER", help="folder with the names and notes in other languages: zh.yaml, ...")

@@ -151,6 +151,7 @@ def test_the_scoreboard_names_the_strategy_and_its_model():
     text = lambda js: context.eval(f"_strategyText({js})")  # noqa: E731
     assert text("{name: 'press', provider: 'manual', model: 'hand-written', language: 'python'}") == "press"
     assert text("{name: 'press', provider: 'x', model: 'some-model'}") == "press · some-model"
+    assert text("{name: 'press', provider: 'pack', model: 'river-league-2026'}") == "press"     # not the id of the pack
     assert text("undefined") == ""
 
 

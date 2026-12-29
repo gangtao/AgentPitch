@@ -23,7 +23,7 @@ Fill in the setup form and click **Start Cup** (scroll down past the team list t
 | Field | Description |
 |-------|-------------|
 | **Cup Name** | A display name for the tournament, e.g. `Python CUP 11vs11`. Up to 64 characters. |
-| **Config** | The match configuration applied to every match in the bracket (pitch, duration, seed). |
+| **Config** | The [conditions](config.md#match-configs) of every match in the bracket: players per side, length, pitch. Only teams with that number of starting players are offered. |
 | **Bracket Size** | Number of competing teams: **4**, **8**, **16**, or **32**. Determines how many rounds the bracket has. |
 | **Who plays** | One team per place, each with its players and its strategy. Below the team stands [what it plays](matches.md#what-a-team-plays). **Draw** fills the places with teams of an installed [pack](packs.md). |
 

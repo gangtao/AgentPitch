@@ -67,5 +67,32 @@ def test_forms_kept_by_older_versions(run):
 
 
 def test_a_new_form_has_a_config(run):
-    assert run("[usualConfig(['5v5', '11v11'], 'gone'), usualConfig(['5v5', '11v11'], '5v5'), usualConfig(['cup']), usualConfig([])]") == [
-        "11v11", "5v5", "cup", ""]
+    assert run("[usualConfig(['5v5', '11v11-18min'], '11v11'), usualConfig(['5v5', '11v11-18min'], '5v5'), usualConfig(['cup']), usualConfig([])]") == [
+        "11v11-18min", "5v5", "cup", ""]
+
+
+def test_only_teams_with_the_players_for_the_config_are_offered(run):
+    options = run("[11, 5, 7, null].map((n) => TEAMS_IN(teamOptions('otters', n)))".replace(
+        "TEAMS_IN", "((html) => [...html.matchAll(/<option value=.(\\w+)./g)].map((m) => m[1]))"))
+    assert options == [["otters", "badgers", "herons"], ["wolves"], [], ["otters", "badgers", "wolves", "herons"]]
+    assert "Teams that start with 5 players: 1 of 4." in run("configHelp({ summary: { players: 5, duration_min: 18, field_w: 60, field_h: 40 } })")
+
+
+SIDES = """(() => {
+  const root = (id) => ({ id, select: {}, set innerHTML(html) { this.html = html; this.select = { focus() {} }; }, querySelector() { return this.select; } });
+  const roots = { a: root('a'), b: root('b') }, seen = [];
+  const sides = sidePickers(roots, %s, () => {});
+  const shown = () => Object.values(sides.read()).map((side) => side.team);
+  const pick = (side, value) => roots[side].select.onchange({ target: { value } });
+  %s
+  return seen;
+})()"""
+
+
+def test_teams_follow_the_config_and_come_back(run):
+    # nothing chosen: two that can play; five a side: nobody can (wolves have no strategy); and back again
+    assert run(SIDES % ("{}", "for (const n of [11, 5, 11]) { sides.setPlayers(n); seen.push(shown()); }")) == [
+        ["otters", "herons"], ["", ""], ["otters", "herons"]]
+    assert run(SIDES % ("{ a: { team: 'otters' }, b: { team: 'gone' } }",
+                        "sides.setPlayers(11); pick('b', 'badgers'); sides.setPlayers(5); seen.push(shown()); sides.setPlayers(11); seen.push(shown());")) == [
+        ["", ""], ["otters", "badgers"]]

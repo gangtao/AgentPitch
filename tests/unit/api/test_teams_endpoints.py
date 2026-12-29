@@ -178,8 +178,8 @@ def test_delete_team_missing_returns_404(client):
     assert "not found" in resp.json()["detail"]
 
 
-def test_delete_team_409_when_referenced_by_match_config(client, temp_dir):
-    """DELETE should refuse with 409 when a match config references this slug."""
+def test_a_team_in_a_config_from_before_can_be_deleted(client, temp_dir):
+    """A config holds conditions; teams in old ones do not hold a team back (issue #328)."""
     teams_dir = temp_dir / "configs" / "teams"
     teams_dir.mkdir(parents=True)
     with open(teams_dir / "red.yaml", "w") as f:
@@ -195,12 +195,9 @@ def test_delete_team_409_when_referenced_by_match_config(client, temp_dir):
     with open(configs_dir / "example.yaml", "w") as f:
         yaml.safe_dump(match_yaml, f)
 
-    resp = client.delete("/api/config/teams/red")
-    assert resp.status_code == 409
-    assert "referenced" in resp.json()["detail"]
-    assert "example" in resp.json()["detail"]
-    # Team file must still exist
-    assert (teams_dir / "red.yaml").exists()
+    assert client.delete("/api/config/teams/red").status_code == 200
+    assert client.get("/api/config/match").json()[0]["summary"]["players"] is None
+
 
 
 def test_bench_round_trips_and_is_omitted_when_absent(client):

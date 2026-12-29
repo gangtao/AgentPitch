@@ -6,7 +6,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { esc, listRow, notFound, loadingRows, strategyName } from './list-row.js';
-import { loadLibrary, sidePicker, sideProblem, usualConfig } from './entrants.js';
+import { configHelp, configOptions, loadConfigs, loadLibrary, sidePickers, sideProblem } from './entrants.js';
 
 const FORM_KEY = 'ap_arena_lastForm';
 const $ = (id) => document.getElementById(id);
@@ -220,15 +220,14 @@ function closeStream() {
 
 // ── New series ──────────────────────────────────────────────────
 
-let sides = {};
+let sides = null;
 const savedForm = () => { try { return JSON.parse(localStorage.getItem(FORM_KEY)) || {}; } catch { return {}; } };
 
 function readForm() {
   return {
     format: document.querySelector('input[name="series-format"]:checked')?.value || '3-match',
     config_name: $('arena-config-select').value,
-    a: sides.a?.read(),
-    b: sides.b?.read(),
+    ...sides?.read(),
     seed: $('arena-seed').value.trim(),
   };
 }
@@ -248,19 +247,14 @@ async function openForm() {
   form.onsubmit = (event) => { event.preventDefault(); startSeries(); };
   $('arena-cancel-btn').onclick = () => { location.hash = '#/arena'; };
   try {
-    const [response] = await Promise.all([fetch('/api/config/match'), loadLibrary()]);
-    if (!response.ok) throw new Error(`Server returned ${response.status}`);
-    const configs = await response.json();
+    const [configs] = await Promise.all([loadConfigs(), loadLibrary()]);
     const select = $('arena-config-select');
-    const last = usualConfig(configs.map(({ name }) => name), saved.config_name);
-    select.innerHTML = `<option value="">${tr('play.choose_config')}</option>`
-      + configs.map(({ name }) => `<option value="${esc(name)}"${name === last ? ' selected' : ''}>${esc(name)}</option>`).join('');
-    const changed = () => { formError(''); keepForm(); };
-    sides = { a: sidePicker($('arena-side-a'), tr('match.home'), saved.a, changed), b: sidePicker($('arena-side-b'), tr('match.away'), saved.b, changed) };
+    select.innerHTML = configOptions(configs, saved.config_name);
+    sides = sidePickers({ a: $('arena-side-a'), b: $('arena-side-b') }, saved, () => { formError(''); keepForm(); });
     const config = () => {
-      const teams = configs.find(({ name }) => name === select.value)?.summary.teams;
-      sides.a.teamIfEmpty(teams?.team_a);
-      sides.b.teamIfEmpty(teams?.team_b);
+      const chosen = configs.find(({ name }) => name === select.value);
+      $('arena-config-help').textContent = configHelp(chosen);
+      sides.setPlayers(chosen?.summary.players);
     };
     select.onchange = config;
     config();

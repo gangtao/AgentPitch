@@ -4,7 +4,7 @@
 
 import { showDeleteConfirmModal } from './modals.js';
 import { esc, listRow, notFound } from './list-row.js';
-import { loadLibrary, playsHtml, teamOptions } from './entrants.js';
+import { conditionsText } from './entrants.js';
 
 // ── State ───────────────────────────────────────────────────────
 let rootElement = null;
@@ -97,7 +97,7 @@ async function renderListSubView() {
     const configs = await fetchMatchConfigs();
 
     const configRowsHTML = configs.map(({ name, summary, modified_iso: when }) => listRow({
-      id: name, tag: 'data-config', title: esc(name), detail: esc(createSummaryString(summary)), when,
+      id: name, tag: 'data-config', title: esc(name), detail: esc(conditionsText(summary)), when,
       label: tr('config.one', { name }), open: `window.configMatchTab.openEditor('${name}')`,
       actions: [{ name: tr('common.edit'), run: `window.configMatchTab.openEditor('${name}')` }, { name: tr('common.delete'), danger: true, run: `window.configMatchTab.askDelete('${name}')` }],
     })).join('');
@@ -153,22 +153,6 @@ function setupListEventHandlers() {
   });
 }
 
-function createSummaryString(summary) {
-  // Team-vs-team count: "11v11" (or asymmetric like "5v6"). Falls back to the
-  // legacy players_per_team field for older API responses that lack player_count.
-  const countA = summary.player_count?.team_a ?? summary.players_per_team ?? '?';
-  const countB = summary.player_count?.team_b ?? summary.players_per_team ?? '?';
-  const matchup = `${countA}v${countB}`;
-
-  // Formations rendered with hyphens preserved, joined by "vs" so the team
-  // boundary is unambiguous (avoids "2-1-1-2-1-1" which reads as one formation).
-  const formA = summary.formation?.team_a || '?';
-  const formB = summary.formation?.team_b || '?';
-  const formations = tr('matches.versus', { a: formA, b: formB });
-
-  return `${matchup} · ${formations} · ${tr('config.size', { minutes: summary.duration_min, width: summary.field_w, height: summary.field_h })}`;
-}
-
 // ── Editor Sub-view ─────────────────────────────────────────────
 async function renderEditorSubView(configName) {
   if (!rootElement) return;
@@ -179,7 +163,8 @@ async function renderEditorSubView(configName) {
     // runtime concerns supplied at match-start time). Keeping them in
     // currentFormData would dirty-mark the form on every render and ship
     // stale values back on save.
-    const { simulation: _s, output: _o, ...clean } = config;
+    // Teams are in configs from before; they are chosen when a match starts.
+    const { simulation: _s, output: _o, team_a: _a, team_b: _b, ...clean } = config;
     currentFormData = clean;
     savedForm = JSON.stringify(clean);
 
@@ -199,8 +184,6 @@ async function renderEditorSubView(configName) {
     `;
 
     setupEditorEventHandlers(configName);
-    // Populate team-slug dropdowns from /api/config/teams (async, non-blocking).
-    _populateTeamPickers();
 
   } catch (error) {
     console.error('[config-match] Failed to load config for editing:', error);
@@ -235,6 +218,7 @@ function setupEditorEventHandlers(configName) {
 // ── New Sub-view ────────────────────────────────────────────────
 function renderNewSubView() {
   if (!rootElement) return;
+  ownName = false;
 
   // Pre-fill with sensible defaults
   const defaultConfig = createDefaultConfig();
@@ -253,7 +237,6 @@ function renderNewSubView() {
           type="text"
           id="config-name-input"
           class="ipt"
-          placeholder="match_config_name"
           pattern="[A-Za-z0-9_-]{1,64}"
           maxlength="64"
           spellcheck="false"
@@ -272,9 +255,9 @@ function renderNewSubView() {
   // Mark this as a "New" form (no existing config name yet)
   currentEditingConfigName = null;
 
+  proposeName();
   setupNewEventHandlers();
-  // Populate team-slug dropdowns from /api/config/teams (async, non-blocking).
-  _populateTeamPickers();
+  fetchTakenNames();
 }
 
 function setupNewEventHandlers() {
@@ -287,6 +270,7 @@ function setupNewEventHandlers() {
   const nameInput = rootElement.querySelector('#config-name-input');
   if (nameInput) {
     nameInput.addEventListener('input', () => {
+      ownName = !!nameInput.value;
       validateNameInput(nameInput);
       _emitDirtyState();
     });
@@ -322,11 +306,12 @@ function validateConfigName(name) {
 
 // id, field (its label and unit are texts), min, max, step
 const MATCH_FIELDS = [
+  ['players', 'players_per_side', 5, 11, 1],
   ['duration', 'duration_minutes', 1, 90, 1],
-  ['seed', 'seed', 0, 2147483647, 1],
-  ['tick-rate', 'tick_rate', 1, 60, 1],
   ['field-width', 'field_width', 50, 200, 0.1],
   ['field-height', 'field_height', 30, 120, 0.1],
+  ['tick-rate', 'tick_rate', 1, 60, 1],
+  ['seed', 'seed', 0, 2147483647, 1],
 ];
 
 // ── Form Rendering ──────────────────────────────────────────────
@@ -341,7 +326,7 @@ function renderConfigForm(config) {
             ${MATCH_FIELDS.map(([id, key, min, max, step]) => `
             <div class="form-field-row">
               <label class="field-label" for="${id}">${tr(`config.field.${key}`)}</label>
-              <input type="number" id="${id}" class="ipt ipt-num" value="${config.match[key]}" min="${min}" max="${max}" step="${step}" data-field="match.${key}" />
+              <input type="number" id="${id}" class="ipt ipt-num" value="${config.match[key] ?? ''}" min="${min}" max="${max}" step="${step}" data-field="match.${key}" />
               <span class="unit-label">${tr(`config.field.${key}.unit`)}</span>
             </div>`).join('')}
             <!-- match_id is per-run, supplied at match-start time (Matches'
@@ -354,57 +339,45 @@ function renderConfigForm(config) {
              overlays them onto MatchConfig at match-start so saved match
              configs no longer carry their own copy. -->
 
-        <!-- Team selection: pick a team slug for each side. Rosters are
-             and strategies are managed in Design → Teams — this editor only
-             stores references. Field markup mirrors the MATCH PARAMETERS
-             rows above: .form-field-row > .field-label + .sel control. -->
-        <section class="form-section">
-          <div class="section-header">
-            <span class="section-title">${tr('page.teams')}</span>
-          </div>
-          <div class="form-field-row">
-            <label class="field-label" for="match-team-a">${tr('match.home')}</label>
-            <div class="match-team"><select id="match-team-a" class="sel"></select><div id="match-team-a-plays"></div></div>
-          </div>
-          <div class="form-field-row">
-            <label class="field-label" for="match-team-b">${tr('match.away')}</label>
-            <div class="match-team"><select id="match-team-b" class="sel"></select><div id="match-team-b-plays"></div></div>
-          </div>
-          <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
-            ${tr('config.teams_help', { link: `<a href="#/config/teams" style="color: var(--a);">${tr('nav.design')} → ${tr('nav.teams')}</a>` })}
-          </p>
-        </section>
+        <p class="config-hint">${tr('config.help')}</p>
       </div>
     </div>
   `;
 }
 
-/** Fill the two lists of teams, and show below each what the chosen team plays. */
-async function _populateTeamPickers() {
-  try {
-    await loadLibrary();
-  } catch (error) {
-    console.error('[config-match] teams:', error);
-    return;
-  }
-  for (const side of ['a', 'b']) {
-    const select = document.getElementById(`match-team-${side}`);
-    if (!select) return;          // the form was left in the meantime
-    const show = () => { document.getElementById(`match-team-${side}-plays`).innerHTML = playsHtml(select.value); };
-    select.innerHTML = teamOptions(currentFormData[`team_${side}`]);
-    select.onchange = () => { currentFormData[`team_${side}`] = select.value; show(); _emitDirtyState(); };
-    show();
-  }
+let takenNames = [];
+async function fetchTakenNames() {
+  takenNames = (await fetchMatchConfigs().catch(() => [])).map(({ name }) => name);
+  if (currentSubView === 'new') { proposeName(); _emitDirtyState(); }
+}
+
+let ownName = false;     // typed by the user; until then the values make it
+
+/** "11v11-18min", with the pitch if there is one of that name, and a number if there is that too. */
+export function nameFor({ players_per_side: n, duration_minutes: minutes, field_width: width, field_height: height }, taken) {
+  const short = `${n}v${n}-${minutes}min`;
+  const long = `${short}-${width}x${height}`.replaceAll('.', '_');
+  let name = taken.includes(short) ? long : short;
+  for (let i = 2; taken.includes(name); i++) name = `${long}-${i}`;
+  return name;
+}
+
+function proposeName() {
+  const input = rootElement?.querySelector('#config-name-input');
+  if (!input || ownName) return;
+  const { match } = currentFormData;
+  input.value = MATCH_FIELDS.every(([, key]) => Number.isFinite(match[key])) ? nameFor(match, takenNames) : '';
 }
 
 function createDefaultConfig() {
   return {
     match: {
-      seed: 42,
-      tick_rate: 10,
+      players_per_side: 11,
       duration_minutes: 18,
-      field_width: 100.0,
-      field_height: 60.0,
+      field_width: 105,
+      field_height: 68,
+      tick_rate: 10,
+      seed: 42,
       // match_id intentionally absent — supplied at match-start time
     },
     // simulation.* and output.* intentionally omitted — both are runtime
@@ -413,11 +386,6 @@ function createDefaultConfig() {
     //   output     → overridden by --log-dir (API always passes it)
     // The PUT handler auto-fills output with a sensible default so the
     // saved YAML stays loadable by the engine.
-    //
-    // team_a / team_b are plain slug strings referencing entries in
-    // /api/config/teams. Empty defaults force the user to pick before save.
-    team_a: "",
-    team_b: ""
   };
 }
 
@@ -438,6 +406,7 @@ function handleFieldChange(input) {
   const value = input.type === 'number' ? parseFloat(input.value) : input.value;
 
   setNestedValue(currentFormData, fieldPath, value);
+  if (currentSubView === 'new') proposeName();
   _emitDirtyState();
 }
 
@@ -580,7 +549,7 @@ function showSaveAsModal(configData) {
     <div class="modal-content">
       <h3 class="modal-title">${tr('config.save_as_title')}</h3>
       <label class="field-label" for="save-as-name-input">${tr('config.name')}</label>
-      <input type="text" id="save-as-name-input" class="ipt" placeholder="new_config_name" pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" />
+      <input type="text" id="save-as-name-input" class="ipt" pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" />
       <div class="field-error" id="save-as-error"></div>
       <div class="modal-actions">
         <button class="btn" id="modal-cancel-btn">${tr('common.cancel')}</button>
@@ -602,8 +571,8 @@ function showSaveAsModal(configData) {
 
     saveBtn.disabled = !isValid || !value || !!_problem(value);
 
-    if (value && !isValid) {
-      errorElement.textContent = tr('config.characters');
+    if (value && (!isValid || takenNames.includes(value))) {
+      errorElement.textContent = isValid ? tr('config.taken', { name: value }) : tr('config.characters');
       errorElement.style.display = 'block';
     } else {
       errorElement.textContent = '';
@@ -619,7 +588,6 @@ function showSaveAsModal(configData) {
   saveBtn.addEventListener('click', () => {
     const newName = nameInput.value.trim();
     if (newName && validateConfigName(newName)) {
-      // Same payload shape as the global Save — slug strings, not nested teams.
       saveNewConfig(newName, _buildSavePayload());
       modal.close();
       modal.remove();
@@ -630,8 +598,14 @@ function showSaveAsModal(configData) {
     modal.remove();
   });
 
-  nameInput.focus();
   modal.showModal();
+  nameInput.focus();
+  fetchTakenNames().then(() => {
+    if (nameInput.value) return;
+    nameInput.value = nameFor(configData.match, takenNames);
+    nameInput.dispatchEvent(new Event('input'));
+    nameInput.select();
+  });
 }
 
 // ── Public API ──────────────────────────────────────────────────
@@ -679,20 +653,17 @@ function reset() {
     if (formContainer) {
       formContainer.innerHTML = renderConfigForm(defaults);
       setupFormEventHandlers();
-      _populateTeamPickers();
+      if (currentSubView === 'new') proposeName();
     }
     _emitDirtyState();
   }
 }
 
-// Build the PUT body for /api/config/match/{name}. MatchConfigPayload expects
-// team_a / team_b as plain slug strings (post-E3); simulation / output are
+// Build the PUT body for /api/config/match/{name}. simulation / output are
 // optional and only included when present in the in-memory form state.
 function _buildSavePayload() {
   const body = {
     match: currentFormData.match || {},
-    team_a: currentFormData.team_a || '',
-    team_b: currentFormData.team_b || '',
   };
   if (currentFormData.simulation) body.simulation = currentFormData.simulation;
   if (currentFormData.output) body.output = currentFormData.output;
@@ -732,6 +703,7 @@ function discard() {
 function _problem(name = currentSubView === 'new' ? rootElement?.querySelector('#config-name-input')?.value.trim() || '' : 'x') {
   if (!name) return tr('config.give_name');
   if (!validateConfigName(name)) return tr('config.name_characters');
+  if (name !== 'x' && takenNames.includes(name)) return tr('config.taken', { name });
   for (const [, key, min, max] of MATCH_FIELDS) {
     const value = currentFormData.match?.[key];
     if (!Number.isFinite(value) || value < min || value > max) {
@@ -739,13 +711,12 @@ function _problem(name = currentSubView === 'new' ? rootElement?.querySelector('
       return tr('config.range', { name: label[0] + label.slice(1).toLowerCase(), min, max });
     }
   }
-  if (!currentFormData.team_a || !currentFormData.team_b) return tr('config.choose_teams');
   return '';
 }
 
 function _emitDirtyState() {
   const editing = currentSubView === 'editor' || currentSubView === 'new';
-  const edited = JSON.stringify(currentFormData) !== savedForm || !!rootElement?.querySelector('#config-name-input')?.value;
+  const edited = JSON.stringify(currentFormData) !== savedForm || ownName;
   const why = editing ? _problem() : '';
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
     detail: { tab: 'match', dirty: editing && (edited || currentSubView === 'new'), unsaved: editing && edited, valid: !why, why }

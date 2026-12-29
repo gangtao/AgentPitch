@@ -128,12 +128,7 @@ def test_get_match_configs_list(client, temp_dir):
     assert "duration_min" in summary
     assert "field_w" in summary
     assert "field_h" in summary
-    assert "formation" in summary
-    assert "players_per_team" in summary
-
-    # Formation should have team_a and team_b
-    assert "team_a" in summary["formation"]
-    assert "team_b" in summary["formation"]
+    assert summary["players"] == 5       # a config from before: as many as its two teams have
 
 
 def test_get_match_config_single(client, temp_dir):

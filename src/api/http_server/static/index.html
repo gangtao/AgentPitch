@@ -350,10 +350,6 @@
                   </fieldset>
                 </div>
 
-                <div class="form-section" id="arena-side-a"></div>
-                <div class="form-section" id="arena-side-b"></div>
-                <div class="form-section field-help"><div data-t="arena.help">A series compares two teams, each with its players and its strategy. To compare two strategies with the same players, <a href="#/config/teams" data-slot="link" data-t="play.try_link">duplicate the team in Design</a> and give the copy the other strategy.</div></div>
-
                 <!-- Config -->
                 <div class="form-section">
                   <label class="section-label" for="arena-config-select" data-t="play.config">MATCH CONFIG</label>
@@ -363,7 +359,12 @@
                     </select>
                     <a class="btn-link" href="#/config/match" data-t="play.edit_configs">Edit configs</a>
                   </div>
+                  <div class="field-help" id="arena-config-help"></div>
                 </div>
+
+                <div class="form-section" id="arena-side-a"></div>
+                <div class="form-section" id="arena-side-b"></div>
+                <div class="form-section field-help"><div data-t="arena.help">A series compares two teams, each with its players and its strategy. To compare two strategies with the same players, <a href="#/config/teams" data-slot="link" data-t="play.try_link">duplicate the team in Design</a> and give the copy the other strategy.</div></div>
 
                 <div class="form-section">
                   <label class="section-label" for="arena-seed" data-t="play.seed">SEED (OPTIONAL)</label>
@@ -426,6 +427,7 @@
                   <select id="cup-config-select" class="sel" required aria-required="true">
                     <option value="" data-t="play.choose_config">Choose a config</option>
                   </select>
+                  <div class="field-help" id="cup-config-help"></div>
                 </div>
 
                 <!-- Bracket Size -->
@@ -498,6 +500,7 @@
                   <select id="league-config-select" class="sel" required aria-required="true">
                     <option value="" data-t="play.choose_config">Choose a config</option>
                   </select>
+                  <div class="field-help" id="league-config-help"></div>
                 </div>
 
                 <!-- Rounds -->
