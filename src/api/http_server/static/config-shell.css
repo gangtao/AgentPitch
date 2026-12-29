@@ -275,11 +275,7 @@
 .team-tactics .team-field { flex: 0 1 360px; }
 .team-copied { margin: 0 0 16px; font-size: 12px; color: var(--ink); }
 .teams-editor-view .editor-header .btn { margin-left: auto; }
-.match-team { grid-column: 2 / -1; min-width: 0; }
-.match-team .sel { width: 100%; }
-.match-team .team-plays { margin-top: 6px; }
-.form-field-row:has(.match-team) { align-items: start; margin-bottom: 18px; }
-.form-field-row:has(.match-team) > .field-label { padding-top: 10px; }
+.config-hint { margin: 12px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
 .team-tactics .btn { height: 35px; }   /* as high as the list beside it */
 .team-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); }
 .team-field .ipt { width: 100%; }
@@ -431,7 +427,7 @@
   .config-tab-strip .tab { padding: 0 6px; letter-spacing: 0.08em; white-space: nowrap; }
   .config-action-row .btn { padding: 8px 12px; white-space: nowrap; }
   .form-field-row { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 14px; }
-  .form-field-row .unit-label, .match-team { grid-column: 1 / -1; }
+  .form-field-row .unit-label { grid-column: 1 / -1; }
   .form-field-row .unit-label:empty { display: none; }
   .form-field-row .sel { min-width: 180px; }
   .config-name-section { grid-template-columns: minmax(0, 1fr); }

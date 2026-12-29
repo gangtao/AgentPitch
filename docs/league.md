@@ -23,7 +23,7 @@ Fill in the setup form and click **Create League**.
 | Field | Description |
 |-------|-------------|
 | **League Name** | A display name for the league, e.g. `Models League 1`. Up to 64 characters. |
-| **Config** | The match configuration applied to every match in the league (pitch, duration, seed). |
+| **Config** | The [conditions](config.md#match-configs) of every match in the league: players per side, length, pitch. Only teams with that number of starting players are offered. |
 | **Rounds** | **Single (+1)** — each pair plays once. **Double (+2)** — each pair plays home & away, doubling the total number of matches. |
 | **Who plays** | 2 to 32. With an odd number, one team rests on every matchday. Each team brings its players and its strategy; the list shows [what it plays](matches.md#what-a-team-plays). A team without a strategy cannot be chosen, and the reason stands beside it. |
 

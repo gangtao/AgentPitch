@@ -65,12 +65,13 @@ def main(program: str) -> None:
         assert call("/static/fonts/jetbrains-mono-latin-wght-normal.woff2")[:4] == b"wOF2"
         assert call("/static/pitch3d.js")
 
-        short = (data / "configs" / "11v11.yaml").read_text(encoding="utf-8").splitlines()
+        short = (data / "configs" / "11v11-18min.yaml").read_text(encoding="utf-8").splitlines()
         (data / "configs" / "short.yaml").write_text("\n".join(
             line.split(":")[0] + ": 1" if line.strip().startswith("duration_minutes:") else line for line in short) + "\n", encoding="utf-8")
         call("/api/strategies", {"name": "words", "language": "tactic", "source": "name: Größe Ø\nformation: 4-3-3\nstyle: high_press\n"})
         call("/api/strategies", {"name": "script", "language": "javascript", "source": JS})
-        call("/api/matches", {"config_name": "short", "strategy_a": "words", "strategy_b": "script", "match_id": "check", "seed_override": 1})
+        call("/api/matches", {"config_name": "short", "team_a": "red", "strategy_a": "words",
+                              "team_b": "blue", "strategy_b": "script", "match_id": "check", "seed_override": 1})
         meta = data / "matches" / "match_check" / "meta.json"
         result = wait("the match ends", lambda: meta.exists() and json.loads(meta.read_text(encoding="utf-8")), 300)
         assert result.get("fallback_count") == 0, f"{result.get('fallback_count')} decisions failed"
@@ -79,7 +80,7 @@ def main(program: str) -> None:
         print(f"match played: {ticks} ticks, score {result.get('final_score')}")
 
         cup = call("/api/cups", {"name": "Check", "config_name": "short", "bracket_size": 4,
-                                 "entrants": [{"strategy": s} for s in ("words", "script", "baseline", "words")]})
+                                 "entrants": [{"team": t, "strategy": s} for t, s in (("red", "words"), ("blue", "script"), ("red", "baseline"), ("blue", "words"))]})
         ends = lambda: (c := call(f"/api/cups/{cup['cup_id']}")).get("status") in ("completed", "complete", "failed") and c  # noqa: E731
         done = wait("the cup ends", ends, 600)
         assert done["status"] != "failed", done

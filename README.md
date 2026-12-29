@@ -123,7 +123,7 @@ make install
 make serve
 ```
 
-Open `http://localhost:8765` in your browser. To see a match right away, start one under **Play → Matches** with the `11v11` configuration. Its two teams play the built-in `baseline` strategy.
+Open `http://localhost:8765` in your browser. To see a match right away, start one under **Play → Matches** and click **Start match**. The form suggests two teams and the match config `11v11-18min`; the teams play the built-in `baseline` strategy.
 
 To generate your own strategies, open **Design → Models** and enter the API key of your provider. The key is stored locally in `data/.secrets.json` and sent only to that provider.
 
@@ -134,7 +134,7 @@ Supported providers: OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, or a local
 | Command | Description |
 |---------|-------------|
 | `agent-pitch serve` | Start the FastAPI server + browser UI (port 8765) |
-| `agent-pitch run` | Play one or more matches: `--config FILE --season-length N --team-a red --team-b blue` |
+| `agent-pitch run` | Play one or more matches: `--config data/configs/11v11-18min.yaml --team-a red --team-b blue`, and `--season-length N` for N matches |
 | `agent-pitch generate-strategy` | Generate one strategy via LLM |
 | `agent-pitch cup-run` | Run a cup tournament |
 | `agent-pitch league-run` | Run a league tournament |

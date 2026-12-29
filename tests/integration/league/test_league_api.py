@@ -30,7 +30,7 @@ def _make_config(tmp_path: Path, config_name: str = "5v5") -> None:
     configs_dir = tmp_path / "configs"
     configs_dir.mkdir(exist_ok=True)
     (configs_dir / f"{config_name}.yaml").write_text(
-        "simulation:\n  players_per_team: 5\n",
+        "match:\n  duration_minutes: 5\nteam_a: reds\nteam_b: blues\n",
         encoding="utf-8",
     )
 

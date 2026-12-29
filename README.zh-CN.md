@@ -112,7 +112,7 @@ make install          # pip install -e '.[all]'；只用 Python 战术时：pip 
 make serve
 ```
 
-在浏览器里打开 `http://localhost:8765`。想马上看一场比赛，就到 **比赛 → 开始新比赛**，选择 `11v11` 配置，两支球队都使用自带的 `baseline` 战术。
+在浏览器里打开 `http://localhost:8765`。想马上看一场比赛，就到 **比赛 → 开始新比赛**，点击 **开始比赛**。表单已经选好两支球队和比赛配置 `11v11-18min`，两支球队都使用自带的 `baseline` 战术。
 
 想自己生成战术，请打开 **设计 → 模型**，填写服务商的 API 密钥。密钥只保存在本机的 `data/.secrets.json`，也只发送给那家服务商。
 
@@ -121,7 +121,7 @@ make serve
 | 命令 | 作用 |
 |---------|-------------|
 | `agent-pitch serve` | 启动服务器和浏览器界面（端口 8765） |
-| `agent-pitch run` | 踢一场或多场比赛：`--config FILE --season-length N --team-a red --team-b blue` |
+| `agent-pitch run` | 踢一场或多场比赛：`--config data/configs/11v11-18min.yaml --team-a red --team-b blue`，加 `--season-length N` 可连踢 N 场 |
 | `agent-pitch generate-strategy` | 让大模型写一套战术 |
 | `agent-pitch cup-run` | 进行一项杯赛 |
 | `agent-pitch league-run` | 进行一项联赛 |

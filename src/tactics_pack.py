@@ -5,7 +5,7 @@ A pack is a zip file:
     pack.yaml               format, id, name, version, kind and who made it
     teams/<slug>.yaml       a squad as Design → Teams saves it
     strategies/<name>.py    .py, .js, .rs, or .yaml for a described tactic
-    configs/<name>.yaml     optional match configs these teams were made for
+    configs/<name>.yaml     match configs, in packs from before; a new one needs none
     lang/<code>.yaml        optional: names and notes in another language (issue #321)
 
 Installing copies the files into the libraries of the data folder, so matches,
@@ -181,7 +181,7 @@ def read_pack(data: bytes, check: Check | None = None) -> Pack:
             if content.get("strategy") and content["strategy"] not in strategies:
                 raise PackError(say("pack.no_strategy", "{file}: its strategy {name} is not in the pack", file=name, name=content["strategy"]))
         else:
-            missing = [content.get(side) for side in ("team_a", "team_b") if content.get(side) not in teams]
+            missing = [content[side] for side in ("team_a", "team_b") if content.get(side) and content[side] not in teams]
             if missing:
                 raise PackError(say("pack.no_team", "{file}: team {name} is not in the pack", file=name, name=missing[0]))
     for name, data in translations.items():
@@ -328,6 +328,12 @@ def installed(data_home: Path | str) -> list[dict]:
     return sorted(out, key=lambda p: p["name"].lower())
 
 
+def untouched_configs(data_home: Path | str) -> set[str]:
+    """Names of the match configs that came with a pack and are as it brought them."""
+    return {Path(name).stem for record in _records(data_home) for name, digest in record["files"].items()
+            if name.startswith("configs/") and _untouched(data_home, name, digest)}
+
+
 # ---------- install and remove ----------
 
 def _write(path: Path, data: bytes) -> None:
@@ -448,15 +454,11 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
 
 
 def _uses(home: Path, files: set[str]) -> dict[str, str]:
-    """Which of `files` something else needs: path → path of the team or match config that needs it."""
+    """Which of `files` something else needs: path → path of the team that needs it."""
     needs: dict[str, str] = {}
-    for path in sorted((home / "configs").glob("*.yaml")):
-        if f"configs/{path.name}" not in files:
-            for side in ("team_a", "team_b"):
-                needs.setdefault(f"teams/{_field(path, side)}.yaml", f"configs/{path.name}")
     for path in sorted(team_library.teams_dir(home).glob("*.yaml")):
         name = f"teams/{path.name}"
-        file = team_library.strategy_file(home, _field(path, "strategy") or path.stem) if name not in files or name in needs else None
+        file = team_library.strategy_file(home, _field(path, "strategy") or path.stem) if name not in files else None
         if file:
             needs.setdefault(f"strategies/{file.name}", name)
     return {name: user for name, user in needs.items() if name in files}
@@ -473,7 +475,7 @@ def _field(path: Path, key: str) -> str | None:
 def remove(data_home: Path | str, pack_id: str) -> dict:
     """Delete what a pack brought. What the user has changed stays.
 
-    Refuses when a match config or a team outside the pack needs one of its files.
+    Refuses when a team outside the pack needs one of its strategies.
     Returns {"removed", "kept"}.
     """
     home = Path(data_home)
@@ -493,7 +495,7 @@ def remove(data_home: Path | str, pack_id: str) -> dict:
                 raise PackError(say("pack.in_use", "The {kind} {name} is still used by the {by_kind} {by_name}", kind=_kind_word(what), name=what["name"], by_kind=_kind_word(by), by_name=by["name"]))
         if not in_use:
             break
-        stays |= set(in_use)          # what a changed team or config needs stays with it
+        stays |= set(in_use)          # what a changed team needs stays with it
     gone = [n for n in files if n not in stays and _present(home, n)]
     for name in sorted(gone):
         _delete(home, name)

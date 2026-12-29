@@ -156,6 +156,8 @@ class MatchParams(BaseModel):
 
     model_config = ConfigDict(frozen=True, strict=True)
 
+    # Players a team starts with (issue #328). None: whatever the squads have.
+    players_per_side: Optional[int] = Field(default=None, ge=5, le=11)
     seed: int
     tick_rate: int = Field(ge=1, le=60)
     duration_minutes: int = Field(ge=1, le=120)
@@ -417,6 +419,14 @@ class MatchConfig(BaseModel):
     output: OutputConfig
     team_a: TeamConfig
     team_b: TeamConfig
+
+    @model_validator(mode="after")
+    def _squads_fit(self) -> "MatchConfig":
+        wanted = self.match.players_per_side
+        for team in self.teams.values():
+            if wanted and len(team.players) != wanted:
+                raise ValueError(f"{team.name or team.team_id} starts with {len(team.players)} players, the match config says {wanted} per side")
+        return self
 
     @property
     def teams(self) -> dict[str, TeamConfig]:

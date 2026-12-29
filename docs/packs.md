@@ -16,9 +16,9 @@ agent-pitch pack install river-league-1.0.pitchpack --data-dir ./data
 
 The list of teams then starts with the installed packs. Click one to see its teams.
 
-- **Play.** Wherever you choose a team, the teams of a pack stand together under its name. A new league has **Choose all** for each pack, a new cup draws its places from one. If the pack brings a match config, use it: the teams were made for its pitch and match length.
+- **Play.** Wherever you choose a team, the teams of a pack stand together under its name. A new league has **Choose all** for each pack, a new cup draws its places from one.
 - **Update.** Import the newer version. Teams and tactics that the new version no longer has are removed.
-- **Remove.** Click **Remove**, or run `agent-pitch pack remove <id>`. This is refused while one of your match configs or teams still needs something from the pack.
+- **Remove.** Click **Remove**, or run `agent-pitch pack remove <id>`. This is refused while one of your teams still plays a strategy from the pack.
 
 ### Your own files are safe
 
@@ -43,7 +43,7 @@ A pack contains code: the strategies. They run in the same [sandbox](design.md) 
 ```bash
 agent-pitch pack build otters herons \
   --id river-league --name "River League" --version 1.0 --kind league \
-  --config river-pitch --data-dir ./data
+  --data-dir ./data
 ```
 
 This takes the teams `otters` and `herons` from the data folder, each with the strategy it plays, and writes `river-league-1.0.pitchpack`. The same content always gives the same file.
@@ -53,7 +53,7 @@ This takes the teams `otters` and `herons` from the data folder, each with the s
 | `--id` | Identifies the pack for updates. Lower-case letters, digits, `_` and `-`. |
 | `--name`, `--version` | What people see. |
 | `--kind` | `club`, `league`, `tournament` or `collection` (default). |
-| `--config` | Also include this match config. Both of its teams have to be in the pack. Can be repeated. |
+| `--config` | Also include this match config. Seldom needed: the [built-in ones](config.md#match-configs) fit most teams. Can be repeated. |
 | `--languages` | A folder with names and notes in [other languages](#other-languages): `zh.yaml`, … |
 | `--season`, `--author`, `--description`, `--license` | Optional. |
 | `--out` | File to write. |
@@ -68,7 +68,7 @@ A zip file with the ending `.pitchpack`:
 pack.yaml
 teams/<slug>.yaml           required, at least one
 strategies/<name>.py        .py, .js, .rs, or .yaml for a described tactic
-configs/<name>.yaml         optional
+configs/<name>.yaml         optional: conditions of a match, not needed to play the teams
 lang/<language>.yaml        optional: names and notes in another language
 ```
 
@@ -86,6 +86,7 @@ license: CC-BY-4.0
 ```
 
 - Teams and match configs are the files that the app saves in `data/configs/`. `team_id` equals the file name.
+- Packs from before often bring a match config that names two of their teams. It is installed like the other files; if it only repeats a built-in config, it is [not in the lists](config.md#configs-from-older-versions-and-from-packs). An update without it removes it, unless you have changed it.
 - A strategy that a team names has to be in the pack. A team without one cannot be chosen under Play until somebody gives it a strategy.
 - `README.md` and `LICENSE` may be included and are ignored. Any other file makes the pack invalid.
 - Limits: 1 MB for each file, 30 MB and 1000 files for the pack.

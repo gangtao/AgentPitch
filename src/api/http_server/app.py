@@ -29,6 +29,7 @@ from src.api.http_server.game_config import GameConfig
 from src.languages import as_json, invalid, languages, say
 from src.api.http_server.storage_config import StorageConfig
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
+from src.api.http_server import match_configs
 from src.api.http_server.match_config_payload import MatchConfigPayload
 from src.api.http_server.team_config_payload import TeamConfigPayload, TeamStrategyPayload
 from src.api.http_server.pack_payload import check_file
@@ -295,156 +296,9 @@ def _compute_subdir_stats(data_home: Path) -> dict:
 
 
 def _load_match_configs(data_home: Path) -> list:
-    """Load all match configurations and return summary list."""
-    configs_dir = data_home / "configs"
-
-    if not configs_dir.exists():
-        return []
-
-    configs = []
-
-    try:
-        for config_file in configs_dir.glob("*.yaml"):
-            if not config_file.is_file():
-                continue
-
-            try:
-                with open(config_file, 'r') as f:
-                    data = yaml.safe_load(f)
-
-                if not data or not isinstance(data, dict):
-                    continue
-
-                # Extract basic info
-                name = config_file.stem
-                mtime = config_file.stat().st_mtime
-                modified_iso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(mtime))
-
-                # Create summary from config data. Pass data_home so slug-form
-                # team references can be resolved to their roster YAMLs.
-                summary = _create_config_summary(data, data_home)
-
-                configs.append({
-                    "name": name,
-                    "modified_iso": modified_iso,
-                    "summary": summary
-                })
-
-            except (yaml.YAMLError, OSError, KeyError):
-                # Skip malformed or unreadable configs
-                continue
-
-    except (OSError, PermissionError):
-        # Can't read configs directory
-        return []
-
-    # Sort by mtime descending
-    configs.sort(key=lambda x: x["modified_iso"], reverse=True)
-    return configs
-
-
-def _create_config_summary(data: dict, data_home: Path | None = None) -> dict:
-    """Create summary object from config data.
-
-    Match configs now reference teams by slug (str) — the roster lives in
-    ``<data_home>/configs/teams/<slug>.yaml``. To render formation /
-    players-per-team for the match-list view we resolve each slug to its
-    team YAML and read the players from there. Falls back to the legacy
-    inline-team shape if a saved config still has dict-shaped team_a /
-    team_b (defensive; should not occur post-migration).
-    """
-    try:
-        match_data = data.get("match", {})
-
-        # Extract basic params (defaults match GameConfig — see game_config.py)
-        tick_rate = match_data.get("tick_rate", 10)
-        duration_min = match_data.get("duration_minutes", 18)
-        field_w = match_data.get("field_width", 100.0)
-        field_h = match_data.get("field_height", 60.0)
-
-        def _players_for(slot_value) -> list:
-            # New shape: slot_value is a slug string — resolve to team YAML.
-            if isinstance(slot_value, str) and data_home is not None:
-                team_path = data_home / "configs" / "teams" / f"{slot_value}.yaml"
-                if team_path.exists():
-                    try:
-                        with open(team_path, "r") as tf:
-                            team_doc = yaml.safe_load(tf) or {}
-                        roster = team_doc.get("players", [])
-                        if isinstance(roster, list):
-                            return roster
-                    except (yaml.YAMLError, OSError):
-                        pass
-                return []
-            # Legacy inline shape: {"players": [...]} — back-compat fallback.
-            if isinstance(slot_value, dict):
-                roster = slot_value.get("players", [])
-                return roster if isinstance(roster, list) else []
-            return []
-
-        team_a_roster = _players_for(data.get("team_a"))
-        team_b_roster = _players_for(data.get("team_b"))
-
-        # Count players per team
-        team_a_players = len(team_a_roster)
-        team_b_players = len(team_b_roster)
-        players_per_team = max(team_a_players, team_b_players)
-
-        # Derive formations
-        team_a_formation = _derive_formation(team_a_roster)
-        team_b_formation = _derive_formation(team_b_roster)
-
-        return {
-            "tick_rate": tick_rate,
-            "duration_min": duration_min,
-            "field_w": field_w,
-            "field_h": field_h,
-            "formation": {
-                "team_a": team_a_formation,
-                "team_b": team_b_formation
-            },
-            "player_count": {
-                "team_a": team_a_players,
-                "team_b": team_b_players
-            },
-            "teams": {side: data.get(side) for side in ("team_a", "team_b") if isinstance(data.get(side), str)},
-            "players_per_team": players_per_team
-            # in_use_by is not implemented yet - would require checking active matches
-        }
-
-    except (KeyError, TypeError, ValueError):
-        # Fallback summary for malformed configs (defaults match GameConfig)
-        return {
-            "tick_rate": 10,
-            "duration_min": 18,
-            "field_w": 100.0,
-            "field_h": 60.0,
-            "formation": {
-                "team_a": "unknown",
-                "team_b": "unknown"
-            },
-            "player_count": {
-                "team_a": 0,
-                "team_b": 0
-            },
-            "players_per_team": 0
-        }
-
-
-def _derive_formation(players: list) -> str:
-    """Derive formation string from player list."""
-    if not players:
-        return "0-0-0"
-
-    role_counts = {"GK": 0, "DEF": 0, "MID": 0, "FWD": 0}
-
-    for player in players:
-        role = player.get("role")
-        if role in role_counts:
-            role_counts[role] += 1
-
-    # Standard formation notation (excluding GK)
-    return f"{role_counts['DEF']}-{role_counts['MID']}-{role_counts['FWD']}"
+    """The match configs to choose from, with what they say."""
+    return [{"name": c["name"], "modified_iso": time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(c["changed"])), "summary": c["summary"]}
+            for c in match_configs.listed(data_home)]
 
 
 def _strip_deprecated_llm_fields(data: dict) -> dict:
@@ -467,9 +321,13 @@ def _strip_deprecated_llm_fields(data: dict) -> dict:
     # Remove from root level if present
     cleaned.pop("llm_provider", None)
     cleaned.pop("llm_model", None)
-    # A config names teams, and a team its strategy. The engine never read a strategy here.
+    # The engine never read a strategy here.
     for key in ("strategy_a", "strategy_b", "strategies"):
         cleaned.pop(key, None)
+    # Whole teams in a config are from before teams had files of their own.
+    for key in ("team_a", "team_b"):
+        if isinstance(cleaned.get(key), dict):
+            cleaned.pop(key)
 
     return cleaned
 
@@ -498,54 +356,6 @@ def _get_disk_usage(path: Path) -> dict:
 _BASELINE = """name: Baseline
 description: The base tactic with nothing changed. The roles in the squad decide who plays where.
 """
-
-
-def _seed_5v5_config() -> dict:
-    """5v5 with 2-1-1, referencing the seeded red / blue team configs.
-
-    Per ADR (Task E3) the API only accepts slug-form match configs — `team_a`
-    and `team_b` are string references to team config files under
-    <data_home>/configs/teams/<slug>.yaml, which are seeded alongside.
-    """
-    return {
-        "match": {
-            "seed": 42,
-            "tick_rate": 10,
-            "duration_minutes": 18,
-            "field_width": 60.0,   # smaller pitch for 5v5
-            "field_height": 40.0,
-        },
-        # output is required by the engine's MatchConfig schema. The CLI
-        # always overrides it via --log-dir at match-start, but load_config
-        # validates the YAML BEFORE the override applies — so the file must
-        # have a value here. Use ./logs as a stable placeholder.
-        "output": {"log_dir": "./logs"},
-        # simulation intentionally omitted — overlaid from global-defaults
-        # at run time via --global-defaults.
-        "team_a": "red5",
-        "team_b": "blue5",
-    }
-
-
-def _seed_11v11_config() -> dict:
-    """11v11 with 4-4-2, referencing the seeded red / blue team configs.
-
-    Slug-form references resolved via <data_home>/configs/teams/<slug>.yaml,
-    which are seeded alongside this match config.
-    """
-    return {
-        "match": {
-            "seed": 42,
-            "tick_rate": 10,
-            "duration_minutes": 18,
-            "field_width": 100.0,
-            "field_height": 60.0,
-        },
-        # output is required by the engine's MatchConfig schema (see _seed_5v5_config).
-        "output": {"log_dir": "./logs"},
-        "team_a": "red",
-        "team_b": "blue",
-    }
 
 
 def _seed_team_red() -> dict:
@@ -690,8 +500,7 @@ def _seed_default_data(data_home: Path) -> None:
       <data_home>/configs/teams/blue.yaml   — 11-player Blue Sharks
       <data_home>/configs/teams/red5.yaml   — 5-player Red Lions (5)
       <data_home>/configs/teams/blue5.yaml  — 5-player Blue Sharks (5)
-      <data_home>/configs/5v5.yaml          — 5v5 referencing red5 / blue5
-      <data_home>/configs/11v11.yaml        — 11v11 referencing red / blue
+      <data_home>/configs/11v11-18min.yaml and the others of match_configs.BUILT_IN
       <data_home>/strategies/baseline.yaml  — the base tactic, nothing changed
     """
     seeds = [
@@ -699,8 +508,9 @@ def _seed_default_data(data_home: Path) -> None:
         (data_home / "configs" / "teams" / "blue.yaml",  lambda: yaml.safe_dump(_seed_team_blue(),  default_flow_style=False, sort_keys=False)),
         (data_home / "configs" / "teams" / "red5.yaml",  lambda: yaml.safe_dump(_seed_team_red5(),  default_flow_style=False, sort_keys=False)),
         (data_home / "configs" / "teams" / "blue5.yaml", lambda: yaml.safe_dump(_seed_team_blue5(), default_flow_style=False, sort_keys=False)),
-        (data_home / "configs" / "5v5.yaml",             lambda: yaml.safe_dump(_seed_5v5_config(),   default_flow_style=False)),
-        (data_home / "configs" / "11v11.yaml",           lambda: yaml.safe_dump(_seed_11v11_config(), default_flow_style=False)),
+        # The engine wants a folder for its logs in the file; whoever starts a match names the real one.
+        *((match_configs.path_of(data_home, name), lambda config=config: yaml.safe_dump({**config, "output": {"log_dir": "./logs"}}, sort_keys=False))
+          for name, config in match_configs.BUILT_IN.items()),
     ]
     try:
         for path, builder in seeds:
@@ -1295,8 +1105,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         storage_settings = _load_storage_config(log_dir)
         data_home = Path(storage_settings["data_home"])
 
-        match_configs = _load_match_configs(data_home)
-        return JSONResponse(match_configs)
+        return JSONResponse(_load_match_configs(data_home))
 
     @app.get("/api/config/match/{name}")
     async def get_match_config(name: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,64}$")):
@@ -1323,8 +1132,9 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             data = _strip_deprecated_llm_fields(data)
 
             # Validate against MatchConfigPayload schema
-            validated = MatchConfigPayload(**data)
-            return JSONResponse(validated.model_dump())
+            shown = MatchConfigPayload(**data).model_dump()
+            shown["match"]["players_per_side"] = match_configs.players_per_side(data_home, data)
+            return JSONResponse({k: v for k, v in shown.items() if v is not None or k not in ("team_a", "team_b")})
 
         except yaml.YAMLError as e:
             raise HTTPException(status_code=422, detail=say("file.yaml", "YAML parse error: {error}", error=e))
@@ -1346,14 +1156,12 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         config_path = configs_dir / f"{name}.yaml"
         temp_path = configs_dir / f"{name}.yaml.tmp"
 
-        # Verify both team slugs exist as files on disk before writing.
-        # team_a / team_b are slug references into <data_home>/configs/teams/;
-        # saving a match that points at a missing team would create a broken
-        # config that the engine could not load at match-start time.
+        # The interface sends no teams. Older clients may, for `agent-pitch run --config`;
+        # then they have to exist, or the engine could not load the file.
         teams_dir = data_home / "configs" / "teams"
         for slot in ("team_a", "team_b"):
             slug = getattr(payload, slot)
-            if not (teams_dir / f"{slug}.yaml").exists():
+            if slug and not (teams_dir / f"{slug}.yaml").exists():
                 raise HTTPException(
                     status_code=422,
                     detail=say("config.no_team", "{slot}: team '{name}' not found at {path}", slot=slot, name=slug, path=teams_dir / (slug + '.yaml')),
@@ -1524,7 +1332,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
     @app.delete("/api/config/teams/{slug}")
     async def delete_team(slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
-        """Delete a team config. Refuses if any match config references this slug."""
+        """Delete a team config."""
         log_dir = app.state.log_dir
         storage_settings = _load_storage_config(log_dir)
         data_home = Path(storage_settings["data_home"])
@@ -1533,20 +1341,6 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         config_path = teams_dir / f"{slug}.yaml"
         if not config_path.exists():
             raise HTTPException(status_code=404, detail=say("team.not_found", "team {name} not found", name=slug))
-
-        # Refuse delete if any match config references this slug
-        configs_dir = data_home / "configs"
-        for match_path in configs_dir.glob("*.yaml"):
-            try:
-                with open(match_path, "r") as f:
-                    match_data = yaml.safe_load(f) or {}
-            except Exception:
-                continue
-            if match_data.get("team_a") == slug or match_data.get("team_b") == slug:
-                raise HTTPException(
-                    status_code=409,
-                    detail=say("team.in_use", "team {name} is referenced by match config {config}", name=slug, config=match_path.stem),
-                )
 
         try:
             config_path.unlink()
@@ -2964,6 +2758,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         # 2. Teams and strategies must exist
         entrants = [_entrant(data_home, entry.team, entry.strategy) for entry in payload.entrants]
+        _check_players(data_home, config_path, entrants)
 
         # 3. Generate unique cup_id: timestamp + 6-char uuid fragment
         ts = _timestamp_compact()
@@ -3282,6 +3077,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         # 2. Teams and strategies must exist
         entrants = [_entrant(data_home, entry.team, entry.strategy) for entry in payload.entrants]
+        _check_players(data_home, config_path, entrants)
 
         # 3. Generate unique league_id
         ts = _timestamp_compact()
@@ -3360,8 +3156,8 @@ def _entrant(data_home: Path, team: str | None, strategy: str | None) -> dict:
 
 
 def _sides(data_home: Path, config_path: Path, payload) -> dict[str, dict]:
-    """Both sides of a match. A side without a team has the squad of the config; without a
-    strategy too, the config's team plays its own tactics."""
+    """Both sides of a match. A side without a team has the squad of a config from before that
+    names two teams; without a strategy too, that team plays its own tactics."""
     try:
         config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
@@ -3370,7 +3166,24 @@ def _sides(data_home: Path, config_path: Path, payload) -> dict[str, dict]:
     for side in ("team_a", "team_b"):
         team, strategy = getattr(payload, side), getattr(payload, f"strategy_{side[-1]}")
         sides[side] = _entrant(data_home, team or (None if strategy else config.get(side)), strategy)
+    _check_players(data_home, config_path, sides.values())
     return sides
+
+
+def _check_players(data_home: Path, config_path: Path, entries) -> None:
+    """422 if somebody cannot play under this config: a team with another number of starting
+    players, or a strategy alone, which needs the squads of a config from before."""
+    config, name = match_configs.read(config_path) or {"match": {}}, config_path.stem
+    players = config["match"].get("players_per_side")
+    for entry in entries:
+        if not entry["team"]:
+            if not (config.get("team_a") and config.get("team_b")):
+                raise HTTPException(status_code=422, detail=say(
+                    "config.no_squad", "The strategy {name} has no players of its own. Choose a team that plays it", name=entry["name"]))
+        elif players and (n := match_configs.squad_size(data_home, entry["team"])) != players:
+            raise HTTPException(status_code=422, detail=say(
+                "config.team_size", "{team} starts with {n} players, and {config} is {players} against {players}",
+                team=entry["name"], n=n or 0, config=name, players=players))
 
 
 def _shirt_name(data_home: Path, entry: dict) -> str:

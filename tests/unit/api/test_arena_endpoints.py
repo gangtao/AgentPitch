@@ -239,7 +239,7 @@ class TestPostArena:
 
     @pytest.fixture(autouse=True)
     def files(self, data_home: Path):
-        (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\n", encoding="utf-8")
+        (data_home / "configs" / "5v5.yaml").write_text("match:\n  seed: 42\nteam_a: reds\nteam_b: blues\n", encoding="utf-8")
         (data_home / "strategies" / "press.py").write_text("def decide(g, p, h): return Hold()")
         (data_home / "strategies" / "block.js").write_text("function decide(g, p, h) { return Hold(); }")
         (data_home / "strategies" / "block.meta.json").write_text(json.dumps({

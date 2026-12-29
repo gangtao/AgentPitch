@@ -155,40 +155,54 @@ The performance multiplier applies to shooting, passing, movement speed, ball co
 
 ![Match list](imgs/config/config_match.png)
 
-This page manages named match configurations. Each configuration is a reusable preset that defines match parameters and references two teams by slug. Configurations are stored as YAML files under `data/configs/`.
+A match config holds the **conditions** of a match: how many players a side has, how long it lasts, and the pitch. It does not say who plays. Teams are chosen when a [match](matches.md), [series](arena.md), [cup](cup.md), or [league](league.md) starts, and only teams that start with that number of players are offered. Configs are stored as `data/configs/<name>.yaml`.
 
-Two built-in configurations ship out of the box:
+These come with Agent Pitch. Their names say what they are:
 
-| Name | Teams | Duration | Field |
-|------|-------|----------|-------|
-| `5v5` | Red Lions (5) vs Blue Sharks (5) | 5 min | 60 × 40 |
-| `11v11` | Red Lions vs Blue Sharks | 5 min | 100 × 60 |
+| Name | Players | Length | Pitch |
+|------|---------|--------|-------|
+| `11v11-18min` | 11 against 11 | 18 minutes | 105 × 68 m |
+| `11v11-90min` | 11 against 11 | 90 minutes | 105 × 68 m |
+| `5v5-18min` | 5 against 5 | 18 minutes | 60 × 40 m |
 
-Click **+ New Config** to create a new one, or **Edit** to modify an existing one.
+`11v11-18min` is the usual one. A match of 90 minutes takes five times as long to play, some minutes, and its recording takes about 300 MB on the disk.
+
+Click **+ New config** to create one, or **Edit** to change one.
 
 ### Creating / editing a match config
 
 ![Match config form](imgs/config/config_match_glob.png)
 
-Give the configuration a unique **Name**. Then set the match parameters:
+A new config gets a **Name** made from its values, such as `7v7-20min`, until you type another one.
 
 | Field | Description |
 |-------|-------------|
-| Seed | Random seed for this specific config (overrides the global default). |
-| Tick Rate | Ticks per second for this match. |
+| Players per side | 5 to 11. A team can play if it starts with exactly this many players; substitutes do not count. |
 | Duration | Simulated minutes; see [Match length](#match-length). |
-| Pitch Length | Length of the pitch, 1 unit = 1 m. |
-| Pitch Width | Width of the pitch. |
+| Pitch length, width | In metres. |
+| Tick rate | Ticks per second. |
+| Seed | The seed of a match for which you choose none. |
 
-### Team selection
+Click **Save** to write the config to disk, or **Save as…** beside its name for another copy. **Back to list** at the top right returns without saving.
 
-![Team selection](imgs/config/config_match_team_selection.png)
+### Configs from older versions and from packs
 
-Below the match parameters, pick the two teams that will play. **Home** and **Away** are dropdowns populated from the team configs managed under **Design → Teams** — pick any pair from the list. Below each stands [what it plays](matches.md#what-a-team-plays). Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
+Before, a config also named two teams, and the number of players followed from them. Such files still open and play, and matches, series, cups, and leagues that were played with them are not touched. In the interface the two teams count for nothing but the number of players. Saving the config there writes it without teams.
 
-To create, edit, or delete teams, open **Design → Teams** (next section).
+Two kinds of files are left out of the lists, because you have not made them and the configs above do their work:
 
-Click **Save** to write the configuration to disk, or **Save as…** beside its name for another copy. Click **Back to list** (top-right) to return without saving.
+- a config from a [tactics pack](packs.md) with the same players, length, tick rate, and pitch as one of the three above (the seed may differ),
+- `11v11` and `5v5`, which older versions brought, as long as you have not changed them. (The pitch of `11v11` was 100 × 60 m.)
+
+Nothing is deleted. The files stay in `data/configs/` and work by their name, in the API and with `agent-pitch run --config`. A config that you made or changed is always in the list.
+
+### On the command line
+
+```bash
+agent-pitch run --config data/configs/11v11-18min.yaml --team-a red --team-b blue
+```
+
+A file that names teams itself (`team_a: red` and `team_b: blue` beside `match:`) needs neither option.
 
 ---
 
@@ -207,7 +221,7 @@ Four built-in teams ship out of the box. They play the `baseline` strategy:
 | `red5` | Red Lions (5) | 5 |
 | `blue5` | Blue Sharks (5) | 5 |
 
-Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Duplicate** to make a copy, **Delete** to remove it (refused while a match config still uses the team), **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
+Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Duplicate** to make a copy, **Delete** to remove it, **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
 
 ### Creating / editing a team
 

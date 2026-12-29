@@ -21,7 +21,7 @@ Each entry shows the two teams, the score in matches, the number of matches, the
 | Field | Description |
 |-------|-------------|
 | **Series length** | 3 or 5 matches. The team that wins more matches wins the series. |
-| **Config** | Pitch and duration of every match of the series. |
+| **Config** | Players per side, length and pitch of every match of the series. Only teams with that number of starting players are offered. |
 | **Home / Away** | The two teams. Below each stands [what it plays](matches.md#what-a-team-plays). |
 | **Seed** | Optional. Match 1 uses this seed, match 2 the next number, and so on. Without it, the seed of the config is used. |
 
@@ -46,7 +46,7 @@ At the end the page shows who won the series and the goals over all matches. The
 ## From the command line
 
 ```bash
-agent-pitch run --config data/configs/11v11.yaml --season-length 5 --team-a red --team-b blue
+agent-pitch run --config data/configs/11v11-18min.yaml --season-length 5 --team-a red --team-b blue
 ```
 
 Each team plays its own strategy. `--strategy-a FILE` and `--strategy-b FILE` replace it for this run.

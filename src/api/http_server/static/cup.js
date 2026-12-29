@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/cup | #/cup/new | #/cup/<cup_id>
 
-import { findTeam, keptTeams, loadLibrary, playsHtml, problemOf, teamGroups, teamOptions, usualConfig } from './entrants.js';
+import { configHelp, configOptions, findTeam, fits, keptTeams, loadConfigs, loadLibrary, playsHtml, problemOf, teamGroups, teamOptions } from './entrants.js';
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { esc, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 
@@ -522,8 +522,7 @@ function renderCupNewSubView() {
   if (cancelBtn) cancelBtn.onclick = () => cupNavigateSubView('list');
 
   // Populate pickers
-  loadConfigsForCupPicker();
-  loadTeamsForCupPicker();
+  loadCupPickers();
 
   // Restore form state
   restoreCupNewForm();
@@ -532,61 +531,34 @@ function renderCupNewSubView() {
   setupCupNewFormEvents();
 }
 
-async function loadConfigsForCupPicker() {
-  const selectEl = document.getElementById('cup-config-select');
-  if (!selectEl) return;
+let cupConfigs = [];
+let wantedTeams = [];   // by place; one that has too few or too many players for the config waits for another config
 
+async function loadCupPickers() {
+  const kept = (() => { try { return JSON.parse(localStorage.getItem('ap_cup_lastForm')) || {}; } catch { return {}; } })();
   try {
-    const response = await fetch('/api/config/match');
-    if (!response.ok) throw new Error(`Server returned ${response.status}`);
-    const configs = await response.json();
-
-    const saved = (() => {
-      try { return JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}').config_name || ''; }
-      catch { return ''; }
-    })();
-
-    const usual = usualConfig(configs.map((cfg) => cfg.name), saved);
-
-    selectEl.innerHTML = `<option value="">${tr('play.choose_config')}</option>`;
-    configs.forEach(cfg => {
-      const name = typeof cfg === 'string' ? cfg : (cfg.name || cfg);
-      const opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
-      if (name === usual) opt.selected = true;
-      selectEl.appendChild(opt);
-    });
+    [cupConfigs] = await Promise.all([loadConfigs(), loadLibrary()]);
   } catch (error) {
-    console.error('[cup.js] Failed to load configs:', error);
-    if (selectEl) {
-      selectEl.innerHTML = `<option value="">${tr('cup.no_configs')}</option>`;
-    }
+    console.error('[cup.js] Failed to load teams and configs:', error);
+    document.getElementById('cup-team-slots').textContent = tr('play.load_failed');
+    return;
   }
-}
-
-async function loadTeamsForCupPicker() {
-  try {
-    await loadLibrary();
-    renderTeamSlots(parseInt(document.getElementById('cup-bracket-size')?.value || '4', 10));
-  } catch (error) {
-    console.error('[cup.js] Failed to load teams:', error);
-    document.getElementById('cup-team-slots').textContent = tr('cup.no_teams');
-  }
+  wantedTeams = keptTeams(kept.entrants);
+  document.getElementById('cup-config-select').innerHTML = configOptions(cupConfigs, kept.config_name);
+  renderTeamSlots(parseInt(document.getElementById('cup-bracket-size')?.value || '4', 10));
 }
 
 /** One list of teams per place in the bracket, and what the chosen team plays. */
 function renderTeamSlots(count) {
   const container = document.getElementById('cup-team-slots');
   if (!container) return;
-  const saved = keptTeams((() => {
-    try { return JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}').entrants; }
-    catch { return []; }
-  })());
+  const config = cupConfigs.find(({ name }) => name === document.getElementById('cup-config-select').value);
+  const players = config?.summary.players;
+  document.getElementById('cup-config-help').textContent = configHelp(config);
   container.innerHTML = Array.from({ length: count }, (_, i) => `
     <div class="cup-team-slot">
       <label class="cup-team-slot-label" for="cup-team-slot-${i}">${i + 1}</label>
-      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${teamOptions(saved[i])}</select>
+      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${teamOptions(wantedTeams[i], players)}</select>
       <div class="cup-team-plays"></div>
     </div>`).join('');
   const showPlays = () => container.querySelectorAll('.cup-team-slot').forEach((slot) => {
@@ -596,7 +568,7 @@ function renderTeamSlots(count) {
 
   // Draw the places from the teams of a pack
   const draw = document.getElementById('cup-draw');
-  const packs = teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => !problemOf(t.tactics)) }))
+  const packs = teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => fits(t, players) && !problemOf(t.tactics)) }))
     .filter((g) => g.pack && g.teams.length >= count);
   draw.innerHTML = packs.map((g) => `<button type="button" class="btn btn-sm" data-pack="${escapeHtml(g.pack)}">${tr('cup.draw', { n: count, pack: escapeHtml(Lang.text(g.pack)) })}</button>`).join('');
   draw.hidden = packs.length === 0;
@@ -606,7 +578,7 @@ function renderTeamSlots(count) {
     const urn = group.teams.map((t) => t.slug);
     container.querySelectorAll('.cup-team-select').forEach((sel) => {
       const [slug] = urn.splice(Math.floor(Math.random() * urn.length), 1);
-      sel.value = slug;
+      sel.value = wantedTeams[sel.dataset.slot] = slug;
     });
     showPlays();
     persistCupNewForm();
@@ -614,7 +586,7 @@ function renderTeamSlots(count) {
 
   // Wire change events for persistence
   container.querySelectorAll('.cup-team-select').forEach(sel => {
-    sel.onchange = () => { showPlays(); persistCupNewForm(); };
+    sel.onchange = () => { wantedTeams[sel.dataset.slot] = sel.value; showPlays(); persistCupNewForm(); };
   });
 }
 
@@ -666,7 +638,12 @@ function setupCupNewFormEvents() {
   if (nameEl) nameEl.oninput = persistCupNewForm;
 
   const configEl = document.getElementById('cup-config-select');
-  if (configEl) configEl.onchange = persistCupNewForm;
+  if (configEl) {
+    configEl.onchange = () => {
+      renderTeamSlots(parseInt(document.getElementById('cup-bracket-size')?.value || '4', 10));
+      persistCupNewForm();
+    };
+  }
 
   const bracketEl = document.getElementById('cup-bracket-size');
   if (bracketEl) {

@@ -146,7 +146,7 @@ def test_post_cup_creates_cup_json(data_home: Path):
 
     # Write a minimal 5v5.yaml config
     (data_home / "configs" / "5v5.yaml").write_text(
-        "match:\n  tick_rate: 10\n  duration_minutes: 2\n", encoding="utf-8"
+        "match:\n  tick_rate: 10\n  duration_minutes: 2\nteam_a: reds\nteam_b: blues\n", encoding="utf-8"
     )
 
     # Write 4 strategy files

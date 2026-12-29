@@ -131,11 +131,26 @@ def test_a_changed_team_keeps_its_strategy_when_the_pack_goes(tmp_path):
 
 def test_a_pack_in_use_is_not_removed(tmp_path):
     install(tmp_path, pack())
-    (tmp_path / "configs/derby.yaml").write_text(yaml.safe_dump(CONFIG))
+    (tmp_path / "configs/teams/foxes.yaml").write_bytes(team("foxes", strategy="otters"))
     before = tree(tmp_path)
-    with pytest.raises(packs.PackError, match="team (otters|herons) is still used by the match config derby"):
+    with pytest.raises(packs.PackError, match="strategy otters is still used by the team foxes"):
         packs.remove(tmp_path, "river-league")
     assert tree(tmp_path) == before
+
+
+def test_teams_in_a_config_do_not_keep_a_pack(tmp_path):
+    install(tmp_path, pack())
+    (tmp_path / "configs/derby.yaml").write_text(yaml.safe_dump(CONFIG))
+    packs.remove(tmp_path, "river-league")
+    assert (tmp_path / "configs/derby.yaml").exists() and not packs.installed(tmp_path)
+
+
+def test_a_config_in_a_pack_needs_no_teams(tmp_path):
+    config = yaml.safe_dump({"match": CONFIG["match"]}).encode()
+    install(tmp_path, pack({**files("otters"), "configs/evening.yaml": config}))
+    assert packs.untouched_configs(tmp_path) == {"evening"}
+    (tmp_path / "configs/evening.yaml").write_bytes(config)
+    assert packs.untouched_configs(tmp_path) == set()
 
 
 def test_two_packs_with_the_same_team(tmp_path):

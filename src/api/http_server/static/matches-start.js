@@ -1,12 +1,12 @@
 // matches-start.js: the form for a new match (#/matches/new).
 
 import { esc } from './list-row.js';
-import { TRY_HELP, loadLibrary, sidePicker, sideProblem, usualConfig } from './entrants.js';
+import { TRY_HELP, configHelp, configOptions, loadConfigs, loadLibrary, sidePickers, sideProblem } from './entrants.js';
 
 const FORM_KEY = 'ap_match_lastForm';
 let root = null;
 let configs = [];
-let sides = {};
+let sides = null;
 
 const $ = (id) => root?.querySelector(`#${id}`);
 const saved = () => { try { return JSON.parse(localStorage.getItem(FORM_KEY)) || {}; } catch { return {}; } };
@@ -16,8 +16,7 @@ function readForm() {
     config_name: $('config-select').value,
     match_id: $('match-id-input').value.trim(),
     seed: $('seed-input').value.trim(),
-    a: sides.a.read(),
-    b: sides.b.read(),
+    ...sides.read(),
   };
 }
 
@@ -34,24 +33,22 @@ function problem({ config_name: config, match_id: id, seed, a, b }) {
 
 function render() {
   const form = saved();
-  const lastConfig = usualConfig(configs.map(({ name }) => name), form.config_name);
   root.innerHTML = `
     <form class="form-page" id="start-form" novalidate>
       <div class="form-column">
-        <div class="form-section" id="side-a"></div>
-        <div class="form-section" id="side-b"></div>
-        <div class="form-section field-help"><div>${TRY_HELP}</div></div>
         <div class="form-section">
           <label class="section-label" for="config-select">${tr('play.config')}</label>
           <div class="config-picker-group">
             <select class="sel" id="config-select">
-              <option value="">${tr('play.choose_config')}</option>
-              ${configs.map(({ name }) => `<option value="${esc(name)}"${name === lastConfig ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+              ${configOptions(configs, form.config_name)}
             </select>
             <a href="#/config/match" class="btn-link">${tr('play.edit_configs')}</a>
           </div>
           <div class="field-help" id="config-help"></div>
         </div>
+        <div class="form-section" id="side-a"></div>
+        <div class="form-section" id="side-b"></div>
+        <div class="form-section field-help"><div>${TRY_HELP}</div></div>
         <div class="form-section">
           <label class="section-label" for="seed-input">${tr('play.seed')}</label>
           <input type="number" class="ipt" id="seed-input" value="${esc(form.seed || '')}" min="0" step="1" placeholder="${tr('play.from_config')}">
@@ -69,16 +66,11 @@ function render() {
       </div>
     </form>`;
   const changed = () => { showError(''); keepForm(); };
-  sides = {
-    a: sidePicker($('side-a'), tr('match.home'), form.a, changed),
-    b: sidePicker($('side-b'), tr('match.away'), form.b, changed),
-  };
+  sides = sidePickers({ a: $('side-a'), b: $('side-b') }, form, changed);
   const config = () => {
     const chosen = configs.find(({ name }) => name === $('config-select').value);
-    const { teams, duration_min: minutes, field_w: width, field_h: height } = chosen?.summary || {};
-    sides.a.teamIfEmpty(teams?.team_a);
-    sides.b.teamIfEmpty(teams?.team_b);
-    $('config-help').textContent = chosen && minutes ? tr('play.config_help', { n: minutes, width, height }) : '';
+    $('config-help').textContent = configHelp(chosen);
+    sides.setPlayers(chosen?.summary.players);
   };
   config();
   $('start-form').onchange = (event) => { if (event.target.id === 'config-select') config(); changed(); };
@@ -127,7 +119,7 @@ window.matchesStartView = {
     window.shell?.updateRightCap(`<button class="btn-link matches-start-back-btn" onclick="location.hash='#/matches'">${tr('common.back')}</button>`);
     document.addEventListener('keydown', leave);
     try {
-      const [list] = await Promise.all([fetch('/api/config/match').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Server returned ${r.status}`)))), loadLibrary()]);
+      const [list] = await Promise.all([loadConfigs(), loadLibrary()]);
       configs = list;
       if (root === element) render();
     } catch (error) {

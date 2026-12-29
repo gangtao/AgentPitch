@@ -64,37 +64,79 @@ export function playsHtml(slug) {
   </div>`;
 }
 
-/** Options of a list of teams, in groups. */
-export function teamOptions(chosen, empty = tr('play.choose_team')) {
-  const row = (t) => `<option value="${esc(t.slug)}"${t.slug === chosen ? ' selected' : ''}>${esc(problemOf(t.tactics) ? tr('play.unable', { team: sized(t) }) : sized(t))}</option>`;
-  return `<option value="">${esc(empty)}</option>${teamGroups().map(({ pack, teams }) =>
-    `<optgroup label="${esc(pack ? Lang.text(pack) : tr('play.your_teams'))}">${teams.map(row).join('')}</optgroup>`).join('')}`;
+// ── Match configs: the conditions, among them how many players a side has ──
+
+/** The match configs, the usual one first: [{ name, summary }]. */
+export async function loadConfigs() {
+  const response = await fetch('/api/config/match');
+  if (!response.ok) throw new Error(`/api/config/match returned ${response.status}`);
+  return response.json();
+}
+
+/** "11 against 11 · 18 minutes · 105 × 68 m" */
+export const conditionsText = ({ players, duration_min: n, field_w: width, field_h: height }) => [
+  players ? tr('config.against', { n: players }) : tr('config.any_players'), tr('count.minute', { n }), tr('config.pitch', { width, height })].join(' · ');
+
+/** Options of the list of configs. */
+export const configOptions = (configs, last) => {
+  const chosen = usualConfig(configs.map(({ name }) => name), last);
+  return `<option value="">${tr('play.choose_config')}</option>${configs.map(({ name }) =>
+    `<option value="${esc(name)}"${name === chosen ? ' selected' : ''}>${esc(name)}</option>`).join('')}`;
+};
+
+/** Can this team start with so many players? Without a number any team can. */
+export const fits = (team, players) => !players || team.players === players;
+
+/** The line below the chosen config: its conditions, and that not all teams have the players for it. */
+export function configHelp(config) {
+  if (!config) return '';
+  const { players } = config.summary;
+  const n = library.teams.filter((t) => fits(t, players)).length;
+  return conditionsText(config.summary) + (n < library.teams.length ? ` · ${tr('play.fitting', { n, of: library.teams.length, players })}` : '');
+}
+
+/** Options of a list of teams, in groups: those that start with so many players. */
+export function teamOptions(chosen, players) {
+  const label = (t) => (players ? t.name : sized(t));
+  const row = (t) => `<option value="${esc(t.slug)}"${t.slug === chosen ? ' selected' : ''}>${esc(problemOf(t.tactics) ? tr('play.unable', { team: label(t) }) : label(t))}</option>`;
+  return `<option value="">${tr('play.choose_team')}</option>${teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => fits(t, players)) }))
+    .filter(({ teams }) => teams.length).map(({ pack, teams }) =>
+      `<optgroup label="${esc(pack ? Lang.text(pack) : tr('play.your_teams'))}">${teams.map(row).join('')}</optgroup>`).join('')}`;
 }
 
 /**
- * One side of a match: a list of teams, and what the chosen one plays.
- * Returns { read, teamIfEmpty }; `read` gives { team }.
+ * Both sides of a match: a list of teams each, and what the chosen one plays.
+ * `roots` and `kept` are { a, b }. Returns { read, setPlayers }: `read` gives
+ * { a: { team }, b: { team } }, `setPlayers` offers the teams for another config.
+ * A side whose team does not have the players gets another one, until it fits again.
  */
-export function sidePicker(root, label, value, onChange) {
-  let chosen = value?.team || '';
-  const id = `${root.id}-team`;
-  const draw = () => {
-    if (!findTeam(chosen)) chosen = '';
-    root.innerHTML = `
-      <label class="section-label" for="${id}">${esc(label)}</label>
-      <select class="sel" id="${id}">${teamOptions(chosen)}</select>
-      ${playsHtml(chosen)}`;
-    root.querySelector('select').onchange = (event) => {
-      chosen = event.target.value;
-      draw();
-      root.querySelector('select').focus();
+export function sidePickers(roots, kept, onChange) {
+  const wanted = { a: kept.a?.team || '', b: kept.b?.team || '' };
+  const shown = { a: '', b: '' };
+  let players = null;
+  const usable = (slug) => { const team = findTeam(slug); return !!team && fits(team, players); };
+  const choose = () => {
+    for (const side of ['a', 'b']) shown[side] = usable(wanted[side]) ? wanted[side] : '';
+    for (const [side, other] of [['a', 'b'], ['b', 'a']]) {
+      shown[side] ||= library.teams.find((t) => fits(t, players) && !problemOf(t.tactics) && t.slug !== shown[other])?.slug || '';
+    }
+  };
+  const draw = (side) => {
+    const id = `${roots[side].id}-team`;
+    roots[side].innerHTML = `
+      <label class="section-label" for="${id}">${tr(side === 'a' ? 'match.home' : 'match.away')}</label>
+      <select class="sel" id="${id}">${teamOptions(shown[side], players)}</select>
+      ${playsHtml(shown[side])}`;
+    roots[side].querySelector('select').onchange = (event) => {
+      wanted[side] = shown[side] = event.target.value;
+      draw(side);
+      roots[side].querySelector('select').focus();
       onChange();
     };
   };
-  draw();
   return {
-    read: () => ({ team: chosen }),
-    teamIfEmpty(slug) { if (!chosen && slug) { chosen = slug; draw(); } },
+    read: () => ({ a: { team: shown.a }, b: { team: shown.b } }),
+    setPlayers(n) { players = n; choose(); draw('a'); draw('b'); },
   };
 }
 
@@ -110,6 +152,6 @@ export function sideProblem(side, { team }) {
 export const keptTeams = (values) => (values || []).map((value) => String(value).replace(/^team:/, '')).map((slug) => (findTeam(slug) ? slug : ''));
 
 /** The config a new form starts with: the last one, the usual one, or any. */
-export const usualConfig = (names, last) => [last, '11v11', names[0]].find((name) => names.includes(name)) || '';
+export const usualConfig = (names, last) => [last, '11v11-18min', names[0]].find((name) => names.includes(name)) || '';
 
 export const TRY_HELP = tr('play.try', { link: `<a href="#/config/teams">${tr('play.try_link')}</a>` });

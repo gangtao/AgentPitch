@@ -98,7 +98,7 @@ Request + language
 Playing a match (`agent-pitch run`):
 
 ```
-Match config + two teams, each with a strategy file
+Match config (conditions) + two teams, each with a strategy file
         │
         ▼
   Tick Engine — run_match()

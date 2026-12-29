@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
-import { keptTeams, loadLibrary, playsHtml, problemOf, sized, teamGroups, usualConfig } from './entrants.js';
+import { configHelp, configOptions, fits, keptTeams, loadConfigs, loadLibrary, playsHtml, problemOf, sized, teamGroups } from './entrants.js';
 import { listRow, notFound, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
@@ -391,58 +391,55 @@ function keepForm() {
   } catch { /* private mode */ }
 }
 
+/** The teams that start with so many players; `wanted` is the set of the chosen ones. */
+function showLeagueTeams(pickerEl, players, wanted) {
+  const box = (t) => `
+    <div class="league-team">
+      <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(t.slug)}"${problemOf(t.tactics) ? ' disabled' : wanted.has(t.slug) ? ' checked' : ''}>${escapeHtml(players ? t.name : sized(t))}</label>
+      ${playsHtml(t.slug)}
+    </div>`;
+  const groups = teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => fits(t, players)) })).filter(({ teams }) => teams.length);
+  pickerEl.innerHTML = groups.map(({ pack, teams }) => `
+    <h4>${escapeHtml(pack ? Lang.text(pack) : tr('play.your_teams'))}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">${tr('league.choose_all', { n: teams.length })}</button>` : ''}</h4>
+    ${teams.map(box).join('')}`).join('');
+  const boxes = pickerEl.querySelectorAll('input[name="league-team"]');
+  boxes.forEach((el) => {
+    el.onchange = () => { if (el.checked) wanted.add(el.value); else wanted.delete(el.value); updateTeamCount(); };
+  });
+  // The teams of a pack, and nobody else
+  pickerEl.querySelectorAll('button[data-pack]').forEach((button) => {
+    button.onclick = () => {
+      const slugs = groups.find((g) => g.pack === button.dataset.pack).teams.map((t) => t.slug);
+      wanted.clear();
+      boxes.forEach((el) => { el.checked = !el.disabled && slugs.includes(el.value); if (el.checked) wanted.add(el.value); });
+      updateTeamCount();
+      keepForm();
+    };
+  });
+  updateTeamCount();
+}
+
 async function initLeagueNewForm() {
   const kept = keptForm();
   document.getElementById('league-name-input').value = kept.name || '';
   for (const radio of document.querySelectorAll('input[name="league-rounds"]')) radio.checked = radio.value === (kept.num_rounds || '1');
-  // Populate config dropdown
   const configSelect = document.getElementById('league-config-select');
-  if (configSelect) {
-    configSelect.innerHTML = `<option value="">${tr('play.choose_config')}</option>`;
-    try {
-      const resp = await fetch('/api/config/match');
-      if (resp.ok) {
-        const configs = await resp.json();
-        configs.forEach(c => {
-          const opt = document.createElement('option');
-          opt.value = c.name;
-          opt.textContent = c.name;
-          configSelect.appendChild(opt);
-        });
-        configSelect.value = usualConfig(configs.map((c) => c.name), kept.config_name);
-      }
-    } catch {}
-  }
-
   const pickerEl = document.getElementById('league-team-picker');
-  if (pickerEl) {
-    try {
-      await loadLibrary();
-      const box = (t) => `
-        <div class="league-team">
-          <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(t.slug)}"
-            onchange="window._leagueUpdateTeamCount()"${problemOf(t.tactics) ? ' disabled' : ''}>${escapeHtml(sized(t))}</label>
-          ${playsHtml(t.slug)}
-        </div>`;
-      pickerEl.innerHTML = teamGroups().map(({ pack, teams }) => `
-        <h4>${escapeHtml(pack ? Lang.text(pack) : tr('play.your_teams'))}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">${tr('league.choose_all', { n: teams.length })}</button>` : ''}</h4>
-        ${teams.map(box).join('')}`).join('');
-      const chosen = keptTeams(kept.teams);
-      pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && chosen.includes(el.value); });
-      window._leagueUpdateTeamCount();
-      // The teams of a pack, and nobody else
-      pickerEl.querySelectorAll('button[data-pack]').forEach((button) => {
-        button.onclick = () => {
-          const slugs = teamGroups().find((g) => g.pack === button.dataset.pack).teams.map((t) => t.slug);
-          pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && slugs.includes(el.value); });
-          window._leagueUpdateTeamCount();
-          keepForm();
-        };
-      });
-    } catch (error) {
-      console.error('[league.js] Failed to load teams:', error);
-      pickerEl.textContent = tr('cup.no_teams');
-    }
+  let configs;
+  try {
+    [configs] = await Promise.all([loadConfigs(), loadLibrary()]);
+    configSelect.innerHTML = configOptions(configs, kept.config_name);
+    const wanted = new Set(keptTeams(kept.teams));   // also those that do not have the players for this config
+    const show = () => {
+      const config = configs.find(({ name }) => name === configSelect.value);
+      document.getElementById('league-config-help').textContent = configHelp(config);
+      showLeagueTeams(pickerEl, config?.summary.players, wanted);
+    };
+    configSelect.onchange = show;
+    show();
+  } catch (error) {
+    console.error('[league.js] Failed to load teams and configs:', error);
+    pickerEl.textContent = tr('play.load_failed');
   }
 
   // Form submission
@@ -460,14 +457,14 @@ async function initLeagueNewForm() {
   if (cancelBtn) cancelBtn.onclick = () => leagueNavigateSubView('list');
 }
 
-window._leagueUpdateTeamCount = function() {
+function updateTeamCount() {
   const checked = document.querySelectorAll('input[name="league-team"]:checked');
   const label = document.getElementById('league-team-count-label');
   if (label) {
     const n = checked.length;
     label.textContent = tr('league.selected', { n });
   }
-};
+}
 
 async function submitLeagueForm() {
   const nameInput = document.getElementById('league-name-input');
