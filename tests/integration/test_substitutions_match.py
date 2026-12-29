@@ -107,7 +107,7 @@ class TestMatch:
         first = {}
         for when in ("early", "late"):
             events, _ = _play(_config(tmp_path / when, minutes=9, injuries_enabled=False), compile_tactic(f"team: {{substitutions: {when}}}"))
-            first[when] = _subs(events)[0][0]
+            first[when] = next((tick for tick, _ in _subs(events)), len(events))      # late in a short match there may be no stoppage left
         assert first["early"] < first["late"]
         events, _ = _play(_config(tmp_path / "never", minutes=3, injuries_enabled=False), compile_tactic("team: {substitutions: only_when_hurt}"))
         assert not [d for _, d in _subs(events) if d["reason"] == "tactical"]

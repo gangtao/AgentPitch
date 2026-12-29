@@ -160,7 +160,7 @@ PLAYER = _all(
     Setting("shooting", "With the ball", "Shooting", "How good a chance he needs.", {
         "less": {"shoot*": 1.8, "long+": -0.35}, "normal": {}, "more": {"shoot*": 0.55, "long+": 0.35}}),
     Setting("passing", "Passing", "Passing", "Shorter or more direct than the team.", {
-        "shorter": {"direct+": -0.35}, "normal": {}, "more_direct": {"direct+": 0.4}}),
+        "shorter": {"direct+": -0.5}, "normal": {}, "more_direct": {"direct+": 0.7}}),
     Setting("risk", "Passing", "Risk", "Only safe passes, or the difficult one that opens the defence.", {
         "safe": {"fear*": 1.8, "keep*": 1.3, "through+": -0.02}, "normal": {}, "risky": {"fear*": 0.45, "keep*": 0.5, "through+": 0.03}}),
     Setting("direction", "Passing", "Direction", "Where he looks first.", {
