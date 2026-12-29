@@ -39,7 +39,7 @@ fetch)
   content_git clone --filter=blob:none --no-checkout --depth 1 --branch "$CONTENT_REF" \
       "https://github.com/$CONTENT_REPO" content \
     || { echo "Could not fetch the content: check CONTENT_TOKEN and CONTENT_REF."; exit 1; }
-  content_git -C content sparse-checkout set clubs2026 tools
+  content_git -C content sparse-checkout set --no-cone '/*' '!replays/'
   content_git -C content checkout
   echo "Content fetched." ;;
 play)
