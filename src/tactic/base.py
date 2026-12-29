@@ -442,13 +442,13 @@ def decide(game_state, player_state, history):
             if L > 55.0 or a > off + T["slack"] and a > ba:
                 continue
             key = int(q.split("_")[-1]) * 10
-            if L > 12.0 and a > ba - 0.05 and dice(key + 310) > 0.4 + 0.045 * vision:
+            if L > 12.0 and a > ba - 0.05 and dice(key + 310) > 0.2 + 0.06 * vision:
                 continue        # he has not looked up: the man further forward stays unseen
             v = p["velocity"]
             spots = [(0, 0)]
             if p["role"] != "GK" and L < 40.0 and a > 0.2:
                 spots += [x for k, x in enumerate(SPACES) if dice(key + k + 400) < 0.07 * (vision - 3.0)]
-                if T["through"] > 0.02 and a > off - 0.15:
+                if T["through"] > 0.02 and a > off - 0.15 and dice(key + 420) < 0.075 * vision:
                     spots += [(9, 0), (17, 0)]
             for k, x in enumerate(spots):
                 loft, power = None, None

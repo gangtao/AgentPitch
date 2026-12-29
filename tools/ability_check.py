@@ -34,7 +34,7 @@ PROMISES = {
     "skill": (("shots", ">"),),
     "strength": (("knocked_over", "<"),),
     "dribbling": (("take_ons_won", ">"),),
-    "stamina": (("late_sprint", ">"),),
+    "stamina": (("sprinting", ">"),),
     "passing": (("shots", ">"), ("completion", ">")),
     "shooting": (("goals_per_shot", ">"), ("on_target", ">")),
     "offensive": (("fouls", ">"),),
@@ -201,7 +201,7 @@ def measure(ticks: list[dict], me: str) -> dict[str, float]:
         "saved": 1.0 - c["goals_against"] / max(1, c["shots_against"]), "take_ons_won": c["take_ons_won"] / max(1, c["take_ons"]),
         "intercepted": c["intercepted"] / max(1, c["their_passes"]), "loose_won": c["loose_won"] / max(1, c["loose"]),
         "goals_per_shot": c["goals"] / max(1, c["shots"]), "ball_won": c["ball_won"] / max(1, c["tackles"]), "xg_per_shot": c["xg"] / max(1, c["shots"]),
-        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "late_sprint": sorted(quarter)[int(0.98 * len(quarter))], "marker_distance": st.mean(marks),
+        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "sprinting": 100 * sum(s > 7.0 for s in whole) / len(whole), "marker_distance": st.mean(marks),
         **{k: c[k] for k in ("passes", "forward_far", "behind_line", "shots", "xg", "goals", "take_ons", "fouls", "cards", "headers", "runs", "knocked_over", "tackles", "heavy")},
     }
 

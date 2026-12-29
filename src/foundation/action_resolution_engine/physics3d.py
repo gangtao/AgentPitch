@@ -91,7 +91,7 @@ HEADER_SHOT_RANGE = 13.0
 READY_SECONDS = 0.25
 
 # Seconds a player reacts sooner per point of anticipation above his skill.
-ANTICIPATION = 0.03
+ANTICIPATION = 0.04
 # A moment of genius: a kick or a trick nobody expects. Chance per kick and point
 # of flair above ordinary, and the seconds by which opponents react later.
 FLAIR_ORDINARY = 10
@@ -1085,7 +1085,8 @@ class Physics3D:
             rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if self._penalty is None:
             # Most of all from close range: a shot he sees coming he saves in a short match too.
-            easier = 1.0 + (self.are._finishing() - 1.0) * self.surprise(elapsed)
+            # The help works less against a good keeper, or he would be worth nothing in a short match.
+            easier = (1.0 + (max(0.1, self.are._finishing()) - 1.0) * self.surprise(elapsed)) ** (1.0 + (15.0 - rating) / 40.0)
             chance = chance / (chance + (1.0 - chance) * max(0.1, easier))
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
