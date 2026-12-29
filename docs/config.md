@@ -88,7 +88,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 |-------|---------|------|-------------|
 | Goal Reset Ticks | `30` | ticks | Pause after a goal before kick-off resumes. |
 | Half-time Pause Ticks | `60` | ticks | Pause at half-time before the second half begins. |
-| Min Player Separation | `1.0` | units | Minimum enforced distance between players to prevent overlap. |
+| Bodies Touch At | `0.6` | metres | Distance between two players at which their bodies meet and push each other (`min_player_separation`). `0` = they run through each other. |
 
 ### Match rules
 
@@ -101,7 +101,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 | Yellow Card Share | `0.18` | Share of fouls that bring a yellow card. |
 | Straight Red Share | `0.006` | Share of fouls that bring a red card. Two yellow cards also send a player off. |
 
-Whether a challenge is a foul depends on how it is made: most of all from behind, at speed and from too far away, seldom by a man who stands in the way. With these defaults an 18-minute match has about nine fouls and one or two yellow cards, a little more per minute of play than a real one.
+Whether a challenge is a foul depends on how it is made: most of all from behind, at speed and from too far away, seldom by a man who stands in the way. A player who runs into an opponent near the ball and makes him stumble or fall can be penalised in the same way; shoulder to shoulder seldom is. With these defaults an 18-minute match has about nine fouls and one or two yellow cards, a little more per minute of play than a real one.
 
 ### Realism
 
