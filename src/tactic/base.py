@@ -442,6 +442,8 @@ def decide(game_state, player_state, history):
             if L > 55.0 or a > off + T["slack"] and a > ba:
                 continue
             key = int(q.split("_")[-1]) * 10
+            if L > 12.0 and a > ba - 0.05 and dice(key + 310) > 0.4 + 0.045 * vision:
+                continue        # he has not looked up: the man further forward stays unseen
             v = p["velocity"]
             spots = [(0, 0)]
             if p["role"] != "GK" and L < 40.0 and a > 0.2:
@@ -662,7 +664,7 @@ def decide(game_state, player_state, history):
         hurt = {"major": 0, "minor": 1}
         off = [(hurt[p["injury_severity"]], h, q, p) for h, q, p in ours if p.get("injury_severity") in hurt]
         if now >= 0.55:
-            off += [(2, h, q, p) for h, q, p in ours if h < 50.0 and p.get("injury_severity") not in hurt]
+            off += [(2, h, q, p) for h, q, p in ours if h < 60.0 and p.get("injury_severity") not in hurt]
         off = sorted(off, key=lambda x: x[:3])
         chosen = [x[2] for x in off]
         off += [(3, h, q, p) for h, q, p in sorted(ours, key=lambda x: x[:2]) if q not in chosen and p["role"] != "GK"]
@@ -1558,7 +1560,7 @@ def decide(game_state, player_state, history):
         # attack is built and 6% later, and walk most of the rest.
         if tick >= MEM[2] and not pressed and adv(pos) < max(adv(home), a) + 0.05 and off - ba < 0.36 and adv(pos) > off - T["runner"] - 0.06 * T["direct"] and player_state["sprint_energy"] > 30:
             best, bs = None, GAP
-            if luck * 7.0 % 1.0 > 1.0 - 0.5 * lapse:
+            if luck * 7.0 % 1.0 > 1.0 - 0.8 * lapse:
                 MEM[2] = tick + 40      # he does not see it this time
             elif not [1 for q, p in mates if p["velocity"][0] * d > 0.45 and adv(p["position"]) > off - 0.12 and dist(p["position"], pos) < 15.0]:
                 for k in (0.0, 5.0, -5.0, 10.0, -10.0):

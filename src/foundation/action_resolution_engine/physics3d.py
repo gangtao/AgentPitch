@@ -241,7 +241,8 @@ class Physics3D:
                 dx, dy = displacements.get(pid, (0.0, 0.0))
                 wanted = (dx / dt, dy / dt)
             push = body.acceleration_for(p["speed"]) * self.are._injury_factor(p)
-            top = body.top_speed(p["speed"])
+            fit = p.get("current_health", 100.0) / self.are._health_max()
+            top = body.top_speed(p["speed"]) * (1.0 - body.TIRED_LEGS * (1.0 - fit))
             if sprint_seconds > 0.0 and pid not in coasting:
                 limit = top * body.sprint_speed_share(state.players[pid].get("sprint_energy", 100.0))
                 pace = math.hypot(*wanted)
@@ -275,7 +276,7 @@ class Physics3D:
                 p = snap["players"][pid]
                 pace = math.hypot(b.vx, b.vy) / body.top_speed(p["speed"])
                 live["sprint_energy"] = body.sprint_energy_after(
-                    live.get("sprint_energy", 100.0), pace, p.get("stamina", 10), dt, sprint_seconds)
+                    live.get("sprint_energy", 100.0), pace, p.get("stamina", 10) * p.get("current_health", 100.0) / self.are._health_max(), dt, sprint_seconds)
         self._lose_footing(bodies)
         return {pid: (b.x, b.y) for pid, b in bodies.items()}
 

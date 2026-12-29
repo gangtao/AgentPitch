@@ -50,6 +50,10 @@ RESTART_ARRIVAL_RADIUS = 0.5
 RESTART_STUCK_TICKS = 10
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
+# Condition (of 100) that an ordinary match costs a player of stamina 14 per second of the reference
+# length, a sixth of it in all, and the speed (m/s, root of the mean square) of an ordinary match.
+TIRING = 0.028
+USUAL_PACE = 3.3
 RUN_UP_TICKS = 8
 BRAKING = 7.0            # m/s² of a man who runs and has to stop
 # How long a man who was fouled stays down.
@@ -431,7 +435,7 @@ class ActionResolutionEngine:
         # Stamina / health drain + recovery (added 2026-04-23). Runs
         # AFTER all phases so the formulas this tick used the players'
         # pre-tick health.
-        self._apply_health_drain(validated_actions, snap, tick)
+        self._apply_health_drain(snap, tick)
 
         return action_records
 
@@ -1067,49 +1071,25 @@ class ActionResolutionEngine:
             "restart_spot": spot, "kicker_id": taker,
         }
 
-    # Per-action base health cost. Positive = drain, applied as
-    # `-base × (1 - stamina/20) × drain_factor`. Recovery values
-    # (Hold, low-Move) are flat positive amounts.
-    _BASE_DRAIN = {"Move": 0.3, "Pass": 2.0, "Shoot": 4.0, "Clear": 3.0, "Tackle": 4.0}
-    _RECOVER_HOLD = 1.5
-    _RECOVER_MOVE_LOW = 0.5
-    _MOVE_LOW_SPEED = 0.5  # Move actions with speed ≤ this are jogging
+    def _apply_health_drain(self, snap: dict, tick: int) -> None:
+        """Running makes tired, and the tiredness stays (issue #353).
 
-    def _apply_health_drain(self, validated_actions, snap, tick):
-        """Walk every actor and adjust current_health based on what they
-        chose this tick. Called once at the end of resolve_tick.
-
-        Cooldown-blocked players get the substituted Hold's recovery
-        (they didn't actually pass/shoot), which is intentional —
-        cooldown already throttles them; piling on health drain would
-        over-punish.
+        Work grows with the square of the speed, so sprints count most and even
+        standing about for a match costs a little. Stamina decides how much of it
+        a player feels. Only the half-time break gives some of it back.
         """
         if not hasattr(self.gsm, "adjust_health"):
             return  # mock GSM in tests
-        drain_factor = self._health_drain_factor()
-        scale = self._match_scale()  # as tired after 90 minutes, whatever the length
-        for pid, action in validated_actions.items():
-            pstate = snap.get("players", {}).get(pid, {})
-            stamina = pstate.get("stamina", 10)
-            drain_mod = max(0.0, 1.0 - stamina / 20.0)
-            name = type(action).__name__
-            if name == "Hold":
-                delta = self._RECOVER_HOLD
-            elif name == "Move":
-                speed = float(getattr(action, "speed", 1.0))
-                if speed <= self._MOVE_LOW_SPEED:
-                    delta = self._RECOVER_MOVE_LOW
-                else:
-                    delta = -self._BASE_DRAIN["Move"] * drain_mod * drain_factor
-            elif name in ("Pass", "Shoot", "Clear", "Tackle"):
-                delta = -self._BASE_DRAIN[name] * drain_mod * drain_factor
-            else:
-                delta = 0.0
-            if delta != 0.0:
-                try:
-                    self.gsm.adjust_health(pid, delta * scale)
-                except Exception:
-                    pass  # defensive: mock GSM with non-functional adjust_health
+        rate = self._ticks_per_second()
+        # As tired after a short match as after 90 minutes.
+        scale = TIRING * self._health_drain_factor() * self._match_scale() / rate
+        for pid, player in snap.get("players", {}).items():
+            velocity = player.get("velocity")
+            if not isinstance(velocity, (tuple, list)):
+                continue
+            speed = math.hypot(*velocity) * rate
+            work = 0.4 + 0.6 * (speed / USUAL_PACE) ** 2
+            self.gsm.adjust_health(pid, -scale * work * (2.4 - 0.1 * player.get("stamina", 10)))
 
     # ── Movement the Laws ask for ─────────────────────────────────
     def _sim_flag(self, name: str) -> bool:

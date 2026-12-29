@@ -859,10 +859,8 @@ class TickEngine:
                     log.record_phase_transition(gsm.tick, "half_time", ft_label)
                     return
                 gsm.swap_attack_direction()
-                # Half-time fully restores every player's health (added
-                # 2026-04-23). Matches real soccer's 15-min break.
-                if hasattr(gsm, "restore_all_health"):
-                    gsm.restore_all_health()
+                if hasattr(gsm, "half_time_rest"):
+                    gsm.half_time_rest()
                 self._half_began = gsm.tick
                 self._setup_kickoff(gsm, log, self._second_half_kickoff_team)
                 ko_label = "et_second_half" if self._period == "extra_time" else "kick_off"
@@ -955,8 +953,8 @@ class TickEngine:
         self._second_half_kickoff_team = (
             "team_b" if et1_kickoff == "team_a" else "team_a"
         )
-        if hasattr(gsm, "restore_all_health"):
-            gsm.restore_all_health()
+        if hasattr(gsm, "half_time_rest"):
+            gsm.half_time_rest()
         if self._subs is not None:
             self._subs.grant_extra_time()
         self._half_began = gsm.tick

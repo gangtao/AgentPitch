@@ -68,6 +68,10 @@ TIRED_SPEED = 0.70
 FRESH_ENERGY = 30.0
 
 
+# Share of his top speed that a player loses when nothing is left of his condition.
+TIRED_LEGS = 0.15
+
+
 def sprint_speed_share(energy: float) -> float:
     """Share of his top speed a player can still run with this much sprint energy."""
     return TIRED_SPEED + (1.0 - TIRED_SPEED) * min(1.0, energy / FRESH_ENERGY)

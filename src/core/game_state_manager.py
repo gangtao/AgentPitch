@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 Phase = Literal["PRE_MATCH", "KICK_OFF", "IN_PLAY", "GOAL_SCORED", "HALF_TIME", "FULL_TIME"]
 
 
+# Share of full condition that the break at half-time gives back.
+BREAK = 0.08
 # Issue #216: what goes on in a player's head.
 MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair")
 
@@ -762,9 +764,7 @@ class GameStateManager:
         """Add `delta` (positive or negative) to player's current_health.
         Clamps to [0, health_max]. Returns the new value.
 
-        Added 2026-04-23 for the stamina/health system. ARE calls this
-        once per actor per tick after the action is resolved (drain on
-        ball actions, recovery on Hold / low-speed Move).
+        ARE calls this once per player and tick.
         """
         sim = getattr(self, "config", None)
         sim_cfg = getattr(sim, "simulation", None) if sim else None
@@ -774,15 +774,14 @@ class GameStateManager:
         p["current_health"] = new_val
         return new_val
 
-    def restore_all_health(self) -> None:
-        """Reset every player's current_health to health_max. Called by the
-        tick engine when half-time begins so the second half starts fresh
-        (matches real soccer's break)."""
+    def half_time_rest(self) -> None:
+        """The break between two halves gives everybody a part of his condition
+        back, and his breath."""
         sim = getattr(self, "config", None)
         sim_cfg = getattr(sim, "simulation", None) if sim else None
         health_max = float(getattr(sim_cfg, "health_max", 100.0)) if sim_cfg else 100.0
         for p in self.state.players.values():
-            p["current_health"] = health_max
+            p["current_health"] = min(health_max, p.get("current_health", health_max) + BREAK * health_max)
             p["sprint_energy"] = 100.0
 
     def record_card(self, player_id: str, card: str) -> bool:
