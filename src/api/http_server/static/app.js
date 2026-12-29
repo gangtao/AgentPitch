@@ -1288,19 +1288,21 @@ function extractEventRows(allTicksData) {
         const cardTxt = card === "red" ? " 🟥 RED CARD"
           : card === "yellow" ? " 🟨 YELLOW CARD" : "";
         const sentTxt = details.sent_off ? " — SENT OFF" : "";
+        const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
+        const onTxt = victim ? ` on ${_label(victim)}` : "";
         if (details.restart_type === "penalty_kick") {
           const out = details.penalty_outcome === "goal"
             ? `⚽ GOAL by ${_label(details.kicker_id)}`
             : details.penalty_outcome ? `saved (${_label(details.kicker_id)})`
             : `${_label(details.kicker_id)} to take`;
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${cardTxt}${sentTxt} → PENALTY: ${out}`,
+            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt} → PENALTY: ${out}`,
             cls: details.penalty_outcome === "goal" ? "ev-goal" : "ev-foul" });
         } else {
           const kicker = details.kicker_id;
           const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : "";
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${cardTxt}${sentTxt}${kTxt}`,
+            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt}${kTxt}`,
             cls: "ev-foul" });
         }
         continue;
@@ -1356,7 +1358,7 @@ function extractEventRows(allTicksData) {
           if (restart === "throw_in") {
             const spot = details.restart_spot || details.position;
             const where = (Array.isArray(spot) && spot[1] <= 1) ? "top side"
-                        : (Array.isArray(spot) && spot[1] >= 59) ? "bottom side" : "";
+                        : (Array.isArray(spot) && spot[1] >= FIELD_H - 1) ? "bottom side" : "";
             icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
           } else if (restart === "goal_kick") {
             icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
@@ -1377,8 +1379,8 @@ function extractEventRows(allTicksData) {
         const pos = details.position; const last = details.last_touched_by;
         let where = "";
         if (Array.isArray(pos)) {
-          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= 99.5;
-          const isTop = pos[1] >= 59.5; const isBottom = pos[1] <= 0.5;
+          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= FIELD_W - 0.5;
+          const isTop = pos[1] >= FIELD_H - 0.5; const isBottom = pos[1] <= 0.5;
           if (isLeft || isRight) where = " (end line)";
           else if (isTop || isBottom) where = " (side line)";
         }
@@ -1425,19 +1427,19 @@ function extractEventRows(allTicksData) {
         continue;
       }
       // Cooldown-blocked: action="Hold" (effective), intended_action=original intent.
-      // Render as "[intended] by [pid] [on cooldown]" so it's clear the system
+      // Render as "[intended] by [pid] (not ready yet)" so it's clear the system
       // suppressed the action — not a defender block.
       if (result === "cooldown_blocked") {
         const intended = details.intended_action || action;
         let icon = "⏳"; let label = "";
         if (intended === "Shoot") {
-          icon = "🎯"; label = `SHOT by ${_label(pid)} [on cooldown]`;
+          icon = "🎯"; label = `SHOT by ${_label(pid)} (not ready yet)`;
         } else if (intended === "Pass") {
-          icon = "→"; label = `PASS by ${_label(pid)} [on cooldown]`;
+          icon = "→"; label = `PASS by ${_label(pid)} (not ready yet)`;
         } else if (intended === "Tackle") {
-          icon = "⚔"; label = `TACKLE by ${_label(pid)} [on cooldown]`;
+          icon = "⚔"; label = `TACKLE by ${_label(pid)} (not ready yet)`;
         } else {
-          label = `${intended} by ${_label(pid)} [on cooldown]`;
+          label = `${intended} by ${_label(pid)} (not ready yet)`;
         }
         rows.push({ tick: t.tick, team, icon, label, cls: "ev-blocked" });
         continue;
@@ -1446,7 +1448,7 @@ function extractEventRows(allTicksData) {
         // xG + distance since issue #30; older logs fall back to power.
         const info = details.xg != null
           ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
-          : `power=${details.effective_power || details.power || "?"}`;
+          : `power ${details.effective_power || details.power || "?"}`;
         rows.push({ tick: t.tick, team, icon: "🎯",
           label: `${details.penalty_kick ? "PENALTY" : details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
           cls: "ev-shot" });
@@ -1458,10 +1460,12 @@ function extractEventRows(allTicksData) {
         continue;
       }
       if (action === "Pass") {
-        let target = "";
+        // For whom it is meant, or how far it goes when it is for nobody in particular.
+        const from = (t.player_positions || {})[pid];
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
-        if (pos) target = ` → (${pos[0].toFixed(1)},${pos[1].toFixed(1)})`;
+        const target = details.receiver ? ` to ${_label(details.receiver)}`
+          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))} m` : "";
         rows.push({ tick: t.tick, team, icon: "→",
           label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
@@ -1478,11 +1482,14 @@ function extractEventRows(allTicksData) {
           label: `PICKUP failed by ${_label(pid)} (${reason})`, cls: "ev-pickup-bad" });
         continue;
       }
+      // A foul has its own row, from the restart that follows it.
+      if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
       if (action === "Tackle") {
         let suffix = ""; let cls = "ev-tackle";
-        if (result === "controlled") { suffix = " ✓ (won possession)"; cls = "ev-tackle-good"; }
-        else if (result === "blocked") { suffix = " ⚡ (deflected — loose)"; cls = "ev-tackle-blocked"; }
-        else if (result === "no_op_carrier_changed") suffix = " (carrier moved)";
+        if (result === "controlled") { suffix = " wins the ball"; cls = "ev-tackle-good"; }
+        else if (result === "blocked") { suffix = " (loose ball)"; cls = "ev-tackle-blocked"; }
+        else if (result === "foul") suffix = `: foul${details.fouled_player ? ` on ${_label(details.fouled_player)}` : ""}`;
+        else if (result === "no_op_carrier_changed") suffix = " (too late)";
         else if (result === "out_of_range") suffix = " (out of range)";
         rows.push({ tick: t.tick, team, icon: "⚔",
           label: `TACKLE by ${_label(pid)}${suffix}`, cls });
@@ -1529,7 +1536,7 @@ function renderEventRows() {
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
-    placeholder.textContent = "(no events match filter)";
+    placeholder.textContent = "Nothing of this kind happened.";
     eventList.appendChild(placeholder);
     return;
   }
@@ -2038,7 +2045,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   // Reset event log to placeholder so the previous match's events disappear.
   const eventLogList = document.getElementById("event-log-list");
   if (eventLogList) {
-    eventLogList.innerHTML = '<div class="evt placeholder">(no events yet)</div>';
+    eventLogList.innerHTML = '<div class="evt placeholder">No events yet</div>';
   }
   const eventsCount = document.getElementById("events-count");
   if (eventsCount) eventsCount.textContent = "0/0";
