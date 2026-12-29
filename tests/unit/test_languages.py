@@ -70,7 +70,7 @@ def test_every_text_that_is_asked_for_exists(name):
 
 def test_the_names_that_agent_pitch_brings_are_translated_as_they_are_written():
     from src.api.http_server import app
-    source = Path(app.__file__).read_text(encoding="utf-8") + "".join(p.read_text(encoding="utf-8") for p in Path("src/strategy").glob("*"))
+    source = Path(app.__file__).read_text(encoding="utf-8") + "".join(p.read_text(encoding="utf-8") for p in Path("src/strategy").glob("*.*"))
     for key, text in LANGUAGES["en"].items():
         assert not key.startswith("builtin.") or text in source, key
 
