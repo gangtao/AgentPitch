@@ -107,3 +107,16 @@ def test_parse_match_dir_missing_events_raises(tmp_path):
         assert False, "Should have raised FileNotFoundError"
     except FileNotFoundError:
         pass
+
+
+def test_a_replay_carries_the_translated_names_of_its_teams(tmp_path):
+    (tmp_path / "matches").mkdir()
+    match_dir = _make_match_dir(tmp_path / "matches")
+    meta = json.loads((match_dir / "meta.json").read_text())
+    meta["teams"]["team_a"] = {"name": "Otters", "roster": []}
+    (match_dir / "meta.json").write_text(json.dumps(meta))
+    assert "names" not in parse_match_dir(match_dir)["meta"]
+    (tmp_path / "packs").mkdir()
+    names = {"texts": {}, "teams": {"Otters": "河獭队"}, "players": {}, "strategies": {}}
+    (tmp_path / "packs/river.json").write_text(json.dumps({"info": {"id": "river"}, "files": {}, "languages": {"zh": names}}))
+    assert _unpack(bundle_match("<body></body>", parse_match_dir(match_dir)))["meta"]["names"]["zh"]["teams"] == {"Otters": "河獭队"}

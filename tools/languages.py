@@ -48,7 +48,7 @@ def expected() -> dict[str, str | dict]:
 
 
 def scripts() -> list[Path]:
-    return [path for path in sorted(STATIC.glob("*.js")) if path.name not in ("highlight.min.js", "pitch3d.js")]
+    return [path for path in sorted(STATIC.glob("*.js")) if path.name != "highlight.min.js"]
 
 
 def used_in(source: str, keys) -> set[str]:

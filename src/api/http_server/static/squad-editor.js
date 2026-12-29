@@ -110,7 +110,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     return `
       <button type="button" class="squad-row${active ? ' is-active' : ''}" data-list="${list}" data-i="${i}" aria-pressed="${active}">
         <span class="squad-number${p.number ? '' : ' is-auto'}">${numberOf(list, i)}</span>
-        <span class="squad-name">${esc(p.name || tr('squad.no_name'))}</span>
+        <span class="squad-name">${esc(p.name ? Lang.player(p.name, team.name) : tr('squad.no_name'))}</span>
         <span class="squad-role role-${p.role}">${tr(`squad.role_short.${p.role}`)}</span>
         ${GROUPS.map(([, rows]) => { const v = average(p, rows); return `<span class="squad-avg grade-${grade(v)}">${v}</span>`; }).join('')}
       </button>`;

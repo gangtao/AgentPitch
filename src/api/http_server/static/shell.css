@@ -432,8 +432,11 @@
   .workspace-switch { margin-right: 0; }
   .workspace-switch button { min-width: 0; padding: 0 14px; }
   .right-cap { padding: 0 8px; }
-  .language-choice { padding: 0 4px; }
-  .language-choice .sel { padding: 5px 20px 5px 6px; }
+  /* Only a sign: the list of languages opens over it. */
+  .language-choice { position: relative; justify-content: center; width: 38px; padding: 0; color: var(--ink-dim); }
+  .language-choice::before { content: "文A"; font: 600 12px var(--font); }
+  .language-choice .sel { position: absolute; inset: 0; width: 100%; opacity: 0; }
+  .language-choice:focus-within { outline: 2px solid var(--a); outline-offset: -2px; }
 
   .body-grid, .body-grid.nav-pinned { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 52px; }
   .left-nav { grid-row: 2; flex-direction: row; border-right: none; border-top: 1px solid var(--line); }

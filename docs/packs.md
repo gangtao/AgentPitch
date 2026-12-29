@@ -120,7 +120,7 @@ strategies:
 - A team, player or strategy that the pack does not have is an error, so that a misspelt name does not go unnoticed.
 - The team, strategy and config files stay as they are. The app only shows the other names: in lists and forms, on the scoreboard and the pitch, in the event feed, the statistics, cups and leagues. Matches that were recorded before the translation came show it too.
 - [Exported replays](matches.md) carry the names of their two teams in every language the pack has.
-- Versions of Agent Pitch before 0.9 refuse a pack with a `lang/` folder.
+- A version of Agent Pitch that does not know `lang/` yet refuses such a pack.
 
 ## HTTP
 
