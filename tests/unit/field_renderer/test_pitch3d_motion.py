@@ -216,3 +216,30 @@ def test_the_body_is_one_closed_figure_of_a_man():
         return JSON.stringify([m.pos.length / 3, Math.max(...z), Math.max(...m.bone), bad]); })()""".replace("%%", "%")))
     assert bad == 0 and size < 65536, "indices have 16 bits"
     assert 1.78 < top < 1.84 and bones == 17
+
+
+def _turn(carrier):
+    """He runs right at 5 m/s, stops within half a second and goes back the way he came."""
+    x, speed, ticks = 40.0, 0.5, []
+    for n in range(60):
+        speed = 0.5 if n < 20 else max(-0.4, speed - 0.09)
+        x += speed
+        ticks.append(_tick(n, x, ball=(x + 0.3, 30.0)))
+        ticks[-1]["ball_possession"] = "team_a"
+        del ticks[-1]["player_positions"]["team_b_4"]
+    return _frames(ticks, [n / 2 for n in range(20, 100)], ball=(x, 30.0, 0.0), carrier=carrier)
+
+
+def test_a_sharp_turn_is_made_on_a_planted_foot():
+    poses = [f["players"]["team_a_9"]["pose"] for f in _turn(None)]
+    turning = poses[24:36]
+    assert max(p["hip"] for p in turning[2:10]) < poses[0]["hip"] - 0.02, "he stays down until he is round"
+    assert max(p["arms"][0]["out"] for p in turning) > 0.65, "and balances with his arms"
+    assert max(abs(p["legs"][0]["knee"] - p["legs"][1]["knee"]) for p in turning) > 0.8, "one leg long, the other bent"
+
+
+def test_the_ball_goes_round_before_the_man():
+    turned = [(f["ball"][0] - f["players"]["team_a_9"]["x"], abs(f["players"]["team_a_9"]["pose"]["heading"])) for f in _turn("team_a_9")]
+    moment = next(k for k, (ahead, _) in enumerate(turned) if ahead < 0)
+    assert turned[moment][1] < 1.6, "the ball is already on the other side while he still faces the old way"
+    assert turned[-1][1] > 2.8
