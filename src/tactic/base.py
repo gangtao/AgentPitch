@@ -1216,7 +1216,7 @@ def decide(game_state, player_state, history):
                 rank += 1
         engage = 1.0 if chase else 0.3 if drop else (0.43 + 0.62 * T["press"]) * (0.7 if quiet else 1.0)
         # Nobody watches for ever how the others pass it to and fro: after a while the block steps up.
-        engage += 0.3 * max(0.0, min(1.0, (tick - MEM[22] - 80.0) / 150.0))
+        engage += (0.12 + 0.36 * T["press"]) * max(0.0, min(1.0, (tick - MEM[22] - 80.0) / 150.0))
         in_box = ba < 0.165 and abs(cp[1] - gy) < 20
         if their_ball and adv(cp) < engage or adv(cp) < 0.3:
             # He runs to where the man will be when he gets there, not after him. What he knows of him is a moment
