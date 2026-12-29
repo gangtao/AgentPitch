@@ -8,16 +8,15 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
 export function formatWhen(iso) {
   const date = iso ? new Date(iso) : null;
   if (!date || Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-const STATUS = { running: 'Running', pending: 'Waiting', complete: 'Finished', tied: 'Finished', errored: 'Failed' };
+/** What a strategy is called in the reader's language; its file name where nobody translated it. */
+export const strategyName = (name) => Lang.strategy(name).name || name;
 
 export function statusPill(status) {
   if (!status) return '';
-  return `<span class="status-pill is-${esc(status)}">${esc(STATUS[status] || status)}</span>`;
+  return `<span class="status-pill is-${esc(status)}">${esc(Lang.or(`run.${status}`, status))}</span>`;
 }
 
 /**
@@ -36,7 +35,7 @@ export function listRow({ id, title, detail, when, status, label, open, actions 
       ${status ? statusPill(status) : ''}
       ${when ? `<div class="list-row-when">${esc(formatWhen(when))}</div>` : ''}
       <div class="list-row-actions">
-        ${actions.map((a) => `<button class="btn btn-sm${a.danger ? ' btn-danger' : ''}" onclick="${esc(a.run)}" aria-label="${esc(`${a.name}: ${label}`)}">${esc(a.name)}</button>`).join('')}
+        ${actions.map((a) => `<button class="btn btn-sm${a.danger ? ' btn-danger' : ''}" onclick="${esc(a.run)}" aria-label="${esc(tr('list.action', { action: a.name, what: label }))}">${esc(a.name)}</button>`).join('')}
       </div>
     </div>`;
 }
@@ -48,6 +47,6 @@ export const loadingRows = (n = 3) => skeleton.repeat(n);
 export const notFound = (text, list) => `
   <div class="list-empty-state">
     <div class="empty-heading">${esc(text)}</div>
-    <div class="empty-subtext">It may have been deleted.</div>
-    <a class="btn" href="${esc(list)}">Back to the list</a>
+    <div class="empty-subtext">${tr('list.gone')}</div>
+    <a class="btn" href="${esc(list)}">${tr('common.back_to_list')}</a>
   </div>`;

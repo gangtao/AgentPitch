@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
   <meta charset="utf-8">
   <title>Agent Pitch</title>
@@ -29,29 +29,30 @@
         <div class="brand-mark">A<span class="dot"></span>P</div>
         <div class="brand-meta">
           <div><b>AGENT PITCH</b></div>
-          <div id="shell-subtitle">MATCHES</div>
+          <div id="shell-subtitle"></div>
         </div>
       </div>
       <div class="section-header" id="section-header">
-        <nav class="workspace-switch" aria-label="Workspace">
-          <button data-workspace="play" title="Play matches with the teams and strategies you have">Play</button>
-          <button data-workspace="design" title="Build teams and write their tactics">Design</button>
+        <nav class="workspace-switch" aria-label="Workspace" data-t-aria-label="nav.workspace">
+          <button data-workspace="play" title="Play matches with the teams and strategies you have" data-t-title="nav.play_help" data-t="nav.play">Play</button>
+          <button data-workspace="design" title="Build teams and write their tactics" data-t-title="nav.design_help" data-t="nav.design">Design</button>
         </nav>
-        <div class="section-title" id="section-title">MATCHES</div>
+        <div class="section-title" id="section-title"></div>
       </div>
       <div class="right-cap" id="right-cap"></div>
+      <label class="language-choice"><span class="sr-only" data-t="language.choose">Language</span><select class="sel" id="language-select"></select></label>
     </header>
 
     <!-- Body grid: nav | section content -->
     <div class="body-grid">
-      <nav class="left-nav" id="left-nav" aria-label="Main">
-        <button class="pin-toggle" id="pin-toggle" aria-label="Pin navigation" aria-pressed="false">
+      <nav class="left-nav" id="left-nav" aria-label="Main" data-t-aria-label="nav.main">
+        <button class="pin-toggle" id="pin-toggle" aria-label="Pin navigation" data-t-aria-label="nav.pin" aria-pressed="false">
           <span class="pin-glyph">≡</span>
         </button>
         <!-- Nav icons: Set B · Geometric (per design/ux/components/components_design.html
              "In context · left rail" exploration). 20×20 monoline, 1.4px stroke,
              stroke=currentColor so the active/idle/hover color theming flows through. -->
-        <button class="nav-item" id="nav-matches" data-workspace="play" data-route="matches" aria-label="Matches">
+        <button class="nav-item" id="nav-matches" data-workspace="play" data-route="matches" aria-label="Matches" data-t-aria-label="nav.matches">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <path d="M3 5 l4 5 -4 5"/>
@@ -59,9 +60,9 @@
               <line x1="9" y1="3.5" x2="11" y2="16.5"/>
             </svg>
           </span>
-          <span class="nav-label">MATCHES</span>
+          <span class="nav-label" data-t="page.matches">MATCHES</span>
         </button>
-        <button class="nav-item" id="nav-arena" data-workspace="play" data-route="arena" aria-label="Arena">
+        <button class="nav-item" id="nav-arena" data-workspace="play" data-route="arena" aria-label="Arena" data-t-aria-label="nav.arena">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <rect x="2.5" y="2.5" width="15" height="15"/>
@@ -69,9 +70,9 @@
               <rect x="9"   y="9"   width="2"  height="2" fill="currentColor"/>
             </svg>
           </span>
-          <span class="nav-label">ARENA</span>
+          <span class="nav-label" data-t="page.arena">ARENA</span>
         </button>
-        <button class="nav-item" id="nav-cup" data-workspace="play" data-route="cup" aria-label="Cup">
+        <button class="nav-item" id="nav-cup" data-workspace="play" data-route="cup" aria-label="Cup" data-t-aria-label="nav.cup">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <path d="M6 2 H14 V9 C14 12.5 10 14 10 14 C10 14 6 12.5 6 9 Z"/>
@@ -81,9 +82,9 @@
               <line x1="7" y1="17" x2="13" y2="17"/>
             </svg>
           </span>
-          <span class="nav-label">CUP</span>
+          <span class="nav-label" data-t="page.cup">CUP</span>
         </button>
-        <button class="nav-item" id="nav-league" data-workspace="play" data-route="league" aria-label="League">
+        <button class="nav-item" id="nav-league" data-workspace="play" data-route="league" aria-label="League" data-t-aria-label="nav.league">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 3h18v4H3z"/>
@@ -92,9 +93,9 @@
               <circle cx="17" cy="21" r="1"/>
             </svg>
           </span>
-          <span class="nav-label">LEAGUE</span>
+          <span class="nav-label" data-t="page.league">LEAGUE</span>
         </button>
-        <button class="nav-item" id="nav-config" data-workspace="play" data-route="config/match" aria-label="Setup">
+        <button class="nav-item" id="nav-config" data-workspace="play" data-route="config/match" aria-label="Setup" data-t-aria-label="nav.setup">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <line x1="2.5" y1="5"  x2="17.5" y2="5"/>
@@ -105,17 +106,17 @@
               <rect x="13" y="13" width="3" height="4" fill="currentColor" stroke="none"/>
             </svg>
           </span>
-          <span class="nav-label">SETUP</span>
+          <span class="nav-label" data-t="page.setup">SETUP</span>
         </button>
-        <button class="nav-item" id="nav-teams" data-workspace="design" data-route="config/teams" aria-label="Teams">
+        <button class="nav-item" id="nav-teams" data-workspace="design" data-route="config/teams" aria-label="Teams" data-t-aria-label="nav.teams">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <path d="M7 3 L2.5 5.5 L4 9 L6 8 V17 H14 V8 L16 9 L17.5 5.5 L13 3 C12 5 8 5 7 3 Z"/>
             </svg>
           </span>
-          <span class="nav-label">TEAMS</span>
+          <span class="nav-label" data-t="page.teams">TEAMS</span>
         </button>
-        <button class="nav-item" id="nav-strategies" data-workspace="design" data-route="strategies" aria-label="Strategies">
+        <button class="nav-item" id="nav-strategies" data-workspace="design" data-route="strategies" aria-label="Strategies" data-t-aria-label="nav.strategies">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <rect x="8.5" y="2"  width="3" height="3"/>
@@ -125,24 +126,24 @@
               <path d="M10 5 V9 H3.5 V13 M10 9 V13 M10 9 H16.5 V13"/>
             </svg>
           </span>
-          <span class="nav-label">STRATEGIES</span>
+          <span class="nav-label" data-t="page.strategies">STRATEGIES</span>
         </button>
-        <button class="nav-item" id="nav-guide" data-workspace="design" data-route="guide" aria-label="Tactics guide">
+        <button class="nav-item" id="nav-guide" data-workspace="design" data-route="guide" aria-label="Tactics guide" data-t-aria-label="nav.guide">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <path d="M10 5 C8 3.5 5 3.5 2.5 4 V16 C5 15.5 8 15.5 10 17 C12 15.5 15 15.5 17.5 16 V4 C15 3.5 12 3.5 10 5 Z M10 5 V17"/>
             </svg>
           </span>
-          <span class="nav-label">GUIDE</span>
+          <span class="nav-label" data-t="page.guide_short">GUIDE</span>
         </button>
-        <button class="nav-item" id="nav-models" data-workspace="design" data-route="config/llm" aria-label="Models">
+        <button class="nav-item" id="nav-models" data-workspace="design" data-route="config/llm" aria-label="Models" data-t-aria-label="nav.models">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <rect x="5" y="5" width="10" height="10"/>
               <path d="M8 2 V5 M12 2 V5 M8 15 V18 M12 15 V18 M2 8 H5 M2 12 H5 M15 8 H18 M15 12 H18"/>
             </svg>
           </span>
-          <span class="nav-label">MODELS</span>
+          <span class="nav-label" data-t="page.models">MODELS</span>
         </button>
         <div class="tooltip" id="nav-tooltip" role="tooltip" hidden></div>
       </nav>
@@ -159,15 +160,15 @@
                  doesn't repeat them — just the per-match data. -->
             <div class="chyron-brand">
               <div class="brand-meta">
-                <div class="match-title-line"><b id="match-title">loading…</b></div>
-                <div><span class="dimer">SEED</span> <b id="bug-seed">—</b></div>
+                <div class="match-title-line"><b id="match-title" data-t="match.loading">loading…</b></div>
+                <div><span class="dimer" data-t="match.seed">SEED</span> <b id="bug-seed">—</b></div>
               </div>
             </div>
 
             <div class="score-bar">
               <div class="team-block home">
                 <div class="team-ident">
-                  <div class="badge">HOME</div>
+                  <div class="badge" data-t="match.home">HOME</div>
                   <div class="name" id="team-a-name">—</div>
                   <div class="model" id="team-a-model"></div>
                 </div>
@@ -182,7 +183,7 @@
 
               <div class="team-block away">
                 <div class="team-ident">
-                  <div class="badge">AWAY</div>
+                  <div class="badge" data-t="match.away">AWAY</div>
                   <div class="name" id="team-b-name">—</div>
                   <div class="model" id="team-b-model"></div>
                 </div>
@@ -192,11 +193,11 @@
 
             <div class="chyron-stats">
               <div class="stat-cell">
-                <label>POSSESSION</label>
+                <label data-t="match.possession">POSSESSION</label>
                 <div class="big" id="bug-possession">—</div>
               </div>
               <div class="stat-cell">
-                <label>ON THE BALL</label>
+                <label data-t="match.carrier">ON THE BALL</label>
                 <div class="big" id="bug-carrier">—</div>
               </div>
             </div>
@@ -210,7 +211,7 @@
             </div>
 
             <div class="chyron-stats-toggle">
-              <button id="stats-toggle" title="Toggle match statistics" hidden>STATS</button>
+              <button id="stats-toggle" title="Toggle match statistics" data-t-title="match.stats_help" hidden data-t="match.stats">STATS</button>
             </div>
           </div>
 
@@ -220,16 +221,16 @@
               <div class="pitch-stage">
                 <canvas id="field-canvas" width="800" height="480"></canvas>
                 <div class="view-controls">
-                  <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" hidden>
-                    <button type="button" class="active" aria-pressed="true">MAP</button>
+                  <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" data-t-title="match.map_help" hidden>
+                    <button type="button" class="active" aria-pressed="true" data-t="match.map">MAP</button>
                   </div>
-                  <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" hidden>
-                    <button data-camera="tv" class="active">TV</button>
-                    <button data-camera="close">CLOSE</button>
-                    <button data-camera="behind">BEHIND GOAL</button>
-                    <button data-camera="high">HIGH</button>
+                  <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" data-t-title="match.camera_help" hidden>
+                    <button data-camera="tv" class="active" data-t="match.camera.tv">TV</button>
+                    <button data-camera="close" data-t="match.camera.close">CLOSE</button>
+                    <button data-camera="behind" data-t="match.camera.behind">BEHIND GOAL</button>
+                    <button data-camera="high" data-t="match.camera.high">HIGH</button>
                   </div>
-                  <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)">
+                  <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)" data-t-title="match.view_help">
                     <button data-view="2d" class="active">2D</button>
                     <button data-view="3d">3D</button>
                   </div>
@@ -245,24 +246,24 @@
                 </div>
                 <div id="match-waiting-overlay" class="match-waiting-overlay" hidden>
                   <div class="waiting-spinner">▶</div>
-                  <div class="waiting-title">Looking for the match</div>
+                  <div class="waiting-title" data-t="match.looking">Looking for the match</div>
                   <div class="waiting-subtitle"></div>
                   <div class="waiting-hint"></div>
                 </div>
               </div>
 
               <div class="scrub">
-                <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" aria-label="Play or pause (Space)">▶</button>
+                <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" data-t-title="match.play_help" aria-label="Play or pause (Space)" data-t-aria-label="match.play_help">▶</button>
                 <div class="scrub-track" id="scrub-track">
                   <div class="scrub-fill" id="scrub-fill"></div>
                   <div class="scrub-markers" id="scrub-markers"></div>
-                  <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline">
+                  <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline" data-t-aria-label="match.timeline">
                 </div>
                 <div class="tick-count" id="tick-display">T0000 / 0000</div>
-                <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch">
-                  <button data-level="all" class="active" aria-pressed="true" title="The whole match">ALL</button>
-                  <button data-level="key" aria-pressed="false">KEY MOMENTS</button>
-                  <button data-level="goals" aria-pressed="false">GOALS</button>
+                <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch" data-t-aria-label="match.level">
+                  <button data-level="all" class="active" aria-pressed="true" title="The whole match" data-t-title="match.level_help.all" data-t="match.level.all">ALL</button>
+                  <button data-level="key" aria-pressed="false" data-t="match.level.key">KEY MOMENTS</button>
+                  <button data-level="goals" aria-pressed="false" data-t="match.level.goals">GOALS</button>
                 </div>
                 <div class="speed-pill" id="speed-pill">
                   <button data-speed="0.5">0.5x</button>
@@ -275,16 +276,16 @@
 
             <div class="events" id="event-log-sidebar">
               <div class="events-head">
-                <div class="events-head-label">EVENT FEED · <span id="events-count">0/0</span></div>
-                <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" aria-label="Hide the event feed (E)" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed">EVENT FEED</span></button>
+                <div class="events-head-label"><span data-t="match.feed">EVENT FEED</span> · <span id="events-count">0/0</span></div>
+                <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">EVENT FEED</span></button>
                 <div class="seg filter-pills" id="filter-pills">
-                  <button data-filter="all" class="active">ALL</button>
-                  <button data-filter="team_a">Home</button>
-                  <button data-filter="team_b">Away</button>
+                  <button data-filter="all" class="active" data-t="match.level.all">ALL</button>
+                  <button data-filter="team_a" data-t="common.home">Home</button>
+                  <button data-filter="team_b" data-t="common.away">Away</button>
                 </div>
               </div>
-              <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them">
-                <div class="evt placeholder">No events yet</div>
+              <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them" data-t-aria-label="match.feed_help">
+                <div class="evt placeholder" data-t="match.no_events">No events yet</div>
               </div>
             </div>
           </div>
@@ -532,7 +533,7 @@
 
     <!-- Status bar -->
     <footer class="status-bar" id="status-bar">
-      <span><span class="status-dot"></span> Connected</span>
+      <span><span class="status-dot"></span> <span data-t="status.connected">Connected</span></span>
       <span id="sb-match" class="sb-shrink"></span>
       <span class="spacer"></span>
       <span id="sb-version"></span>
@@ -540,12 +541,16 @@
 
     <!-- Connection lost banner (hidden by default) -->
     <div class="connection-lost-banner" id="connection-lost-banner" hidden role="status" aria-live="assertive" aria-atomic="true">
-      The server does not answer. Trying again…
+      <span data-t="status.lost">The server does not answer. Trying again…</span>
     </div>
   </div>
 
   <!-- highlight.js (vendored, classic script — must run before module
        scripts so window.hljs is defined when strategies.js calls it) -->
+  <!-- Texts first: every script below asks for them. -->
+  <script src="/lang/packs.js"></script>
+  <script src="/static/lang.js"></script>
+
   <script src="/static/highlight.min.js"></script>
 
   <script src="/static/pitch3d.js"></script>

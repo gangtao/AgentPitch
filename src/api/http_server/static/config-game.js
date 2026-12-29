@@ -13,126 +13,124 @@ let isValid = true;
 const GAME_FIELDS = {
   // ── A. Match defaults ──
   match_defaults: {
-    title: 'MATCH DEFAULTS',
+    title: 'rules.match',
     fields: [
-      { key: 'tick_rate', label: 'TICK RATE', min: 1, max: 60, unit: 'ticks per second' },
-      { key: 'duration_minutes', label: 'DURATION', min: 1, max: 120, unit: 'minutes' },
-      { key: 'field_width', label: 'PITCH LENGTH', min: 0.1, max: 200, unit: 'm' },
-      { key: 'field_height', label: 'PITCH WIDTH', min: 0.1, max: 120, unit: 'm' },
-      { key: 'goal_height', label: 'GOAL WIDTH', min: 0.1, max: 12, unit: 'm between the posts' },
-      { key: 'default_seed', label: 'DEFAULT SEED', min: -2147483648, max: 2147483647, unit: 'whole number' }
+      { key: 'tick_rate', min: 1, max: 60 },
+      { key: 'duration_minutes', min: 1, max: 120 },
+      { key: 'field_width', min: 0.1, max: 200 },
+      { key: 'field_height', min: 0.1, max: 120 },
+      { key: 'goal_height', min: 0.1, max: 12 },
+      { key: 'default_seed', min: -2147483648, max: 2147483647 }
     ]
   },
 
   // ── B. Action mechanics ──
   action_mechanics: {
-    title: 'ACTION MECHANICS',
+    title: 'rules.actions',
     fields: [
-      { key: 'action_cooldown_ticks', label: 'ACTION COOLDOWN', min: 0, max: 100, unit: 'ticks' },
-      { key: 'pickup_cooldown_ticks', label: 'FIRST TOUCH', min: 0, max: 100, unit: 'ticks' },
-      { key: 'pass_max_deviation', label: 'PASS MAX DEVIATION', min: 0, max: 30, unit: 'm' },
-      { key: 'shot_max_angle', label: 'SHOT MAX ANGLE', min: 0, max: 1, step: 0.01, unit: 'radians' },
-      { key: 'duel_contrast', label: 'DUEL CONTRAST', min: 0, max: 8, step: 0.1, unit: 'higher = better player wins more' },
-      { key: 'tackle_clean_share', label: 'TACKLE CLEAN SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
-      { key: 'tackle_blocked_floor', label: 'TACKLE BLOCKED FLOOR', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
-      { key: 'tackle_block_speed_min', label: 'TACKLE BLOCK SPEED MIN', min: 0, max: 10, unit: 'm per tick' },
-      { key: 'tackle_block_speed_max', label: 'TACKLE BLOCK SPEED MAX', min: 0, max: 10, unit: 'm per tick' },
-      { key: 'tackle_range', label: 'TACKLE RANGE', min: 0, max: 10, unit: 'm' }
+      { key: 'action_cooldown_ticks', min: 0, max: 100 },
+      { key: 'pickup_cooldown_ticks', min: 0, max: 100 },
+      { key: 'pass_max_deviation', min: 0, max: 30 },
+      { key: 'shot_max_angle', min: 0, max: 1, step: 0.01 },
+      { key: 'duel_contrast', min: 0, max: 8, step: 0.1 },
+      { key: 'tackle_clean_share', min: 0, max: 1, step: 0.01 },
+      { key: 'tackle_blocked_floor', min: 0, max: 1, step: 0.01 },
+      { key: 'tackle_block_speed_min', min: 0, max: 10 },
+      { key: 'tackle_block_speed_max', min: 0, max: 10 },
+      { key: 'tackle_range', min: 0, max: 10 }
     ]
   },
 
   // ── C. Goalkeeper / ball physics ──
   gk_ball_physics: {
-    title: 'GOALKEEPER AND BALL',
+    title: 'rules.keeper',
     fields: [
-      { key: 'gk_caught_share', label: 'GK CAUGHT SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
-      { key: 'gk_block_speed_factor', label: 'GK BLOCK SPEED FACTOR', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
-      { key: 'ball_control_range_gk', label: 'BALL CONTROL RANGE GK', min: 0, max: 5, unit: 'm' },
-      { key: 'ball_control_range_outfield', label: 'BALL CONTROL RANGE OUTFIELD', min: 0, max: 5, unit: 'm' },
+      { key: 'gk_caught_share', min: 0, max: 1, step: 0.01 },
+      { key: 'gk_block_speed_factor', min: 0, max: 1, step: 0.01 },
+      { key: 'ball_control_range_gk', min: 0, max: 5 },
+      { key: 'ball_control_range_outfield', min: 0, max: 5 },
     ]
   },
 
   // ── D. Stamina / health ──
   stamina_health: {
-    title: 'STAMINA',
+    title: 'rules.stamina',
     fields: [
-      { key: 'health_max', label: 'HEALTH MAX', min: 0.1, max: 1000, unit: 'health points' },
-      { key: 'health_drain_factor', label: 'HEALTH DRAIN FACTOR', min: 0, max: 10, unit: 'multiplier' },
-      { key: 'health_floor', label: 'HEALTH FLOOR', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' }
+      { key: 'health_max', min: 0.1, max: 1000 },
+      { key: 'health_drain_factor', min: 0, max: 10 },
+      { key: 'health_floor', min: 0, max: 1, step: 0.01 }
     ]
   },
 
   // ── E. Match-flow timing ──
   match_flow_timing: {
-    title: 'TIMING',
+    title: 'rules.timing',
     fields: [
-      { key: 'goal_reset_ticks', label: 'GOAL RESET TICKS', min: 0, max: 300, unit: 'ticks' },
-      { key: 'half_time_pause_ticks', label: 'HALF TIME PAUSE TICKS', min: 0, max: 300, unit: 'ticks' },
-      { key: 'reference_minutes', label: 'REFERENCE LENGTH', min: 0, max: 120, step: 1, unit: 'minutes that stand for 90 (0 = off)' },
-      { key: 'min_player_separation', label: 'MIN PLAYER SEPARATION', min: 0, max: 5, unit: 'm' }
+      { key: 'goal_reset_ticks', min: 0, max: 300 },
+      { key: 'half_time_pause_ticks', min: 0, max: 300 },
+      { key: 'reference_minutes', min: 0, max: 120, step: 1 },
+      { key: 'min_player_separation', min: 0, max: 5 }
     ]
   },
 
   // ── F. Match rules (issue #31) ──
   match_rules: {
-    title: 'MATCH RULES',
+    title: 'rules.rules',
     fields: [
       {
         key: 'offside_enabled',
-        label: 'OFFSIDE ENABLED',
-        type: 'checkbox',
-        unit: 'IFAB Law 11 — free kick when an offside player controls a pass'
+        type: 'checkbox'
       },
-      { key: 'fouls_enabled', label: 'FOULS AND CARDS', type: 'checkbox', unit: 'free kicks, penalties, yellow and red cards' },
-      { key: 'tackle_foul_base', label: 'FOUL PER TACKLE', min: 0, max: 1, step: 0.01, unit: 'probability at offensive 10' },
-      { key: 'beaten_foul_base', label: 'FOUL WHEN DRIBBLED PAST', min: 0, max: 1, step: 0.01, unit: 'probability at offensive 10' },
-      { key: 'foul_yellow_share', label: 'YELLOW CARD SHARE', min: 0, max: 1, step: 0.01, unit: 'of fouls' },
-      { key: 'foul_red_share', label: 'STRAIGHT RED SHARE', min: 0, max: 1, step: 0.001, unit: 'of fouls' }
+      { key: 'fouls_enabled', type: 'checkbox' },
+      { key: 'tackle_foul_base', min: 0, max: 1, step: 0.01 },
+      { key: 'beaten_foul_base', min: 0, max: 1, step: 0.01 },
+      { key: 'foul_yellow_share', min: 0, max: 1, step: 0.01 },
+      { key: 'foul_red_share', min: 0, max: 1, step: 0.001 }
     ]
   },
 
   // ── G. Realism (issue #30) ──
   realism: {
-    title: 'REALISM',
+    title: 'rules.realism',
     fields: [
-      { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
-      { key: 'crossbar_height', label: 'CROSSBAR HEIGHT', min: 1.5, max: 4, step: 0.01, unit: 'metres' },
-      { key: 'ball_bounce', label: 'BALL BOUNCE', min: 0, max: 0.95, step: 0.01, unit: 'share of speed kept' },
-      { key: 'ball_rolling_resistance', label: 'ROLLING RESISTANCE', min: 0.1, max: 5, step: 0.1, unit: 'm/s², lower = faster pitch' },
-      { key: 'headers_enabled', label: 'HEADERS', type: 'checkbox', unit: 'off: high balls must drop to chest height' },
-      { key: 'carry_slowdown', label: 'SLOWER WITH THE BALL', min: 0, max: 2, step: 0.1, unit: 'multiplier, 0 = as fast as without it' },
-      { key: 'carry_risk', label: 'RISK AT SPEED', min: 0, max: 2, step: 0.1, unit: 'multiplier, weaker in duels when running with the ball' },
-      { key: 'heavy_touch_rate', label: 'HEAVY TOUCHES', min: 0, max: 1, step: 0.01, unit: 'per tick at 8 m/s, before technique' },
-      { key: 'ball_out_ticks', label: 'BALL OUT OF PLAY', min: 0, max: 100, step: 1, unit: 'ticks at least before the restart' },
-      { key: 'sprint_seconds', label: 'SPRINT ENDURANCE', min: 0, max: 600, step: 1, unit: 'seconds at stamina 10, 0 = no limit' },
-      { key: 'running_kick_error', label: 'ERROR ON THE RUN', min: 0, max: 3, step: 0.1, unit: 'multiplier for passes and shots' }
+      { key: 'restart_walk_in_enabled', type: 'checkbox' },
+      { key: 'crossbar_height', min: 1.5, max: 4, step: 0.01 },
+      { key: 'ball_bounce', min: 0, max: 0.95, step: 0.01 },
+      { key: 'ball_rolling_resistance', min: 0.1, max: 5, step: 0.1 },
+      { key: 'headers_enabled', type: 'checkbox' },
+      { key: 'carry_slowdown', min: 0, max: 2, step: 0.1 },
+      { key: 'carry_risk', min: 0, max: 2, step: 0.1 },
+      { key: 'heavy_touch_rate', min: 0, max: 1, step: 0.01 },
+      { key: 'ball_out_ticks', min: 0, max: 100, step: 1 },
+      { key: 'sprint_seconds', min: 0, max: 600, step: 1 },
+      { key: 'running_kick_error', min: 0, max: 3, step: 0.1 }
     ]
   },
 
   // ── H. Substitutions (issue #101) ──
   substitutions: {
-    title: 'SUBSTITUTIONS',
+    title: 'rules.substitutions',
     fields: [
-      { key: 'substitutions_enabled', label: 'SUBSTITUTIONS', type: 'checkbox', unit: 'only teams with a bench are affected' },
-      { key: 'max_substitutions', label: 'MAX SUBSTITUTIONS', min: 0, max: 15, step: 1, unit: 'per team' },
-      { key: 'substitution_windows', label: 'SUBSTITUTION WINDOWS', min: 0, max: 15, step: 1, unit: 'stoppages, half-time is free' },
-      { key: 'extra_time_extra_substitution', label: 'EXTRA-TIME SUBSTITUTION', type: 'checkbox', unit: 'one more change in extra time' }
+      { key: 'substitutions_enabled', type: 'checkbox' },
+      { key: 'max_substitutions', min: 0, max: 15, step: 1 },
+      { key: 'substitution_windows', min: 0, max: 15, step: 1 },
+      { key: 'extra_time_extra_substitution', type: 'checkbox' }
     ]
   },
 
   // ── I. Injuries (issue #102) ──
   injuries: {
-    title: 'INJURIES',
+    title: 'rules.injuries',
     fields: [
-      { key: 'injuries_enabled', label: 'INJURIES', type: 'checkbox', unit: 'players can get hurt during a match' },
-      { key: 'injury_tackle_prob', label: 'INJURY PER CHALLENGE', min: 0, max: 1, step: 0.001, unit: 'probability, fouls multiply it' },
-      { key: 'injury_base_rate', label: 'NON-CONTACT RATE', min: 0, max: 1, step: 0.00001, unit: 'per sprinting player and tick' },
-      { key: 'injury_minor_share', label: 'MINOR SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
-      { key: 'injury_major_share', label: 'MAJOR SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
-      { key: 'injury_knock_ticks', label: 'KNOCK DURATION', min: 1, max: 10000, step: 1, unit: 'ticks' },
-      { key: 'injury_knock_factor', label: 'KNOCK PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' },
-      { key: 'injury_minor_factor', label: 'MINOR PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' },
-      { key: 'injury_major_factor', label: 'MAJOR PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' }
+      { key: 'injuries_enabled', type: 'checkbox' },
+      { key: 'injury_tackle_prob', min: 0, max: 1, step: 0.001 },
+      { key: 'injury_base_rate', min: 0, max: 1, step: 0.00001 },
+      { key: 'injury_minor_share', min: 0, max: 1, step: 0.01 },
+      { key: 'injury_major_share', min: 0, max: 1, step: 0.01 },
+      { key: 'injury_knock_ticks', min: 1, max: 10000, step: 1 },
+      { key: 'injury_knock_factor', min: 0, max: 1, step: 0.05 },
+      { key: 'injury_minor_factor', min: 0, max: 1, step: 0.05 },
+      { key: 'injury_major_factor', min: 0, max: 1, step: 0.05 }
     ]
   }
 };
@@ -147,15 +145,15 @@ function validateField(key, value) {
 
   const num = parseFloat(value);
   if (isNaN(num)) {
-    return { valid: false, error: 'Must be a number' };
+    return { valid: false, error: tr('rules.number') };
   }
 
   if (num < field.min) {
-    return { valid: false, error: `Must be ${field.min}-${field.max}` };
+    return { valid: false, error: tr('rules.range', { min: field.min, max: field.max }) };
   }
 
   if (num > field.max) {
-    return { valid: false, error: `Must be ${field.min}-${field.max}` };
+    return { valid: false, error: tr('rules.range', { min: field.min, max: field.max }) };
   }
 
   return { valid: true };
@@ -193,7 +191,7 @@ function renderGameTab() {
         const checked = !!currentValues[field.key];
         return `
           <div class="form-field-row" data-field="${field.key}">
-            <label class="field-label" for="field-${field.key}">${field.label}</label>
+            <label class="field-label" for="field-${field.key}">${tr(`rule.${field.key}`)}</label>
             <input
               type="checkbox"
               id="field-${field.key}"
@@ -201,7 +199,7 @@ function renderGameTab() {
               ${checked ? 'checked' : ''}
               data-field="${field.key}"
             />
-            <span class="unit-label">${field.unit || ''}</span>
+            <span class="unit-label">${tr(`rule.${field.key}.unit`)}</span>
             <div class="field-error" id="error-${field.key}"></div>
           </div>
         `;
@@ -212,7 +210,7 @@ function renderGameTab() {
 
       return `
         <div class="form-field-row" data-field="${field.key}">
-          <label class="field-label" for="field-${field.key}">${field.label}</label>
+          <label class="field-label" for="field-${field.key}">${tr(`rule.${field.key}`)}</label>
           <input
             type="number"
             id="field-${field.key}"
@@ -223,7 +221,7 @@ function renderGameTab() {
             step="${inputStep}"
             data-field="${field.key}"
           />
-          <span class="unit-label">${field.unit}</span>
+          <span class="unit-label">${tr(`rule.${field.key}.unit`)}</span>
           <div class="field-error" id="error-${field.key}"></div>
         </div>
       `;
@@ -232,8 +230,8 @@ function renderGameTab() {
     return `
       <section class="form-section" data-section="${sectionKey}">
         <div class="section-header">
-          <span class="section-title">${section.title}</span>
-          <button type="button" class="btn-link section-reset-link" data-section="${sectionKey}">Reset section</button>
+          <span class="section-title">${tr(section.title)}</span>
+          <button type="button" class="btn-link section-reset-link" data-section="${sectionKey}">${tr('rules.reset')}</button>
         </div>
         ${fieldsHTML}
       </section>

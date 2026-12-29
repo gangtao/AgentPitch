@@ -26,6 +26,7 @@ from pydantic import ValidationError
 # fields in foundation/config_models.py but live here independently.
 from src import tactics_library, tactics_pack, team_library
 from src.api.http_server.game_config import GameConfig
+from src.languages import as_json, invalid, languages, say
 from src.api.http_server.storage_config import StorageConfig
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
 from src.api.http_server.match_config_payload import MatchConfigPayload
@@ -785,7 +786,15 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             "422 validation error on %s %s: %s",
             request.method, request.url.path, json.dumps(log_detail),
         )
+        for error, raw in zip(detail, exc.errors()):
+            error.update(invalid(raw))
         return JSONResponse(status_code=422, content={"detail": detail})
+
+    @app.exception_handler(HTTPException)
+    async def _say_what_is_wrong(request: Request, exc: HTTPException):
+        """`{"detail": text}` as always, and `code` and `values` when the page can translate it."""
+        content = as_json(exc.detail) if isinstance(exc.detail, str) else {"detail": exc.detail}
+        return JSONResponse(status_code=exc.status_code, content=content, headers=exc.headers)
 
     app.state.log_dir = Path(log_dir)
     # Live-viewer endpoints look in <data_dir>/matches/ for completed match
@@ -888,6 +897,14 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
     async def root():
         """Serve index.html from static directory."""
         return FileResponse(_STATIC_DIR / "index.html", media_type="text/html")
+
+    @app.get("/lang/packs.js")
+    async def language_packs():
+        """The texts of every language and the translated names of installed packs, as the script that the page loads first."""
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        parts = {"AP_LANGUAGES": languages(), "AP_NAMES": tactics_pack.names(data_home)}
+        script = "".join(f"var {name} = {json.dumps(value, ensure_ascii=False)};\n" for name, value in parts.items())
+        return Response(script, media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/health")
     async def health():
@@ -1113,7 +1130,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             # Clean up temp file if it exists
             if temp_path.exists():
                 temp_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail=f"File write error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.write", "File write error: {error}", error=e))
 
     @app.put("/api/config/storage")
     async def put_config_storage(payload: StorageConfig):
@@ -1198,7 +1215,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             # Clean up temp files
             if temp_providers_path.exists():
                 temp_providers_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail=f"Configuration write error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.write", "File write error: {error}", error=e))
 
     @app.post("/api/config/llm/test")
     async def test_llm_connection(payload: TestConnectionRequest):
@@ -1221,7 +1238,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             if not api_key:
                 raise HTTPException(
                     status_code=400,
-                    detail={"error": "no_key", "detail": f"No API key configured for {payload.provider}"}
+                    detail={"error": "no_key", "detail": say("llm.no_key", "No API key configured for {provider}", provider=payload.provider)}
                 )
 
             start_time = test_time.time()
@@ -1241,11 +1258,11 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 if not payload.url:
                     raise HTTPException(
                         status_code=400,
-                        detail="URL required for custom provider test"
+                        detail=say("llm.no_url", "URL required for custom provider test")
                     )
                 models = await _list_openai_chat_models(api_key, base_url=payload.url)
             else:
-                raise HTTPException(status_code=422, detail=f"Unsupported provider: {payload.provider}")
+                raise HTTPException(status_code=422, detail=say("llm.unknown", "Unsupported provider: {provider}", provider=payload.provider))
 
             latency_ms = int((test_time.time() - start_time) * 1000)
 
@@ -1262,7 +1279,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             # Provider call failed - return 200 with ok: false per spec
             return JSONResponse({
                 "ok": False,
-                "error": str(e),
+                "error": str(e), "said": as_json(str(e)),
                 "timestamp": test_time.time()
             })
 
@@ -1290,14 +1307,14 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         config_path = data_home / "configs" / f"{name}.yaml"
 
         if not config_path.exists():
-            raise HTTPException(status_code=404, detail=f"Match config '{name}' not found")
+            raise HTTPException(status_code=404, detail=say("config.missing", "Match config '{name}' not found", name=name))
 
         try:
             with open(config_path, 'r') as f:
                 data = yaml.safe_load(f)
 
             if not data or not isinstance(data, dict):
-                raise HTTPException(status_code=422, detail=f"Invalid YAML in config '{name}'")
+                raise HTTPException(status_code=422, detail=say("config.unreadable", "Invalid YAML in config '{name}'", name=name))
 
             # Strip any deprecated llm_provider/llm_model fields before validation
             data = _strip_deprecated_llm_fields(data)
@@ -1307,11 +1324,11 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             return JSONResponse(validated.model_dump())
 
         except yaml.YAMLError as e:
-            raise HTTPException(status_code=422, detail=f"YAML parse error: {str(e)}")
+            raise HTTPException(status_code=422, detail=say("file.yaml", "YAML parse error: {error}", error=e))
         except ValidationError as e:
-            raise HTTPException(status_code=422, detail=f"Schema validation error: {str(e)}")
+            raise HTTPException(status_code=422, detail=say("file.schema", "Schema validation error: {error}", error=e))
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"File read error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.read", "File read error: {error}", error=e))
 
     @app.put("/api/config/match/{name}")
     async def put_match_config(name: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,64}$"), payload: MatchConfigPayload = ...):
@@ -1336,7 +1353,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             if not (teams_dir / f"{slug}.yaml").exists():
                 raise HTTPException(
                     status_code=422,
-                    detail=f"{slot}: team '{slug}' not found at {teams_dir / (slug + '.yaml')}",
+                    detail=say("config.no_team", "{slot}: team '{name}' not found at {path}", slot=slot, name=slug, path=teams_dir / (slug + '.yaml')),
                 )
 
         # Check if this is a new file
@@ -1378,7 +1395,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             # Clean up temp file if it exists
             if temp_path.exists():
                 temp_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail=f"File write error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.write", "File write error: {error}", error=e))
 
     @app.delete("/api/config/match/{name}")
     async def delete_match_config(name: str = PathParam(..., pattern=r"^[A-Za-z0-9_-]{1,64}$")):
@@ -1396,7 +1413,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             if config_path.exists():
                 config_path.unlink()
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"File deletion error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.delete", "File deletion error: {error}", error=e))
 
         return Response(status_code=204)
 
@@ -1450,16 +1467,16 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         path = data_home / "configs" / "teams" / f"{slug}.yaml"
         if not path.exists():
-            raise HTTPException(status_code=404, detail=f"team {slug} not found")
+            raise HTTPException(status_code=404, detail=say("team.not_found", "team {name} not found", name=slug))
 
         try:
             with open(path, "r") as f:
                 data = yaml.safe_load(f) or {}
             return JSONResponse(data)
         except yaml.YAMLError as e:
-            raise HTTPException(status_code=422, detail=f"YAML parse error: {str(e)}")
+            raise HTTPException(status_code=422, detail=say("file.yaml", "YAML parse error: {error}", error=e))
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"File read error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.read", "File read error: {error}", error=e))
 
     @app.put("/api/config/teams/{slug}")
     async def put_team(
@@ -1468,7 +1485,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
     ):
         """Create or update a team config."""
         if payload.team_id != slug:
-            raise HTTPException(status_code=400, detail="team_id must match URL slug")
+            raise HTTPException(status_code=400, detail=say("team.slug", "team_id must match URL slug"))
 
         log_dir = app.state.log_dir
         storage_settings = _load_storage_config(log_dir)
@@ -1491,7 +1508,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except Exception as e:
             if temp_path.exists():
                 temp_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail=f"File write error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.write", "File write error: {error}", error=e))
 
     @app.delete("/api/config/teams/{slug}")
     async def delete_team(slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
@@ -1503,7 +1520,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         teams_dir = data_home / "configs" / "teams"
         config_path = teams_dir / f"{slug}.yaml"
         if not config_path.exists():
-            raise HTTPException(status_code=404, detail=f"team {slug} not found")
+            raise HTTPException(status_code=404, detail=say("team.not_found", "team {name} not found", name=slug))
 
         # Refuse delete if any match config references this slug
         configs_dir = data_home / "configs"
@@ -1516,20 +1533,25 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             if match_data.get("team_a") == slug or match_data.get("team_b") == slug:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"team {slug} is referenced by match config {match_path.stem}",
+                    detail=say("team.in_use", "team {name} is referenced by match config {config}", name=slug, config=match_path.stem),
                 )
 
         try:
             config_path.unlink()
             return JSONResponse({"slug": slug, "deleted": True})
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"File delete error: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("file.delete", "File deletion error: {error}", error=e))
 
     @app.get("/api/packs")
     async def list_packs():
         """Installed tactics packs (issue #281)."""
         data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
         return JSONResponse({"packs": tactics_pack.installed(data_home)})
+
+    @app.get("/api/packs/names")
+    async def pack_names():
+        """Language → the translated names that the installed packs bring."""
+        return JSONResponse(tactics_pack.names(Path(_load_storage_config(app.state.log_dir)["data_home"])))
 
     @app.post("/api/packs", status_code=201)
     async def install_pack(request: Request, on_conflict: Optional[Literal["replace", "keep"]] = Query(None)):
@@ -1540,18 +1562,18 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         application/zip is accepted, so no other web site can post one unasked.
         """
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/zip":
-            raise HTTPException(status_code=415, detail="Send the pack as application/zip")
+            raise HTTPException(status_code=415, detail=say("pack.zip", "Send the pack as application/zip"))
         data = bytearray()
         async for chunk in request.stream():
             data += chunk
             if len(data) > tactics_pack.MAX_BYTES:
-                raise HTTPException(status_code=413, detail=f"The file is larger than {tactics_pack.MAX_BYTES // 1_000_000} MB")
+                raise HTTPException(status_code=413, detail=say("pack.too_big", "The file is larger than {n} MB", n=tactics_pack.MAX_BYTES // 1_000_000))
         data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
         try:
             pack = tactics_pack.read_pack(bytes(data), check_file)
             done = tactics_pack.install(data_home, pack, on_conflict)
         except tactics_pack.PackConflict as conflict:
-            return JSONResponse(status_code=409, content={"detail": str(conflict), "conflicts": conflict.items})
+            return JSONResponse(status_code=409, content={**as_json(str(conflict)), "conflicts": conflict.items})
         except tactics_pack.PackError as error:
             raise HTTPException(status_code=422, detail=str(error))
         return JSONResponse(status_code=201, content={"pack": pack.info, "teams": pack.names("team"), **done})
@@ -1561,7 +1583,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """Remove what a pack brought; what the user changed stays."""
         data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
         if not any(p["id"] == pack_id for p in tactics_pack.installed(data_home)):
-            raise HTTPException(status_code=404, detail=f"The pack {pack_id} is not installed")
+            raise HTTPException(status_code=404, detail=say("pack.not_installed", "The pack {name} is not installed", name=pack_id))
         try:
             return JSONResponse(tactics_pack.remove(data_home, pack_id))
         except tactics_pack.PackError as error:
@@ -1816,7 +1838,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         match_dir = data_home / "matches" / f"match_{match_id}"
 
         if not match_dir.exists():
-            raise HTTPException(status_code=404, detail=f"Match '{match_id}' not found")
+            raise HTTPException(status_code=404, detail=say("match.missing", "Match '{id}' not found", id=match_id))
 
         if not match_dir.is_dir():
             raise HTTPException(status_code=400, detail=f"'{match_id}' is not a valid match directory")
@@ -1824,7 +1846,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         try:
             shutil.rmtree(match_dir)
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to delete match: {str(e)}")
+            raise HTTPException(status_code=500, detail=say("match.not_deleted", "Failed to delete match: {error}", error=e))
 
         return Response(status_code=204)
 
@@ -1881,9 +1903,9 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         return JSONResponse(strategies)
 
     @app.get("/api/tactics")
-    async def get_tactics_guide():
-        """The soccer-tactics skill as groups of topics, for the tactics guide."""
-        return JSONResponse({"groups": tactics_library.guide()})
+    async def get_tactics_guide(lang: str = Query("en", pattern=r"^[A-Za-z-]{2,12}$")):
+        """The soccer-tactics skill as groups of topics, for the tactics guide; in `lang` as far as it is translated."""
+        return JSONResponse({"groups": tactics_library.guide(lang)})
 
     @app.post("/api/tactics/match")
     async def match_tactics(payload: TacticsMatchPayload):
@@ -1907,8 +1929,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         try:
             tactic = read_tactic(source)
         except TacticError as error:
-            return JSONResponse({"problem": str(error), "source": source, "tactic": None})
-        return JSONResponse({"problem": check_tactic(source), "source": source, "tactic": tactic})
+            return JSONResponse({**_problem(str(error)), "source": source, "tactic": None})
+        return JSONResponse({**_problem(check_tactic(source)), "source": source, "tactic": tactic})
 
     @app.get("/api/tactics/skill.zip")
     async def download_tactics_skill():
@@ -1987,10 +2009,10 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             source_content, meta = lib_read_strategy(data_home, name)
         except InvalidStrategyNameError as e:
             print(f"[strategies] GET {name!r}: 400 invalid name — {e}", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=400, detail="Invalid strategy name format")
+            raise HTTPException(status_code=400, detail=say("strategy.name", "Invalid strategy name format"))
         except StrategyLibraryNotFoundError:
             print(f"[strategies] GET {name!r}: 404 not found", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=404, detail=f"Strategy '{name}' not found")
+            raise HTTPException(status_code=404, detail=say("strategy.missing", "Strategy '{name}' not found", name=name))
         except StrategyLibraryError as e:
             print(f"[strategies] GET {name!r}: 500 read error — {e}", file=sys.stderr, flush=True)
             raise HTTPException(status_code=500, detail=str(e))
@@ -2025,13 +2047,13 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             lib_delete_strategy(data_home, name)
         except InvalidStrategyNameError as e:
             print(f"[strategies] DELETE {name!r}: 400 invalid name — {e}", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=400, detail="Invalid strategy name format")
+            raise HTTPException(status_code=400, detail=say("strategy.name", "Invalid strategy name format"))
         except StrategyLibraryNotFoundError:
             print(f"[strategies] DELETE {name!r}: 404 not found", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=404, detail=f"Strategy '{name}' not found")
+            raise HTTPException(status_code=404, detail=say("strategy.missing", "Strategy '{name}' not found", name=name))
         except StrategyLibraryError as e:
             print(f"[strategies] DELETE {name!r}: 500 delete error — {e}", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=500, detail=f"Failed to delete strategy: {e}")
+            raise HTTPException(status_code=500, detail=say("file.delete", "File deletion error: {error}", error=e))
 
         return Response(status_code=204)
 
@@ -2055,10 +2077,10 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             existing_src = lib_source_path(data_home, payload.name, language=language)
         except InvalidStrategyNameError as e:
             print(f"[strategies] POST {payload.name!r}: 400 invalid name — {e}", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=400, detail="Invalid strategy name format")
+            raise HTTPException(status_code=400, detail=say("strategy.name", "Invalid strategy name format"))
         if existing_src.exists():
             print(f"[strategies] POST {payload.name!r}: 409 already exists", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=409, detail=f"Strategy '{payload.name}' already exists")
+            raise HTTPException(status_code=409, detail=say("strategy.exists", "Strategy '{name}' already exists", name=payload.name))
 
         # Default blank-template body when source omitted (preserves existing behavior).
         if payload.source is not None:
@@ -2173,7 +2195,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not payload.provider or not payload.model:
             raise HTTPException(
                 status_code=400,
-                detail="provider and model are required for LLM generation",
+                detail=say("llm.choose", "provider and model are required for LLM generation"),
             )
 
         # Spawn the CLI subprocess. Inherits env so OPENAI_API_KEY /
@@ -2217,7 +2239,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 await proc.wait()
                 raise HTTPException(
                     status_code=504,
-                    detail="LLM generation timed out (>400s — reasoning models can be slow; try a faster model like gpt-4o)",
+                    detail=say("llm.too_slow", "LLM generation timed out (>400s — reasoning models can be slow; try a faster model like gpt-4o)"),
                 )
         except FileNotFoundError as exc:
             raise HTTPException(
@@ -2281,7 +2303,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """
         if not payload.source:
             print(f"[strategies] PUT {name!r}: 422 missing source field", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=422, detail="Missing source field")
+            raise HTTPException(status_code=422, detail=say("strategy.no_source", "Missing source field"))
 
         log_dir = app.state.log_dir
         storage_settings = _load_storage_config(log_dir)
@@ -2296,7 +2318,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             src_path = lib_source_path(data_home, name, language=existing_meta.language)
         except InvalidStrategyNameError as e:
             print(f"[strategies] PUT {name!r}: 400 invalid name — {e}", file=sys.stderr, flush=True)
-            raise HTTPException(status_code=400, detail="Invalid strategy name format")
+            raise HTTPException(status_code=400, detail=say("strategy.name", "Invalid strategy name format"))
 
         if existing_meta.language == "tactic" and (problem := check_tactic(payload.source)):
             raise HTTPException(status_code=422, detail=problem)
@@ -2318,7 +2340,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 written = lib_write_strategy(data_home, name, payload.source, new_meta)
             except StrategyLibraryError as e:
                 print(f"[strategies] PUT {name!r}: 500 write error — {e}", file=sys.stderr, flush=True)
-                raise HTTPException(status_code=500, detail=f"Failed to write strategy file: {e}")
+                raise HTTPException(status_code=500, detail=say("file.write", "File write error: {error}", error=e))
         else:
             # Existing strategy: write the new source first (atomic), then
             # update the sidecar to bump last_modified_at while preserving
@@ -2329,7 +2351,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 written = lib_update_meta(data_home, name, last_modified_at=now)
             except StrategyLibraryError as e:
                 print(f"[strategies] PUT {name!r}: 500 write error — {e}", file=sys.stderr, flush=True)
-                raise HTTPException(status_code=500, detail=f"Failed to write strategy file: {e}")
+                raise HTTPException(status_code=500, detail=say("file.write", "File write error: {error}", error=e))
 
         try:
             stat = src_path.stat()
@@ -2471,7 +2493,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not s_dir.is_dir():
             return JSONResponse(
                 status_code=404,
-                content={"error": "series_not_found", "detail": f"Series '{series_id}' not found"},
+                content={"error": "series_not_found", "detail": say("series.missing", "Series '{id}' not found", id=series_id)},
             )
 
         return StreamingResponse(_stream_series_events(s_dir, series_id), media_type="text/event-stream")
@@ -2490,7 +2512,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         s_dir = _series_dir(arena_dir, series_id)
 
         if not s_dir.is_dir():
-            raise HTTPException(status_code=404, detail=f"Series '{series_id}' not found")
+            raise HTTPException(status_code=404, detail=say("series.missing", "Series '{id}' not found", id=series_id))
 
         _settle("series", app.state.arena_dir, app.state.running_series)
         try:
@@ -2520,7 +2542,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not config_path.exists():
             raise HTTPException(
                 status_code=404,
-                detail=f"Match config '{payload.config_name}' not found",
+                detail=say("config.missing", "Match config '{name}' not found", name=payload.config_name),
             )
 
         sides = _sides(data_home, config_path, payload)
@@ -2590,7 +2612,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except Exception as e:
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to spawn series subprocess: {e}",
+                detail=say("run.failed", "Failed to start the engine: {error}", error=e),
             )
 
         app.state.running_series[series_id] = {
@@ -2627,7 +2649,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         s_dir = _series_dir(arena_dir, series_id)
 
         if not s_dir.is_dir():
-            raise HTTPException(status_code=404, detail=f"Series '{series_id}' not found")
+            raise HTTPException(status_code=404, detail=say("series.missing", "Series '{id}' not found", id=series_id))
 
         if cascade:
             try:
@@ -2648,7 +2670,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         try:
             shutil.rmtree(s_dir)
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to delete series: {e}")
+            raise HTTPException(status_code=500, detail=say("file.delete", "File deletion error: {error}", error=e))
 
         return Response(status_code=204)
 
@@ -2672,7 +2694,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not config_path.exists():
             raise HTTPException(
                 status_code=404,
-                detail=f"Match config '{payload.config_name}' not found",
+                detail=say("config.missing", "Match config '{name}' not found", name=payload.config_name),
             )
 
         # Resolve strategy paths via the library so the correct extension
@@ -2684,7 +2706,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if match_dir.exists():
             raise HTTPException(
                 status_code=409,
-                detail=f"Match id '{payload.match_id}' already exists",
+                detail=say("match.exists", "Match id '{id}' already exists", id=payload.match_id),
             )
 
         # Build the CLI command. --log-dir overrides the saved config's
@@ -2727,7 +2749,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except Exception as e:
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to spawn match subprocess: {e}",
+                detail=say("run.failed", "Failed to start the engine: {error}", error=e),
             )
 
         # Estimate total ticks so the status endpoint can compute progress
@@ -2861,12 +2883,12 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """
         cup_d = _cup_dir(app.state.cups_dir, cup_id)
         if not cup_d.exists():
-            raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' not found")
+            raise HTTPException(status_code=404, detail=say("cup.missing", "Cup '{id}' not found", id=cup_id))
         _settle("cup", app.state.cups_dir, app.state.running_cups)
         try:
             data = _read_cup_json(cup_d)
         except Exception:
-            raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' not found")
+            raise HTTPException(status_code=404, detail=say("cup.missing", "Cup '{id}' not found", id=cup_id))
         matches_dir = app.state.matches_dir
         for round_entry in data.get("rounds", []):
             for match in round_entry.get("matches", []):
@@ -2892,7 +2914,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not cup_d.is_dir():
             return JSONResponse(
                 status_code=404,
-                content={"error": "cup_not_found", "detail": f"Cup '{cup_id}' not found"},
+                content={"error": "cup_not_found", "detail": say("cup.missing", "Cup '{id}' not found", id=cup_id)},
             )
         return StreamingResponse(_stream_cup_events(cup_d, cup_id), media_type="text/event-stream")
 
@@ -2925,7 +2947,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not config_path.exists():
             raise HTTPException(
                 status_code=404,
-                detail=f"Match config '{payload.config_name}' not found",
+                detail=say("config.missing", "Match config '{name}' not found", name=payload.config_name),
             )
 
         # 2. Teams and strategies must exist
@@ -2981,7 +3003,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except Exception as e:
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to spawn cup subprocess: {e}",
+                detail=say("run.failed", "Failed to start the engine: {error}", error=e),
             )
 
         # 9. Register in running_cups
@@ -3015,7 +3037,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """
         cup_d = _cup_dir(app.state.cups_dir, cup_id)
         if not cup_d.is_dir():
-            raise HTTPException(status_code=404, detail=f"Cup '{cup_id}' not found")
+            raise HTTPException(status_code=404, detail=say("cup.missing", "Cup '{id}' not found", id=cup_id))
 
         # Terminate running subprocess if any
         entry = app.state.running_cups.pop(cup_id, None)
@@ -3050,7 +3072,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         try:
             shutil.rmtree(cup_d)
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to delete cup: {e}")
+            raise HTTPException(status_code=500, detail=say("file.delete", "File deletion error: {error}", error=e))
 
         return Response(status_code=204)
 
@@ -3153,12 +3175,12 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """
         league_d = _league_dir(app.state.leagues_dir, league_id)
         if not league_d.exists():
-            raise HTTPException(status_code=404, detail=f"League '{league_id}' not found")
+            raise HTTPException(status_code=404, detail=say("league.missing", "League '{id}' not found", id=league_id))
         _settle("league", app.state.leagues_dir, app.state.running_leagues)
         try:
             data = _read_league_json(league_d)
         except Exception:
-            raise HTTPException(status_code=404, detail=f"League '{league_id}' not found")
+            raise HTTPException(status_code=404, detail=say("league.missing", "League '{id}' not found", id=league_id))
         return JSONResponse(data)
 
     @app.delete("/api/leagues/{league_id}")
@@ -3172,7 +3194,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """
         league_d = _league_dir(app.state.leagues_dir, league_id)
         if not league_d.is_dir():
-            raise HTTPException(status_code=404, detail=f"League '{league_id}' not found")
+            raise HTTPException(status_code=404, detail=say("league.missing", "League '{id}' not found", id=league_id))
         entry = app.state.running_leagues.pop(league_id, None)
         if entry is not None:
             try:
@@ -3190,7 +3212,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         try:
             shutil.rmtree(league_d)
         except OSError as e:
-            raise HTTPException(status_code=500, detail=f"Failed to delete league: {e}")
+            raise HTTPException(status_code=500, detail=say("file.delete", "File deletion error: {error}", error=e))
         return Response(status_code=204)
 
     @app.get("/api/leagues/{league_id}/stream")
@@ -3207,7 +3229,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not league_d.is_dir():
             return JSONResponse(
                 status_code=404,
-                content={"error": "league_not_found", "detail": f"League '{league_id}' not found"},
+                content={"error": "league_not_found", "detail": say("league.missing", "League '{id}' not found", id=league_id)},
             )
         return StreamingResponse(
             _stream_league_events(league_d, league_id),
@@ -3243,7 +3265,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if not config_path.exists():
             raise HTTPException(
                 status_code=404,
-                detail=f"Match config '{payload.config_name}' not found",
+                detail=say("config.missing", "Match config '{name}' not found", name=payload.config_name),
             )
 
         # 2. Teams and strategies must exist
@@ -3299,7 +3321,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 start_new_session=True,
             )
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to spawn league subprocess: {e}")
+            raise HTTPException(status_code=500, detail=say("run.failed", "Failed to start the engine: {error}", error=e))
 
         app.state.running_leagues[league_id] = {
             "popen":      popen,
@@ -3310,6 +3332,11 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         return JSONResponse(status_code=201, content={"league_id": league_id})
 
     return app
+
+
+def _problem(message: str | None) -> dict:
+    """`problem` in English, and `said` for the page to translate."""
+    return {"problem": message, "said": as_json(message) if message else None}
 
 
 def _entrant(data_home: Path, team: str | None, strategy: str | None) -> dict:
@@ -3359,7 +3386,7 @@ def _strategy_path(data_home: Path, name: str) -> Path:
         language = UNKNOWN_META.language
     path = lib_source_path(data_home, name, language=language)
     if not path.exists():
-        raise HTTPException(status_code=404, detail=f"Strategy '{name}' not found")
+        raise HTTPException(status_code=404, detail=say("strategy.missing", "Strategy '{name}' not found", name=name))
     return path
 
 
@@ -3541,23 +3568,23 @@ async def _list_openai_chat_models(api_key: str, base_url: str | None = None) ->
             # Official OpenAI: filter to chat models
             chat_models = _filter_openai_chat_models(all_ids)
             if not chat_models:
-                raise Exception("OpenAI returned no chat-capable models for this key")
+                raise Exception(say("llm.no_models", "{provider} returned no usable models for this key", provider="OpenAI"))
             return chat_models
 
     except ImportError:
-        raise Exception("OpenAI SDK not installed")
+        raise Exception(say("llm.no_sdk", "the Python package of {provider} is not installed", provider="OpenAI"))
     except asyncio.TimeoutError:
-        raise Exception("API call timed out")
+        raise Exception(say("llm.timeout", "{provider}: the API call timed out", provider="OpenAI"))
     except openai.AuthenticationError:
-        raise Exception("Invalid API key")
+        raise Exception(say("llm.bad_key", "{provider}: invalid API key", provider="OpenAI"))
     except openai.PermissionDeniedError:
-        raise Exception("API key lacks permissions")
+        raise Exception(say("llm.no_permission", "{provider}: the API key lacks permissions", provider="OpenAI"))
     except openai.RateLimitError:
-        raise Exception("Rate limit exceeded")
+        raise Exception(say("llm.rate", "{provider}: rate limit exceeded", provider="OpenAI"))
     except Exception as e:
         if "api key" in str(e).lower():
-            raise Exception("Authentication failed")
-        raise Exception(f"API error: {str(e)}")
+            raise Exception(say("llm.bad_key", "{provider}: invalid API key", provider="OpenAI"))
+        raise Exception(say("llm.error", "{provider}: API error: {error}", provider="OpenAI", error=e))
 
 
 async def _list_anthropic_models(api_key: str) -> list[str]:
@@ -3574,23 +3601,23 @@ async def _list_anthropic_models(api_key: str) -> list[str]:
         page = await asyncio.wait_for(client.models.list(), timeout=10.0)
         models = [m.id for m in page.data]
         if not models:
-            raise Exception("Anthropic returned no models for this key")
+            raise Exception(say("llm.no_models", "{provider} returned no usable models for this key", provider="Anthropic"))
         return models
 
     except ImportError:
-        raise Exception("Anthropic SDK not installed")
+        raise Exception(say("llm.no_sdk", "the Python package of {provider} is not installed", provider="Anthropic"))
     except asyncio.TimeoutError:
-        raise Exception("Anthropic API call timed out")
+        raise Exception(say("llm.timeout", "{provider}: the API call timed out", provider="Anthropic"))
     except anthropic.AuthenticationError:
-        raise Exception("Invalid Anthropic API key")
+        raise Exception(say("llm.bad_key", "{provider}: invalid API key", provider="Anthropic"))
     except anthropic.PermissionDeniedError:
-        raise Exception("Anthropic API key lacks permissions")
+        raise Exception(say("llm.no_permission", "{provider}: the API key lacks permissions", provider="Anthropic"))
     except anthropic.RateLimitError:
-        raise Exception("Anthropic rate limit exceeded")
+        raise Exception(say("llm.rate", "{provider}: rate limit exceeded", provider="Anthropic"))
     except Exception as e:
         if "api key" in str(e).lower():
-            raise Exception("Anthropic authentication failed")
-        raise Exception(f"Anthropic API error: {str(e)}")
+            raise Exception(say("llm.bad_key", "{provider}: invalid API key", provider="Anthropic"))
+        raise Exception(say("llm.error", "{provider}: API error: {error}", provider="Anthropic", error=e))
 
 
 async def _list_gemini_models(api_key: str) -> list[str]:
@@ -3646,24 +3673,24 @@ async def _list_gemini_models(api_key: str) -> list[str]:
             print(f"[DEBUG] All models: {all_models_raw}", file=sys.stderr)
 
         if not models:
-            raise Exception("Gemini returned no generative models for this key")
+            raise Exception(say("llm.no_models", "{provider} returned no usable models for this key", provider="Gemini"))
 
         # Sort descending (newer models first)
         return sorted(models, reverse=True)
 
     except ImportError:
-        raise Exception("Google GenAI SDK not installed")
+        raise Exception(say("llm.no_sdk", "the Python package of {provider} is not installed", provider="Gemini"))
     except asyncio.TimeoutError:
-        raise Exception("Gemini API call timed out")
+        raise Exception(say("llm.timeout", "{provider}: the API call timed out", provider="Gemini"))
     except Exception as e:
         error_str = str(e).lower()
         if "api key" in error_str or "authentication" in error_str or "401" in error_str:
-            raise Exception("Invalid Gemini API key")
+            raise Exception(say("llm.bad_key", "{provider}: invalid API key", provider="Gemini"))
         if "403" in error_str or "permission" in error_str:
-            raise Exception("Gemini API key lacks permissions")
+            raise Exception(say("llm.no_permission", "{provider}: the API key lacks permissions", provider="Gemini"))
         if "429" in error_str or "quota" in error_str:
-            raise Exception("Gemini rate limit exceeded")
-        raise Exception(f"Gemini API error: {str(e)}")
+            raise Exception(say("llm.rate", "{provider}: rate limit exceeded", provider="Gemini"))
+        raise Exception(say("llm.error", "{provider}: API error: {error}", provider="Gemini", error=e))
 
 
 def _tail_last_tick(events_path: Path) -> int:

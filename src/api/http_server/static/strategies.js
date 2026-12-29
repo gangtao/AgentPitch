@@ -3,7 +3,7 @@
 // List, editor and new-strategy form
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
-import { count, esc, listRow, loadingRows } from './list-row.js';
+import { esc, listRow, loadingRows, strategyName as displayName } from './list-row.js';
 import { loadLibrary } from './entrants.js';
 import { mountTacticForm } from './tactic-form.js';
 import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
@@ -70,7 +70,7 @@ function renderListSubView() {
     strategiesSection.removeAttribute('hidden');
   }
 
-  updateSubtitle('STRATEGIES');
+  updateSubtitle(tr('page.strategies'));
 
   // Create or show list view container
   showListViewContainer();
@@ -134,8 +134,8 @@ function renderLoadingState() {
 
   listView.innerHTML = `
     <div class="list-action-bar">
-      <button class="btn btn-primary" disabled>+ New strategy</button>
-      <div class="list-count">Loading...</div>
+      <button class="btn btn-primary" disabled>${tr('strategies.new')}</button>
+      <div class="list-count">${tr('common.loading')}</div>
     </div>
     <div class="list-body strategies-list">
       ${loadingRows(3)}
@@ -150,12 +150,12 @@ function renderErrorState() {
 
   listView.innerHTML = `
     <div class="list-action-bar">
-      <button class="btn btn-primary" onclick="navigateStrategiesSubView('new')">+ New strategy</button>
-      <div class="list-count">Error</div>
+      <button class="btn btn-primary" onclick="navigateStrategiesSubView('new')">${tr('strategies.new')}</button>
+      <div class="list-count">${tr('common.error')}</div>
     </div>
     <div class="list-error">
-      <div class="error-message">Could not load strategies — server unreachable</div>
-      <button class="btn" onclick="loadStrategies()">Retry</button>
+      <div class="error-message">${tr('strategies.failed')}</div>
+      <button class="btn" onclick="loadStrategies()">${tr('common.retry')}</button>
     </div>
   `;
 }
@@ -177,8 +177,8 @@ function renderStrategiesList() {
 
   listView.innerHTML = `
     <div class="list-action-bar">
-      <button class="btn btn-primary" onclick="navigateStrategiesSubView('new')">+ New strategy</button>
-      <div class="list-count">${count(strategyCount, 'strategy', 'strategies')}</div>
+      <button class="btn btn-primary" onclick="navigateStrategiesSubView('new')">${tr('strategies.new')}</button>
+      <div class="list-count">${tr('count.strategy', { n: strategyCount })}</div>
     </div>
     <div class="list-body strategies-list">
       ${rowsHTML}
@@ -192,24 +192,24 @@ function renderEmptyState() {
 
   listView.innerHTML = `
     <div class="list-empty-state">
-      <div class="empty-heading">no strategies in your pool yet</div>
-      <div class="empty-subtext">let's create one</div>
-      <button class="btn btn-primary btn-lg" onclick="navigateStrategiesSubView('new')">+ New strategy</button>
+      <div class="empty-heading">${tr('strategies.none')}</div>
+      <div class="empty-subtext">${tr('strategies.none_hint')}</div>
+      <button class="btn btn-primary btn-lg" onclick="navigateStrategiesSubView('new')">${tr('strategies.new')}</button>
     </div>
   `;
 }
 
-const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust', tactic: 'Described' };
+const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust', tactic: tr('strategies.described') };
 
 function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified_iso: when, meta, language }) {
   return listRow({
     id: name, tag: 'data-strategy-name',
-    title: esc(name),
-    detail: [esc(formatProviderBadge(meta)), LANGUAGE[language] || 'Python', count(lines, 'line'),
-      size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].join(' · '),
-    when, label: `Strategy ${name}`,
+    title: esc(displayName(name)),
+    detail: [displayName(name) === name ? '' : esc(name), esc(Lang.text(formatProviderBadge(meta))), LANGUAGE[language] || 'Python', tr('count.line', { n: lines }),
+      size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].filter(Boolean).join(' · '),
+    when, label: tr('strategies.one', { name }),
     open: `openStrategyEditor('${name}')`,
-    actions: [{ name: 'Play', run: `playStrategy('${name}')` }, { name: 'Edit', run: `openStrategyEditor('${name}')` }, { name: 'Delete', danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
+    actions: [{ name: tr('strategies.play'), run: `playStrategy('${name}')` }, { name: tr('common.edit'), run: `openStrategyEditor('${name}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
   });
 }
 
@@ -232,7 +232,7 @@ function renderEditorSubView(strategyName) {
   currentStrategyName = strategyName;
 
   hideListViewContainer();
-  updateSubtitle(`STRATEGIES · ${strategyName.toUpperCase()}`);
+  updateSubtitle(`${tr('page.strategies')} · ${strategyName.toUpperCase()}`);
 
   // Load strategy data and render editor
   loadStrategyForEditor(strategyName);
@@ -269,9 +269,9 @@ function renderStrategyNotFound(strategyName) {
   if (strategiesSection) {
     strategiesSection.innerHTML = `
       <div class="editor-error">
-        <div class="error-heading">Strategy '${strategyName}' not found</div>
-        <div class="error-subtext">It may have been deleted</div>
-        <button class="btn" onclick="navigateStrategiesSubView('list')">Back to list</button>
+        <div class="error-heading">${tr('strategies.missing', { name: esc(strategyName) })}</div>
+        <div class="error-subtext">${tr('list.gone_short')}</div>
+        <button class="btn" onclick="navigateStrategiesSubView('list')">${tr('common.back')}</button>
       </div>
     `;
   }
@@ -282,10 +282,10 @@ function renderEditorError(strategyName) {
   if (strategiesSection) {
     strategiesSection.innerHTML = `
       <div class="editor-error">
-        <div class="error-heading">Could not load strategy '${strategyName}'</div>
-        <div class="error-subtext">Server unreachable</div>
-        <button class="btn" onclick="loadStrategyForEditor('${strategyName}')">Retry</button>
-        <button class="btn" onclick="navigateStrategiesSubView('list')">Back to list</button>
+        <div class="error-heading">${tr('strategies.load_failed', { name: esc(strategyName) })}</div>
+        <div class="error-subtext">${tr('strategies.no_server')}</div>
+        <button class="btn" onclick="loadStrategyForEditor('${strategyName}')">${tr('common.retry')}</button>
+        <button class="btn" onclick="navigateStrategiesSubView('list')">${tr('common.back')}</button>
       </div>
     `;
   }
@@ -295,7 +295,7 @@ function renderEditor() {
   const strategiesSection = document.getElementById('section-strategies');
   if (!strategiesSection || !editorData) return;
 
-  const dirtyIndicator = isDirty ? ' ● changed' : '';
+  const dirtyIndicator = isDirty ? ` ● ${tr('strategies.changed')}` : '';
   if (editorData.language === 'tactic') return renderTacticEditor(strategiesSection, dirtyIndicator);
 
   strategiesSection.innerHTML = `
@@ -314,7 +314,7 @@ function renderEditor() {
                 <textarea
                   class="code-source"
                   id="editor-textarea"
-                  aria-label="Strategy source code"
+                  aria-label="${tr('strategies.source')}"
                   aria-describedby="editor-escape-hint"
                   spellcheck="false"
                   autocapitalize="off"
@@ -323,12 +323,12 @@ function renderEditor() {
               </div>
             </div>
             <div class="editor-escape-hint" id="editor-escape-hint" style="display: none;">
-              Press Esc to exit editor
+              ${tr('strategies.esc')}
             </div>
           </div>
 
           <div class="editor-footer">
-            ${editorData.line_count} lines · ${formatFileSize(editorData.size_bytes)}
+            ${tr('count.line', { n: editorData.line_count })} · ${formatFileSize(editorData.size_bytes)}
           </div>
         </div>
 
@@ -338,10 +338,10 @@ function renderEditor() {
       </div>
 
       <div class="editor-action-row">
-        <button class="btn" onclick="handleEditorCancel()">Cancel</button>
-        <button class="btn" onclick="handleSaveAs()">Save a copy</button>
-        <button class="btn" onclick="playStrategy('${editorData.name}')">Play a match</button>
-        <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>Save</button>
+        <button class="btn" onclick="handleEditorCancel()">${tr('common.cancel')}</button>
+        <button class="btn" onclick="handleSaveAs()">${tr('strategies.save_copy')}</button>
+        <button class="btn" onclick="playStrategy('${editorData.name}')">${tr('strategies.play_match')}</button>
+        <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>${tr('common.save')}</button>
       </div>
     </div>
   `;
@@ -357,26 +357,26 @@ async function renderTacticEditor(section, dirtyIndicator) {
       <div class="editor-header"><div class="strategy-name">${editorData.name}${dirtyIndicator}</div></div>
       <div class="tactic-editor">
         <div class="tabs" role="tablist">
-          <button class="tab active" role="tab" data-view="form" aria-selected="true">Form</button>
-          <button class="tab" role="tab" data-view="text" aria-selected="false">Text</button>
+          <button class="tab active" role="tab" data-view="form" aria-selected="true">${tr('strategies.form')}</button>
+          <button class="tab" role="tab" data-view="text" aria-selected="false">${tr('strategies.text')}</button>
         </div>
         <div id="tactic-form"></div>
         <div class="editor-body" id="tactic-text" hidden>
           <div class="editor-left">
             <div class="code-editor-container"><div class="code-editor">
               <div class="line-numbers" id="editor-line-numbers"></div>
-              <div class="code-source-wrap"><textarea class="code-source plain" id="editor-textarea" aria-label="Description of the tactic"
+              <div class="code-source-wrap"><textarea class="code-source plain" id="editor-textarea" aria-label="${tr('strategies.tactic_text')}"
                 spellcheck="false" autocapitalize="off" autocorrect="off">${esc(editorData.source)}</textarea></div>
             </div></div>
-            <div class="editor-footer">${editorData.line_count} lines · ${formatFileSize(editorData.size_bytes)}</div>
+            <div class="editor-footer">${tr('count.line', { n: editorData.line_count })} · ${formatFileSize(editorData.size_bytes)}</div>
           </div>
         </div>
       </div>
       <div class="editor-action-row">
-        <button class="btn" onclick="handleEditorCancel()">Cancel</button>
-        <button class="btn" onclick="handleSaveAs()">Save a copy</button>
-        <button class="btn" onclick="playStrategy('${editorData.name}')">Play a match</button>
-        <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>Save</button>
+        <button class="btn" onclick="handleEditorCancel()">${tr('common.cancel')}</button>
+        <button class="btn" onclick="handleSaveAs()">${tr('strategies.save_copy')}</button>
+        <button class="btn" onclick="playStrategy('${editorData.name}')">${tr('strategies.play_match')}</button>
+        <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>${tr('common.save')}</button>
       </div>
     </div>`;
   setupEditor();
@@ -389,7 +389,7 @@ async function renderTacticEditor(section, dirtyIndicator) {
     });
     text.hidden = view !== 'text';
     box.hidden = view === 'text';
-    if (view === 'form') await mountTacticForm(box, document.getElementById('editor-textarea'));
+    if (view === 'form') await mountTacticForm(box, document.getElementById('editor-textarea'), editorData.name);
     else updateLineNumbers();
   };
   section.querySelectorAll('.tactic-editor .tab').forEach((tab) => { tab.onclick = () => show(tab.dataset.view); });
@@ -485,7 +485,7 @@ function updateDirtyState() {
 function updateEditorHeader() {
   const headerEl = document.querySelector('.strategy-name');
   if (headerEl && editorData) {
-    const dirtyIndicator = isDirty ? ' ● changed' : '';
+    const dirtyIndicator = isDirty ? ` ● ${tr('strategies.changed')}` : '';
     headerEl.textContent = `${editorData.name}${dirtyIndicator}`;
   }
 }
@@ -513,36 +513,36 @@ function renderMetaPanel(meta) {
 
   // Provider / model
   const providerLabel = formatProviderBadge(meta);
-  rows.push({ key: 'Provider', val: providerLabel });
+  rows.push({ key: tr('strategies.meta.provider'), val: providerLabel });
 
   // Created by
   if (meta.created_by) {
-    rows.push({ key: 'Created by', val: meta.created_by });
+    rows.push({ key: tr('strategies.meta.created_by'), val: Lang.or(`strategies.by.${meta.created_by}`, meta.created_by) });
   }
 
   // Language (normalised display)
   if (meta.language) {
     const langMap = { python: 'Python', javascript: 'JavaScript', rust: 'Rust' };
-    rows.push({ key: 'Language', val: langMap[meta.language] || meta.language });
+    rows.push({ key: tr('strategies.meta.language'), val: langMap[meta.language] || meta.language });
   }
 
   // Timestamps
-  rows.push({ key: 'Created', val: formatIso(meta.created_at) });
-  rows.push({ key: 'Modified', val: formatIso(meta.last_modified_at) });
+  rows.push({ key: tr('strategies.meta.created'), val: formatIso(meta.created_at) });
+  rows.push({ key: tr('strategies.meta.modified'), val: formatIso(meta.last_modified_at) });
 
   // LLM provenance (optional)
   if (meta.template_version) {
-    rows.push({ key: 'Template', val: meta.template_version });
+    rows.push({ key: tr('strategies.meta.template'), val: meta.template_version });
   }
 
   // Generation performance (optional)
   if (meta.generation_latency_ms != null) {
-    rows.push({ key: 'Latency', val: `${(meta.generation_latency_ms / 1000).toFixed(1)} s` });
+    rows.push({ key: tr('strategies.meta.latency'), val: tr('match.s', { s: (meta.generation_latency_ms / 1000).toFixed(1) }) });
   }
   if (meta.generation_input_tokens != null || meta.generation_output_tokens != null) {
-    const inTok  = meta.generation_input_tokens  != null ? meta.generation_input_tokens.toLocaleString()  : '?';
-    const outTok = meta.generation_output_tokens != null ? meta.generation_output_tokens.toLocaleString() : '?';
-    rows.push({ key: 'Tokens', val: `${inTok} in · ${outTok} out` });
+    const inTok  = meta.generation_input_tokens  != null ? meta.generation_input_tokens.toLocaleString(Lang.locale())  : '?';
+    const outTok = meta.generation_output_tokens != null ? meta.generation_output_tokens.toLocaleString(Lang.locale()) : '?';
+    rows.push({ key: tr('strategies.meta.tokens'), val: tr('strategies.meta.in_out', { a: inTok, b: outTok }) });
   }
 
   const rowsHtml = rows.map(r => `
@@ -555,8 +555,8 @@ function renderMetaPanel(meta) {
   const promptHtml = meta.prompt
     ? `<details class="meta-prompt-details">
         <summary class="meta-row meta-row-prompt">
-          <span class="meta-key">Prompt</span>
-          <span class="meta-val meta-val-expand">expand ▸</span>
+          <span class="meta-key">${tr('strategies.meta.prompt')}</span>
+          <span class="meta-val meta-val-expand">${tr('strategies.meta.expand')}</span>
         </summary>
         <div class="meta-prompt-body">${meta.prompt.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>
       </details>`
@@ -564,7 +564,7 @@ function renderMetaPanel(meta) {
 
   return `
     <div class="editor-meta-panel">
-      <div class="meta-panel-heading">METADATA</div>
+      <div class="meta-panel-heading">${tr('strategies.meta.title')}</div>
       <div class="meta-table">
         ${rowsHtml}
         ${promptHtml}
@@ -599,11 +599,11 @@ function showDiscardChangesModal() {
   modal.setAttribute('aria-labelledby', 'discard-modal-title');
   modal.innerHTML = `
     <div class="discard-modal">
-      <div class="discard-modal-title" id="discard-modal-title">Discard unsaved changes to ${editorData?.name || 'strategy'}?</div>
-      <div class="discard-modal-body">Your edits will be lost.</div>
+      <div class="discard-modal-title" id="discard-modal-title">${tr('strategies.discard', { name: esc(editorData?.name) })}</div>
+      <div class="discard-modal-body">${tr('strategies.discard_body')}</div>
       <div class="discard-modal-actions">
-        <button class="btn" onclick="closeDiscardChangesModal()">Cancel</button>
-        <button class="btn btn-danger" onclick="confirmDiscardChanges()">Discard</button>
+        <button class="btn" onclick="closeDiscardChangesModal()">${tr('common.cancel')}</button>
+        <button class="btn btn-danger" onclick="confirmDiscardChanges()">${tr('common.discard')}</button>
       </div>
     </div>
   `;
@@ -678,7 +678,7 @@ async function handleSave() {
   const saveBtn = document.getElementById('editor-save-btn');
   if (saveBtn) {
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Saving...';
+    saveBtn.textContent = tr('common.saving');
   }
 
   try {
@@ -693,8 +693,7 @@ async function handleSave() {
     });
 
     if (response.status === 422) {
-      const { detail } = await response.json();
-      return showSaveError(typeof detail === 'string' ? detail : undefined);
+      return showSaveError(Lang.message(await response.json()) || undefined);
     }
     if (!response.ok) {
       throw new Error(`Save failed: ${response.status}`);
@@ -717,7 +716,7 @@ async function handleSave() {
     // Update footer
     const footerEl = document.querySelector('.editor-footer');
     if (footerEl) {
-      footerEl.textContent = `${result.line_count} lines · ${formatFileSize(result.size_bytes)}`;
+      footerEl.textContent = `${tr('count.line', { n: result.line_count })} · ${formatFileSize(result.size_bytes)}`;
     }
 
     // Show brief "Saved" feedback
@@ -730,7 +729,7 @@ async function handleSave() {
   } finally {
     if (saveBtn) {
       saveBtn.disabled = !isDirty;
-      saveBtn.textContent = 'Save';
+      saveBtn.textContent = tr('common.save');
     }
   }
 }
@@ -740,16 +739,16 @@ function showSavedFeedback() {
   if (!footerEl) return;
 
   const originalText = footerEl.textContent;
-  footerEl.textContent = `${originalText} · Saved just now`;
+  footerEl.textContent = `${originalText} · ${tr('strategies.saved')}`;
 
   setTimeout(() => {
     if (footerEl && editorData) {
-      footerEl.textContent = `${editorData.line_count} lines · ${formatFileSize(editorData.size_bytes)}`;
+      footerEl.textContent = `${tr('count.line', { n: editorData.line_count })} · ${formatFileSize(editorData.size_bytes)}`;
     }
   }, 5000);
 }
 
-function showSaveError(text = 'Failed to save strategy — check server connection') {
+function showSaveError(text = tr('strategies.save_failed')) {
   // Create error banner
   const editor = document.querySelector('.editor-container');
   if (!editor) return;
@@ -761,9 +760,9 @@ function showSaveError(text = 'Failed to save strategy — check server connecti
   const banner = document.createElement('div');
   banner.className = 'banner err save-error-banner';
   banner.innerHTML = `
-    <span class="b-mark">ERR ·</span>
+    <span class="b-mark">!</span>
     <div style="flex:1">${esc(text)}</div>
-    <button class="btn-link" onclick="this.parentElement.remove()" style="color:var(--ink-dim)">dismiss</button>
+    <button class="btn-link" onclick="this.parentElement.remove()" style="color:var(--ink-dim)">${tr('strategies.dismiss')}</button>
   `;
 
   editor.insertBefore(banner, editor.firstChild);
@@ -772,7 +771,7 @@ function showSaveError(text = 'Failed to save strategy — check server connecti
 async function handleSaveAs() {
   const textarea = document.getElementById('editor-textarea');
   if (!textarea || !editorData) return;
-  const name = (window.prompt('Name of the copy', `${editorData.name}-2`) || '').trim();
+  const name = (window.prompt(tr('strategies.copy_name'), `${editorData.name}-2`) || '').trim();
   if (!name) return;
   const { valid, error } = validateStrategyName(name);
   if (!valid) return showSaveError(error);
@@ -780,7 +779,7 @@ async function handleSaveAs() {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, source: textarea.value, language: editorData.language }),
   }).catch(() => null);
-  if (!response?.ok) return showSaveError(response?.status === 409 ? `There is already a strategy "${name}".` : 'The copy could not be saved.');
+  if (!response?.ok) return showSaveError(response?.status === 409 ? tr('strategies.exists', { name }) : tr('strategies.copy_failed'));
   isDirty = false;
   navigateToSubView('editor', name);
 }
@@ -836,7 +835,7 @@ function renderNewSubView() {
   currentStrategyName = null;
 
   hideListViewContainer();
-  updateSubtitle('STRATEGIES · NEW');
+  updateSubtitle(`${tr('page.strategies')} · ${tr('page.new')}`);
 
   // Load last used mode from localStorage
   const lastMode = localStorage.getItem('ap_strategy_lastNewMode') || 'describe';
@@ -848,11 +847,11 @@ function renderNewSubView() {
       <div class="new-container">
         <div class="tabs new-mode-tabs">
           <button class="tab ${newSubViewState.currentMode === 'describe' ? 'active' : ''}"
-                  onclick="switchNewMode('describe')" aria-pressed="${newSubViewState.currentMode === 'describe'}">Describe it</button>
+                  onclick="switchNewMode('describe')" aria-pressed="${newSubViewState.currentMode === 'describe'}">${tr('strategies.tab.describe')}</button>
           <button class="tab ${newSubViewState.currentMode === 'blank' ? 'active' : ''}"
-                  onclick="switchNewMode('blank')" aria-pressed="${newSubViewState.currentMode === 'blank'}">Write it yourself</button>
+                  onclick="switchNewMode('blank')" aria-pressed="${newSubViewState.currentMode === 'blank'}">${tr('strategies.tab.write')}</button>
           <button class="tab ${newSubViewState.currentMode === 'llm' ? 'active' : ''}"
-                  onclick="switchNewMode('llm')" aria-pressed="${newSubViewState.currentMode === 'llm'}">With an LLM</button>
+                  onclick="switchNewMode('llm')" aria-pressed="${newSubViewState.currentMode === 'llm'}">${tr('strategies.tab.llm')}</button>
         </div>
 
         <div class="strategy-team" id="strategy-team"></div>
@@ -875,12 +874,12 @@ async function renderTeamChoice() {
     const { teams } = await loadLibrary();
     const { team } = picks();
     box.innerHTML = `
-      <label class="field-label" for="strategy-team-select">For the team</label>
+      <label class="field-label" for="strategy-team-select">${tr('strategies.for_team')}</label>
       <select class="sel" id="strategy-team-select">
-        <option value="">Any team</option>
-        ${teams.map((t) => `<option value="${esc(t.slug)}"${t.slug === team ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
+        <option value="">${tr('strategies.any_team')}</option>
+        ${teams.map((t) => `<option value="${esc(t.slug)}"${t.slug === team ? ' selected' : ''}>${esc(Lang.team(t.name))}</option>`).join('')}
       </select>
-      <div class="name-help">${team ? 'The team plays this strategy once you save it. A model gets the players with their roles and attributes.' : 'Choose a team to write tactics for its players.'}</div>`;
+      <div class="name-help">${team ? tr('strategies.team_help') : tr('strategies.team_hint')}</div>`;
     box.querySelector('select').onchange = (event) => { setPicks({ team: event.target.value }); renderTeamChoice(); };
   } catch (error) { console.error('[strategies.js] teams:', error); }
 }
@@ -907,17 +906,17 @@ function renderNewModeBody() {
 function renderDescribeModeBody() {
   return `
     <div class="blank-mode">
-      <p class="tactic-note" style="margin:0 0 16px">Choose a formation and a style, then change what is different about your team. Everything else comes from the base tactic. No code.</p>
+      <p class="tactic-note" style="margin:0 0 16px">${tr('strategies.describe_help')}</p>
       <div class="strategy-name-input-container">
-        <label for="describe-name" class="field-label">Name</label>
+        <label for="describe-name" class="field-label">${tr('strategies.name')}</label>
         <input type="text" id="describe-name" class="ipt strategy-name-input" placeholder="my-tactic" value="${esc(newSubViewState.blankForm.name)}" aria-describedby="describe-error">
-        <div class="name-help">Letters, digits, - and _</div>
+        <div class="name-help">${tr('strategies.name_help')}</div>
         <div id="describe-error" class="field-error" role="alert" style="display:none"></div>
       </div>
       <div class="tactic-fields" id="describe-start" style="max-width:520px"></div>
       <div class="blank-action-row">
-        <button class="btn" onclick="handleNewCancel()">Cancel</button>
-        <button class="btn btn-primary" onclick="handleDescribe()">Describe the tactic</button>
+        <button class="btn" onclick="handleNewCancel()">${tr('common.cancel')}</button>
+        <button class="btn btn-primary" onclick="handleDescribe()">${tr('strategies.describe')}</button>
       </div>
     </div>`;
 }
@@ -928,8 +927,8 @@ async function setupDescribeMode() {
   if (!box) return;
   const { formations, styles } = await fetch('/api/tactics/settings').then((r) => r.json());
   const list = (id, label, names, chosen) => `<label class="tactic-field"><span>${label}</span><select class="sel" id="describe-${id}">
-    ${names.map((n) => `<option value="${n}"${n === chosen ? ' selected' : ''}>${esc(n.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()))}</option>`).join('')}</select></label>`;
-  box.innerHTML = list('formation', 'Formation', Object.keys(formations), '4-3-3') + list('style', 'Style', Object.keys(styles), 'balanced');
+    ${names.map((n) => `<option value="${n}"${n === chosen ? ' selected' : ''}>${esc(Lang.or(`tactic.${id}.${n}`, n.replaceAll('_', ' ')).replace(/^./, (c) => c.toUpperCase()))}</option>`).join('')}</select></label>`;
+  box.innerHTML = list('formation', tr('strategies.formation'), Object.keys(formations), '4-3-3') + list('style', tr('strategies.style'), Object.keys(styles), 'balanced');
 }
 
 async function handleDescribe() {
@@ -943,7 +942,7 @@ async function handleDescribe() {
   const response = await fetch('/api/strategies', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, source, language: 'tactic' }),
   }).catch(() => null);
-  if (!response?.ok) return fail(response?.status === 409 ? `There is already a strategy "${name}".` : 'The tactic could not be saved.');
+  if (!response?.ok) return fail(response?.status === 409 ? tr('strategies.exists', { name }) : tr('strategies.tactic_failed'));
   await giveToTeam(name);
   resetNewSubViewState();
   navigateToSubView('editor', name);
@@ -954,19 +953,19 @@ function renderBlankModeBody() {
   return `
     <div class="blank-mode">
       <div class="strategy-name-input-container">
-        <label for="blank-name-input" class="field-label">Strategy Name</label>
+        <label for="blank-name-input" class="field-label">${tr('strategies.strategy_name')}</label>
         <input type="text"
                id="blank-name-input"
                class="ipt strategy-name-input"
                placeholder="my-strategy"
                value="${newSubViewState.blankForm.name}"
                aria-describedby="blank-name-help blank-name-error">
-        <div id="blank-name-help" class="name-help">Letters, digits, - and _</div>
+        <div id="blank-name-help" class="name-help">${tr('strategies.name_help')}</div>
         <div id="blank-name-error" class="field-error" style="display: none;"></div>
       </div>
 
       <div class="language-selector" style="margin-bottom:10px;display:flex;gap:8px;align-items:center">
-        <label for="blank-language-select" style="color:var(--ink-dim);font-size:12px">Language</label>
+        <label for="blank-language-select" style="color:var(--ink-dim);font-size:12px">${tr('strategies.meta.language')}</label>
         <select id="blank-language-select" class="sel" onchange="switchBlankLanguage(this.value)">
           <option value="python" ${newSubViewState.blankForm.language === 'python' ? 'selected' : ''}>Python</option>
           <option value="javascript" ${newSubViewState.blankForm.language === 'javascript' ? 'selected' : ''}>JavaScript</option>
@@ -982,7 +981,7 @@ function renderBlankModeBody() {
             <textarea
               class="code-source"
               id="blank-editor-textarea"
-              aria-label="Strategy source code"
+              aria-label="${tr('strategies.source')}"
               spellcheck="false"
               autocapitalize="off"
               autocorrect="off"
@@ -992,8 +991,8 @@ function renderBlankModeBody() {
       </div>
 
       <div class="blank-action-row">
-        <button class="btn" onclick="handleNewCancel()">Cancel</button>
-        <button class="btn btn-primary" id="blank-save-btn" onclick="handleBlankSave()" disabled>Save</button>
+        <button class="btn" onclick="handleNewCancel()">${tr('common.cancel')}</button>
+        <button class="btn btn-primary" id="blank-save-btn" onclick="handleBlankSave()" disabled>${tr('common.save')}</button>
       </div>
     </div>
   `;
@@ -1011,9 +1010,9 @@ function renderLLMPreGenerateBody() {
   return `
     <div class="llm-mode">
       <div class="language-selector" style="margin-bottom:10px;display:flex;gap:8px;align-items:center">
-        <label for="llm-language-select" style="color:var(--ink-dim);font-size:12px">The model writes</label>
+        <label for="llm-language-select" style="color:var(--ink-dim);font-size:12px">${tr('strategies.model_writes')}</label>
         <select id="llm-language-select" class="sel" onchange="switchLLMLanguage(this.value)">
-          <option value="tactic" ${newSubViewState.llmForm.language === 'tactic' ? 'selected' : ''}>Settings (no code)</option>
+          <option value="tactic" ${newSubViewState.llmForm.language === 'tactic' ? 'selected' : ''}>${tr('strategies.settings')}</option>
           <option value="python" ${newSubViewState.llmForm.language === 'python' ? 'selected' : ''}>Python</option>
           <option value="javascript" ${newSubViewState.llmForm.language === 'javascript' ? 'selected' : ''}>JavaScript</option>
           <option value="rust" ${newSubViewState.llmForm.language === 'rust' ? 'selected' : ''}>Rust</option>
@@ -1023,23 +1022,23 @@ function renderLLMPreGenerateBody() {
       <div class="tactics-picks" id="tactics-picks"></div>
 
       <div class="llm-prompt-container">
-        <label for="llm-prompt-textarea" class="field-label">In your words</label>
+        <label for="llm-prompt-textarea" class="field-label">${tr('strategies.words')}</label>
         <textarea
           id="llm-prompt-textarea"
           class="ipt llm-prompt-textarea"
-          placeholder="Win the ball high and go straight for goal. The left winger cuts inside. Shoot from distance when nobody is near."
+          placeholder="${tr('strategies.words_example')}"
           aria-describedby="llm-prompt-help"
         >${esc(newSubViewState.llmForm.prompt)}</textarea>
-        <div id="llm-prompt-help" class="prompt-help" role="status">The model always gets the playbook of the tactics guide.</div>
+        <div id="llm-prompt-help" class="prompt-help" role="status">${tr('strategies.playbook')}</div>
       </div>
 
       <div class="llm-model-row">
         <div class="llm-model-selectors" style="display:flex;gap:10px;align-items:center;flex:1">
-          <label for="llm-provider-select" style="color:var(--ink-dim);font-size:12px">Provider</label>
+          <label for="llm-provider-select" style="color:var(--ink-dim);font-size:12px">${tr('strategies.meta.provider')}</label>
           <select id="llm-provider-select" class="sel" onchange="handleLLMProviderChange(this.value)">
             ${renderLLMProviderOptions()}
           </select>
-          <label for="llm-model-select" style="color:var(--ink-dim);font-size:12px;margin-left:8px">Model</label>
+          <label for="llm-model-select" style="color:var(--ink-dim);font-size:12px;margin-left:8px">${tr('strategies.model')}</label>
           <select id="llm-model-select" class="sel" onchange="handleLLMModelChange(this.value)">
             ${renderLLMModelOptions()}
           </select>
@@ -1047,9 +1046,9 @@ function renderLLMPreGenerateBody() {
         <button class="btn btn-primary"
                 id="llm-generate-btn"
                 onclick="handleLLMGenerate()"
-                disabled>Generate</button>
+                disabled>${tr('strategies.generate')}</button>
       </div>
-      <p id="llm-no-key" class="llm-no-key" hidden>There is no key for this provider yet. Enter one in <a href="#/config/llm">Models</a>.</p>
+      <p id="llm-no-key" class="llm-no-key" hidden>${tr('strategies.no_key', { models: `<a href="#/config/llm">${tr('nav.models')}</a>` })}</p>
 
       <div id="llm-generate-status"
            class="llm-generate-status"
@@ -1057,26 +1056,26 @@ function renderLLMPreGenerateBody() {
            aria-live="polite"
            style="display:none">
         <span class="spinner" aria-hidden="true"></span>
-        <span id="llm-generate-status-text">Generating…</span>
+        <span id="llm-generate-status-text">${tr('strategies.generating')}</span>
         <span class="elapsed" id="llm-generate-elapsed">0s</span>
       </div>
 
       ${newSubViewState.llmForm.generationError ? `
         <div class="banner err generation-error-banner">
-          <span class="b-mark">ERR ·</span>
-          <div style="flex:1">Generation failed: ${newSubViewState.llmForm.generationError}</div>
-          <button class="btn-link" onclick="clearGenerationError()" style="color:var(--ink-dim)">dismiss</button>
+          <span class="b-mark">!</span>
+          <div style="flex:1">${tr('strategies.generation_failed', { error: esc(newSubViewState.llmForm.generationError) })}</div>
+          <button class="btn-link" onclick="clearGenerationError()" style="color:var(--ink-dim)">${tr('strategies.dismiss')}</button>
         </div>
       ` : ''}
 
       <details class="llm-template-panel">
         <summary>
-          <span id="llm-template-summary">The rest of the prompt</span>
+          <span id="llm-template-summary">${tr('strategies.rest')}</span>
         </summary>
         <pre id="llm-template-content"
-            >Loading template…</pre>
+            >${tr('common.loading')}</pre>
         <div>
-          The contract of decide(), the physics and the rules. The model gets this with every request.
+          ${tr('strategies.rest_help')}
         </div>
       </details>
 
@@ -1140,7 +1139,7 @@ function renderLLMPostGenerateBody() {
   return `
     <div class="llm-mode">
       <div class="llm-generated-container">
-        <div class="generated-code-label">${newSubViewState.llmForm.language === 'tactic' ? 'Described tactic' : 'Generated Code'}</div>
+        <div class="generated-code-label">${newSubViewState.llmForm.language === 'tactic' ? tr('strategies.generated_tactic') : tr('strategies.generated_code')}</div>
         <div class="code-editor">
           <div class="line-numbers" id="generated-line-numbers"></div>
           <pre class="generated-code-preview hljs" id="generated-code-preview"><code class="${languageClass(newSubViewState.llmForm.language)}">${highlightCode(newSubViewState.llmForm.generatedCode || '', newSubViewState.llmForm.language)}</code></pre>
@@ -1149,21 +1148,21 @@ function renderLLMPostGenerateBody() {
 
       <div class="llm-accept-container">
         <div class="strategy-name-input-container">
-          <label for="generated-name-input" class="field-label">Strategy Name</label>
+          <label for="generated-name-input" class="field-label">${tr('strategies.strategy_name')}</label>
           <input type="text"
                  id="generated-name-input"
                  class="ipt strategy-name-input"
                  placeholder="generated-strategy"
                  value="${newSubViewState.llmForm.name}"
                  aria-describedby="generated-name-help generated-name-error">
-          <div id="generated-name-help" class="name-help">Letters, digits, - and _</div>
+          <div id="generated-name-help" class="name-help">${tr('strategies.name_help')}</div>
           <div id="generated-name-error" class="field-error" style="display: none;"></div>
         </div>
 
         <div class="llm-action-row">
-          <button class="btn btn-danger" onclick="handleLLMDiscard()">Discard</button>
-          <button class="btn" onclick="handleLLMRetry()">Retry</button>
-          <button class="btn btn-primary" id="llm-accept-btn" onclick="handleLLMAccept()" disabled>Accept → Save</button>
+          <button class="btn btn-danger" onclick="handleLLMDiscard()">${tr('common.discard')}</button>
+          <button class="btn" onclick="handleLLMRetry()">${tr('common.retry')}</button>
+          <button class="btn btn-primary" id="llm-accept-btn" onclick="handleLLMAccept()" disabled>${tr('strategies.accept')}</button>
         </div>
       </div>
     </div>
@@ -1277,11 +1276,11 @@ function setupNewSubView() {
 function renderLLMProviderOptions() {
   const providers = newSubViewState.llmForm.availableProviders;
   if (providers.length === 0) {
-    return `<option value="">No providers configured</option>`;
+    return `<option value="">${tr('strategies.no_providers')}</option>`;
   }
   const selected = newSubViewState.llmForm.provider;
   return providers.map(p =>
-    `<option value="${p.name}" ${p.name === selected ? 'selected' : ''}>${p.name}${p.keyless ? ' (no key)' : ''}</option>`
+    `<option value="${p.name}" ${p.name === selected ? 'selected' : ''}>${p.name}${p.keyless ? ` (${tr('strategies.keyless')})` : ''}</option>`
   ).join('');
 }
 
@@ -1291,12 +1290,12 @@ function renderLLMModelOptions() {
   if (models.length === 0) {
     // Fallback so the form is still POSTable: show whatever model was loaded
     // from /api/config for the current provider, even before /test runs.
-    const label = savedModel || 'Select provider to load models';
+    const label = savedModel || tr('strategies.pick_provider');
     return `<option value="${savedModel}" selected>${label}</option>`;
   }
   const savedInList = !savedModel || models.includes(savedModel);
   const fallback = (savedModel && !savedInList)
-    ? `<option value="${savedModel}" selected>${savedModel} (saved — not in current list)</option>`
+    ? `<option value="${savedModel}" selected>${tr('strategies.saved_model', { model: savedModel })}</option>`
     : '';
   return fallback + models.map(m =>
     `<option value="${m}" ${m === savedModel ? 'selected' : ''}>${m}</option>`
@@ -1473,7 +1472,7 @@ function setupLLMMode() {
 }
 
 // ── What the model learns from the tactics guide (issue #238) ───
-const PICK_FIELDS = [['formations', 'Formation'], ['styles', 'Style'], ['roles', 'Roles']];
+const PICK_FIELDS = [['formations', 'strategies.formation'], ['styles', 'strategies.style'], ['roles', 'strategies.roles']];
 
 async function renderPicks() {
   const box = document.getElementById('tactics-picks');
@@ -1482,18 +1481,19 @@ async function renderPicks() {
   try { groups = await loadGuide(); } catch (error) { console.error('[strategies.js] tactics guide:', error); return; }
   const chosen = picks();
   const options = (id, value) => groups.find((g) => g.id === id).topics
-    .filter((t) => t.choice && !chosen.roles.includes(t.title))
-    .map((t) => `<option${t.title === value ? ' selected' : ''}>${esc(t.title)}</option>`).join('');
+    .filter((t) => t.choice && !chosen.roles.includes(t.name))
+    .map((t) => `<option value="${esc(t.name)}"${t.name === value ? ' selected' : ''}>${esc(t.title)}</option>`).join('');
+  const roleTitle = (name) => groups.find((g) => g.id === 'roles').topics.find((t) => t.name === name)?.title || name;
   box.innerHTML = `
     ${PICK_FIELDS.map(([id, label]) => `
       <div>
-        <label class="field-label" for="pick-${id}">${label}</label>
+        <label class="field-label" for="pick-${id}">${tr(label)}</label>
         <select class="sel" id="pick-${id}" data-group="${id}">
-          <option value="">${id === 'roles' ? 'Add a role' : 'Let the model choose'}</option>${options(id, chosen[id])}
+          <option value="">${id === 'roles' ? tr('strategies.add_role') : tr('strategies.model_chooses')}</option>${options(id, chosen[id])}
         </select>
       </div>`).join('')}
     <div class="tactics-roles">${chosen.roles.map((role) => `
-      <button type="button" class="tactics-role" data-role="${esc(role)}" aria-label="Remove ${esc(role)}">${esc(role)} ×</button>`).join('')}</div>`;
+      <button type="button" class="tactics-role" data-role="${esc(role)}" aria-label="${esc(tr('strategies.remove_role', { role: roleTitle(role) }))}">${esc(roleTitle(role))} ×</button>`).join('')}</div>`;
   box.onchange = (event) => {
     const { group } = event.target.dataset;
     if (event.target.value) pick(group, event.target.value);
@@ -1523,9 +1523,11 @@ function previewTopics() {
       });
       if (!response.ok) return;
       const { topics } = await response.json();
-      const names = (named) => topics.filter((t) => t.named === named).map((t) => esc(t.title)).join(', ');
-      help.innerHTML = !topics.length ? 'The model gets the playbook of the tactics guide. Name a formation, a style or a role to add its page.'
-        : `The model gets the playbook and the pages <b>${names(true)}</b>${names(false) ? `, with the usual roles ${names(false)}` : ''}.`;
+      const groups = await loadGuide();
+      const title = (t) => groups.find((g) => g.id === t.group)?.topics.find((x) => x.name === t.title)?.title || t.title;
+      const names = (named) => topics.filter((t) => t.named === named).map((t) => esc(title(t))).join(', ');
+      help.innerHTML = !topics.length ? tr('strategies.pages_none')
+        : tr(names(false) ? 'strategies.pages_roles' : 'strategies.pages', { pages: `<b>${names(true)}</b>`, roles: names(false) });
     } catch { /* the hint is not essential */ }
   }, 250);
 }
@@ -1547,12 +1549,12 @@ async function loadLLMTemplate() {
     }
     const body = await response.json();
     const kb = (body.size_bytes / 1024).toFixed(1);
-    summary.textContent = `The rest of the prompt (version ${body.version}, ${kb} KB)`;
+    summary.textContent = tr('strategies.rest_version', { version: body.version, size: kb });
     content.textContent = body.content;  // textContent escapes Jinja braces safely
   } catch (error) {
     console.warn('[strategies.js] Failed to load LLM template:', error);
-    summary.textContent = 'The rest of the prompt could not be loaded';
-    content.textContent = `Error: ${error.message}`;
+    summary.textContent = tr('strategies.rest_failed');
+    content.textContent = error.message;
   }
 }
 
@@ -1640,15 +1642,15 @@ function validateLLMAcceptForm() {
 
 function validateStrategyName(name) {
   if (!name) {
-    return { valid: false, error: 'Give it a name' };
+    return { valid: false, error: tr('strategies.give_name') };
   }
 
   if (name.length > 64) {
-    return { valid: false, error: 'At most 64 characters' };
+    return { valid: false, error: tr('strategies.too_long') };
   }
 
   if (!/^[A-Za-z0-9_-]+$/.test(name)) {
-    return { valid: false, error: 'Only letters, digits, - and _' };
+    return { valid: false, error: tr('strategies.characters') };
   }
 
   // TODO: Check for uniqueness against existing strategies
@@ -1668,9 +1670,9 @@ function updateLLMGenerateButton() {
   document.getElementById('llm-no-key').hidden = !noKey;
 
   if (newSubViewState.llmForm.isGenerating) {
-    generateBtn.textContent = 'Generating…';
+    generateBtn.textContent = tr('strategies.generating');
   } else {
-    generateBtn.textContent = 'Generate';
+    generateBtn.textContent = tr('strategies.generate');
   }
 }
 
@@ -1742,11 +1744,11 @@ function showModeDiscardModal(targetMode) {
   modal.setAttribute('aria-labelledby', 'mode-discard-modal-title');
   modal.innerHTML = `
     <div class="discard-modal">
-      <div class="discard-modal-title" id="mode-discard-modal-title">Switch modes?</div>
-      <div class="discard-modal-body">You have unsaved changes in the current mode. Switching will discard them.</div>
+      <div class="discard-modal-title" id="mode-discard-modal-title">${tr('strategies.switch')}</div>
+      <div class="discard-modal-body">${tr('strategies.switch_body')}</div>
       <div class="discard-modal-actions">
-        <button class="btn" onclick="closeModeDiscardModal()">Cancel</button>
-        <button class="btn btn-danger" onclick="confirmModeSwitch('${targetMode}')">Switch & Discard</button>
+        <button class="btn" onclick="closeModeDiscardModal()">${tr('common.cancel')}</button>
+        <button class="btn btn-danger" onclick="confirmModeSwitch('${targetMode}')">${tr('strategies.switch_yes')}</button>
       </div>
     </div>
   `;
@@ -1844,11 +1846,11 @@ function showNewExitDiscardModal() {
   modal.setAttribute('aria-labelledby', 'new-exit-modal-title');
   modal.innerHTML = `
     <div class="discard-modal">
-      <div class="discard-modal-title" id="new-exit-modal-title">Discard unsaved work?</div>
-      <div class="discard-modal-body">You have unsaved changes. Leaving will discard them.</div>
+      <div class="discard-modal-title" id="new-exit-modal-title">${tr('strategies.leave')}</div>
+      <div class="discard-modal-body">${tr('strategies.leave_body')}</div>
       <div class="discard-modal-actions">
-        <button class="btn" onclick="closeNewExitDiscardModal()">Cancel</button>
-        <button class="btn btn-danger" onclick="confirmNewExit()">Discard & Leave</button>
+        <button class="btn" onclick="closeNewExitDiscardModal()">${tr('common.cancel')}</button>
+        <button class="btn btn-danger" onclick="confirmNewExit()">${tr('strategies.leave_yes')}</button>
       </div>
     </div>
   `;
@@ -1924,7 +1926,7 @@ async function handleBlankSave() {
   if (!name || saveBtn.disabled) return;
 
   saveBtn.disabled = true;
-  saveBtn.textContent = 'Saving...';
+  saveBtn.textContent = tr('common.saving');
 
   try {
     const response = await fetch('/api/strategies', {
@@ -1941,7 +1943,7 @@ async function handleBlankSave() {
 
     if (!response.ok) {
       if (response.status === 409) {
-        throw new Error(`A strategy named '${name}' already exists`);
+        throw new Error(tr('strategies.exists', { name }));
       }
       throw new Error(`Save failed: ${response.status}`);
     }
@@ -1969,7 +1971,7 @@ async function handleBlankSave() {
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Save';
+      saveBtn.textContent = tr('common.save');
     }
   }
 }
@@ -2012,7 +2014,7 @@ async function handleLLMGenerate() {
   const provider = newSubViewState.llmForm.provider;
   const model = newSubViewState.llmForm.model;
   if (!provider || !model) {
-    newSubViewState.llmForm.generationError = 'Please pick a provider and model first.';
+    newSubViewState.llmForm.generationError = tr('strategies.pick_first');
     rerenderLLMMode();
     return;
   }
@@ -2082,7 +2084,7 @@ async function handleLLMGenerate() {
     }
   } catch (error) {
     console.error('[strategies.js] Generation request failed:', error);
-    newSubViewState.llmForm.generationError = `Request failed: ${error.message}`;
+    newSubViewState.llmForm.generationError = tr('strategies.request_failed', { error: error.message });
   } finally {
     newSubViewState.llmForm.isGenerating = false;
     stopStatusTicker();
@@ -2099,7 +2101,7 @@ function startLLMGenerateStatus(provider, model) {
   const elapsed = document.getElementById('llm-generate-elapsed');
   if (!status) return () => {};
 
-  if (text) text.textContent = `Generating with ${provider}/${model}…`;
+  if (text) text.textContent = tr('strategies.generating_with', { model: `${provider}/${model}` });
   if (elapsed) elapsed.textContent = '0s';
   status.style.display = '';
 
@@ -2168,7 +2170,7 @@ async function handleLLMAccept() {
   if (!name || acceptBtn.disabled) return;
 
   acceptBtn.disabled = true;
-  acceptBtn.textContent = 'Saving...';
+  acceptBtn.textContent = tr('common.saving');
 
   try {
     // Build the sidecar meta from the provenance we stashed at generate time.
@@ -2205,7 +2207,7 @@ async function handleLLMAccept() {
 
     if (!response.ok) {
       if (response.status === 409) {
-        throw new Error(`A strategy named '${name}' already exists`);
+        throw new Error(tr('strategies.exists', { name }));
       }
       throw new Error(`Save failed: ${response.status}`);
     }
@@ -2235,7 +2237,7 @@ async function handleLLMAccept() {
   } finally {
     if (acceptBtn) {
       acceptBtn.disabled = false;
-      acceptBtn.textContent = 'Accept → Save';
+      acceptBtn.textContent = tr('strategies.accept');
     }
   }
 }
@@ -2256,14 +2258,14 @@ function playStrategy(name) {
 
 function openDeleteStrategyConfirm(strategyName) {
   showDeleteConfirmModal({
-    title: `Delete strategy ${strategyName}?`,
-    body: 'This removes its file permanently.',
+    title: tr('strategies.delete', { name: strategyName }),
+    body: tr('strategies.delete_body'),
     expectedText: strategyName,
     onConfirm: async (ctx) => {
-      ctx.setBusy('Deleting…');
+      ctx.setBusy(tr('common.deleting'));
       const response = await fetch(`/api/strategies/${strategyName}`, { method: 'DELETE' });
       if (!response.ok) {
-        ctx.setError('Delete Failed');
+        ctx.setError(tr('common.delete_failed'));
         console.error(`[strategies.js] DELETE /api/strategies/${strategyName} → ${response.status}`);
         return;
       }
@@ -2298,7 +2300,7 @@ function activate(route = {}) {
   }
 }
 
-// ── Top-strip "Back to list" button ─────────────────────────────
+// ── Top-strip tr('common.back') button ─────────────────────────────
 // Mirrors the matches-replay pattern: parks the back affordance in the
 // App Shell's #right-cap so it's always in the same spot regardless of
 // section/sub-view. The handler defers to the editor/new-specific exit
@@ -2312,13 +2314,13 @@ function addBackButton(exitHandler) {
   // a button already existed left the handler bound to whichever sub-view
   // installed it FIRST — e.g. transitioning new→editor (post-save) kept the
   // back button calling handleNewExit, which then checked the new-form's
-  // (now-stale) dirty state and popped a spurious "Discard unsaved work?"
+  // (now-stale) dirty state and popped a spurious tr('strategies.leave')
   // modal even though the strategy had just been saved.
   let backBtn = rightCap.querySelector('.strategies-back-btn');
   if (!backBtn) {
     backBtn = document.createElement('button');
     backBtn.className = 'btn-link strategies-back-btn';
-    backBtn.textContent = 'Back to list';
+    backBtn.textContent = tr('common.back');
     rightCap.innerHTML = '';
     rightCap.appendChild(backBtn);
   }

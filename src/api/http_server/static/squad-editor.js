@@ -14,36 +14,36 @@ const ROLE_DEFAULTS = {
 };
 const ROLE_HEIGHT_CM = {"GK": 188, "DEF": 184, "MID": 179, "FWD": 181};
 
-const ROLES = [['GK', 'Goalkeeper'], ['DEF', 'Defender'], ['MID', 'Midfielder'], ['FWD', 'Forward']];
+const ROLES = ['GK', 'DEF', 'MID', 'FWD'];
 
-// key, label, what it does, what a blank one follows
+// key (its name and help are texts), what a blank one follows
 const GROUPS = [
-  ['Technical', [
-    ['save', 'Saving', 'Reach and reliability of the goalkeeper.', 'role'],
-    ['skill', 'Technique', 'Ball control, tackling and everything without a rating of its own.', 'role'],
-    ['passing', 'Passing', 'Accuracy of passes, crosses and clearances.', 'skill'],
-    ['shooting', 'Shooting', 'Accuracy of shots.', 'skill'],
-    ['dribbling', 'Dribbling', 'Getting past an opponent with the ball.', 'role'],
-    ['heading', 'Heading', 'Accuracy of headers.', 'skill'],
-    ['penalty', 'Penalties', 'Converting penalty kicks.', 'shooting'],
+  ['technical', [
+    ['save', 'role'],
+    ['skill', 'role'],
+    ['passing', 'skill'],
+    ['shooting', 'skill'],
+    ['dribbling', 'role'],
+    ['heading', 'skill'],
+    ['penalty', 'shooting'],
   ]],
-  ['Physical', [
-    ['speed', 'Speed', 'Top speed.', 'role'],
-    ['stamina', 'Stamina', 'How long he keeps his strength and can sprint.', '10'],
-    ['strength', 'Strength', 'Holding off opponents and winning duels.', 'role'],
-    ['jumping', 'Jumping', 'How high he gets for a header.', 'strength'],
-    ['height_cm', 'Height', 'In centimetres.', 'average for his position'],
+  ['physical', [
+    ['speed', 'role'],
+    ['stamina', '10'],
+    ['strength', 'role'],
+    ['jumping', 'strength'],
+    ['height_cm', 'height'],
   ]],
-  ['Mental', [
-    ['vision', 'Vision', 'Sees passes into space that others miss.', 'passing'],
-    ['decisions', 'Decisions', 'Picks the best of his options.', 'technique'],
-    ['composure', 'Composure', 'Stays accurate with an opponent close to him.', 'between technique and discipline'],
-    ['anticipation', 'Anticipation', 'Reacts early to passes and loose balls.', 'technique'],
-    ['off_ball', 'Off the ball', 'Runs, support and timing without the ball.', 'technique'],
-    ['positioning', 'Positioning', 'Marking and cover.', 'discipline'],
-    ['discipline', 'Discipline', 'Keeps his place in the formation.', 'role'],
-    ['offensive', 'Aggression', 'Wins more tackles, and commits more fouls.', '10'],
-    ['flair', 'Flair', 'Now and then does what nobody expects, and it comes off.', 'dribbling'],
+  ['mental', [
+    ['vision', 'passing'],
+    ['decisions', 'skill'],
+    ['composure', 'both'],
+    ['anticipation', 'skill'],
+    ['off_ball', 'skill'],
+    ['positioning', 'discipline'],
+    ['discipline', 'role'],
+    ['offensive', '10'],
+    ['flair', 'dribbling'],
   ]],
 ];
 
@@ -82,8 +82,6 @@ function average(p, rows) {
 const grade = (value) => (value >= 16 ? 'top' : value >= 12 ? 'good' : value >= 8 ? 'mid' : 'low');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const HINT = 'Dimmed values are blank: they follow another attribute until you set them.';
-
 /**
  * Mounts the editor in `root`. `team` is edited in place ({players, bench,
  * color}); `onChange` runs after every edit.
@@ -112,8 +110,8 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     return `
       <button type="button" class="squad-row${active ? ' is-active' : ''}" data-list="${list}" data-i="${i}" aria-pressed="${active}">
         <span class="squad-number${p.number ? '' : ' is-auto'}">${numberOf(list, i)}</span>
-        <span class="squad-name">${esc(p.name || 'No name')}</span>
-        <span class="squad-role role-${p.role}">${p.role}</span>
+        <span class="squad-name">${esc(p.name || tr('squad.no_name'))}</span>
+        <span class="squad-role role-${p.role}">${tr(`squad.role_short.${p.role}`)}</span>
         ${GROUPS.map(([, rows]) => { const v = average(p, rows); return `<span class="squad-avg grade-${grade(v)}">${v}</span>`; }).join('')}
       </button>`;
   }
@@ -124,16 +122,16 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     const top = scroll.scrollTop;
     scroll.innerHTML = `
       <div class="squad-head">
-        <span class="squad-title">Starting players <b>${team.players.length}</b></span>
-        ${GROUPS.map(([name]) => `<abbr title="${name}, average">${name.slice(0, 3)}</abbr>`).join('')}
+        <span class="squad-title">${tr('squad.starting')} <b>${team.players.length}</b></span>
+        ${GROUPS.map(([name]) => `<abbr title="${tr('squad.average', { group: tr(`squad.group.${name}`) })}">${tr(`squad.group_short.${name}`)}</abbr>`).join('')}
       </div>
-      ${keepers === 1 ? '' : `<p class="squad-warning">${keepers ? `${keepers} goalkeepers: a team needs exactly one. Change the position of the others.` : 'No goalkeeper: give one player that position.'}</p>`}
+      ${keepers === 1 ? '' : `<p class="squad-warning">${keepers ? tr('squad.many_keepers', { n: keepers }) : tr('squad.no_keeper')}</p>`}
       ${team.players.map((p, i) => rowHtml(p, 'players', i)).join('')}
-      <button type="button" class="btn btn-sm squad-add" data-add="players" ${team.players.length >= maxPlayers ? 'disabled' : ''}>+ Add player</button>
-      <div class="squad-head"><span class="squad-title">Bench <b>${bench.length}</b></span></div>
-      ${bench.length ? '' : '<p class="squad-empty">No substitutes: the team makes no changes during a match.</p>'}
+      <button type="button" class="btn btn-sm squad-add" data-add="players" ${team.players.length >= maxPlayers ? 'disabled' : ''}>${tr('squad.add_player')}</button>
+      <div class="squad-head"><span class="squad-title">${tr('squad.bench')} <b>${bench.length}</b></span></div>
+      ${bench.length ? '' : `<p class="squad-empty">${tr('squad.no_bench')}</p>`}
       ${bench.map((p, i) => rowHtml(p, 'bench', i)).join('')}
-      <button type="button" class="btn btn-sm squad-add" data-add="bench" ${bench.length >= maxBench ? 'disabled' : ''}>+ Add substitute</button>`;
+      <button type="button" class="btn btn-sm squad-add" data-add="bench" ${bench.length >= maxBench ? 'disabled' : ''}>${tr('squad.add_substitute')}</button>`;
     scroll.scrollTop = top;
   }
 
@@ -154,7 +152,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     if (!add) return;
     const list = add.dataset.add;
     const n = team.players.length + (team.bench || []).length + 1;
-    listOf(list).push({ role: list === 'players' ? 'DEF' : 'MID', name: `Player ${n}` });
+    listOf(list).push({ role: list === 'players' ? 'DEF' : 'MID', name: tr('squad.player_n', { n }) });
     select(list, listOf(list).length - 1);
     scroll.querySelector('.squad-row.is-active')?.scrollIntoView({ block: 'nearest' });
     onChange();
@@ -171,14 +169,15 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
   });
 
   // ── Selected player ─────────────────────────────────────────────
-  function attributeHtml(p, [key, label]) {
+  function attributeHtml(p, [key]) {
+    const label = tr(`squad.${key}`);
     const [min, max] = range(key);
     return `
       <div class="attr" data-key="${key}">
         <label class="attr-label" for="attr-${key}">${label}</label>
-        <input class="attr-bar" type="range" min="${min}" max="${max}" tabindex="-1" aria-label="${label}, slider">
+        <input class="attr-bar" type="range" min="${min}" max="${max}" tabindex="-1" aria-label="${tr('squad.slider', { name: label })}">
         <input class="attr-value" id="attr-${key}" type="number" min="${min}" max="${max}" step="1" inputmode="numeric">
-        <button type="button" class="attr-clear" title="Clear" aria-label="Clear ${label}">×</button>
+        <button type="button" class="attr-clear" title="${tr('squad.clear')}" aria-label="${tr('squad.clear_one', { name: label })}">×</button>
       </div>`;
   }
 
@@ -212,21 +211,21 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
           <path d="M22 4 6 12 1 27l11 4 1-4v31h38V27l1 4 11-4-5-15L42 4c-2 5-6 7-10 7S24 9 22 4Z"/>
           <text x="32" y="42" text-anchor="middle"></text>
         </svg>
-        <label class="player-field player-field-name">Name<input class="ipt" data-f="name" maxlength="64" value="${esc(p.name)}"></label>
-        <label class="player-field player-field-number">Number<input class="ipt" data-f="number" type="number" min="0" max="99" value="${esc(p.number || '')}" placeholder="${selected.i + 1 + (selected.list === 'bench' ? team.players.length : 0)}"></label>
-        <fieldset class="player-field player-roles"><legend>Position</legend>
-          <div>${ROLES.map(([role, name]) => `<label title="${name}"><input type="radio" name="squad-role" value="${role}" ${p.role === role ? 'checked' : ''}><span>${role}</span></label>`).join('')}</div>
+        <label class="player-field player-field-name">${tr('strategies.name')}<input class="ipt" data-f="name" maxlength="64" value="${esc(p.name)}"></label>
+        <label class="player-field player-field-number">${tr('tactic.number_label')}<input class="ipt" data-f="number" type="number" min="0" max="99" value="${esc(p.number || '')}" placeholder="${selected.i + 1 + (selected.list === 'bench' ? team.players.length : 0)}"></label>
+        <fieldset class="player-field player-roles"><legend>${tr('squad.position')}</legend>
+          <div>${ROLES.map((role) => `<label title="${tr(`squad.role.${role}`)}"><input type="radio" name="squad-role" value="${role}" ${p.role === role ? 'checked' : ''}><span>${tr(`squad.role_short.${role}`)}</span></label>`).join('')}</div>
         </fieldset>
-        <button type="button" class="btn btn-danger btn-sm player-remove" ${keep ? `disabled title="A team needs at least ${minPlayers} players"` : ''}>Remove</button>
+        <button type="button" class="btn btn-danger btn-sm player-remove" ${keep ? `disabled title="${tr('squad.minimum', { n: minPlayers })}"` : ''}>${tr('common.remove')}</button>
       </div>
       <div class="player-groups">
         ${GROUPS.map(([name, rows]) => `
           <section class="player-group">
-            <h3>${name}</h3>
+            <h3>${tr(`squad.group.${name}`)}</h3>
             ${rows.filter(([key]) => shown(p, key)).map((row) => attributeHtml(p, row)).join('')}
           </section>`).join('')}
       </div>
-      <p class="player-hint" aria-live="polite">${HINT}</p>`;
+      <p class="player-hint" aria-live="polite">${tr('squad.hint')}</p>`;
     paintHead();
     paintAttributes();
   }
@@ -305,9 +304,9 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     const key = e.target.closest?.('.attr')?.dataset.key;
     const hint = panel.querySelector('.player-hint');
     if (!key || !hint) return;
-    const [, label, text, follows] = GROUPS.flatMap(([, rows]) => rows).find(([k]) => k === key);
-    const source = follows === 'role' ? 'usual for his position' : follows === '10' ? '10' : follows.startsWith('average') ? follows : follows.startsWith('between') ? follows : `same as ${follows === 'skill' ? 'technique' : follows}`;
-    hint.innerHTML = `<b>${label}.</b> ${text} <span>Blank: ${source}.</span>`;
+    const [, follows] = GROUPS.flatMap(([, rows]) => rows).find(([k]) => k === key);
+    const source = follows === '10' ? '10' : ['role', 'height', 'both'].includes(follows) ? tr(`squad.blank.${follows}`) : tr('squad.blank.same', { name: tr(`squad.${follows}`) });
+    hint.innerHTML = `<b>${tr(`squad.${key}`)}</b> ${tr(`squad.${key}.help`)} <span>${tr('squad.blank', { source })}</span>`;
   };
   panel.addEventListener('focusin', explain);
   panel.addEventListener('mouseover', explain);

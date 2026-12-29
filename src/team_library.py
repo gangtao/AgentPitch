@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from src.languages import say
 from src.strategy_library import library_dir
 
 BASELINE = "baseline"          # what a team without tactics of its own plays
@@ -28,13 +29,13 @@ def teams_dir(data_home: Path | str) -> Path:
 def read_team(data_home: Path | str, slug: str) -> dict:
     path = teams_dir(data_home) / f"{slug}.yaml"
     if not _SLUG.match(slug or "") or not path.exists():
-        raise TeamLibraryError(f"Team '{slug}' not found")
+        raise TeamLibraryError(say("team.missing", "Team '{name}' not found", name=slug))
     try:
         team = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
-        raise TeamLibraryError(f"Team '{slug}' cannot be read: {error}") from error
+        raise TeamLibraryError(say("team.unreadable_why", "Team '{name}' cannot be read: {error}", name=slug, error=error)) from error
     if not isinstance(team, dict):
-        raise TeamLibraryError(f"Team '{slug}' cannot be read")
+        raise TeamLibraryError(say("team.unreadable", "Team '{name}' cannot be read", name=slug))
     return team
 
 
@@ -68,7 +69,7 @@ def entrant(data_home: Path | str, team: str | None, strategy: str | None) -> di
     Returns {"team", "strategy_name", "name"}; `name` is for people.
     """
     if not team and not strategy:
-        raise TeamLibraryError("Choose a team or a strategy")
+        raise TeamLibraryError(say("entrant.none", "Choose a team or a strategy"))
     name = strategy
     if team:
         raw = read_team(data_home, team)
@@ -77,11 +78,11 @@ def entrant(data_home: Path | str, team: str | None, strategy: str | None) -> di
         if strategy and strategy != own["strategy"]:
             name = f"{name} ({strategy})"
         elif own["source"] == "missing":
-            raise TeamLibraryError(f"{name} has no strategy" if not own["strategy"] else
-                                   f"{name} plays the strategy '{own['strategy']}', which does not exist")
+            raise TeamLibraryError(say("team.no_strategy", "{team} has no strategy", team=name) if not own["strategy"] else
+                                   say("team.strategy_gone", "{team} plays the strategy '{strategy}', which does not exist", team=name, strategy=own["strategy"]))
         strategy = strategy or own["strategy"]
     if not strategy_file(data_home, strategy):
-        raise TeamLibraryError(f"Strategy '{strategy}' not found")
+        raise TeamLibraryError(say("strategy.missing", "Strategy '{name}' not found", name=strategy))
     return {"team": team or None, "strategy_name": strategy, "name": name}
 
 

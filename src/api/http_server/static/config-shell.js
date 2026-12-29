@@ -130,11 +130,11 @@ function activateTab(tab, subtab = null) {
   renderTabBody(tab, subtab);
 
   // Update subtitle
-  const subtitles = { game: 'SETUP · RULES', storage: 'SETUP · STORAGE', match: 'SETUP · MATCH', llm: 'MODELS', teams: 'TEAMS' };
+  const subtitles = { game: 'setup.rules', storage: 'setup.storage', match: 'setup.match', llm: 'page.models', teams: 'page.teams' };
   if (tabStrip) tabStrip.hidden = !SETUP_TABS.includes(tab);
 
   window.dispatchEvent(new CustomEvent('shell:subtitleChanged', {
-    detail: { subtitle: subtitles[tab] || 'SETUP' }
+    detail: { subtitle: tr(subtitles[tab] || 'page.setup') }
   }));
 
   // Fire config tab change event
@@ -151,44 +151,39 @@ function renderTabBody(tab, subtab = null) {
     if (window.configGameTab && configData?.game) {
       window.configGameTab.mount(tabBody, configData.game);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">${tr('setup.failed')}</div>`;
     }
   } else if (tab === 'storage') {
     // Storage tab is now implemented - mount the actual tab
     if (window.configStorageTab && configData?.storage) {
       window.configStorageTab.mount(tabBody, configData.storage);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">${tr('setup.failed')}</div>`;
     }
   } else if (tab === 'llm') {
     // LLM tab is now implemented - mount the actual tab
     if (window.configLLMTab && configData?.llm) {
       window.configLLMTab.mount(tabBody, configData.llm);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">${tr('setup.failed')}</div>`;
     }
   } else if (tab === 'match') {
     // Match tab is now implemented - mount the actual tab
     if (window.configMatchTab && configData?.match) {
       window.configMatchTab.mount(tabBody, configData.match);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">${tr('setup.failed')}</div>`;
     }
   } else if (tab === 'teams') {
     // Teams tab - mount the Teams module (list/editor/new routed by subtab)
     if (window.configTeamsTab) {
       window.configTeamsTab.mount(tabBody, configData?.teams || null);
     } else {
-      tabBody.innerHTML = `<div class="tab-placeholder">This page could not be loaded. Is the server running?</div>`;
+      tabBody.innerHTML = `<div class="tab-placeholder">${tr('setup.failed')}</div>`;
     }
   } else {
     // Other tabs still show placeholder
-    const placeholders = {
-      // All tabs are now implemented
-    };
-
-    const placeholder = placeholders[tab] || 'Coming soon';
-    tabBody.innerHTML = `<div class="tab-placeholder">${placeholder}</div>`;
+    tabBody.innerHTML = `<div class="tab-placeholder">${tr('page.not_found')}</div>`;
   }
 }
 
@@ -198,13 +193,13 @@ function renderConfigShell() {
 
   sectionConfig.innerHTML = `
     <div class="config-shell">
-      <div class="tabs config-tab-strip" id="config-tab-strip" role="tablist" aria-label="Setup">
+      <div class="tabs config-tab-strip" id="config-tab-strip" role="tablist" aria-label="${tr('nav.setup')}">
         <button class="tab" id="config-match-tab" data-tab="match"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">Match configs</button>
+                role="tab" aria-selected="false" aria-controls="config-tab-body">${tr('setup.tab.match')}</button>
         <button class="tab" id="config-game-tab" data-tab="game"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">Game rules</button>
+                role="tab" aria-selected="false" aria-controls="config-tab-body">${tr('setup.tab.game')}</button>
         <button class="tab" id="config-storage-tab" data-tab="storage"
-                role="tab" aria-selected="false" aria-controls="config-tab-body">Storage</button>
+                role="tab" aria-selected="false" aria-controls="config-tab-body">${tr('setup.tab.storage')}</button>
       </div>
 
       <div class="config-tab-body" id="config-tab-body" role="tabpanel">
@@ -213,15 +208,15 @@ function renderConfigShell() {
 
       <div class="config-action-row" id="config-action-row">
         <button class="btn config-reset-btn" id="config-reset-btn" disabled>
-          Reset to defaults
+          ${tr('setup.reset')}
         </button>
         <div class="action-why" id="config-save-why" role="status"></div>
         <div class="action-row-right">
           <button class="btn config-discard-btn" id="config-discard-btn" disabled>
-            Discard
+            ${tr('common.discard')}
           </button>
           <button class="btn btn-primary config-save-btn" id="config-save-btn" disabled>
-            Save
+            ${tr('common.save')}
           </button>
         </div>
       </div>
@@ -366,7 +361,7 @@ async function handleGameSave() {
       }));
 
       window.configGameTab.saved();
-      showActionFeedback('Saved');
+      showActionFeedback(tr('setup.saved'));
 
     } else {
       const error = await response.json();
@@ -376,13 +371,13 @@ async function handleGameSave() {
         // Handle validation errors - show inline if possible
         handleValidationErrors(error.detail);
       } else {
-        showActionFeedback('Save failed', 'error');
+        showActionFeedback(tr('setup.save_failed'), 'error');
       }
     }
 
   } catch (e) {
     console.error('[config-shell] Game save request failed:', e);
-    showActionFeedback('Save failed', 'error');
+    showActionFeedback(tr('setup.save_failed'), 'error');
   }
 }
 
@@ -418,7 +413,7 @@ async function handleStorageSave() {
       }));
 
       // Show success feedback
-      showActionFeedback('Saved');
+      showActionFeedback(tr('setup.saved'));
 
       // Re-fetch config data to refresh all tabs (storage change affects everything)
       await refetchConfigData();
@@ -431,13 +426,13 @@ async function handleStorageSave() {
         // Handle validation errors - show inline if possible
         handleValidationErrors(error.detail);
       } else {
-        showActionFeedback('Save failed', 'error');
+        showActionFeedback(tr('setup.save_failed'), 'error');
       }
     }
 
   } catch (e) {
     console.error('[config-shell] Storage save request failed:', e);
-    showActionFeedback('Save failed', 'error');
+    showActionFeedback(tr('setup.save_failed'), 'error');
   }
 }
 
@@ -469,7 +464,7 @@ async function handleLLMSave() {
       }));
 
       // Show success feedback
-      showActionFeedback('Saved');
+      showActionFeedback(tr('setup.saved'));
 
       // The page shows what was saved, and has no changes any more.
       await refetchConfigData();
@@ -483,13 +478,13 @@ async function handleLLMSave() {
         // Handle validation errors
         handleValidationErrors(error.detail);
       } else {
-        showActionFeedback('Save failed', 'error');
+        showActionFeedback(tr('setup.save_failed'), 'error');
       }
     }
 
   } catch (e) {
     console.error('[config-shell] LLM save request failed:', e);
-    showActionFeedback('Save failed', 'error');
+    showActionFeedback(tr('setup.save_failed'), 'error');
   }
 }
 
@@ -511,7 +506,7 @@ function handleValidationErrors(errors) {
   // Log validation errors - actual inline display would require
   // more coordination with the Game tab module
   console.error('[config-shell] Validation errors:', errors);
-  showActionFeedback('Validation failed', 'error');
+  showActionFeedback(tr('setup.invalid'), 'error');
 }
 
 function showActionFeedback(message, type = 'success') {
@@ -549,11 +544,11 @@ function showResetConfirmModal() {
   modal.className = 'confirm-modal reset-confirm-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Reset everything on this page?</h3>
-      <p class="modal-body">All fields get the values the game comes with. Nothing is kept until you save.</p>
+      <h3 class="modal-title">${tr('setup.reset_ask')}</h3>
+      <p class="modal-body">${tr('setup.reset_body')}</p>
       <div class="modal-actions">
-        <button class="btn modal-cancel-btn">Cancel</button>
-        <button class="btn btn-danger modal-confirm-btn" data-action="reset">Reset to defaults</button>
+        <button class="btn modal-cancel-btn">${tr('common.cancel')}</button>
+        <button class="btn btn-danger modal-confirm-btn" data-action="reset">${tr('setup.reset')}</button>
       </div>
     </div>
   `;
@@ -598,11 +593,11 @@ function showDiscardConfirmModal() {
   modal.className = 'confirm-modal discard-confirm-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Discard your changes?</h3>
-      <p class="modal-body">The page goes back to what was saved last.</p>
+      <h3 class="modal-title">${tr('setup.discard_ask')}</h3>
+      <p class="modal-body">${tr('setup.discard_body')}</p>
       <div class="modal-actions">
-        <button class="btn modal-cancel-btn">Cancel</button>
-        <button class="btn btn-danger modal-discard-btn" data-action="discard">Discard</button>
+        <button class="btn modal-cancel-btn">${tr('common.cancel')}</button>
+        <button class="btn btn-danger modal-discard-btn" data-action="discard">${tr('common.discard')}</button>
       </div>
     </div>
   `;
@@ -650,11 +645,11 @@ function confirmLeave(leave) {
   modal.className = 'confirm-modal leave-confirm-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Leave without saving?</h3>
-      <p class="modal-body">What you have changed on this page will be lost.</p>
+      <h3 class="modal-title">${tr('setup.leave_ask')}</h3>
+      <p class="modal-body">${tr('setup.leave_body')}</p>
       <div class="modal-actions">
-        <button class="btn" data-answer="stay" autofocus>Stay here</button>
-        <button class="btn btn-danger" data-answer="leave">Leave</button>
+        <button class="btn" data-answer="stay" autofocus>${tr('setup.stay')}</button>
+        <button class="btn btn-danger" data-answer="leave">${tr('setup.leave')}</button>
       </div>
     </div>`;
   modal.onclick = (event) => {
@@ -720,8 +715,7 @@ function handleTabDirtyChanged(detail) {
     if (tabBtn) {
       const label = tabBtn.querySelector('.tab-label');
       if (label) {
-        const baseName = tab.charAt(0).toUpperCase() + tab.slice(1);
-        label.textContent = dirty ? `${baseName} ●` : baseName;
+        label.textContent = label.textContent.replace(/ ●$/, '') + (dirty ? ' ●' : '');
       }
     }
   }
@@ -740,7 +734,7 @@ async function handleGameSaved() {
   if (gameTabBtn) {
     const label = gameTabBtn.querySelector('.tab-label');
     if (label) {
-      label.textContent = 'Game';
+      label.textContent = label.textContent.replace(/ ●$/, '');
     }
   }
 }

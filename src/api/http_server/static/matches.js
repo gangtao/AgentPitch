@@ -1,9 +1,9 @@
 // Agent Pitch — Matches Section Module
 // Phase 3a: List + Replay sub-views with full routing
-// Manages List view of past matches, "+ Start a new match" (placeholder), and Replay integration
+// Manages List view of past matches, tr('matches.new') (placeholder), and Replay integration
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
-import { count, esc, listRow, loadingRows } from './list-row.js';
+import { esc, listRow, loadingRows, strategyName } from './list-row.js';
 
 function escapeHtml(s) {
   return String(s)
@@ -61,7 +61,7 @@ function renderListSubView() {
   showListViewContainer();
 
   // Update subtitle
-  updateSubtitle('MATCHES');
+  updateSubtitle(tr('page.matches'));
 
   // Load and render matches
   loadMatches();
@@ -202,8 +202,8 @@ function renderLoadingState() {
 
   listView.innerHTML = `
     <div class="list-action-bar">
-      <button class="btn btn-primary" disabled>+ Start a new match</button>
-      <div class="list-count">Loading...</div>
+      <button class="btn btn-primary" disabled>${tr('matches.new')}</button>
+      <div class="list-count">${tr('common.loading')}</div>
     </div>
     <div class="list-body matches-list">
       ${loadingRows(4)}
@@ -217,12 +217,12 @@ function renderErrorState() {
 
   listView.innerHTML = `
     <div class="list-action-bar">
-      <button class="btn btn-primary" onclick="navigateMatchesSubView('new')">+ Start a new match</button>
-      <div class="list-count">Error</div>
+      <button class="btn btn-primary" onclick="navigateMatchesSubView('new')">${tr('matches.new')}</button>
+      <div class="list-count">${tr('common.error')}</div>
     </div>
     <div class="list-error">
-      <div class="error-message">Could not load matches — server unreachable</div>
-      <button class="btn" onclick="loadMatches()">Retry</button>
+      <div class="error-message">${tr('matches.failed')}</div>
+      <button class="btn" onclick="loadMatches()">${tr('common.retry')}</button>
     </div>
   `;
 }
@@ -241,8 +241,8 @@ function renderMatchesList() {
 
   listView.innerHTML = `
     <div class="list-action-bar">
-      <button class="btn btn-primary" onclick="navigateMatchesSubView('new')">+ Start a new match</button>
-      <div class="list-count">${count(matchCount, 'match', 'matches')}</div>
+      <button class="btn btn-primary" onclick="navigateMatchesSubView('new')">${tr('matches.new')}</button>
+      <div class="list-count">${tr('count.match', { n: matchCount })}</div>
     </div>
     <div class="list-body matches-list">
       ${rowsHTML}
@@ -258,9 +258,9 @@ function renderEmptyState() {
 
   listView.innerHTML = `
     <div class="list-empty-state">
-      <div class="empty-heading">no matches yet</div>
-      <div class="empty-subtext">Choose two teams and let them play</div>
-      <button class="btn btn-primary btn-lg" onclick="navigateMatchesSubView('new')">+ Start a new match</button>
+      <div class="empty-heading">${tr('matches.none')}</div>
+      <div class="empty-subtext">${tr('matches.none_hint')}</div>
+      <button class="btn btn-primary btn-lg" onclick="navigateMatchesSubView('new')">${tr('matches.new')}</button>
     </div>
   `;
 }
@@ -268,28 +268,28 @@ function renderEmptyState() {
 // What a team played with: the strategy's name, plus the model that wrote it.
 function strategyLabel(name, model) {
   if (!name || name === 'unknown') return model === 'unknown' ? '' : model;
-  if (!model || ['unknown', 'baseline', 'manual/hand-written'].includes(model) || model.endsWith(name)) return name;
-  return `${name} (${model})`;
+  if (!model || ['unknown', 'baseline', 'manual/hand-written'].includes(model) || model.endsWith(name)) return strategyName(name);
+  return `${strategyName(name)} (${model})`;
 }
 
 // Matches of a competition are named after it: cup-<id>-R1M2, league-<id>-D3M1, series-<id>-m2.
 function competition(id, name) {
   let m = /^cup-.*-R(\d+)M(\d+)$/.exec(id);
-  if (m) return `${name || 'Cup'}, round ${m[1]}, match ${m[2]}`;
+  if (m) return tr('matches.of_cup', { name: Lang.text(name) || tr('nav.cup'), round: m[1], match: m[2] });
   m = /^league-.*-D(\d+)M(\d+)$/.exec(id);
-  if (m) return `${name || 'League'}, matchday ${m[1]}, match ${m[2]}`;
+  if (m) return tr('matches.of_league', { name: Lang.text(name) || tr('nav.league'), day: m[1], match: m[2] });
   m = /^series-.*-m(\d+)$/i.exec(id);
-  return m ? `Arena series, match ${m[1]}` : '';
+  return m ? tr('matches.of_series', { match: m[1] }) : '';
 }
 
 function renderRunningRow({ match_id: id, team_names: names, duration_minutes: minutes }) {
-  const [a, b] = [names?.team_a || 'Home', names?.team_b || 'Away'];
+  const [a, b] = [Lang.team(names?.team_a) || tr('common.home'), Lang.team(names?.team_b) || tr('common.away')];
   return listRow({
-    id, tag: 'data-match-id', title: `${esc(a)} <span class="dim">against</span> ${esc(b)}`,
-    detail: [esc(id), minutes ? `${minutes} min simulated` : ''].filter(Boolean).join(' · '),
-    status: 'running', label: `${a} against ${b}, being played`,
+    id, tag: 'data-match-id', title: tr('matches.against', { a: esc(a), b: esc(b) }),
+    detail: [esc(id), minutes ? tr('matches.minutes', { n: minutes }) : ''].filter(Boolean).join(' · '),
+    status: 'running', label: tr('matches.being_played', { a, b }),
     open: `openMatchReplay('${id}')`,
-    actions: [{ name: 'View', run: `openMatchReplay('${id}')` }],
+    actions: [{ name: tr('common.view'), run: `openMatchReplay('${id}')` }],
   });
 }
 
@@ -298,15 +298,15 @@ function renderMatchRow(match) {
   const contest = match.contest;
   const event = competition(id, contest?.name);
   const played = ['team_a', 'team_b'].map((t) => strategyLabel(strategies[t], models[t]));
-  const [a, b] = ['team_a', 'team_b'].map((t, i) => contest?.[t] || names[t] || ['Home', 'Away'][i]);
+  const [a, b] = ['team_a', 'team_b'].map((t, i) => Lang.team(contest?.[t] || names[t]) || tr(['common.home', 'common.away'][i]));
   const winner = shootout ? shootout.winner : score.team_a > score.team_b ? 'team_a' : score.team_b > score.team_a ? 'team_b' : null;
   const side = (name, team) => (winner === team ? `<b>${esc(name)}</b>` : esc(name));
-  const pens = shootout ? ` <span class="dim">(${shootout.team_a}–${shootout.team_b} on penalties)</span>` : '';
+  const pens = shootout ? ` <span class="dim">(${tr('matches.on_penalties', { score: `${shootout.team_a}–${shootout.team_b}` })})</span>` : '';
   const detail = [
     esc(event || match.match_id),
-    !(played[0] || played[1]) || (a === played[0] && b === played[1]) ? '' : esc(`${played[0] || '?'} vs ${played[1] || '?'}`),
-    `seed ${esc(match.seed)}`,
-    `${Math.max(1, Math.round(match.duration_sec / 60))} min simulated`,
+    !(played[0] || played[1]) || (a === played[0] && b === played[1]) ? '' : esc(tr('matches.versus', { a: played[0] || '?', b: played[1] || '?' })),
+    tr('matches.seed', { seed: esc(match.seed) }),
+    tr('matches.minutes', { n: Math.max(1, Math.round(match.duration_sec / 60)) }),
   ].filter(Boolean).join(' · ');
   return listRow({
     id, tag: 'data-match-id',
@@ -314,7 +314,7 @@ function renderMatchRow(match) {
     detail, when: match.date_iso,
     label: `${a} ${score.team_a}, ${b} ${score.team_b}`,
     open: `openMatchReplay('${id}')`,
-    actions: [{ name: 'View', run: `openMatchReplay('${id}')` }, { name: 'Delete', danger: true, run: `openDeleteConfirm('${id}')` }],
+    actions: [{ name: tr('common.view'), run: `openMatchReplay('${id}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteConfirm('${id}')` }],
   });
 }
 
@@ -338,7 +338,7 @@ function renderReplaySubView(matchId) {
   // Update subtitle with match ID
   // Subtitle stays "MATCHES" on replay — the per-match identity (match_id +
   // seed) lives in the chyron's brand block, no need to duplicate up top.
-  updateSubtitle('MATCHES');
+  updateSubtitle(tr('page.matches'));
 
   // Add back button to right cap (if live viewer allows)
   addReplayBackButton();
@@ -362,7 +362,7 @@ function addReplayBackButton() {
 
   const backBtn = document.createElement('button');
   backBtn.className = 'btn-link replay-back-btn';
-  backBtn.textContent = 'Back to list';
+  backBtn.textContent = tr('common.back');
   backBtn.onclick = () => navigateToSubView('list');
 
   // Clear existing content and add back button
@@ -391,7 +391,7 @@ function renderNewSubView() {
   hideAllLiveViewerDOM();
   hideListViewContainer();
 
-  updateSubtitle('MATCHES · NEW');
+  updateSubtitle(`${tr('page.matches')} · ${tr('page.new')}`);
 
   const matchesSection = document.getElementById('section-matches');
   if (!matchesSection) return;
@@ -419,16 +419,14 @@ function renderNewSubView() {
       console.error('[matches.js] matchesStartView.mount threw:', err);
       container.innerHTML = `
         <div style="padding:40px;color:#f2c14b;font-family:monospace;">
-          <h3>Start sub-view crashed</h3>
-          <pre>${String(err && err.stack || err)}</pre>
+          <pre>${esc(err && err.stack || err)}</pre>
         </div>`;
     }
   } else {
     console.error('[matches.js] window.matchesStartView is undefined — script tag missing?');
     container.innerHTML = `
       <div style="padding:40px;color:#f2c14b;font-family:monospace;">
-        Start sub-view module not loaded.
-        Check that <code>&lt;script&gt;</code> tag for matches-start.js is in index.html.
+        ${tr('shell.page_failed')}
       </div>`;
   }
 }
@@ -440,13 +438,13 @@ function openMatchReplay(matchId) {
 
 function openDeleteConfirm(matchId) {
   showDeleteConfirmModal({
-    title: 'Delete this match?',
-    body: `The replay and statistics of ${matchId} are removed for good.`,
+    title: tr('matches.delete'),
+    body: tr('matches.delete_body', { id: matchId }),
     onConfirm: async (ctx) => {
-      ctx.setBusy('Deleting…');
+      ctx.setBusy(tr('common.deleting'));
       const response = await fetch(`/api/matches/${matchId}`, { method: 'DELETE' });
       if (!response.ok) {
-        ctx.setError('Delete Failed');
+        ctx.setError(tr('common.delete_failed'));
         console.error(`[matches.js] DELETE /api/matches/${matchId} → ${response.status}`);
         return;
       }
