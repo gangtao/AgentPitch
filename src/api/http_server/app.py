@@ -3,12 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import math
 import os
 import sys
 import shutil
 import time
 from contextlib import asynccontextmanager
+from itertools import islice
 from pathlib import Path
 
 import yaml
@@ -24,7 +24,7 @@ from pydantic import ValidationError
 # GameConfig, StorageConfig, and LLM models are API-layer-local (HTTP validation only) per ADR-0006:
 # the API must NOT import from src/foundation/. The constraints mirror
 # fields in foundation/config_models.py but live here independently.
-from src import tactics_library, tactics_pack, team_library
+from src import match_recording, tactics_library, tactics_pack, team_library
 from src.api.http_server.game_config import GameConfig
 from src.languages import as_json, invalid, languages, say
 from src.api.http_server.storage_config import StorageConfig
@@ -127,15 +127,25 @@ def _now_iso() -> str:
 # SSE streaming constants
 SSE_POLL_MS = 100
 
+# A recording without meta.json that has not grown for this long belongs to a match that was cut off.
+CUT_OFF_SEC = 60
+
 # Storage subdirs computation cache (time_bucket = int(time.time() / 30))
 _SUBDIR_CACHE = {}
+
+
+def _is_growing(match_dir: Path) -> bool:
+    """Is this match being played at the moment, by whatever process?"""
+    recording = match_recording.find(match_dir)
+    return (recording is not None and not (match_dir / "meta.json").exists()
+            and time.time() - os.path.getmtime(recording) < CUT_OFF_SEC)
 
 
 def _latest_match_dir(log_dir: Path):
     """Returns (match_dir, in_progress: bool) or None.
 
-    Prefers in-progress matches (events.jsonl exists, meta.json absent)
-    over completed matches for SSE streaming endpoints.
+    Prefers matches in progress (a recording that grows, meta.json absent)
+    over completed ones. Those that were cut off have to be asked for by id.
     """
     if not log_dir.exists():
         return None
@@ -144,10 +154,9 @@ def _latest_match_dir(log_dir: Path):
     for sub in log_dir.iterdir():
         if not sub.is_dir():
             continue
-        events_path = sub / "events.jsonl"
         meta_path = sub / "meta.json"
-        if events_path.exists() and not meta_path.exists():
-            in_progress.append((os.path.getmtime(events_path), sub))
+        if _is_growing(sub):
+            in_progress.append((os.path.getmtime(match_recording.find(sub)), sub))
         elif meta_path.exists():
             completed.append((os.path.getmtime(meta_path), sub))
     if in_progress:
@@ -166,7 +175,7 @@ def _resolve_match_dir(matches_dir: Path, match_id):
 
     If `match_id` is supplied, look at `<matches_dir>/match_<id>/`:
       - If meta.json present → return (dir, meta)
-      - If only events.jsonl → return (dir, None)  ← in-progress
+      - If only the recording → return (dir, None)  ← in progress, or cut off
       - Else → return None
     If `match_id` is None, fall back to "most recent" (in-progress preferred,
     then latest completed by mtime).
@@ -178,8 +187,8 @@ def _resolve_match_dir(matches_dir: Path, match_id):
         meta_path = candidate / "meta.json"
         if meta_path.exists():
             return (candidate, json.loads(meta_path.read_text()))
-        if (candidate / "events.jsonl").exists():
-            return (candidate, None)  # in-progress
+        if match_recording.find(candidate):
+            return (candidate, None)
         return None
 
     # No match_id: prefer in-progress over latest completed.
@@ -190,35 +199,6 @@ def _resolve_match_dir(matches_dir: Path, match_id):
     meta_path = match_dir / "meta.json"
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else None
     return (match_dir, meta)
-
-
-def _sanitize_floats(obj):
-    """Replace NaN/Infinity with None so JSON serialization succeeds."""
-    if isinstance(obj, float) and not math.isfinite(obj):
-        return None
-    if isinstance(obj, dict):
-        return {k: _sanitize_floats(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_sanitize_floats(v) for v in obj]
-    return obj
-
-
-def _read_event_lines(match_dir: Path) -> list[bytes]:
-    """The non-empty lines of events.jsonl, one JSON object each."""
-    path = match_dir / "events.jsonl"
-    return [line for line in path.read_bytes().splitlines() if line.strip()] if path.exists() else []
-
-
-def _has_bad_floats(lines: list[bytes]) -> bool:
-    """NaN and Infinity are valid for Python's json, but not for a browser."""
-    return any(b"NaN" in line or b"Infinity" in line for line in lines)
-
-
-def _read_events_jsonl(match_dir: Path):
-    """Read all lines from events.jsonl, parse as JSON, return list."""
-    lines = _read_event_lines(match_dir)
-    events = [json.loads(line) for line in lines]
-    return [_sanitize_floats(e) for e in events] if _has_bad_floats(lines) else events
 
 
 def _load_storage_config(data_home: Path) -> dict:
@@ -611,7 +591,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
     app.state.log_dir = Path(log_dir)
     # Live-viewer endpoints look in <data_dir>/matches/ for completed match
-    # dirs (events.jsonl + meta.json). Pre-resolve so endpoint handlers don't
+    # dirs (recording + meta.json). Pre-resolve so endpoint handlers don't
     # repeat the path concat.
     app.state.matches_dir = app.state.log_dir / "matches"
 
@@ -747,7 +727,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             # If a specific match_id was requested but the dir doesn't exist
             # yet, return 202 + "starting" stub. The engine subprocess is
             # likely still spinning up (CGP / file creation) — the viewer
-            # should poll until events.jsonl appears.
+            # should poll until the recording appears.
             if match_id:
                 return JSONResponse(
                     status_code=202,
@@ -764,56 +744,72 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             )
         match_dir, meta = resolved
         if meta is None:
-            # In-progress: synthesize minimal meta so the viewer can show name + load ticks
-            return {"match_id": match_dir.name.removeprefix("match_"),
-                    "in_progress": True,
-                    "total_ticks": 0,
-                    "tick_rate": 10}
+            # In progress or cut off: the recording says what was known before the first tick.
+            return {"total_ticks": 0, "tick_rate": 10, **match_recording.read_start(match_dir),
+                    "match_id": match_dir.name.removeprefix("match_"),
+                    "in_progress": True}
         response = dict(meta)
         meta_path = match_dir / "meta.json"
         response["meta_file_mtime"] = os.path.getmtime(meta_path)
         response["data_dir"] = str(app.state.log_dir)
         return response
 
+    @app.get("/api/match/recording")
+    def get_recording(
+        request: Request,
+        match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$"),
+        start: int = Query(0, ge=0),
+    ):
+        """The lines of the recording from number `start` on, as they are on disk (src/match_recording.py,
+        static/recording.js). Ask again with the number of lines received so far until nothing comes back:
+        a recording of version 1 comes in pages, and one of a match in progress grows."""
+        resolved = _resolve_match_dir(app.state.matches_dir, match_id)
+        path = resolved and match_recording.find(resolved[0])
+        if not path:
+            return JSONResponse(status_code=404, content={"error": "no_match_found",
+                                                          "detail": f"No match (id={match_id or 'latest'})"})
+        compact = path.name == match_recording.FILE
+        head = {"Cache-Control": "no-cache"}
+        if compact and start == 0 and resolved[1] is not None and "gzip" in request.headers.get("accept-encoding", ""):
+            return FileResponse(path, media_type="application/x-ndjson", headers={**head, "Content-Encoding": "gzip"})
+        lines = islice(match_recording.read_lines(path), start, None if compact else start + 10000)
+        if not compact:
+            lines = (json.dumps(match_recording.parse(line)).encode() if b"NaN" in line or b"Infinity" in line else line for line in lines)
+        return Response(b"".join(line + b"\n" for line in lines), media_type="application/x-ndjson", headers=head)
+
     @app.get("/api/match/ticks")
-    async def get_ticks(
+    def get_ticks(
         match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$"),
         offset: int = Query(0, ge=0),
         limit: int = Query(500, ge=1, le=10000),
     ):
-        """Get paginated tick records from events.jsonl."""
+        """Get paginated tick records, written out in full whatever the version of the recording."""
         resolved = _resolve_match_dir(app.state.matches_dir, match_id)
         if resolved is None:
             return JSONResponse(status_code=404, content={"error": "no_match_found",
                                                           "detail": f"No match (id={match_id or 'latest'})"})
         match_dir, meta = resolved
-        lines = _read_event_lines(match_dir)
-        page = lines[offset:offset + limit]
-        head = {"total_ticks": (meta or {}).get("total_ticks", len(lines)), "offset": offset, "limit": limit}
-        if _has_bad_floats(page):
-            return {**head, "ticks": [_sanitize_floats(json.loads(line)) for line in page]}
-        # The lines are JSON already: joining them takes a tenth of a second for
-        # a whole match, parsing and writing them again took seven.
-        body = json.dumps(head).encode()[:-1] + b', "ticks": [' + b",".join(page) + b"]}"
-        return Response(body, media_type="application/json")
+        total = (meta or {}).get("total_ticks") or sum(1 for _ in match_recording.read_ticks(match_dir, routine=False))
+        page = list(islice(match_recording.read_ticks(match_dir), offset, offset + limit))
+        # Not returned as it is: FastAPI would take seconds to look through a whole match.
+        return Response(json.dumps({"total_ticks": total, "offset": offset, "limit": limit, "ticks": page}), media_type="application/json")
 
     @app.get("/api/match/key-events")
-    async def get_key_events(match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$")):
+    def get_key_events(match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$")):
         """Get full list of tick records where is_key_event==true."""
         resolved = _resolve_match_dir(app.state.matches_dir, match_id)
         if resolved is None:
             return JSONResponse(status_code=404, content={"error": "no_match_found",
                                                           "detail": f"No match (id={match_id or 'latest'})"})
         match_dir, _ = resolved
-        ticks = _read_events_jsonl(match_dir)
-        key_events = [t for t in ticks if t.get("is_key_event") is True]
-        return {"total_key_events": len(key_events), "key_events": key_events}
+        key_events = [t for t in match_recording.read_ticks(match_dir) if t.get("is_key_event") is True]
+        return Response(json.dumps({"total_key_events": len(key_events), "key_events": key_events}), media_type="application/json")
 
     @app.get("/api/match/stats")
-    async def get_match_stats(match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$")):
+    def get_match_stats(match_id: Optional[str] = Query(None, pattern=r"^[A-Za-z0-9_-]{1,128}$")):
         """Compute and return post-match statistics for a completed match.
 
-        Scans events.jsonl on-demand to produce per-team and per-player stats.
+        Scans the recording on demand to produce per-team and per-player stats.
         Returns 404 if match not found, 409 if match is still in progress.
         """
         resolved = _resolve_match_dir(app.state.matches_dir, match_id)
@@ -830,8 +826,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                 content={"error": "match_in_progress",
                          "detail": "Stats only available after match completion"},
             )
-        ticks = _read_events_jsonl(match_dir)
-        stats = compute_match_stats(ticks, meta)
+        stats = compute_match_stats(match_recording.read_ticks(match_dir, routine=False), meta)
         return JSONResponse(stats)
 
     @app.get("/api/strategy/{team_id}")
@@ -842,7 +837,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """Get strategy source code for a team in a specific match.
 
         Reads the per-match snapshot at <matches_dir>/match_<id>/strategy_<team>.py
-        written by MatchLog.serialize(). When match_id is omitted, falls back
+        written by MatchLog.open(). When match_id is omitted, falls back
         to the most recent match (in-progress preferred, then latest completed)
         — same selection rule as the live-viewer endpoints.
         """
@@ -1416,7 +1411,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                     continue
 
                 meta_path = match_dir / "meta.json"
-                # Skip in-progress matches (events.jsonl present, meta.json absent)
+                # Skip matches in progress (a recording, no meta.json)
                 if not meta_path.exists():
                     continue
 
@@ -1534,21 +1529,20 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         """Report the runtime state of a match's engine subprocess.
 
         Answers "is the engine still running, did it crash, did it finish?"
-        — gives the UI something better than guessing from "events.jsonl
-        exists yet" timeouts.
+        — gives the UI something better than guessing from the files.
 
         State machine:
           completed — meta.json exists; engine wrote final results.
-          running   — Popen tracked AND poll() is None (process alive).
+          running   — Popen tracked AND poll() is None (process alive), or the
+                      recording grows: a match of a cup, a league, the command line.
           exited    — Popen tracked AND poll() returned exit code AND no
                       meta.json on disk (subprocess died without finishing).
           unknown   — no Popen tracked AND no meta.json. Either the server
                       restarted (lost in-memory tracking) or the match_id
                       was never started by this server.
 
-        Progress: when events.jsonl exists but meta.json doesn't yet, returns
-        the latest tick from the tail of events.jsonl + the total expected
-        from the saved match config so the UI can render "tick 1234 / 3000".
+        Progress: when there is a recording, its latest tick + the total expected
+        so the UI can render "tick 1234 / 3000". A match that was cut off has it too.
         """
         log_dir = app.state.log_dir
         storage_settings = _load_storage_config(log_dir)
@@ -1559,14 +1553,14 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         # check (the dir may appear at any moment as the engine starts up).
         match_dir = data_home / "matches" / f"match_{match_id}"
         meta_path = match_dir / "meta.json"
-        events_path = match_dir / "events.jsonl"
+        recording = match_recording.find(match_dir)
         entry = app.state.running_matches.get(match_id)
 
         # Compute progress (current_tick / total_ticks / elapsed) if we can.
         progress = None
-        if events_path.exists():
-            current_tick = _tail_last_tick(events_path)
-            total_ticks = (entry or {}).get("total_ticks", 0)
+        if recording:
+            current_tick = match_recording.last_tick(recording)
+            total_ticks = (entry or {}).get("total_ticks") or match_recording.read_start(recording).get("total_ticks", 0)
             elapsed_sec = int(time.time() - entry["started_at"]) if entry else None
             progress = {
                 "current_tick": current_tick,
@@ -1597,7 +1591,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             else:
                 exit_code = None
         elif entry is None:
-            state = "unknown"
+            state = "running" if _is_growing(match_dir) else "unknown"
             exit_code = None
         else:
             rc = entry["popen"].poll()
@@ -1607,13 +1601,11 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             else:
                 state = "exited"
                 exit_code = rc
-                # Subprocess died without writing meta.json — drop from
-                # registry so a re-spawn with the same id can re-track.
-                app.state.running_matches.pop(match_id, None)
+                # The entry stays, so that everybody who asks hears it; a new match with this id replaces it.
 
         # Top-level elapsed_sec — available the moment the process is tracked,
-        # not only after events.jsonl exists. Lets the UI show a live wait
-        # timer during the pre-events.jsonl warm-up window (engine init,
+        # not only after the recording exists. Lets the UI show a live wait
+        # timer during the warm-up window before it (engine init,
         # CGP, etc.), instead of an empty "elapsed " string.
         elapsed_sec = int(time.time() - entry["started_at"]) if entry else None
 
@@ -3517,48 +3509,6 @@ async def _list_gemini_models(api_key: str) -> list[str]:
         if "429" in error_str or "quota" in error_str:
             raise Exception(say("llm.rate", "{provider}: rate limit exceeded", provider="Gemini"))
         raise Exception(say("llm.error", "{provider}: API error: {error}", provider="Gemini", error=e))
-
-
-def _tail_last_tick(events_path: Path) -> int:
-    """Return the `tick` field of the last complete record in events.jsonl.
-
-    Reads only the trailing 4 KiB to stay cheap even when events.jsonl is
-    multi-megabyte. Returns 0 if the file is empty / unreadable / has no
-    valid trailing JSON record. Used by /api/matches/<id>/status to render
-    "tick 1234 / 3000" progress while a match is mid-flight.
-    """
-    try:
-        size = events_path.stat().st_size
-        if size == 0:
-            return 0
-        seek_to = max(0, size - 4096)
-        with open(events_path, "rb") as f:
-            f.seek(seek_to)
-            tail = f.read().decode("utf-8", errors="replace")
-        lines = tail.splitlines()
-        # When we seeked past byte 0, the first line is almost certainly a
-        # partial fragment of a record that started before our window. Drop
-        # it so a partial-but-parseable JSON object can't be returned with a
-        # truncated tick value.
-        if seek_to > 0 and lines:
-            lines = lines[1:]
-        # Walk backwards until we find a parseable JSON line (handles a
-        # half-written final line during active append).
-        for line in reversed(lines):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            t = rec.get("tick")
-            if isinstance(t, int):
-                return t
-            return 0
-    except OSError:
-        pass
-    return 0
 
 
 def _format_model(provider: str, model: str) -> str:

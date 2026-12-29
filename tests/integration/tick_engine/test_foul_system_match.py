@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from src.match_recording import read_ticks
 from src.foundation.config_models import SimulationConfig
 from src.foundation.strategy_storage import write_strategy, StrategyMetadata
 from src.orchestration.tick_engine import TickEngine
@@ -77,8 +78,7 @@ def _run(tmp_path, seed=42):
     _seed_strategies(config)
     TickEngine().run_match(config)
     match_dir = Path(config.output.log_dir) / f"match_{config.match.match_id}"
-    events = [json.loads(line)
-              for line in (match_dir / "events.jsonl").read_text().splitlines()]
+    events = list(read_ticks(match_dir))
     meta = json.loads((match_dir / "meta.json").read_text())
     return events, meta
 

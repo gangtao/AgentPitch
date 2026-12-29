@@ -9,7 +9,8 @@ from pathlib import Path
 # Ensure tools/ is importable
 sys.path.insert(0, str(Path(__file__).parents[2]))
 
-from tools.bundle_match import bundle_match, parse_match_dir, slim
+from src.match_recording import decode
+from tools.bundle_match import bundle_match, parse_match_dir
 
 
 def _make_match_dir(tmp_path: Path, include_strategies: bool = False) -> Path:
@@ -52,7 +53,9 @@ def test_parse_match_dir_with_strategies(tmp_path):
 
 def _unpack(html: str) -> dict:
     packed = re.search(r'<body>\s*<script type="application/octet-stream" id="bundled-match">([^<]+)</script>', html)[1]
-    return json.loads(gzip.decompress(base64.b64decode(packed)))
+    match = json.loads(gzip.decompress(base64.b64decode(packed)))
+    assert set(match) == {"meta", "recording"}
+    return {"meta": match["meta"], "ticks": list(decode(match["recording"].encode().splitlines()))}
 
 
 def test_the_match_is_packed_into_the_page(tmp_path):
@@ -63,20 +66,22 @@ def test_the_match_is_packed_into_the_page(tmp_path):
 
 def test_a_replay_does_not_give_away_the_tactics(tmp_path):
     html = bundle_match("<html><body></body></html>", parse_match_dir(_make_match_dir(tmp_path, include_strategies=True)))
-    assert set(_unpack(html)) == {"meta", "ticks"}
     assert "def decide" not in json.dumps(_unpack(html))
 
 
-def test_only_routine_movement_is_left_out():
+def test_only_routine_movement_is_left_out(tmp_path):
     def record(action, result="ok", **details):
         return {"player_id": "team_a_1", "team": "team_a", "action": action, "result": result,
                 "details": {"action": action, "result": result, "tick": 7, **details}}
     told = [record("Pass"), record("Move", dribble_result="success"), record("Hold", fallback_substituted=True),
             record("Hold", "cooldown_blocked"), record("Hold", foul=True)]
-    tick = slim({"tick": 7, "ball_position": [1.23456, 2.0], "player_positions": {"team_a_1": [3.14159, 2.71828]},
-                 "actions": [record("Move"), record("Move", engine_move="restart_retreat"), *told, record("Hold")]})
+    match_dir = _make_match_dir(tmp_path)
+    (match_dir / "events.jsonl").write_text(json.dumps(
+        {"tick": 7, "ball_position": [1.23456, 2.0], "score": {"team_a": 0, "team_b": 0}, "player_positions": {"team_a_1": [3.14159, 2.71828]},
+         "actions": [record("Move"), record("Move", engine_move="restart_retreat"), *told, record("Hold")]}))
+    (tick,) = _unpack(bundle_match("<body></body>", parse_match_dir(match_dir)))["ticks"]
     assert tick["actions"] == told
-    assert tick["player_positions"]["team_a_1"] == [3.14, 2.72] and tick["ball_position"] == [1.23, 2.0]
+    assert tick["player_positions"]["team_a_1"] == [3.142, 2.718] and tick["ball_position"] == [1.235, 2.0]
 
 
 def test_bundle_match_output_is_valid_html(tmp_path):

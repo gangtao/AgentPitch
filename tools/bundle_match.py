@@ -19,27 +19,23 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src import tactics_pack  # noqa: E402
+from src.match_recording import find, read_ticks, to_text  # noqa: E402
 
 
 def parse_match_dir(match_dir: Path) -> dict:
-    """Read match_dir and return { meta, ticks, strategies }.
+    """Read match_dir and return { meta, ticks, strategies }; routine movement is left out of the ticks.
 
-    Raises FileNotFoundError if meta.json or events.jsonl are missing.
+    Raises FileNotFoundError if meta.json or the recording are missing.
     """
     meta_path = match_dir / "meta.json"
-    events_path = match_dir / "events.jsonl"
 
     if not meta_path.exists():
         raise FileNotFoundError(f"meta.json not found in {match_dir}")
-    if not events_path.exists():
-        raise FileNotFoundError(f"events.jsonl not found in {match_dir}")
+    if not find(match_dir):
+        raise FileNotFoundError(f"no recording (events.jsonl.gz or events.jsonl) in {match_dir}")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    ticks = [
-        json.loads(line)
-        for line in events_path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    ticks = list(read_ticks(match_dir, routine=False))
 
     strategies: dict[str, str] | None = None
     for path in sorted(match_dir.iterdir()):
@@ -61,26 +57,6 @@ def translated_names(match_dir: Path, meta: dict) -> dict:
     return tactics_pack.names_of_match(meta, tactics_pack.names(home)) if home else {}
 
 
-# Details of a record that only says "he moved" or "he stood still".
-_ROUTINE = {"action", "result", "tick", "engine_move"}
-
-
-def _is_routine(record: dict) -> bool:
-    return (record.get("action") in ("Move", "Hold") and record.get("result") == "ok"
-            and set(record.get("details") or {}) <= _ROUTINE)
-
-
-def slim(tick: dict) -> dict:
-    """A tick without what the viewer does not show: routine movement, and digits below a centimetre."""
-    small = dict(tick)
-    small["actions"] = [a for a in tick.get("actions") or [] if not _is_routine(a)]
-    if tick.get("ball_position"):
-        small["ball_position"] = [round(v, 2) for v in tick["ball_position"]]
-    small["player_positions"] = {pid: [round(v, 2) for v in spot]
-                                 for pid, spot in (tick.get("player_positions") or {}).items()}
-    return small
-
-
 def bundle_match(viewer_html: str, match_data: dict) -> str:
     """Put the match, compressed, right after the opening <body> tag of viewer_html.
 
@@ -89,7 +65,7 @@ def bundle_match(viewer_html: str, match_data: dict) -> str:
     bundled_json = json.dumps(
         {
             "meta": match_data["meta"],
-            "ticks": [slim(tick) for tick in match_data["ticks"]],
+            "recording": to_text({}, match_data["ticks"]),
         },
         separators=(",", ":"),
         ensure_ascii=False,

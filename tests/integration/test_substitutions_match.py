@@ -9,6 +9,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from src.match_recording import read_ticks
 from src.api.http_server.match_stats import compute_match_stats
 from src.core.game_state_manager import GameStateManager
 from src.foundation.config_loader import load_config
@@ -47,7 +48,7 @@ def _config(tmp_path, seed=3, bench=("GK", "DEF", "MID", "FWD"), minutes=1, **si
 def _play(cfg, code=BASELINE):
     TickEngine().run_match(cfg, team_codes={"team_a": code, "team_b": code})
     d = Path(cfg.output.log_dir) / "match_subs"
-    events = [json.loads(x) for x in (d / "events.jsonl").read_text().splitlines()]
+    events = list(read_ticks(d))
     return events, json.loads((d / "meta.json").read_text())
 
 

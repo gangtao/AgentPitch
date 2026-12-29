@@ -34,7 +34,7 @@ def test_explicit_strategy_mode_skips_global_strategy_archive(tmp_path):
 
     # Match dir + per-match snapshots exist.
     match_dir = tmp_path / "match_explicit_test"
-    assert (match_dir / "events.jsonl").exists()
+    assert (match_dir / "events.jsonl.gz").exists()
     assert (match_dir / "meta.json").exists()
     assert (match_dir / "strategy_team_a.py").read_text() == HOLD_STRATEGY
     assert (match_dir / "strategy_team_b.py").read_text() == HOLD_STRATEGY

@@ -103,6 +103,7 @@ def play(job: tuple) -> dict[str, dict]:
     from trusted_strategies import trusted
 
     from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig
+    from src.match_recording import read_ticks
     from src.orchestration.tick_engine import TickEngine
 
     bench = [squad()[i] for i in (0, 2, 3, 5, 6, 8, 10)]
@@ -114,8 +115,7 @@ def play(job: tuple) -> dict[str, dict]:
                              simulation=SimulationConfig(), output=OutputConfig(log_dir=folder), **teams)
         with trusted():
             TickEngine().run_match(config, team_codes={"team_a": compile_tactic(first), "team_b": compile_tactic(second)})
-        events = next(Path(folder).glob("**/events.jsonl"))
-        ticks = [json.loads(line) for line in events.open(encoding="utf-8")]
+        ticks = list(read_ticks(Path(folder) / "match_check"))
     return {side: measure(ticks, side, place) for side in ("team_a", "team_b")}
 
 

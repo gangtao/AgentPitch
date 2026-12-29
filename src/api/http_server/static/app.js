@@ -1,7 +1,7 @@
 // agent_pitch browser frontend — broadcast viewer.
 // Adapted from prototypes/ui/viewer.jsx to vanilla DOM (per ADR-0010,
 // no framework). Keeps all production data sources: /api/match,
-// /api/match/ticks, /api/match/key-events, /api/strategy/{team_id}.
+// /api/match/recording, /api/strategy/{team_id}.
 //
 // Field is rendered to <canvas> with the broadcast palette; chyron,
 // statbug, seasonbug, goal flash, scrubber, event ticker, code panel
@@ -919,10 +919,10 @@ const levelPill = document.getElementById("level-pill");
 
 function _inClip(tick) { return _clips.some(([from, to]) => tick >= from && tick <= to); }
 
-function _setLevel(level) {
+// Work out the parts to play, the feed and the marks on the timeline, from _eventRows.
+function _applyLevel(level) {
   _level = level;
   _clips = _clipsFor(_eventRows, level, firstRealTick, lastRealTick);
-  _roaming = false;
   for (const b of levelPill.querySelectorAll("button")) {
     const on = b.dataset.level === level, parts = _clipsFor(_eventRows, b.dataset.level, firstRealTick, lastRealTick);
     b.classList.toggle("active", on);
@@ -934,6 +934,11 @@ function _setLevel(level) {
   }
   renderEventRows();
   renderScrubMarkers();
+}
+
+function _setLevel(level) {
+  _applyLevel(level);
+  _roaming = false;
   if (_clips.length > 0 && !_inClip(currentTick)) seekToTick((_clips.find(([from]) => from > currentTick) || _clips[0])[0]);
 }
 
@@ -965,7 +970,9 @@ function loop(ts) {
       const over = next === null;       // the last part is over: on to the final whistle
       if (over) next = lastRealTick;
       while (next <= lastRealTick && !realTickToIdx.has(next)) next++;
-      if (over || next > lastRealTick) {
+      if (_following && (over || next > lastRealTick)) {
+        // The replay has caught up with the engine: wait for more.
+      } else if (over || next > lastRealTick) {
         if (over) seekToTick(lastRealTick);
         playing = false;
         playPauseBtn.textContent = "▶";
@@ -1234,14 +1241,13 @@ function _setTeamDisplayNames(teams) {
 }
 
 function _refreshPlayerLabels(allTicksData) {
-  for (const t of allTicksData) {
-    for (const pid of Object.keys(t.player_positions || {})) {
-      if (_playerLabels[pid]) continue;
-      const idx = parseInt(pid.split("_").pop(), 10);
-      const number = isNaN(idx) ? "?" : (idx + 1);
-      _playerLabels[pid] = `${_teamName(pid.slice(0, 6))} #${number}`;
-      _playerNumbers[pid] = number;
-    }
+  // Everybody is there at the kick-off, and a substitute keeps the slot of the man he replaces.
+  for (const pid of Object.keys(allTicksData[0]?.player_positions || {})) {
+    if (_playerLabels[pid]) continue;
+    const idx = parseInt(pid.split("_").pop(), 10);
+    const number = isNaN(idx) ? "?" : (idx + 1);
+    _playerLabels[pid] = `${_teamName(pid.slice(0, 6))} #${number}`;
+    _playerNumbers[pid] = number;
   }
 }
 
@@ -1776,8 +1782,7 @@ function _elapsed(seconds) {
   return m > 0 ? tr("match.min_s", { m, s }) : tr("match.s", { s });
 }
 
-// Ask /api/matches/<id>/status until the match is over, then load it. The engine
-// writes a match at the end, so there is nothing to see before.
+// Ask /api/matches/<id>/status until there is something to see, then load it.
 // Every call of reloadLiveViewer() raises window._pollGen: whoever holds an older
 // number belongs to a match that the reader has left, and stops.
 window._pollGen = window._pollGen || 0;
@@ -1794,7 +1799,7 @@ async function _pollMatchStatus(matchId) {
     } catch { /* the server is away; the banner at the bottom says so */ }
     if (window._pollGen !== myGen) return;
 
-    if (status?.state === "completed") {
+    if (status?.state === "completed" || (status?.state === "running" && status.progress?.current_tick > 0)) {
       window.reloadLiveViewer();
       return;
     }
@@ -1815,6 +1820,63 @@ async function _pollMatchStatus(matchId) {
       return;
     }
     await new Promise(r => setTimeout(r, POLL_MS));
+  }
+}
+
+// The rest of a match that is being played. The viewer may be anywhere in it: playback,
+// place and feed stay as they are, only the end of the timeline moves.
+let _following = false;
+
+async function _follow(matchId, recording, more) {
+  const myGen = window._pollGen;
+  const id = encodeURIComponent(matchId);
+  document.getElementById("stats-toggle").disabled = true;
+  _following = true;
+  for (let silent = 0; silent < 3;) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if (window._pollGen !== myGen) return;
+    let state = null, grown = false, meta = null;
+    try {
+      state = (await (await fetch(`/api/matches/${id}/status`)).json()).state;   // before the ticks: then none is missed at the end
+      while (await more()) grown = true;
+      if (state === "completed") meta = await (await fetch(`/api/match?match_id=${id}`)).json();
+    } catch { continue; /* the server is away; the banner at the bottom says so */ }
+    if (window._pollGen !== myGen) return;
+    if (grown || meta) {
+      const top = eventList.scrollTop;
+      _indexTicks(recording, meta);
+      _applyLevel(_level);
+      eventList.scrollTop = top;
+      seekToTick(currentTick);
+    }
+    if (meta) {
+      document.getElementById("stats-toggle").disabled = false;
+      break;
+    }
+    silent = grown || state === "running" ? 0 : silent + 1;
+  }
+  _following = false;
+  document.getElementById("match-state").textContent = tr(document.getElementById("stats-toggle").disabled ? "match.cut_off" : "match.replay");
+}
+
+// Timeline and events of the ticks read so far; `meta` is there when the match is over.
+function _indexTicks(recording, meta) {
+  allTicks = recording.ticks;
+  if (allTicks.length === 0) return;
+  for (let i = realTickToIdx.size; i < allTicks.length; i++) realTickToIdx.set(allTicks[i].tick, i);
+  firstRealTick = allTicks[0].tick;
+  lastRealTick = Math.max(allTicks[allTicks.length - 1].tick, meta?.final_tick ?? 0);
+  scrub.min = firstRealTick;
+  scrub.max = lastRealTick;
+  _phaseTransitions = meta?.phase_transitions || recording.phases;
+  _eventRows = [
+    ...extractPhaseTransitionRows(_phaseTransitions),
+    ...extractEventRows(allTicks),
+  ].sort((a, b) => a.tick - b.tick);
+  if (_eventRows.length === 0) {
+    // A very old recording without actions: at least say when something happened.
+    _eventRows = allTicks.filter((t) => t.is_key_event).map((t) => (
+      { tick: t.tick, team: null, icon: "•", label: t.event_type || "•", cls: "ev-phase" }));
   }
 }
 
@@ -1852,7 +1914,6 @@ async function bootstrap() {
       }
       _setTeamDisplayNames(meta.teams);
       ingestRosters(meta.teams);
-      _phaseTransitions = meta.phase_transitions || [];
       if (typeof meta.tick_rate === "number") _tickRate = meta.tick_rate;
       if (typeof meta.total_ticks === "number") _totalTicks = meta.total_ticks;
 
@@ -1894,67 +1955,33 @@ async function bootstrap() {
     _showWaiting(tr("match.load_failed"), tr("match.is_server_running"), tr("match.reload"));
   }
 
-  if (meta) {
-    try {
-      const q = _matchQuery();
-      const sep = q ? "&" : "?";
-      // The server hands out at most 10000 ticks at a time; 18 minutes have 10800.
-      const PAGE = 10000;
-      tickDisplay.textContent = tr("common.loading");
-      const ticks = [];
-      let r;
-      do {
-        r = await fetch(`/api/match/ticks${q}${sep}limit=${PAGE}&offset=${ticks.length}`);
-        if (!r.ok) break;
-        const page = (await r.json()).ticks || [];
-        for (const t of page) ticks.push(t);
-        if (page.length < PAGE) break;
-      } while (window._pollGen === myGen);
-      if (window._pollGen !== myGen) return;
-      if (r.ok) {
-        allTicks = ticks;
-        realTickToIdx = new Map();
-        allTicks.forEach((t, i) => realTickToIdx.set(t.tick, i));
-        if (allTicks.length > 0) {
-          firstRealTick = allTicks[0].tick;
-          lastRealTick = allTicks[allTicks.length - 1].tick;
-          if (typeof meta.final_tick === "number") {
-            lastRealTick = Math.max(lastRealTick, meta.final_tick);
-          }
-          scrub.min = firstRealTick;
-          scrub.max = lastRealTick;
-          // Build event rows BEFORE first paint so goal markers appear.
-          _eventRows = [
-            ...extractPhaseTransitionRows(_phaseTransitions),
-            ...extractEventRows(allTicks),
-          ].sort((a, b) => a.tick - b.tick);
-          _setLevel("all");
-          seekToTick(firstRealTick);
-        }
-      }
-    } catch (err) { /* ignore */ }
+  if (!meta) return;
+  const matchId = _activeMatchIdFromHash() || meta.match_id;
+  const recording = new MatchRecording();
+  // Read on where we are; false when there is nothing new.
+  const more = async () => {
+    const r = await fetch(`/api/match/recording?match_id=${encodeURIComponent(matchId)}&start=${recording.lines}`);
+    const text = r.ok ? await r.text() : "";
+    return window._pollGen === myGen && recording.add(text) > 0;
+  };
+  tickDisplay.textContent = tr("common.loading");
+  try {
+    while (await more()) { /* old recordings come in pages */ }
+  } catch (err) {
+    console.error("[app.js] loading the recording failed:", err);
   }
+  if (window._pollGen !== myGen) return;
 
-  // Optional fallback: if the per-action extraction yielded nothing
-  // (e.g. very old log format), pull /api/match/key-events for a
-  // minimal feed. Production rows come from extractEventRows above.
-  if (meta && _eventRows.length === 0) {
-    try {
-      const r = await fetch(`/api/match/key-events${_matchQuery()}`);
-      if (r.ok) {
-        const data = await r.json();
-        const rows = (data.key_events || []).map((kf) => ({
-          tick: kf.tick, team: null, icon: "•",
-          label: kf.event_type || "•", cls: "ev-phase",
-        }));
-        if (rows.length) {
-          _eventRows = rows.sort((a, b) => a.tick - b.tick);
-          renderEventRows();
-        }
-      }
-    } catch (_) { /* ignore */ }
+  if (meta.in_progress && recording.ticks.length === 0) {
+    _showWaiting(tr("match.looking"), matchId);
+    _pollMatchStatus(matchId);
+    return;
   }
-
+  _indexTicks(recording, meta);
+  // Build event rows BEFORE first paint so goal markers appear.
+  _setLevel("all");
+  seekToTick(firstRealTick);
+  if (meta.in_progress) _follow(matchId, recording, more);
 }
 
 // Public export for testability
@@ -1989,6 +2016,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   // (carrier-over from `playing=true` or a stale playhead).
   currentTick = 0;
   playing = false;
+  _following = false;
   if (playPauseBtn) playPauseBtn.textContent = "▶";
   // Cancel a stale resize debounce from the previous match. Without this,
   // a queued _resizeCanvas + paintTick can fire after we've cleared

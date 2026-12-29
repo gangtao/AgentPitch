@@ -5,11 +5,6 @@ from pathlib import Path
 STATIC = Path("src/api/http_server/static")
 
 
-def test_key_events_fetch():
-    js = (STATIC / "app.js").read_text()
-    assert "/api/match/key-events" in js
-
-
 def test_event_log_list_id_present():
     html = (STATIC / "index.html").read_text()
     assert 'id="event-log-list"' in html

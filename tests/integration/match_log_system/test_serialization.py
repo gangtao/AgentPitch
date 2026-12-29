@@ -8,11 +8,13 @@ This is an integration-type story — tests filesystem isolation via tmp_path.
 """
 
 from __future__ import annotations
+import gzip
 import json
 import os
 import pytest
 from pathlib import Path
 
+from src.match_recording import read_ticks
 from src.core.match_log_system import (
     ActionRecord,
     TickRecord,
@@ -63,17 +65,14 @@ class TestAC1FilesExistAndLineCounts:
         ml.finalize({"final_score": {"team_a": 1, "team_b": 2}})
         result_dir = ml.serialize(str(tmp_path))
 
-        events_path = result_dir / "events.jsonl"
+        events_path = result_dir / "events.jsonl.gz"
         meta_path = result_dir / "meta.json"
 
         # Both files must exist
         assert events_path.exists()
         assert meta_path.exists()
 
-        # events.jsonl must have exactly 5 lines
-        with events_path.open() as f:
-            lines = f.readlines()
-        assert len(lines) == 5
+        assert len(list(read_ticks(events_path))) == 5
 
         # meta.json must be valid JSON
         with meta_path.open() as f:
@@ -96,9 +95,8 @@ class TestAC2JSONLNotArray:
         ml.finalize({})
         result_dir = ml.serialize(str(tmp_path))
 
-        events_path = result_dir / "events.jsonl"
-        with events_path.open() as f:
-            content = f.read()
+        events_path = result_dir / "events.jsonl.gz"
+        content = gzip.decompress(events_path.read_bytes()).decode()
 
         # Should NOT start with [ (array)
         assert not content.startswith('[')
@@ -168,15 +166,12 @@ class TestAC4FailedWrite:
 
         # Check filesystem state
         result_dir = tmp_path / "match_test-match-01"
-        events_path = result_dir / "events.jsonl"
+        events_path = result_dir / "events.jsonl.gz"
         meta_path = result_dir / "meta.json"
         meta_tmp_path = result_dir / "meta.json.tmp"
 
-        # events.jsonl should exist with ~100 lines
-        assert events_path.exists()
-        with events_path.open() as f:
-            lines = f.readlines()
-        assert 90 <= len(lines) <= 110  # Around 100 lines
+        # What was written before the failure can be read
+        assert 90 <= len(list(read_ticks(events_path))) <= 100
 
         # meta.json should NOT exist
         assert not meta_path.exists()
@@ -199,7 +194,7 @@ class TestAC5OverwriteWarning:
         # Pre-create files
         result_dir = tmp_path / "match_test-match-01"
         result_dir.mkdir()
-        events_path = result_dir / "events.jsonl"
+        events_path = result_dir / "events.jsonl.gz"
         meta_path = result_dir / "meta.json"
 
         events_path.write_text("existing content")
@@ -213,7 +208,7 @@ class TestAC5OverwriteWarning:
         warning_messages = [record.message for record in caplog.records if record.levelname == "WARNING"]
 
         # Should have warnings for both files
-        events_warning = any("already exists" in msg and "events.jsonl" in msg for msg in warning_messages)
+        events_warning = any("already exists" in msg and "events.jsonl.gz" in msg for msg in warning_messages)
         meta_warning = any("already exists" in msg and "meta.json" in msg for msg in warning_messages)
 
         assert events_warning, f"No events.jsonl overwrite warning found in: {warning_messages}"
@@ -250,16 +245,11 @@ class TestAC6NonSerializableDetails:
         result_dir = ml.serialize(str(tmp_path))
 
         # Read events.jsonl
-        events_path = result_dir / "events.jsonl"
-        with events_path.open() as f:
-            lines = f.readlines()
-
-        # Parse first line (should have error marker)
-        tick_0_data = json.loads(lines[0])
+        events_path = result_dir / "events.jsonl.gz"
+        tick_0_data, tick_1_data = read_ticks(events_path)
         assert tick_0_data["actions"][0]["details"] == "__SERIALIZATION_ERROR__"
 
-        # Parse second line (should be normal)
-        tick_1_data = json.loads(lines[1])
+        # The second tick is as it was
         assert tick_1_data["actions"][0]["details"] == {"normal": "data"}
 
         # Check ERROR was logged
@@ -268,7 +258,7 @@ class TestAC6NonSerializableDetails:
 
 
 class TestAC7RoundTripIntegrity:
-    """AC-7 (round-trip integrity): 10 TickRecords, serialize, read events.jsonl line-by-line, json.loads each, assert each dict has expected fields matching original (tuple→list)."""
+    """AC-7 (round-trip integrity): 10 TickRecords, serialize, read them back, assert each dict has expected fields matching original (tuple→list)."""
 
     def test_serialized_data_matches_original_tick_records(self, tmp_path):
         """Serialized data can be read back and matches original records."""
@@ -297,15 +287,12 @@ class TestAC7RoundTripIntegrity:
         result_dir = ml.serialize(str(tmp_path))
 
         # Read back events.jsonl
-        events_path = result_dir / "events.jsonl"
-        with events_path.open() as f:
-            lines = f.readlines()
-
-        assert len(lines) == 10
+        events_path = result_dir / "events.jsonl.gz"
+        ticks = list(read_ticks(events_path))
+        assert len(ticks) == 10
 
         # Verify each line matches the original record
-        for i, line in enumerate(lines):
-            serialized = json.loads(line.strip())
+        for i, serialized in enumerate(ticks):
             original = original_records[i]
 
             # Key field comparisons (tuples become lists in JSON)
@@ -351,7 +338,7 @@ class TestAC8AtomicTempFileCleaned:
 
 
 class TestAC9EmptyMatchSerialization:
-    """AC-9 (Empty match T=0): finalize empty MatchLog, serialize. events.jsonl exists with 0 lines. meta.json valid with tick_count: 0, final_tick: 0."""
+    """AC-9 (Empty match T=0): finalize empty MatchLog, serialize. the recording has no ticks. meta.json valid with tick_count: 0, final_tick: 0."""
 
     def test_empty_match_serializes_correctly(self, tmp_path):
         """Empty MatchLog (no ticks) can be serialized successfully."""
@@ -361,12 +348,11 @@ class TestAC9EmptyMatchSerialization:
         ml.finalize({"final_score": {"team_a": 0, "team_b": 0}})
         result_dir = ml.serialize(str(tmp_path))
 
-        events_path = result_dir / "events.jsonl"
+        events_path = result_dir / "events.jsonl.gz"
         meta_path = result_dir / "meta.json"
 
-        # events.jsonl should exist but be empty
-        assert events_path.exists()
-        assert events_path.stat().st_size == 0
+        # The recording should exist but have no ticks
+        assert list(read_ticks(events_path)) == []
 
         # meta.json should exist with correct zero values
         with meta_path.open() as f:
