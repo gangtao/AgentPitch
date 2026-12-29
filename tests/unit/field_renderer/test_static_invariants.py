@@ -137,3 +137,16 @@ def test_the_keys_of_the_replay_stay_away_from_other_pages():
     """Space did not press a button that was reached with the keyboard, on any page of the app."""
     keys = _between(STATIC / "app.js", "// A click with the mouse does not keep", "// Event Log (ticker)")
     assert "!canvas.offsetParent" in keys and "button:focus-visible" in keys and "select" in keys
+
+
+def test_the_scoreboard_names_the_strategy_and_its_model():
+    """It said "manual/hand-written · PY" in exported replays and "pressing · PY" in the app."""
+    quickjs = pytest.importorskip("quickjs")
+    code = [_between(p, "function _strategyText(s) {", "function _setTeamDisplayNames") for p in (STATIC / "app.js", VIEWER)]
+    assert code[0] == code[1]
+    context = quickjs.Context()
+    context.eval(code[0])
+    text = lambda js: context.eval(f"_strategyText({js})")  # noqa: E731
+    assert text("{name: 'press', provider: 'manual', model: 'hand-written', language: 'python'}") == "press"
+    assert text("{name: 'press', provider: 'x', model: 'some-model'}") == "press · some-model"
+    assert text("undefined") == ""

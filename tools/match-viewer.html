@@ -1193,8 +1193,7 @@
       position: relative;
       min-height: 220px;
       overflow: hidden;
-      background:
-        radial-gradient(ellipse at 50% 45%, #254633 0%, #182e22 55%, #0d1a13 100%);
+      background: #17291f;   /* the grass around the flat pitch */
       display: grid;
       place-items: center;
       /* Explicit padding so the canvas (centered via place-items) physically
@@ -1278,7 +1277,8 @@
       display: flex; gap: 8px;
     }
     .view-controls [hidden] { display: none; }
-    #field-canvas.view-3d { cursor: grab; touch-action: none; }
+    .pitch-stage:has(.view-3d) { padding: 0; }
+#field-canvas.view-3d { cursor: grab; touch-action: none; }
     #field-canvas.view-3d:active { cursor: grabbing; }
 
     /* Live-stats column inside the chyron — POSSESSION + CARRIER. */
@@ -1293,7 +1293,7 @@
     .chyron-stats .stat-cell {
       display: flex; flex-direction: column; gap: 2px;
       text-align: left;
-      width: 56px;
+      width: 118px;
     }
     /* A fixed width: the score must not jump whenever the ball changes hands. */
     .chyron-stats .stat-cell:first-child { width: 128px; }
@@ -2021,6 +2021,7 @@
       .team-block { padding: 0 12px; gap: 10px; }
       .score-plate { gap: 8px; padding: 0 8px; }
       .chyron-stats, .clock-bar { padding: 0 12px; }
+  .chyron-stats .stat-cell + .stat-cell { display: none; }
       .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; }
       .scrub #level-pill { grid-column: 1 / 3; justify-self: start; }
       .scrub #speed-pill { justify-self: end; }
@@ -2102,7 +2103,7 @@
         <div class="team-ident">
           <div class="badge">HOME</div>
           <div class="name" id="team-a-name">—</div>
-          <div class="model" id="team-a-model">strategy</div>
+          <div class="model" id="team-a-model"></div>
         </div>
         <div class="team-swatch a"></div>
       </div>
@@ -2115,7 +2116,7 @@
         <div class="team-ident">
           <div class="badge">AWAY</div>
           <div class="name" id="team-b-name">—</div>
-          <div class="model" id="team-b-model">strategy</div>
+          <div class="model" id="team-b-model"></div>
         </div>
         <div class="team-swatch b"></div>
       </div>
@@ -2126,7 +2127,7 @@
         <div class="big" id="bug-possession">—</div>
       </div>
       <div class="stat-cell">
-        <label>CARRIER</label>
+        <label>ON THE BALL</label>
         <div class="big" id="bug-carrier">—</div>
       </div>
     </div>
@@ -4282,14 +4283,12 @@ function paintTick(tickIdx, fraction = 0) {
   // Statbug — possession (team) + carrier (player, if anyone is on the ball)
   const possText = possessingTeam
     ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : "LOOSE";
+    : "Loose ball";
   bugPossession.textContent = possText;
   bugPossession.style.color = possessingTeam
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
     : "var(--ink-dim)";
-  bugCarrier.textContent = carrier
-    ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
-    : "—";
+  bugCarrier.textContent = carrier ? _playerLabels[_occupant(carrier, currentTick)] || "—" : "—";
   if (_view3D) _paint3D(tickIdx, 0);
 }
 
@@ -4933,7 +4932,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
+  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -5051,6 +5050,13 @@ function ingestRosters(teams) {
   }
 }
 
+/** What a team plays: the name of its strategy, and the model that wrote it. */
+function _strategyText(s) {
+  if (!s || !s.name || s.name === "unknown") return "";
+  const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
+  return byHand ? s.name : `${s.name} · ${s.model}`;
+}
+
 function _setTeamDisplayNames(teams) {
   function nameFor(slot, fallback) {
     const td = teams && teams[slot];
@@ -5059,8 +5065,9 @@ function _setTeamDisplayNames(teams) {
   }
   _teamADisplay = nameFor("team_a", "HOME");
   _teamBDisplay = nameFor("team_b", "AWAY");
-  if (teamAName) teamAName.textContent = _teamADisplay;
-  if (teamBName) teamBName.textContent = _teamBDisplay;
+  // Long names are cut on the scoreboard; pointing at them shows the whole.
+  teamAName.textContent = teamAName.title = _teamADisplay;
+  teamBName.textContent = teamBName.title = _teamBDisplay;
   for (const slot of ["team_a", "team_b"]) {
     const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
     if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
@@ -5620,27 +5627,9 @@ function startFromData(meta, ticks) {
   canvas.style.visibility = 'visible';
   _showConditions();
 
-  // Strategy labels in chyron
-  const rosterSize = (teamId) => (meta.teams && meta.teams[teamId] || []).length;
-  const langTag = (s) => {
-    const lang = s && s.language;
-    if (lang === 'javascript') return ' · JS';
-    if (lang === 'rust')       return ' · RS';
-    if (lang === 'python')     return ' · PY';
-    return '';
-  };
-  const formatStrategy = (teamId) => {
-    const s = meta.strategies && meta.strategies[teamId];
-    const n = rosterSize(teamId);
-    const playersHint = n ? ` · ${n}P` : '';
-    if (!s || s.provider === 'unknown') return n ? `${n} PLAYERS` : '—';
-    if (s.provider === 'baseline') return `${s.name || 'baseline'}${playersHint}${langTag(s)}`;
-    const head = (s.model && s.model !== 'unknown') ? `${s.provider}/${s.model}` : s.provider;
-    const ver = (typeof s.version === 'number' && s.version > 0) ? ` · v${s.version}` : '';
-    return `${head}${ver}${playersHint}${langTag(s)}`;
-  };
-  teamAModel.textContent = formatStrategy('team_a');
-  teamBModel.textContent = formatStrategy('team_b');
+  for (const [el, side] of [[teamAModel, 'team_a'], [teamBModel, 'team_b']]) {
+    el.textContent = el.title = _strategyText(meta.strategies?.[side]);
+  }
 
   // ── Ticks ─────────────────────────────────────────────────────────────
   allTicks = ticks;

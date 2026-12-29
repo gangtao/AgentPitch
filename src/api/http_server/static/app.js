@@ -437,14 +437,12 @@ function paintTick(tickIdx, fraction = 0) {
   // Statbug — possession (team) + carrier (player, if anyone is on the ball)
   const possText = possessingTeam
     ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : "LOOSE";
+    : "Loose ball";
   bugPossession.textContent = possText;
   bugPossession.style.color = possessingTeam
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
     : "var(--ink-dim)";
-  bugCarrier.textContent = carrier
-    ? "#" + (_playerNumbers[_occupant(carrier, currentTick)] || carrier.split("_").pop())
-    : "—";
+  bugCarrier.textContent = carrier ? _playerLabels[_occupant(carrier, currentTick)] || "—" : "—";
   if (_view3D) _paint3D(tickIdx, 0);
 }
 
@@ -1088,7 +1086,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
+  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -1208,6 +1206,13 @@ function ingestRosters(teams) {
   }
 }
 
+/** What a team plays: the name of its strategy, and the model that wrote it. */
+function _strategyText(s) {
+  if (!s || !s.name || s.name === "unknown") return "";
+  const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
+  return byHand ? s.name : `${s.name} · ${s.model}`;
+}
+
 function _setTeamDisplayNames(teams) {
   function nameFor(slot, fallback) {
     const td = teams && teams[slot];
@@ -1216,8 +1221,9 @@ function _setTeamDisplayNames(teams) {
   }
   _teamADisplay = nameFor("team_a", "HOME");
   _teamBDisplay = nameFor("team_b", "AWAY");
-  if (teamAName) teamAName.textContent = _teamADisplay;
-  if (teamBName) teamBName.textContent = _teamBDisplay;
+  // Long names are cut on the scoreboard; pointing at them shows the whole.
+  teamAName.textContent = teamAName.title = _teamADisplay;
+  teamBName.textContent = teamBName.title = _teamBDisplay;
   for (const slot of ["team_a", "team_b"]) {
     const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
     if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
@@ -1874,40 +1880,9 @@ async function bootstrap() {
       // match those matches' actual pitch.
       canvas.style.visibility = "visible";
       _showConditions();
-      // Strategy provenance per team in the chyron's small mono slot.
-      // Per ADR-0023, provider/model in `meta.strategies[team]` is sourced
-      // from the strategy's sidecar — so it's truthful for LLM-generated
-      // library strategies (no longer collapsed to "baseline"). Special-case
-      // `provider === "baseline"`: the seeded baseline shows just its
-      // file stem (provider+model are uninformative). Legacy matches without
-      // strategies meta fall back to a roster-size hint.
-      const rosterSize = (teamId) => (meta.teams && meta.teams[teamId] || []).length;
-      // Language tag — added 2026-04-26 so JS vs Python strategies are
-      // distinguishable in the live chyron. Legacy meta without `language`
-      // is assumed Python (the only language pre-2026-04-26).
-      const langTag = (s) => {
-        const lang = s && s.language;
-        if (lang === "javascript") return " · JS";
-        if (lang === "rust")       return " · RS";
-        if (lang === "python")     return " · PY";
-        return "";  // unknown — omit rather than mislabel
-      };
-      const formatStrategy = (teamId) => {
-        const s = meta.strategies && meta.strategies[teamId];
-        const n = rosterSize(teamId);
-        const playersHint = n ? ` · ${n}P` : "";
-        if (!s || s.provider === "unknown") {
-          return n ? `${n} PLAYERS` : "—";
-        }
-        if (s.provider === "baseline" || s.provider === "manual") {
-          return `${s.name || "baseline"}${playersHint}${langTag(s)}`;
-        }
-        const head = (s.model && s.model !== "unknown") ? `${s.provider}/${s.model}` : s.provider;
-        const ver = (typeof s.version === "number" && s.version > 0) ? ` · v${s.version}` : "";
-        return `${head}${ver}${playersHint}${langTag(s)}`;
-      };
-      teamAModel.textContent = formatStrategy("team_a");
-      teamBModel.textContent = formatStrategy("team_b");
+      for (const [el, side] of [[teamAModel, "team_a"], [teamBModel, "team_b"]]) {
+        el.textContent = el.title = _strategyText(meta.strategies?.[side]);
+      }
     } else {
       _showWaiting("The match could not be loaded", _activeMatchIdFromHash());
     }
@@ -2048,8 +2023,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   teamAName.textContent = teamBName.textContent = "—";
   sbMatch.textContent = "";
   document.getElementById("match-state").textContent = "";
-  if (teamAModel)  teamAModel.textContent  = "—";
-  if (teamBModel)  teamBModel.textContent  = "—";
+  teamAModel.textContent = teamBModel.textContent = "";
   if (clockCur)    clockCur.textContent    = "00:00";
   if (clockTot)    clockTot.textContent    = "00:00";
   if (bugPossession) bugPossession.textContent = "—";
