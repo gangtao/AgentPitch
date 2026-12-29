@@ -40,7 +40,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "wider": (1.0, 0.4, 1.4, "stands wider or narrower than his place in attack"),
     "roam": (1.0, 0.4, 2.5, "how far from his place he looks for the ball"),
     "runner": (None, 0.0, 0.3, "from how far behind their last line he runs in behind; 0: never"),
-    "lost": (0, -80, 80, "ticks after losing the ball: + everybody hunts it, - everybody back first"),
+    "lost": (15, -80, 80, "ticks after losing the ball: + everybody hunts it, - everybody back first"),
     "won": (0, -80, 80, "ticks after winning the ball: + quickly forward, - keep it first"),
     "hunters": (2, 1, 4, "how many go to the man on the ball"),
     "tackle": (1.0, 0.5, 1.5, "from how far he tackles"),
@@ -120,7 +120,7 @@ TEAM = _all(
     Setting("marking", "Without the ball", "Marking", "Zonal: everybody guards his place and takes who comes into it. Man to man: everybody follows his opponent.", {
         "zonal": {}, "mixed": {"man": 0.35}, "man_to_man": {"man": 1.0}}),
     Setting("tightness", "Without the ball", "How tight", "Distance between a marker and his man, and from how far he picks him up.", {
-        "loose": {"mark": 0.25, "gap": 2.8}, "normal": {}, "tight": {"mark": 0.85, "gap": 1.1}}),
+        "loose": {"mark": 0.25, "gap": 3.4}, "normal": {}, "tight": {"mark": 0.95, "gap": 0.9}}),
     Setting("tackling", "Without the ball", "Tackling", "Stay on your feet, or go in hard: more balls won, more fouls.", {
         "stay_on_feet": {"tackle": 0.65, "force": 0.8}, "normal": {}, "hard": {"tackle": 1.35, "force": 1.2}}),
     Setting("block_width", "Without the ball", "Width of the block", "Narrow closes the middle, wide closes the wings.", {
@@ -162,7 +162,7 @@ PLAYER = _all(
     Setting("passing", "Passing", "Passing", "Shorter or more direct than the team.", {
         "shorter": {"direct+": -0.5}, "normal": {}, "more_direct": {"direct+": 0.7}}),
     Setting("risk", "Passing", "Risk", "Only safe passes, or the difficult one that opens the defence.", {
-        "safe": {"fear*": 1.8, "keep*": 1.3, "through+": -0.02}, "normal": {}, "risky": {"fear*": 0.45, "keep*": 0.5, "through+": 0.03}}),
+        "safe": {"fear*": 2.4, "keep*": 1.35, "through+": -0.02}, "normal": {}, "risky": {"fear*": 0.35, "keep*": 0.4, "through+": 0.03}}),
     Setting("direction", "Passing", "Direction", "Where he looks first.", {
         "inside": {"toward": -4.5}, "left": {"left": 2.6}, "normal": {}, "right": {"left": -2.6}, "outside": {"toward": 4.5}}),
     Setting("crossing", "Passing", "Crossing", "Crosses when he is out wide.", {

@@ -100,6 +100,26 @@ ROLES: dict[str, dict] = {
 }
 
 # Styles of play as team settings.
+# What a man plays when nobody says so: by his place in a formation, or by his line without one. Eleven men with the
+# same instructions do not make a team: nobody runs in behind, nobody links the lines, and matches are dull.
+USUAL_ROLES = {
+    "LB": "attacking_full_back", "RB": "full_back", "LCB": "ball_playing_centre_back", "LWB": "wing_back", "RWB": "wing_back",
+    "LDM": "ball_winner", "DM": "deep_lying_playmaker", "RDM": "deep_lying_playmaker", "LCM": "box_to_box", "RCM": "mezzala",
+    "LM": "wide_playmaker", "RM": "winger", "LAM": "number_10", "AM": "number_10", "RAM": "shadow_striker",
+    "LW": "inside_forward", "RW": "winger", "ST": "advanced_forward", "LS": "deep_lying_forward", "RS": "advanced_forward",
+    # lines
+    "WB": "wing_back", "CM": "box_to_box", "WM": "winger", "WG": "inside_forward",
+}
+# How a team defends that says nothing about it: two forwards stay up, the others stand in two lines.
+USUAL_WITHOUT_BALL = {"4-3-3": "4-4-2"}
+
+
+def usual_role(place: str, line: str) -> str | None:
+    """The role of a man whose role is not described."""
+    role = "deep_lying_playmaker" if place == "RCM" and line == "DM" else USUAL_ROLES.get(place)
+    return role if role and line in ROLES[role]["lines"] else None
+
+
 STYLES: dict[str, dict[str, str]] = {
     "balanced": {},
     "positional_possession": {"passing": "shorter", "possession": "keep_it", "tempo": "slow", "width": "wide", "defensive_line": "higher",
