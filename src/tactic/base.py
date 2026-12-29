@@ -1457,7 +1457,7 @@ def decide(game_state, player_state, history):
             if best is not None:
                 best = seen(him)
                 # Close to him in front of the goal; further out near enough to be there when the ball comes, and to see it.
-                loose_ = T["gap"] * (1.0 if hunt or T["man"] > 0.0 else 1.0 + 1.4 * max(0.0, min(1.0, (adv(best) - 0.2) * 6.0)))
+                loose_ = T["gap"] * (1.0 if hunt or T["man"] > 0.0 else 1.0 + 1.4 * max(0.0, 1.0 - 1.5 * (T["mark"] - 0.55)) * max(0.0, min(1.0, (adv(best) - 0.2) * 6.0)))
                 spot = (best[0] - d * loose_, best[1] + (gy - best[1]) * 0.08)
                 # nobody leaves his line for a man who is dropping off: he is somebody else's
                 # (a side that marks tightly steps out a little further, a loose one less)
