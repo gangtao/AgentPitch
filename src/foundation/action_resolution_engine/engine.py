@@ -56,8 +56,8 @@ PRESSURE_RADIUS = 3.0
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 12.0
-FINISHING_BY_LENGTH = 1.9
+FINISHING = 13.0
+FINISHING_BY_LENGTH = 2.1
 PASS_PRESSURE_RANGE = 3.0
 # Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
 CLEAR_BASE_DISTANCE = 20.0

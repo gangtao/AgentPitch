@@ -304,8 +304,13 @@ def main() -> int:
     parser.add_argument("--minutes", type=int, default=10)
     parser.add_argument("--players", action="store_true", help="only player settings")
     parser.add_argument("--team", action="store_true", help="only team settings")
+    parser.add_argument("--part", metavar="N/OF", help="only this share of the settings")
     args = parser.parse_args()
     jobs = _jobs(args.settings, True if args.players else False if args.team else None, args.matches, args.minutes)
+    if args.part:
+        part, of = map(int, args.part.split("/"))
+        mine = set(list(dict.fromkeys(job[:6] for job in jobs))[part - 1::of])
+        jobs = [job for job in jobs if job[:6] in mine]
     found: dict[tuple, list[tuple[float | None, float | None]]] = {job[:6]: [] for job in jobs}
     left = {key: args.matches for key in found}
     with ProcessPoolExecutor(initializer=_quiet) as pool:
