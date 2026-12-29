@@ -50,6 +50,7 @@ RESTART_STUCK_TICKS = 10
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
 RUN_UP_TICKS = 8
+BRAKING = 7.0            # m/s² of a man who runs and has to stop
 # How long a man who was fouled stays down.
 DOWN_SECONDS = 1.5
 RESTART_GRACE_TICKS = 100
@@ -1121,11 +1122,12 @@ class ActionResolutionEngine:
             goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
             away = math.dist(goal, spot) or 1.0
             walk["nearest"] = math.inf      # the run-up is a new way to the ball
-            return self._walk_to(taker, (spot[0] - (goal[0] - spot[0]) / away * RUN_UP, spot[1] - (goal[1] - spot[1]) / away * RUN_UP))
-        dx, dy = spot[0] - taker["position"][0], spot[1] - taker["position"][1]
-        if not (steps_back and RESTART_ARRIVAL_RADIUS < math.hypot(dx, dy) < RUN_UP + 1.0):
-            return self._walk_to(taker, spot)       # he slows down in time and does not run past the ball
-        return Move(dx=dx, dy=dy, speed=1.0)
+            start = (spot[0] - (goal[0] - spot[0]) / away * RUN_UP, spot[1] - (goal[1] - spot[1]) / away * RUN_UP)
+            walk["runs_up"] = walk["kicker"] if math.dist(taker["position"], start) < 0.6 else None        # he stands behind the ball, ready for his run-up
+            return self._walk_to(taker, start)
+        if walk.get("runs_up") == walk["kicker"]:
+            return Move(dx=spot[0] - taker["position"][0], dy=spot[1] - taker["position"][1], speed=1.0)
+        return self._walk_to(taker, spot)       # he slows down in time and does not run past the ball
 
     @staticmethod
     def _walk_to(player: dict, spot: tuple[float, float]) -> Any:
@@ -1258,16 +1260,18 @@ class ActionResolutionEngine:
             return
         kicker, spot = walk["kicker"], walk["spot"]
         pos = self.gsm.state.players[kicker]["position"]
-        arrived = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 <= RESTART_ARRIVAL_RADIUS
-        waited = tick - walk["tick"]
-        # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
         away = math.dist(pos, spot)
+        waited = tick - walk["tick"]
+        # In his run-up he kicks when he is at the ball: he neither stops there nor runs past it.
+        runs_up = walk.get("runs_up") == kicker
+        arrived = away <= (0.8 if runs_up else RESTART_ARRIVAL_RADIUS)
+        # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
         if away < walk.get("nearest", math.inf) - 0.05 or walk.get("runner") != kicker:
             walk.update(nearest=away, progress=tick, runner=kicker)
         limit = self._sim_float("restart_walk_max_ticks", 80)
         on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
         overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
-        if arrived and waited >= walk.get("wait", 0) or overdue:
+        if arrived and waited >= walk.get("wait", 0) - (RUN_UP_TICKS if runs_up else 0) or overdue:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
@@ -2539,7 +2543,7 @@ class ActionResolutionEngine:
                           exclude_role: str | None = None,
                           prefer_role: str | None = None,
                           exclude_pid: str | None = None) -> str | None:
-        """Pick the team player nearest to `spot` to take a restart.
+        """Pick the team player who is at `spot` first to take a restart. Whoever runs away from it has to stop first.
 
         - `prefer_role`: if any team player matches this role, choose the
           nearest of those (used for goal kicks → prefer GK).
@@ -2549,6 +2553,15 @@ class ActionResolutionEngine:
         """
         if not isinstance(self.gsm.state.players, dict):
             return None
+        rate = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "tick_rate", 10)
+        if not isinstance(rate, (int, float)):
+            rate = 10
+
+        def way(p: dict) -> float:
+            (x, y), (vx, vy) = p.get("position", (0.0, 0.0)), p.get("velocity", (0.0, 0.0))
+            slows = math.hypot(vx, vy) * rate * rate / (2.0 * BRAKING)       # ticks until he stands, halved
+            return math.hypot(x + vx * slows - spot[0], y + vy * slows - spot[1])
+
         candidates = []
         for pid, p in self.gsm.state.players.items():
             if p.get("team") != team or not _player_available(p) or pid == exclude_pid:
@@ -2556,8 +2569,7 @@ class ActionResolutionEngine:
             role = p.get("role")
             if exclude_role is not None and role == exclude_role:
                 continue
-            ppos = p.get("position", (0.0, 0.0))
-            d = ((ppos[0] - spot[0]) ** 2 + (ppos[1] - spot[1]) ** 2) ** 0.5
+            d = way(p)
             preferred = (prefer_role is not None and role == prefer_role)
             # Sort key: preferred role first, then nearest, then pid for stability.
             candidates.append(((0 if preferred else 1), d, pid))
@@ -2566,9 +2578,7 @@ class ActionResolutionEngine:
             for pid, p in self.gsm.state.players.items():
                 if p.get("team") != team or not _player_available(p):
                     continue
-                ppos = p.get("position", (0.0, 0.0))
-                d = ((ppos[0] - spot[0]) ** 2 + (ppos[1] - spot[1]) ** 2) ** 0.5
-                candidates.append((1, d, pid))
+                candidates.append((1, way(p), pid))
         if not candidates:
             return None
         candidates.sort()

@@ -273,3 +273,26 @@ def test_the_taker_does_not_run_past_the_ball(build, wait, from_):  # noqa: F811
         if are._restart_walk is None:
             break
     assert are._restart_walk is None and max(beyond) < (3.0 if wait > 20 and side < 0 else 0.6), beyond
+
+
+@pytest.mark.parametrize("kind", ["free_kick", "penalty"])
+@pytest.mark.parametrize("from_", [(52.5, 30.5), (30.0, 14.0), (22.0, 50.0), (75.0, 34.0)])
+def test_whoever_comes_late_does_not_run_through_the_ball(build, from_, kind):  # noqa: F811
+    """A taker still on his way when he may kick started his run-up at full speed, ran past the ball and came back."""
+    gsm, are, sandbox = build(seed=1)
+    _place(gsm, team_a_3=from_)
+    spot = (55.0, 30.0)
+    gsm.update_ball_position(spot)
+    are._begin_restart("team_a_3", spot, "team_a", 0, wait=40)
+    are._restart = {"type": kind}
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    ahead = []
+    for tick in range(1, 150):
+        are.resolve_tick(tick, [])
+        ahead.append(gsm.state.players["team_a_3"]["position"][0] - spot[0])
+        if are._restart_walk is None:
+            break
+    assert are._restart_walk is None
+    been_behind = next((n for n, x in enumerate(ahead) if x < 0.3), 0)
+    assert max(ahead[been_behind:]) < 0.6, ahead
