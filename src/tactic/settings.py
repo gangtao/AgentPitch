@@ -105,7 +105,7 @@ TEAM = _all(
     Setting("dribbling", "Final third", "Dribbling", "How readily players take on an opponent.", {
         "less": {"dribble": 0.5}, "normal": {}, "more": {"dribble": 2.2}}),
     Setting("shooting", "Final third", "Patience in front of goal", "Work the ball into the box, or shoot at the first chance.", {
-        "work_it_in": {"shoot": 0.024}, "normal": {}, "shoot_early": {"shoot": 0.008}}),
+        "work_it_in": {"shoot": 0.034}, "normal": {}, "shoot_early": {"shoot": 0.008}}),
     Setting("long_shots", "Final third", "Shots from distance", "Shots from outside the box.", {
         "rarely": {"long": 0.3}, "normal": {}, "often": {"long": 1.3}}),
     Setting("full_backs", "Final third", "Full-backs", "Whether they stay, follow or overlap.", {

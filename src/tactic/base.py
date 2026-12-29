@@ -1231,6 +1231,10 @@ def decide(game_state, player_state, history):
         # but not further from his own back line than in real matches, or nobody reaches him: the whole team is 26 m long
         a = min(max(a, off - 0.17 + 0.13 * T["behind"]), back + 0.2 + 0.1 * T["behind"])
     y = cy + d * H * side * wide + (bp[1] - cy) * slide
+    if upfront:
+        # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
+        near_it = max(-0.3, min(0.5, T["press"] - 0.4))
+        a, y = a + 0.5 * near_it * (ba + 0.04 - a), y + 0.6 * near_it * (bp[1] - y)
     stands_in = False
     if line in ("DM", "CM") and T["target"] is None and kicker is None and (not attacking or ba > 0.45):
         # A full-back who has gone forward leaves a gap: until he is back the nearest of the midfield stands in for him.
@@ -1374,7 +1378,7 @@ def decide(game_state, player_state, history):
                     close = 3.0     # two against one
                 if chase:
                     close = 2.5     # hunting it back at once: both on him
-                return run((to_[0] - d * close, to_[1] + (gy - to_[1]) * 0.18), 0.95 if mine > 9 and (chase or ba < 0.35) else 0.6)
+                return run((to_[0] - d * close, to_[1] + (gy - to_[1]) * 0.18), 0.95 if chase and mine > 4.0 or mine > 9 and ba < 0.35 else 0.6)
             if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < (25.0 if chase else 18.0):
                 # one more: he closes the side the ball could go to
                 turn = 1.0 if pos[1] > cp[1] else -1.0
