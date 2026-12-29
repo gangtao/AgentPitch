@@ -549,3 +549,36 @@ def test_a_hurt_player_asks_for_his_change():
     result = sandbox.execute(me, state, told, [])
     assert result.status.name == "SUCCESS", result.error_message
     assert type(result.action).__name__ == "Substitute" and result.action.on == "team_a_12"
+
+
+# Two sides in a settled attack of team_a from left to right; the last defenders stand at `line`.
+def _sides(line: float, forward: float, ball=(60.0, 40.0)):
+    ours = [(30, 34), (55, 8), (45, 26), (45, 42), (55, 60), (58, 24), (56, 34), ball, (line - 6, 10), (forward, 34), (line - 6, 58)]
+    theirs = [(max(100.0, line + 1), 36), (line, 50), (line, 40), (line, 28), (line, 18), (line - 9, 52), (line - 9, 42), (line - 9, 30), (line - 9, 16), (52, 38), (52, 30)]
+    return ours, theirs
+
+
+@pytest.mark.parametrize("line, forward, way", [
+    (80.0, 84.0, -1),       # 4 m offside
+    (98.0, 102.0, -1),      # behind the keeper, as after a cross that was cleared
+])
+def test_a_forward_who_is_offside_comes_back_at_once(line, forward, way):
+    for action in _one_man(9, *_sides(line, forward), (60.0, 40.0), "team_a_7", ticks=20):
+        assert type(action).__name__ == "Move" and action.dx * way > 0 and action.speed > 0.4
+
+
+def test_nobody_runs_in_behind_where_there_is_no_room():
+    """The last defenders stand 6 m from their goal: he moves about in the box, and never beyond them."""
+    text = "players: {ST: {runs_in_behind: often}}"
+    for action in _one_man(9, *_sides(99.0, 98.0), (60.0, 40.0), "team_a_7", ticks=150, more=text):
+        assert type(action).__name__ != "Move" or action.dx * action.speed < 0.45
+
+
+def test_the_striker_waits_up_front_and_the_shadow_striker_drops_off():
+    """4-2-3-1 with the ball, 4-4-2 without it: the number ten joins the striker, but it is the striker who stays near their last men."""
+    ours = [(5, 34), (16, 14), (14, 28), (14, 40), (16, 54), (24, 26), (50, 36), (24, 42), (26, 12), (50, 30), (26, 56)]
+    theirs = [(100, 34), (56, 58), (54, 40), (54, 28), (56, 10), (40, 20), (38, 50), (28, 34), (20, 10), (18, 36), (20, 58)]
+    more = "formation_without_ball: 4-4-2"
+    ten, striker = (_one_man(k, ours, theirs, (28.0, 34.0), "team_b_7", formation="4-2-3-1", more=more)[0] for k in (6, 9))
+    ahead = [a.dx * a.speed if type(a).__name__ == "Move" else 0.0 for a in (ten, striker)]
+    assert ahead[0] < 0 and ahead[0] < ahead[1] - 0.05
