@@ -239,3 +239,37 @@ def test_the_taker_waits_behind_the_ball_and_runs_up_once(build, spot, from_):  
         assert are._restart_walk is None or tick < 30 or away[-1] < 0.6 or gsm.state.players[kicker]["position"][0] < ball[0], "not past the ball"
     waiting = away[-30:-12]
     assert max(waiting) - min(waiting) < 0.3 and 1.5 < waiting[0] < 3.5, away
+
+
+def test_who_is_fouled_goes_down_and_a_team_mate_takes_the_kick(build):  # noqa: F811
+    """He used to run on for some metres and come back to take it himself."""
+    gsm, are, sandbox = build(seed=1)
+    _place(gsm, team_a_2=(50.0, 30.0), team_a_3=(44.0, 34.0), team_b_2=(50.8, 30.0))
+    gsm.state.players["team_a_2"]["velocity"] = (0.8, 0.0)
+    gsm.transfer_possession(None, "team_a_2")
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Move(dx=1.0, dy=0.0, speed=1.0) if pid == "team_a_2" else Hold()
+    snap, records = are.gsm.build_tick_snapshot(), {}
+    are._resolve_foul("team_b_2", "team_a_2", snap, 0, records)
+    assert records["system"]["kicker_id"] == "team_a_3"
+    for tick in range(1, 12):
+        are.resolve_tick(tick, [])
+    assert math.dist(gsm.state.players["team_a_2"]["position"], (50.0, 30.0)) < 1.0
+
+
+@pytest.mark.parametrize("wait, from_", [(10, (62.0, 30.0)), (10, (40.0, 20.0)), (75, (95.0, 60.0))])
+def test_the_taker_does_not_run_past_the_ball(build, wait, from_):  # noqa: F811
+    gsm, are, sandbox = build(seed=1)
+    _place(gsm, team_a_3=from_)
+    spot = (55.0, 30.0)
+    gsm.update_ball_position(spot)
+    are._begin_restart("team_a_3", spot, "team_a", 0, wait=wait)
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    side, beyond = (1 if from_[0] < spot[0] else -1), []
+    for tick in range(1, 150):
+        are.resolve_tick(tick, [])
+        beyond.append((gsm.state.players["team_a_3"]["position"][0] - spot[0]) * side)
+        if are._restart_walk is None:
+            break
+    assert are._restart_walk is None and max(beyond) < (3.0 if wait > 20 and side < 0 else 0.6), beyond
