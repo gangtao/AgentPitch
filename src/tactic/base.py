@@ -482,7 +482,7 @@ def decide(game_state, player_state, history):
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
-                    gain += 0.06 * (min(2.5, T["serve"]) - 1.0)      # a cross by another name
+                    gain += 0.06 * (min(2.5, T["serve"]) - 1.0) + (0.07 * T["early"] if ba < 0.86 else 0.0)      # a cross by another name
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
@@ -1081,10 +1081,10 @@ def decide(game_state, player_state, history):
                 best, bs = None, 0.0
                 for q, p in mates:
                     t = p["position"]
-                    if adv(t) < 0.74 or abs(t[1] - gy) > 12 or adv(t) > max(off, ba) + T["slack"]:
+                    if adv(t) < 0.74 - 0.05 * T["early"] or abs(t[1] - gy) > 12 or adv(t) > max(off, ba) + T["slack"]:
                         continue
                     if adv(t) < 0.88:
-                        t = (t[0] + d * min(6.0, 100.0 * (0.89 - adv(t))), t[1])      # ahead of the man who runs in
+                        t = (t[0] + d * min(6.0 + 5.0 * T["early"], 100.0 * (0.89 - adv(t))), t[1])      # ahead of the man who runs in
                     run_in = adv(p["position"]) < 0.88
                     air = 0.5 + 0.035 * (p.get("heading", 10) - 10) + 0.05 * min(4.0, near_opp(t))
                     m = lane(pos, t)
@@ -1093,7 +1093,7 @@ def decide(game_state, player_state, history):
                         s = s * xg(t) * T["serve"] * (1.0 - 0.8 * smothered(t))
                         if s > bs:
                             best, bs = (t if run_in else ahead_of(p, loft), loft), s
-                if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.02 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
+                if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.04 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
             step = (pos[0] + d * (6.0 if adv(pos) < 0.93 else 1.5), pos[1] + (gy - pos[1]) * tilt)
             if alone:
