@@ -1,4 +1,4 @@
-"""Issue #220 — tiredness, injuries and fouls follow the length of the match."""
+"""Issue #220 — tiredness, injuries and goals follow the length of the match."""
 import pytest
 
 from src.foundation.action import Move
@@ -32,10 +32,16 @@ def test_players_tire_more_slowly_in_a_longer_match(build):  # noqa: F811
     assert lost[18] > 0 and lost[36] == pytest.approx(lost[18] / 2, rel=0.1)
 
 
-def test_fouls_get_rarer_per_minute_but_not_more_frequent_in_short_matches(build):  # noqa: F811
-    chance = {}
-    for minutes in (5, 18, 45):
+def test_scoring_is_easier_the_shorter_the_match(build):  # noqa: F811
+    """Fewer chances, as many goals (#319)."""
+    ease = {}
+    for minutes in (9, 18, 45, 90):
         gsm, are, _ = build()
         _length(gsm, minutes)
-        chance[minutes] = are._foul_probability(0.3, "team_b_3", 1.0)
-    assert chance[5] == chance[18] > chance[45] > 0.4 * chance[18]
+        ease[minutes] = are._finishing()
+    assert ease[9] > ease[18] > ease[45] > ease[90] > 0.3
+    gsm, are, _ = build()
+    _length(gsm, 18, reference=0.0)
+    assert are._finishing() == 1.0, "switched off: as the physics have it"
+
+
