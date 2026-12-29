@@ -1233,7 +1233,7 @@ def decide(game_state, player_state, history):
         # but not further from his own back line than in real matches, or nobody reaches him: the whole team is 26 m long
         a = min(max(a, off - 0.17 + 0.13 * T["behind"]), back + 0.2 + 0.1 * T["behind"])
     y = cy + d * H * side * wide + (bp[1] - cy) * slide
-    if upfront:
+    if line == "ST" and not attacking:
         # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
         near_it = max(-0.3, min(0.5, T["press"] - 0.4))
         a, y = a + 0.8 * near_it * (ba + 0.04 - a), y + 0.9 * near_it * (bp[1] - y)
@@ -1461,13 +1461,14 @@ def decide(game_state, player_state, history):
                 spot = (best[0] - d * loose_, best[1] + (gy - best[1]) * 0.08)
                 # nobody leaves his line for a man who is dropping off: he is somebody else's
                 # (a side that marks tightly steps out a little further, a loose one less)
-                ahead = adv(spot) - a - max(0.0, (LEAVE if line in ("CB", "FB", "WB") else 0.06) + 0.08 * (T["mark"] - 0.55)) - 0.4 * T["man"]
+                ahead = adv(spot) - a - max(0.0, (LEAVE if line in ("CB", "FB", "WB") else 0.06) + 0.16 * (T["mark"] - 0.55)) - 0.4 * T["man"]
                 if ahead > 0.0 and (not hunt or line in ("CB", "FB", "WB")):
                     spot = (spot[0] - d * W * ahead, spot[1])
                 if line in ("CB", "FB", "WB") and T["man"] == 0.0:
                     # The four are one line and drop or step up together, so that nobody plays the striker onside.
                     # Sideways each goes towards his man, but the chain does not tear.
-                    spot = (spot[0] + d * W * max(0.0, a - 0.012 - adv(spot)), home[1] + max(-5.0, min(5.0, spot[1] - home[1])))
+                    aside = 5.0 + 5.0 * (T["mark"] - 0.55)
+                    spot = (spot[0] + d * W * max(0.0, a - 0.012 - adv(spot)), home[1] + max(-aside, min(aside, spot[1] - home[1])))
                 late = (adv(pos) - adv(spot)) * W
                 if late > (1.5 if line in ("CB", "FB", "WB") else 3.0):
                     return run(spot, min(0.9, HURRY + 0.05 * late))
