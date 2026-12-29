@@ -1011,20 +1011,23 @@ speedPill.addEventListener("click", (e) => {
     b.classList.toggle("active", b === btn));
 });
 
+// A click with the mouse does not keep the keys on that button: Space goes on playing.
+document.querySelector(".body")?.addEventListener("click", (e) => { if (e.detail) e.target.closest("button")?.blur(); });
+
 window.addEventListener("keydown", (e) => {
-  // Skip when focus is in any text-input element — otherwise this handler
-  // eats space (and arrow keys) inside textareas, name inputs, the LLM
-  // prompt box, etc. `INPUT` covers `<input>`; `TEXTAREA` covers
-  // `<textarea>`; isContentEditable covers contenteditable divs.
+  // Only while the pitch is on the screen, and not where the key is needed for something else:
+  // in fields, and on a control that was reached with the keyboard. The timeline is a field too,
+  // but the keys mean the same there.
   const t = e.target;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (!canvas.offsetParent || e.defaultPrevented) return;
+  if (t && t !== scrub && t.matches?.("input, textarea, select, [contenteditable]")) return;
   if (e.code === "Space") {
+    if (t && t !== playPauseBtn && t.matches?.("button:focus-visible, a:focus-visible")) return;
     e.preventDefault();
     playPauseBtn.click();
-  } else if (e.code === "ArrowLeft") {
-    _goTo(currentTick - (e.shiftKey ? 500 : 1));
-  } else if (e.code === "ArrowRight") {
-    _goTo(currentTick + (e.shiftKey ? 500 : 1));
+  } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+    e.preventDefault();
+    _goTo(currentTick + (e.shiftKey ? 500 : 1) * (e.code === "ArrowLeft" ? -1 : 1));
   } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setView(!_view3D);
   } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1514,6 +1517,7 @@ function _filterRow(ev) {
 
 function renderEventRows() {
   eventList.innerHTML = "";
+  _nearRow = null;
   const visible = _eventRows.filter(_filterRow);
   eventsCount.textContent = `${visible.length}/${_eventRows.length}`;
   if (visible.length === 0) {
@@ -1555,6 +1559,16 @@ function renderEventRows() {
   }
 }
 
+// Up and down go from event to event, as a click on them does.
+eventList.addEventListener("keydown", (e) => {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
+  const rows = step ? [...eventList.querySelectorAll(".evt[data-tick]")] : [];
+  if (rows.length === 0) return;
+  e.preventDefault();
+  const at = rows.indexOf(eventList.querySelector(".evt.selected") || eventList.querySelector(".evt.proximity"));
+  rows[Math.max(0, Math.min(rows.length - 1, at + step))].click();
+});
+
 filterPills.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-filter]");
   if (!btn) return;
@@ -1564,9 +1578,9 @@ filterPills.addEventListener("click", (e) => {
   renderEventRows();
 });
 
+let _nearRow = null;
 window.addEventListener("renderer:tickChanged", (e) => {
   const t = e.detail.tick;
-  eventList.querySelectorAll(".evt.proximity").forEach((el) => el.classList.remove("proximity"));
   const items = [...eventList.querySelectorAll(".evt[data-tick]")];
   if (items.length === 0) return;
   let closest = items[0];
@@ -1575,7 +1589,12 @@ window.addEventListener("renderer:tickChanged", (e) => {
     const d = Math.abs(parseInt(item.dataset.tick) - t);
     if (d < closestDist) { closest = item; closestDist = d; }
   }
+  if (closest === _nearRow) return;
+  _nearRow?.classList.remove("proximity");
+  _nearRow = closest;
   closest.classList.add("proximity");
+  // Somebody is reading: do not pull the list away.
+  if (playing && eventList.matches(":hover")) return;
   // A jump along the timeline takes the feed with it at once.
   closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "instant" });
 });

@@ -252,11 +252,11 @@
               </div>
 
               <div class="scrub">
-                <button class="scrub-btn play" id="play-pause" title="Play/pause (Space)">▶</button>
+                <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" aria-label="Play or pause (Space)">▶</button>
                 <div class="scrub-track" id="scrub-track">
                   <div class="scrub-fill" id="scrub-fill"></div>
                   <div class="scrub-markers" id="scrub-markers"></div>
-                  <input type="range" id="scrub-bar" min="0" max="0" value="0">
+                  <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline">
                 </div>
                 <div class="tick-count" id="tick-display">T0000 / 0000</div>
                 <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch">
@@ -283,7 +283,7 @@
                   <button data-filter="team_b">Away</button>
                 </div>
               </div>
-              <div class="events-list" id="event-log-list">
+              <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them">
                 <div class="evt placeholder">(no events yet)</div>
               </div>
             </div>

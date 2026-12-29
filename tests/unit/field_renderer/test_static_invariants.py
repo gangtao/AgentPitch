@@ -113,3 +113,27 @@ def test_a_match_is_loaded_only_by_its_own_page():
     js = (STATIC / "app.js").read_text(encoding="utf-8")
     assert not re.search(r"^bootstrap\(\);", js, re.M)
     assert "window.reloadLiveViewer()" in (STATIC / "matches.js").read_text(encoding="utf-8")
+
+
+def _between(path, start, end):
+    text = path.read_text(encoding="utf-8")
+    i = text.index(start)
+    return " ".join(text[i:text.index(end, i)].split())
+
+
+VIEWER = STATIC.parents[3] / "tools" / "match-viewer.html"
+
+
+@pytest.mark.parametrize("start, end", [
+    ("// A click with the mouse does not keep", "// Event Log (ticker)"),
+    ("let _nearRow = null;", "// ── Goal flash overlay"),
+    ("// Up and down go from event to event", "let _nearRow = null;"),
+])
+def test_both_viewers_answer_the_same_keys(start, end):
+    assert _between(STATIC / "app.js", start, end) == _between(VIEWER, start, end)
+
+
+def test_the_keys_of_the_replay_stay_away_from_other_pages():
+    """Space did not press a button that was reached with the keyboard, on any page of the app."""
+    keys = _between(STATIC / "app.js", "// A click with the mouse does not keep", "// Event Log (ticker)")
+    assert "!canvas.offsetParent" in keys and "button:focus-visible" in keys and "select" in keys

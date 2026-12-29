@@ -688,9 +688,14 @@ html, body {
 .events-list::-webkit-scrollbar-track { background: var(--panel); }
 .events-list::-webkit-scrollbar-thumb { background: var(--line-2); }
 
+/* Reached with the keyboard: the same amber frame everywhere in the viewer. */
+.speed-pill button:focus-visible, .scrub-btn:focus-visible, .events-list:focus-visible, .events-collapse-btn:focus-visible,
+.filter-pills button:focus-visible, #stats-toggle:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; }
+.scrub-track:has(#scrub-bar:focus-visible) { outline: 1px solid var(--a); outline-offset: 4px; }
+
 .evt {
   display: grid;
-  grid-template-columns: 56px 18px 1fr;
+  grid-template-columns: 30px 18px 1fr;
   gap: 8px;
   align-items: baseline;
   padding: 5px 14px;
