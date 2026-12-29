@@ -35,7 +35,7 @@ The Game rules page controls simulation physics and rules for every match. These
 
 A match is simulated in fewer minutes than the 90 it stands for. Ball and players always move at real speed and teams play at a natural pace, so a short match has fewer of everything: at the default of **18 minutes** about a quarter of the fouls and corners and half of the shots of a real match. Only two things do not depend on the length:
 
-- **Goals.** A match brings about as many as a real one, whatever its length, because scoring is easier the shorter it is: shots go nearer to where they were aimed, and keepers save fewer of them, above all from close range. **Goals** (`goals_level`, default `1`) makes it easier or harder.
+- **Goals.** A match brings about as many as a real one, whatever its length, because scoring is easier the shorter it is: shots go nearer to where they were aimed, and keepers save fewer of them, above all from close range. On a small pitch chances come all the time, so shots get less help there, and none on the 60 m of the five-a-side matches. **Goals** (`goals_level`, default `1`) makes it easier or harder.
 - **Tiredness and injuries.** After 18 minutes players are as tired as after 90, and as many get hurt.
 
 What to know when you change it:

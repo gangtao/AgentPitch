@@ -45,3 +45,14 @@ def test_scoring_is_easier_the_shorter_the_match(build):  # noqa: F811
     assert are._finishing() == 1.0, "switched off: as the physics have it"
 
 
+
+
+def test_a_small_pitch_needs_no_help(build):  # noqa: F811
+    """Five a side on 60 m: chances come all the time. Helped like the big pitch, a match ended 10:8."""
+    ease = {}
+    for length in (60.0, 80.0, 105.0):
+        gsm, are, _ = build()
+        _length(gsm, 18)
+        gsm.state.field["team_a_goal_x"], gsm.state.field["team_b_goal_x"] = 0.0, length
+        ease[length] = are._finishing()
+    assert ease[60.0] == 1.0 < ease[80.0] < ease[105.0]
