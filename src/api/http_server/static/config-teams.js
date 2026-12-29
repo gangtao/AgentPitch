@@ -503,4 +503,3 @@ window.configTeamsTab = {
   },
   edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList,
 };
-console.log('[config-teams] module loaded');

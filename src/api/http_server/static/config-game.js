@@ -468,7 +468,6 @@ function mount(element, initialValues = {}) {
   renderGameTab();
   _emitDirtyChangedEvent();
 
-  console.log('[config-game] Mounted with values:', savedValues);
 }
 
 function unmount() {
@@ -478,7 +477,6 @@ function unmount() {
   isDirty = false;
   isValid = true;
 
-  console.log('[config-game] Unmounted');
 }
 
 function getDirty() {
@@ -526,7 +524,6 @@ function reset() {
   _updateDirtyState();
   validateAllFields();
 
-  console.log('[config-game] Reset to defaults');
 }
 
 function _getAllFieldKeys() {
@@ -549,4 +546,3 @@ window.configGameTab = {
   saved
 };
 
-console.log('[config-game] Config Game tab module loaded');

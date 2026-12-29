@@ -657,7 +657,6 @@ function mount(element, initialValues = {}) {
   const route = parseMatchSubRoute();
   renderSubView(route.subView, route.name);
 
-  console.log('[config-match] Mounted with sub-view:', route.subView, route.name);
 }
 
 function unmount() {
@@ -672,7 +671,6 @@ function unmount() {
   currentSubView = 'list';
   currentConfigName = null;
 
-  console.log('[config-match] Unmounted');
 }
 
 function getDirty() {
@@ -781,4 +779,3 @@ window.configMatchTab = {
   askDelete,
 };
 
-console.log('[config-match] Config Match tab module loaded');

@@ -580,7 +580,6 @@ function handleAddCustomProvider() {
   _updateDirtyState();
   renderLLMTab();
 
-  console.log(`[config-llm] Added custom provider: ${sanitizedName}`);
 }
 
 function handleRemoveProvider(providerName) {
@@ -604,7 +603,6 @@ function handleRemoveProvider(providerName) {
   _updateDirtyState();
   renderLLMTab();
 
-  console.log(`[config-llm] Removed custom provider: ${providerName}`);
 }
 
 // Sync both .dot-status spans (connection-row + panel header) for a provider.
@@ -735,7 +733,6 @@ function mount(element, initialValues = {}) {
   renderLLMTab();
   _emitDirtyChangedEvent();
 
-  console.log('[config-llm] Mounted with values:', savedValues);
 }
 
 function unmount() {
@@ -749,7 +746,6 @@ function unmount() {
   isDirty = false;
   isValid = true;
 
-  console.log('[config-llm] Unmounted');
 }
 
 function getDirty() {
@@ -810,7 +806,6 @@ function reset() {
   _updateDirtyState();
   validateAllProviders();
 
-  console.log('[config-llm] Reset to defaults');
 }
 
 // ── Module Exports ──────────────────────────────────────────────
@@ -874,4 +869,3 @@ window.configLLMTab = {
   fetchModelsForProvider,
 };
 
-console.log('[config-llm] Config LLM tab module loaded');

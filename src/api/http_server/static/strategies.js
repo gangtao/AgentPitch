@@ -295,7 +295,7 @@ function renderEditor() {
   const strategiesSection = document.getElementById('section-strategies');
   if (!strategiesSection || !editorData) return;
 
-  const dirtyIndicator = isDirty ? ' ●modified' : '';
+  const dirtyIndicator = isDirty ? ' ● changed' : '';
   if (editorData.language === 'tactic') return renderTacticEditor(strategiesSection, dirtyIndicator);
 
   strategiesSection.innerHTML = `
@@ -485,7 +485,7 @@ function updateDirtyState() {
 function updateEditorHeader() {
   const headerEl = document.querySelector('.strategy-name');
   if (headerEl && editorData) {
-    const dirtyIndicator = isDirty ? ' ●modified' : '';
+    const dirtyIndicator = isDirty ? ' ● changed' : '';
     headerEl.textContent = `${editorData.name}${dirtyIndicator}`;
   }
 }
@@ -723,7 +723,6 @@ async function handleSave() {
     // Show brief "Saved" feedback
     showSavedFeedback();
 
-    console.log(`[strategies.js] Successfully saved strategy: ${editorData.name}`);
 
   } catch (error) {
     console.error('[strategies.js] Failed to save strategy:', error);
@@ -1948,7 +1947,6 @@ async function handleBlankSave() {
     }
 
     const result = await response.json();
-    console.log(`[strategies.js] Successfully created strategy: ${name}`);
 
     // Clear blank-form dirty flag — the strategy is now persisted, so the
     // "discard unsaved work?" prompt would be a lie if the user leaves.
@@ -2213,7 +2211,6 @@ async function handleLLMAccept() {
     }
 
     const result = await response.json();
-    console.log(`[strategies.js] Successfully created strategy from LLM: ${name}`);
 
     // Clear LLM-form state — the work is now persisted, so leaving the
     // workflow should NOT trigger the "discard unsaved" modal. (The form
@@ -2272,7 +2269,6 @@ function openDeleteStrategyConfirm(strategyName) {
       }
       ctx.close();
       await loadStrategies();
-      console.log(`[strategies.js] Successfully deleted strategy: ${strategyName}`);
     },
   });
 }
@@ -2286,7 +2282,6 @@ function updateSubtitle(subtitle) {
 
 // ── Main Section API ────────────────────────────────────────────
 function activate(route = {}) {
-  console.log('[strategies.js] Activating with route:', route);
 
   // Parse route and render appropriate sub-view
   const { subView, strategyName } = parseRoute(route);
@@ -2353,7 +2348,6 @@ function deactivate() {
   // user navigates to a different top-level section.
   removeBackButton();
 
-  console.log('[strategies.js] Deactivated strategies section');
 }
 
 // ── Export Section Object ───────────────────────────────────────
@@ -2402,4 +2396,3 @@ window.handleLLMModelChange = handleLLMModelChange;
 window.switchBlankLanguage = switchBlankLanguage;
 window.switchLLMLanguage = switchLLMLanguage;
 
-console.log('[strategies.js] Strategies section module loaded (Phase 3a)');

@@ -346,10 +346,7 @@ function renderReplaySubView(matchId) {
   // Tell app.js to re-fetch for THIS match (its bootstrap only ran once at
   // page load; without this call the viewer keeps showing whichever match
   // was active at initial load).
-  console.log(`[matches.js] renderReplaySubView called for: ${matchId}`);
-  console.log(`[matches.js] window.reloadLiveViewer is: ${typeof window.reloadLiveViewer}`);
   if (typeof window.reloadLiveViewer === 'function') {
-    console.log(`[matches.js] calling window.reloadLiveViewer()...`);
     window.reloadLiveViewer();
   } else {
     console.error(`[matches.js] reloadLiveViewer NOT DEFINED — app.js didn't expose it. Stale cached app.js?`);
@@ -455,7 +452,6 @@ function openDeleteConfirm(matchId) {
       }
       ctx.close();
       await loadMatches();
-      console.log(`[matches.js] Successfully deleted match: ${matchId}`);
     },
   });
 }
@@ -469,7 +465,6 @@ function updateSubtitle(subtitle) {
 
 // ── Main Section API ────────────────────────────────────────────
 function activate(route = {}) {
-  console.log('[matches.js] Activating with route:', route);
 
   // Parse route and render appropriate sub-view
   const { subView, matchId } = parseRoute(route);
@@ -496,7 +491,6 @@ function deactivate() {
   dismissOpenDeleteConfirmModal();
   removeReplayBackButton();
 
-  console.log('[matches.js] Deactivated matches section');
 }
 
 // ── Export Section Object ───────────────────────────────────────
@@ -516,4 +510,3 @@ window.openDeleteConfirm = openDeleteConfirm;
 // modals.js helper wires its own event listeners; no inline onclick refs
 // remain to need a window-global.
 
-console.log('[matches.js] Matches section module loaded (Phase 3a)');

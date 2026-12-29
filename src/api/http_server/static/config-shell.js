@@ -295,7 +295,6 @@ async function activate({ section, subsection } = {}) {
   // Activate the initial tab
   activateTab(initialTab, route.subtab);
 
-  console.log('[config-shell] Activated with tab:', initialTab);
 }
 
 function deactivate() {
@@ -308,7 +307,6 @@ function deactivate() {
   gameTabBtn = llmTabBtn = storageTabBtn = matchTabBtn = teamsTabBtn = null;
   resetBtn = discardBtn = saveBtn = null;
 
-  console.log('[config-shell] Deactivated');
 }
 
 // ── Action Handlers ─────────────────────────────────────────────
@@ -332,7 +330,6 @@ async function handleSave() {
       await window.configTeamsTab.save();
     }
   } else {
-    console.log(`[config-shell] Save not implemented for ${currentTab} tab`);
   }
 }
 
@@ -346,7 +343,6 @@ async function handleGameSave() {
     const values = window.configGameTab.getValues();
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
 
-    console.log('[config-shell] Saving Game tab values:', values);
 
     const response = await fetch(`${apiBase}/api/config/game`, {
       method: 'PUT',
@@ -358,7 +354,6 @@ async function handleGameSave() {
 
     if (response.ok) {
       const result = await response.json();
-      console.log('[config-shell] Game save successful:', result);
 
       // Fire saved event
       window.dispatchEvent(new CustomEvent('config:gameSaved', {
@@ -396,7 +391,6 @@ async function handleStorageSave() {
     const values = window.configStorageTab.getValues();
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
 
-    console.log('[config-shell] Saving Storage tab values:', values);
 
     const response = await fetch(`${apiBase}/api/config/storage`, {
       method: 'PUT',
@@ -408,7 +402,6 @@ async function handleStorageSave() {
 
     if (response.ok) {
       const result = await response.json();
-      console.log('[config-shell] Storage save successful:', result);
 
       // Fire saved event
       window.dispatchEvent(new CustomEvent('config:storageSaved', {
@@ -453,7 +446,6 @@ async function handleLLMSave() {
     const values = window.configLLMTab.getValues();
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
 
-    console.log('[config-shell] Saving LLM tab values:', values);
 
     const response = await fetch(`${apiBase}/api/config/llm`, {
       method: 'PUT',
@@ -465,7 +457,6 @@ async function handleLLMSave() {
 
     if (response.ok) {
       const result = await response.json();
-      console.log('[config-shell] LLM save successful:', result);
 
       // Fire saved event
       window.dispatchEvent(new CustomEvent('config:llmSaved', {
@@ -500,7 +491,6 @@ function handleResetToDefaults() {
   if (currentTab === 'game' || currentTab === 'storage' || currentTab === 'llm' || currentTab === 'match' || currentTab === 'teams') {
     showResetConfirmModal();
   } else {
-    console.log(`[config-shell] Reset not implemented for ${currentTab} tab`);
   }
 }
 
@@ -508,7 +498,6 @@ function handleDiscardChanges() {
   if (currentTab === 'game' || currentTab === 'storage' || currentTab === 'llm' || currentTab === 'match' || currentTab === 'teams') {
     showDiscardConfirmModal();
   } else {
-    console.log(`[config-shell] Discard not implemented for ${currentTab} tab`);
   }
 }
 
@@ -521,7 +510,6 @@ function handleValidationErrors(errors) {
 
 function showActionFeedback(message, type = 'success') {
   // Simple feedback - could be enhanced with proper toast/notification system
-  console.log(`[config-shell] ${type}: ${message}`);
 
   // Update action row with temporary feedback
   if (actionRow) {
@@ -544,7 +532,6 @@ async function refetchConfigData() {
   try {
     configData = null; // Clear cache
     await fetchConfigData(); // Re-fetch
-    console.log('[config-shell] Config cache refreshed');
   } catch (e) {
     console.warn('[config-shell] Failed to refresh config cache:', e);
   }
@@ -709,7 +696,6 @@ async function handleGameSaved() {
   try {
     configData = null; // Clear cache
     await fetchConfigData(); // Re-fetch
-    console.log('[config-shell] Config cache refreshed after save');
   } catch (e) {
     console.warn('[config-shell] Failed to refresh config cache:', e);
   }
@@ -735,4 +721,3 @@ document.addEventListener('DOMContentLoaded', () => {
   setupEventHandlers();
 });
 
-console.log('[config-shell] Config shell module loaded');

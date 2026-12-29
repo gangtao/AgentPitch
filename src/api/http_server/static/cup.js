@@ -855,7 +855,6 @@ function cupDeleteCup(cupId) {
  * @param {{ section: string, subsection: string }} route
  */
 function cupHandleRoute(route = {}) {
-  console.log('[cup.js] cupHandleRoute called with route:', route);
 
   const { subView, cupId } = parseRoute(route);
 
@@ -872,7 +871,6 @@ function cupHandleRoute(route = {}) {
  * Called when the Cup section is hidden (navigating away).
  */
 function cupOnSectionHidden() {
-  console.log('[cup.js] Cup section hidden — closing SSE');
   _stopElapsedTimer();
   _cupMatchStartTimes = {};
   closeSseSource();
@@ -904,4 +902,3 @@ if (window.appBus) {
   });
 }
 
-console.log('[cup.js] Cup section module loaded');

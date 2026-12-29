@@ -276,7 +276,6 @@ function mount(element, initialValues = {}) {
   renderStorageTab();
   _emitDirtyChangedEvent();
 
-  console.log('[config-storage] Mounted with values:', savedValues);
 }
 
 function unmount() {
@@ -286,7 +285,6 @@ function unmount() {
   isDirty = false;
   isValid = true;
 
-  console.log('[config-storage] Unmounted');
 }
 
 function getDirty() {
@@ -340,7 +338,6 @@ function reset() {
   _updateDirtyState();
   validateAllFields();
 
-  console.log('[config-storage] Reset to defaults');
 }
 
 // ── Module Exports ──────────────────────────────────────────────
@@ -352,4 +349,3 @@ window.configStorageTab = {
   reset
 };
 
-console.log('[config-storage] Config Storage tab module loaded');
