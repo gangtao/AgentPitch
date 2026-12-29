@@ -31,6 +31,7 @@ game_state = {
         path: [[Number, Number, Number]],  // loose ball: [x, y, height] every 2 ticks from now; [] while somebody has it
         possession: String | null,
         carrier_id: String | null,
+        in_hands: Boolean,          // a keeper holds it: nobody can take it off him
     },
     players: {  // all players keyed by player_id like "team_a_3"
         // player_id: {team, role, number, position: [x,y], velocity: [x,y], formation_position: [x,y], has_ball, ...attributes}
@@ -243,6 +244,10 @@ CLEARING AND DEFENDING:
   - Goalkeeper: stand on the line between the ball and the CENTRE of the goal:
     y = goal_center_y + (ball_y - goal_center_y) * my_depth / ball_depth.
     Do not copy the ball's y; that leaves you at a post with the goal open.
+  - A keeper who catches the ball, or picks it up in his own box, holds it in his hands
+    (ball.in_hands): nobody can take it off him. After 8 seconds it is a corner. He gives his
+    team 3-6 seconds to spread out, or throws it out at once if a counter is on.
+    A ball that a team-mate has just kicked to him he has to play with his feet.
   - Long shots are easy to save. From outside the penalty area prefer a pass
     that improves the chance unless you are unmarked and central.
   - Restarts are not instant: the taker runs to the ball first. Until then

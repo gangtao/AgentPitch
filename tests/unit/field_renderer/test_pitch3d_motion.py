@@ -68,6 +68,64 @@ def test_a_goal_raises_arms_on_one_side_only():
     assert players["team_b_4"]["pose"]["arms"][0]["out"] < 1.0
 
 
+def _shot(side, high, outcome="success", keeper=98.0):
+    """A shot at the goal at x = 105 from 20 m, struck in tick 20, that passes the keeper `side` metres from him in tick 28."""
+    ticks = [_tick(n, 78.0, ball=(78.0, 30.0)) for n in range(110)]
+    for n in range(20, 110):
+        there = min(n, 28 if outcome == "success" else 31) - 20
+        ticks[n].update(ball_position=[78.0 + there * 2.5, 30.0 + side * there / 8], ball_height=high * there / 8)
+    ticks[20]["actions"] = [_act("team_a_9", "Shoot")]
+    end = ticks[29 if outcome == "success" else 31]
+    end["actions"] = [_act("team_b_0", "Hold", goalkeeper_save=outcome, **({"in_hands": True} if outcome == "success" else {}))]
+    if outcome == "success":
+        for n in range(29, 110):
+            ticks[n].update(ball_position=[98.0, 30.0], ball_height=0.0, ball_possession="team_b")
+        ticks[80]["actions"] = [_act("team_b_0", "Pass", landing_pos=[60.0, 20.0])]
+    return ticks
+
+
+def _keeper(frame):
+    return frame["players"]["team_b_0"]["pose"]
+
+
+@pytest.mark.parametrize("outcome", ["success", "failed"])
+def test_the_keeper_dives_when_the_ball_is_there_not_when_it_has_gone_in(outcome):
+    before, there, down = (_keeper(f).get("tipSide", 0) for f in _frames(_shot(2.0, 1.0, outcome), [22, 28, 33], ball=(98.0, 32.0, 1.0)))
+    assert abs(before) < 0.05
+    assert 0.8 < abs(there) < 1.3 and abs(down) > 1.4
+    assert there * _keeper(_frames(_shot(-2.0, 1.0, outcome), [22, 28], ball=(98.0, 28.0, 1.0))[1])["tipSide"] < 0, "to the side the ball is on"
+
+
+def test_a_ball_straight_at_him_needs_no_dive():
+    chest, over = (_keeper(_frames(_shot(0.0, high), [28.5], ball=(98.0, 30.0, high))[0]) for high in (1.0, 2.6))
+    assert not chest.get("tipSide") and not over.get("tipSide")
+    assert over["lift"] > 0.2 > chest["lift"]
+    assert over["arms"][0]["up"] > 2 > chest["arms"][0]["up"]
+
+
+def test_he_keeps_the_ball_in_his_hands_until_he_plays_it():
+    caught, held, late, gone = _frames(_shot(2.0, 1.0), [28.5, 50, 79, 88], ball=(98.0, 30.0, 0.0))
+    assert caught["ball"][1] > 31.3, "where he caught it"
+    assert 1.0 < held["ball"][2] < 1.3 and 1.0 < late["ball"][2] < 1.3
+    assert gone["ball"][2] == 0
+
+
+def test_the_keeper_is_set_when_a_shot_can_come():
+    near, far = (_keeper(_frames([_tick(n, 40.0, ball=(x, 30.0)) for n in range(60)], list(range(20, 50)), ball=(x, 30.0, 0.0))[-1]) for x in (82.0, 40.0))
+    assert near["hip"] < far["hip"] - 0.08 and near["lean"] > far["lean"] + 0.2
+
+
+def test_who_closes_a_man_down_keeps_his_eyes_on_the_ball():
+    """Backwards at a jog: he faces the man with the ball, not the way he goes."""
+    def back(owner):
+        ticks = [_tick(n, 60.0 - 0.28 * n, ball=(57.0 - 0.28 * n, 30.0)) for n in range(60)]
+        for t in ticks:
+            t["ball_possession"] = owner
+        frames = [_frames(ticks, [n], ball=(57.0 - 0.28 * n, 30.0, 0.0))[0] for n in (40,)]
+        return frames[0]["players"]["team_b_4"]["pose"]["heading"]
+    assert abs(abs(back("team_a")) - 3.14) < 0.4
+
+
 def test_nobody_turns_round_in_an_instant():
     ticks = [_tick(n, 40.0 + 0.5 * min(n, 20) - 0.5 * max(0, n - 20)) for n in range(40)]
     headings = [f["players"]["team_a_9"]["pose"]["heading"] for f in _frames(ticks, [t / 4 for t in range(40, 140)])]

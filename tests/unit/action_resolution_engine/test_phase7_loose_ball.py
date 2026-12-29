@@ -61,8 +61,8 @@ def test_only_a_shot_that_is_caught_is_a_save(loose, distance, saved):
     engine.physics.advance_ball.return_value = {"event": "caught", "by": "team_b_2"}
     records, goals = engine._resolve_phase7(snap, 10)
     assert goals == ({"team_b_2": {"goalkeeper_save": "success", "reason": "skill_sufficient",
-                                   "saved_from": "team_a_0"}} if saved else {})
-    assert records == ({} if saved else {"team_b_2": {"ball_pickup": "success", "reason": "claimed"}})
+                                   "saved_from": "team_a_0", "in_hands": True}} if saved else {})
+    assert records == ({} if saved else {"team_b_2": {"ball_pickup": "success", "reason": "claimed", "in_hands": True}})
 
 
 @pytest.mark.parametrize("keeper", [True, False])
