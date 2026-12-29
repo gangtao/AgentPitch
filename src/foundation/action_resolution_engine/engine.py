@@ -65,7 +65,7 @@ PRESSURE_RADIUS = 3.0
 PASS_ERROR_REFERENCE = 25.0
 # How much easier scoring is at the reference length, and how that changes with the length.
 FINISHING = 12.5
-FINISHING_BY_LENGTH = 1.8
+FINISHING_BY_LENGTH = 2.6
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
 PASS_PRESSURE_RANGE = 3.0
