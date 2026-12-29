@@ -336,7 +336,7 @@ def decide(game_state, player_state, history):
         MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
     # Most of a match is walking and jogging. Away from the ball nobody sprints, unless the way to a goal is open.
     HASTE[0] = 1.0
-    if kicker is None and idx and not player_state["has_ball"] and 0.13 < ba < 0.87:
+    if kicker is None and idx and not player_state["has_ball"] and 0.13 < ba < 0.87 and not (chase and dist(pos, bp) < 25.0):
         far_ = dist(pos, bp)
         if far_ > 6.0 and len([1 for o in opos if adv(o) > ba] if attacking else [1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) > 4:
             # a side that presses runs more
