@@ -13,12 +13,11 @@ import ast
 import copy
 import gc
 import inspect
-import pickle
 import signal
 import time
 from functools import lru_cache
 from types import CodeType
-from typing import Any, Dict
+from typing import Any, Callable, Dict
 
 from RestrictedPython import RestrictingNodeTransformer, compile_restricted
 
@@ -36,21 +35,38 @@ class _SandboxTimeoutError(BaseException):
     """
 
 
-def _freeze(value: Any) -> tuple[bytes | None, Any]:
-    """Snapshot a value so that `_restore` can make independent copies of it.
+_PLAIN = frozenset({int, float, str, bool, bytes, type(None)})
 
-    Pickling plain dicts, lists and tuples is several times faster than
-    `copy.deepcopy` and gives the same result.
+
+def _cannot_change(value: Any) -> bool:
+    kind = type(value)
+    return kind in _PLAIN or kind is tuple and all(map(_cannot_change, value))
+
+
+def _copier(value: Any) -> Callable[[], Any]:
+    """A function that returns a new independent copy of `value` on every call.
+
+    What can be changed inside `value` is looked up once, here. A copy then only
+    has to duplicate those dicts and lists and can share the numbers and texts in
+    them, which is many times faster than `copy.deepcopy` or pickling.
     """
-    try:
-        return pickle.dumps(value, pickle.HIGHEST_PROTOCOL), None
-    except Exception:  # noqa: BLE001 — something unpicklable: copy it the slow way
-        return None, copy.deepcopy(value)
+    if _cannot_change(value):
+        return lambda: value
+    if type(value) is dict:
+        inner = [(key, _copier(item)) for key, item in value.items() if not _cannot_change(item)]
+    elif type(value) is list:
+        inner = [(index, _copier(item)) for index, item in enumerate(value) if not _cannot_change(item)]
+    else:
+        return lambda: copy.deepcopy(value)
+    if not inner:
+        return value.copy
 
-
-def _restore(frozen: tuple[bytes | None, Any]) -> Any:
-    data, value = frozen
-    return pickle.loads(data) if data is not None else copy.deepcopy(value)
+    def copy_with_contents() -> Any:
+        new = value.copy()
+        for key, copy_item in inner:
+            new[key] = copy_item()
+        return new
+    return copy_with_contents
 
 
 # True only while a callback is running. The alarm can be delivered after the
@@ -147,7 +163,8 @@ class RestrictedPythonSandbox:
         self.timeout_ms = timeout_ms
         self.consecutive_failures_limit = consecutive_failures_limit
         self._contexts: Dict[str, PlayerSandboxContext] = {}
-        self._frozen_history = SharedArgument(_freeze)
+        self._copy_history = SharedArgument(_copier)
+        self._copy_shared: Dict[str, SharedArgument] = {}
 
     @property
     def language(self) -> str:
@@ -204,6 +221,22 @@ class RestrictedPythonSandbox:
         ctx.compiled_fn = decide
         return SandboxResult(status=ExecutionStatus.SUCCESS)
 
+    def _copy_state(self, game_state: Dict[str, Any]) -> Dict[str, Any]:
+        """Deep copy of the game state.
+
+        In one tick all players are told of the same players, ball and field; only
+        a few entries, like `my_player_id`, are their own. What is shared is built
+        anew every tick, as `SharedArgument` demands.
+        """
+        own = dict(game_state)
+        for key, value in game_state.items():
+            if not _cannot_change(value):
+                shared = self._copy_shared.get(key)
+                if shared is None:
+                    shared = self._copy_shared[key] = SharedArgument(_copier)
+                own[key] = shared(value)()
+        return own
+
     def execute(
         self,
         player_id: str,
@@ -247,9 +280,9 @@ class RestrictedPythonSandbox:
         # Deep-copy BEFORE arming timer (deep-copy is bounded; not subject to timeout).
         # Timed separately so callers can distinguish serialisation vs execution cost.
         serial_start_ns = time.perf_counter_ns()
-        gs_copy = _restore(_freeze(game_state))
-        ps_copy = _restore(_freeze(player_state))
-        h_copy = _restore(self._frozen_history(history)) if ctx.reads_history else []
+        gs_copy = self._copy_state(game_state)
+        ps_copy = _copier(player_state)()
+        h_copy = self._copy_history(history)() if ctx.reads_history else []
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         global _callback_running
