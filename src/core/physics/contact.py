@@ -15,9 +15,9 @@ BODY_RESTITUTION = 0.1
 # Arms and shirts: a glancing hit also slows both along the line of contact.
 BODY_FRICTION = 0.25
 # Against the ground a man on his feet is harder to move than his mass alone. Share of it that his
-# feet add at strength 20: always, and on top of that when he stands still. Gone at BRACE_SPEED (m/s).
-BRACE_RUNNING = 0.3
-BRACE_STANDING = 0.9
+# feet add at strength 0, and twice as much at 20: always, and on top of that when he stands still. Gone at BRACE_SPEED (m/s).
+BRACE_RUNNING = 0.12
+BRACE_STANDING = 0.36
 BRACE_SPEED = 5.0
 # Nobody braces himself against what comes from behind while he runs.
 BRACE_FROM_BEHIND = 0.3
@@ -26,8 +26,8 @@ TEAM_MATE_SHARE = 0.25
 # Change of speed (m/s) in one hit that a man of strength 0 takes without a false step, what every
 # point of strength adds, and how much less it is from behind. Whoever runs into another sees it coming
 # and takes it with arms and shoulder. FALL times as much brings a man down.
-STEADY = 2.0
-STEADY_PER_POINT = 0.08
+STEADY = 2.4
+STEADY_PER_POINT = 0.05
 UNSEEN = 0.35
 PREPARED = 1.5
 # By how much (m/s) one must close in faster than the other to be the one who ran into him.
@@ -49,7 +49,7 @@ def from_behind(vx: float, vy: float, px: float, py: float) -> float:
 def inertia(mass: float, strength: float, speed: float, behind: float) -> float:
     """What a player weighs in a contact (kg): his body, and what his feet hold against it."""
     standing = max(0.0, 1.0 - speed / BRACE_SPEED)
-    brace = strength / 20.0 * (BRACE_RUNNING + BRACE_STANDING * standing)
+    brace = (1.0 + strength / 20.0) * (BRACE_RUNNING + BRACE_STANDING * standing)
     return mass * (1.0 + brace * (1.0 - (1.0 - BRACE_FROM_BEHIND) * behind))
 
 

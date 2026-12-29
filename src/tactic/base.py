@@ -1133,7 +1133,7 @@ def decide(game_state, player_state, history):
             keepup = 0.95
             if rival is not None and ahead < 5.0:
                 mine = ((player_state["dribbling"] + player_state["speed"]) / 2.0) ** 2.5
-                duel = mine / (mine + (1.2 * rival["strength"]) ** 2.5)
+                duel = mine / (mine + (0.4 * (rival["strength"] + rival["skill"] + rival["positioning"])) ** 2.5)
                 keepup = duel + (0.95 - duel) * ahead / 5.0
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
             if launch > 0.25 and dice(907) < 0.2 + 0.5 * launch and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):

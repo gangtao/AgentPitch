@@ -18,7 +18,7 @@ from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
-from src.core.physics.players import rating_for, top_speed
+from src.core.physics.players import kick_power, rating_for, top_speed
 from src.core.injury_model import (
     CHALLENGE_FORCE, NONE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
 )
@@ -64,6 +64,11 @@ PRESSURE_RADIUS = 3.0
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
+# How fast the error shrinks with the rating (a passer of 8 misses by three times as much as one of 18),
+# its size for an ordinary passer, and the worst one compared with his usual one times two.
+PASS_CONTRAST = 1.2
+PASS_ERROR = 1.8
+PASS_WORST = 2.2
 # How much easier scoring is at the reference length, and how that changes with the length.
 FINISHING = 12.5
 FINISHING_BY_LENGTH = 1.8
@@ -590,7 +595,7 @@ class ActionResolutionEngine:
 
                     # Floor power to 1, then cap by strength
                     floored_power = max(1, action.power)
-                    effective_power = min(floored_power, player_strength)
+                    effective_power = min(floored_power, kick_power(player_strength))
 
                     loft = action.loft if _is_finite_number(action.loft) else None
                     validated[pid] = Pass(target_pos=action.target_pos, power=effective_power,
@@ -614,7 +619,7 @@ class ActionResolutionEngine:
 
                     # Floor power to 1, then cap by strength
                     floored_power = max(1, action.power)
-                    effective_power = min(floored_power, player_strength)
+                    effective_power = min(floored_power, kick_power(player_strength))
 
                     validated[pid] = Shoot(
                         angle=action.angle, power=effective_power,
@@ -634,7 +639,7 @@ class ActionResolutionEngine:
                     reasons[pid] = "invalid_angle"
                 else:
                     strength = self.gsm.build_player_state(pid)["strength"]
-                    effective_power = min(max(1, action.power), strength)
+                    effective_power = min(max(1, action.power), kick_power(strength))
                     validated[pid] = Clear(angle=action.angle, power=effective_power)
                     if effective_power < action.power:
                         reasons[pid] = "power_capped"
@@ -759,6 +764,13 @@ class ActionResolutionEngine:
         contrast = self._sim_float("duel_contrast", 1.0)
         a, b = max(a, 1e-6) ** contrast, max(b, 1e-6) ** contrast
         return a / (a + b)
+
+    @staticmethod
+    def _defending(man: dict) -> float:
+        """How well he takes the ball off a man: body, technique, and being in the right place."""
+        parts = [man["strength"], man.get("skill"), man.get("positioning")]
+        parts = [p for p in parts if isinstance(p, (int, float))]
+        return sum(parts) / len(parts)
 
     @staticmethod
     def _ball_security(carrier: dict) -> float:
@@ -1373,7 +1385,7 @@ class ActionResolutionEngine:
             attacker_power *= self.physics.shielding(carrier, defender) * self.physics.balance(pid)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
-            defender_power = (defender["strength"] * self._injury_factor(defender)
+            defender_power = (self._defending(defender) * self._injury_factor(defender)
                               * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target) * POKE)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
@@ -1559,11 +1571,13 @@ class ActionResolutionEngine:
             return {current_carrier: record}
 
         if isinstance(action, Pass):
-            # ADR-0018 F1: continuous deviation. magnitude in [0, max] modulated
-            # by effective passing skill; direction uniform on the circle.
+            # ADR-0018 F1: continuous deviation, modulated by effective passing
+            # skill; direction uniform on the circle.
             dev_mag_draw = hash_01(seed, tick, current_carrier, "pass_dev_mag")
             dev_ang_draw = hash_01(seed, tick, current_carrier, "pass_dev_angle")
-            mag = pass_spread * self._pass_max_deviation() * dev_mag_draw
+            # Most passes are nearly right and a few go badly wrong, more often those of a poor passer.
+            mag = PASS_ERROR * max(0.0, 1.0 - pass_eff_skill / 20.0) ** PASS_CONTRAST * self._pass_max_deviation()
+            mag *= min(PASS_WORST, -0.5 * math.log(1.0 - 0.9999 * dev_mag_draw))
             mag *= self._pass_error_scale(passer, snap, action.target_pos)
             px, py = passer["position"]
             heading = math.atan2(action.target_pos[1] - py, action.target_pos[0] - px)
@@ -1771,7 +1785,7 @@ class ActionResolutionEngine:
             tackler_state = self.gsm.build_player_state(tackler_id)
             target_state = self.gsm.build_player_state(target_id)
 
-            tackler_strength = tackler_state["strength"]
+            tackler_strength = self._defending(tackler_state)
             target_strength = self._ball_security(target_state)
             target_strength *= self.physics.running_control(target_id, target)
             # Who comes from behind has the man between himself and the ball: he has to go round him (issue #329).
@@ -1791,7 +1805,7 @@ class ActionResolutionEngine:
             tackler_strength *= (0.6 + 0.4 * _force(action)) * self.physics.balance(tackler_id)
 
             # Per ADR-0018 (2026-04-22): 3-outcome resolution.
-            # Base contest: the tackler's strength against the carrier's hold
+            # Base contest: how well the tackler defends against the carrier's hold
             # on the ball (issue #135).
             # Of that "win zone", `tackle_clean_share` is a clean take; the rest
             # is a deflection (ball squirts loose). Even on a "lose", a
