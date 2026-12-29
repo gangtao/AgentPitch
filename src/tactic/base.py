@@ -70,7 +70,7 @@ def derive(t, line):
     t["patience"] = 0.27 * t["shoot"] / 0.027      # how much better a pass must be than a shot
     t["wing"] = 0.03 + 0.06 * t["cross"]      # what it is worth to have the ball where a cross can be played
     t["slack"] = 0.033 * t["behind"] - 0.012      # how far beyond the last defender a runner still looks onside to the passer
-    t["near"] = 8.0 + 4.0 * max(0.0, 1.0 - keep)      # how close the helpers of the man on the ball come
+    t["near"] = 9.0 + 4.0 * max(0.0, 1.0 - keep)      # how close the helpers of the man on the ball come
     t["out"] = 0.0035 * (0.6 + 0.8 * t["direct"]) * (1.1 - 0.35 * keep)      # what it is worth to take one opponent out of the game
     t["rest"] = 120.0 + 640.0 * (1.0 - t["behind"])      # ticks between two runs of a forward
     if t["runner"] is None:
@@ -1066,7 +1066,7 @@ def decide(game_state, player_state, history):
                 # wide men go for the byline first, then turn in
                 tilt = (0.05 if adv(pos) < 0.78 or abs(pos[1] - gy) < 20 else 0.16) if abs(pos[1] - gy) > 13 and adv(pos) < 0.92 else 0.5
             if T["inside"] and adv(pos) > 0.5 and abs(pos[1] - gy) > 8:
-                tilt = 0.45 if T["inside"] > 0 else 0.0      # told to cut inside, or to go outside
+                tilt = 0.45 if T["inside"] > 0 else 0.1 if adv(pos) > 0.78 and abs(pos[1] - gy) > 26 else 0.0      # told to cut inside, or to go outside, but not along the line itself
             alone = False
             # cross, or cut it back, once a wide man meets a defender or gets to the end of the pitch
             if adv(pos) > 0.67 - 0.1 * T["early"] and abs(pos[1] - gy) > 12:
@@ -1555,7 +1555,8 @@ def decide(game_state, player_state, history):
         elif T["roam"] > 1.2:
             spots += [(home[0] + 11.0 * x, home[1] + 11.0 * z) for x, z in RING]
         if helper and pocket is None:
-            spots += [(hub[0] + r * x, hub[1] + r * z) for r in (T["near"], T["near"] + 5.0) for x, z in RING]
+            by = T["near"] + (2.0 if ba < 0.35 else 0.0)      # further apart at the back: there is more room, and nobody brings his marker along
+            spots += [(hub[0] + r * x, hub[1] + r * z) for r in (by, by + 5.0) for x, z in RING]
         first = [P[q]["position"] for q in helpers[:helpers.index(me_id)]] if helper else []
         k, best, bs = 0, home, -99.0
         for t in spots:
