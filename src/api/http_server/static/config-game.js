@@ -70,7 +70,7 @@ const GAME_FIELDS = {
       { key: 'half_time_pause_ticks', min: 0, max: 300 },
       { key: 'reference_minutes', min: 0, max: 120, step: 1 },
       { key: 'goals_level', min: 0.1, max: 5, step: 0.1 },
-      { key: 'min_player_separation', min: 0, max: 5 }
+      { key: 'min_player_separation', min: 0, max: 5, step: 0.05 }
     ]
   },
 
@@ -383,7 +383,7 @@ function _getDefaultValue(key) {
     half_time_pause_ticks: 60,
     reference_minutes: 18,
     goals_level: 1,
-    min_player_separation: 1.0,
+    min_player_separation: 0.6,
     offside_enabled: true,
     fouls_enabled: true,
     tackle_foul_base: 0.2,
