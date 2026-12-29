@@ -318,11 +318,11 @@ def decide(game_state, player_state, history):
     near = max(0.0, min(1.0, (ba - 0.6) / 0.22))
     # Nobody passes across the back for ever: the longer the ball is theirs without a way through, the more they risk.
     # A side that likes to keep it waits longer.
-    stale = max(0.0, min(1.0, (tick - MEM[22] - 30.0 - 70.0 * T["keep"]) / 110.0)) if attacking and ba < 0.8 and not quiet else 0.0
+    stale = max(0.0, min(1.0, (tick - MEM[22] - 60.0 - 140.0 * T["keep"]) / 200.0)) if attacking and ba < 0.8 and not quiet else 0.0
     # With nearly all of them behind the ball there is nothing to hurry for: keep it, look for the gap. With a few of
     # them caught in front of it every second counts.
-    block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > min(ba, 0.72)]) - 6.0) / 3.0)) * (1.0 - stale) if attacking else 0.0
-    hold = T["hold"] * (1.0 + 0.8 * near) * (1.0 - 0.6 * stale * (1.0 - 0.7 * near)) * (1.0 + 0.5 * block)
+    block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > min(ba, 0.72)]) - 5.0) / 3.0)) * (1.0 - 0.5 * stale) if attacking else 0.0
+    hold = T["hold"] * (1.0 + 0.8 * near) * (1.0 - 0.6 * stale * (1.0 - 0.7 * near)) * (1.0 + 0.9 * block)
     if quiet:
         MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
     # Most of a match is walking and jogging. Away from the ball nobody sprints, unless the way to a goal is open.
@@ -499,7 +499,7 @@ def decide(game_state, player_state, history):
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
                 loss = cost(lead) * (1.0 - 0.5 * max(0.0, 1.0 - min(lead[1], H - lead[1]) / 10.0)) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
-                u = prob * (gain * (1.0 - (0.55 + 0.35 * near) * block) + hold) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
+                u = prob * (gain * (1.0 - (0.75 + 0.2 * near) * block) + hold) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (1.8 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
                 if q == MEM[10] and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
@@ -1214,7 +1214,7 @@ def decide(game_state, player_state, history):
         # Three lines, as tracking data of real matches show them: the back line stays well behind the ball and
         # drops with it, the midfield stands in front of it, and nearly everybody is on the goal side of the ball.
         # they drop as soon as the ball starts to come, not when it is there
-        coming = min(0.13, max(0.0, -(P[cid]["velocity"][0] if cid is not None else bv[0]) * d * 20.0 / W))
+        coming = min(0.13, max(0.0, -(P[cid]["velocity"][0] if cid is not None else bv[0]) * d * 30.0 / W))
         n = min(9.0, max(0.0, (ba - coming) * 10.0 - 0.5))
         k = min(8, int(n))
         back = DEPTH[k] + (DEPTH[k + 1] - DEPTH[k]) * (n - k)
@@ -1379,9 +1379,9 @@ def decide(game_state, player_state, history):
                 return go((to_[0] - d * 2.0, to_[1] + turn * 4.0), 1.0 if chase else 0.65 + 0.15 * (T["hunters"] - 2))
         # The ball is past me, or about to be: get back on the goal side of it first. He looks a moment ahead.
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
-        beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE[line])
+        beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE[line] - (1.5 if line in ("DM", "CM", "WM") else 0.0))
         if beaten > 0.0 and mine > 4.0:
-            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min((1.0 if line in ("CB", "FB", "WB") else 0.9) if player_state["sprint_energy"] > 20 else 0.72, (0.72 if line in ("CB", "FB", "WB") else 0.6) + 0.05 * beaten))
+            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min((1.0 if line in ("CB", "FB", "WB") else 0.9) if player_state["sprint_energy"] > 20 else 0.72, (0.72 if line in ("CB", "FB", "WB") else 0.7) + 0.05 * beaten))
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
             # They move as one line: who is behind the others waits for them, who is ahead of them hurries back.
             row = []
