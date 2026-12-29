@@ -88,7 +88,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 10.0
+FINISHING = 12.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
@@ -1391,6 +1391,8 @@ class ActionResolutionEngine:
             if draw >= prob:  # FAIL → defender steals
                 poked = self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
+                # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
+                self.physics.beat(dribble_target, pid, tick)
                 if poked:
                     self.gsm.update_ball_velocity(poked)
                     self._last_touching_team = defender["team"]

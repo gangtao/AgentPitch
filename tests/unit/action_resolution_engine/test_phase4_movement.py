@@ -235,6 +235,16 @@ def test_dribble_contest_fail_transfers_possession(mock_dependencies, sample_sna
         engine_mod.hash_01 = original_hash_01
 
 
+def test_who_loses_the_ball_cannot_take_it_back_in_the_next_moment(mock_dependencies, sample_snap, monkeypatch):
+    """Two men used to swap the ball every tenth of a second."""
+    engine = ActionResolutionEngine(**mock_dependencies)
+    mock_dependencies["pms"].resolve_movement.return_value = ((55.0, 30.0), "team_b_0")
+    monkeypatch.setattr("src.foundation.action_resolution_engine.engine.hash_01", lambda *_: 0.99)
+    engine._resolve_phase4({"team_a_0": Move(dx=1.0, dy=0.0, speed=0.5)}, sample_snap, 50)
+    # The same as for a defender who was beaten: `recovering(carrier, challenger)` is true for a second.
+    engine.physics.beat.assert_called_once_with("team_b_0", "team_a_0", 50)
+
+
 def test_dribble_contest_success_no_transfer(mock_dependencies, sample_snap):
     """When draw < prob, no transfer_possession call (carrier keeps ball)."""
     engine = ActionResolutionEngine(**mock_dependencies)
