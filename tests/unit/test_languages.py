@@ -100,6 +100,7 @@ def test_a_page_has_no_text_of_its_own(name):
     assert [text for text in own if text not in allowed] == []
 
 
+# scene3d.js is left out: its long texts are programs for the graphics card.
 # What scripts write that is the same in every language: names, file names, keys, code, addresses.
 _SAME = {"Agent Pitch — {}", "Agent Pitch {}", "Python", "JavaScript", "Rust", "URL", "GB", "MB", "KB", "xG", "my-tactic", "my-strategy", "generated-strategy",
          "match_config_name", "new_config_name", "#rrggbb", "https://api.example.com/v1", "&nbsp;", "Formation: {}.", "Style: {}.", "Roles: {}.",
@@ -109,11 +110,11 @@ _BEFORE = re.compile(r"(?:console\.\w+|querySelector(?:All)?|closest|matches\?*\
 _TEXT = re.compile(r"[A-Z][a-z]{2,}|[a-z]{2,} [a-z]{2,}|\{\} [a-z]{2,}|[A-Z]{4,}")
 
 
-@pytest.mark.parametrize("name", [n for n in SOURCES if n != "index.html"])
+@pytest.mark.parametrize("name", [n for n in SOURCES if n not in ("index.html", "scene3d.js")])
 def test_a_script_has_no_text_of_its_own(name):
     source = SOURCES[name]
     if name == "match-viewer.html":
-        source = "\n".join(script for script in re.findall(r"<script>(.*?)</script>", source, re.S) if "window.Pitch3D = " not in script)
+        source = "\n".join(script for script in re.findall(r"<script>(.*?)</script>", source, re.S) if not re.search(r"window\.(Pitch|Scene|Motion)3D = ", script))
     own = []
     for kind, text, before in literals(source):
         if re.match(r'\s*(//|"""|use strict)', text):           # code to start from; the directive
