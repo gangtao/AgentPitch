@@ -330,7 +330,8 @@ def decide(game_state, player_state, history):
     if kicker is None and idx and not player_state["has_ball"] and 0.13 < ba < 0.87:
         far_ = dist(pos, bp)
         if far_ > 6.0 and len([1 for o in opos if adv(o) > ba] if attacking else [1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) > 4:
-            HASTE[0] = 0.85 if far_ < 12.0 else 0.55 if far_ < 30.0 else 0.38
+            # a side that presses runs more
+            HASTE[0] = (0.85 if far_ < 12.0 else 0.55 if far_ < 30.0 else 0.38) + (0.0 if attacking else 0.4 * (T["press"] - 0.5) + 0.08 * (T["hunters"] - 2))
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
     off = max(0.5, ba, depth[1] if len(depth) > 1 else 0.9)
@@ -1373,7 +1374,7 @@ def decide(game_state, player_state, history):
             if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < (25.0 if chase else 18.0):
                 # one more: he closes the side the ball could go to
                 turn = 1.0 if pos[1] > cp[1] else -1.0
-                return go((to_[0] - d * 2.0, to_[1] + turn * 4.0), 1.0 if chase else 0.65)
+                return go((to_[0] - d * 2.0, to_[1] + turn * 4.0), 1.0 if chase else 0.65 + 0.15 * (T["hunters"] - 2))
         # The ball is past me, or about to be: get back on the goal side of it first. He looks a moment ahead.
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
         beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE[line])
