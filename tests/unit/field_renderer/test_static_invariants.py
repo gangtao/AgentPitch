@@ -91,7 +91,7 @@ def test_scripts_parse(script, tmp_path):
 def _stop_notice_code(path):
     text = path.read_text()
     start = text.index("// ── Stoppage notices")
-    return text[start:text.index("// ── Scrub markers (goal pips)", start)]
+    return text[start:text.index("// ── End of the marks on the timeline", start)]
 
 
 def test_stoppage_notices_are_the_same_in_both_viewers():
@@ -99,6 +99,7 @@ def test_stoppage_notices_are_the_same_in_both_viewers():
     assert _stop_notice_code(STATIC / "app.js") == _stop_notice_code(viewer)
     for page in (STATIC / "index.html", viewer):
         assert 'id="stop-notice"' in page.read_text()
+        assert 'id="break-notice"' in page.read_text()
 
 
 def test_every_restart_type_of_the_engine_has_a_notice():

@@ -115,9 +115,11 @@ The control bar at the bottom lets you scrub through the match timeline. Space p
 | Control | Description |
 |---------|-------------|
 | Play / Pause | Start or pause playback. |
-| Scrubber | Drag to jump to any point in the recorded timeline. Tick markers on the bar indicate notable events (goals, cards). |
+| Scrubber | Drag to jump to any point in the recorded timeline. Goals (a ball) and cards of the home team are above the bar, those of the away team below it; a line marks half-time. Point at a mark to see who and when, click it to watch the moment. |
 | Tick counter | Shows the current tick and total ticks (e.g. `T0207 / 2999`). |
 | Speed buttons | **0.5×**, **1×**, **2×**, **4×** — playback speed multipliers. |
+
+At half-time the replay rests for a few seconds and shows the score with possession, shots, corners, and fouls so far. It does the same at the end of the match.
 
 ### What to watch
 

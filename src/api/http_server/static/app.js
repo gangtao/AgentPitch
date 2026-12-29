@@ -980,6 +980,7 @@ function loop(ts) {
         // The replay has caught up with the engine: wait for more.
       } else if (over || next > lastRealTick) {
         if (over) seekToTick(lastRealTick);
+        _showBreak("full_time", lastRealTick);
         playing = false;
         playPauseBtn.textContent = "▶";
       } else {
@@ -1102,7 +1103,7 @@ function _applyKits(teams) {
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
   for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice", "#sub-notice",
-                     "#scrub-markers", "#match-stats-panel"]) {
+                     "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
     el.style.setProperty("--a", _readable(kits.team_a.shirt));
@@ -1137,6 +1138,9 @@ function _holdAfterAdvance(from, to, now) {
     _holdUntil = now + GOAL_HOLD_MS;
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!reduced) _spawnConfetti(_goalTicks.get(to), now);
+  } else if (_halfBetween(from, to) !== null) {
+    _showBreak("half_time", _halfBetween(from, to));
+    _holdUntil = now + BREAK_HOLD_MS / Math.max(1, playSpeed);
   } else if (_goalTicks.has(from)) {
     _holdUntil = now + KICKOFF_HOLD_MS;
   } else if (_stops.some((s) => s.whistle && s.tick === to)) {
@@ -1343,12 +1347,12 @@ function extractEventRows(allTicksData) {
           const who = _label(details.kicker_id);
           const then = details.penalty_outcome === "goal" ? tr("event.penalty_goal", { who })
             : details.penalty_outcome ? tr("event.penalty_saved", { who }) : tr("event.penalty_to_take", { who });
-          rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
+          rows.push({ tick: t.tick, team: details.restart_team, card, cardTeam: String(offender).slice(0, 6), icon: "⚠️",
             label: `${foul} → ${then}`,
             cls: details.penalty_outcome === "goal" ? "ev-goal" : "ev-foul" });
         } else {
           const kicker = details.kicker_id;
-          rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
+          rows.push({ tick: t.tick, team: details.restart_team, card, cardTeam: String(offender).slice(0, 6), icon: "⚠️",
             label: _joined(foul, kicker && tr("event.free_kick_by", { who: _label(kicker) })),
             cls: "ev-foul" });
         }
@@ -1797,28 +1801,115 @@ function _showSubs(made) {
   _subTimer = setTimeout(() => { subNotice.hidden = true; }, SUB_SHOW_MS);
 }
 
-// ── Scrub markers (goal pips) ───────────────────────────────────────
+// ── Half-time and full-time ─────────────────────────────────────────
+// The recording jumps from the last moment of one half to the first of the next. Playback rests
+// there, with the score and the figures so far. The panel stays until the match goes on.
+const BREAK_HOLD_MS = 6000;
+const breakNotice = document.getElementById("break-notice");
+let _breakAt = -1;
+
+// The last tick of the first half when it lies in what was just played, else null.
+function _halfBetween(from, to) {
+  const half = _phaseTransitions.find((t) => t.new_phase === "half_time");
+  return half && from < half.tick && to >= half.tick ? half.tick : null;
+}
+
+// Possession, shots, shots on target, corners and fouls up to a tick, counted as in the match statistics.
+function _figuresUntil(tick) {
+  const zero = () => ({ possession: 0, shots: 0, on_target: 0, corners: 0, fouls: 0 });
+  const sum = { team_a: zero(), team_b: zero() };
+  const add = (id, key) => { const team = String(id || "").slice(0, 6); if (sum[team]) sum[team][key]++; };
+  for (const t of allTicks) {
+    if (t.tick > tick) break;
+    add(t.ball_possession, "possession");
+    for (const a of t.actions || []) {
+      const d = a.details || {};
+      if (d.foul) {
+        add(d.offender_id, "fouls");
+        if (d.penalty_outcome === "goal") add(d.restart_team, "on_target");
+        continue;
+      }
+      if (d.restart_type === "corner_kick") add(d.restart_team, "corners");
+      if (d.goal_scored) add(d.goal_scored, "on_target");
+      if (d.goalkeeper_save === "success" || d.goalkeeper_save === "blocked") add(d.saved_from, "on_target");
+      if (a.action === "Shoot") add(a.player_id, "shots");
+    }
+  }
+  const all = sum.team_a.possession + sum.team_b.possession;
+  const share = all ? Math.round(100 * sum.team_a.possession / all) : 50;
+  sum.team_a.possession = `${share}%`; sum.team_b.possession = `${100 - share}%`;
+  return sum;
+}
+
+function _showBreak(kind, tick) {
+  const at = realTickToIdx.get(tick) ?? allTicks.findLastIndex((t) => t.tick <= tick);
+  const score = allTicks[at]?.score || { team_a: 0, team_b: 0 }, sum = _figuresUntil(tick);
+  breakNotice.querySelector(".what").textContent = tr(`event.${kind}`);
+  for (const [side, team, name] of [["a", "team_a", teamAName], ["b", "team_b", teamBName]]) {
+    breakNotice.querySelector(`.team.${side}`).textContent = name.textContent;
+    breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
+  }
+  const rows = breakNotice.querySelector(".figures");
+  rows.replaceChildren();
+  for (const key of ["possession", "shots", "on_target", "corners", "fouls"]) {
+    const row = document.createElement("tr");
+    for (const [tag, text] of [["td", sum.team_a[key]], ["th", tr(`stats.${key}`)], ["td", sum.team_b[key]]]) {
+      const cell = document.createElement(tag); cell.textContent = text; row.appendChild(cell);
+    }
+    rows.appendChild(row);
+  }
+  breakNotice.hidden = false;
+  _breakAt = Math.floor(currentTick);
+}
+
+window.addEventListener("renderer:tickChanged", () => {
+  if (Math.floor(currentTick) !== _breakAt) { breakNotice.hidden = true; _breakAt = -1; }
+});
+
+// ── Marks on the timeline ───────────────────────────────────────────
+// Goals and cards of the home team above the bar, of the away team below it, and half-time.
+const BALL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#fff" stroke="#000" stroke-width="1.2"/>'
+  + '<path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7ZM8 .9 6 2.2 8 3.6 10 2.2ZM15 7 13.2 5.6 12.4 8 14 9.9ZM1 7 2.8 5.6 3.6 8 2 9.9ZM4.2 14 4 11.9 6.5 11.9 7 14.6ZM11.8 14 12 11.9 9.5 11.9 9 14.6Z" fill="#000"/></svg>';
+const LEAD_IN = { goal: 50, yellow: 30, red: 30 };      // ticks: a click on a mark starts a little before it
+
 function renderScrubMarkers() {
   scrubMarkers.innerHTML = "";
+  for (const [side, name] of [["a", teamAName], ["b", teamBName]]) document.querySelector(`#scrub-teams .${side}`).textContent = name.textContent;
   const span = lastRealTick - firstRealTick || 1;
+  const put = (el, cls, tick) => {
+    el.className = `scrub-marker ${cls}`;
+    el.style.left = `${((tick - firstRealTick) / span) * 100}%`;
+    scrubMarkers.appendChild(el);
+    return el;
+  };
   for (const [from, to] of _clips) {
-    const part = document.createElement("div");
-    part.className = "scrub-marker part";
-    part.style.left = `${((from - firstRealTick) / span) * 100}%`;
-    part.style.width = `max(2px, ${((to - from) / span) * 100}%)`;
-    scrubMarkers.appendChild(part);
+    put(document.createElement("div"), "part", from).style.width = `max(2px, ${((to - from) / span) * 100}%)`;
   }
+  const half = _phaseTransitions.find((t) => t.new_phase === "half_time");
+  if (half) put(document.createElement("div"), "half", half.tick);
+  const tip = document.createElement("div");
+  tip.hidden = true;
   for (const ev of _eventRows) {
-    if (ev.cls !== "ev-goal") continue;
-    const pct = ((ev.tick - firstRealTick) / span) * 100;
-    const m = document.createElement("div");
-    const side = ev.team === "team_a" ? "a" : "b";
-    m.className = `scrub-marker goal ${side}`;
-    m.style.left = `${pct}%`;
-    m.title = `${tr("match.goal")} · ${_matchMinute(ev.tick)}`;
-    scrubMarkers.appendChild(m);
+    const kind = ev.cls === "ev-goal" ? "goal" : ev.card;
+    if (!kind) continue;
+    const team = kind === "goal" ? ev.team : ev.cardTeam;
+    const m = put(document.createElement("button"), `${kind} ${team === "team_a" ? "a" : "b"}`, ev.tick);
+    m.type = "button";
+    m.tabIndex = -1;                    // the event feed has the same moments for the keyboard
+    if (kind === "goal") m.innerHTML = BALL_ICON;
+    const text = `${_matchMinute(ev.tick)} ${ev.label}`, at = (ev.tick - firstRealTick) / span;
+    m.setAttribute("aria-label", text);
+    m.addEventListener("mouseenter", () => {
+      // Near an edge the text would leave the page.
+      tip.className = `scrub-tip ${at < 0.25 ? "start" : at > 0.75 ? "end" : ""}`;
+      tip.style.left = m.style.left; tip.textContent = text; tip.hidden = false;
+    });
+    m.addEventListener("mouseleave", () => { tip.hidden = true; });
+    m.addEventListener("click", () => _goTo(Math.max(firstRealTick, ev.tick - LEAD_IN[kind])));
   }
+  scrubMarkers.appendChild(tip);
 }
+// ── End of the marks on the timeline ───────────────────────────────
 
 // ============================================================================
 // Bootstrap — fetch all data on load

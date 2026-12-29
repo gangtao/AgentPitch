@@ -245,6 +245,11 @@
                   <div class="next"><span class="restart"></span><span class="team"></span></div>
                 </div>
                 <div id="sub-notice" class="sub-notice" role="status" hidden></div>
+                <div id="break-notice" class="break-notice" role="status" hidden>
+                  <div class="what"></div>
+                  <div class="result"><span class="team a"></span><span class="goals a"></span><span class="colon">:</span><span class="goals b"></span><span class="team b"></span></div>
+                  <table class="figures"></table>
+                </div>
                 <div id="match-waiting-overlay" class="match-waiting-overlay" hidden>
                   <div class="waiting-spinner">▶</div>
                   <div class="waiting-title" data-t="match.looking">Looking for the match</div>
@@ -255,6 +260,7 @@
 
               <div class="scrub">
                 <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" data-t-title="match.play_help" aria-label="Play or pause (Space)" data-t-aria-label="match.play_help">▶</button>
+                <div class="scrub-teams" id="scrub-teams" aria-hidden="true"><span class="a"></span><span class="b"></span></div>
                 <div class="scrub-track" id="scrub-track">
                   <div class="scrub-fill" id="scrub-fill"></div>
                   <div class="scrub-markers" id="scrub-markers"></div>
