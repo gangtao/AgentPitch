@@ -20,12 +20,20 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 
 | Field | Description |
 |-------|-------------|
-| **Home / Away** | The two teams. Each brings its own players and its own tactics. The second list shows the tactics of the team; choose another strategy there to try something else. A note appears if that strategy was written for another team, because roles are given to certain players. |
+| **Home / Away** | The two teams. Each brings its players and plays the strategy it has in [Design → Teams](config.md#teams). |
 | **Match config** | Pitch, duration and seed (see [Match configs](config.md#match-configs)). Its two teams are filled in if you have not chosen any. |
-| **Seed** | Optional. The same seed with the same teams, tactics and config gives the same match again. |
+| **Seed** | Optional. The same seed with the same teams, strategies and config gives the same match again. |
 | **Match ID** | Name of this match, filled in for you. Letters, digits, dashes and underscores. |
 
 The form remembers your choices for the next match.
+
+### What a team plays
+
+A team and its strategy belong together, so there is nothing else to choose. Below each chosen team stand the name of its strategy and, for a [described tactic](tactics.md), the formation and the first line of the description. **Change in Design** opens the team, where you can give it another strategy. This is the same in the arena, in cups and leagues, and in match configs.
+
+A team without a strategy, or whose strategy has been deleted, cannot play. The form says why, and the link beside it leads to the team. Nothing else is played in its place.
+
+**To try another tactic with a team,** click **Duplicate** in Design → Teams and give the copy that strategy. The original stays as it is, and the two can play each other.
 
 ---
 

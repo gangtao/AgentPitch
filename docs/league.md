@@ -25,7 +25,7 @@ Fill in the setup form and click **Create League**.
 | **League Name** | A display name for the league, e.g. `Models League 1`. Up to 64 characters. |
 | **Config** | The match configuration applied to every match in the league (pitch, duration, seed). |
 | **Rounds** | **Single (+1)** — each pair plays once. **Double (+2)** — each pair plays home & away, doubling the total number of matches. |
-| **Who plays** | 2 to 32. With an odd number, one team rests on every matchday. **Teams** play with their own players and tactics. **Strategies** alone play with the players of the match config, which is useful to compare tactics with equal squads. |
+| **Who plays** | 2 to 32. With an odd number, one team rests on every matchday. Each team brings its players and its strategy; the list shows [what it plays](matches.md#what-a-team-plays). A team without a strategy cannot be chosen, and the reason stands beside it. |
 
 ---
 
@@ -69,7 +69,7 @@ The standings table below the matchday list ranks all teams by points. The heade
 | Column | Description |
 |--------|-------------|
 | **#** | Current rank. |
-| **Team** | Strategy name. |
+| **Team** | Name of the team. In leagues from before, where a strategy could take part without a team, the name of the strategy. |
 | **P** | Matches played. |
 | **W** | Wins. |
 | **D** | Draws. |
@@ -79,7 +79,7 @@ The standings table below the matchday list ranks all teams by points. The heade
 | **GD** | Goal difference (GF − GA). |
 | **Pts** | Points (3 for a win, 1 for a draw, 0 for a loss). |
 
-Teams are sorted by **Pts** descending. Clicking a team's points total opens the individual match history for that strategy.
+Teams are sorted by **Pts** descending. Clicking a team's points total opens the individual match history for that team.
 
 ---
 

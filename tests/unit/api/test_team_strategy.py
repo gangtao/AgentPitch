@@ -21,7 +21,46 @@ def spawn():
 
 def test_built_in_teams_play_the_baseline(client):
     tactics = client.get("/api/config/teams").json()["tactics"]
-    assert tactics["red"] == {"strategy": "baseline", "source": "team"}
+    assert (tactics["red"]["strategy"], tactics["red"]["source"], tactics["red"]["formation"]) == ("baseline", "team", "auto")
+    assert tactics["red"]["description"].startswith("The base tactic")
+
+
+def test_a_new_installation_can_play_at_once(client, spawn):
+    """Every team has a strategy of its own that exists, and every config names two of them."""
+    library = client.get("/api/config/teams").json()
+    assert library["teams"] and {t["source"] for t in library["tactics"].values()} == {"team"}
+    configs = [c["name"] for c in client.get("/api/config/match").json()]
+    assert "11v11" in configs
+    for name in configs:
+        config = client.get(f"/api/config/match/{name}").json()
+        body = {"config_name": name, "match_id": f"m-{name}", "team_a": config["team_a"], "team_b": config["team_b"]}
+        assert client.post("/api/matches", json=body).status_code == 202
+
+
+def test_duplicate_a_team(client):
+    response = client.post("/api/config/teams/red/copy")
+    assert (response.status_code, response.json()) == (201, {"slug": "red_copy", "name": "Red Lions copy"})
+    before = client.get("/api/config/teams/red").json()
+    assert client.get("/api/config/teams/red_copy").json() == {**before, "team_id": "red_copy", "name": "Red Lions copy"}
+    assert client.post("/api/config/teams/ghosts/copy").status_code == 404
+
+
+def test_older_clients_may_still_name_a_strategy(client, spawn, tmp_path):
+    client.post("/api/strategies", json={"name": "press", "source": "def decide(g, p, h):\n    return Hold()\n"})
+    match = {"config_name": "11v11", "match_id": "m1", "team_a": "red", "strategy_a": "press"}
+    assert client.post("/api/matches", json=match).status_code == 202
+    cmd = spawn.call_args[0][0]
+    assert cmd[cmd.index("--strategy-a") + 1].endswith("press.py")
+    cup = client.post("/api/cups", json={"name": "C", "config_name": "11v11", "bracket_size": 4,
+                                         "strategies": ["press", "baseline"] * 2}).json()
+    assert {t["name"] for t in client.get(f"/api/cups/{cup['cup_id']}").json()["teams"]} == {"press", "baseline"}
+
+
+def test_a_config_that_names_a_strategy_still_opens(client, tmp_path):
+    path = tmp_path / "configs" / "11v11.yaml"
+    path.write_text(path.read_text() + "strategy_a: press\n")
+    config = client.get("/api/config/match/11v11").json()
+    assert config["team_a"] == "red" and "strategy_a" not in config
 
 
 def test_give_a_team_its_tactics(client, tmp_path):

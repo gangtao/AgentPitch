@@ -25,7 +25,9 @@ Fill in the setup form and click **Start Cup** (scroll down past the team list t
 | **Cup Name** | A display name for the tournament, e.g. `Python CUP 11vs11`. Up to 64 characters. |
 | **Config** | The match configuration applied to every match in the bracket (pitch, duration, seed). |
 | **Bracket Size** | Number of competing teams: **4**, **8**, **16**, or **32**. Determines how many rounds the bracket has. |
-| **Who plays** | One entry per place. A **team** plays with its own players and tactics. A **strategy** alone plays with the players that the match config gives its side, which is useful to compare tactics with equal squads. |
+| **Who plays** | One team per place, each with its players and its strategy. Below the team stands [what it plays](matches.md#what-a-team-plays). **Draw** fills the places with teams of an installed [pack](packs.md). |
+
+Older cups could have strategies without a team in them. They still open and replay, with the name of the strategy in place of the team.
 
 ### Bracket sizes and rounds
 
@@ -65,7 +67,7 @@ When a match finishes the winner is carried forward into the next round's slot a
 When the Final has been played the status changes to **Finished** and a winner banner appears at the top of the bracket:
 
 ```
-🏆  Winner: python-anthropic-claude-opus-4-7
+🏆  Winner: Harbour Herons
 ```
 
 Every match card shows its final score and a **► replay** button. Clicking replay opens the full match live view and statistics for that individual match (see [Matches](matches.md)).
@@ -74,7 +76,7 @@ Match cards are colour-coded by result:
 
 | Colour | Meaning |
 |--------|---------|
-| Highlighted row | The winning strategy in that match. |
+| Highlighted row | The winner of that match. |
 | Score shown | Final goals for each side. Below it: the score of the penalty shootout, or "after extra time". |
 | **FINISHED** badge | Match is finished. |
 

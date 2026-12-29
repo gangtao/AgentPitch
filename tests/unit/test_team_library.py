@@ -4,7 +4,7 @@ import yaml
 
 from src.cup_metadata import generate_bracket
 from src.league_metadata import compute_standings, generate_schedule
-from src.team_library import TeamLibraryError, entrant, name_at, side_options, squad_text, tactics_of
+from src.team_library import TeamLibraryError, about_strategy, copy_team, entrant, name_at, read_team, side_options, squad_text, tactics_of
 
 
 @pytest.fixture
@@ -67,6 +67,40 @@ def test_cups_from_before_have_only_strategies(home):
     assert name_at(data, 1) in ("press", "lions", "baseline")
     with pytest.raises(FileNotFoundError):
         side_options({"teams": [{"slot": 1, "strategy_name": "deleted"}]}, home, "a", 1)
+
+
+def test_what_a_described_tactic_says_about_itself(home):
+    def about(text):
+        (home / "strategies" / "wide.yaml").write_text(text, encoding="utf-8")
+        return about_strategy(home, "wide")
+
+    assert about("formation: 4-3-3\ndescription: |\n  Crosses from both sides.\n  Much more.\n") == {
+        "formation": "4-3-3", "description": "Crosses from both sides."}
+    assert about("style: high_press\n# changed\n") == {"formation": "auto", "description": ""}
+    assert about("formation: [\n") == {}                     # unreadable: the match says why
+    assert about_strategy(home, "press") == {}               # code
+    assert about_strategy(home, "deleted") == about_strategy(home, None) == {}
+
+
+def test_a_copy_has_the_same_players_and_strategy(home):
+    first, second = copy_team(home, "sharks"), copy_team(home, "sharks")
+    assert first == {"slug": "sharks_copy", "name": "Sharks copy"}
+    assert second == {"slug": "sharks_copy_2", "name": "Sharks copy 2"}
+    assert copy_team(home, "sharks_copy") == {"slug": "sharks_copy_3", "name": "Sharks copy 3"}
+    assert read_team(home, "sharks_copy") == {**read_team(home, "sharks"), "team_id": "sharks_copy", "name": "Sharks copy"}
+    # the original plays the strategy that is called like it: the copy names that one
+    assert tactics_of(home, copy_team(home, "lions")["slug"]) == {"strategy": "lions", "source": "team"}
+    assert "strategy" not in read_team(home, copy_team(home, "newcomers")["slug"])
+    with pytest.raises(TeamLibraryError):
+        copy_team(home, "ghosts")
+
+
+def test_a_copy_of_a_long_name_still_fits(home):
+    long = "a" * 64
+    team = {**read_team(home, "sharks"), "team_id": long, "name": "A" * 64}
+    (home / "configs" / "teams" / f"{long}.yaml").write_text(yaml.safe_dump(team))
+    copies = [copy_team(home, long) for _ in range(2)]
+    assert all(len(c["slug"]) <= 64 and len(c["name"]) <= 64 for c in copies) and copies[0] != copies[1]
 
 
 def test_the_model_gets_the_squad(home):

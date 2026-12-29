@@ -4,6 +4,7 @@
 
 import { showDeleteConfirmModal } from './modals.js';
 import { esc, listRow, notFound } from './list-row.js';
+import { loadLibrary, playsHtml, teamOptions } from './entrants.js';
 
 // ── State ───────────────────────────────────────────────────────
 let rootElement = null;
@@ -354,7 +355,7 @@ function renderConfigForm(config) {
              configs no longer carry their own copy. -->
 
         <!-- Team selection: pick a team slug for each side. Rosters are
-             managed in the Teams tab (Config → Teams) — this editor only
+             and strategies are managed in Design → Teams — this editor only
              stores references. Field markup mirrors the MATCH PARAMETERS
              rows above: .form-field-row > .field-label + .sel control. -->
         <section class="form-section">
@@ -363,14 +364,14 @@ function renderConfigForm(config) {
           </div>
           <div class="form-field-row">
             <label class="field-label" for="match-team-a">HOME</label>
-            <select id="match-team-a" class="sel" style="grid-column: 2 / -1;"></select>
+            <div class="match-team"><select id="match-team-a" class="sel"></select><div id="match-team-a-plays"></div></div>
           </div>
           <div class="form-field-row">
             <label class="field-label" for="match-team-b">AWAY</label>
-            <select id="match-team-b" class="sel" style="grid-column: 2 / -1;"></select>
+            <div class="match-team"><select id="match-team-b" class="sel"></select><div id="match-team-b-plays"></div></div>
           </div>
           <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
-            A match can be started with any other two teams. You make them in <a href="#/config/teams" style="color: var(--a);">Teams</a>.
+            A match can be started with any other two teams. You make them, and choose what they play, in <a href="#/config/teams" style="color: var(--a);">Design → Teams</a>.
           </p>
         </section>
       </div>
@@ -378,37 +379,22 @@ function renderConfigForm(config) {
   `;
 }
 
-// Fetches the list of available teams and populates the two <select>s.
-// Called after the editor / new sub-view renders so the dropdowns can pick
-// up the slugs from /api/config/teams. Seeds the current selections from
-// currentFormData and wires change handlers so edits flow back into state.
+/** Fill the two lists of teams, and show below each what the chosen team plays. */
 async function _populateTeamPickers() {
-  const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
-  let opts = '<option value="">Choose a team</option>';
   try {
-    const res = await fetch(`${apiBase}/api/config/teams`);
-    if (res.ok) {
-      const data = await res.json();
-      opts += Object.entries(data.teams || {}).map(([slug, t]) => [slug, t?.name || slug])
-        .sort(([, a], [, b]) => a.localeCompare(b)).map(([slug, name]) => `<option value="${esc(slug)}">${esc(name)}</option>`).join('');
-    }
-  } catch (_) { /* leave with the empty placeholder option */ }
-
-  const sa = document.getElementById('match-team-a');
-  const sb = document.getElementById('match-team-b');
-  if (sa) sa.innerHTML = opts;
-  if (sb) sb.innerHTML = opts;
-  // Seed selections from current form state
-  if (sa) sa.value = currentFormData.team_a || '';
-  if (sb) sb.value = currentFormData.team_b || '';
-  if (sa) sa.addEventListener('change', (e) => {
-    currentFormData.team_a = e.target.value;
-    _emitDirtyState();
-  });
-  if (sb) sb.addEventListener('change', (e) => {
-    currentFormData.team_b = e.target.value;
-    _emitDirtyState();
-  });
+    await loadLibrary();
+  } catch (error) {
+    console.error('[config-match] teams:', error);
+    return;
+  }
+  for (const side of ['a', 'b']) {
+    const select = document.getElementById(`match-team-${side}`);
+    if (!select) return;          // the form was left in the meantime
+    const show = () => { document.getElementById(`match-team-${side}-plays`).innerHTML = playsHtml(select.value); };
+    select.innerHTML = teamOptions(currentFormData[`team_${side}`]);
+    select.onchange = () => { currentFormData[`team_${side}`] = select.value; show(); _emitDirtyState(); };
+    show();
+  }
 }
 
 function createDefaultConfig() {
