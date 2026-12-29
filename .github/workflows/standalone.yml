@@ -24,7 +24,6 @@ jobs:
       matrix:
         include:
           - {os: macos-15, name: macos-apple-silicon}
-          - {os: macos-15-intel, name: macos-intel}
           - {os: windows-latest, name: windows}
           - {os: ubuntu-22.04, name: linux}      # an old one: programs run on this glibc and newer ones
     runs-on: ${{ matrix.os }}

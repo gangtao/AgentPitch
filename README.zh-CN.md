@@ -88,7 +88,7 @@ agent-pitch pack install river-league-1.0.pitchpack      # 或者 设计 → 球
 
 ## 快速开始
 
-**什么都没装？** 从 v0.8.0 起，每个版本都提供 macOS、Windows 和 Linux 的独立程序，自带所需的一切，包括 Python，不联网也能用。从 [releases](https://github.com/gangtao/AgentPitch/releases) 下载、解压，运行 `agentpitch`，浏览器会自动打开。程序没有签名，macOS 和 Windows 首次启动时会询问，包里的 `README.txt` 说明了怎么做。球队、战术和比赛保存在用户主目录的 `AgentPitch` 文件夹里。只有两件事需要另外准备：写战术的模型（API 密钥，或本机上的模型）和 Rust 战术（Rust 编译器）。
+**什么都没装？** 从 v0.8.0 起，每个版本都提供 macOS（Apple 芯片）、Windows 和 Linux 的独立程序，自带所需的一切，包括 Python，不联网也能用。从 [releases](https://github.com/gangtao/AgentPitch/releases) 下载、解压，运行 `agentpitch`，浏览器会自动打开。程序没有签名，macOS 和 Windows 首次启动时会询问，包里的 `README.txt` 说明了怎么做。球队、战术和比赛保存在用户主目录的 `AgentPitch` 文件夹里。只有两件事需要另外准备：写战术的模型（API 密钥，或本机上的模型）和 Rust 战术（Rust 编译器）。
 
 一行命令，不用克隆仓库。使用 Docker 运行最新版本：
 
