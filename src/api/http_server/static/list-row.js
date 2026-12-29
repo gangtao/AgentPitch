@@ -43,3 +43,11 @@ export function listRow({ id, title, detail, when, status, label, open, actions 
 
 const skeleton = '<div class="list-row skeleton" aria-hidden="true"><div class="list-row-content"><div class="list-row-line-1">&nbsp;</div><div class="list-row-line-2">&nbsp;</div></div></div>';
 export const loadingRows = (n = 3) => skeleton.repeat(n);
+
+/** What a page shows when the thing in its address does not exist. */
+export const notFound = (text, list) => `
+  <div class="list-empty-state">
+    <div class="empty-heading">${esc(text)}</div>
+    <div class="empty-subtext">It may have been deleted.</div>
+    <a class="btn" href="${esc(list)}">Back to the list</a>
+  </div>`;

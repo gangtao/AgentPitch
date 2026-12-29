@@ -57,9 +57,12 @@
   justify-content: space-between;
   padding: 0 24px;
   flex-shrink: 0;
+  position: relative;
 }
 
-.action-row-right { display: flex; gap: 12px; }
+.action-row-right { display: flex; gap: 12px; margin-left: auto; }
+/* What is missing before Save can be used */
+.action-why { flex: 1; min-width: 0; padding: 0 16px; font-size: 11px; line-height: 1.4; text-align: right; color: var(--warn); }
 
 /* ── Form Grid ──────────────────────────────────────────────────── */
 
@@ -87,6 +90,7 @@
 }
 
 /* Field label cells (in form grids) */
+.form-field-row > .field-label { margin-bottom: 0; }   /* strategies.css puts labels above their field */
 .field-label {
   font-size: 11px;
   letter-spacing: 0.15em;
@@ -205,12 +209,12 @@
 
 /* Action feedback (success/error toast in action row) — banner-style */
 .action-feedback {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  line-height: 1.5;
   padding: 8px 12px;
-  margin-left: auto;
-  margin-right: 12px;
+  position: absolute; right: 14px; bottom: calc(100% + 10px);   /* above the buttons, which stay where they are */
+  max-width: min(520px, calc(100% - 28px));
+  border: 1px solid var(--line);
   border-left: 3px solid var(--ink-dim);
   background: var(--panel-2);
 }
@@ -269,6 +273,7 @@
 .team-fields { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1.3fr) repeat(2, minmax(150px, 1fr)); gap: 16px; margin: 4px 0 20px; }
 .team-tactics { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .team-tactics .team-field { flex: 0 1 360px; }
+.team-tactics .btn { height: 35px; }   /* as high as the list beside it */
 .team-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); }
 .team-field .ipt { width: 100%; }
 .team-color { display: flex; }

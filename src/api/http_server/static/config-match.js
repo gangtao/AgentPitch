@@ -2,7 +2,8 @@
 // Implements the Match tab with List / Editor / New sub-views
 // Phase 3e scope: Match tab implementation
 
-import { esc, listRow } from './list-row.js';
+import { showDeleteConfirmModal } from './modals.js';
+import { esc, listRow, notFound } from './list-row.js';
 
 // ── State ───────────────────────────────────────────────────────
 let rootElement = null;
@@ -13,6 +14,7 @@ let currentFormData = {};
 // Set by setupEditorEventHandlers / setupNewEventHandlers; consumed by save()
 // to dispatch to the right code path. null = New form (no name yet).
 let currentEditingConfigName = null;
+let savedForm = '';   // the form as it was loaded, to see whether anything has changed
 
 // ── Sub-view Management ─────────────────────────────────────────
 function parseMatchSubRoute() {
@@ -38,8 +40,9 @@ function navigateToSubView(subView, name = null) {
     ? `#/config/match/${name}`
     : `#/config/match${subView === 'new' ? '/new' : ''}`;
 
-  window.location.hash = route;
-  renderSubView(subView, name);
+  // The shell of the app opens what the address says; the same address again only draws it anew.
+  if (window.location.hash === route) renderSubView(subView, name);
+  else window.location.hash = route;
 }
 
 function renderSubView(subView, name = null) {
@@ -162,7 +165,7 @@ function createSummaryString(summary) {
   const formB = summary.formation?.team_b || '?';
   const formations = `${formA} vs ${formB}`;
 
-  return `${matchup} · ${formations} · ${summary.duration_min}min · ${summary.field_w}×${summary.field_h}`;
+  return `${matchup} · ${formations} · ${summary.duration_min} min · ${summary.field_w} × ${summary.field_h} m`;
 }
 
 // ── Editor Sub-view ─────────────────────────────────────────────
@@ -177,13 +180,14 @@ async function renderEditorSubView(configName) {
     // stale values back on save.
     const { simulation: _s, output: _o, ...clean } = config;
     currentFormData = clean;
+    savedForm = JSON.stringify(clean);
 
     rootElement.innerHTML = `
       <div class="match-editor-view">
         <div class="editor-header">
           <h2 class="config-title">
             ${configName}
-            <a href="#" class="save-as-link" id="save-as-link" title="Save under a different name">save as…</a>
+            <a href="#" class="save-as-link" id="save-as-link" title="Save under a different name">Save as…</a>
           </h2>
         </div>
 
@@ -199,17 +203,8 @@ async function renderEditorSubView(configName) {
 
   } catch (error) {
     console.error('[config-match] Failed to load config for editing:', error);
-    rootElement.innerHTML = `
-      <div class="match-editor-view">
-        <div class="editor-header">
-          <h2 class="config-title">${configName}</h2>
-        </div>
-        <div class="error-message">
-          <p>Failed to load configuration.</p>
-          <a href="#/config/match" class="btn">Back to list</a>
-        </div>
-      </div>
-    `;
+    rootElement.innerHTML = notFound(`There is no match config "${configName}"`, '#/config/match');
+    document.getElementById('config-action-row').hidden = true;
   }
 }
 
@@ -339,7 +334,7 @@ function renderConfigForm(config) {
       <!-- Simple form fields stay in the narrow 720px column for legibility. -->
       <div class="match-form-column">
         <section class="form-section">
-          <div class="section-header"><span class="section-title">── MATCH ──</span></div>
+          <div class="section-header"><span class="section-title">MATCH</span></div>
           <div class="form-grid">
             ${MATCH_FIELDS.map(([id, key, label, unit, min, max, step]) => `
             <div class="form-field-row">
@@ -363,7 +358,7 @@ function renderConfigForm(config) {
              rows above: .form-field-row > .field-label + .sel control. -->
         <section class="form-section">
           <div class="section-header">
-            <span class="section-title">── TEAMS ──</span>
+            <span class="section-title">TEAMS</span>
           </div>
           <div class="form-field-row">
             <label class="field-label" for="match-team-a">HOME</label>
@@ -374,7 +369,7 @@ function renderConfigForm(config) {
             <select id="match-team-b" class="sel" style="grid-column: 2 / -1;"></select>
           </div>
           <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
-            Manage team rosters in the <a href="#/config/teams" style="color: var(--a); text-decoration: none;">Teams</a> in Design.
+            A match can be started with any other two teams. You make them in <a href="#/config/teams" style="color: var(--a);">Teams</a>.
           </p>
         </section>
       </div>
@@ -388,14 +383,13 @@ function renderConfigForm(config) {
 // currentFormData and wires change handlers so edits flow back into state.
 async function _populateTeamPickers() {
   const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
-  let opts = '<option value="">— select a team —</option>';
+  let opts = '<option value="">Choose a team</option>';
   try {
     const res = await fetch(`${apiBase}/api/config/teams`);
     if (res.ok) {
       const data = await res.json();
-      opts += Object.entries(data.teams || {}).map(([slug, t]) =>
-        `<option value="${slug}">${slug}${t && t.name ? ' — ' + t.name : ''}</option>`
-      ).join('');
+      opts += Object.entries(data.teams || {}).map(([slug, t]) => [slug, t?.name || slug])
+        .sort(([, a], [, b]) => a.localeCompare(b)).map(([slug, name]) => `<option value="${esc(slug)}">${esc(name)}</option>`).join('');
     }
   } catch (_) { /* leave with the empty placeholder option */ }
 
@@ -454,9 +448,10 @@ function setupFormEventHandlers() {
 
 function handleFieldChange(input) {
   const fieldPath = input.dataset.field;
-  const value = input.type === 'number' ? parseFloat(input.value) || 0 : input.value;
+  const value = input.type === 'number' ? parseFloat(input.value) : input.value;
 
   setNestedValue(currentFormData, fieldPath, value);
+  _emitDirtyState();
 }
 
 function setNestedValue(obj, path, value) {
@@ -473,6 +468,9 @@ function setNestedValue(obj, path, value) {
 
   current[keys[keys.length - 1]] = value;
 }
+
+/** The reasons of a refused request: a text, or a list of {msg}. */
+const errorText = (detail) => (Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail);
 
 // ── API Functions ───────────────────────────────────────────────
 async function fetchMatchConfigs() {
@@ -523,7 +521,7 @@ async function saveConfig(name, data) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorData.detail || `HTTP ${response.status}`);
+      throw new Error(errorText(errorData.detail) || `Server returned ${response.status}`);
     }
 
     const result = await response.json();
@@ -538,7 +536,7 @@ async function saveConfig(name, data) {
 
   } catch (error) {
     console.error('[config-match] Failed to save config:', error);
-    alert(`Failed to save configuration: ${error.message}`);
+    window.configFeedback(`Not saved: ${error.message}`, 'error');
   }
 }
 
@@ -555,7 +553,7 @@ async function saveNewConfig(name, data) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorData.detail || `HTTP ${response.status}`);
+      throw new Error(errorText(errorData.detail) || `Server returned ${response.status}`);
     }
 
     const result = await response.json();
@@ -570,92 +568,23 @@ async function saveNewConfig(name, data) {
 
   } catch (error) {
     console.error('[config-match] Failed to save new config:', error);
-    alert(`Failed to create configuration: ${error.message}`);
+    window.configFeedback(`Not saved: ${error.message}`, 'error');
   }
 }
 
-async function deleteConfig(name) {
-  try {
-    const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
-    const response = await fetch(`${apiBase}/api/config/match/${encodeURIComponent(name)}`, {
-      method: 'DELETE'
-    });
-
-    if (!response.ok && response.status !== 204) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    // Fire event
-    window.dispatchEvent(new CustomEvent('config:matchConfigDeleted', {
-      detail: { name }
-    }));
-
-    // Refresh list view
-    if (currentSubView === 'list') {
-      renderListSubView();
-    }
-
-  } catch (error) {
-    console.error('[config-match] Failed to delete config:', error);
-    alert(`Failed to delete configuration: ${error.message}`);
-  }
-}
-
-// ── Modal Handlers ──────────────────────────────────────────────
-function showDeleteConfirmModal(configName) {
-  const modal = document.createElement('dialog');
-  modal.className = 'confirm-modal delete-confirm-modal';
-  modal.innerHTML = `
-    <div class="modal-content">
-      <h3 class="modal-title">Delete match configuration "${configName}"?</h3>
-      <p class="modal-body">Type the configuration name to confirm deletion:</p>
-      <input type="text" id="confirm-name-input" class="ipt" placeholder="${configName}" />
-      <div class="field-error" id="confirm-error"></div>
-      <div class="modal-actions">
-        <button class="btn" id="modal-cancel-btn">Cancel</button>
-        <button class="btn btn-danger" id="modal-delete-btn" disabled>Delete</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  const cancelBtn = modal.querySelector('#modal-cancel-btn');
-  const deleteBtn = modal.querySelector('#modal-delete-btn');
-  const nameInput = modal.querySelector('#confirm-name-input');
-  const errorElement = modal.querySelector('#confirm-error');
-
-  // Validate name input
-  nameInput.addEventListener('input', () => {
-    const isValid = nameInput.value.trim() === configName;
-    deleteBtn.disabled = !isValid;
-
-    if (nameInput.value.trim() && !isValid) {
-      errorElement.textContent = '⚠ Name must match exactly';
-      errorElement.style.display = 'block';
-    } else {
-      errorElement.textContent = '';
-      errorElement.style.display = 'none';
-    }
+function askDelete(name) {
+  showDeleteConfirmModal({
+    title: `Delete the match config ${name}?`,
+    body: 'Matches that were played with it stay.',
+    onConfirm: async (ctx) => {
+      ctx.setBusy('Deleting…');
+      const response = await fetch(`/api/config/match/${encodeURIComponent(name)}`, { method: 'DELETE' });
+      if (!response.ok) { ctx.setError('Delete failed'); return; }
+      ctx.close();
+      window.dispatchEvent(new CustomEvent('config:matchConfigDeleted', { detail: { name } }));
+      if (currentSubView === 'list') renderListSubView();
+    },
   });
-
-  cancelBtn.addEventListener('click', () => {
-    modal.close();
-    modal.remove();
-  });
-
-  deleteBtn.addEventListener('click', () => {
-    deleteConfig(configName);
-    modal.close();
-    modal.remove();
-  });
-
-  modal.addEventListener('close', () => {
-    modal.remove();
-  });
-
-  nameInput.focus();
-  modal.showModal();
 }
 
 function showSaveAsModal(configData) {
@@ -685,7 +614,7 @@ function showSaveAsModal(configData) {
     const value = nameInput.value.trim();
     const isValid = validateConfigName(value);
 
-    saveBtn.disabled = !isValid || !value;
+    saveBtn.disabled = !isValid || !value || !!_problem(value);
 
     if (value && !isValid) {
       errorElement.textContent = '⚠ Use letters, numbers, hyphens, underscores only (1-64 chars)';
@@ -705,10 +634,6 @@ function showSaveAsModal(configData) {
     const newName = nameInput.value.trim();
     if (newName && validateConfigName(newName)) {
       // Same payload shape as the global Save — slug strings, not nested teams.
-      if (!currentFormData.team_a || !currentFormData.team_b) {
-        alert('Choose a home team and an away team.');
-        return;
-      }
       saveNewConfig(newName, _buildSavePayload());
       modal.close();
       modal.remove();
@@ -731,14 +656,6 @@ function mount(element, initialValues = {}) {
   // Parse current route to determine sub-view
   const route = parseMatchSubRoute();
   renderSubView(route.subView, route.name);
-
-  // Listen for hash changes within match tab
-  window.addEventListener('hashchange', () => {
-    const newRoute = parseMatchSubRoute();
-    if (newRoute.subView !== currentSubView || newRoute.name !== currentConfigName) {
-      renderSubView(newRoute.subView, newRoute.name);
-    }
-  });
 
   console.log('[config-match] Mounted with sub-view:', route.subView, route.name);
 }
@@ -800,13 +717,7 @@ function _buildSavePayload() {
 
 // ── Save (called by global action row via window.configMatchTab.save()) ────
 async function save() {
-  // Refuse to save unless both teams are selected — MatchConfigPayload
-  // requires non-empty slugs and the API would 422 otherwise.
-  if (!currentFormData.team_a || !currentFormData.team_b) {
-    alert('Choose a home team and an away team.');
-    return;
-  }
-
+  if (_problem()) return;
   const payload = _buildSavePayload();
 
   if (currentSubView === 'editor' && currentEditingConfigName) {
@@ -832,23 +743,27 @@ function discard() {
   }
 }
 
-// ── Dirty-state emission for global action row ─────────────────
-function _emitDirtyState() {
-  // For Match tab the global action row needs:
-  //   - Save enabled when sub-view is editor (always) OR
-  //     New with a valid name typed
-  //   - Discard always enabled when on editor/new (allows revert to saved)
-  const onEditOrNew = currentSubView === 'editor' || currentSubView === 'new';
-  let valid = false;
-  if (currentSubView === 'editor') {
-    valid = true;
-  } else if (currentSubView === 'new') {
-    const nameInput = rootElement?.querySelector('#config-name-input');
-    const name = nameInput?.value?.trim() || '';
-    valid = validateConfigName(name);
+// ── What the buttons at the bottom may do ─────────────────────
+/** What is missing before the form can be saved, or ''. */
+function _problem(name = currentSubView === 'new' ? rootElement?.querySelector('#config-name-input')?.value.trim() || '' : 'x') {
+  if (!name) return 'Give it a name.';
+  if (!validateConfigName(name)) return 'The name can have letters, digits, - and _.';
+  for (const [, key, label, , min, max] of MATCH_FIELDS) {
+    const value = currentFormData.match?.[key];
+    if (!Number.isFinite(value) || value < min || value > max) {
+      return `${label[0]}${label.slice(1).toLowerCase()}: a number from ${min} to ${max}.`;
+    }
   }
+  if (!currentFormData.team_a || !currentFormData.team_b) return 'Choose a home and an away team.';
+  return '';
+}
+
+function _emitDirtyState() {
+  const editing = currentSubView === 'editor' || currentSubView === 'new';
+  const changed = currentSubView === 'new' || JSON.stringify(currentFormData) !== savedForm;
+  const why = editing ? _problem() : '';
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
-    detail: { tab: 'match', dirty: onEditOrNew, valid }
+    detail: { tab: 'match', dirty: editing && changed, valid: !why, why }
   }));
 }
 
@@ -863,7 +778,7 @@ window.configMatchTab = {
   discard,
   // Used by the inline handlers of the list rows
   openEditor: (name) => navigateToSubView('editor', name),
-  askDelete: (name) => showDeleteConfirmModal(name),
+  askDelete,
 };
 
 console.log('[config-match] Config Match tab module loaded');

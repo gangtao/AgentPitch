@@ -13,69 +13,69 @@ let isValid = true;
 const GAME_FIELDS = {
   // ── A. Match defaults ──
   match_defaults: {
-    title: '── A. MATCH DEFAULTS ──',
+    title: 'MATCH DEFAULTS',
     fields: [
       { key: 'tick_rate', label: 'TICK RATE', min: 1, max: 60, unit: 'ticks per second' },
       { key: 'duration_minutes', label: 'DURATION', min: 1, max: 120, unit: 'minutes' },
-      { key: 'field_width', label: 'FIELD WIDTH', min: 0.1, max: 200, unit: 'units' },
-      { key: 'field_height', label: 'FIELD HEIGHT', min: 0.1, max: 120, unit: 'units' },
-      { key: 'goal_height', label: 'GOAL WIDTH', min: 0.1, max: 12, unit: 'units between the posts' },
-      { key: 'default_seed', label: 'DEFAULT SEED', min: -2147483648, max: 2147483647, unit: 'integer' }
+      { key: 'field_width', label: 'PITCH LENGTH', min: 0.1, max: 200, unit: 'm' },
+      { key: 'field_height', label: 'PITCH WIDTH', min: 0.1, max: 120, unit: 'm' },
+      { key: 'goal_height', label: 'GOAL WIDTH', min: 0.1, max: 12, unit: 'm between the posts' },
+      { key: 'default_seed', label: 'DEFAULT SEED', min: -2147483648, max: 2147483647, unit: 'whole number' }
     ]
   },
 
   // ── B. Action mechanics ──
   action_mechanics: {
-    title: '── B. ACTION MECHANICS ──',
+    title: 'ACTION MECHANICS',
     fields: [
       { key: 'action_cooldown_ticks', label: 'ACTION COOLDOWN', min: 0, max: 100, unit: 'ticks' },
       { key: 'pickup_cooldown_ticks', label: 'FIRST TOUCH', min: 0, max: 100, unit: 'ticks' },
-      { key: 'pass_max_deviation', label: 'PASS MAX DEVIATION', min: 0, max: 30, unit: 'units' },
+      { key: 'pass_max_deviation', label: 'PASS MAX DEVIATION', min: 0, max: 30, unit: 'm' },
       { key: 'shot_max_angle', label: 'SHOT MAX ANGLE', min: 0, max: 1, step: 0.01, unit: 'radians' },
       { key: 'duel_contrast', label: 'DUEL CONTRAST', min: 0, max: 8, step: 0.1, unit: 'higher = better player wins more' },
-      { key: 'tackle_clean_share', label: 'TACKLE CLEAN SHARE', min: 0, max: 1, step: 0.01, unit: 'fraction' },
-      { key: 'tackle_blocked_floor', label: 'TACKLE BLOCKED FLOOR', min: 0, max: 1, step: 0.01, unit: 'fraction' },
-      { key: 'tackle_block_speed_min', label: 'TACKLE BLOCK SPEED MIN', min: 0, max: 10, unit: 'u/tick' },
-      { key: 'tackle_block_speed_max', label: 'TACKLE BLOCK SPEED MAX', min: 0, max: 10, unit: 'u/tick' },
-      { key: 'tackle_range', label: 'TACKLE RANGE', min: 0, max: 10, unit: 'units' }
+      { key: 'tackle_clean_share', label: 'TACKLE CLEAN SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
+      { key: 'tackle_blocked_floor', label: 'TACKLE BLOCKED FLOOR', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
+      { key: 'tackle_block_speed_min', label: 'TACKLE BLOCK SPEED MIN', min: 0, max: 10, unit: 'm per tick' },
+      { key: 'tackle_block_speed_max', label: 'TACKLE BLOCK SPEED MAX', min: 0, max: 10, unit: 'm per tick' },
+      { key: 'tackle_range', label: 'TACKLE RANGE', min: 0, max: 10, unit: 'm' }
     ]
   },
 
   // ── C. Goalkeeper / ball physics ──
   gk_ball_physics: {
-    title: '── C. GOALKEEPER / BALL PHYSICS ──',
+    title: 'GOALKEEPER AND BALL',
     fields: [
-      { key: 'gk_caught_share', label: 'GK CAUGHT SHARE', min: 0, max: 1, step: 0.01, unit: 'fraction' },
-      { key: 'gk_block_speed_factor', label: 'GK BLOCK SPEED FACTOR', min: 0, max: 1, step: 0.01, unit: 'fraction' },
-      { key: 'ball_control_range_gk', label: 'BALL CONTROL RANGE GK', min: 0, max: 5, unit: 'units' },
-      { key: 'ball_control_range_outfield', label: 'BALL CONTROL RANGE OUTFIELD', min: 0, max: 5, unit: 'units' },
+      { key: 'gk_caught_share', label: 'GK CAUGHT SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
+      { key: 'gk_block_speed_factor', label: 'GK BLOCK SPEED FACTOR', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
+      { key: 'ball_control_range_gk', label: 'BALL CONTROL RANGE GK', min: 0, max: 5, unit: 'm' },
+      { key: 'ball_control_range_outfield', label: 'BALL CONTROL RANGE OUTFIELD', min: 0, max: 5, unit: 'm' },
     ]
   },
 
   // ── D. Stamina / health ──
   stamina_health: {
-    title: '── D. STAMINA / HEALTH ──',
+    title: 'STAMINA',
     fields: [
       { key: 'health_max', label: 'HEALTH MAX', min: 0.1, max: 1000, unit: 'health points' },
       { key: 'health_drain_factor', label: 'HEALTH DRAIN FACTOR', min: 0, max: 10, unit: 'multiplier' },
-      { key: 'health_floor', label: 'HEALTH FLOOR', min: 0, max: 1, step: 0.01, unit: 'fraction' }
+      { key: 'health_floor', label: 'HEALTH FLOOR', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' }
     ]
   },
 
   // ── E. Match-flow timing ──
   match_flow_timing: {
-    title: '── E. MATCH-FLOW TIMING ──',
+    title: 'TIMING',
     fields: [
       { key: 'goal_reset_ticks', label: 'GOAL RESET TICKS', min: 0, max: 300, unit: 'ticks' },
       { key: 'half_time_pause_ticks', label: 'HALF TIME PAUSE TICKS', min: 0, max: 300, unit: 'ticks' },
       { key: 'reference_minutes', label: 'REFERENCE LENGTH', min: 0, max: 120, step: 1, unit: 'minutes that stand for 90 (0 = off)' },
-      { key: 'min_player_separation', label: 'MIN PLAYER SEPARATION', min: 0, max: 5, unit: 'units' }
+      { key: 'min_player_separation', label: 'MIN PLAYER SEPARATION', min: 0, max: 5, unit: 'm' }
     ]
   },
 
   // ── F. Match rules (issue #31) ──
   match_rules: {
-    title: '── F. MATCH RULES ──',
+    title: 'MATCH RULES',
     fields: [
       {
         key: 'offside_enabled',
@@ -93,7 +93,7 @@ const GAME_FIELDS = {
 
   // ── G. Realism (issue #30) ──
   realism: {
-    title: '── G. REALISM ──',
+    title: 'REALISM',
     fields: [
       { key: 'restart_walk_in_enabled', label: 'WALK-IN RESTARTS', type: 'checkbox', unit: 'takers run to the ball instead of teleporting' },
       { key: 'crossbar_height', label: 'CROSSBAR HEIGHT', min: 1.5, max: 4, step: 0.01, unit: 'metres' },
@@ -111,7 +111,7 @@ const GAME_FIELDS = {
 
   // ── H. Substitutions (issue #101) ──
   substitutions: {
-    title: '── H. SUBSTITUTIONS ──',
+    title: 'SUBSTITUTIONS',
     fields: [
       { key: 'substitutions_enabled', label: 'SUBSTITUTIONS', type: 'checkbox', unit: 'only teams with a bench are affected' },
       { key: 'max_substitutions', label: 'MAX SUBSTITUTIONS', min: 0, max: 15, step: 1, unit: 'per team' },
@@ -122,13 +122,13 @@ const GAME_FIELDS = {
 
   // ── I. Injuries (issue #102) ──
   injuries: {
-    title: '── I. INJURIES ──',
+    title: 'INJURIES',
     fields: [
       { key: 'injuries_enabled', label: 'INJURIES', type: 'checkbox', unit: 'players can get hurt during a match' },
       { key: 'injury_tackle_prob', label: 'INJURY PER CHALLENGE', min: 0, max: 1, step: 0.001, unit: 'probability, fouls multiply it' },
       { key: 'injury_base_rate', label: 'NON-CONTACT RATE', min: 0, max: 1, step: 0.00001, unit: 'per sprinting player and tick' },
-      { key: 'injury_minor_share', label: 'MINOR SHARE', min: 0, max: 1, step: 0.01, unit: 'fraction' },
-      { key: 'injury_major_share', label: 'MAJOR SHARE', min: 0, max: 1, step: 0.01, unit: 'fraction' },
+      { key: 'injury_minor_share', label: 'MINOR SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
+      { key: 'injury_major_share', label: 'MAJOR SHARE', min: 0, max: 1, step: 0.01, unit: 'share, 0 to 1' },
       { key: 'injury_knock_ticks', label: 'KNOCK DURATION', min: 1, max: 10000, step: 1, unit: 'ticks' },
       { key: 'injury_knock_factor', label: 'KNOCK PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' },
       { key: 'injury_minor_factor', label: 'MINOR PERFORMANCE', min: 0, max: 1, step: 0.05, unit: 'multiplier' },
@@ -489,6 +489,13 @@ function getValues() {
   return { ...currentValues };
 }
 
+/** The values on the page are the saved ones now. */
+function saved() {
+  savedValues = { ...currentValues };
+  isDirty = false;
+  _emitDirtyChangedEvent();
+}
+
 function reset() {
   // Reset all fields to schema defaults
   Object.keys(currentValues).forEach(key => {
@@ -538,7 +545,8 @@ window.configGameTab = {
   unmount,
   getDirty,
   getValues,
-  reset
+  reset,
+  saved
 };
 
 console.log('[config-game] Config Game tab module loaded');

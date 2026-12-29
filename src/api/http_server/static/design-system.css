@@ -131,6 +131,7 @@ html, body {
   line-height: 1;
   border-radius: 0;
 }
+a.btn { text-decoration: none; }
 .btn:hover  { background: #1c242c; border-color: #2e3942; }
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible {
