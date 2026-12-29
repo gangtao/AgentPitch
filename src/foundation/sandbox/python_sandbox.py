@@ -25,6 +25,7 @@ from src.foundation.sandbox.namespace import is_dunder_key, make_restricted_glob
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
 from src.foundation.sandbox.shared_argument import SharedArgument
 from src.foundation.sandbox.status import ExecutionStatus
+from src.foundation.sandbox.watchdog import Watchdog
 
 
 class _SandboxTimeoutError(BaseException):
@@ -54,6 +55,25 @@ def _restore(frozen: tuple[bytes | None, Any]) -> Any:
 # callback returned but before the timer is cancelled; raising then would
 # escape execute() and abort the whole match.
 _callback_running = False
+
+
+# Windows has no timer for CPU time: a second thread watches there.
+_HAS_CPU_TIMER = hasattr(signal, "SIGVTALRM") and hasattr(signal, "setitimer")
+_watchdog = Watchdog(_SandboxTimeoutError)
+
+
+def _start_timer(seconds: float) -> Any:
+    """Returns the handler that was there before, for `_stop_timer`."""
+    if not _HAS_CPU_TIMER:
+        return None
+    before = signal.signal(signal.SIGVTALRM, _timeout_handler)
+    signal.setitimer(signal.ITIMER_VIRTUAL, seconds)
+    return before
+
+
+def _cancel_timer() -> None:
+    if _HAS_CPU_TIMER:
+        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
 
 
 def _timeout_handler(signum, frame):
@@ -221,16 +241,18 @@ class RestrictedPythonSandbox:
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         global _callback_running
-        old_handler = signal.signal(signal.SIGVTALRM, _timeout_handler)
+        old_handler = _start_timer(self.timeout_ms / 1000.0)
         gc_was_enabled = gc.isenabled()
         gc.disable()
-        signal.setitimer(signal.ITIMER_VIRTUAL, self.timeout_ms / 1000.0)
         start_ns = time.perf_counter_ns()
 
         try:
             try:
                 _callback_running = True
-                result = ctx.compiled_fn(gs_copy, ps_copy, h_copy)
+                if _HAS_CPU_TIMER:
+                    result = ctx.compiled_fn(gs_copy, ps_copy, h_copy)
+                else:
+                    result = _watchdog.run(self.timeout_ms / 1000.0, ctx.compiled_fn, gs_copy, ps_copy, h_copy)
                 _callback_running = False
             except _SandboxTimeoutError:
                 _callback_running = False
@@ -251,7 +273,7 @@ class RestrictedPythonSandbox:
                 # Cancel timer immediately so the signal cannot fire while we
                 # compute elapsed_ms (SIGVTALRM can fire between bytecodes inside
                 # an except handler, raising _SandboxTimeoutError a second time).
-                signal.setitimer(signal.ITIMER_VIRTUAL, 0)
+                _cancel_timer()
                 elapsed_ms = (time.perf_counter_ns() - start_ns) / 1_000_000
                 return SandboxResult(
                     status=ExecutionStatus.EXCEPTION,
@@ -275,8 +297,9 @@ class RestrictedPythonSandbox:
             )
         finally:
             _callback_running = False
-            signal.setitimer(signal.ITIMER_VIRTUAL, 0)  # cancel any pending timer
-            signal.signal(signal.SIGVTALRM, old_handler)  # restore prior handler
+            _cancel_timer()
+            if _HAS_CPU_TIMER:
+                signal.signal(signal.SIGVTALRM, old_handler)  # restore prior handler
             if gc_was_enabled:
                 gc.enable()
 

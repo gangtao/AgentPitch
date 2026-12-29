@@ -163,3 +163,9 @@ def test_a_match_of_a_competition_has_a_readable_title():
     assert title("league-20260102-0304-ab12cd-D3M1") == "League, matchday 3, match 1"
     assert title("series-20260102-0304-m2") == "Series, match 2"
     assert title("m1") == "m1"
+
+
+@pytest.mark.parametrize("page", [STATIC / "index.html", VIEWER], ids=lambda p: p.name)
+def test_phones_show_the_layout_for_narrow_windows(page):
+    """A fixed width of 1440 made phones shrink the desktop page until nobody could read it."""
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page.read_text(encoding="utf-8")
