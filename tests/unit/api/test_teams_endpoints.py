@@ -45,7 +45,7 @@ def test_list_teams_empty_when_dir_missing(client):
     """GET /api/config/teams returns {"teams": {}} when teams dir absent."""
     resp = client.get("/api/config/teams")
     assert resp.status_code == 200
-    assert resp.json() == {"teams": {}}
+    assert resp.json() == {"teams": {}, "tactics": {}}
 
 
 def test_list_teams_populated(client, temp_dir):

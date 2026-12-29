@@ -1,29 +1,33 @@
 // entrants.js: choosing who plays (issue #239).
-// A team brings its squad and its tactics. Another strategy can replace the
-// tactics, and a strategy alone plays with the squad of the match config.
+// One chooses teams only. A team plays the strategy it names in Design → Teams;
+// what that is stands beside every chosen team, with the way to change it.
 
 import { esc } from './list-row.js';
 
 let library = null;
 
-/** Teams with the tactics they play, and the names of all strategies. */
+/** Teams with the strategy they play. */
 export async function loadLibrary() {
   const get = async (url) => {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url} returned ${response.status}`);
     return response.json();
   };
-  const [{ teams, tactics }, strategies, { packs }] = await Promise.all([get('/api/config/teams'), get('/api/strategies'), get('/api/packs')]);
+  const [{ teams, tactics }, { packs }] = await Promise.all([get('/api/config/teams'), get('/api/packs')]);
   // A team can be in the pack of its club and in that of its league: the larger one names the group.
   const packOf = (slug) => packs.filter((p) => p.teams.includes(slug)).sort((a, b) => b.teams.length - a.teams.length)[0]?.name || '';
   library = {
     teams: Object.entries(teams).map(([slug, team]) => ({
       slug, name: team.name || slug, players: (team.players || []).length, tactics: tactics[slug] || { strategy: null, source: 'missing' }, pack: packOf(slug),
     })).sort((a, b) => a.name.localeCompare(b.name)),
-    strategies: strategies.map((s) => s.name).sort((a, b) => a.localeCompare(b)),
   };
   return library;
 }
+
+export const findTeam = (slug) => library.teams.find((t) => t.slug === slug);
+
+/** Teams that play a strategy. */
+export const teamsWith = (strategy) => library.teams.filter((t) => !problemOf(t.tactics) && t.tactics.strategy === strategy);
 
 /** Teams by where they come from: [{ pack, teams }], the user's own first, with an empty `pack`. */
 export function teamGroups() {
@@ -31,74 +35,78 @@ export function teamGroups() {
   return packs.map((pack) => ({ pack, teams: library.teams.filter((t) => t.pack === pack) }));
 }
 
-const grouped = (row, own) => teamGroups().map(({ pack, teams }) =>
-  `<optgroup label="${esc(pack || own)}">${teams.map(row).join('')}</optgroup>`).join('');
-
-/** "own tactics: press", for lists and options. */
-export function tacticsText({ strategy, source }) {
-  if (source === 'missing') return strategy ? `strategy ${strategy} is missing` : 'no strategy';
-  return source === 'baseline' ? 'no tactics of its own, plays baseline' : `tactics: ${strategy}`;
+/** Why a team cannot play, or ''. Nothing takes the place of a strategy that is not there. */
+export function problemOf({ strategy, source }) {
+  if (source === 'missing' && strategy) return `its strategy ${strategy} does not exist`;
+  return source === 'missing' || source === 'baseline' ? 'it has no strategy' : '';
 }
 
+/** "plays press", for lists. */
+export const tacticsText = (tactics) => problemOf(tactics).replace('it has', 'has') || `plays ${tactics.strategy}`;
+
+const formationText = ({ formation }) => (formation === 'auto' ? 'formation from the squad' : formation || '');
 const size = (team) => (team.players === 11 ? '' : `, ${team.players} players`);
-const option = (value, text, chosen, disabled) =>
-  `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}${disabled ? ' disabled' : ''}>${esc(text)}</option>`;
+
+/** What a team plays, or why it cannot play, with the way to change it. HTML; '' without a team. */
+export function playsHtml(slug) {
+  const team = findTeam(slug);
+  if (!team) return '';
+  const { tactics } = team;
+  const problem = problemOf(tactics);
+  const link = `<a class="btn-link" href="#/config/teams/${esc(slug)}" aria-label="${esc(`${problem ? 'Give' : 'Change'} the strategy of ${team.name} in Design`)}">${problem ? 'Give it one in Design' : 'Change in Design'}</a>`;
+  if (problem) return `<div class="team-plays is-problem"><div class="team-plays-line"><span>Cannot play: ${esc(problem)}.</span>${link}</div></div>`;
+  return `<div class="team-plays">
+    <div class="team-plays-line"><span>Plays <b>${esc(tactics.strategy)}</b>${tactics.formation ? ` · ${esc(formationText(tactics))}` : ''}</span>${link}</div>
+    ${tactics.description ? `<div class="team-plays-text" title="${esc(tactics.description)}">${esc(tactics.description)}</div>` : ''}
+  </div>`;
+}
+
+/** Options of a list of teams, in groups. */
+export function teamOptions(chosen, empty = 'Choose a team') {
+  const row = (t) => `<option value="${esc(t.slug)}"${t.slug === chosen ? ' selected' : ''}>${esc(t.name + size(t) + (problemOf(t.tactics) ? ', cannot play' : ''))}</option>`;
+  return `<option value="">${esc(empty)}</option>${teamGroups().map(({ pack, teams }) =>
+    `<optgroup label="${esc(pack || 'Your teams')}">${teams.map(row).join('')}</optgroup>`).join('')}`;
+}
 
 /**
- * Two selects for one side of a match: the team and its tactics.
- * Returns { read, teamIfEmpty }; `read` gives { team, strategy }, with strategy
- * empty for the team's own tactics.
+ * One side of a match: a list of teams, and what the chosen one plays.
+ * Returns { read, teamIfEmpty }; `read` gives { team }.
  */
 export function sidePicker(root, label, value, onChange) {
-  const chosen = { team: value?.team || '', strategy: value?.strategy || '' };
-  const id = root.id;
+  let chosen = value?.team || '';
+  const id = `${root.id}-team`;
   const draw = () => {
-    const team = library.teams.find((t) => t.slug === chosen.team);
-    if (!team) chosen.team = '';
-    if (!library.strategies.includes(chosen.strategy)) chosen.strategy = '';
-    const own = team ? tacticsText(team.tactics) : 'choose a team first';
-    const owners = library.teams.filter((t) => t.slug !== chosen.team && t.tactics.source !== 'baseline' && t.tactics.strategy === chosen.strategy);
+    if (!findTeam(chosen)) chosen = '';
     root.innerHTML = `
-      <label class="section-label" for="${id}-team">${esc(label)}</label>
-      <div class="side-picker">
-        <select class="sel" id="${id}-team" aria-label="${esc(label)}">
-          ${option('', 'Choose a team', chosen.team)}
-          ${grouped((t) => option(t.slug, t.name + size(t), chosen.team), 'Your teams')}
-        </select>
-        <select class="sel" id="${id}-strategy" aria-label="${esc(label)} tactics">
-          ${option('', own[0].toUpperCase() + own.slice(1), chosen.strategy)}
-          <optgroup label="Play something else">${library.strategies.map((s) => option(s, s, chosen.strategy)).join('')}</optgroup>
-        </select>
-      </div>
-      ${owners.length ? `<div class="field-help">Written for ${esc(owners.map((t) => t.name).join(', '))}. Its roles may not suit these players.</div>` : ''}`;
-    root.querySelector(`#${id}-team`).onchange = (event) => { chosen.team = event.target.value; draw(); onChange(); };
-    root.querySelector(`#${id}-strategy`).onchange = (event) => { chosen.strategy = event.target.value; draw(); onChange(); };
+      <label class="section-label" for="${id}">${esc(label)}</label>
+      <select class="sel" id="${id}">${teamOptions(chosen)}</select>
+      ${playsHtml(chosen)}`;
+    root.querySelector('select').onchange = (event) => {
+      chosen = event.target.value;
+      draw();
+      root.querySelector('select').focus();
+      onChange();
+    };
   };
   draw();
   return {
-    read: () => ({ ...chosen }),
-    teamIfEmpty(slug) { if (!chosen.team && slug) { chosen.team = slug; draw(); } },
+    read: () => ({ team: chosen }),
+    teamIfEmpty(slug) { if (!chosen && slug) { chosen = slug; draw(); } },
   };
 }
 
 /** Text that is missing before a match can start, or ''. */
-export function sideProblem(label, { team, strategy }) {
-  const found = library.teams.find((t) => t.slug === team);
+export function sideProblem(label, { team }) {
+  const found = findTeam(team);
   if (!found) return `Choose ${label}.`;
-  return !strategy && found.tactics.source === 'missing' ? `${found.name}: ${tacticsText(found.tactics)}. Choose other tactics.` : '';
+  const problem = problemOf(found.tactics);
+  return problem && `${found.name} cannot play: ${problem}.`;
 }
 
-/** Options for one select that offers teams and strategies, as in a cup. */
-export function entrantOptions(chosen) {
-  return `${option('', 'Choose who plays', chosen)}
-    ${grouped((t) => option(`team:${t.slug}`, `${t.name}${size(t)}${['team', 'name'].includes(t.tactics.source) ? '' : ` (${tacticsText(t.tactics)})`}`,
-      chosen, t.tactics.source === 'missing'), 'Teams, each with its own players')}
-    <optgroup label="Strategies, all with the players of the config">${library.strategies.map((s) =>
-      option(`strategy:${s}`, s, chosen)).join('')}</optgroup>`;
-}
+/** The teams of a form that was kept. Forms from before could name strategies as well: those places are free again. */
+export const keptTeams = (values) => (values || []).map((value) => String(value).replace(/^team:/, '')).map((slug) => (findTeam(slug) ? slug : ''));
 
-/** 'team:red' to { team: 'red' }. */
-export function toEntrant(value) {
-  const [kind, name] = value.split(':');
-  return { [kind]: name };
-}
+/** The config a new form starts with: the last one, the usual one, or any. */
+export const usualConfig = (names, last) => [last, '11v11', names[0]].find((name) => names.includes(name)) || '';
+
+export const TRY_HELP = `To try another tactic with a team, <a href="#/config/teams">duplicate the team in Design</a> and give the copy that strategy.`;
