@@ -160,7 +160,7 @@ window.Motion3D = (function () {
 
   // ── Recording → poses ────────────────────────────────────────────
   // `ticks` are the recorded ticks in order; times are in ticks, `rate` ticks to a second.
-  function create({ rate = 10, tallOf = () => BODY } = {}) {
+  function create({ rate = 10, tallOf = () => BODY, keeper = (pid) => /_0$/.test(pid) } = {}) {
     let source = null, count = 0, acts = {}, throws = [], holds = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
     let state = {};                   // what has built up per player: heading, stride, speed
@@ -183,7 +183,7 @@ window.Motion3D = (function () {
       source = ticks; count = ticks.length; acts = {}; throws = []; holds = [];
       const add = (pid, act) => { (acts[pid] = acts[pid] || []).push(act); };
       const side = (pid) => String(pid).slice(0, 6);
-      let thrower = null, held = null;
+      let thrower = null, held = null, struck = -99;
       for (let i = 0; i < ticks.length; i++) {
         const t = ticks[i], at = t.player_positions || {};
         for (const a of t.actions || []) {
@@ -207,12 +207,19 @@ window.Motion3D = (function () {
           }
           if (d.dribble_target) add(d.dribble_target, { kind: "lunge", tick, to: 6 });
           if (d.goalkeeper_save && at[pid]) {
-            const reach = t.ball_position[1] - at[pid][1];
             // He faces where the shot comes from until he is up again.
             const before = ticks[Math.max(0, i - 6)].ball_position || t.ball_position;
-            add(pid, Math.abs(reach) > 0.8 ? { kind: "dive", tick, to: 16, way: Math.sign(reach), aim: before }
-              : { kind: "block", tick, to: 8 });
-            if (d.goalkeeper_save === "success") held = { pid, from: tick, until: tick + 60 };
+            const ball = crossing(ticks, i, at[pid]), wide = Math.abs(ball.reach);
+            // Nobody dives before the ball is struck, and the first moment he only sees it.
+            const when = Math.max(ball.tick, Math.min(tick, struck + 3));
+            const save = wide > 0.6 ? { kind: "dive", tick: when, to: 19, way: Math.sign(ball.reach), aim: before, wide, high: ball.high }
+              : { kind: "block", tick: when, to: 8, high: ball.high };
+            add(pid, save);
+            if (d.goalkeeper_save === "success") held = { pid, from: when, until: tick + 90, save };
+          } else if (d.in_hands && at[pid]) {
+            const ball = ticks[Math.max(0, i - 1)], save = { kind: "block", tick, to: 8, high: ball.ball_height || 0 };
+            add(pid, save);
+            held = { pid, from: tick, until: tick + 90, save };
           }
           if (a.result !== "ok" && a.action !== "Tackle") continue;
           if (d.header) {
@@ -242,7 +249,8 @@ window.Motion3D = (function () {
               add(pid, { kind: "kick", tick, to: 6, aim, goal: a.action === "Shoot",
                          power: a.action === "Pass" ? clamp(far / 28, 0.35, 1) : 1 });
             }
-            if (held && held.pid === pid) held.until = tick - 1;
+            if (held && held.pid === pid) held.until = tick - 0.5;
+            if (a.action === "Shoot") struck = tick;
           } else if (a.action === "Tackle") {
             add(pid, { kind: d.push ? "shove" : a.result === "foul" ? "slide" : "lunge", tick, to: 7 });
           }
@@ -252,6 +260,23 @@ window.Motion3D = (function () {
           if (t.tick >= held.until) { if (held.until > held.from + 2) holds.push(held); held = null; }
         }
       }
+    }
+
+    // When the ball was next to the keeper, how far to the side of him and how high. Tick `i` is the one in which
+    // it was held or went in, so the last free flight before it is followed to him.
+    function crossing(ticks, i, me) {
+      const t = ticks[i], a = ticks[i - 2], b = ticks[i - 1];
+      if (!a || !b || !a.ball_position || !b.ball_position) return { tick: t.tick, reach: t.ball_position[1] - me[1], high: t.ball_height || 0 };
+      const at = (n) => [...ticks[n].ball_position, ticks[n].ball_height || 0];
+      for (let n = i - 1; n > Math.max(1, i - 8); n--) {
+        const [from, to] = [at(n - 1), at(n)], dx = to[0] - from[0];
+        if (Math.abs(dx) < 0.25) break;                // it lies there, or is played across the goal
+        const f = (me[0] - from[0]) / dx;
+        if (f < 0) continue;                           // it had passed him by then
+        const past = Math.min(f, 2);
+        return { tick: ticks[n - 1].tick + past, reach: mix(from[1], to[1], past) - me[1], high: Math.max(0.1, mix(from[2], to[2], past)) };
+      }
+      return { tick: b.tick, reach: at(i - 1)[1] - me[1], high: at(i - 1)[2] };
     }
 
     // Position at any moment, on a smooth path through the recorded ones.
@@ -295,7 +320,7 @@ window.Motion3D = (function () {
                         x: other.x, y: other.y };
     }
 
-    function pose(pid, now, m, ball, close) {
+    function pose(pid, now, m, ball, close, owner) {
       const speed = Math.hypot(m.vx, m.vy);
       const mine = acts[pid] || [];
       // Whoever does something after a fall is on his feet again.
@@ -309,13 +334,17 @@ window.Motion3D = (function () {
       // Facing: the way he runs, or the ball when he is slow; the target when he kicks.
       const moving = Math.atan2(m.vy, m.vx), looking = Math.atan2(ball[1] - m.y, ball[0] - m.x);
       const away = Math.hypot(ball[0] - m.x, ball[1] - m.y), atFeet = away < 1.3;
-      let want = looking + angle(looking, moving) * clamp((speed - 1.6) / 1.8, 0, 1);
+      const side = String(pid).slice(0, 6), theirs = owner && owner !== side;
+      // Who stands in the way of a man with the ball never takes his eyes off it: he goes sideways and backwards.
+      // A keeper does so whenever the ball can come at his goal.
+      const goalie = keeper(pid), watches = goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
+      let want = looking + angle(looking, moving) * clamp((speed - (watches ? 3 : 1.6)) / 1.8, 0, 1);
       if (act && act.aim && off > -6 && off < 3 && (act.kind === "kick" || act.kind === "throw")) {
         want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       }
       if (act && act.kind === "dive") want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       if (act && act.kind === "block") want = looking;
-      const fresh = () => ({ heading: want, phase: (pid.charCodeAt(pid.length - 1) * 0.37) % 1, look: 0, touch: 0, dir: 0, x: m.x, y: m.y, now,
+      const fresh = () => ({ heading: want, phase: (pid.charCodeAt(pid.length - 1) * 0.37) % 1, look: 0, touch: 0, set: 0, dir: 0, x: m.x, y: m.y, now,
                              vx: m.vx, vy: m.vy, ax: 0, ay: 0, turning: 0, speed });
       let st = state[pid] || (state[pid] = fresh());
       // With the ball at his feet there is no direction to look for it: he faces the way he
@@ -335,6 +364,7 @@ window.Motion3D = (function () {
         st.vx = m.vx; st.vy = m.vy;
         st.speed += (speed - st.speed) * soft(1.2);
         st.touch += (touching - st.touch) * soft(1.5);
+        st.set += ((goalie && watches ? clamp((30 - away) / 9, 0, 1) * clamp((4 - speed) / 2, 0, 1) : 0) - st.set) * soft(2.5);
         // Standing, half a turn takes him 0.6 s, with the ball nearly a second; at a run he needs a curve.
         const quick = (act && off > -6 ? 6 : atFeet ? 3.4 : 5.2) / (1 + (atFeet ? 0.15 : 0.12) * speed);
         const most = quick * passed / rate, turned = clamp(angle(st.heading, want), -most, most);     // radians
@@ -378,6 +408,17 @@ window.Motion3D = (function () {
       }
       const out = { heading: st.heading, speed, legs, arms, hip, lift: 0, lean: moved.lean + 1.1 * near * (1 - run), twist: moved.twist, pelvis: moved.pelvis,
                     tilt: moved.tilt * (1 - still) + 0.05 * slow * still, look: st.look, nod: clamp(0.5 - away / 14, 0, 0.45) * (ball[2] < 1 ? 1 : 0) - 0.1 * moved.lean };
+      if (st.set > 0.02) {
+        // The keeper is set: on the balls of his feet, knees bent, broad, the hands low in front of him.
+        const s = st.set;
+        for (const i of [0, 1]) {
+          const side = i ? 1 : -1, stand = reach(0.10, side * 0.21, HIP_STANDING - 0.15 - ANKLE);
+          for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], s * still);
+          for (const [key, value] of [["up", 0.35], ["elbow", 0.95], ["out", 0.42], ["fore", 0.1]]) arms[i][key] = mix(arms[i][key], value, s);
+        }
+        out.hip = mix(out.hip, HIP_STANDING - 0.15, s * still) - 0.05 * s * (1 - still);
+        out.lean = mix(out.lean, 0.42, s); out.tilt *= 1 - s;
+      }
       if (ball[2] > 2) out.nod = -clamp(Math.atan2(ball[2] - 1.7, away), 0, 0.7);
       // He leans into a turn, forward when he starts and back when he stops.
       const much = 1.1 / 9.8 * clamp((v - 0.8) / 2, 0, 1);
@@ -426,7 +467,7 @@ window.Motion3D = (function () {
         lunge: () => curve([[-2.5, 0], [0, 1], [2, 1], [6, 0]], off),
         slide: () => curve([[-3, 0], [0, 1], [4, 1], [7, 0]], off),
         block: () => curve([[-4, 0], [-1, 1], [3, 1], [8, 0]], off),
-        dive: () => curve([[-4, 0], [-0.5, 1], [7, 1], [16, 0]], off),
+        dive: () => curve([[-3.5, 0], [-0.4, 1], [10, 1], [19, 0]], off),
         fall: () => curve([[0, 0], [4, 1], [15, 1], [26, 0]], off) * risen(act),
         tumble: () => curve([[0, 0], [3.5, 1], [11, 1], [18, 0]], off),
         stumble: () => curve([[-0.5, 0], [1.8, 1], [4, 0.8], [8, 0]], off),
@@ -479,16 +520,27 @@ window.Motion3D = (function () {
         blend(out, "lean", low ? -0.6 : 0.12, w);
         if (low) out.sway -= 0.25 * w;
       } else if (act.kind === "block") {
-        for (const i of [0, 1]) { limbs(arms, i, w, { up: 1.2, elbow: 0.5, out: 0.1 }); limbs(legs, i, w, { thigh: 0.5, knee: 0.9 }); }
-        blend(out, "lean", 0.25, w);
+        // Straight at him: over his head he goes up for it, at his chest he takes it to him, on the ground he gets down behind it.
+        const high = act.high === undefined ? 1.1 : act.high, over = clamp((high - 1.5) / 0.6, 0, 1), low = clamp((0.9 - high) / 0.6, 0, 1);
+        for (const i of [0, 1]) {
+          limbs(arms, i, w, { up: mix(mix(1.2, 2.8, over), 0.75, low), elbow: mix(0.5, 0.2, Math.max(over, low)), out: 0.05 });
+          limbs(legs, i, w * (1 - over), { thigh: mix(0.5, i ? 1.5 : 0.35, low), knee: mix(0.9, i ? 1.75 : 1.75, low) });
+        }
+        if (over) { limbs(legs, 1, w * over, { thigh: 0.9, knee: 1.3 }); limbs(legs, 0, w * over, { thigh: -0.05, knee: 0.15 }); }
+        out.lift = Math.max(0, high - 2.25) * Math.max(0, 1 - (off / 3.5) ** 2);
+        blend(out, "lean", mix(mix(0.25, 0, over), 0.75, low), w);
       } else if (act.kind === "dive") {
         // `way` is along the pitch's y; he faces up or down the pitch.
         const right = Math.cos(st.heading) >= 0 ? act.way : -act.way;
-        out.tipSide = 1.38 * w * right;
-        out.lift = 0.45 * Math.max(0, 1 - (off / 3.5) ** 2);
-        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.9, elbow: 0.15, out: 0 });
-        limbs(legs, 0, w, { thigh: 0.1, knee: 0.3 }); limbs(legs, 1, w, { thigh: 0.35, knee: 0.8 });
-        blend(out, "lean", 0, w);
+        const { tip, lift } = dived(act, off), near = right > 0 ? 1 : 0;
+        out.tipSide = tip * right; out.lift = lift;
+        // Both hands to the ball. He pushes off with the near leg, which stays long; the other knee comes up.
+        // Afterwards he gets up over that knee.
+        const rise = clamp((off - 10) / 9, 0, 1);
+        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.75, elbow: 0.2, out: 0 });
+        limbs(legs, near, w, { thigh: mix(-0.15, 0.9, rise), knee: mix(0.12, 1.9, rise) });
+        limbs(legs, 1 - near, w, { thigh: curve([[-3, 0.2], [0, 0.95], [4, 0.6], [12, 1.3]], off), knee: curve([[-3, 0.5], [0, 1.35], [4, 0.9], [12, 1.6]], off) });
+        blend(out, "lean", curve([[0, -0.08], [4, 0.1], [12, 0.45]], off), w);
       } else if (act.kind === "fall") {
         out.tipAhead = 1.45 * w;
         for (const i of [0, 1]) limbs(arms, i, w, { up: 1.9, elbow: 0.7, out: 0.4 });
@@ -528,6 +580,15 @@ window.Motion3D = (function () {
       return settle();
     }
 
+    // A dive: how far over he is and how high off the ground. His hands reach about 2.2 m from his feet; at the moment
+    // the ball is there they are where it is, or as near as he gets, and then he lands on his side.
+    function dived(act, off) {
+      const over = clamp(Math.atan2(act.wide, Math.max(0.25, act.high)), 0.35, 1.42);
+      const up = clamp(act.high - 2.2 * Math.cos(over), 0.04, 0.55) + 0.06;
+      return { tip: curve([[-3.5, 0], [0, over], [3.5, 1.47], [10, 1.47], [18, 0]], off),
+               lift: up * curve([[-2.2, 0], [0, 1], [3, 0]], off) };
+    }
+
     // Everybody's place and pose at `fraction` after ticks[idx]; `ball` is where it is drawn.
     // Also moves the ball: into the hands for a throw-in or a catch, and ahead of a man who dribbles.
     function frame(ticks, idx, fraction, ball, carrier) {
@@ -537,22 +598,27 @@ window.Motion3D = (function () {
       for (const pid of Object.keys(ticks[idx].player_positions || {})) spots[pid] = spot(ticks, idx, fraction, pid);
       for (const pid in spots) {
         const m = spots[pid];
-        players[pid] = { x: m.x, y: m.y, vx: m.vx, vy: m.vy, pose: pose(pid, now, m, ball, rival(pid, spots)) };
+        players[pid] = { x: m.x, y: m.y, vx: m.vx, vy: m.vy, pose: pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession) };
       }
       const put = (pid, ahead, z, right = 0) => {
         const p = players[pid], h = p.pose.heading;
         return [p.x + Math.cos(h) * ahead - Math.sin(h) * right, p.y + Math.sin(h) * ahead + Math.cos(h) * right, z];
       };
       let at = ball;
-      const hold = holds.find((h) => now >= h.from + 2 && now < h.until);
+      const hold = holds.find((h) => now >= h.from && now < h.until);
       const throwing = throws.find((t) => now >= t.from && now < t.tick);
       if (throwing && players[throwing.pid]) at = put(throwing.pid, 0.05, 2.12 * tallOf(throwing.pid, now) / BODY);
       else if (hold && players[hold.pid]) {
-        const pose_ = players[hold.pid].pose;
-        if (!pose_.tipSide) {
-          for (const arm of pose_.arms) { arm.up = 0.55; arm.elbow = 1.25; arm.out = 0; arm.inward = 0.35; }
-          at = put(hold.pid, 0.36, 1.12);
+        // First where he got it, then he takes it to his chest and gets up with it.
+        const pose_ = players[hold.pid].pose, save = hold.save, off = now - save.tick, flat = save.kind === "dive";
+        const chest = ease(clamp(flat ? (off - 6) / 8 : (off - 1) / 5, 0, 1));
+        for (const arm of pose_.arms) {
+          for (const [key, value] of [["up", 0.55], ["elbow", 1.25], ["out", 0]]) arm[key] = mix(arm[key], value, chest);
+          arm.inward = 0.35 * chest;
         }
+        const tip = pose_.tipSide || 0, far = mix(2.15, 1.12, chest), taken = flat ? 0 : mix(0.45, 0, chest);
+        at = flat ? put(hold.pid, 0.36 * chest + 0.1, Math.max(0.12, far * Math.cos(tip) + pose_.lift), far * Math.sin(tip))
+          : put(hold.pid, 0.36 + (save.high > 1.9 ? -0.2 * (1 - chest) : taken), Math.max(0.12, mix(clamp(save.high, 0.15, 2.7), 1.12, chest)));
       } else if (carrier && players[carrier]) {
         // He pushes the ball ahead with every other step; the faster he goes, the further.
         const p = players[carrier], quick = clamp((p.pose.speed - 1.5) / 5, 0, 1);
