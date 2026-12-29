@@ -52,8 +52,8 @@ def test_goals_come_with_their_build_up():
 def test_key_moments_leave_out_the_rest():
     clips = _clips("key")
     shown = lambda tick: any(a <= tick <= b for a, b in clips)  # noqa: E731
-    assert all(shown(t) for t in (500, 505, 1000, 1500, 2000, 3000, 3004))
-    assert not any(shown(t) for t in (0, 400, 800, 2500, 5400))
+    assert all(shown(t) for t in (500, 505, 1000, 1500, 2000, 2500, 3000, 3004))
+    assert not any(shown(t) for t in (0, 400, 800, 5400))
 
 
 def test_moments_close_together_are_one_part():
