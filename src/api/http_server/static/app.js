@@ -186,7 +186,7 @@ function getHalfForTick(realTick) {
 
 // A moment between two ticks, so that players glide instead of jumping ten times a second.
 function _between(tickIdx, fraction) {
-  const t = allTicks[tickIdx], next = allTicks[tickIdx + 1];
+  const t = _scene[tickIdx], next = _scene[tickIdx + 1];
   if (!fraction || !next || next.tick !== t.tick + 1) return t;
   const mix = (a, b, limit) => (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) < limit
     ? [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction] : a);
@@ -317,7 +317,7 @@ function paintTick(tickIdx, fraction = 0) {
     const [bx, by] = t.ball_position;
     let bestDistSq = Infinity;
     for (const pid of Object.keys(positions)) {
-      if (!pid.startsWith(possessingTeam)) continue;
+      if (!pid.startsWith(possessingTeam) || pid.includes("~")) continue;
       const p = positions[pid];
       const d = (p[0] - bx) ** 2 + (p[1] - by) ** 2;
       if (d < bestDistSq) { bestDistSq = d; carrier = pid; }
@@ -328,7 +328,7 @@ function paintTick(tickIdx, fraction = 0) {
     if (bestDistSq > 0.25) carrier = null;
   }
   const poses = t.ball_position
-    ? _motion.frame(allTicks, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
+    ? _motion.frame(_scene, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
   for (const playerId of Object.keys(positions)) {
     const pos = positions[playerId];
     if (!pos) continue;
@@ -343,7 +343,7 @@ function paintTick(tickIdx, fraction = 0) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    const shirt = _slotRoles[playerId] === "GK" ? _kits[team].gk : _kits[team].shirt;
+    const shirt = _slotRoles[playerId.split("~")[0]] === "GK" ? _kits[team].gk : _kits[team].shirt;
     // A point on the side he faces
     if (poses[playerId]) {
       ctx.save();
@@ -566,9 +566,9 @@ function _celebrating(tick) {
 }
 
 function _paint3D(tickIdx, fraction) {
-  const t = allTicks[tickIdx];
+  const t = _scene[tickIdx];
   if (!t || !t.ball_position) return;
-  const next = allTicks[tickIdx + 1];
+  const next = _scene[tickIdx + 1];
   const live = next && next.tick === t.tick + 1 && next.ball_position ? next : null;
   const now = t.tick + fraction;
   const mix = (a, b) => a + (b - a) * fraction;
@@ -583,14 +583,14 @@ function _paint3D(tickIdx, fraction) {
   if (t.ball_possession) {
     for (const [pid, p] of Object.entries(positions)) {
       const d = Math.hypot(p[0] - t.ball_position[0], p[1] - t.ball_position[1]);
-      if (pid.startsWith(t.ball_possession) && d < best) { best = d; carrier = pid; }
+      if (pid.startsWith(t.ball_possession) && !pid.includes("~") && d < best) { best = d; carrier = pid; }
     }
   }
-  const moved = _motion.frame(allTicks, tickIdx, fraction, ball3, carrier);
+  const moved = _motion.frame(_scene, tickIdx, fraction, ball3, carrier);
   const players = [];
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
     const team = pid.startsWith("team_a") ? "team_a" : "team_b";
-    const gk = _slotRoles[pid] === "GK";
+    const gk = _slotRoles[pid.split("~")[0]] === "GK";
     const shirt = gk ? _kits[team].gk : _kits[team].shirt;
     const who = _occupant(pid, t.tick);
     const number = _playerNumbers[who] !== undefined
@@ -878,19 +878,19 @@ function _renderFx(tick) {
 // Seconds before and after an event that belong to it.
 const MOMENTS = {
   "ev-goal": [12, 2.8], "ev-shot": [6, 3], "ev-save": [5, 2], "ev-save-blocked": [5, 2],
-  "ev-foul": [3, 5], "ev-offside": [4, 3], "corner": [0.5, 5],
+  "ev-foul": [3, 5], "ev-offside": [4, 3], "corner": [0.5, 5], "sub": [1, 5],
 };
 const CLIP_GAP = 20;   // ticks: moments closer together than this are played as one
 
 function _momentOf(ev) {
-  return MOMENTS[ev.cls] || (ev.kind === "corner" ? MOMENTS.corner : null);
+  return MOMENTS[ev.cls] || MOMENTS[ev.kind] || null;
 }
 
 // Does this row of the event feed belong to the level?
 function _inLevel(ev, level) {
   if (level === "all") return true;
   if (ev.cls && ev.cls.startsWith("ev-phase")) return level === "key" || ev.cls === "ev-phase-major";
-  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev) || ev.kind === "sub";
+  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev);
 }
 
 // The parts of the match a level plays: [first tick, last tick], in order, without overlaps.
@@ -1100,7 +1100,7 @@ function _applyKits(teams) {
   }
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice",
+  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice", "#sub-notice",
                      "#scrub-markers", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
@@ -1176,18 +1176,49 @@ function _ingestSubstitutions(allTicksData) {
   for (const t of allTicksData) {
     for (const a of (t.actions || [])) {
       const d = a.details || {};
-      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on });
+      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on, off: d.player_off, team: d.team });
     }
   }
 }
 
 function _occupant(pid, tick) {
+  if (pid.includes("~")) return pid.split("~")[1];      // a man on his way off, see _setStage()
   let who = pid;
   for (const s of _substitutions) {
     if (s.tick > tick) break;
     if (s.slot === pid) who = s.on;
   }
   return who;
+}
+
+// What is drawn: the recorded ticks, and in them the men who leave the pitch. A recording has only
+// those who play, so a substituted or dismissed player would vanish from one picture to the next.
+let _scene = [];
+let _sceneOf = null;
+
+function _setStage() {
+  if (_sceneOf !== allTicks || _scene.length > allTicks.length) { _scene = []; _sceneOf = allTicks; }
+  const known = _scene.length;
+  for (let i = known; i < allTicks.length; i++) _scene.push(allTicks[i]);
+  const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
+  for (let i = 1; i < allTicks.length; i++) {
+    const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;
+    if (!now || !before || Object.keys(now).length >= Object.keys(before).length) continue;
+    for (const pid of Object.keys(before)) if (!now[pid]) leaves.push({ slot: pid, who: _occupant(pid, allTicks[i].tick), idx: i });
+  }
+  for (const { slot, who, idx } of leaves) {
+    const from = ((allTicks[idx - 1] || {}).player_positions || {})[slot];
+    if (!from || !who) continue;
+    // To the halfway line on the nearer side, at a jog when it is far.
+    const to = [FIELD_W / 2, from[1] < FIELD_H / 2 ? -2.5 : FIELD_H + 2.5];
+    const far = Math.hypot(to[0] - from[0], to[1] - from[1]), pace = Math.max(1.8, Math.min(5, far / 9)) / 10;
+    for (let k = Math.max(idx, 0); k < _scene.length; k++) {
+      const part = pace * (allTicks[k].tick - allTicks[idx].tick) / far;
+      if (part > 1) break;
+      const at = [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part];
+      _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [`${slot}~${who}`]: at } };
+    }
+  }
 }
 
 function _label(pid) {
@@ -1726,6 +1757,37 @@ function _showStop(stop) {
   _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, STOP_SHOW_MS);
 }
 
+// ── Substitutions: who goes and who comes ───────────────────────────
+const SUB_SHOW_MS = 5000;
+const subNotice = document.getElementById("sub-notice");
+let _subTimer = 0;
+let _lastSubTick = -1;
+
+window.addEventListener("renderer:tickChanged", () => {
+  const now = Math.floor(currentTick), since = Math.max(_lastSubTick, now - 20);
+  const made = _substitutions.filter((s) => s.tick <= now && s.tick > since);
+  if (made.length) _showSubs(made);
+  else if (now < _lastSubTick || now > _lastSubTick + 20) subNotice.hidden = true;
+  _lastSubTick = now;
+});
+
+function _showSubs(made) {
+  subNotice.replaceChildren();
+  for (const team of ["team_a", "team_b"]) {
+    const his = made.filter((s) => s.team === team);
+    if (!his.length) continue;
+    const card = document.createElement("div");
+    card.className = `subs ${team === "team_a" ? "a" : "b"}`;
+    const add = (cls, text) => { const el = document.createElement("div"); el.className = cls; el.textContent = text; card.appendChild(el); };
+    add("team", `${tr("stop.substitution")} · ${(team === "team_a" ? teamAName : teamBName).textContent}`);
+    for (const s of his) { add("on", `▲ ${_playerLabels[s.on] || s.on}`); add("off", `▼ ${_playerLabels[s.off] || s.off}`); }
+    subNotice.appendChild(card);
+  }
+  subNotice.hidden = false;
+  clearTimeout(_subTimer);
+  _subTimer = setTimeout(() => { subNotice.hidden = true; }, SUB_SHOW_MS);
+}
+
 // ── Scrub markers (goal pips) ───────────────────────────────────────
 function renderScrubMarkers() {
   scrubMarkers.innerHTML = "";
@@ -1893,6 +1955,7 @@ function _indexTicks(recording, meta) {
     ...extractPhaseTransitionRows(_phaseTransitions),
     ...extractEventRows(allTicks),
   ].sort((a, b) => a.tick - b.tick);
+  _setStage();
   if (_eventRows.length === 0) {
     // A very old recording without actions: at least say when something happened.
     _eventRows = allTicks.filter((t) => t.is_key_event).map((t) => (
@@ -2063,6 +2126,9 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _playerNumbers = {};
   _playerNames = {};
   _substitutions = [];
+  _scene = [];
+  _lastSubTick = -1;
+  subNotice.hidden = true;
 
   // Reset chyron + scoreboard text to the initial loading state.
   matchTitle.textContent = tr("match.loading");
