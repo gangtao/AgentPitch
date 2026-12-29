@@ -1257,14 +1257,16 @@ def decide(game_state, player_state, history):
     # One forward waits near their last defenders. Of two it is the one who is the striker when they attack, not the
     # attacking midfielder who has joined him; of two strikers the one on the right.
     upfront = line == "ST" and side >= 0 and not attacking
-    if line == "ST" and not attacking and shape and SLOTS_WITH and idx < len(SLOTS_WITH):
-        front = [k for k in range(min(len(shape), len(SLOTS_WITH))) if shape[k][0] == "ST" and SLOTS_WITH[k][0] == "ST"]
+    if line == "ST" and not attacking and shape:
+        front = [k for k in range(min(len(shape), len(S))) if shape[k][0] == "ST" and (SLOTS_WITH or S)[k][0] == "ST"]
         if len(front) == 1:
             upfront = idx == front[0]
     if upfront:
         # stays up near the last defenders, for the ball behind them once we win it
         # but not further from his own back line than in real matches, or nobody reaches him: the whole team is 26 m long
         a = min(max(a, off - 0.17 + 0.13 * T["behind"]), back + 0.2 + 0.1 * T["behind"])
+    elif line == "ST" and not attacking:
+        a = min(a, back + 0.25)     # his partner drops off, in front of their holding midfielders
     y = cy + d * H * side * wide + (bp[1] - cy) * slide
     if line == "ST" and not attacking:
         # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
