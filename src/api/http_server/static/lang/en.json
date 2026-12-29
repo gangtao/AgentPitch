@@ -646,7 +646,7 @@
  "rule.injury_tackle_prob.unit": "probability, fouls multiply it",
  "rule.max_substitutions": "MAX SUBSTITUTIONS",
  "rule.max_substitutions.unit": "per team",
- "rule.min_player_separation": "MIN PLAYER SEPARATION",
+ "rule.min_player_separation": "BODIES TOUCH AT",
  "rule.min_player_separation.unit": "m",
  "rule.offside_enabled": "OFFSIDE ENABLED",
  "rule.offside_enabled.unit": "IFAB Law 11 — free kick when an offside player controls a pass",

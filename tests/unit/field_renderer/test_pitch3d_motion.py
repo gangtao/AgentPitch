@@ -92,6 +92,38 @@ def test_raised_arms_bend_inwards():
         assert arm["fore"] > arm["out"] + 0.14
 
 
+def _pair(gap, details=None, run=0.0, n=30):
+    """team_a_9 has the ball, team_b_4 is `gap` behind him; both go to the right."""
+    ticks = [{**_tick(i, 40.0), "player_positions": {"team_a_9": [40.0 + run * i, 30.0], "team_b_4": [40.0 + run * i - gap, 30.0]}}
+             for i in range(n)]
+    if details:
+        ticks[15]["actions"] = [_act("team_a_9", "Move", **details)]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    return json.loads(context.eval(
+        f"""(() => {{ const ticks = {json.dumps(ticks)}, out = [];
+            for (let t = 4; t < {n - 2}; t += 0.5) {{ const i = Math.floor(t), p = ticks[i].player_positions.team_a_9;
+              out.push(motion.frame(ticks, i, t % 1, [p[0] + {run} * (t % 1), p[1], 0], "team_a_9").players); }}
+            return JSON.stringify(out); }})()"""))
+
+
+def test_who_shields_the_ball_leans_back_and_holds_the_other_off():
+    """Issue #329: worked out from the positions, nothing about it is recorded."""
+    alone, close = _pair(3.0, run=0.2)[-1], _pair(0.6, run=0.2)[-1]
+    assert close["team_a_9"]["pose"]["lean"] < alone["team_a_9"]["pose"]["lean"] - 0.1, "back into the man behind him"
+    arms = [max(a["out"] for a in f["team_a_9"]["pose"]["arms"]) for f in (alone, close)]
+    assert arms[1] > arms[0] + 0.1
+
+
+def test_a_hit_is_seen():
+    def tip(details):
+        return [abs(f["team_a_9"]["pose"].get("tipAhead", 0.0)) for f in _pair(0.6, details, run=0.3)]
+    assert max(tip(None)) == 0.0
+    stumble, fall = tip({"knocked": "stumble", "knocked_by": "team_b_4"}), tip({"knocked": "down", "knocked_by": "team_b_4"})
+    assert 0.2 < max(stumble) < 0.6 and max(fall) > 1.2
+    assert stumble[-1] < 0.05, "he catches himself"
+
+
 FIGURE = Path("src/api/http_server/static/scene3d.js").read_text(encoding="utf-8")
 
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from src.core.physics import kicks, players as body
+from src.core.physics import contact, kicks, players as body
 from src.core.physics.ball import (
     BALL_RADIUS,
     FINE_STEP,
@@ -59,6 +59,15 @@ FOOTING_EVEN = 1.8
 FOOTING_PER_MS = 0.1
 # How much stronger a carrier is in the duel when he keeps his body between the defender and the ball.
 SHIELD = 1.7
+
+# A hard hit (issue #329). A stumble costs a player this many seconds and most of his push; one who goes down
+# slides and gets up again. A stumbling man is worth this much in a duel.
+STUMBLE_SECONDS = 0.6
+STUMBLE_PUSH = 0.4
+STUMBLE_DUEL = 0.6
+FALL_SECONDS = 1.5
+# How far the body of a man in the way spoils a jump for the ball behind him, against his equal.
+BOXED_OUT = 0.45
 
 THROW_HEIGHT = 2.0
 THROW_MAX_SPEED = 17.0
@@ -137,6 +146,10 @@ class Physics3D:
         self._surprise = 0.0
         # (carrier, defender) → tick at which the defender was beaten.
         self._beaten: dict[tuple[str, str], int] = {}
+        # Players who have lost their footing: id → [ticks left, is he on the ground].
+        self._shaken: dict[str, list] = {}
+        # Opponents whose contact in this tick cost one of them his footing.
+        self.hits: list[dict] = []
         # The ball after it has left the pitch, until play restarts.
         self._dead: BallState | None = None
         self._dead_in_net = False
@@ -245,9 +258,14 @@ class Physics3D:
             # Nobody starts a walk or a jog as hard as a sprint.
             if pid != carrier and pid not in coasting:
                 push *= min(1.0, 0.35 + 0.65 * math.hypot(*wanted) / 5.5)
+            shaken = self._shaken.get(pid)
+            down = shaken is not None and shaken[1]
+            if shaken is not None:
+                wanted, push = ((0.0, 0.0) if down else wanted), push * STUMBLE_PUSH
             bodies[pid] = body.Body(
                 p["position"][0], p["position"][1], vx, vy, wanted,
-                push, body.mass_for(p["strength"], p["height_cm"]))
+                push, body.mass_for(p["strength"], p["height_cm"]),
+                p["strength"] * self.are._injury_factor(p), p["team"], down)
         body.advance(bodies, dt, min_separation, state.field_width, state.field_height)
         for pid, b in bodies.items():
             self.gsm.apply_move(pid, (b.x, b.y))
@@ -258,7 +276,51 @@ class Physics3D:
                 pace = math.hypot(b.vx, b.vy) / (body.TOP_SPEED_PER_POINT * max(1, p["speed"]))
                 live["sprint_energy"] = body.sprint_energy_after(
                     live.get("sprint_energy", 100.0), pace, p.get("stamina", 10), dt, sprint_seconds)
+        self._lose_footing(bodies)
         return {pid: (b.x, b.y) for pid, b in bodies.items()}
+
+    # ── body contact ─────────────────────────────────────────────────
+
+    def _lose_footing(self, bodies: dict[str, body.Body]) -> None:
+        """Whoever was hit harder than he can take stumbles or goes down."""
+        for pid in list(self._shaken):
+            self._shaken[pid][0] -= 1
+            if self._shaken[pid][0] <= 0:
+                del self._shaken[pid]
+        self.hits = []
+        for pid in sorted(bodies):
+            b = bodies[pid]
+            if b.met is None:
+                continue
+            force = contact.shaken(b)
+            if force < 1.0:
+                continue
+            down = force >= contact.FALL
+            seconds = FALL_SECONDS if down else STUMBLE_SECONDS
+            self._shaken[pid] = [round(seconds / self._dt), down]
+            self.hits.append({"player": pid, "by": b.met, "down": down, "force": force,
+                              "was_hit": b.was_hit, "behind": b.behind})
+
+    def spill(self, pid: str, player: dict, tick: int) -> None:
+        """The ball leaves a carrier who goes down: on with his run, slower than he was."""
+        vx, vy = player["velocity"]
+        self.gsm.update_ball_velocity((0.8 * vx, 0.8 * vy))
+        self._touched(tick)
+        self._ricochet = True
+
+    def is_down(self, pid: str) -> bool:
+        """Is he on the ground after a hit?"""
+        return pid in self._shaken and self._shaken[pid][1]
+
+    def balance(self, pid: str) -> float:
+        """Share of his strength a player has in a duel: less while he stumbles, none on the ground."""
+        shaken = self._shaken.get(pid)
+        return 1.0 if shaken is None else 0.0 if shaken[1] else STUMBLE_DUEL
+
+    @staticmethod
+    def _hold_off(man: dict, other: dict) -> float:
+        return contact.hold_off(body.mass_for(man["strength"], man["height_cm"]), man["strength"],
+                                body.mass_for(other["strength"], other["height_cm"]), other["strength"])
 
     def running_control(self, pid: str, player: dict) -> float:
         """Share of his duel strength a carrier has left at his current speed."""
@@ -281,14 +343,15 @@ class Physics3D:
         """What the carrier's body is worth in the duel, 1 = nothing (issue #319).
 
         Whoever runs at a man shows him the ball. From the side or from behind the defender first has to get
-        round the body, and a man who has just taken the ball has turned it away from him.
+        round the body, and a man who has just taken the ball has turned it away from him. How well it keeps the
+        other off depends on who is heavier and stronger (issue #329).
         """
         (vx, vy), (x, y), (ox, oy) = carrier["velocity"], carrier["position"], defender["position"]
         speed, reach = math.hypot(vx, vy), math.hypot(ox - x, oy - y)
         at_him = 0.0
         if speed > 1e-6 and reach > 1e-6:
             at_him = max(0.0, (vx * (ox - x) + vy * (oy - y)) / (speed * reach)) * min(1.0, speed / self._dt / 2.5)
-        return SHIELD + (1.0 - SHIELD) * at_him
+        return 1.0 + (SHIELD - 1.0) * self._hold_off(carrier, defender) * (1.0 - at_him)
 
     def speed_of(self, pid: str) -> float:
         """Current speed in m/s."""
@@ -846,12 +909,18 @@ class Physics3D:
             power = 1.3 * (power + p["save"]) if p["role"] == "GK" else power + 0.5 * p["heading"]
             # At the limit of his reach a player only just gets something on it.
             spare = max(0.0, min(1.0, (self._reach(p) - path[index].z) / COMFORTABLE_MARGIN))
-            score = (power * (0.4 + 0.6 * spare) * self.are._injury_factor(p)
+            score = (power * (0.4 + 0.6 * spare) * self.are._injury_factor(p) * self.balance(pid)
                      * (1.0 - 0.4 * distance / AERIAL_RANGE)
                      * (0.4 + self._draw(tick, pid, "aerial")))
             own_x = self._pitch().width - self._opponent_goal_x(p["team"])
             if p["role"] != "GK" and abs(path[index].x - own_x) < DANGER_DEPTH:
                 score *= AERIAL_DEFENCE
+            # Whoever stands where the ball comes down is in the way of the man behind him (issue #329).
+            spot = (path[index].x, path[index].y)
+            boxed = max((contact.in_the_way(on_pitch[o]["position"], p["position"], spot)
+                         * min(1.5, self._hold_off(on_pitch[o], p))
+                         for _, _, o in contenders if on_pitch[o]["team"] != p["team"]), default=0.0)
+            score *= 1.0 - BOXED_OUT * boxed
             if best is None or score > best[0]:
                 best = (score, index, pid)
         _, index, pid = best

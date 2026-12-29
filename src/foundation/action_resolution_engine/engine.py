@@ -69,6 +69,7 @@ CLEAR_DISTANCE_PER_POWER = 1.5
 CLEAR_MAX_ANGLE_SPREAD = 0.35
 
 
+CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -380,6 +381,11 @@ class ActionResolutionEngine:
             if pid in action_records:
                 action_records[pid].update(drib_record)
 
+        # Who stumbled or went down in this tick: nothing else in the recording shows it.
+        for hit in self.physics.hits:
+            action_records[hit["player"]]["knocked"] = "down" if hit["down"] else "stumble"
+            action_records[hit["player"]]["knocked_by"] = hit["by"]
+
         # Merge ball action records from Phase 5
         for pid, ball_record in ball_action_records.items():
             action_records[pid].update(ball_record)
@@ -515,6 +521,11 @@ class ActionResolutionEngine:
                         continue
                     validated[pid] = action  # Hold while deciding is fine
                     continue
+
+            if isinstance(action, (Pass, Shoot, Clear, Tackle)) and not is_pending_kicker and self.physics.is_down(pid):
+                validated[pid] = Hold()
+                reasons[pid] = "on_the_ground"
+                continue
 
             # Unified cooldown check (per ADR-0015 amended 2026-04-22): any
             # of Pass/Shoot/Tackle is blocked while the player's single
@@ -1340,16 +1351,18 @@ class ActionResolutionEngine:
                 continue
             if self.physics.recovering(pid, dribble_target, tick):
                 continue
+            if self.physics.is_down(pid) or self.physics.is_down(dribble_target):
+                continue
             carrier = players_by_id[pid]
             defender = players_by_id[dribble_target]
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
                               * self._injury_factor(carrier))
             attacker_power *= self.physics.running_control(pid, carrier)
-            attacker_power *= self.physics.shielding(carrier, defender)
+            attacker_power *= self.physics.shielding(carrier, defender) * self.physics.balance(pid)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
             defender_power = (defender["strength"] * self._injury_factor(defender)
-                              * self.physics.footing(carrier, defender))
+                              * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target))
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
@@ -1374,6 +1387,7 @@ class ActionResolutionEngine:
             dribble_consumed.add(dribble_target)
 
         self._heavy_touch(validated_actions, players_by_id, dribble_consumed, tick)
+        self._lose_ball_in_fall(players_by_id, tick)
 
         # Store for Story 006 (Phase 6) to read
         self.dribble_consumed = dribble_consumed
@@ -1402,6 +1416,17 @@ class ActionResolutionEngine:
             self._last_touching_team = players[pid]["team"]
             self._last_ball_action_pid = None
             self._dribble_records[pid] = {"heavy_touch": True}
+
+    def _lose_ball_in_fall(self, players: dict, tick: int) -> None:
+        """A carrier who is knocked down leaves the ball: it rolls on the way he was going (issue #329)."""
+        pid = self.gsm.state.ball["carrier_id"]
+        if pid is None or self._pending_kick is not None or not self.physics.is_down(pid):
+            return
+        self.gsm.transfer_possession(pid, None)
+        self.gsm.record_action_cooldown(pid, tick)
+        self.physics.spill(pid, players[pid], tick)
+        self._last_touching_team = players[pid]["team"]
+        self._last_ball_action_pid = None
 
     def _move_with_momentum(self, actions: dict[str, Any], move_results: dict,
                             snap: dict) -> None:
@@ -1661,10 +1686,13 @@ class ActionResolutionEngine:
 
         players_by_id = {p["player_id"]: p for p in snap["players"].values()}
 
+        self._foul_in_contact(validated_actions, snap, tick, tackle_records)
         self._foul_beaten_defenders(validated_actions, snap, tick, tackle_records)
 
         for tackler_id, action in tacklers:
             target_id = action.target_player_id
+            if tackler_id in tackle_records:
+                continue            # he ran into a man and was penalised for it
 
             # Range check using POST-COMMIT positions from Phase 4
             # For movers: use move_results final_pos; for non-movers: use snap position
@@ -1723,6 +1751,9 @@ class ActionResolutionEngine:
             tackler_strength = tackler_state["strength"]
             target_strength = self._ball_security(target_state)
             target_strength *= self.physics.running_control(target_id, target)
+            # Who comes from behind has the man between himself and the ball: he has to go round him (issue #329).
+            body_between = self.physics.shielding(target, tackler)
+            target_strength *= body_between
             # Issue #38: offensive rating weights tackle effectiveness —
             # the other half of the aggression trade-off (more fouls, but
             # stronger challenges).
@@ -1734,7 +1765,7 @@ class ActionResolutionEngine:
             # sides of the contest get scaled.
             tackler_strength *= self._health_factor(tackler_state)
             target_strength *= self._health_factor(target_state)
-            tackler_strength *= 0.6 + 0.4 * _force(action)
+            tackler_strength *= (0.6 + 0.4 * _force(action)) * self.physics.balance(tackler_id)
 
             # Per ADR-0018 (2026-04-22): 3-outcome resolution.
             # Base contest: the tackler's strength against the carrier's hold
@@ -1743,9 +1774,9 @@ class ActionResolutionEngine:
             # is a deflection (ball squirts loose). Even on a "lose", a
             # `tackle_blocked_floor` chance of deflection accounts for physical
             # contact dislodging the ball without giving it cleanly.
-            prob = self._duel(tackler_strength, target_strength)
+            prob = self._duel(tackler_strength, target_strength * self.physics.balance(target_id))
             clean_share = self._tackle_clean_share()
-            blocked_floor = self._tackle_blocked_floor()
+            blocked_floor = self._tackle_blocked_floor() / body_between
             controlled_prob = prob * clean_share
             blocked_prob = prob * (1.0 - clean_share) + blocked_floor
             # Clamp so we don't exceed 1.0 in extreme settings.
@@ -1817,6 +1848,30 @@ class ActionResolutionEngine:
             chance = self._foul_probability(base, defender, force * risk)
             if hash_01(self.gsm.seed, tick, defender, "foul_beaten") < chance:
                 self._resolve_foul(defender, carrier, snap, tick, records)
+
+    def _foul_in_contact(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
+        """Whoever costs an opponent his footing in the fight for the ball may have fouled him (issue #329).
+
+        Judged like a tackle: from behind and at speed more often, shoulder to shoulder seldom.
+        One who runs into the man he tackles is judged for the tackle, not twice.
+        """
+        if not self._fouls_enabled() or self._pending_kick is not None or self._restart_walk is not None:
+            return
+        ball = snap["ball"]["position"]
+        for hit in self.physics.hits:
+            victim, hitter = snap["players"][hit["player"]], snap["players"][hit["by"]]
+            if not hit["was_hit"] or self._pending_kick is not None or self._restart_walk is not None:
+                continue
+            tackle = actions.get(hit["by"])
+            if isinstance(tackle, Tackle) and tackle.target_player_id == hit["player"]:
+                continue
+            if min(math.dist(ball, victim["position"]), math.dist(ball, hitter["position"])) > CONTACT_FOUL_RANGE:
+                continue
+            risk = _challenge_risk(hitter, victim, self._ticks_per_second()) * min(1.5, hit["force"])
+            chance = self._foul_probability(self._tackle_foul_base(), hit["by"], risk)
+            if hash_01(self.gsm.seed, tick, hit["by"], "foul_contact") < chance:
+                self._resolve_foul(hit["by"], hit["player"], snap, tick, records)
+                records[hit["by"]]["push"] = True
 
     def _resolve_foul(self, tackler_id: str, target_id: str, snap: dict,
                       tick: int, tackle_records: dict) -> None:
@@ -2262,6 +2317,7 @@ class ActionResolutionEngine:
         # and is superseded by real IFAB Law 11 offside (issue #31), which
         # penalises on control instead of pre-excluding from pickup.
         excluded_pids: set[str] = set()
+        excluded_pids.update(pid for pid in snap.get("players", {}) if self.physics.is_down(pid))
         if self._action_cooldown() > 0:
             for pid in snap.get("players", {}):
                 if self._is_on_cooldown(pid, tick):

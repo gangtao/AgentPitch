@@ -5,14 +5,16 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from src.core.physics import contact
+
 # Top speed is 0.5 m/s per rating point: 20 → 10 m/s.
 TOP_SPEED_PER_POINT = 0.5
 # Elite players reach roughly 5-7 m/s² off the mark and brake a little harder.
 BASE_ACCELERATION = 4.0
 ACCELERATION_PER_SPEED_POINT = 0.15
 BRAKING = 8.5
-# Bodies are nearly inelastic; players bump and stay together.
-BODY_RESTITUTION = 0.1
+# Grass slows a man who has gone down.
+SLIDING = 5.0
 # Two sprinters close in on each other by 2 m per tick and would swap places
 # without touching; in quarter ticks they cannot.
 SUBSTEPS = 4
@@ -29,6 +31,15 @@ class Body:
     wanted: tuple[float, float]
     acceleration: float
     mass: float
+    strength: float = 0.0
+    side: str | None = None
+    down: bool = False
+    # What the contacts of this tick did to him (see contact.py).
+    jolt: tuple[float, float] = (0.0, 0.0)
+    hardest: float = 0.0
+    met: str | None = None
+    was_hit: bool = False
+    behind: float = 0.0
 
 
 def acceleration_for(speed_rating: float) -> float:
@@ -132,10 +143,13 @@ def braking_speed(distance: float, top_speed: float) -> float:
 def advance(bodies: dict[str, Body], dt: float, min_separation: float,
             width: float, height: float) -> None:
     """Move every body in place by one tick and resolve contacts on the way."""
+    pairs = contact.near_pairs(bodies, min_separation, dt) if min_separation > 0.0 else []
     for _ in range(SUBSTEPS):
         _move(bodies, dt / SUBSTEPS, width, height)
-        if min_separation > 0.0:
-            _separate(bodies, min_separation, width, height)
+        for name, a, other, b in pairs:
+            if contact.meet(name, a, other, b, min_separation):
+                _keep_on_pitch(a, width, height)
+                _keep_on_pitch(b, width, height)
 
 
 def _move(bodies: dict[str, Body], dt: float, width: float, height: float) -> None:
@@ -143,7 +157,7 @@ def _move(bodies: dict[str, Body], dt: float, width: float, height: float) -> No
         dvx, dvy = b.wanted[0] - b.vx, b.wanted[1] - b.vy
         change = math.hypot(dvx, dvy)
         slowing = b.wanted[0] ** 2 + b.wanted[1] ** 2 < b.vx ** 2 + b.vy ** 2
-        limit = (BRAKING if slowing else b.acceleration) * dt
+        limit = (SLIDING if b.down else BRAKING if slowing else b.acceleration) * dt
         scale = 1.0 if change <= limit else limit / change
         old = (b.vx, b.vy)
         b.vx += dvx * scale
@@ -160,35 +174,3 @@ def _keep_on_pitch(b: Body, width: float, height: float) -> None:
     if not 0.0 <= b.y <= height:
         b.y = max(0.0, min(height, b.y))
         b.vy = 0.0
-
-
-def _separate(bodies: dict[str, Body], gap: float, width: float, height: float) -> None:
-    """Sequential pairwise contacts in player-id order, hence deterministic."""
-    ordered = [bodies[pid] for pid in sorted(bodies)]
-    for i, a in enumerate(ordered):
-        for b in ordered[i + 1:]:
-            dx = b.x - a.x
-            if abs(dx) >= gap:
-                continue
-            dy = b.y - a.y
-            if abs(dy) >= gap:
-                continue
-            d = math.hypot(dx, dy)
-            if d >= gap:
-                continue
-            nx, ny = (dx / d, dy / d) if d > 1e-6 else (1.0, 0.0)
-            total = a.mass + b.mass
-            closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
-            if closing < 0.0:
-                impulse = -(1.0 + BODY_RESTITUTION) * closing * a.mass * b.mass / total
-                a.vx -= impulse / a.mass * nx
-                a.vy -= impulse / a.mass * ny
-                b.vx += impulse / b.mass * nx
-                b.vy += impulse / b.mass * ny
-            overlap = gap - d
-            a.x -= nx * overlap * b.mass / total
-            a.y -= ny * overlap * b.mass / total
-            b.x += nx * overlap * a.mass / total
-            b.y += ny * overlap * a.mass / total
-            _keep_on_pitch(a, width, height)
-            _keep_on_pitch(b, width, height)

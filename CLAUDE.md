@@ -73,7 +73,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/tactics_library.py` | Reads the soccer-tactics skill (`system_prompt_builder/skills/soccer-tactics/`): picks the parts that a strategy request names, and serves the tactics guide |
 | `src/foundation/action_resolution_engine/` | Translates `Action` instances into physics mutations |
 | `src/core/game_state_manager.py` | Holds authoritative match state; builds per-tick snapshots |
-| `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum. Pure functions, no randomness |
+| `src/core/physics/` | 3D physics in SI units: ball flight, kick solvers, player momentum, body contact. Pure functions, no randomness |
 | `src/foundation/action_resolution_engine/physics3d.py` | Connects the physics to the tick phases: kicks, contacts, headers, saves |
 | `src/foundation/action_resolution_engine/set_pieces.py` | How penalties end (pure functions) |
 | `src/core/player_movement_system.py` | Where a `Move` aims, and whom a carrier runs into |

@@ -52,7 +52,7 @@ The stateful game simulation engine.
 |--------|---------------|
 | `game_state_manager.py` | Single source of truth for all match state (player positions, ball, score, phase, cooldowns). Builds the per-tick snapshot passed to every `decide()` call. Deterministic kickoff via hash of a seed. |
 | `player_movement_system.py` | Stateless functions that apply validated `Move` actions to player positions. Calibrated to ≈10 m/s maximum speed. |
-| `physics/` | 3D physics in metres and seconds: ball flight, bounce, roll and goal frame (`ball.py`), kick solvers (`kicks.py`), player inertia and body contact (`players.py`). No engine state, no randomness. |
+| `physics/` | 3D physics in metres and seconds: ball flight, bounce, roll and goal frame (`ball.py`), kick solvers (`kicks.py`), player inertia (`players.py`), body contact (`contact.py`). No engine state, no randomness. |
 | `match_log_system.py` | Records a `TickRecord` + `ActionRecord` per player per tick. Implements a `LIVE → FINALIZED` state machine; prevents double-finalization. Hands every tick to `src/match_recording.py`, which writes it to disk at once, and keeps only the last ten. |
 
 ### Orchestration (`src/orchestration/`)
@@ -483,13 +483,25 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Ground contact | Restitution 0.62 and rolling deceleration 0.9 m/s² (both configurable), both inside FIFA's test ranges; friction turns skidding into rolling |
 | Goal | Posts and crossbar (2.44 m) are solid; goals and balls out of play are judged at the exact crossing point |
 | Kicks | A solver finds the launch speed and angle that reach the target with the real flight model, capped by the player's power |
-| Players | Acceleration 4–7 m/s² by speed rating, braking 8.5 m/s², momentum exchanged by body mass (from `strength`) |
+| Players | Acceleration 4–7 m/s² by speed rating, braking 8.5 m/s² |
+| Body contact | `contact.py`: discs with a mass (from `strength` and height) that meet with their momentum, see below |
 | Reach in the air | Body height plus jump height from `jumping`; keepers add their arms |
 | Contacts | Checked along the whole path of a tick, so fast balls cannot pass through players; opponents need time to react |
 | Saves | Reaction time, dive speed, reach and shot pace decide whether the keeper gets there. Pace counts less the longer he sees the ball coming. Hard shots are pushed away more often than held, many of them behind for a corner |
 | Blocks | An opponent in the way deflects a shot, which usually goes on past him; he rarely traps it. Team-mates let it pass |
 | Crosses | A defender out wide near his own goal line expects the cross and blocks it, mostly behind for a corner |
 | Set pieces | `set_pieces.py`: penalties. The ratings and the sides that taker and keeper choose decide whether it goes in, is saved or misses; the kick itself flies like any other |
+
+**Body contact.** Two players touch at 0.6 m (configurable) and then exchange momentum: nearly inelastic, with a little friction of arms and shirts. Only pairs that can meet within the tick are looked at.
+
+- *Footing.* A man on his feet is harder to move than his mass alone. How much depends on his strength; it is most when he stands and fades towards 5 m/s. A runner has little of it against a push from behind.
+- *Losing it.* A sudden change of speed of about 2.8 m/s (strength 10) makes a man stumble: for 0.6 s he has 40% of his push and 60% of his duel strength. It takes a third less from behind, and half as much again for the one who ran into the other and saw it coming. 1.7 times that brings him down: he slides, lies for 1.5 s and loses the ball.
+- *Fouls.* Whoever ran into an opponent within 3 m of the ball and cost him his footing may have fouled him. It is judged like a tackle: from behind and at speed more often. One who tackles the same man is judged for the tackle only.
+- *Shielding.* From the side or behind the carrier's body is between the defender and the ball. That counts in duels and in tackles, more for the heavier and stronger man.
+- *In the air.* Whoever stands where the ball comes down is in the way of the man behind him, whose header is worth up to 45% less against his equal.
+- *Team-mates* give way to each other: a quarter of the push, no stumbling.
+
+The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_by`) and which foul was a push (`push`). Leaning into each other and the arm that holds a man off are worked out by the viewer from the positions.
 
 **Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in a recorded tick). `physics3d.py` converts.
 
