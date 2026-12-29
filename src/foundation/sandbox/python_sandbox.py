@@ -24,7 +24,7 @@ from RestrictedPython import RestrictingNodeTransformer, compile_restricted
 from src.foundation.action import Action, Hold
 from src.foundation.sandbox.namespace import is_dunder_key, make_restricted_globals
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
-from src.foundation.sandbox.shared_argument import SharedArgument
+from src.foundation.sandbox.shared_argument import SharedArgument, SharedEntries
 from src.foundation.sandbox.status import ExecutionStatus
 from src.foundation.sandbox.watchdog import Watchdog
 
@@ -40,7 +40,8 @@ _PLAIN = frozenset({int, float, str, bool, bytes, type(None)})
 
 def _cannot_change(value: Any) -> bool:
     kind = type(value)
-    return kind in _PLAIN or kind is tuple and all(map(_cannot_change, value))
+    return kind in _PLAIN or kind is tuple and (
+        _PLAIN.issuperset(map(type, value)) or all(map(_cannot_change, value)))
 
 
 def _copier(value: Any) -> Callable[[], Any]:
@@ -53,9 +54,11 @@ def _copier(value: Any) -> Callable[[], Any]:
     if _cannot_change(value):
         return lambda: value
     if type(value) is dict:
-        inner = [(key, _copier(item)) for key, item in value.items() if not _cannot_change(item)]
+        inner = [(key, _copier(item)) for key, item in value.items()
+                 if type(item) not in _PLAIN and not _cannot_change(item)]
     elif type(value) is list:
-        inner = [(index, _copier(item)) for index, item in enumerate(value) if not _cannot_change(item)]
+        inner = [(index, _copier(item)) for index, item in enumerate(value)
+                 if type(item) not in _PLAIN and not _cannot_change(item)]
     else:
         return lambda: copy.deepcopy(value)
     if not inner:
@@ -193,7 +196,7 @@ class RestrictedPythonSandbox:
         self.consecutive_failures_limit = consecutive_failures_limit
         self._contexts: Dict[str, PlayerSandboxContext] = {}
         self._copy_history = SharedArgument(_copier)
-        self._copy_shared: Dict[str, SharedArgument] = {}
+        self._copy_entry = SharedEntries(_copier)
 
     @property
     def language(self) -> str:
@@ -251,19 +254,11 @@ class RestrictedPythonSandbox:
         return SandboxResult(status=ExecutionStatus.SUCCESS)
 
     def _copy_state(self, game_state: Dict[str, Any]) -> Dict[str, Any]:
-        """Deep copy of the game state.
-
-        In one tick all players are told of the same players, ball and field; only
-        a few entries, like `my_player_id`, are their own. What is shared is built
-        anew every tick, as `SharedArgument` demands.
-        """
+        """Deep copy of the game state."""
         own = dict(game_state)
         for key, value in game_state.items():
-            if not _cannot_change(value):
-                shared = self._copy_shared.get(key)
-                if shared is None:
-                    shared = self._copy_shared[key] = SharedArgument(_copier)
-                own[key] = shared(value)()
+            if type(value) not in _PLAIN:
+                own[key] = self._copy_entry(key, value)()
         return own
 
     def execute(

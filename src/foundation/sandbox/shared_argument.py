@@ -28,3 +28,22 @@ class SharedArgument:
             self._encoded = self._encode(value)
             self._last = value
         return self._encoded
+
+
+class SharedEntries:
+    """A `SharedArgument` for each entry of the game state.
+
+    Players are told the same about the ball, the field and each other; only a few
+    entries, like `my_player_id`, are their own. The same rule holds: whoever changes
+    an entry must put a new object there. The engine builds them anew every tick.
+    """
+
+    def __init__(self, encode: Callable[[Any], Any]) -> None:
+        self._encode = encode
+        self._entries: dict[Any, SharedArgument] = {}
+
+    def __call__(self, key: Any, value: Any) -> Any:
+        entry = self._entries.get(key)
+        if entry is None:
+            entry = self._entries[key] = SharedArgument(self._encode)
+        return entry(value)

@@ -79,3 +79,31 @@ class TestJavaScript:
         sandbox.compile("team_a_0", "function decide(gs) { return gs.name.length === 5 ? "
                                     "{type: 'Hold'} : {type: 'Move', dx: 1, dy: 0, speed: 1}; }")
         assert sandbox.execute("team_a_0", {"name": "a'\"\u2028b"}, {}, []).action == Hold()
+
+
+@pytest.mark.parametrize("source, reads", [
+    ("function decide(gs, ps, history) { return {type: 'Hold'}; }", False),
+    ("const f = () => 0;\nfunction decide( gs,ps , h ) { return f(); }", False),
+    ("function decide(gs, ps, history) { return history.length; }", True),
+    ("function decide(gs, ps, h) { return arguments[2]; }", True),
+    ("function decide(gs, ps, h) { return \\u0068.length; }", True),
+    ("function decide(gs, ps, h) {}\ndecide = function (a, b, c) { return c; }", True),
+    ("function decide(...all) { return all[2]; }", True),
+    ("function decide(gs, ps, h = 1) { return 0; }", True),
+    ("const decide = (gs, ps, h) => h;", True),
+])
+def test_javascript_that_ignores_the_history_is_recognised(source, reads):
+    pytest.importorskip("quickjs")
+    from src.foundation.sandbox.quickjs_sandbox import _reads_history
+    assert _reads_history(source) is reads
+
+
+def test_the_state_reaches_javascript_as_json_writes_it():
+    pytest.importorskip("quickjs")
+    import json
+
+    from src.foundation.sandbox.quickjs_sandbox import QuickJSSandbox
+    sandbox, ball = QuickJSSandbox(), {"position": (1.5, -2.0), "path": []}
+    for state in ({}, {"ball": ball, "tick": 1, "name": 'a"é', "restart": None},
+                  {"ball": ball, "tick": 2, "ok": True}, {"ball": {"position": (0.1, 1e-7)}}):
+        assert sandbox._state_json(state) == json.dumps(state)

@@ -16,6 +16,7 @@ used here — all code evaluation goes through quickjs.Context.eval().
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -24,7 +25,7 @@ import quickjs
 
 from src.foundation.action import Action, Hold
 from src.foundation.sandbox.result import SandboxResult
-from src.foundation.sandbox.shared_argument import SharedArgument
+from src.foundation.sandbox.shared_argument import SharedArgument, SharedEntries
 from src.foundation.sandbox.status import ExecutionStatus
 
 
@@ -49,6 +50,18 @@ _CALLER = """\
 """
 
 
+def _reads_history(source: str) -> bool:
+    """False when decide() has a third parameter and its name occurs nowhere else.
+
+    Reading ten ticks of history takes QuickJS longer than all the rest of a call.
+    """
+    signature = re.search(r"\bfunction\s+decide\s*\(\s*[\w$]+\s*,\s*[\w$]+\s*,\s*([\w$]+)\s*\)", source)
+    if signature is None or "\\u" in source:       # names can be written with \u escapes
+        return True
+    names = re.findall(r"[\w$]+", source)
+    return names.count(signature[1]) > 1 or names.count("decide") > 1 or "arguments" in names
+
+
 @dataclass
 class _QuickJSPlayerContext:
     """Per-player QuickJS state. Sibling of PlayerSandboxContext (Python)."""
@@ -58,6 +71,7 @@ class _QuickJSPlayerContext:
     consecutive_timeout_count: int = 0
     disabled: bool = False
     has_decide: bool = False
+    reads_history: bool = True       # False: decide() ignores its third argument
 
 
 class QuickJSSandbox:
@@ -72,6 +86,7 @@ class QuickJSSandbox:
         self.consecutive_failures_limit = consecutive_failures_limit
         self._contexts: dict[str, _QuickJSPlayerContext] = {}
         self._history_json = SharedArgument(json.dumps)
+        self._entry_json = SharedEntries(json.dumps)
 
     @property
     def language(self) -> str:
@@ -107,9 +122,15 @@ class QuickJSSandbox:
                 error_message=str(e),
             )
 
-        player_ctx = _QuickJSPlayerContext(js_context=ctx, call=call, has_decide=True)
+        player_ctx = _QuickJSPlayerContext(js_context=ctx, call=call, has_decide=True,
+                                           reads_history=_reads_history(source))
         self._contexts[player_id] = player_ctx
         return SandboxResult(status=ExecutionStatus.SUCCESS)
+
+    def _state_json(self, game_state: dict) -> str:
+        """The same text as json.dumps(game_state)."""
+        return "{" + ", ".join(f"{json.dumps(key)}: {self._entry_json(key, value)}"
+                               for key, value in game_state.items()) + "}"
 
     def execute(
         self,
@@ -136,8 +157,8 @@ class QuickJSSandbox:
         pctx.js_context.set_time_limit(self.timeout_ms / 1000.0)
 
         serial_start_ns = time.perf_counter_ns()
-        args_json = (f"[{json.dumps(game_state)}, {json.dumps(player_state)}, "
-                     f"{self._history_json(history)}]")
+        args_json = (f"[{self._state_json(game_state)}, {json.dumps(player_state)}, "
+                     f"{self._history_json(history) if pctx.reads_history else '[]'}]")
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         start_ns = time.perf_counter_ns()
