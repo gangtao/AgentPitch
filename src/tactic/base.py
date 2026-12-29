@@ -301,7 +301,9 @@ def decide(game_state, player_state, history):
     since = tick - MEM[16]      # how long ago the ball changed sides in open play
     chase = not attacking and since < T["lost"]      # win it back at once
     drop = not attacking and since < -T["lost"]      # everybody back first
-    if attacking and since < abs(T["won"]):
+    # A counter needs room: with most of them back behind the ball he plays as usual and keeps it.
+    room = len([1 for o in opps if o["role"] != "GK" and adv(o["position"]) > ba]) < 7
+    if attacking and since < abs(T["won"]) and (T["won"] < 0 or room):
         T = after_winning(T, line)
     shape = SLOTS_WITH if attacking else SLOTS_BACK
     if shape and idx < len(shape):
