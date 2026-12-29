@@ -141,8 +141,9 @@ Each entry shows the minute (point at it for the tick), the acting team and play
 
 | Example | Meaning |
 |---------|---------|
-| `PASS by Riverside #3 to Riverside #9` | A pass and the man it is meant for. |
-| `PASS by Riverside #3, 24 m` | A pass into space or away from trouble, and how far it goes. |
+| `PASS by Riverside #3 to Riverside #9` | A pass and the man who gets it, or for whom it was meant. |
+| `PASS by Riverside #3, 24 m` | A pass that reached nobody, and how far it went. |
+| `INTERCEPTION by Hillcrest #4 from Riverside #3’s pass` | An opponent gets the pass. |
 | `TACKLE by Hillcrest #3 wins the ball` | A tackle. `(loose ball)`: nobody has it yet; nothing: it failed. |
 | `DRIBBLE by Hillcrest #1 stolen by Riverside #2` | A dribble attempt that was intercepted. |
 | `CHALLENGE by Riverside #2 wins the ball from Hillcrest #1` | A challenge to a man who is not running at the defender: he has just got the ball, shields it, or turns away. It counts as a tackle, not as a dribble. |

@@ -326,6 +326,7 @@
  "event.injury_kind.knock": "轻微磕碰",
  "event.injury_kind.major": "重伤",
  "event.injury_kind.minor": "轻伤",
+ "event.intercepted": "{who} 断下 {from} 的传球",
  "event.kick_off": "开球",
  "event.last_touch": "最后触球 {who}",
  "event.lofted_pass": "{who} 挑传",

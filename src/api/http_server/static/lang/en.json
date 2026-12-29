@@ -241,6 +241,7 @@
  "event.injury_kind.knock": "knock",
  "event.injury_kind.major": "major",
  "event.injury_kind.minor": "minor",
+ "event.intercepted": "INTERCEPTION by {who} from {from}’s pass",
  "event.kick_off": "KICK-OFF",
  "event.last_touch": "last touched by {who}",
  "event.lofted_pass": "LOFTED PASS by {who}",

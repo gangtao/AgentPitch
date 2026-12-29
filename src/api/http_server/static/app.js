@@ -1278,6 +1278,7 @@ function extractEventRows(allTicksData) {
   _indexGoals(allTicksData);
   _indexStops(allTicksData);
   const rows = [];
+  let flying = null;          // the last pass, while nothing has happened to it
   for (const t of allTicksData) {
     _labelTick = t.tick;
     for (const a of (t.actions || [])) {
@@ -1468,9 +1469,24 @@ function extractEventRows(allTicksData) {
           label: details.receiver ? tr(`${pass}_to`, { who, to: _label(details.receiver) })
             : pos && from ? tr("event.how_far", { what: tr(pass, { who }), metres: Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1])) }) : tr(pass, { who }),
           cls: "ev-pass" });
+        flying = { row: rows[rows.length - 1], pass, who, team, to: details.receiver };
         continue;
       }
       if (details.ball_pickup === "success") {
+        // The end of a pass is no event of its own, unless somebody else gets it.
+        const passed = flying && flying.row === rows[rows.length - 1] ? flying : null;
+        if (passed && passed.team === team && passed.who !== _label(pid)) {
+          if (passed.to === pid) continue;
+          if (!passed.to) {
+            passed.row.label = tr(`${passed.pass}_to`, { who: passed.who, to: _label(pid) });
+            continue;
+          }
+        }
+        if (passed && passed.team !== team) {
+          rows.push({ tick: t.tick, team, icon: "✋",
+            label: tr("event.intercepted", { who: _label(pid), from: passed.who }), cls: "ev-tackle-good" });
+          continue;
+        }
         rows.push({ tick: t.tick, team, icon: "●",
           label: tr("event.pickup", { who: _label(pid) }), cls: "ev-pickup" });
         continue;
