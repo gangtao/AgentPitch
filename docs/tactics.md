@@ -54,7 +54,7 @@ Three words to know:
 | `style` | a set of team settings to start from |
 | `formation` | who plays where; its places are the names for everything below. Without one, the roles in the squad decide |
 | `formation_with_ball` | the shape in attack when it is another one, for example `3-2-5` |
-| `formation_without_ball` | the shape in defence when it is another one, for example `4-4-2` |
+| `formation_without_ball` | the shape in defence when it is another one, for example `4-4-2`. A `4-3-3` that says nothing defends as `4-4-2` |
 | `team` | [team settings](#team-settings) |
 | `players` | [player settings](#player-settings) by place (`LW`) or group (`defenders`, `centre_backs`, `full_backs`, `midfielders`, `wingers`, `forwards`, `strikers`, `goalkeeper`) |
 | `playmakers` | places the others look for while the attack is built, the first one most |
@@ -65,7 +65,7 @@ Three words to know:
 
 A player entry can also have:
 
-- `role`: a set of player settings with a name; his own settings count more
+- `role`: a set of player settings with a name; his own settings count more. Without one he plays what is usual for his place, for example an advanced forward up front and a deep-lying playmaker in front of the defence. That usual role counts less than the style and the settings of the team.
 - `look_for`: places he likes to pass to, such as `[ST, LW]`
 - `mark`: one opponent he follows: a shirt number, `playmaker`, `striker` or `dribbler`
 - `with_ball`, `without_ball`: his place in the other shape, see below
@@ -364,7 +364,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `wider` | 1.0 | 0.4 | 1.4 | stands wider or narrower than his place in attack |
 | `roam` | 1.0 | 0.4 | 2.5 | how far from his place he looks for the ball |
 | `runner` | by line | 0.0 | 0.3 | from how far behind their last line he runs in behind; 0: never |
-| `lost` | 0 | -80 | 80 | ticks after losing the ball: + everybody hunts it, - everybody back first |
+| `lost` | 15 | -80 | 80 | ticks after losing the ball: + everybody hunts it, - everybody back first |
 | `won` | 0 | -80 | 80 | ticks after winning the ball: + quickly forward, - keep it first |
 | `hunters` | 2 | 1 | 4 | how many go to the man on the ball |
 | `tackle` | 1.0 | 0.5 | 1.5 | from how far he tackles |

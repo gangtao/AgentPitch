@@ -40,7 +40,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "wider": (1.0, 0.4, 1.4, "stands wider or narrower than his place in attack"),
     "roam": (1.0, 0.4, 2.5, "how far from his place he looks for the ball"),
     "runner": (None, 0.0, 0.3, "from how far behind their last line he runs in behind; 0: never"),
-    "lost": (0, -80, 80, "ticks after losing the ball: + everybody hunts it, - everybody back first"),
+    "lost": (15, -80, 80, "ticks after losing the ball: + everybody hunts it, - everybody back first"),
     "won": (0, -80, 80, "ticks after winning the ball: + quickly forward, - keep it first"),
     "hunters": (2, 1, 4, "how many go to the man on the ball"),
     "tackle": (1.0, 0.5, 1.5, "from how far he tackles"),

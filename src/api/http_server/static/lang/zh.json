@@ -1114,7 +1114,7 @@
  "tactic.nearest": "最近的位置",
  "tactic.new_change": "新",
  "tactic.no_formation": "没有选阵型时，由名单里的位置决定谁踢哪里。选好阵型后可以给球员单独设置。",
- "tactic.no_role": "无特殊角色",
+ "tactic.no_role": "该位置的常规角色",
  "tactic.note": "备注",
  "tactic.note_help": "他在这里的任务。只给人看，球员不会读。",
  "tactic.number.behind": "前锋多久插一次身后",

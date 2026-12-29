@@ -27,12 +27,24 @@ def _usual(key: str):
     return NUMBERS[key][0]
 
 
-def test_saying_nothing_is_the_base_tactic():
+def test_saying_nothing_is_the_base_tactic_with_the_usual_roles():
     source = compile_tactic("")
     start = source.index("# --- end of description ---")
     base = BASE.read_text(encoding="utf-8")
     assert source[start:] == base[base.index("# --- end of description ---"):]
-    assert _plans("") == [{"when": None, "players": [{**{key: _usual(key) for key in NUMBERS}, "hub": {}, "to": {}, "target": None, "corner": None}]}]
+    [plan] = _plans("")
+    by_line = {numbers.pop("place"): numbers for numbers in plan["players"]}
+    usual = {**{key: _usual(key) for key in NUMBERS}, "hub": {}, "to": {}, "target": None, "corner": None}
+    assert by_line["GK"] == by_line["CB"] == usual
+    assert by_line["ST"]["behind"] > usual["behind"], "a striker runs in behind without being told"
+
+
+def test_the_usual_role_counts_less_than_anything_that_is_said():
+    assert _player("", "LW") == _player("players: {LW: {role: inside_forward}}", "LW")
+    assert _player("players: {LW: {role: wide_midfielder}}", "LW")["behind"] == _usual("behind")
+    assert _player("team: {runs_in_behind: rarely}", "ST")["behind"] < _usual("behind"), "the team says no"
+    more, less = (_player(f"players: {{ST: {{shooting: {x}}}}}", "ST")["shoot"] for x in ("more", "less"))
+    assert more < _usual("shoot") < less, "his own setting replaces that of the role"
 
 
 def test_the_base_tactic_on_disk_has_the_usual_numbers():
@@ -40,7 +52,7 @@ def test_the_base_tactic_on_disk_has_the_usual_numbers():
     text = BASE.read_text(encoding="utf-8")
     scope: dict = {}
     exec(text[:text.index("# --- end of description ---")], scope)
-    assert scope["PLANS"] == _plans("")
+    assert scope["PLANS"] == [{"when": None, "players": [{**{key: _usual(key) for key in NUMBERS}, "hub": {}, "to": {}, "target": None, "corner": None}]}]
 
 
 def test_each_level_counts_more_than_the_one_before():
@@ -407,7 +419,7 @@ def _shape_after_a_loss(right_back_x: float) -> dict:
                                      "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
     state["players"]["team_b_6"]["has_ball"] = True
     state["ball"].update(position=(60.0, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_6", possession="team_b", path=[], height=0.0)
-    out, source = {}, compile_tactic("formation: 4-3-3")
+    out, source = {}, compile_tactic("formation: 4-3-3\nformation_without_ball: 4-3-3")
     for i in (5, 6, 7):
         sandbox, me = RestrictedPythonSandbox(timeout_ms=500.0), f"team_a_{i}"
         sandbox.compile(me, source)
@@ -452,7 +464,7 @@ def test_the_number_ten_waits_between_the_lines():
     assert 74.0 < x < 82.0
 
 
-def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100) -> list:
+def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100, more: str = "") -> list:
     """What player `me` of team_a does. We attack larger x."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
@@ -463,7 +475,7 @@ def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, forma
                                      "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
     state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession=carrier[:6], path=[], height=0.0)
     pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
-    sandbox.compile(pid, compile_tactic(f"formation: {formation}"))
+    sandbox.compile(pid, compile_tactic(f"formation: {formation}\n{more}"))
     for tick in range(start, start + ticks):
         state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
         result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
@@ -497,7 +509,7 @@ def test_a_wide_man_does_not_run_to_the_corner_flag():
     """Level with the box, with team-mates in it and room to kick, he crosses."""
     ours = [(20, 34), (75, 12), (55, 26), (55, 42), (65, 58), (86, 40), (75, 30), (78, 44), (90, 9), (95, 32), (94, 44)]
     theirs = [(103, 34), (94, 38), (95, 30), (93, 46), (95, 13), (84, 38), (82, 30), (82, 46), (80, 14), (60, 30), (60, 42)]
-    actions = _one_man(8, ours, theirs, (90.0, 9.0), "team_a_8", ticks=25)
+    actions = _one_man(8, ours, theirs, (90.0, 9.0), "team_a_8", ticks=25, more="players: {LW: {role: winger}}")
     kicks = [a for a in actions if type(a).__name__ == "Pass"]
     assert kicks and any(a.target_pos[0] > 86 and abs(a.target_pos[1] - 34) < 16 for a in kicks)
 

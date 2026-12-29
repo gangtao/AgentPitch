@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 
 from src.languages import Message, say
-from src.tactic.presets import FORMATIONS, GROUPS, ROLES, STYLES
+from src.tactic.presets import FORMATIONS, GROUPS, ROLES, STYLES, USUAL_WITHOUT_BALL, usual_role
 from src.tactic.settings import NUMBERS, OPPONENTS, PLAYER, TEAM, Setting
 
 SUFFIX = ".yaml"
@@ -179,31 +179,39 @@ def _plan(data: dict, places: dict | None, where: str = "") -> list[dict]:
     at = f"{where} → " if where else ""
     style = data.get("style") or "balanced"
     team = {**STYLES[_known(style, STYLES, f"{at}style", "style")], **_mapping(data.get("team"), f"{at}team")}
-    numbers = {key: default for key, (default, *_) in NUMBERS.items()} | {"hub": {}, "to": {}, "target": None, "corner": None}
-    _settings(numbers, team, TEAM, f"{at}team")
-    _tune(numbers, _mapping(data.get("tune"), f"{at}tune"), f"{at}tune")
+    tune, hub = _mapping(data.get("tune"), f"{at}tune"), {}
+
+    def numbers_of(place: str = "", line: str = "", entry: dict | None = None) -> dict:
+        """What the team says, on top of the usual role of a man who has none. His own settings come later."""
+        numbers = {key: default for key, (default, *_) in NUMBERS.items()} | {"hub": hub, "to": {}, "target": None, "corner": None}
+        role = usual_role(place, line) if entry is not None and entry.get("role") is None else None
+        if role:
+            _settings(numbers, {key: option for key, option in ROLES[role]["settings"].items() if key not in entry}, PLAYER, at)
+        _settings(numbers, team, TEAM, f"{at}team")
+        _tune(numbers, tune, f"{at}tune")
+        return numbers
+
+    numbers_of()
     order = list(places or {})
     hubs = data.get("playmakers") or []
     for n, name in enumerate(hubs if isinstance(hubs, list) else [hubs]):
         if places is None:
             _fail("playmakers", say("tactic.formation_first", "choose a `formation` first"))
-        numbers["hub"] = {**numbers["hub"], order.index(_known(name, order, "playmakers", "place")): 0.5 if n else 1.0}
+        hub[order.index(_known(name, order, "playmakers", "place"))] = 0.5 if n else 1.0
     entries = _mapping(data.get("players"), f"{at}players")
     chosen = _players(entries, places, f"{at}players")
     if places is None:
         # the squad decides who plays where: one set of numbers for each line
         lines = ("GK", "CB", "FB", "WB", "DM", "CM", "AM", "WM", "WG", "ST")
-        chosen = _players(entries, {line: (line, 0.0) for line in lines}, f"{at}players") if entries else {}
-        if not chosen:
-            return [_limit(numbers)]
-        return [{"place": line, **_player_numbers(numbers, chosen[line], line, [], f"{at}players → {line}")} for line in lines]
-    return [_player_numbers(numbers, chosen[place], line, order, f"{at}players → {place}") for place, (line, _) in places.items()]
+        chosen = _players(entries, {line: (line, 0.0) for line in lines}, f"{at}players")
+        return [{"place": line, **_player_numbers(numbers_of(line, line, chosen[line]), chosen[line], line, [], f"{at}players → {line}")} for line in lines]
+    return [_player_numbers(numbers_of(place, line, chosen[place]), chosen[place], line, order, f"{at}players → {place}") for place, (line, _) in places.items()]
 
 
 def _shape(data: dict, places: dict | None, phase: str) -> list[tuple[str, float]] | None:
     """Where everybody stands in the formation with or without the ball, in roster order."""
     key = f"formation_{phase}"
-    shape = _formation(data.get(key), key)
+    shape = _formation(data.get(key) or (USUAL_WITHOUT_BALL.get(data.get("formation")) if phase == "without_ball" else None), key)
     entries = _mapping(data.get("players"), "players")
     named = {place: entry[phase] for place, entry in entries.items() if isinstance(entry, dict) and entry.get(phase) is not None}
     if not shape:
