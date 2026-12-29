@@ -13,6 +13,7 @@ Story: production/epics/match-log-system/story-001-tickrecord-schemas-constructi
 from __future__ import annotations
 import json
 import logging
+import math
 import os
 import re
 from collections import deque
@@ -326,9 +327,7 @@ class MatchLog:
         # Write events.jsonl (line-by-line; raises immediately on IOError per EC-MLS-16)
         with events_path.open("w") as f:
             for tr in self._ticks:
-                line_dict = self._tick_record_to_jsonl_dict(tr)
-                f.write(json.dumps(line_dict) + "\n")
-                f.flush()
+                f.write(self._jsonl_line(tr) + "\n")
 
         # Per-team strategy snapshots — written BEFORE meta.json so that if a
         # consumer sees meta.json (the sentinel for "match complete") the
@@ -366,7 +365,6 @@ class MatchLog:
             with perf_path.open("w") as f:
                 for perf in self._perf_ticks:
                     f.write(json.dumps(perf) + "\n")
-                    f.flush()
 
         # Write meta.json LAST, atomically (ADR-0005 + EC-MLS-16)
         meta_dict = self._build_meta()
@@ -378,10 +376,41 @@ class MatchLog:
 
         return match_dir
 
+    def _jsonl_line(self, tr: TickRecord) -> str:
+        """One line of events.jsonl."""
+        try:
+            return json.dumps(self._jsonl_dict(tr, [ar.details for ar in tr.actions]))
+        except Exception:
+            # Something in it cannot be written: find out what, and write the rest.
+            return json.dumps(self._tick_record_to_jsonl_dict(tr))
+
+    @staticmethod
+    def _jsonl_dict(tr: TickRecord, details: list) -> dict:
+        return {
+            "tick": tr.tick,
+            "ball_position": list(tr.ball_position),
+            "ball_height": tr.ball_height,
+            "ball_possession": tr.ball_possession,
+            "score": dict(tr.score),
+            "player_positions": {pid: list(pos) for pid, pos in tr.player_positions.items()},
+            "actions": [
+                {
+                    "player_id": ar.player_id,
+                    "team": ar.team,
+                    "action": ar.action,
+                    "result": ar.result,
+                    "details": written,
+                }
+                for ar, written in zip(tr.actions, details)
+            ],
+            "is_key_event": tr.is_key_event,
+            "event_type": tr.event_type,
+        }
+
     def _tick_record_to_jsonl_dict(self, tr: TickRecord) -> dict:
         """Convert TickRecord to JSONL line dict. Handles EC-MLS-17 (non-serializable)."""
         try:
-            actions_list = []
+            details = []
             for action_idx, ar in enumerate(tr.actions):
                 # EC-MLS-17: per-action details serialization with fallback
                 try:
@@ -393,24 +422,8 @@ class MatchLog:
                         tr.tick, action_idx, ar.player_id, ar.action, e,
                     )
                     details_serialized = "__SERIALIZATION_ERROR__"
-                actions_list.append({
-                    "player_id": ar.player_id,
-                    "team": ar.team,
-                    "action": ar.action,
-                    "result": ar.result,
-                    "details": details_serialized,
-                })
-            return {
-                "tick": tr.tick,
-                "ball_position": list(tr.ball_position),
-                "ball_height": tr.ball_height,
-                "ball_possession": tr.ball_possession,
-                "score": dict(tr.score),
-                "player_positions": {pid: list(pos) for pid, pos in tr.player_positions.items()},
-                "actions": actions_list,
-                "is_key_event": tr.is_key_event,
-                "event_type": tr.event_type,
-            }
+                details.append(details_serialized)
+            return self._jsonl_dict(tr, details)
         except Exception:
             logger.exception("Catastrophic serialization failure for tick %d", tr.tick)
             return {
@@ -529,10 +542,7 @@ class MatchLog:
                 lang_serial.setdefault(lang, []).append(pid_data.get("serial_ms", 0.0))
                 lang_exec.setdefault(lang, []).append(pid_data.get("exec_ms", 0.0))
 
-        def _pct(data: list[float], p: float) -> float:
-            if not data:
-                return 0.0
-            s = sorted(data)
+        def _pct(s: list[float], p: float) -> float:
             idx = p / 100.0 * (len(s) - 1)
             lo = int(idx)
             hi = min(lo + 1, len(s) - 1)
@@ -541,9 +551,9 @@ class MatchLog:
         def _stats(data: list[float]) -> dict:
             if not data:
                 return {"mean": 0.0, "p50": 0.0, "p95": 0.0, "p99": 0.0}
-            import statistics as _stats_mod
+            data = sorted(data)
             return {
-                "mean": round(_stats_mod.mean(data), 4),
+                "mean": round(math.fsum(data) / len(data), 4),
                 "p50": _pct(data, 50),
                 "p95": _pct(data, 95),
                 "p99": _pct(data, 99),
