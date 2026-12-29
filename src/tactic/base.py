@@ -223,7 +223,7 @@ def decide(game_state, player_state, history):
 
     def stroll(t):
         """Walk or jog there in good time for a kick that is still some seconds away."""
-        return go(t, max(0.2, min(1.0, dist(pos, t) / (38.0 * 0.05 * player_state["speed"]))))
+        return go(t, max(0.3, min(1.0, dist(pos, t) / (24.0 * 0.05 * player_state["speed"]))))
 
     def run(t, speed=1.0):
         """Run there, but not shoulder to shoulder with a team-mate: both keep off each other."""
