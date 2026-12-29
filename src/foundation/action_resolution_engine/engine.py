@@ -86,7 +86,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 18.0
+FINISHING = 13.0
 FINISHING_BY_LENGTH = 2.4
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
