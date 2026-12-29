@@ -450,3 +450,31 @@ def test_the_number_ten_waits_between_the_lines():
         if type(result.action).__name__ == "Move":
             x, y = x + 0.6 * result.action.dx * result.action.speed, y + 0.6 * result.action.dy * result.action.speed
     assert 74.0 < x < 82.0
+
+
+def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100) -> list:
+    """What player `me` of team_a does. We attack larger x."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == carrier, "velocity": (0.0, 0.0),
+                                     "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession=carrier[:6], path=[], height=0.0)
+    pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
+    sandbox.compile(pid, compile_tactic(f"formation: {formation}"))
+    for tick in range(start, start + ticks):
+        state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
+        result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        out.append(result.action)
+    return out
+
+
+def test_the_striker_stays_within_reach_of_a_deep_team():
+    """The ball is 28 m from our goal, their last line 78: he comes back towards his team instead of waiting up there."""
+    ours = [(6, 34), (30, 8), (22, 26), (22, 44), (30, 60), (42, 24), (34, 34), (42, 46), (56, 8), (76, 34), (56, 60)]
+    theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (52, 52), (50, 40), (50, 28), (52, 14), (40, 30), (40, 42)]
+    moves = [a for a in _one_man(9, ours, theirs, (28.0, 26.0), "team_a_2", ticks=30) if type(a).__name__ == "Move"]
+    assert len(moves) > 20 and sum(a.dx < 0 for a in moves) > 0.8 * len(moves)
