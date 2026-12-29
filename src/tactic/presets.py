@@ -33,6 +33,13 @@ FORMATIONS |= {
               "LAM": ("AM", 0.17), "ST": ("ST", 0.0), "RAM": ("AM", -0.17), "RW": ("WG", -0.4)},
 }
 
+# The places in words.
+PLACES = {"GK": "goalkeeper", "LB": "left back", "LCB": "left centre-back", "CB": "centre-back", "RCB": "right centre-back", "RB": "right back",
+          "LWB": "left wing-back", "RWB": "right wing-back", "LDM": "left holding midfielder", "DM": "holding midfielder",
+          "RDM": "right holding midfielder", "LCM": "left central midfielder", "RCM": "right central midfielder", "LM": "left midfielder",
+          "RM": "right midfielder", "LAM": "left attacking midfielder", "AM": "attacking midfielder", "RAM": "right attacking midfielder",
+          "LW": "left winger", "RW": "right winger", "ST": "striker", "LS": "left striker", "RS": "right striker"}
+
 # Everybody at once: `players: {defenders: {...}}`
 GROUPS = {"goalkeeper": ("GK",), "defenders": ("FB", "CB", "WB"), "centre_backs": ("CB",), "full_backs": ("FB", "WB"),
           "midfielders": ("DM", "CM", "AM", "WM"), "wingers": ("WG", "WM"), "forwards": ("WG", "ST"), "strikers": ("ST",)}

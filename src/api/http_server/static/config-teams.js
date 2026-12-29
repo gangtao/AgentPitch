@@ -4,7 +4,7 @@
 // .btn, .form-section, .section-title, .field-label) — this file does
 // not introduce its own colors / fonts / borders, only layout glue.
 
-import { count as plural, esc, listRow, notFound } from './list-row.js';
+import { esc, listRow, notFound, strategyName } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 import { ATTRIBUTES, mountSquad } from './squad-editor.js';
 import { tacticsText } from './entrants.js';
@@ -52,7 +52,7 @@ function renderSubView(subView, slug = null) {
   }
 }
 
-// ── Top-strip "Back to list" button ─────────────────────────────
+// ── Top-strip tr('common.back') button ─────────────────────────────
 // Mirrors config-match.js: mounts a .btn-link into the App Shell's #right-cap
 // while in editor / new sub-views so the back affordance lives in the same
 // spot across all Config sub-pages.
@@ -63,7 +63,7 @@ function addBackButton() {
 
   const backBtn = document.createElement('button');
   backBtn.className = 'btn-link config-teams-back-btn';
-  backBtn.textContent = 'Back to list';
+  backBtn.textContent = tr('common.back');
   backBtn.onclick = () => navigateToSubView('list');
 
   rightCap.innerHTML = '';
@@ -85,9 +85,9 @@ async function renderListSubView() {
     <div class="teams-list-view">
       <div class="list-action-bar">
         <div class="teams-actions">
-          <button class="btn btn-primary" id="new-team-btn">+ New team</button>
-          <button class="btn" id="import-pack-btn" title="Teams with their tactics in one file, made by somebody else">Import a pack</button>
-          <input type="file" id="import-pack-file" hidden aria-label="Tactics pack">
+          <button class="btn btn-primary" id="new-team-btn">${tr('teams.new')}</button>
+          <button class="btn" id="import-pack-btn" title="${tr('teams.import_help')}">${tr('teams.import')}</button>
+          <input type="file" id="import-pack-file" hidden aria-label="${tr('teams.pack_file')}">
         </div>
         <div class="list-count" id="teams-list-count">…</div>
       </div>
@@ -95,7 +95,7 @@ async function renderListSubView() {
       <div class="list-body" id="teams-list-body">
         <div class="list-row skeleton">
           <div class="list-row-content">
-            <div class="list-row-line-1">Loading teams…</div>
+            <div class="list-row-line-1">${tr('teams.loading')}</div>
           </div>
         </div>
       </div>
@@ -122,11 +122,12 @@ function packMessage(html, kind = '') {
   return box;
 }
 
-const named = (items) => items.map((i) => `${i.kind} ${i.name}`).join(', ');
+const kindOf = (item) => tr({ team: 'pack.kind.team', strategy: 'pack.kind.strategy' }[item.kind] || 'pack.kind.config');
+const named = (items) => items.map((i) => tr('pack.item', { kind: kindOf(i), name: i.name })).join(tr('list.comma'));
 
 /** Send the file; ask first when it would replace something of the user's. */
 async function importPack(file, onConflict = '') {
-  packMessage(`Importing ${esc(file.name)}…`);
+  packMessage(tr('pack.importing', { file: esc(file.name) }));
   let response, result;
   try {
     response = await fetch(`${apiBase()}/api/packs${onConflict ? `?on_conflict=${onConflict}` : ''}`, {
@@ -134,46 +135,53 @@ async function importPack(file, onConflict = '') {
     });
     result = await response.json();
   } catch (error) {
-    packMessage(`Could not import ${esc(file.name)}: ${esc(error.message)}`, 'err');
+    packMessage(tr('pack.import_failed', { file: esc(file.name), error: esc(error.message) }), 'err');
     return;
   }
   if (response.status === 409 && result.conflicts) {
     const box = packMessage(`
-      <p>These are already in your library. Nothing has been imported yet.</p>
-      <ul>${result.conflicts.slice(0, 12).map((c) => `<li>${esc(c.kind)} <b>${esc(c.name)}</b>, ${esc(c.why)}</li>`).join('')}
-        ${result.conflicts.length > 12 ? `<li>and ${result.conflicts.length - 12} more</li>` : ''}</ul>
+      <p>${tr('pack.conflicts')}</p>
+      <ul>${result.conflicts.slice(0, 12).map((c) => `<li>${tr('pack.conflict', { what: tr('pack.item', { kind: kindOf(c), name: `<b>${esc(c.name)}</b>` }), why: esc(Lang.message(c.said)) })}</li>`).join('')}
+        ${result.conflicts.length > 12 ? `<li>${tr('pack.more', { n: result.conflicts.length - 12 })}</li>` : ''}</ul>
       <div class="pack-choices">
-        <button class="btn btn-primary" data-how="keep">Keep mine, import the rest</button>
-        <button class="btn" data-how="replace">Replace them</button>
-        <button class="btn btn-ghost" data-how="">Cancel</button>
+        <button class="btn btn-primary" data-how="keep">${tr('pack.keep')}</button>
+        <button class="btn" data-how="replace">${tr('pack.replace')}</button>
+        <button class="btn btn-ghost" data-how="">${tr('common.cancel')}</button>
       </div>`, 'ask');
     box.querySelectorAll('button').forEach((b) => { b.onclick = () => (b.dataset.how ? importPack(file, b.dataset.how) : packMessage('')); });
     return;
   }
   if (!response.ok) {
-    packMessage(`Could not import ${esc(file.name)}: ${esc(typeof result.detail === 'string' ? result.detail : response.statusText)}`, 'err');
+    packMessage(tr('pack.import_failed', { file: esc(file.name), error: esc(Lang.message(result) || response.statusText) }), 'err');
     return;
   }
-  const extra = [result.kept.length ? `Kept yours: ${named(result.kept)}.` : '', result.removed.length ? `No longer in the pack, removed: ${named(result.removed)}.` : ''].filter(Boolean).join(' ');
-  packMessage(`<b>${esc(result.pack.name)}</b> ${esc(result.pack.version)}: ${plural(result.teams.length, 'team')} ready to play. ${esc(extra)} <a href="#/matches/new" class="btn-link">New match</a>`);
+  const extra = [result.kept.length ? tr('pack.kept', { names: named(result.kept) }) : '', result.removed.length ? tr('pack.dropped', { names: named(result.removed) }) : ''].filter(Boolean).join(' ');
+  await loadNames();
+  packMessage(`${tr('pack.imported', { pack: `<b>${esc(Lang.text(result.pack.name))}</b>`, version: esc(result.pack.version), n: result.teams.length })} ${esc(extra)} <a href="#/matches/new" class="btn-link">${tr('pack.new_match')}</a>`);
   await refreshList();
 }
 
+/** The translated names that packs bring (static/lang.js) change with them. */
+async function loadNames() {
+  try { Lang.setNames(await (await fetch(`${apiBase()}/api/packs/names`)).json()); } catch (error) { console.error('[config-teams] names:', error); }
+}
+
 async function removePack(id, name) {
-  if (!confirm(`Remove the pack "${name}" with its teams and tactics? What you have changed stays.`)) return;
+  if (!confirm(tr('pack.remove', { name }))) return;
   const response = await fetch(`${apiBase()}/api/packs/${encodeURIComponent(id)}`, { method: 'DELETE' });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) packMessage(`Could not remove ${esc(name)}: ${esc(result.detail || response.statusText)}`, 'err');
-  else packMessage(`${esc(name)} removed.${result.kept.length ? ` Kept, because you changed them or they are needed: ${esc(named(result.kept))}.` : ''}`);
+  if (!response.ok) packMessage(tr('pack.remove_failed', { name: esc(name), error: esc(Lang.message(result) || response.statusText) }), 'err');
+  else packMessage(tr(result.kept.length ? 'pack.removed_but' : 'pack.removed', { name: esc(name), names: esc(named(result.kept)) }));
+  await loadNames();
   await refreshList();
 }
 
 const packRows = (packs) => packs.map((p) => listRow({
-  id: p.id, tag: 'data-pack', title: `${esc(p.name)} <span class="pack-tag">${esc(p.kind)}</span>`, label: `Pack ${p.name}`,
-  detail: [`version ${esc(p.version)}`, plural(p.teams.length, 'team'), esc(p.season || ''), p.author ? `by ${esc(p.author)}` : '',
-    p.changed.length ? `changed by you: ${esc(named(p.changed))}` : ''].filter(Boolean).join(' · '),
+  id: p.id, tag: 'data-pack', title: `${esc(Lang.text(p.name))} <span class="pack-tag">${esc(Lang.or(`pack.type.${p.kind}`, p.kind))}</span>`, label: tr('pack.one', { name: Lang.text(p.name) }),
+  detail: [tr('pack.version', { version: esc(p.version) }), tr('count.team', { n: p.teams.length }), esc(Lang.text(p.season || '')), p.author ? tr('pack.author', { name: esc(Lang.text(p.author)) }) : '',
+    p.changed.length ? tr('pack.changed', { names: esc(named(p.changed)) }) : ''].filter(Boolean).join(' · '),
   open: `window.configTeamsTab.showPack('${p.id}')`,
-  actions: [{ name: 'Remove', danger: true, run: `window.configTeamsTab.removePack('${p.id}')` }],
+  actions: [{ name: tr('common.remove'), danger: true, run: `window.configTeamsTab.removePack('${p.id}')` }],
 })).join('');
 
 async function refreshList() {
@@ -189,37 +197,37 @@ async function refreshList() {
   } catch (e) {
     if (body) body.innerHTML = `
       <div class="list-error">
-        <div class="error-message">Could not load the teams: ${esc(e.message)}</div>
-        <button class="btn" onclick="window.configTeamsTab.refresh()">Retry</button>
+        <div class="error-message">${tr('teams.failed', { error: esc(e.message) })}</div>
+        <button class="btn" onclick="window.configTeamsTab.refresh()">${tr('common.retry')}</button>
       </div>`;
-    if (count) count.textContent = 'Error';
+    if (count) count.textContent = tr('common.error');
     return;
   }
   const teams = data.teams || {};
   const entries = Object.entries(teams);
   if (count) {
-    count.textContent = `${entries.length} ${entries.length === 1 ? 'team' : 'teams'}`;
+    count.textContent = tr('count.team', { n: entries.length });
   }
   if (entries.length === 0) {
     if (body) body.innerHTML = `
       <div class="list-empty-state">
-        <div class="empty-heading">no teams yet</div>
-        <div class="empty-subtext">create your first team to get started</div>
-        <button class="btn btn-primary btn-lg" id="new-team-btn-empty">+ New team</button>
+        <div class="empty-heading">${tr('teams.none')}</div>
+        <div class="empty-subtext">${tr('teams.none_hint')}</div>
+        <button class="btn btn-primary btn-lg" id="new-team-btn-empty">${tr('teams.new')}</button>
       </div>`;
     const emptyBtn = document.getElementById('new-team-btn-empty');
     if (emptyBtn) emptyBtn.onclick = () => navigateToSubView('new');
     return;
   }
   installed = data.packs;
-  names = Object.fromEntries(entries.map(([slug, t]) => [slug, t.name || slug]));
-  const byName = entries.sort(([a, x], [b, y]) => (x.name || a).localeCompare(y.name || b));
-  const from = (slug) => data.packs.filter((p) => p.teams.includes(slug)).map((p) => p.name).join(', ');
-  body.innerHTML = (data.packs.length ? `<h3 class="list-group">Packs</h3>${packRows(data.packs)}<h3 class="list-group">Teams</h3>` : '') + byName.map(([slug, t]) => listRow({
-    id: slug, tag: 'data-slug', title: esc(t.name || slug),
-    detail: [esc(from(slug)), esc(tacticsText(data.tactics[slug])), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
-    label: `Team ${t.name || slug}`, open: `window.configTeamsTab.edit('${slug}')`,
-    actions: [{ name: 'Edit', run: `window.configTeamsTab.edit('${slug}')` }, { name: 'Duplicate', run: `window.configTeamsTab.duplicate('${slug}')` }, { name: 'Delete', danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
+  names = Object.fromEntries(entries.map(([slug, t]) => [slug, Lang.team(t.name) || slug]));
+  const byName = entries.sort(([a], [b]) => names[a].localeCompare(names[b], Lang.locale()));
+  const from = (slug) => data.packs.filter((p) => p.teams.includes(slug)).map((p) => Lang.text(p.name)).join(', ');
+  body.innerHTML = (data.packs.length ? `<h3 class="list-group">${tr('teams.packs')}</h3>${packRows(data.packs)}<h3 class="list-group">${tr('nav.teams')}</h3>` : '') + byName.map(([slug, t]) => listRow({
+    id: slug, tag: 'data-slug', title: esc(names[slug]),
+    detail: [esc(from(slug)), esc(tacticsText(data.tactics[slug])), tr('count.player', { n: (t.players || []).length }), t.bench?.length ? tr('count.substitute', { n: t.bench.length }) : ''].filter(Boolean).join(' · '),
+    label: tr('teams.one', { name: names[slug] }), open: `window.configTeamsTab.edit('${slug}')`,
+    actions: [{ name: tr('common.edit'), run: `window.configTeamsTab.edit('${slug}')` }, { name: tr('teams.duplicate'), run: `window.configTeamsTab.duplicate('${slug}')` }, { name: tr('common.delete'), danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
   })).join('');
 }
 
@@ -228,14 +236,14 @@ let names = {};   // slug to name of the teams in the list
 /** The same players and strategy as a second team, for example to try another tactic with them. */
 async function duplicate(slug) {
   const say = (text) => (currentSubView === 'list' ? packMessage(esc(text), 'err') : window.configFeedback(text, 'error'));
-  if (window.configSection?.hasUnsaved()) return say('Save or discard your changes first, then duplicate the team.');
+  if (window.configSection?.hasUnsaved()) return say(tr('teams.duplicate_first'));
   let copy;
   try {
     const res = await fetch(`${apiBase()}/api/config/teams/${slug}/copy`, { method: 'POST' });
     copy = await res.json();
-    if (!res.ok) throw new Error(errorText(copy.detail) || res.statusText);
+    if (!res.ok) throw new Error(Lang.message(copy) || res.statusText);
   } catch (error) {
-    return say(`Not duplicated: ${error.message}`);
+    return say(tr('teams.duplicate_failed', { error: error.message }));
   }
   justCopied = copy.slug;
   return navigateToSubView('editor', copy.slug);
@@ -245,15 +253,15 @@ let justCopied = '';   // a copy that was made a moment ago: its page says what 
 
 function handleDelete(slug) {
   showDeleteConfirmModal({
-    title: `Delete ${names[slug] || slug}?`,
-    body: 'The team and its players are removed for good. Its strategy and its matches stay.',
+    title: tr('teams.delete', { name: names[slug] || slug }),
+    body: tr('teams.delete_body'),
     onConfirm: async (ctx) => {
-      ctx.setBusy('Deleting…');
+      ctx.setBusy(tr('common.deleting'));
       const res = await fetch(`${apiBase()}/api/config/teams/${slug}`, { method: 'DELETE' });
       if (!res.ok) {
-        const { detail } = await res.json().catch(() => ({}));
+        const said = await res.json().catch(() => ({}));
         ctx.close();
-        packMessage(`${esc(names[slug] || slug)} was not deleted: ${esc(errorText(detail) || res.statusText)}`, 'err');
+        packMessage(tr('teams.delete_failed', { name: esc(names[slug] || slug), error: esc(Lang.message(said) || res.statusText) }), 'err');
         return;
       }
       ctx.close();
@@ -261,9 +269,6 @@ function handleDelete(slug) {
     },
   });
 }
-
-/** The reasons of a refused request: a text, or a list of {msg}. */
-const errorText = (detail) => (Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail);
 
 // ── Editor / New sub-views ──────────────────────────────────────
 async function renderEditorSubView(slug) {
@@ -274,7 +279,7 @@ async function renderEditorSubView(slug) {
     data = await res.json();
   } catch (e) {
     console.error('[config-teams] loading a team:', e);
-    rootElement.innerHTML = notFound(`There is no team "${slug}"`, '#/config/teams');
+    rootElement.innerHTML = notFound(tr('teams.missing', { name: slug }), '#/config/teams');
     document.getElementById('config-action-row').hidden = true;
     return;
   }
@@ -288,11 +293,11 @@ function renderNewSubView() {
     team_id: '',
     name: '',
     players: [
-      { role: 'GK', save: 16, name: 'Player 1' },
-      { role: 'DEF', name: 'Player 2' },
-      { role: 'DEF', name: 'Player 3' },
-      { role: 'MID', name: 'Player 4' },
-      { role: 'FWD', name: 'Player 5' },
+      { role: 'GK', save: 16, name: tr('squad.player_n', { n: 1 }) },
+      { role: 'DEF', name: tr('squad.player_n', { n: 2 }) },
+      { role: 'DEF', name: tr('squad.player_n', { n: 3 }) },
+      { role: 'MID', name: tr('squad.player_n', { n: 4 }) },
+      { role: 'FWD', name: tr('squad.player_n', { n: 5 }) },
     ],
   };
   currentFormData = JSON.parse(JSON.stringify(savedFormData));
@@ -303,41 +308,41 @@ function renderEditorForm(slug, isNew) {
   const tid = currentFormData.team_id ?? '';
   const tname = currentFormData.name ?? '';
   const idDisabled = isNew ? '' : 'disabled';
-  const title = isNew ? 'New team' : (tname || slug);
+  const title = isNew ? tr('teams.new_title') : (Lang.team(tname) || slug);
   const wrapperClass = isNew ? 'teams-new-view' : 'teams-editor-view';
 
   rootElement.innerHTML = `
     <div class="${wrapperClass}">
       <div class="editor-header">
         <h2 class="config-title">${esc(title)}</h2>
-        ${isNew ? '' : '<button class="btn" id="team-duplicate" title="A second team with the same players and strategy">Duplicate</button>'}
+        ${isNew ? '' : `<button class="btn" id="team-duplicate" title="${tr('teams.duplicate_help')}">${tr('teams.duplicate')}</button>`}
       </div>
-      ${!isNew && slug === justCopied ? '<p class="team-copied" role="status">This is the copy. Give it another name if you like, and the strategy you want to try with these players.</p>' : ''}
+      ${!isNew && slug === justCopied ? `<p class="team-copied" role="status">${tr('teams.copied')}</p>` : ''}
 
       <div class="team-fields">
-        <label class="team-field">Name
-          <input id="team-name-input" type="text" class="ipt" value="${attr(tname)}" maxlength="64" placeholder="Team name">
+        <label class="team-field">${tr('strategies.name')}
+          <input id="team-name-input" type="text" class="ipt" value="${attr(tname)}" maxlength="64" placeholder="${tr('teams.name')}">
         </label>
-        <label class="team-field">Team ID
+        <label class="team-field">${tr('teams.id')}
           <input id="team-id-input" type="text" class="ipt" value="${attr(tid)}" ${idDisabled} pattern="^[a-z0-9_-]+$" maxlength="64"
-            placeholder="made from the name" spellcheck="false" autocapitalize="none" autocorrect="off"
-            title="Lower-case letters, digits, _ and -. It names the file and cannot be changed later.">
+            placeholder="${tr('teams.id_auto')}" spellcheck="false" autocapitalize="none" autocorrect="off"
+            title="${tr('teams.id_help')}">
         </label>
         ${COLORS.map(([key, label, hint]) => `
         <div class="team-field" title="${hint}"><label for="team-${key}-input">${label}</label>
           <span class="team-color">
-            <input type="color" id="team-${key}-picker" aria-label="${label}, picker" value="${COLOR_RE.test(currentFormData[key] || '') ? currentFormData[key] : '#5b6872'}">
+            <input type="color" id="team-${key}-picker" aria-label="${tr('teams.picker', { name: label })}" value="${COLOR_RE.test(currentFormData[key] || '') ? currentFormData[key] : '#5b6872'}">
             <input id="team-${key}-input" type="text" class="ipt" value="${attr(currentFormData[key] ?? '')}" maxlength="7" placeholder="#rrggbb" spellcheck="false">
           </span>
         </div>`).join('')}
       </div>
 
       <div class="team-tactics">
-        <label class="team-field" for="team-strategy-select">Strategy this team plays
+        <label class="team-field" for="team-strategy-select">${tr('teams.strategy')}
           <select id="team-strategy-select" class="sel"></select>
         </label>
-        <button class="btn" id="team-open-strategy">Open the strategy</button>
-        <button class="btn" id="team-write-strategy" title="The model gets the squad: roles and attributes of every player">Write tactics for this team</button>
+        <button class="btn" id="team-open-strategy">${tr('teams.open')}</button>
+        <button class="btn" id="team-write-strategy" title="${tr('teams.write_help')}">${tr('teams.write')}</button>
       </div>
 
       <section class="form-section team-section">
@@ -407,15 +412,16 @@ async function mountTactics(slug) {
   const missing = own && !names.includes(own);
   if (missing) names.unshift(own);
   // Without a name in the file, a strategy called like the team counts as its own.
-  select.innerHTML = `<option value="">${names.includes(slug) ? `${esc(slug)}, because it is called like the team` : 'None yet: the team cannot play'}</option>`
-    + names.map((name) => `<option value="${esc(name)}"${name === own ? ' selected' : ''}>${esc(name)}${missing && name === own ? ' (does not exist)' : ''}</option>`).join('');
+  const shown = (name) => esc(missing && name === own ? tr('teams.strategy_gone', { name }) : strategyName(name));
+  select.innerHTML = `<option value="">${names.includes(slug) ? tr('teams.same_name', { name: esc(strategyName(slug)) }) : tr('teams.no_strategy')}</option>`
+    + names.map((name) => `<option value="${esc(name)}"${name === own ? ' selected' : ''}>${shown(name)}</option>`).join('');
   update();
 }
 
 const MAX_BENCH = 15;
 const COLORS = [
-  ['color', 'Home shirt', 'Shirt colour in the match viewer'],
-  ['away_color', 'Away shirt', 'Worn when the home colours of both teams clash'],
+  ['color', tr('teams.home_shirt'), tr('teams.home_shirt_help')],
+  ['away_color', tr('teams.away_shirt'), tr('teams.away_shirt_help')],
 ];
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -436,13 +442,13 @@ function markDirty() {
 /** What is missing before the team can be saved, or ''. */
 function problem() {
   const { team_id: id, name, players = [], bench = [] } = currentFormData;
-  if (!name?.trim()) return 'Give the team a name.';
-  if (!/^[a-z0-9_-]+$/.test(id || '')) return 'The team ID can have small letters, digits, _ and -.';
-  if (players.length < 5 || players.length > 11) return `A team starts with 5 to 11 players, this one has ${players.length}.`;
-  if (bench.length > MAX_BENCH) return `At most ${MAX_BENCH} substitutes.`;
-  if (COLORS.some(([key]) => currentFormData[key] && !COLOR_RE.test(currentFormData[key]))) return 'A shirt colour looks like #1d7a4c.';
+  if (!name?.trim()) return tr('teams.give_name');
+  if (!/^[a-z0-9_-]+$/.test(id || '')) return tr('teams.id_characters');
+  if (players.length < 5 || players.length > 11) return tr('teams.size', { n: players.length });
+  if (bench.length > MAX_BENCH) return tr('teams.bench_size', { n: MAX_BENCH });
+  if (COLORS.some(([key]) => currentFormData[key] && !COLOR_RE.test(currentFormData[key]))) return tr('teams.color');
   const keepers = players.filter((p) => p.role === 'GK').length;
-  if (keepers !== 1) return keepers ? 'Only one goalkeeper can start.' : 'One of the starting players must be the goalkeeper.';
+  if (keepers !== 1) return keepers ? tr('teams.one_keeper') : tr('teams.keeper');
   return '';
 }
 
@@ -475,15 +481,15 @@ async function save() {
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const { detail } = await res.json().catch(() => ({}));
-    window.configFeedback(`Not saved: ${errorText(detail) || res.statusText}`, 'error');
+    const said = await res.json().catch(() => ({}));
+    window.configFeedback(tr('setup.not_saved', { error: Lang.message(said) || res.statusText }), 'error');
     return;
   }
   savedFormData = JSON.parse(JSON.stringify(currentFormData));
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
     detail: { tab: 'teams', dirty: false, valid: true }
   }));
-  window.configFeedback(`${currentFormData.name} saved`);
+  window.configFeedback(tr('teams.saved', { name: currentFormData.name }));
   // After a successful save from "new", switch to editor view of the saved slug
   if (currentSubView === 'new') {
     navigateToSubView('editor', slug);
@@ -502,7 +508,7 @@ function reset() {
   // Teams have no "factory defaults" concept (each team is user content).
   // Reset to a clean new-team template.
   if (currentSubView === 'list') return;
-  if (!confirm('Clear all fields in the current team form?')) return;
+  if (!confirm(tr('teams.clear'))) return;
   renderNewSubView();
   markDirty();
 }
@@ -522,10 +528,10 @@ function unmount() {
 }
 
 window.configTeamsTab = {
-  removePack: (id) => removePack(id, installed.find((p) => p.id === id)?.name || id),
+  removePack: (id) => removePack(id, Lang.text(installed.find((p) => p.id === id)?.name) || id),
   showPack: (id) => {
     const pack = installed.find((p) => p.id === id);
-    if (pack) packMessage(`<b>${esc(pack.name)}</b> ${esc(pack.version)}${pack.description ? `<br>${esc(pack.description)}` : ''}<br>Teams: ${esc(pack.teams.join(', '))}`);
+    if (pack) packMessage(`<b>${esc(Lang.text(pack.name))}</b> ${esc(pack.version)}${pack.description ? `<br>${esc(Lang.text(pack.description))}` : ''}<br>${tr('pack.teams', { names: esc(pack.teams.map((slug) => names[slug] || slug).join(tr('list.comma'))) })}`);
   },
   edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, duplicate, mount, unmount, save, discard, reset, refresh: refreshList,
 };

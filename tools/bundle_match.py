@@ -15,6 +15,11 @@ import json
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src import tactics_pack  # noqa: E402
+
 
 def parse_match_dir(match_dir: Path) -> dict:
     """Read match_dir and return { meta, ticks, strategies }.
@@ -45,7 +50,15 @@ def parse_match_dir(match_dir: Path) -> dict:
             strategies = strategies or {}
             strategies["team_b"] = path.read_text(encoding="utf-8")
 
-    return {"meta": meta, "ticks": ticks, "strategies": strategies}
+    names = translated_names(match_dir, meta)
+    return {"meta": {**meta, "names": names} if names else meta, "ticks": ticks, "strategies": strategies}
+
+
+def translated_names(match_dir: Path, meta: dict) -> dict:
+    """What the installed packs call the two teams in other languages; the viewer shows it (static/lang.js)."""
+    # <data>/matches/<match>, or <data>/cups/<cup>/matches/<match>
+    home = next((folder for folder in list(match_dir.resolve().parents)[:4] if (folder / "packs").is_dir()), None)
+    return tactics_pack.names_of_match(meta, tactics_pack.names(home)) if home else {}
 
 
 # Details of a record that only says "he moved" or "he stood still".

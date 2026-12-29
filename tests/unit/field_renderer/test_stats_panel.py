@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.lang import speak
+
 quickjs = pytest.importorskip("quickjs")
 APP, VIEWER = Path("src/api/http_server/static/match-stats.js"), Path("tools/match-viewer.html")
 START, END = "function _teamSummaryHtml(", "  function _esc("
@@ -16,7 +18,7 @@ def _code(path):
 
 
 def _table(**player):
-    context = quickjs.Context()
+    context = speak(quickjs.Context())
     context.eval("function _esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }" + _code(APP))
     players = {"team_a_0": {"name": "Leo", "number": 1, "role": "GK", "ticks_played": 10, **player}}
     html = context.eval(f"_teamPlayerTableHtml('team_a', 'Lions <b>', Object.entries({json.dumps(players)}))")

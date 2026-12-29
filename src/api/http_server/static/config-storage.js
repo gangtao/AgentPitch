@@ -12,12 +12,12 @@ let isValid = true;
 // ── Validation ──────────────────────────────────────────────────
 function validateDataHomePath(path) {
   if (!path.trim()) {
-    return { valid: false, error: 'Required' };
+    return { valid: false, error: tr('storage.required') };
   }
 
   // Check for .. in path (security risk)
   if (path.includes('..')) {
-    return { valid: false, error: 'Path may not contain ".."' };
+    return { valid: false, error: tr('storage.dots') };
   }
 
   return { valid: true };
@@ -42,22 +42,21 @@ function renderStorageTab() {
       <!-- Data Home Section (READ-ONLY) -->
       <section class="form-section" data-section="data_home">
         <div class="section-header">
-          <span class="section-title">DATA HOME</span>
+          <span class="section-title">${tr('storage.home')}</span>
         </div>
         <div class="form-field-row" data-field="data_home">
-          <label class="field-label">DATA HOME PATH</label>
-          <div class="readonly-value" style="grid-column: 2 / -1; justify-self: start;" id="field-data-home">${dataHomePath || '(not set)'}</div>
+          <label class="field-label">${tr('storage.path')}</label>
+          <div class="readonly-value" style="grid-column: 2 / -1; justify-self: start;" id="field-data-home">${dataHomePath || tr('storage.not_set')}</div>
         </div>
         <div class="readonly-hint">
-          All teams, strategies and matches are in this folder.
-          To use another one, start the server with <code>agent-pitch serve --data-dir &lt;path&gt;</code>.
+          ${tr('storage.help', { command: '<code>agent-pitch serve --data-dir PATH</code>' })}
         </div>
       </section>
 
       <!-- Computed Paths Section -->
       <section class="form-section" data-section="computed_paths">
         <div class="section-header">
-          <span class="section-title">WHAT IS IN IT</span>
+          <span class="section-title">${tr('storage.contents')}</span>
         </div>
         <div class="computed-paths-list">
           ${_renderComputedPaths(subdirs)}
@@ -67,11 +66,11 @@ function renderStorageTab() {
       <!-- Disk Usage Section -->
       <section class="form-section" data-section="disk">
         <div class="section-header">
-          <span class="section-title">DISK</span>
+          <span class="section-title">${tr('storage.disk')}</span>
         </div>
         <div class="disk-stats">
           <div class="disk-free-space">
-            ${_formatBytes(freeBytes)} free
+            ${tr('storage.free', { size: _formatBytes(freeBytes) })}
           </div>
         </div>
       </section>
@@ -180,8 +179,7 @@ function _renderWarningBanner() {
     <div class="path-warning-banner">
       <span class="warning-icon">⚠</span>
       <span class="warning-text">
-        Changing the data home does not migrate existing data.
-        Save will switch to the new path; existing data stays at the old path.
+        ${tr('storage.moving')}
       </span>
     </div>
   `;
@@ -197,12 +195,12 @@ function _renderComputedPaths(subdirs) {
     { path: 'leagues/', label: 'leagues/' },
     { path: 'global-defaults.yaml', label: 'global-defaults.yaml' },
     { path: 'llm-providers.yaml', label: 'llm-providers.yaml' },
-    { path: '.secrets.json', label: '.secrets.json (your API keys)' }
+    { path: '.secrets.json', label: `.secrets.json (${tr('storage.keys')})` }
   ];
 
   return paths.map(pathInfo => {
     const stats = subdirs[pathInfo.path] || { entries: 0, size_mb: 0.0 };
-    const statsText = stats.entries ? `${stats.entries} ${stats.entries === 1 ? 'file' : 'files'} · ${stats.size_mb < 0.1 ? 'under 0.1' : stats.size_mb} MB` : 'empty';
+    const statsText = stats.entries ? `${tr('count.file', { n: stats.entries })} · ${stats.size_mb < 0.1 ? tr('storage.tiny') : `${stats.size_mb} MB`}` : tr('storage.empty');
 
     return `
       <div class="computed-path-row" data-path="${pathInfo.path}">

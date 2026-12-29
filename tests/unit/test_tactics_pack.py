@@ -258,3 +258,79 @@ def test_http(tmp_path):
     assert client.delete("/api/packs/river-league").status_code == 200
     assert client.delete("/api/packs/river-league").status_code == 404
     assert json.loads(json.dumps(client.get("/api/packs").json())) == {"packs": []}
+
+
+# ── other languages (issue #321) ──────────────────────────────────
+
+CHINESE = {"name": "河流联赛", "names": {"Jane Wade": "简·韦德"},
+           "teams": {"otters": {"name": "河獭队", "players": {"P0": "门将零"}}},
+           "strategies": {"otters": {"name": "急流", "description": "向前打。", "notes": {"ST": "回撤接应。"}}}}
+
+
+def in_chinese(content=CHINESE, **info):
+    return pack({**files("otters", "herons"), "lang/zh.yaml": yaml.safe_dump(content, allow_unicode=True).encode()}, author="Jane Wade", **info)
+
+
+def test_a_pack_brings_its_names_in_other_languages(tmp_path):
+    install(tmp_path, in_chinese())
+    assert packs.names(tmp_path) == {"zh": {
+        "texts": {"River League": "河流联赛", "Jane Wade": "简·韦德"}, "teams": {"Otters": "河獭队"}, "players": {"Otters": {"P0": "门将零"}},
+        "strategies": {"otters": {"name": "急流", "description": "向前打。", "notes": {"ST": "回撤接应。"}}}}}
+    assert read_team(tmp_path, "otters")["name"] == "Otters"          # the files stay as they are
+    assert packs.installed(tmp_path)[0]["changed"] == []
+
+
+def test_a_pack_without_languages_works_as_before(tmp_path):
+    install(tmp_path, pack())
+    assert packs.names(tmp_path) == {}
+    assert "languages" not in json.loads((tmp_path / "packs/river-league.json").read_text())
+
+
+def test_names_go_with_the_pack(tmp_path):
+    install(tmp_path, in_chinese())
+    install(tmp_path, pack(version="2"))
+    assert packs.names(tmp_path) == {}
+    install(tmp_path, in_chinese(version="3"))
+    packs.remove(tmp_path, "river-league")
+    assert packs.names(tmp_path) == {}
+
+
+@pytest.mark.parametrize("content, problem", [
+    ({"teams": {"wolves": {"name": "狼队"}}}, "lang/zh.yaml → teams: there is no 'wolves' in the pack"),
+    ({"teams": {"otters": {"players": {"Nobody": "无名"}}}}, "lang/zh.yaml → teams → otters → players: there is no 'Nobody' in the pack"),
+    ({"teams": {"otters": {"name": ["x"]}}}, "lang/zh.yaml → teams → otters → name: must be a text"),
+    ({"strategies": {"otters": {"name": "长" * 500}}}, "must be a text of up to 120 characters"),
+    ({"coach": "?"}, "there is no 'coach' in the pack"),
+])
+def test_a_wrong_name_in_a_language_file_is_found(content, problem):
+    with pytest.raises(packs.PackError) as caught:
+        in_chinese(content)
+    assert problem in str(caught.value)
+
+
+def test_a_replay_takes_only_the_names_of_its_teams(tmp_path):
+    install(tmp_path, in_chinese())
+    meta = {"teams": {"team_a": {"name": "Otters"}, "team_b": {"name": "Wolves"}}, "strategies": {"team_a": {"name": "otters"}}}
+    assert packs.names_of_match(meta, packs.names(tmp_path)) == {"zh": {
+        "teams": {"Otters": "河獭队"}, "players": {"Otters": {"P0": "门将零"}}, "strategies": {"otters": {"name": "急流"}}}}
+    assert packs.names_of_match({"teams": {"team_a": {"name": "Wolves"}}}, packs.names(tmp_path)) == {}
+
+
+def test_the_page_gets_the_texts_and_the_names(tmp_path):
+    install(tmp_path, in_chinese())
+    client = TestClient(create_app(log_dir=str(tmp_path), seed_defaults=False))
+    script = client.get("/lang/packs.js")
+    assert script.headers["content-type"].startswith("text/javascript") and "河獭队" in script.text and '"common.save": "保存"' in script.text
+    assert client.get("/api/packs/names").json()["zh"]["teams"] == {"Otters": "河獭队"}
+    refused = client.post("/api/packs", content=raw({}), headers={"content-type": "application/zip"}).json()
+    assert refused == {"detail": "The pack has no teams", "code": "pack.no_teams", "values": {}}
+    assert {t["title"] for t in client.get("/api/tactics?lang=zh").json()["groups"][3]["topics"]} >= {"伪九号", "单后腰"}
+
+
+def test_the_command_line_packs_a_folder_of_languages(tmp_path):
+    install(tmp_path, pack())
+    (tmp_path / "words").mkdir()
+    (tmp_path / "words/zh.yaml").write_text(yaml.safe_dump(CHINESE, allow_unicode=True), encoding="utf-8")
+    pack_cli(["build", "otters", "--id", "o", "--name", "O", "--version", "1", "--languages", str(tmp_path / "words"),
+              "--data-dir", str(tmp_path), "--out", str(tmp_path / "o.pitchpack")])
+    assert packs.read_pack((tmp_path / "o.pitchpack").read_bytes()).languages["zh"]["teams"] == {"Otters": "河獭队"}

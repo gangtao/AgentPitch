@@ -511,7 +511,7 @@ window.Pitch3D = (function () {
         ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1; ctx.stroke();
         ctx.font = "600 11px 'JetBrains Mono', monospace";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff"; ctx.fillText("MAP", box.x + box.w / 2, box.y + box.h / 2 + 1);
+        ctx.fillStyle = "#ffffff"; ctx.fillText(tr("match.map"), box.x + box.w / 2, box.y + box.h / 2 + 1);
         ctx.restore();
         return;
       }
@@ -582,7 +582,7 @@ window.Pitch3D = (function () {
           ctx.font = "600 11px 'JetBrains Mono', monospace";
           ctx.textAlign = "left"; ctx.textBaseline = "middle";
           ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.65)";
-          const text = scene.ball.z.toFixed(1) + " m";
+          const text = tr("stats.metres", { n: scene.ball.z.toFixed(1) });
           ctx.strokeText(text, p[0] + 9, p[1]);
           ctx.fillStyle = "#f2c14b";
           ctx.fillText(text, p[0] + 9, p[1]);

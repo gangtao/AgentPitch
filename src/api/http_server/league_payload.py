@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from src.languages import say
+
 from src.api.http_server.entrant_payload import EntrantPayload
 
 
@@ -45,19 +47,19 @@ class StartLeaguePayload(BaseModel):
     @classmethod
     def _validate_name(cls, v: str) -> str:
         if not v or len(v) > 64:
-            raise ValueError("name must be 1-64 characters")
+            raise ValueError(say("name.length", "name must be 1-64 characters"))
         return v
 
     @field_validator("num_rounds")
     @classmethod
     def _validate_num_rounds(cls, v: int) -> int:
         if v not in (1, 2):
-            raise ValueError("num_rounds must be 1 or 2")
+            raise ValueError(say("league.rounds", "num_rounds must be 1 or 2"))
         return v
 
     @model_validator(mode="after")
     def _check_strategy_constraints(self) -> "StartLeaguePayload":
         n = len(self.entrants)
         if n < 2 or n > 32:
-            raise ValueError("a league has 2-32 entrants")
+            raise ValueError(say("league.size", "a league has 2-32 entrants"))
         return self

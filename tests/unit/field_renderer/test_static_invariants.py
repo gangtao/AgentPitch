@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.lang import speak
+
 STATIC = Path("src/api/http_server/static")
 
 
@@ -144,7 +146,7 @@ def test_the_scoreboard_names_the_strategy_and_its_model():
     quickjs = pytest.importorskip("quickjs")
     code = [_between(p, "function _strategyText(s) {", "function _setTeamDisplayNames") for p in (STATIC / "app.js", VIEWER)]
     assert code[0] == code[1]
-    context = quickjs.Context()
+    context = speak(quickjs.Context())
     context.eval(code[0])
     text = lambda js: context.eval(f"_strategyText({js})")  # noqa: E731
     assert text("{name: 'press', provider: 'manual', model: 'hand-written', language: 'python'}") == "press"
@@ -156,7 +158,7 @@ def test_a_match_of_a_competition_has_a_readable_title():
     quickjs = pytest.importorskip("quickjs")
     code = [_between(p, "function _matchTitle(id) {", "function _deriveSeed") for p in (STATIC / "app.js", VIEWER)]
     assert code[0] == code[1]
-    context = quickjs.Context()
+    context = speak(quickjs.Context())
     context.eval(code[0])
     title = lambda match_id: context.eval(f"_matchTitle('{match_id}')")  # noqa: E731
     assert title("cup-20260102-0304-ab12cd-R1M2") == "Cup, round 1, match 2"

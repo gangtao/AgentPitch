@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
   <meta charset="utf-8">
-  <title>Agent Pitch · Match Viewer</title>
+  <title data-t="viewer.title">Agent Pitch · Match Viewer</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     /* JetBrains Mono and Space Grotesk (SIL Open Font License), embedded: a replay needs no other server. */
@@ -47,8 +47,8 @@
       --err:       #ff6b6b;
 
       /* ── Type ── */
-      --font:      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --font-disp: "Space Grotesk", -apple-system, "Segoe UI", sans-serif;
+      --font:      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+      --font-disp: "Space Grotesk", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
       /* Legacy alias used by shell.css / app.css / per-module CSS. */
       --font-mono: var(--font);
@@ -1974,6 +1974,11 @@
     }
     .status-bar .spacer { flex: 1; }
     .status-bar b { color: var(--ink); }
+    /* Above the loader too, which covers the rest. */
+    .language-choice { position: fixed; right: 0; bottom: 0; height: 22px; z-index: 101; display: flex; align-items: center; padding: 0 6px; background: var(--panel); }
+    .language-choice .sel { width: auto; padding: 0 22px 0 6px; border: 0; background-color: transparent; font-size: 11px; line-height: 20px; }
+    .language-choice .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    .status-bar > span:last-of-type { margin-right: 84px; }
 
     /* ── Loader overlay ── */
     #loader-screen {
@@ -2088,11 +2093,11 @@
 <!-- ── Loader overlay (hidden once a bundled match or a folder is loaded) ── -->
 <div id="loader-screen">
   <div class="loader-brand">A<span class="dot">·</span>P  AGENT PITCH</div>
-  <div class="loader-heading">Match Viewer</div>
+  <div class="loader-heading" data-t="viewer.heading">Match Viewer</div>
   <div class="loader-drop-zone" id="loader-drop-zone">
     <input type="file" id="folder-picker" webkitdirectory multiple>
-    <label for="folder-picker" class="loader-pick-btn">▶ Select Match Folder</label>
-    <div class="loader-drop-hint">— or drag &amp; drop the match folder here —</div>
+    <label for="folder-picker" class="loader-pick-btn" data-t="viewer.pick">▶ Select Match Folder</label>
+    <div class="loader-drop-hint" data-t="viewer.drop">— or drag and drop the match folder here —</div>
   </div>
   <div id="loader-error"></div>
 </div>
@@ -2102,14 +2107,14 @@
   <div class="chyron">
     <div class="chyron-brand">
       <div class="brand-meta">
-        <div class="match-title-line"><b id="match-title">loading…</b></div>
-        <div><span class="dimer">SEED</span> <b id="bug-seed">—</b></div>
+        <div class="match-title-line"><b id="match-title" data-t="match.loading">loading…</b></div>
+        <div><span class="dimer" data-t="match.seed">SEED</span> <b id="bug-seed">—</b></div>
       </div>
     </div>
     <div class="score-bar">
       <div class="team-block home">
         <div class="team-ident">
-          <div class="badge">HOME</div>
+          <div class="badge" data-t="match.home">HOME</div>
           <div class="name" id="team-a-name">—</div>
           <div class="model" id="team-a-model"></div>
         </div>
@@ -2122,7 +2127,7 @@
       </div>
       <div class="team-block away">
         <div class="team-ident">
-          <div class="badge">AWAY</div>
+          <div class="badge" data-t="match.away">AWAY</div>
           <div class="name" id="team-b-name">—</div>
           <div class="model" id="team-b-model"></div>
         </div>
@@ -2131,23 +2136,23 @@
     </div>
     <div class="chyron-stats">
       <div class="stat-cell">
-        <label>POSSESSION</label>
+        <label data-t="match.possession">POSSESSION</label>
         <div class="big" id="bug-possession">—</div>
       </div>
       <div class="stat-cell">
-        <label>ON THE BALL</label>
+        <label data-t="match.carrier">ON THE BALL</label>
         <div class="big" id="bug-carrier">—</div>
       </div>
     </div>
     <div class="clock-bar">
-      <div class="live-pip"><span class="dot"></span> REPLAY</div>
+      <div class="live-pip"><span class="dot"></span> <span data-t="match.replay">REPLAY</span></div>
       <div class="clock">
         <span id="clock-cur">00:00</span>
         <span class="total"> / <span id="clock-tot">00:00</span></span>
       </div>
     </div>
     <div class="chyron-stats-toggle">
-      <button id="stats-toggle" title="Toggle match statistics" hidden>STATS</button>
+      <button id="stats-toggle" title="Toggle match statistics" data-t-title="match.stats_help" hidden data-t="match.stats">STATS</button>
     </div>
   </div>
 
@@ -2156,16 +2161,16 @@
       <div class="pitch-stage">
         <canvas id="field-canvas" width="800" height="480"></canvas>
         <div class="view-controls">
-          <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" hidden>
-            <button type="button" class="active" aria-pressed="true">MAP</button>
+          <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" data-t-title="match.map_help" hidden>
+            <button type="button" class="active" aria-pressed="true" data-t="match.map">MAP</button>
           </div>
-          <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" hidden>
-            <button data-camera="tv" class="active">TV</button>
-            <button data-camera="close">CLOSE</button>
-            <button data-camera="behind">BEHIND GOAL</button>
-            <button data-camera="high">HIGH</button>
+          <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" data-t-title="match.camera_help" hidden>
+            <button data-camera="tv" class="active" data-t="match.camera.tv">TV</button>
+            <button data-camera="close" data-t="match.camera.close">CLOSE</button>
+            <button data-camera="behind" data-t="match.camera.behind">BEHIND GOAL</button>
+            <button data-camera="high" data-t="match.camera.high">HIGH</button>
           </div>
-          <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)">
+          <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)" data-t-title="match.view_help">
             <button data-view="2d" class="active">2D</button>
             <button data-view="3d">3D</button>
           </div>
@@ -2182,17 +2187,17 @@
         <div id="match-waiting-overlay" class="match-waiting-overlay" hidden></div>
       </div>
       <div class="scrub">
-        <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" aria-label="Play or pause (Space)">▶</button>
+        <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" data-t-title="match.play_help" aria-label="Play or pause (Space)" data-t-aria-label="match.play_help">▶</button>
         <div class="scrub-track" id="scrub-track">
           <div class="scrub-fill" id="scrub-fill"></div>
           <div class="scrub-markers" id="scrub-markers"></div>
-          <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline">
+          <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline" data-t-aria-label="match.timeline">
         </div>
         <div class="tick-count" id="tick-display">T0000 / 0000</div>
-        <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch">
-          <button data-level="all" class="active" aria-pressed="true" title="The whole match">ALL</button>
-          <button data-level="key" aria-pressed="false">KEY MOMENTS</button>
-          <button data-level="goals" aria-pressed="false">GOALS</button>
+        <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch" data-t-aria-label="match.level">
+          <button data-level="all" class="active" aria-pressed="true" title="The whole match" data-t-title="match.level_help.all" data-t="match.level.all">ALL</button>
+          <button data-level="key" aria-pressed="false" data-t="match.level.key">KEY MOMENTS</button>
+          <button data-level="goals" aria-pressed="false" data-t="match.level.goals">GOALS</button>
         </div>
         <div class="speed-pill" id="speed-pill">
           <button data-speed="0.5">0.5x</button>
@@ -2204,16 +2209,16 @@
     </div>
     <div class="events" id="event-log-sidebar">
       <div class="events-head">
-        <div class="events-head-label">EVENT FEED · <span id="events-count">0/0</span></div>
-        <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" aria-label="Hide the event feed (E)" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed">EVENT FEED</span></button>
+        <div class="events-head-label"><span data-t="match.feed">EVENT FEED</span> · <span id="events-count">0/0</span></div>
+        <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">EVENT FEED</span></button>
         <div class="seg filter-pills" id="filter-pills">
-          <button data-filter="all" class="active">ALL</button>
-          <button data-filter="team_a">Home</button>
-          <button data-filter="team_b">Away</button>
+          <button data-filter="all" class="active" data-t="match.level.all">ALL</button>
+          <button data-filter="team_a" data-t="common.home">Home</button>
+          <button data-filter="team_b" data-t="common.away">Away</button>
         </div>
       </div>
-      <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them">
-        <div class="evt placeholder">No events yet</div>
+      <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them" data-t-aria-label="match.feed_help">
+        <div class="evt placeholder" data-t="match.no_events">No events yet</div>
       </div>
     </div>
   </div>
@@ -2224,8 +2229,127 @@
     <span id="sb-match" class="sb-shrink"></span>
     <span class="spacer"></span>
     <span>Agent Pitch</span>
+    <label class="language-choice"><span class="sr-only" data-t="language.choose">Language</span><select class="sel" id="language-select"></select></label>
   </footer>
 </div>
+
+<!-- languages: written by tools/languages.py -->
+<script>
+var AP_LANGUAGES = {"en":{"common.away":"Away","common.home":"Home","event.action":"{action} by {who}","event.and":"{before} — {after}","event.block":"BLOCK by {who}","event.block_pass":"BLOCK by {who} from {from}’s pass","event.block_shot":"BLOCK by {who} from {from}’s shot","event.challenge_kept":"CHALLENGE by {by}: {who} keeps the ball","event.challenge_won":"CHALLENGE by {by} wins the ball from {who}","event.clearance":"CLEARANCE by {who}","event.corner_by":"CORNER by {who}","event.corner_to":"CORNER ({team})","event.crossbar":"OFF THE CROSSBAR","event.dribble_lost":"DRIBBLE by {who} stolen by {by}","event.dribble_past":"DRIBBLE by {who} past {by} ✓","event.dropped_ball":"DROPPED BALL — play stopped for {who}","event.foul":"FOUL by {who}","event.foul_on":"FOUL by {who} on {on}","event.free_kick_by":"free kick by {who}","event.free_kick_to":"free kick to {team}","event.from":"{what} from {place}","event.full_time":"FULL-TIME","event.goal":"GOAL by {who} ({team})","event.goal_kick_by":"GOAL KICK by {who}","event.goal_kick_to":"GOAL KICK ({team})","event.goal_penalty":"GOAL by {who} — penalty ({team})","event.half_time":"HALF-TIME","event.headed_clearance":"HEADED CLEARANCE by {who}","event.headed_pass":"HEADED PASS by {who}","event.headed_pass_to":"HEADED PASS by {who} to {to}","event.header":"HEADER by {who}","event.how_far":"{what}, {metres} m","event.injury":"INJURY {who} — {how}","event.injury_by":"INJURY {who} — {how} in a challenge by {by}","event.injury_kind.knock":"knock","event.injury_kind.major":"major","event.injury_kind.minor":"minor","event.kick_off":"KICK-OFF","event.last_touch":"last touched by {who}","event.lofted_pass":"LOFTED PASS by {who}","event.lofted_pass_to":"LOFTED PASS by {who} to {to}","event.not_ready":"{what} (not ready yet)","event.off_injured":"OFF INJURED {who} — no replacement","event.offside":"OFFSIDE on {who}","event.out":"OUT OF BOUNDS","event.out_end":"OUT OF BOUNDS (end line)","event.out_side":"OUT OF BOUNDS (side line)","event.over_bar":"{what} (over the bar)","event.parry":"PARRY by {who} from {from} (loose ball)","event.pass":"PASS by {who}","event.pass_to":"PASS by {who} to {to}","event.penalty":"PENALTY by {who}","event.penalty_goal":"PENALTY: ⚽ GOAL by {who}","event.penalty_saved":"PENALTY: saved ({who})","event.penalty_to_take":"PENALTY: {who} to take","event.pickup":"PICKUP by {who}","event.pickup_failed":"PICKUP failed by {who} ({reason})","event.post":"OFF THE POST","event.power":"power {power}","event.red_card":"RED CARD","event.restart_by":"RESTART ({what}) by {who}","event.restart_to":"RESTART ({what}) ({team})","event.save":"SAVE by {who} from {from}","event.sent_off":"SENT OFF","event.shot":"SHOT by {who}","event.shot_was_by":"shot by {who}","event.side.bottom":"bottom side","event.side.bottom_left":"bottom-left","event.side.bottom_right":"bottom-right","event.side.top":"top side","event.side.top_left":"top-left","event.side.top_right":"top-right","event.sub":"SUB {on} on for {off}","event.sub_reason.fatigue":"fatigue","event.sub_reason.injury":"injury","event.sub_reason.tactical":"tactical","event.sub_why":"SUB {on} on for {off} ({reason})","event.tackle":"TACKLE by {who}","event.tackle_foul":"TACKLE by {who}: foul","event.tackle_foul_on":"TACKLE by {who}: foul on {on}","event.tackle_late":"TACKLE by {who} (too late)","event.tackle_loose":"TACKLE by {who} (loose ball)","event.tackle_short":"TACKLE by {who} (out of range)","event.tackle_won":"TACKLE by {who} wins the ball","event.throw_in_by":"THROW-IN by {who}","event.throw_in_to":"THROW-IN ({team})","event.with":"{what} ({info})","event.xg":"xG {xg}, {metres} m","event.yellow_card":"YELLOW CARD","language.choose":"Language","language.locale":"en-GB","language.name":"English","list.semicolon":"; ","match.away":"AWAY","match.camera.behind":"BEHIND GOAL","match.camera.close":"CLOSE","match.camera.high":"HIGH","match.camera.tv":"TV","match.camera_help":"Camera (drag to turn, wheel to zoom)","match.carrier":"ON THE BALL","match.conditions":"Seed {seed} · pitch {length} × {width} m · {rate} ticks per second","match.feed":"EVENT FEED","match.feed_help":"Events of the match, up and down keys go through them","match.feed_hide":"Hide the event feed (E)","match.feed_show":"Show the event feed (E)","match.goal":"GOAL","match.home":"HOME","match.level":"What to watch","match.level.all":"ALL","match.level.goals":"GOALS","match.level.key":"KEY MOMENTS","match.level_help.all":"The whole match","match.level_help.goals":"Goals with their build-up","match.level_help.key":"Shots, goals, fouls, cards, set pieces and offsides","match.level_length":"{help}, {time}","match.level_none":"Nothing to show in this match","match.loading":"loading…","match.loose_ball":"Loose ball","match.map":"MAP","match.map_help":"The whole pitch from above in a small window (M)","match.no_events":"No events yet","match.nothing":"Nothing of this kind happened.","match.of_cup":"Cup, round {stage}, match {match}","match.of_league":"League, matchday {stage}, match {match}","match.of_series":"Series, match {match}","match.only_team":"Only {team}","match.play_help":"Play or pause (Space)","match.possession":"POSSESSION","match.replay":"REPLAY","match.seed":"SEED","match.simulated":"{time} simulated","match.stats":"STATS","match.stats_help":"Toggle match statistics","match.tick":"Tick {n}","match.timeline":"Timeline","match.view_help":"Flat or 3D view (V)","nav.teams":"Teams","squad.role_short.DEF":"DEF","squad.role_short.FWD":"FWD","squad.role_short.GK":"GK","squad.role_short.MID":"MID","stats.assists":"Assists","stats.clearances":"Clearances","stats.column.assists":"A","stats.column.cards":"Cards","stats.column.distance":"Dist","stats.column.dribbles":"Drb","stats.column.errors":"Err","stats.column.fouls":"Fls","stats.column.goals":"G","stats.column.minutes":"Min","stats.column.on_target":"SoT","stats.column.passes":"Pass","stats.column.saves":"Sav","stats.column.shots":"Sh","stats.column.tackles":"Tkl","stats.computing":"Computing statistics…","stats.corners":"Corners","stats.dribbles":"Dribbles","stats.dribbles_won":"Dribbles won","stats.errors":"Errors in the strategy","stats.failed":"Could not load match statistics.","stats.fouls":"Fouls","stats.goal_kicks":"Goal kicks","stats.goals":"Goals","stats.in_progress":"Match still in progress — stats available after completion.","stats.injuries":"Injuries","stats.meaning.assists":"Assists","stats.meaning.cards":"Yellow and red cards","stats.meaning.distance":"Distance run","stats.meaning.dribbles":"Dribbles: won / all","stats.meaning.errors":"Errors in the strategy: the player stood still instead","stats.meaning.fouls":"Fouls","stats.meaning.goals":"Goals","stats.meaning.minutes":"Minutes played, for a match of 90 (↑ came on)","stats.meaning.on_target":"Shots on target","stats.meaning.passes":"Passes","stats.meaning.saves":"Saves: held / all","stats.meaning.shots":"Shots","stats.meaning.tackles":"Tackles: won / all","stats.metres":"{n} m","stats.offsides":"Offsides","stats.on_target":"Shots on target","stats.passes":"Passes","stats.penalties":"Penalties (scored)","stats.player":"Player","stats.players":"Players","stats.players_of":"Players of {team}","stats.possession":"Possession","stats.red_cards":"Red cards","stats.role":"Role","stats.saves_held":"Saves held","stats.saves_parried":"Saves parried","stats.shots":"Shots","stats.substitutions":"Substitutions","stats.tackles":"Tackles","stats.tackles_won":"Tackles won","stats.team_table":"Team statistics","stats.throw_ins":"Throw-ins","stats.title":"MATCH STATISTICS","stats.xg":"Expected goals (xG)","stats.yellow_cards":"Yellow cards","stop.corner":"Corner","stop.dropped_ball":"Dropped ball","stop.foul":"Foul","stop.free_kick":"Free kick","stop.goal_kick":"Goal kick","stop.injury":"Injury","stop.offside":"Offside","stop.on":"{who} on {on}","stop.out":"Out of play","stop.over_bar":"Over the bar","stop.penalty":"Penalty","stop.sent_off":"{who}, sent off","stop.throw_in":"Throw-in","viewer.drop":"— or drag and drop the match folder here —","viewer.empty_folder":"No files found in dropped folder","viewer.file_failed":"Failed to read {file}","viewer.heading":"Match Viewer","viewer.load_error":"Error loading match: {error}","viewer.not_in_folder":"{file} not found in selected folder","viewer.old_browser":"This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.","viewer.pick":"▶ Select Match Folder","viewer.title":"Agent Pitch · Match Viewer","viewer.unreadable":"This replay could not be read: {error}"},"zh":{"common.away":"客队","common.home":"主队","event.action":"{who} {action}","event.and":"{before}，{after}","event.block":"{who} 封堵","event.block_pass":"{who} 挡下 {from} 的传球","event.block_shot":"{who} 封堵 {from} 的射门","event.challenge_kept":"{by} 上抢，{who} 护住了球","event.challenge_won":"{by} 上抢，从 {who} 脚下断球","event.clearance":"{who} 大脚解围","event.corner_by":"{who} 主罚角球","event.corner_to":"{team} 角球","event.crossbar":"击中横梁","event.dribble_lost":"{who} 过人被 {by} 断下","event.dribble_past":"{who} 过掉了 {by} ✓","event.dropped_ball":"坠球恢复比赛，此前因 {who} 受伤暂停","event.foul":"{who} 犯规","event.foul_on":"{who} 对 {on} 犯规","event.free_kick_by":"{who} 主罚任意球","event.free_kick_to":"{team} 获得任意球","event.from":"{what}（{place}）","event.full_time":"全场结束","event.goal":"{who} 进球！（{team}）","event.goal_kick_by":"{who} 开球门球","event.goal_kick_to":"{team} 球门球","event.goal_penalty":"{who} 点球破门！（{team}）","event.half_time":"中场休息","event.headed_clearance":"{who} 头球解围","event.headed_pass":"{who} 头球摆渡","event.headed_pass_to":"{who} 头球摆渡给 {to}","event.header":"{who} 头球攻门","event.how_far":"{what}，{metres} 米","event.injury":"{who} 受伤（{how}）","event.injury_by":"{who} 与 {by} 拼抢时受伤（{how}）","event.injury_kind.knock":"轻微磕碰","event.injury_kind.major":"重伤","event.injury_kind.minor":"轻伤","event.kick_off":"开球","event.last_touch":"最后触球 {who}","event.lofted_pass":"{who} 挑传","event.lofted_pass_to":"{who} 挑传找 {to}","event.not_ready":"{what}（动作还没恢复）","event.off_injured":"{who} 伤退，已无换人名额","event.offside":"{who} 越位","event.out":"皮球出界","event.out_end":"皮球出底线","event.out_side":"皮球出边线","event.over_bar":"{what}（射门高出横梁）","event.parry":"{who} 扑出 {from} 的射门（球未控住）","event.pass":"{who} 传球","event.pass_to":"{who} 传给 {to}","event.penalty":"{who} 主罚点球","event.penalty_goal":"点球：⚽ {who} 罚进","event.penalty_saved":"点球：被扑出（{who} 主罚）","event.penalty_to_take":"点球：{who} 主罚","event.pickup":"{who} 拿到球","event.pickup_failed":"{who} 没停住球（{reason}）","event.post":"击中立柱","event.power":"力量 {power}","event.red_card":"红牌","event.restart_by":"{who} 恢复比赛（{what}）","event.restart_to":"{team} 恢复比赛（{what}）","event.save":"{who} 没收 {from} 的射门","event.sent_off":"被罚下场","event.shot":"{who} 射门","event.shot_was_by":"射门的是 {who}","event.side.bottom":"下方边线","event.side.bottom_left":"左下角","event.side.bottom_right":"右下角","event.side.top":"上方边线","event.side.top_left":"左上角","event.side.top_right":"右上角","event.sub":"换人：{on} 换下 {off}","event.sub_reason.fatigue":"体能不足","event.sub_reason.injury":"受伤","event.sub_reason.tactical":"战术调整","event.sub_why":"换人：{on} 换下 {off}（{reason}）","event.tackle":"{who} 抢断","event.tackle_foul":"{who} 抢断犯规","event.tackle_foul_on":"{who} 抢断时对 {on} 犯规","event.tackle_late":"{who} 抢断慢了一步","event.tackle_loose":"{who} 破坏掉了球","event.tackle_short":"{who} 抢断够不着球","event.tackle_won":"{who} 抢断成功","event.throw_in_by":"{who} 掷界外球","event.throw_in_to":"{team} 界外球","event.with":"{what}（{info}）","event.xg":"xG {xg}，{metres} 米","event.yellow_card":"黄牌","language.choose":"语言","language.locale":"zh-CN","language.name":"中文","list.semicolon":"；","match.away":"客队","match.camera.behind":"门后","match.camera.close":"近景","match.camera.high":"高空","match.camera.tv":"转播","match.camera_help":"镜头（拖动旋转，滚轮缩放）","match.carrier":"持球","match.conditions":"种子 {seed} · 球场 {length} × {width} 米 · 每秒 {rate} 帧","match.feed":"比赛事件","match.feed_help":"比赛事件，用上下键逐条查看","match.feed_hide":"收起比赛事件（E）","match.feed_show":"展开比赛事件（E）","match.goal":"进球","match.home":"主队","match.level":"看什么","match.level.all":"全部","match.level.goals":"进球","match.level.key":"关键时刻","match.level_help.all":"整场比赛","match.level_help.goals":"进球及其组织过程","match.level_help.key":"射门、进球、犯规、红黄牌、定位球和越位","match.level_length":"{help}，{time}","match.level_none":"这场比赛没有可看的","match.loading":"加载中…","match.loose_ball":"无人控球","match.map":"地图","match.map_help":"小地图：俯视整个球场（M）","match.no_events":"还没有事件","match.nothing":"没有这类事件。","match.of_cup":"杯赛第 {stage} 轮第 {match} 场","match.of_league":"联赛第 {stage} 轮第 {match} 场","match.of_series":"系列赛第 {match} 场","match.only_team":"只看 {team}","match.play_help":"播放或暂停（空格）","match.possession":"控球","match.replay":"回放","match.seed":"随机种子","match.simulated":"模拟时长 {time}","match.stats":"统计","match.stats_help":"显示或隐藏技术统计","match.tick":"第 {n} 帧","match.timeline":"时间轴","match.view_help":"平面或 3D 视角（V）","nav.teams":"球队","squad.role_short.DEF":"后卫","squad.role_short.FWD":"前锋","squad.role_short.GK":"门将","squad.role_short.MID":"中场","stats.assists":"助攻","stats.clearances":"解围","stats.column.assists":"助攻","stats.column.cards":"牌","stats.column.distance":"跑动","stats.column.dribbles":"过人","stats.column.errors":"出错","stats.column.fouls":"犯规","stats.column.goals":"进球","stats.column.minutes":"时间","stats.column.on_target":"射正","stats.column.passes":"传球","stats.column.saves":"扑救","stats.column.shots":"射门","stats.column.tackles":"抢断","stats.computing":"正在统计…","stats.corners":"角球","stats.dribbles":"过人","stats.dribbles_won":"过人成功","stats.errors":"战术代码出错","stats.failed":"技术统计加载失败。","stats.fouls":"犯规","stats.goal_kicks":"球门球","stats.goals":"进球","stats.in_progress":"比赛还没结束，踢完后才有统计。","stats.injuries":"受伤","stats.meaning.assists":"助攻","stats.meaning.cards":"黄牌和红牌","stats.meaning.distance":"跑动距离","stats.meaning.dribbles":"过人：成功 / 总数","stats.meaning.errors":"战术代码出错，球员原地不动","stats.meaning.fouls":"犯规","stats.meaning.goals":"进球","stats.meaning.minutes":"上场时间，按 90 分钟计（↑ 替补上场）","stats.meaning.on_target":"射正","stats.meaning.passes":"传球","stats.meaning.saves":"扑救：没收 / 总数","stats.meaning.shots":"射门","stats.meaning.tackles":"抢断：成功 / 总数","stats.metres":"{n} 米","stats.offsides":"越位","stats.on_target":"射正","stats.passes":"传球","stats.penalties":"点球（罚进/总数）","stats.player":"球员","stats.players":"球员","stats.players_of":"{team} 球员","stats.possession":"控球率","stats.red_cards":"红牌","stats.role":"位置","stats.saves_held":"没收","stats.saves_parried":"扑出","stats.shots":"射门","stats.substitutions":"换人","stats.tackles":"抢断","stats.tackles_won":"抢断成功","stats.team_table":"球队统计","stats.throw_ins":"界外球","stats.title":"技术统计","stats.xg":"预期进球（xG）","stats.yellow_cards":"黄牌","stop.corner":"角球","stop.dropped_ball":"坠球","stop.foul":"犯规","stop.free_kick":"任意球","stop.goal_kick":"球门球","stop.injury":"受伤","stop.offside":"越位","stop.on":"{who} 对 {on}","stop.out":"出界","stop.over_bar":"高出横梁","stop.penalty":"点球","stop.sent_off":"{who}，被罚下","stop.throw_in":"界外球","viewer.drop":"— 或者把比赛文件夹拖到这里 —","viewer.empty_folder":"拖入的文件夹里没有文件","viewer.file_failed":"读取 {file} 失败","viewer.heading":"比赛回放","viewer.load_error":"加载比赛出错：{error}","viewer.not_in_folder":"所选文件夹里没有 {file}","viewer.old_browser":"浏览器版本太旧，无法播放。请使用新版 Chrome、Edge、Firefox 或 Safari。","viewer.pick":"▶ 选择比赛文件夹","viewer.title":"Agent Pitch · 比赛回放","viewer.unreadable":"无法读取这个回放：{error}"}};
+</script>
+<script>
+// lang.js: the texts of the interface in the reader's language (issue #321).
+//
+// A language is one file, static/lang/<code>.json: key → text. English is the
+// source, and what a language does not have is shown in English.
+//
+//   tr('list.back')                       the text
+//   tr('league.day', { n: 3, of: 38 })    "Matchday {n} of {of}"
+//   tr('list.matches', { n: 1 })          {"one": "{n} match", "other": "{n} matches"}, by the number n
+//
+// In HTML: data-t="key" for the text of an element, data-t-title, data-t-aria-label
+// and data-t-placeholder for its attributes; a link inside the text is a child with
+// data-slot="name", which takes the place of {name}. Texts have no <, >, & or " in them, so
+// they can stand in HTML; what is put into {…} has to be escaped there as usual.
+//
+// AP_LANGUAGES holds the files, AP_NAMES the translated names of installed tactics
+// packs. The server writes both into /lang/packs.js, an exported replay carries them.
+// tools/match-viewer.html contains an exact copy of this file (tools/languages.py).
+(function (root) {
+  'use strict';
+  const LANGUAGES = root.AP_LANGUAGES || { en: {} };
+  const KEY = 'agentpitch.language';
+  let names = root.AP_NAMES || {};
+
+  const wished = () => (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
+  const stored = () => { try { return root.localStorage.getItem(KEY); } catch { return null; } };
+  const base = (tag) => String(tag || '').toLowerCase().split('-')[0];
+
+  // What was chosen; otherwise the first language of the browser that there is a file for.
+  let code = [stored(), ...wished().map(base), 'en'].find((c) => c && LANGUAGES[c]) || 'en';
+
+  function form(text, values) {
+    if (typeof text === 'string') return text;
+    const kind = root.Intl && root.Intl.PluralRules ? new root.Intl.PluralRules(code).select(values.n) : values.n === 1 ? 'one' : 'other';
+    return text[kind] || text.other;
+  }
+
+  const has = (key) => LANGUAGES[code]?.[key] !== undefined || LANGUAGES.en[key] !== undefined;
+
+  function t(key, values = {}) {
+    const text = LANGUAGES[code]?.[key] ?? LANGUAGES.en[key];
+    if (text === undefined) { root.console?.error(`[lang] no text "${key}"`); return ''; }
+    return form(text, values).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+  }
+
+  /** The text of `key`, or `fallback` when no file has it: for what the server names by id. */
+  const or = (key, fallback, values) => (has(key) ? t(key, values) : fallback);
+
+  /** A message of the server: { detail, code, values }. Without a known code, `detail` as it is. */
+  function message(said) {
+    if (said === null || said === undefined) return '';
+    if (Array.isArray(said)) return said.map(message).join(t('list.semicolon'));
+    if (typeof said !== 'object') return String(said);
+    const key = `api.${said.code}`;
+    if (!said.code || !has(key)) return message(said.detail ?? said.msg ?? said.text);
+    return t(key, Object.fromEntries(Object.entries(said.values || {}).map(([name, value]) => [name, message(value)])));
+  }
+
+  /** The language for dates and numbers: the reader's own variant ("en-CA") if it fits. */
+  const locale = () => wished().find((tag) => base(tag) === code) || or('language.locale', 'en-GB');
+
+  // ── Names from tactics packs; without a translation the original ──
+  const own = () => names[code] || {};
+  // What Agent Pitch itself brings (its teams, the base tactic) stands in the languages as builtin.*
+  const builtin = new Map(Object.entries(LANGUAGES.en).filter(([key]) => key.startsWith('builtin.')).map(([key, original]) => [original, key]));
+  const text = (original) => own().texts?.[original] ?? (builtin.has(original) ? t(builtin.get(original)) : original);
+  function team(original) {
+    const teams = own().teams || {};
+    if (teams[original]) return teams[original];
+    if (builtin.has(original)) return text(original);
+    const [, name, rest] = /^(.*) (\(.*\))$/.exec(original || '') || [];   // "Red Lions (press)": other tactics
+    if (teams[name]) return `${teams[name]} ${rest}`;
+    // What the server calls the sides of a recording without names
+    return { Home: or('common.home', original), Away: or('common.away', original) }[original] || text(original);
+  }
+  const player = (original, teamName) => own().players?.[String(teamName ?? '').replace(/ \(.*\)$/, '')]?.[original] ?? original;
+  /** { name, description, notes } of a strategy that came with a pack; empty without a translation. */
+  const strategy = (name) => own().strategies?.[name] || {};
+
+  /** Put the texts into the elements that name one. */
+  function apply(from = root.document) {
+    if (!from) return;
+    if (from === root.document) from.documentElement.lang = or('language.locale', code);
+    for (const el of from.querySelectorAll('[data-t]')) {
+      const slots = [...el.querySelectorAll('[data-slot]')];
+      if (!slots.length) { el.textContent = t(el.dataset.t); continue; }
+      const parts = t(el.dataset.t, Object.fromEntries(slots.map((slot) => [slot.dataset.slot, `\n${slot.dataset.slot}\n`]))).split('\n');
+      el.replaceChildren(...parts.map((part, i) => (i % 2 ? slots.find((slot) => slot.dataset.slot === part) : part)));
+    }
+    for (const attribute of ['title', 'aria-label', 'placeholder']) {
+      for (const el of from.querySelectorAll(`[data-t-${attribute}]`)) el.setAttribute(attribute, t(el.getAttribute(`data-t-${attribute}`)));
+    }
+  }
+
+  /** Remember a language. The caller draws the page again. */
+  function choose(wanted) {
+    if (!LANGUAGES[wanted]) return;
+    code = wanted;
+    try { root.localStorage.setItem(KEY, wanted); } catch { /* private mode */ }
+  }
+
+  root.tr = t;      // not `t`: that is a name for a team, a tick or a topic everywhere
+  root.Lang = {
+    apply, choose, has, locale, message, or, player, strategy, team, text,
+    get code() { return code; },
+    /** [code, name in its own language] of every language there is. */
+    all: () => Object.entries(LANGUAGES).map(([c, texts]) => [c, texts['language.name'] || c]),
+    setNames: (translated) => { names = translated || {}; },
+  };
+  if (root.document?.body) apply();
+}(typeof window === 'undefined' ? globalThis : window));
+</script>
+<!-- end of languages -->
 
 <script>
 'use strict';
@@ -2747,7 +2871,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
     try {
       const resp = await fetch(`/api/match/stats?match_id=${encodeURIComponent(matchId)}`);
       if (resp.status === 409) {
-        _renderError(panel, 'Match still in progress — stats available after completion.');
+        _renderError(panel, tr("stats.in_progress"));
         return;
       }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -2755,7 +2879,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       _renderStats(panel, _statsCache);
     } catch (err) {
       console.error('[match-stats.js] fetch failed:', err);
-      _renderError(panel, 'Could not load match statistics.');
+      _renderError(panel, tr("stats.failed"));
     } finally {
       _fetching = false;
     }
@@ -2775,7 +2899,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
   // ── Rendering ─────────────────────────────────────────────────────────────
 
   function _renderLoading(panel) {
-    panel.innerHTML = '<div class="stats-loading">Computing statistics…</div>';
+    panel.innerHTML = `<div class="stats-loading">${tr('stats.computing')}</div>`;
   }
 
   function _renderError(panel, msg) {
@@ -2790,7 +2914,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 
     panel.innerHTML = `
       <div class="stats-panel-header">
-        <span>MATCH STATISTICS</span>
+        <span>${tr('stats.title')}</span>
       </div>
       <div class="stats-panel-body">
         ${_teamSummaryHtml(ta, tb)}
@@ -2801,42 +2925,42 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 
   function _teamSummaryHtml(ta, tb) {
     const rows = [
-      ['Possession',    _pct(ta.possession_pct),       _pct(tb.possession_pct)],
-      ['Goals',         ta.goals ?? 0,                  tb.goals ?? 0],
-      ['Assists',       ta.assists ?? 0,                tb.assists ?? 0],
-      ['Shots',         ta.shots ?? 0,                  tb.shots ?? 0],
-      ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
-      ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
-      ['Passes', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
-      ['Injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
-      ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
-      ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
-      ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
-      ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
-      ['Dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
-      ['Dribbles won',  ta.dribbles_successful ?? 0,     tb.dribbles_successful ?? 0],
-      ['Saves held', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
-      ['Saves parried', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
-      ['Corners',       ta.oob_corners ?? 0,             tb.oob_corners ?? 0],
-      ['Throw-ins',     ta.oob_throw_ins ?? 0,           tb.oob_throw_ins ?? 0],
-      ['Goal kicks',    ta.oob_goal_kicks ?? 0,          tb.oob_goal_kicks ?? 0],
-      ['Offsides',      ta.offsides ?? 0,                tb.offsides ?? 0],
+      ['stats.possession',    _pct(ta.possession_pct),       _pct(tb.possession_pct)],
+      ['stats.goals',         ta.goals ?? 0,                  tb.goals ?? 0],
+      ['stats.assists',       ta.assists ?? 0,                tb.assists ?? 0],
+      ['stats.shots',         ta.shots ?? 0,                  tb.shots ?? 0],
+      ['stats.on_target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
+      ['stats.xg', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
+      ['stats.passes', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['stats.injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
+      ['stats.substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
+      ['stats.clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
+      ['stats.tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
+      ['stats.tackles_won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
+      ['stats.dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
+      ['stats.dribbles_won',  ta.dribbles_successful ?? 0,     tb.dribbles_successful ?? 0],
+      ['stats.saves_held', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
+      ['stats.saves_parried', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
+      ['stats.corners',       ta.oob_corners ?? 0,             tb.oob_corners ?? 0],
+      ['stats.throw_ins',     ta.oob_throw_ins ?? 0,           tb.oob_throw_ins ?? 0],
+      ['stats.goal_kicks',    ta.oob_goal_kicks ?? 0,          tb.oob_goal_kicks ?? 0],
+      ['stats.offsides',      ta.offsides ?? 0,                tb.offsides ?? 0],
       // Issue #38 (IFAB Law 12): fouls, cards, penalties.
-      ['Fouls',         ta.fouls ?? 0,                   tb.fouls ?? 0],
-      ['Yellow cards',  ta.yellow_cards ?? 0,            tb.yellow_cards ?? 0],
-      ['Red cards',     ta.red_cards ?? 0,               tb.red_cards ?? 0],
-      ['Penalties (scored)',
+      ['stats.fouls',         ta.fouls ?? 0,                   tb.fouls ?? 0],
+      ['stats.yellow_cards',  ta.yellow_cards ?? 0,            tb.yellow_cards ?? 0],
+      ['stats.red_cards',     ta.red_cards ?? 0,               tb.red_cards ?? 0],
+      ['stats.penalties',
         `${ta.penalties_scored ?? 0}/${ta.penalties_awarded ?? 0}`,
         `${tb.penalties_scored ?? 0}/${tb.penalties_awarded ?? 0}`],
     ];
     // decide() failed and the player stood still: nobody needs a row of zeros about it.
     if (ta.callback_failures || tb.callback_failures) {
-      rows.push(['Errors in the strategy', ta.callback_failures ?? 0, tb.callback_failures ?? 0, true]);
+      rows.push(['stats.errors', ta.callback_failures ?? 0, tb.callback_failures ?? 0, true]);
     }
 
     const rowsHtml = rows.map(([label, aVal, bVal, isError]) => `
       <tr>
-        <td>${_esc(label)}</td>
+        <td>${tr(label)}</td>
         <td class="${isError ? 'val-error' : 'val-a'}">${_esc(aVal)}</td>
         <td class="${isError ? 'val-error' : 'val-b'}">${_esc(bVal)}</td>
       </tr>
@@ -2844,13 +2968,13 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 
     return `
       <div class="stats-team-section">
-        <div class="stats-section-label">Teams</div>
-        <table class="stats-team-table" aria-label="Team statistics">
+        <div class="stats-section-label">${tr('nav.teams')}</div>
+        <table class="stats-team-table" aria-label="${tr('stats.team_table')}">
           <thead>
             <tr>
               <th></th>
-              <th class="col-a">${_esc(ta.name || 'Home')}</th>
-              <th class="col-b">${_esc(tb.name || 'Away')}</th>
+              <th class="col-a">${_esc(ta.name ? Lang.team(ta.name) : tr('common.home'))}</th>
+              <th class="col-b">${_esc(tb.name ? Lang.team(tb.name) : tr('common.away'))}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -2869,43 +2993,44 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 
     return `
       <div class="stats-players-section">
-        <div class="stats-section-label">Players</div>
-        ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'Home', teamAPlayers)}
-        ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'Away', teamBPlayers)}
+        <div class="stats-section-label">${tr('stats.players')}</div>
+        ${_teamPlayerTableHtml('team_a', teamLabels.team_a, teamAPlayers)}
+        ${_teamPlayerTableHtml('team_b', teamLabels.team_b, teamBPlayers)}
       </div>
     `;
   }
 
-  // title, what it means, value of a player
+  // name (its title and meaning are texts), value of a player
   const COLUMNS = [
-    ['Min', 'Minutes played, for a match of 90 (↑ came on)', (p, full) => (p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / full))],
-    ['G', 'Goals', (p) => p.goals ?? 0],
-    ['A', 'Assists', (p) => p.assists ?? 0],
-    ['Sh', 'Shots', (p) => p.shots ?? 0],
-    ['SoT', 'Shots on target', (p) => p.shots_on_target ?? 0],
-    ['Pass', 'Passes', (p) => p.passes_attempted ?? 0],
-    ['Tkl', 'Tackles: won / all', (p) => `${p.tackles_successful ?? 0}/${p.tackles_attempted ?? 0}`],
-    ['Drb', 'Dribbles: won / all', (p) => `${p.dribbles_successful ?? 0}/${p.dribbles_attempted ?? 0}`],
-    ['Sav', 'Saves: held / all', (p) => (p.role === 'GK' ? `${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}` : '—')],
-    ['Fls', 'Fouls', (p) => p.fouls ?? 0],
-    ['Cards', 'Yellow and red cards', (p) => '🟨'.repeat(p.yellow_cards ?? 0) + '🟥'.repeat(p.red_cards ?? 0) || '—'],
-    ['Dist', 'Distance run', (p) => (p.distance_run == null ? '—' : `${p.distance_run.toFixed(0)} m`)],
+    ['minutes', (p, full) => (p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / full))],
+    ['goals', (p) => p.goals ?? 0],
+    ['assists', (p) => p.assists ?? 0],
+    ['shots', (p) => p.shots ?? 0],
+    ['on_target', (p) => p.shots_on_target ?? 0],
+    ['passes', (p) => p.passes_attempted ?? 0],
+    ['tackles', (p) => `${p.tackles_successful ?? 0}/${p.tackles_attempted ?? 0}`],
+    ['dribbles', (p) => `${p.dribbles_successful ?? 0}/${p.dribbles_attempted ?? 0}`],
+    ['saves', (p) => (p.role === 'GK' ? `${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}` : '—')],
+    ['fouls', (p) => p.fouls ?? 0],
+    ['cards', (p) => '🟨'.repeat(p.yellow_cards ?? 0) + '🟥'.repeat(p.red_cards ?? 0) || '—'],
+    ['distance', (p) => (p.distance_run == null ? '—' : tr('stats.metres', { n: p.distance_run.toFixed(0) }))],
   ];
-  const ERRORS = ['Err', 'Errors in the strategy: the player stood still instead', (p) => p.callback_failures ?? 0];
+  const ERRORS = ['errors', (p) => p.callback_failures ?? 0];
 
-  function _teamPlayerTableHtml(teamId, label, entries) {
+  function _teamPlayerTableHtml(teamId, teamName, entries) {
+    const label = teamName ? Lang.team(teamName) : tr(teamId === 'team_a' ? 'common.home' : 'common.away');
     // Issue #101: playing time scaled so that a full match reads 90.
     const full = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
     const columns = entries.some(([, p]) => p.callback_failures) ? [...COLUMNS, ERRORS] : COLUMNS;
 
     const rowsHtml = entries.map(([pid, p]) => {
       const number = `#${p.number || pid.split('_').pop()}`;
-      const name = (p.name ? `${p.name} ${number}` : number) + (p.started === false ? ' ↑' : '');
+      const name = (p.name ? `${Lang.player(p.name, teamName)} ${number}` : number) + (p.started === false ? ' ↑' : '');
       return `
         <tr>
           <th scope="row" title="${_esc(name)}">${_esc(name)}</th>
-          <td class="role-cell">${_esc(p.role)}</td>
-          ${columns.map(([, , value]) => { const v = value(p, full); return `<td${v === '—' || v === 0 || v === '0/0' ? ' class="val-none"' : ''}>${v}</td>`; }).join('')}
+          <td class="role-cell">${_esc(Lang.or(`squad.role_short.${p.role}`, p.role))}</td>
+          ${columns.map(([, value]) => { const v = value(p, full); return `<td${v === '—' || v === 0 || v === '0/0' ? ' class="val-none"' : ''}>${v}</td>`; }).join('')}
         </tr>
       `;
     }).join('');
@@ -2913,11 +3038,11 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
     return `
       <details class="stats-team-detail" open>
         <summary><span class="team-label-${teamId.slice(-1)}">${_esc(label)}</span></summary>
-        <table class="stats-player-table" aria-label="Players of ${_esc(label)}">
+        <table class="stats-player-table" aria-label="${tr('stats.players_of', { team: _esc(label) })}">
           <thead>
             <tr>
-              <th class="player-col">Player</th><th class="role-col">Role</th>
-              ${columns.map(([title, meaning]) => `<th title="${_esc(meaning)}">${title}</th>`).join('')}
+              <th class="player-col">${tr('stats.player')}</th><th class="role-col">${tr('stats.role')}</th>
+              ${columns.map(([name]) => `<th title="${tr(`stats.meaning.${name}`)}">${tr(`stats.column.${name}`)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -3458,7 +3583,7 @@ window.Pitch3D = (function () {
         ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1; ctx.stroke();
         ctx.font = "600 11px 'JetBrains Mono', monospace";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff"; ctx.fillText("MAP", box.x + box.w / 2, box.y + box.h / 2 + 1);
+        ctx.fillStyle = "#ffffff"; ctx.fillText(tr("match.map"), box.x + box.w / 2, box.y + box.h / 2 + 1);
         ctx.restore();
         return;
       }
@@ -3529,7 +3654,7 @@ window.Pitch3D = (function () {
           ctx.font = "600 11px 'JetBrains Mono', monospace";
           ctx.textAlign = "left"; ctx.textBaseline = "middle";
           ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.65)";
-          const text = scene.ball.z.toFixed(1) + " m";
+          const text = tr("stats.metres", { n: scene.ball.z.toFixed(1) });
           ctx.strokeText(text, p[0] + 9, p[1]);
           ctx.fillStyle = "#f2c14b";
           ctx.fillText(text, p[0] + 9, p[1]);
@@ -3874,8 +3999,8 @@ let _phaseTransitions = [];
 let _playerLabels = {};          // player_id → "A #4"
 let _playerNumbers = {};         // player_id → jersey number
 let _playerNames = {};           // player_id → display name (empty if absent)
-let _teamADisplay = "HOME";    // populated from meta.teams.team_a.name
-let _teamBDisplay = "AWAY";    // populated from meta.teams.team_b.name
+let _teamADisplay = tr("match.home");    // populated from meta.teams.team_a.name
+let _teamBDisplay = tr("match.away");    // populated from meta.teams.team_b.name
 let _eventRows = [];             // cached extracted event rows
 let _activeFx = [];              // [{kind, startTick, lifetime, ...}]
 let _lastFxScannedTick = -1;     // newest tick we've already extracted fx for
@@ -3998,7 +4123,7 @@ const sbMatch = document.getElementById("sb-match");
 
 // The conditions of the match, in the status bar.
 function _showConditions() {
-  sbMatch.textContent = `Seed ${_seed} · pitch ${FIELD_W} × ${FIELD_H} m · ${_tickRate} ticks per second`;
+  sbMatch.textContent = tr("match.conditions", { seed: _seed, length: FIELD_W, width: FIELD_H, rate: _tickRate });
 }
 
 // ============================================================================
@@ -4281,7 +4406,7 @@ function paintTick(tickIdx, fraction = 0) {
   // Statbug — possession (team) + carrier (player, if anyone is on the ball)
   const possText = possessingTeam
     ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : "Loose ball";
+    : tr("match.loose_ball");
   bugPossession.textContent = possText;
   bugPossession.style.color = possessingTeam
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
@@ -4477,7 +4602,7 @@ function _setFeedCollapsed(collapsed) {
   sidebar.classList.toggle("collapsed", collapsed);
   sidebar.parentElement.classList.toggle("event-feed-collapsed", collapsed);
   btn.setAttribute("aria-expanded", String(!collapsed));
-  btn.title = collapsed ? "Show the event feed (E)" : "Hide the event feed (E)";
+  btn.title = tr(collapsed ? "match.feed_show" : "match.feed_hide");
   btn.setAttribute("aria-label", btn.title);
   try { localStorage.setItem("ap:event-feed-collapsed", collapsed ? "1" : "0"); } catch { /* private mode */ }
 }
@@ -4516,7 +4641,7 @@ function seekToTick(realTick) {
   clockCur.textContent = _matchClock(currentTick);
   const end = Math.max(_totalTicks, lastRealTick + 1);
   clockTot.textContent = _matchClock(end);
-  clockTot.title = `${_formatMMSS(end)} simulated`;
+  clockTot.title = tr("match.simulated", { time: _formatMMSS(end) });
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
 }
 
@@ -4721,14 +4846,14 @@ const MOMENTS = {
 const CLIP_GAP = 20;   // ticks: moments closer together than this are played as one
 
 function _momentOf(ev) {
-  return MOMENTS[ev.cls] || (/^CORNER/.test(ev.label) ? MOMENTS.corner : null);
+  return MOMENTS[ev.cls] || (ev.kind === "corner" ? MOMENTS.corner : null);
 }
 
 // Does this row of the event feed belong to the level?
 function _inLevel(ev, level) {
   if (level === "all") return true;
   if (ev.cls && ev.cls.startsWith("ev-phase")) return level === "key" || ev.cls === "ev-phase-major";
-  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev) || /^SUB /.test(ev.label);
+  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev) || ev.kind === "sub";
 }
 
 // The parts of the match a level plays: [first tick, last tick], in order, without overlaps.
@@ -4759,7 +4884,6 @@ let _level = "all";
 let _clips = [];
 let _roaming = false;
 const levelPill = document.getElementById("level-pill");
-const LEVEL_TITLES = { all: "The whole match", key: "Shots, goals, fouls, cards, set pieces and offsides", goals: "Goals with their build-up" };
 
 function _inClip(tick) { return _clips.some(([from, to]) => tick >= from && tick <= to); }
 
@@ -4773,7 +4897,8 @@ function _setLevel(level) {
     b.setAttribute("aria-pressed", String(on));
     b.disabled = b.dataset.level !== "all" && allTicks.length > 0 && parts.length === 0;
     const ticks = b.dataset.level === "all" ? lastRealTick - firstRealTick : parts.reduce((n, [from, to]) => n + to - from, 0);
-    b.title = b.disabled ? "Nothing to show in this match" : LEVEL_TITLES[b.dataset.level] + (ticks > 0 ? `, ${_formatMMSS(ticks)}` : "");
+    const help = tr(`match.level_help.${b.dataset.level}`);
+    b.title = b.disabled ? tr("match.level_none") : ticks > 0 ? tr("match.level_length", { help, time: _formatMMSS(ticks) }) : help;
   }
   renderEventRows();
   renderScrubMarkers();
@@ -5037,15 +5162,16 @@ function ingestRosters(teams) {
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
     const teamData = teams[teamId];
-    const teamName = (teamData && teamData.name) || _teamName(teamId);
+    const teamName = teamData?.name ? Lang.team(teamData.name) : _teamName(teamId);
     const players = Array.isArray(teamData)
       ? teamData : [...(teamData?.roster || []), ...(teamData?.bench || [])];
     for (const p of players) {
       const num = p.number;
       const numTag = num ? `#${num}` : "";
-      _playerLabels[p.player_id] = p.name ? `${p.name} ${numTag}`.trim() : `${teamName} ${numTag}`.trim();
+      const name = p.name ? Lang.player(p.name, teamData?.name) : "";
+      _playerLabels[p.player_id] = `${name || teamName} ${numTag}`.trim();
       _playerNumbers[p.player_id] = p.number;
-      _playerNames[p.player_id] = p.name || "";
+      _playerNames[p.player_id] = name;
     }
   }
 }
@@ -5054,23 +5180,24 @@ function ingestRosters(teams) {
 function _strategyText(s) {
   if (!s || !s.name || s.name === "unknown") return "";
   const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
-  return byHand ? s.name : `${s.name} · ${s.model}`;
+  const name = Lang.strategy(s.name).name || Lang.text(s.name);
+  return byHand ? name : `${name} · ${s.model}`;
 }
 
 function _setTeamDisplayNames(teams) {
   function nameFor(slot, fallback) {
     const td = teams && teams[slot];
-    if (td && !Array.isArray(td) && td.name) return td.name;
+    if (td && !Array.isArray(td) && td.name) return Lang.team(td.name);
     return fallback;
   }
-  _teamADisplay = nameFor("team_a", "HOME");
-  _teamBDisplay = nameFor("team_b", "AWAY");
+  _teamADisplay = nameFor("team_a", tr("match.home"));
+  _teamBDisplay = nameFor("team_b", tr("match.away"));
   // Long names are cut on the scoreboard; pointing at them shows the whole.
   teamAName.textContent = teamAName.title = _teamADisplay;
   teamBName.textContent = teamBName.title = _teamBDisplay;
   for (const slot of ["team_a", "team_b"]) {
     const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
-    if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
+    if (pill) { pill.textContent = _teamName(slot); pill.title = tr("match.only_team", { team: _teamName(slot) }); }
   }
 }
 
@@ -5097,6 +5224,11 @@ function _nameTakers(ticks) {
   }
 }
 
+// Parts of one event that could stand alone: "FOUL by Leo #4 — free kick by Rex #9".
+function _joined(...parts) {
+  return parts.filter(Boolean).reduce((before, after) => tr("event.and", { before, after }));
+}
+
 function extractEventRows(allTicksData) {
   _nameTakers(allTicksData);
   _refreshPlayerLabels(allTicksData);
@@ -5114,11 +5246,10 @@ function extractEventRows(allTicksData) {
       const details = a.details || {};
 
       if (details.substitution) {
-        const why = details.reason ? ` (${details.reason})` : "";
-        rows.push({ tick: t.tick, team: details.team, icon: "🔄",
-          // These are roster ids (people), not slots — don't resolve occupants.
-          label: `SUB ${_playerLabels[details.player_on] || details.player_on} on for `
-            + `${_playerLabels[details.player_off] || details.player_off}${why}`,
+        // These are roster ids (people), not slots — don't resolve occupants.
+        const men = { on: _playerLabels[details.player_on] || details.player_on, off: _playerLabels[details.player_off] || details.player_off };
+        rows.push({ tick: t.tick, team: details.team, icon: "🔄", kind: "sub",
+          label: details.reason ? tr("event.sub_why", { ...men, reason: Lang.or(`event.sub_reason.${details.reason}`, details.reason) }) : tr("event.sub", men),
           cls: "ev-pickup" });
         continue;
       }
@@ -5129,56 +5260,53 @@ function extractEventRows(allTicksData) {
         // renders with its penalty context instead of as a plain goal.
         const offender = details.offender_id;
         const card = details.card;
-        const cardTxt = card === "red" ? " 🟥 RED CARD"
-          : card === "yellow" ? " 🟨 YELLOW CARD" : "";
-        const sentTxt = details.sent_off ? " — SENT OFF" : "";
         const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
-        const onTxt = victim ? ` on ${_label(victim)}` : "";
+        const what = victim ? tr("event.foul_on", { who: _label(offender), on: _label(victim) }) : tr("event.foul", { who: _label(offender) });
+        const foul = _joined(card === "red" ? `${what} 🟥 ${tr("event.red_card")}` : card === "yellow" ? `${what} 🟨 ${tr("event.yellow_card")}` : what,
+          details.sent_off && tr("event.sent_off"));
         if (details.restart_type === "penalty_kick") {
-          const out = details.penalty_outcome === "goal"
-            ? `⚽ GOAL by ${_label(details.kicker_id)}`
-            : details.penalty_outcome ? `saved (${_label(details.kicker_id)})`
-            : `${_label(details.kicker_id)} to take`;
+          const who = _label(details.kicker_id);
+          const then = details.penalty_outcome === "goal" ? tr("event.penalty_goal", { who })
+            : details.penalty_outcome ? tr("event.penalty_saved", { who }) : tr("event.penalty_to_take", { who });
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt} → PENALTY: ${out}`,
+            label: `${foul} → ${then}`,
             cls: details.penalty_outcome === "goal" ? "ev-goal" : "ev-foul" });
         } else {
           const kicker = details.kicker_id;
-          const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : "";
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt}${kTxt}`,
+            label: _joined(foul, kicker && tr("event.free_kick_by", { who: _label(kicker) })),
             cls: "ev-foul" });
         }
         continue;
       }
       if (details.withdrawal) {
         rows.push({ tick: t.tick, team: details.team, icon: "🩹",
-          label: `OFF INJURED ${_playerLabels[details.player_off] || details.player_off} — no replacement`,
+          label: tr("event.off_injured", { who: _playerLabels[details.player_off] || details.player_off }),
           cls: "ev-foul" });
         continue;
       }
       if (details.injury_stoppage) {
         rows.push({ tick: t.tick, team: details.restart_team, icon: "⏸",
-          label: `DROPPED BALL — play stopped for ${_label(details.injured_player)}`, cls: "ev-oob" });
+          label: tr("event.dropped_ball", { who: _label(details.injured_player) }), cls: "ev-oob" });
         continue;
       }
       if (details.injury) {
         // Not a `continue`: the player's own action this tick still matters.
-        const by = details.injured_by ? ` in a challenge by ${_label(details.injured_by)}` : "";
+        const hurt = { who: _label(pid), how: Lang.or(`event.injury_kind.${details.injury}`, details.injury), by: details.injured_by && _label(details.injured_by) };
         rows.push({ tick: t.tick, team, icon: "🩹",
-          label: `INJURY ${_label(pid)} — ${details.injury}${by}`, cls: "ev-foul" });
+          label: tr(hurt.by ? "event.injury_by" : "event.injury", hurt), cls: "ev-foul" });
       }
 
       if (details.goal_scored) {
         const scoredBy = details.scored_by || "?";
         const scoringTeam = details.goal_scored;
         rows.push({ tick: t.tick, team: scoringTeam, icon: "⚽",
-          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (${_teamName(scoringTeam)})`, cls: "ev-goal" });
+          label: tr(details.penalty ? "event.goal_penalty" : "event.goal", { who: _label(scoredBy), team: _teamName(scoringTeam) }), cls: "ev-goal" });
         continue;
       }
       if (details.goal_frame) {
         rows.push({ tick: t.tick, team: null, icon: "🥅",
-          label: `OFF THE ${details.goal_frame === "post" ? "POST" : "CROSSBAR"}${details.shot_by ? ` — shot by ${_label(details.shot_by)}` : ""}`,
+          label: _joined(tr(details.goal_frame === "post" ? "event.post" : "event.crossbar"), details.shot_by && tr("event.shot_was_by", { who: _label(details.shot_by) })),
           cls: "ev-shot" });
       }
       if (details.offside) {
@@ -5187,9 +5315,9 @@ function extractEventRows(allTicksData) {
         const offender = details.offender_id;
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
-        const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : ` — free kick to ${_teamName(restartTeam)}`;
         rows.push({ tick: t.tick, team: restartTeam, icon: "🚫",
-          label: `OFFSIDE on ${_label(offender)}${kTxt}`, cls: "ev-offside" });
+          label: _joined(tr("event.offside", { who: _label(offender) }),
+            kicker ? tr("event.free_kick_by", { who: _label(kicker) }) : tr("event.free_kick_to", { team: _teamName(restartTeam) })), cls: "ev-offside" });
         continue;
       }
       if (details.out_of_bounds) {
@@ -5197,40 +5325,34 @@ function extractEventRows(allTicksData) {
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
         if (restart) {
-          const kTxt = kicker ? ` by ${_label(kicker)}` : ` (${_teamName(restartTeam)})`;
-          let icon = "🚩"; let label = "";
+          // {who} takes it: the man, or "(the team)" where he is not known.
+          const taken = (key, more) => tr(kicker ? `${key}_by` : `${key}_to`, { who: kicker && _label(kicker), team: _teamName(restartTeam), ...more });
+          const spot = details.restart_spot || details.position;
+          let icon = "🚩", label = "", kind;
           if (restart === "throw_in") {
-            const spot = details.restart_spot || details.position;
-            const where = (Array.isArray(spot) && spot[1] <= 1) ? "top side"
-                        : (Array.isArray(spot) && spot[1] >= FIELD_H - 1) ? "bottom side" : "";
-            icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
+            const side = !Array.isArray(spot) ? "" : spot[1] <= 1 ? "top" : spot[1] >= FIELD_H - 1 ? "bottom" : "";
+            icon = "🤾"; label = taken("event.throw_in");
+            if (side) label = tr("event.from", { what: label, place: tr(`event.side.${side}`) });
           } else if (restart === "goal_kick") {
-            icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
+            icon = "🥅"; label = taken("event.goal_kick");
+            if (details.over_bar) label = tr("event.over_bar", { what: label });
           } else if (restart === "corner_kick") {
-            const spot = details.restart_spot || details.position;
-            let corner = "";
-            if (Array.isArray(spot)) {
-              const top = spot[1] <= 1; const left = spot[0] <= 1;
-              corner = (top ? "top" : "bottom") + "-" + (left ? "left" : "right");
-            }
-            icon = "🚩"; label = `CORNER${kTxt}${corner ? " from " + corner : ""}`;
+            kind = "corner"; label = taken("event.corner");
+            if (Array.isArray(spot)) label = tr("event.from", { what: label, place: tr(`event.side.${spot[1] <= 1 ? "top" : "bottom"}_${spot[0] <= 1 ? "left" : "right"}`) });
           } else {
-            label = `RESTART (${restart})${kTxt}`;
+            label = taken("event.restart", { what: restart });
           }
-          rows.push({ tick: t.tick, team: restartTeam, icon, label, cls: "ev-oob" });
+          rows.push({ tick: t.tick, team: restartTeam, icon, label, kind, cls: "ev-oob" });
           continue;
         }
         const pos = details.position; const last = details.last_touched_by;
-        let where = "";
+        let out = "event.out";
         if (Array.isArray(pos)) {
-          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= FIELD_W - 0.5;
-          const isTop = pos[1] >= FIELD_H - 0.5; const isBottom = pos[1] <= 0.5;
-          if (isLeft || isRight) where = " (end line)";
-          else if (isTop || isBottom) where = " (side line)";
+          if (pos[0] <= 0.5 || pos[0] >= FIELD_W - 0.5) out = "event.out_end";
+          else if (pos[1] >= FIELD_H - 0.5 || pos[1] <= 0.5) out = "event.out_side";
         }
-        const fromTxt = last ? ` — last touched by ${_label(last)}` : "";
         rows.push({ tick: t.tick, team: null, icon: "🚩",
-          label: `OUT OF BOUNDS${where}${fromTxt}`, cls: "ev-oob" });
+          label: _joined(tr(out), last && tr("event.last_touch", { who: _label(last) })), cls: "ev-oob" });
         continue;
       }
       if (details.dribble_result) {
@@ -5238,36 +5360,34 @@ function extractEventRows(allTicksData) {
         if (details.first_touch) {
           const won = details.dribble_result === "success";
           rows.push({ tick: t.tick, team, icon: "⚔",
-            label: won ? `CHALLENGE by ${_label(target)}: ${_label(pid)} keeps the ball`
-              : `CHALLENGE by ${_label(target)} wins the ball from ${_label(pid)}`,
+            label: tr(won ? "event.challenge_kept" : "event.challenge_won", { by: _label(target), who: _label(pid) }),
             cls: won ? "ev-dribble-good" : "ev-dribble-bad" });
         } else if (details.dribble_result === "success") {
           rows.push({ tick: t.tick, team, icon: "💨",
-            label: `DRIBBLE by ${_label(pid)} past ${_label(target)} ✓`, cls: "ev-dribble-good" });
+            label: tr("event.dribble_past", { who: _label(pid), by: _label(target) }), cls: "ev-dribble-good" });
         } else {
           rows.push({ tick: t.tick, team, icon: "💨",
-            label: `DRIBBLE by ${_label(pid)} stolen by ${_label(target)}`, cls: "ev-dribble-bad" });
+            label: tr("event.dribble_lost", { who: _label(pid), by: _label(target) }), cls: "ev-dribble-bad" });
         }
         continue;
       }
       if (details.shot_deflection) {
         const from = details.deflected_from;
-        const kick = details.deflected_kick === "Pass" ? "pass" : "shot";
-        const fromTxt = from ? ` from ${_label(from)}'s ${kick}` : "";
+        const block = !from ? "event.block" : details.deflected_kick === "Pass" ? "event.block_pass" : "event.block_shot";
         rows.push({ tick: t.tick, team, icon: "🛑",
-          label: `BLOCK by ${_label(pid)}${fromTxt}`, cls: "ev-deflection" });
+          label: tr(block, { who: _label(pid), from: from && _label(from) }), cls: "ev-deflection" });
         continue;
       }
       if (details.goalkeeper_save === "success") {
         const from = details.saved_from || "?";
         rows.push({ tick: t.tick, team, icon: "🛡",
-          label: `SAVE by ${_label(pid)} from ${_label(from)}`, cls: "ev-save" });
+          label: tr("event.save", { who: _label(pid), from: _label(from) }), cls: "ev-save" });
         continue;
       }
       if (details.goalkeeper_save === "blocked") {
         const from = details.saved_from || "?";
         rows.push({ tick: t.tick, team, icon: "🥅",
-          label: `PARRY by ${_label(pid)} from ${_label(from)} (loose ball)`, cls: "ev-save-blocked" });
+          label: tr("event.parry", { who: _label(pid), from: _label(from) }), cls: "ev-save-blocked" });
         continue;
       }
       // Cooldown-blocked: action="Hold" (effective), intended_action=original intent.
@@ -5275,32 +5395,24 @@ function extractEventRows(allTicksData) {
       // suppressed the action — not a defender block.
       if (result === "cooldown_blocked") {
         const intended = details.intended_action || action;
-        let icon = "⏳"; let label = "";
-        if (intended === "Shoot") {
-          icon = "🎯"; label = `SHOT by ${_label(pid)} (not ready yet)`;
-        } else if (intended === "Pass") {
-          icon = "→"; label = `PASS by ${_label(pid)} (not ready yet)`;
-        } else if (intended === "Tackle") {
-          icon = "⚔"; label = `TACKLE by ${_label(pid)} (not ready yet)`;
-        } else {
-          label = `${intended} by ${_label(pid)} (not ready yet)`;
-        }
-        rows.push({ tick: t.tick, team, icon, label, cls: "ev-blocked" });
+        const [icon, what] = { Shoot: ["🎯", "event.shot"], Pass: ["→", "event.pass"], Tackle: ["⚔", "event.tackle"] }[intended] || ["⏳", "event.action"];
+        rows.push({ tick: t.tick, team, icon, label: tr("event.not_ready", { what: tr(what, { who: _label(pid), action: intended }) }), cls: "ev-blocked" });
         continue;
       }
       if (action === "Shoot") {
         // xG + distance since issue #30; older logs fall back to power.
         const info = details.xg != null
-          ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
-          : `power ${details.effective_power || details.power || "?"}`;
+          ? tr("event.xg", { xg: Number(details.xg).toFixed(2), metres: Math.round(details.shot_distance) })
+          : tr("event.power", { power: details.effective_power || details.power || "?" });
+        const what = details.penalty_kick ? "event.penalty" : details.header ? "event.header" : "event.shot";
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `${details.penalty_kick ? "PENALTY" : details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
+          label: tr("event.with", { what: tr(what, { who: _label(pid) }), info }),
           cls: "ev-shot" });
         continue;
       }
       if (action === "Clear") {
         rows.push({ tick: t.tick, team, icon: "↗",
-          label: `${details.header ? "HEADED CLEARANCE" : "CLEARANCE"} by ${_label(pid)}`, cls: "ev-pass" });
+          label: tr(details.header ? "event.headed_clearance" : "event.clearance", { who: _label(pid) }), cls: "ev-pass" });
         continue;
       }
       if (action === "Pass") {
@@ -5308,35 +5420,33 @@ function extractEventRows(allTicksData) {
         const from = (t.player_positions || {})[pid];
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
-        const target = details.receiver ? ` to ${_label(details.receiver)}`
-          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))}\u00a0m` : "";
+        const pass = details.header ? "event.headed_pass" : details.loft ? "event.lofted_pass" : "event.pass";
+        const who = _label(pid);
         rows.push({ tick: t.tick, team, icon: "→",
-          label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
+          label: details.receiver ? tr(`${pass}_to`, { who, to: _label(details.receiver) })
+            : pos && from ? tr("event.how_far", { what: tr(pass, { who }), metres: Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1])) }) : tr(pass, { who }),
           cls: "ev-pass" });
         continue;
       }
       if (details.ball_pickup === "success") {
         rows.push({ tick: t.tick, team, icon: "●",
-          label: `PICKUP by ${_label(pid)}`, cls: "ev-pickup" });
+          label: tr("event.pickup", { who: _label(pid) }), cls: "ev-pickup" });
         continue;
       }
       if (details.ball_pickup === "failed") {
         const reason = details.reason || "?";
         rows.push({ tick: t.tick, team, icon: "○",
-          label: `PICKUP failed by ${_label(pid)} (${reason})`, cls: "ev-pickup-bad" });
+          label: tr("event.pickup_failed", { who: _label(pid), reason }), cls: "ev-pickup-bad" });
         continue;
       }
       // A foul has its own row, from the restart that follows it.
       if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
       if (action === "Tackle") {
-        let suffix = ""; let cls = "ev-tackle";
-        if (result === "controlled") { suffix = " wins the ball"; cls = "ev-tackle-good"; }
-        else if (result === "blocked") { suffix = " (loose ball)"; cls = "ev-tackle-blocked"; }
-        else if (result === "foul") suffix = `: foul${details.fouled_player ? ` on ${_label(details.fouled_player)}` : ""}`;
-        else if (result === "no_op_carrier_changed") suffix = " (too late)";
-        else if (result === "out_of_range") suffix = " (out of range)";
+        const how = result === "foul" ? (details.fouled_player ? "event.tackle_foul_on" : "event.tackle_foul")
+          : { controlled: "event.tackle_won", blocked: "event.tackle_loose", no_op_carrier_changed: "event.tackle_late", out_of_range: "event.tackle_short" }[result] || "event.tackle";
         rows.push({ tick: t.tick, team, icon: "⚔",
-          label: `TACKLE by ${_label(pid)}${suffix}`, cls });
+          label: tr(how, { who: _label(pid), on: details.fouled_player && _label(details.fouled_player) }),
+          cls: { controlled: "ev-tackle-good", blocked: "ev-tackle-blocked" }[result] || "ev-tackle" });
         continue;
       }
     }
@@ -5349,11 +5459,11 @@ function extractPhaseTransitionRows(transitions) {
   if (!transitions) return [];
   const rows = [];
   const PHASE_DISPLAY = {
-    "kick_off":     { icon: "⏱", label: "KICK-OFF",   cls: "ev-phase" },
+    "kick_off":     { icon: "⏱", label: tr("event.kick_off"),   cls: "ev-phase" },
     "in_play":      { icon: null, label: null,        cls: null },
     "goal_scored":  { icon: null, label: null,        cls: null },
-    "half_time":    { icon: "☕", label: "HALF-TIME", cls: "ev-phase-major" },
-    "full_time":    { icon: "🏁", label: "FULL-TIME", cls: "ev-phase-major" },
+    "half_time":    { icon: "☕", label: tr("event.half_time"), cls: "ev-phase-major" },
+    "full_time":    { icon: "🏁", label: tr("event.full_time"), cls: "ev-phase-major" },
     "pre_match":    { icon: null, label: null,        cls: null },
   };
   for (const pt of transitions) {
@@ -5380,7 +5490,7 @@ function renderEventRows() {
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
-    placeholder.textContent = "Nothing of this kind happened.";
+    placeholder.textContent = tr("match.nothing");
     eventList.appendChild(placeholder);
     return;
   }
@@ -5392,7 +5502,7 @@ function renderEventRows() {
 
     const tEl = document.createElement("span"); tEl.className = "t";
     tEl.textContent = _matchMinute(ev.tick);
-    tEl.title = `Tick ${ev.tick}`;
+    tEl.title = tr("match.tick", { n: ev.tick });
     const iEl = document.createElement("span"); iEl.className = "ico";
     iEl.textContent = ev.icon || "•";
     const txtEl = document.createElement("span"); txtEl.className = "txt";
@@ -5477,7 +5587,7 @@ function _showGoalFx(ev) {
   goalFlash.style.animation = "";
   goalChyron.hidden = false;
   goalChyron.querySelector(".word").className = `word ${side}`;
-  goalChyron.querySelector(".word").textContent = "GOAL";
+  goalChyron.querySelector(".word").textContent = tr("match.goal");
   goalChyron.querySelector(".sub").textContent = ev.label;
   goalChyron.style.animation = "none"; void goalChyron.offsetWidth;
   goalChyron.style.animation = "";
@@ -5489,9 +5599,9 @@ function _showGoalFx(ev) {
 const STOP_SHOW_MS = 2600;
 const WHISTLE_HOLD_MS = 900;   // the taker is quick: hold so the notice is read
 const RESTART_NAMES = {
-  free_kick_foul: "Free kick", free_kick_offside: "Free kick", penalty_kick: "Penalty",
-  throw_in: "Throw-in", corner_kick: "Corner", goal_kick: "Goal kick",
-  dropped_ball: "Dropped ball",
+  free_kick_foul: "stop.free_kick", free_kick_offside: "stop.free_kick", penalty_kick: "stop.penalty",
+  throw_in: "stop.throw_in", corner_kick: "stop.corner", goal_kick: "stop.goal_kick",
+  dropped_ball: "stop.dropped_ball",
 };
 let _stops = [];
 let _stopTimer = 0;
@@ -5510,18 +5620,18 @@ function _indexStops(ticks) {
       _labelTick = t.tick;
       if (d.foul) {
         const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
-        stop.what = "Foul";
-        stop.who = _label(d.offender_id) + (offence ? ` on ${_label(offence.details.fouled_player)}` : "");
+        stop.what = tr("stop.foul");
+        stop.who = offence ? tr("stop.on", { who: _label(d.offender_id), on: _label(offence.details.fouled_player) }) : _label(d.offender_id);
         stop.card = d.card || null;
-        if (d.sent_off) stop.who += ", sent off";
+        if (d.sent_off) stop.who = tr("stop.sent_off", { who: stop.who });
       } else if (d.offside) {
-        stop.what = "Offside";
+        stop.what = tr("stop.offside");
         stop.who = _label(d.offender_id);
       } else if (d.out_of_bounds) {
-        stop.what = d.over_bar ? "Over the bar" : "Out of play";
+        stop.what = tr(d.over_bar ? "stop.over_bar" : "stop.out");
         stop.whistle = false;
       } else if (d.injury_stoppage) {
-        stop.what = "Injury";
+        stop.what = tr("stop.injury");
         stop.who = _label(d.injured_player);
       } else continue;
       _stops.push(stop);
@@ -5546,9 +5656,9 @@ function _showStop(stop) {
   const card = stopNotice.querySelector(".card");
   card.hidden = !stop.card;
   card.className = `card ${stop.card || ""}`;
-  card.setAttribute("aria-label", `${stop.card} card`);
+  card.setAttribute("aria-label", stop.card ? tr(stop.card === "red" ? "event.red_card" : "event.yellow_card") : "");
   stopNotice.querySelector(".next").className = `next ${side}`;
-  stopNotice.querySelector(".restart").textContent = stop.next;
+  stopNotice.querySelector(".restart").textContent = tr(stop.next);
   stopNotice.querySelector(".team").textContent = (side === "a" ? teamAName : teamBName).textContent;
   // Flat view: stay off the half of the pitch where play stopped.
   stopNotice.classList.toggle("low", !_view3D && !!stop.spot && stop.spot[1] < FIELD_H / 2);
@@ -5576,7 +5686,7 @@ function renderScrubMarkers() {
     const side = ev.team === "team_a" ? "a" : "b";
     m.className = `scrub-marker goal ${side}`;
     m.style.left = `${pct}%`;
-    m.title = `GOAL · T${ev.tick}`;
+    m.title = `${tr("match.goal")} · ${_matchMinute(ev.tick)}`;
     scrubMarkers.appendChild(m);
   }
 }
@@ -5589,8 +5699,7 @@ function renderScrubMarkers() {
 function _matchTitle(id) {
   const [, kind, stage, match] = /^(cup|league|series)-.*?-(?:[RD](\d+))?M(\d+)$/i.exec(id) || [];
   if (!kind) return id || "—";
-  return { cup: `Cup, round ${stage}, match ${match}`, league: `League, matchday ${stage}, match ${match}`,
-           series: `Series, match ${match}` }[kind.toLowerCase()];
+  return tr(`match.of_${kind.toLowerCase()}`, { stage, match });
 }
 
 function _deriveSeed(matchId) {
@@ -5603,7 +5712,10 @@ function _deriveSeed(matchId) {
  * Load match data from parsed meta + ticks arrays.
  * Called by: file loader (after folder pick), or from bootstrap() when the file contains a match.
  */
+let _shown = null;       // { meta, ticks } of the match on the screen
 function startFromData(meta, ticks) {
+  _shown = { meta, ticks };
+  Lang.setNames(meta.names);
   // ── Meta ──────────────────────────────────────────────────────────────
   _matchId = meta.match_id || '';
   _seed = (meta.seed !== undefined && meta.seed !== null)
@@ -5687,13 +5799,28 @@ async function bootstrap() {
     pick.style.display = '';
     const el = document.getElementById('loader-error');
     el.textContent = typeof DecompressionStream === 'undefined'
-      ? 'This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.'
-      : `This replay could not be read: ${error.message}`;
+      ? tr("viewer.old_browser")
+      : tr("viewer.unreadable", { error: error.message });
     el.classList.add('visible');
   }
 }
 
 window.startFromData = startFromData;
+
+// Another language: the texts of the page, then the match again from its data, at the same moment.
+const languageSelect = document.getElementById('language-select');
+languageSelect.innerHTML = Lang.all().map(([code, name]) => `<option value="${code}"${code === Lang.code ? ' selected' : ''}>${name}</option>`).join('');
+languageSelect.addEventListener('change', () => {
+  Lang.choose(languageSelect.value);
+  Lang.apply();
+  const [tick, level] = [currentTick, _level];
+  _setFeedCollapsed(document.getElementById('event-log-sidebar').classList.contains('collapsed'));
+  if (!_shown) return;
+  _playerLabels = {};
+  startFromData(_shown.meta, _shown.ticks);
+  _setLevel(level);
+  _goTo(tick);
+});
 bootstrap();
 
 // Public export for testability
@@ -5723,7 +5850,7 @@ function readFileText(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = e => resolve(e.target.result);
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.onerror = () => reject(new Error(tr('viewer.file_failed', { file: file.name })));
     reader.readAsText(file);
   });
 }
@@ -5736,8 +5863,8 @@ function showLoaderError(msg) {
 async function loadMatchFromFiles(fileList) {
   const { meta: metaFile, events: eventsFile } = extractMatchFiles(fileList);
 
-  if (!metaFile) { showLoaderError('meta.json not found in selected folder'); return; }
-  if (!eventsFile) { showLoaderError('events.jsonl not found in selected folder'); return; }
+  if (!metaFile) { showLoaderError(tr('viewer.not_in_folder', { file: 'meta.json' })); return; }
+  if (!eventsFile) { showLoaderError(tr('viewer.not_in_folder', { file: 'events.jsonl' })); return; }
 
   try {
     const [metaText, eventsText] = await Promise.all([
@@ -5750,7 +5877,7 @@ async function loadMatchFromFiles(fileList) {
 
     window.startFromData(meta, ticks);
   } catch (err) {
-    showLoaderError(`Error loading match: ${err.message}`);
+    showLoaderError(tr('viewer.load_error', { error: err.message }));
   }
 }
 
@@ -5803,7 +5930,7 @@ if (dropZone) {
     if (files.length > 0) {
       loadMatchFromFiles(files);
     } else {
-      showLoaderError('No files found in dropped folder');
+      showLoaderError(tr('viewer.empty_folder'));
     }
   });
 }

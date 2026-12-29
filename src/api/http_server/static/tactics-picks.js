@@ -32,7 +32,7 @@ let guide = null;
 /** Groups of topics from the soccer-tactics skill. */
 export async function loadGuide() {
   if (guide) return guide;
-  const response = await fetch('/api/tactics');
+  const response = await fetch(`/api/tactics?lang=${Lang.code}`);
   if (!response.ok) throw new Error(`Server returned ${response.status}`);
   guide = (await response.json()).groups;
   return guide;

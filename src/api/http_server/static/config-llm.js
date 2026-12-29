@@ -31,17 +31,17 @@ function validateProvider(providerData) {
   const errors = {};
 
   if (!providerData.url || !providerData.url.trim()) {
-    errors.url = 'URL is required';
+    errors.url = tr('llm.url_required');
   } else {
     try {
       new URL(providerData.url);
     } catch (e) {
-      errors.url = 'Must be a valid URL';
+      errors.url = tr('llm.url_invalid');
     }
   }
 
   if (!providerData.model || !providerData.model.trim()) {
-    errors.model = 'Model is required';
+    errors.model = tr('llm.model_required');
   }
 
   return { valid: Object.keys(errors).length === 0, errors };
@@ -85,7 +85,7 @@ function renderLLMTab() {
   // Render custom providers (continuing letter sequence)
   const customHTML = customProviders.length > 0 ? `
     <div class="ap-section" style="margin-top:32px;margin-bottom:18px">
-      <span>Custom Providers</span>
+      <span>${tr('llm.custom')}</span>
       <span class="rule"></span>
     </div>
     ${customProviders.map(([providerName, providerData]) => {
@@ -100,7 +100,7 @@ function renderLLMTab() {
       <div class="row-label"></div>
       <div class="row-wide">
         <button class="btn btn-secondary" type="button" id="add-custom-provider-btn">
-          + Add Custom Provider
+          ${tr('llm.add')}
         </button>
       </div>
     </div>
@@ -129,17 +129,17 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
     let sourceLabel;
     switch (keyStatus) {
       case 'env_overridden':
-        sourceLabel = `Source: env var (${providerName.toUpperCase()}_API_KEY) — overrides secrets file`;
+        sourceLabel = tr('llm.source_env_first', { name: `${providerName.toUpperCase()}_API_KEY` });
         break;
       case 'set':
         if (_hasEnvVar(providerName)) {
-          sourceLabel = `Source: env var (${providerName.toUpperCase()}_API_KEY)`;
+          sourceLabel = tr('llm.source_env', { name: `${providerName.toUpperCase()}_API_KEY` });
         } else {
-          sourceLabel = 'Source: secrets file';
+          sourceLabel = tr('llm.source_file');
         }
         break;
       default:
-        sourceLabel = 'Source: not set';
+        sourceLabel = tr('llm.source_none');
     }
 
     // Build the model <option> list. Three cases:
@@ -151,11 +151,11 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
     const savedModel = providerData.model || '';
     let modelsHTML;
     if (models.length === 0) {
-      modelsHTML = `<option value="${savedModel}" selected>${savedModel || 'Test connection to load models'}</option>`;
+      modelsHTML = `<option value="${savedModel}" selected>${savedModel || tr('llm.load_models')}</option>`;
     } else {
       const savedInList = !savedModel || models.includes(savedModel);
       const savedFallback = (savedModel && !savedInList)
-        ? `<option value="${savedModel}" selected>${savedModel} (saved — not in current list)</option>`
+        ? `<option value="${savedModel}" selected>${tr('strategies.saved_model', { model: savedModel })}</option>`
         : '';
       modelsHTML = savedFallback + models.map(model =>
         `<option value="${model}" ${model === savedModel ? 'selected' : ''}>${model}</option>`
@@ -171,7 +171,7 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
     // Add remove button for custom providers
     const removeButton = isCustom ? `
       <button class="btn btn-text" type="button" style="margin-left:auto;font-size:11px;color:var(--text-muted)"
-              data-action="remove-provider" data-provider="${providerName}">Remove</button>
+              data-action="remove-provider" data-provider="${providerName}">${tr('common.remove')}</button>
     ` : '';
 
     return `
@@ -179,12 +179,12 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
         <div class="ap-section" style="margin-top:0;margin-bottom:18px;display:flex;align-items:center">
           <span>${sectionLetter}. ${displayName}</span>
           <span class="rule"></span>
-          <span class="dot-status warn" id="status-${providerName}" style="font-size:11px">Not tested</span>
+          <span class="dot-status warn" id="status-${providerName}" style="font-size:11px">${tr('llm.untested')}</span>
           ${removeButton}
         </div>
 
         <div class="form-row">
-          <div class="row-label"><label for="field-${providerName}-key">API key</label></div>
+          <div class="row-label"><label for="field-${providerName}-key">${tr('llm.key')}</label></div>
           <div class="row-wide" style="max-width:520px">
             <div class="ipt-cluster">
               <input
@@ -198,9 +198,9 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
                 placeholder="${keyPlaceholder}"
               />
               <button class="ipt-btn" type="button" ${buttonsDisabled}
-                      data-provider="${providerName}" data-action="reveal" aria-pressed="false">Reveal</button>
+                      data-provider="${providerName}" data-action="reveal" aria-pressed="false">${tr('llm.reveal')}</button>
               <button class="ipt-btn" type="button" ${buttonsDisabled}
-                      data-provider="${providerName}" data-action="clear">Clear</button>
+                      data-provider="${providerName}" data-action="clear">${tr('squad.clear')}</button>
             </div>
             <div class="help" style="margin-top:6px" id="source-${providerName}">${sourceLabel}</div>
           </div>
@@ -223,7 +223,7 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
         </div>
 
         <div class="form-row">
-          <div class="row-label"><label for="field-${providerName}-model">Model</label></div>
+          <div class="row-label"><label for="field-${providerName}-model">${tr('strategies.model')}</label></div>
           <div class="row-wide" style="max-width:260px">
             <select
               id="field-${providerName}-model"
@@ -239,11 +239,11 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
         </div>
 
         <div class="form-row">
-          <div class="row-label">Connection test</div>
+          <div class="row-label">${tr('llm.test_label')}</div>
           <div class="row-wide" style="display:flex;gap:14px;align-items:center">
             <button class="btn btn-primary test-connection-btn" type="button"
-                    data-provider="${providerName}">Test connection</button>
-            <span class="dot-status warn" id="test-result-${providerName}">Not tested</span>
+                    data-provider="${providerName}">${tr('llm.test')}</button>
+            <span class="dot-status warn" id="test-result-${providerName}">${tr('llm.untested')}</span>
           </div>
         </div>
       </section>
@@ -364,14 +364,14 @@ function handleSecretReveal(provider) {
   if (input.type === 'password') {
     // Reveal
     input.type = 'text';
-    btn.textContent = 'Hide';
+    btn.textContent = tr('llm.hide');
     btn.setAttribute('aria-pressed', 'true');
 
     // Start auto-rehide timer
     startRevealTimer(provider);
 
     // Announce to screen readers
-    announceToScreenReader('API key revealed');
+    announceToScreenReader(tr('llm.revealed'));
   } else {
     // Hide
     hideSecretInput(provider);
@@ -385,14 +385,14 @@ function hideSecretInput(provider) {
   if (!input || !btn) return;
 
   input.type = 'password';
-  btn.textContent = 'Reveal';
+  btn.textContent = tr('llm.reveal');
   btn.setAttribute('aria-pressed', 'false');
 
   // Clear timer
   clearRevealTimer(provider);
 
   // Announce to screen readers
-  announceToScreenReader('API key hidden');
+  announceToScreenReader(tr('llm.hidden'));
 }
 
 function startRevealTimer(provider) {
@@ -436,11 +436,11 @@ function showClearConfirmModal(provider, displayName, onConfirm) {
   modal.className = 'confirm-modal clear-secret-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Clear ${displayName} API key?</h3>
-      <p class="modal-body">Save will write the secrets file without it.</p>
+      <h3 class="modal-title">${tr('llm.clear', { name: displayName })}</h3>
+      <p class="modal-body">${tr('llm.clear_body')}</p>
       <div class="modal-actions">
-        <button class="btn modal-cancel-btn">Cancel</button>
-        <button class="btn btn-danger modal-confirm-btn">Clear</button>
+        <button class="btn modal-cancel-btn">${tr('common.cancel')}</button>
+        <button class="btn btn-danger modal-confirm-btn">${tr('squad.clear')}</button>
       </div>
     </div>
   `;
@@ -476,9 +476,9 @@ async function handleTestConnection(provider) {
   // Update both indicators (connection-row + panel header) in lockstep so
   // the panel header always reflects the latest test outcome.
   const originalText = btn.textContent;
-  btn.textContent = 'Testing…';
+  btn.textContent = tr('llm.testing');
   btn.disabled = true;
-  _setProviderTestStatus(provider, 'warn', 'Testing…');
+  _setProviderTestStatus(provider, 'warn', tr('llm.testing'));
 
   try {
     const apiBase = window.shell ? window.shell.getApiBase() : `${window.location.protocol}//${window.location.host}`;
@@ -524,14 +524,14 @@ async function handleTestConnection(provider) {
       }
 
       _setProviderTestStatus(provider, 'ok',
-        `Last tested ${getRelativeTime(result.timestamp)} — OK (${result.latency_ms}ms, ${(result.models || []).length} models)`);
+        tr('llm.tested', { ms: result.latency_ms, n: (result.models || []).length }));
     } else {
-      _setProviderTestStatus(provider, 'err', result.error || 'Connection failed');
+      _setProviderTestStatus(provider, 'err', Lang.message(result.said || result.error || result.detail) || tr('llm.failed'));
     }
 
   } catch (error) {
     console.error(`[config-llm] Test connection failed for ${provider}:`, error);
-    _setProviderTestStatus(provider, 'err', 'Test failed — check network connection');
+    _setProviderTestStatus(provider, 'err', tr('llm.test_failed'));
   }
 
   // Re-query the button — renderLLMTab() above may have replaced the DOM node,
@@ -545,7 +545,7 @@ async function handleTestConnection(provider) {
 
 function handleAddCustomProvider() {
   // Prompt for provider name
-  const providerName = window.prompt('Enter a name for the custom provider (e.g., "ollama", "my-vllm"):');
+  const providerName = window.prompt(tr('llm.name_ask'));
 
   if (!providerName) return; // User cancelled
 
@@ -554,12 +554,12 @@ function handleAddCustomProvider() {
 
   // Check if name already exists or conflicts with built-in providers
   if (BUILTIN_PROVIDERS.has(sanitizedName)) {
-    alert(`"${sanitizedName}" is a built-in provider. Please choose a different name.`);
+    alert(tr('llm.builtin', { name: sanitizedName }));
     return;
   }
 
   if (currentValues[sanitizedName]) {
-    alert(`A provider named "${sanitizedName}" already exists.`);
+    alert(tr('llm.exists', { name: sanitizedName }));
     return;
   }
 
@@ -584,7 +584,7 @@ function handleAddCustomProvider() {
 
 function handleRemoveProvider(providerName) {
   // Confirm removal
-  if (!confirm(`Remove provider "${providerName}"? This cannot be undone.`)) {
+  if (!confirm(tr('llm.remove', { name: providerName }))) {
     return;
   }
 
@@ -615,16 +615,6 @@ function _setProviderTestStatus(provider, state, text) {
     el.textContent = text;
     if (id.startsWith('status-')) el.style.fontSize = '11px';
   });
-}
-
-function getRelativeTime(timestamp) {
-  const now = Date.now() / 1000;
-  const diff = now - timestamp;
-
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
 }
 
 function announceToScreenReader(message) {
@@ -812,7 +802,7 @@ function reset() {
 /**
  * Return a snapshot of the availableModels cache.
  * { providerName: ['model-a', 'model-b', ...] }
- * Populated when the user clicks "Test connection" in the LLM config tab.
+ * Populated when the user clicks tr('llm.test') in the LLM config tab.
  */
 function getAvailableModels() {
   return availableModels;
@@ -820,7 +810,7 @@ function getAvailableModels() {
 
 /**
  * Fetch the model list for a provider by calling POST /api/config/llm/test.
- * Uses the server-side stored key + URL (same as clicking "Test connection").
+ * Uses the server-side stored key + URL (same as clicking tr('llm.test')).
  * Returns { ok: true, models: [...] } on success, { ok: false, error: '...' } on failure.
  * Also populates availableModels[providerName] on success.
  * @param {string} providerName
@@ -853,7 +843,7 @@ async function fetchModelsForProvider(providerName) {
       availableModels[providerName] = result.models;
       return { ok: true, models: result.models };
     }
-    return { ok: false, error: result.error || 'Test failed' };
+    return { ok: false, error: Lang.message(result.said || result.error) || tr('llm.failed') };
   } catch (e) {
     return { ok: false, error: String(e) };
   }

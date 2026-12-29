@@ -5,6 +5,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from src.languages import say
+
 STRATEGY = r"^[A-Za-z0-9_-]{1,64}$"
 TEAM = r"^[a-z0-9_-]{1,64}$"
 
@@ -22,5 +24,5 @@ class EntrantPayload(BaseModel):
     @model_validator(mode="after")
     def _somebody(self) -> "EntrantPayload":
         if not self.team and not self.strategy:
-            raise ValueError("choose a team or a strategy")
+            raise ValueError(say("entrant.none", "Choose a team or a strategy"))
         return self

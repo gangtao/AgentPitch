@@ -95,7 +95,7 @@
     try {
       const resp = await fetch(`/api/match/stats?match_id=${encodeURIComponent(matchId)}`);
       if (resp.status === 409) {
-        _renderError(panel, 'Match still in progress — stats available after completion.');
+        _renderError(panel, tr('stats.in_progress'));
         return;
       }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -103,7 +103,7 @@
       _renderStats(panel, _statsCache);
     } catch (err) {
       console.error('[match-stats.js] fetch failed:', err);
-      _renderError(panel, 'Could not load match statistics.');
+      _renderError(panel, tr('stats.failed'));
     } finally {
       _fetching = false;
     }
@@ -123,7 +123,7 @@
   // ── Rendering ─────────────────────────────────────────────────────────────
 
   function _renderLoading(panel) {
-    panel.innerHTML = '<div class="stats-loading">Computing statistics…</div>';
+    panel.innerHTML = `<div class="stats-loading">${tr('stats.computing')}</div>`;
   }
 
   function _renderError(panel, msg) {
@@ -138,7 +138,7 @@
 
     panel.innerHTML = `
       <div class="stats-panel-header">
-        <span>MATCH STATISTICS</span>
+        <span>${tr('stats.title')}</span>
       </div>
       <div class="stats-panel-body">
         ${_teamSummaryHtml(ta, tb)}
@@ -149,42 +149,42 @@
 
   function _teamSummaryHtml(ta, tb) {
     const rows = [
-      ['Possession',    _pct(ta.possession_pct),       _pct(tb.possession_pct)],
-      ['Goals',         ta.goals ?? 0,                  tb.goals ?? 0],
-      ['Assists',       ta.assists ?? 0,                tb.assists ?? 0],
-      ['Shots',         ta.shots ?? 0,                  tb.shots ?? 0],
-      ['Shots on target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
-      ['Expected goals (xG)', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
-      ['Passes', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
-      ['Injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
-      ['Substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
-      ['Clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
-      ['Tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
-      ['Tackles won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
-      ['Dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
-      ['Dribbles won',  ta.dribbles_successful ?? 0,     tb.dribbles_successful ?? 0],
-      ['Saves held', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
-      ['Saves parried', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
-      ['Corners',       ta.oob_corners ?? 0,             tb.oob_corners ?? 0],
-      ['Throw-ins',     ta.oob_throw_ins ?? 0,           tb.oob_throw_ins ?? 0],
-      ['Goal kicks',    ta.oob_goal_kicks ?? 0,          tb.oob_goal_kicks ?? 0],
-      ['Offsides',      ta.offsides ?? 0,                tb.offsides ?? 0],
+      ['stats.possession',    _pct(ta.possession_pct),       _pct(tb.possession_pct)],
+      ['stats.goals',         ta.goals ?? 0,                  tb.goals ?? 0],
+      ['stats.assists',       ta.assists ?? 0,                tb.assists ?? 0],
+      ['stats.shots',         ta.shots ?? 0,                  tb.shots ?? 0],
+      ['stats.on_target', ta.shots_on_target ?? 0,      tb.shots_on_target ?? 0],
+      ['stats.xg', (ta.xg ?? 0).toFixed(2),  (tb.xg ?? 0).toFixed(2)],
+      ['stats.passes', ta.passes_attempted ?? 0,   tb.passes_attempted ?? 0],
+      ['stats.injuries',      ta.injuries ?? 0,                tb.injuries ?? 0],
+      ['stats.substitutions', ta.substitutions ?? 0,           tb.substitutions ?? 0],
+      ['stats.clearances',    ta.clearances ?? 0,              tb.clearances ?? 0],
+      ['stats.tackles',       ta.tackles_attempted ?? 0,       tb.tackles_attempted ?? 0],
+      ['stats.tackles_won',   ta.tackles_successful ?? 0,      tb.tackles_successful ?? 0],
+      ['stats.dribbles',      ta.dribbles_attempted ?? 0,      tb.dribbles_attempted ?? 0],
+      ['stats.dribbles_won',  ta.dribbles_successful ?? 0,     tb.dribbles_successful ?? 0],
+      ['stats.saves_held', ta.gk_saves_caught ?? 0,    tb.gk_saves_caught ?? 0],
+      ['stats.saves_parried', ta.gk_saves_parried ?? 0,  tb.gk_saves_parried ?? 0],
+      ['stats.corners',       ta.oob_corners ?? 0,             tb.oob_corners ?? 0],
+      ['stats.throw_ins',     ta.oob_throw_ins ?? 0,           tb.oob_throw_ins ?? 0],
+      ['stats.goal_kicks',    ta.oob_goal_kicks ?? 0,          tb.oob_goal_kicks ?? 0],
+      ['stats.offsides',      ta.offsides ?? 0,                tb.offsides ?? 0],
       // Issue #38 (IFAB Law 12): fouls, cards, penalties.
-      ['Fouls',         ta.fouls ?? 0,                   tb.fouls ?? 0],
-      ['Yellow cards',  ta.yellow_cards ?? 0,            tb.yellow_cards ?? 0],
-      ['Red cards',     ta.red_cards ?? 0,               tb.red_cards ?? 0],
-      ['Penalties (scored)',
+      ['stats.fouls',         ta.fouls ?? 0,                   tb.fouls ?? 0],
+      ['stats.yellow_cards',  ta.yellow_cards ?? 0,            tb.yellow_cards ?? 0],
+      ['stats.red_cards',     ta.red_cards ?? 0,               tb.red_cards ?? 0],
+      ['stats.penalties',
         `${ta.penalties_scored ?? 0}/${ta.penalties_awarded ?? 0}`,
         `${tb.penalties_scored ?? 0}/${tb.penalties_awarded ?? 0}`],
     ];
     // decide() failed and the player stood still: nobody needs a row of zeros about it.
     if (ta.callback_failures || tb.callback_failures) {
-      rows.push(['Errors in the strategy', ta.callback_failures ?? 0, tb.callback_failures ?? 0, true]);
+      rows.push(['stats.errors', ta.callback_failures ?? 0, tb.callback_failures ?? 0, true]);
     }
 
     const rowsHtml = rows.map(([label, aVal, bVal, isError]) => `
       <tr>
-        <td>${_esc(label)}</td>
+        <td>${tr(label)}</td>
         <td class="${isError ? 'val-error' : 'val-a'}">${_esc(aVal)}</td>
         <td class="${isError ? 'val-error' : 'val-b'}">${_esc(bVal)}</td>
       </tr>
@@ -192,13 +192,13 @@
 
     return `
       <div class="stats-team-section">
-        <div class="stats-section-label">Teams</div>
-        <table class="stats-team-table" aria-label="Team statistics">
+        <div class="stats-section-label">${tr('nav.teams')}</div>
+        <table class="stats-team-table" aria-label="${tr('stats.team_table')}">
           <thead>
             <tr>
               <th></th>
-              <th class="col-a">${_esc(ta.name || 'Home')}</th>
-              <th class="col-b">${_esc(tb.name || 'Away')}</th>
+              <th class="col-a">${_esc(ta.name ? Lang.team(ta.name) : tr('common.home'))}</th>
+              <th class="col-b">${_esc(tb.name ? Lang.team(tb.name) : tr('common.away'))}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -217,43 +217,44 @@
 
     return `
       <div class="stats-players-section">
-        <div class="stats-section-label">Players</div>
-        ${_teamPlayerTableHtml('team_a', teamLabels.team_a || 'Home', teamAPlayers)}
-        ${_teamPlayerTableHtml('team_b', teamLabels.team_b || 'Away', teamBPlayers)}
+        <div class="stats-section-label">${tr('stats.players')}</div>
+        ${_teamPlayerTableHtml('team_a', teamLabels.team_a, teamAPlayers)}
+        ${_teamPlayerTableHtml('team_b', teamLabels.team_b, teamBPlayers)}
       </div>
     `;
   }
 
-  // title, what it means, value of a player
+  // name (its title and meaning are texts), value of a player
   const COLUMNS = [
-    ['Min', 'Minutes played, for a match of 90 (↑ came on)', (p, full) => (p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / full))],
-    ['G', 'Goals', (p) => p.goals ?? 0],
-    ['A', 'Assists', (p) => p.assists ?? 0],
-    ['Sh', 'Shots', (p) => p.shots ?? 0],
-    ['SoT', 'Shots on target', (p) => p.shots_on_target ?? 0],
-    ['Pass', 'Passes', (p) => p.passes_attempted ?? 0],
-    ['Tkl', 'Tackles: won / all', (p) => `${p.tackles_successful ?? 0}/${p.tackles_attempted ?? 0}`],
-    ['Drb', 'Dribbles: won / all', (p) => `${p.dribbles_successful ?? 0}/${p.dribbles_attempted ?? 0}`],
-    ['Sav', 'Saves: held / all', (p) => (p.role === 'GK' ? `${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}` : '—')],
-    ['Fls', 'Fouls', (p) => p.fouls ?? 0],
-    ['Cards', 'Yellow and red cards', (p) => '🟨'.repeat(p.yellow_cards ?? 0) + '🟥'.repeat(p.red_cards ?? 0) || '—'],
-    ['Dist', 'Distance run', (p) => (p.distance_run == null ? '—' : `${p.distance_run.toFixed(0)} m`)],
+    ['minutes', (p, full) => (p.ticks_played == null ? '—' : Math.round(90 * p.ticks_played / full))],
+    ['goals', (p) => p.goals ?? 0],
+    ['assists', (p) => p.assists ?? 0],
+    ['shots', (p) => p.shots ?? 0],
+    ['on_target', (p) => p.shots_on_target ?? 0],
+    ['passes', (p) => p.passes_attempted ?? 0],
+    ['tackles', (p) => `${p.tackles_successful ?? 0}/${p.tackles_attempted ?? 0}`],
+    ['dribbles', (p) => `${p.dribbles_successful ?? 0}/${p.dribbles_attempted ?? 0}`],
+    ['saves', (p) => (p.role === 'GK' ? `${p.gk_saves_caught ?? 0}/${(p.gk_saves_caught ?? 0) + (p.gk_saves_parried ?? 0)}` : '—')],
+    ['fouls', (p) => p.fouls ?? 0],
+    ['cards', (p) => '🟨'.repeat(p.yellow_cards ?? 0) + '🟥'.repeat(p.red_cards ?? 0) || '—'],
+    ['distance', (p) => (p.distance_run == null ? '—' : tr('stats.metres', { n: p.distance_run.toFixed(0) }))],
   ];
-  const ERRORS = ['Err', 'Errors in the strategy: the player stood still instead', (p) => p.callback_failures ?? 0];
+  const ERRORS = ['errors', (p) => p.callback_failures ?? 0];
 
-  function _teamPlayerTableHtml(teamId, label, entries) {
+  function _teamPlayerTableHtml(teamId, teamName, entries) {
+    const label = teamName ? Lang.team(teamName) : tr(teamId === 'team_a' ? 'common.home' : 'common.away');
     // Issue #101: playing time scaled so that a full match reads 90.
     const full = Math.max(1, ...entries.map(([, p]) => p.ticks_played ?? 0));
     const columns = entries.some(([, p]) => p.callback_failures) ? [...COLUMNS, ERRORS] : COLUMNS;
 
     const rowsHtml = entries.map(([pid, p]) => {
       const number = `#${p.number || pid.split('_').pop()}`;
-      const name = (p.name ? `${p.name} ${number}` : number) + (p.started === false ? ' ↑' : '');
+      const name = (p.name ? `${Lang.player(p.name, teamName)} ${number}` : number) + (p.started === false ? ' ↑' : '');
       return `
         <tr>
           <th scope="row" title="${_esc(name)}">${_esc(name)}</th>
-          <td class="role-cell">${_esc(p.role)}</td>
-          ${columns.map(([, , value]) => { const v = value(p, full); return `<td${v === '—' || v === 0 || v === '0/0' ? ' class="val-none"' : ''}>${v}</td>`; }).join('')}
+          <td class="role-cell">${_esc(Lang.or(`squad.role_short.${p.role}`, p.role))}</td>
+          ${columns.map(([, value]) => { const v = value(p, full); return `<td${v === '—' || v === 0 || v === '0/0' ? ' class="val-none"' : ''}>${v}</td>`; }).join('')}
         </tr>
       `;
     }).join('');
@@ -261,11 +262,11 @@
     return `
       <details class="stats-team-detail" open>
         <summary><span class="team-label-${teamId.slice(-1)}">${_esc(label)}</span></summary>
-        <table class="stats-player-table" aria-label="Players of ${_esc(label)}">
+        <table class="stats-player-table" aria-label="${tr('stats.players_of', { team: _esc(label) })}">
           <thead>
             <tr>
-              <th class="player-col">Player</th><th class="role-col">Role</th>
-              ${columns.map(([title, meaning]) => `<th title="${_esc(meaning)}">${title}</th>`).join('')}
+              <th class="player-col">${tr('stats.player')}</th><th class="role-col">${tr('stats.role')}</th>
+              ${columns.map(([name]) => `<th title="${tr(`stats.meaning.${name}`)}">${tr(`stats.column.${name}`)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>

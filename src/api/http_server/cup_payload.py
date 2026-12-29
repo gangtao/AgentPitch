@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from src.languages import say
+
 from src.api.http_server.entrant_payload import EntrantPayload
 
 
@@ -47,14 +49,14 @@ class StartCupPayload(BaseModel):
     @classmethod
     def _validate_bracket_size(cls, v: int) -> int:
         if v not in {4, 8, 16, 32}:
-            raise ValueError("bracket_size must be 4, 8, 16, or 32")
+            raise ValueError(say("cup.size", "bracket_size must be 4, 8, 16, or 32"))
         return v
 
     @field_validator("name")
     @classmethod
     def _validate_name(cls, v: str) -> str:
         if not v or len(v) > 64:
-            raise ValueError("name must be 1-64 characters")
+            raise ValueError(say("name.length", "name must be 1-64 characters"))
         return v
 
     @model_validator(mode="after")

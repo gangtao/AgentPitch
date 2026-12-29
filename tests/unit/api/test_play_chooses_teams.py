@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.lang import speak
+
 STATIC = Path("src/api/http_server/static")
 PLAY = ("matches-start", "arena", "cup", "league", "config-match")
 
@@ -25,8 +27,8 @@ def run():
         text = (STATIC / name).read_text(encoding="utf-8")
         return re.sub(r"^export ", "", re.sub(r"^import .*$", "", text, flags=re.M), flags=re.M)
 
-    context = quickjs.Context()
-    context.eval(code("list-row.js").split("const STATUS")[0] + code("entrants.js"))
+    context = speak(quickjs.Context())
+    context.eval(code("list-row.js").split("export function statusPill")[0] + code("entrants.js"))
     context.eval(f"library = {{ teams: {json.dumps(TEAMS)} }};")
     return lambda script: json.loads(context.eval(f"JSON.stringify({script})"))
 
@@ -50,12 +52,12 @@ def test_what_a_team_plays_stands_beside_it(run):
 def test_a_team_without_a_strategy_says_so_and_cannot_start(run, slug, reason):
     html = run(f"playsHtml('{slug}')")
     assert reason in html and f'href="#/config/teams/{slug}"' in html and "baseline" not in html
-    assert reason in run(f"sideProblem('the home team', {{ team: '{slug}' }})")
+    assert reason in run(f"sideProblem('a', {{ team: '{slug}' }})")
 
 
 def test_who_can_play(run):
-    assert run("sideProblem('the home team', { team: 'otters' })") == ""
-    assert run("sideProblem('the home team', { team: '' })") == "Choose the home team."
+    assert run("sideProblem('a', { team: 'otters' })") == ""
+    assert run("sideProblem('a', { team: '' })") == "Choose the home team."
     assert run("['press', 'code', 'baseline', 'moon'].map((s) => teamsWith(s).map((t) => t.slug))") == [["otters"], ["herons"], [], []]
 
 

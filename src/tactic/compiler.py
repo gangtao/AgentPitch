@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from src.languages import Message, say
 from src.tactic.presets import FORMATIONS, GROUPS, ROLES, STYLES
 from src.tactic.settings import NUMBERS, OPPONENTS, PLAYER, TEAM, Setting
 
@@ -33,16 +34,22 @@ class TacticError(ValueError):
     """The description cannot be used; the message says where and why."""
 
 
-def _fail(where: str, what: str) -> None:
-    raise TacticError(f"{where}: {what}" if where else what)
+def _fail(where: str, what: Message) -> None:
+    raise TacticError(say("tactic.at", "{where}: {problem}", where=where, problem=what) if where else what)
+
+
+# What a word in a description can be: `kind` of _known.
+KINDS = {word: say(f"tactic.kind.{word}", word) for word in (
+    "entry", "setting", "option", "number", "formation", "place", "role", "style", "restart", "condition", "score")}
+KINDS["opponent"] = say("tactic.kind.opponent", "opponent (a shirt number also works)")
 
 
 def _known(value: Any, known, where: str, kind: str) -> str:
     """`value` if it is one of `known`, otherwise an error that names the nearest."""
     if isinstance(value, bool) or not isinstance(value, str) or value not in known:
         near = difflib.get_close_matches(str(value), list(known), 1, 0.5)
-        hint = f"did you mean '{near[0]}'?" if near else f"choose from {', '.join(known)}"
-        _fail(where, f"unknown {kind} '{value}', {hint}")
+        hint = say("tactic.nearest", "did you mean '{name}'?", name=near[0]) if near else say("tactic.choose", "choose from {names}", names=", ".join(known))
+        _fail(where, say("tactic.unknown", "unknown {kind} '{value}', {hint}", kind=KINDS[kind], value=value, hint=hint))
     return value
 
 
@@ -50,22 +57,22 @@ def _mapping(value: Any, where: str) -> dict:
     if value is None:
         return {}
     if not isinstance(value, dict):
-        _fail(where, "must be a list of `name: value` lines")
+        _fail(where, say("tactic.list", "must be a list of `name: value` lines"))
     return value
 
 
 def read_tactic(text: str) -> dict:
     """The description as a dict; the layout is checked, the settings are not yet."""
     if len(text) > MAX_CHARS:
-        _fail("", f"the description is longer than {MAX_CHARS} characters")
+        _fail("", say("tactic.too_long", "the description is longer than {n} characters", n=MAX_CHARS))
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as error:
-        raise TacticError(f"not valid YAML: {error}") from error
+        raise TacticError(say("tactic.yaml", "not valid YAML: {error}", error=error)) from error
     if data is None:
         data = {}
     if not isinstance(data, dict):
-        _fail("", "a description starts with lines like `formation: 4-3-3`")
+        _fail("", say("tactic.start", "a description starts with lines like `formation: 4-3-3`"))
     for key in data:
         _known(key, _KEYS, "description", "entry")
     return data
@@ -99,7 +106,7 @@ def _tune(numbers: dict, tune: dict, where: str) -> None:
         _known(key, NUMBERS, where, "number")
         _, low, high, _ = NUMBERS[key]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
-            _fail(f"{where} → {key}", f"must be a number from {low} to {high}")
+            _fail(f"{where} → {key}", say("tactic.range", "must be a number from {low} to {high}", low=low, high=high))
         numbers[key] = value
 
 
@@ -128,7 +135,7 @@ def _players(data: dict, places: dict | None, where: str) -> dict[str, dict]:
     for key in data:
         if key not in GROUPS:
             if places is None:
-                _fail(f"{where} → {key}", "choose a `formation` first, or describe a group: " + ", ".join(GROUPS))
+                _fail(f"{where} → {key}", say("tactic.formation_or_group", "choose a `formation` first, or describe a group: {groups}", groups=", ".join(GROUPS)))
             _known(key, (*places, *GROUPS), where, "place")
         _mapping(data[key], f"{where} → {key}")
     for key in sorted(data, key=lambda k: (k not in GROUPS, -len(GROUPS.get(k, ())))):
@@ -149,11 +156,11 @@ def _player_numbers(team: dict, entry: dict, line: str, order: list[str], where:
     if line != "GK":
         for key in entry:
             if key in PLAYER and PLAYER[key].group == "Goalkeeper":
-                _fail(f"{where} → {key}", "is only for the goalkeeper")
+                _fail(f"{where} → {key}", say("tactic.keeper_only", "is only for the goalkeeper"))
     if role is not None:
         _known(role, ROLES, where, "role")
         if line not in ROLES[role]["lines"]:
-            _fail(where, f"'{role}' does not play here")
+            _fail(where, say("tactic.wrong_place", "'{role}' does not play here", role=role))
         entry = {**ROLES[role]["settings"], **entry}
     _settings(numbers, entry, PLAYER, where)
     if look_for is not None:
@@ -161,7 +168,7 @@ def _player_numbers(team: dict, entry: dict, line: str, order: list[str], where:
         numbers["to"] = {order.index(_known(name, order, f"{where} → look_for", "place")): 1.0 for name in names}
     if marks is not None:
         if isinstance(marks, bool) or not (isinstance(marks, int) and 1 <= marks <= 99):
-            _known(marks, OPPONENTS, f"{where} → mark", "opponent (a shirt number also works)")
+            _known(marks, OPPONENTS, f"{where} → mark", "opponent")
         numbers["target"] = marks
     _tune(numbers, tune, f"{where} → tune")
     return _limit(numbers)
@@ -179,7 +186,7 @@ def _plan(data: dict, places: dict | None, where: str = "") -> list[dict]:
     hubs = data.get("playmakers") or []
     for n, name in enumerate(hubs if isinstance(hubs, list) else [hubs]):
         if places is None:
-            _fail("playmakers", "choose a `formation` first")
+            _fail("playmakers", say("tactic.formation_first", "choose a `formation` first"))
         numbers["hub"] = {**numbers["hub"], order.index(_known(name, order, "playmakers", "place")): 0.5 if n else 1.0}
     entries = _mapping(data.get("players"), f"{at}players")
     chosen = _players(entries, places, f"{at}players")
@@ -201,18 +208,18 @@ def _shape(data: dict, places: dict | None, phase: str) -> list[tuple[str, float
     named = {place: entry[phase] for place, entry in entries.items() if isinstance(entry, dict) and entry.get(phase) is not None}
     if not shape:
         if named:
-            _fail(f"players → {next(iter(named))} → {phase}", f"needs a `{key}` too")
+            _fail(f"players → {next(iter(named))} → {phase}", say("tactic.needs", "needs a `{key}` too", key=key))
         return None
     if not places:
-        _fail(key, "needs a `formation` too")
+        _fail(key, say("tactic.needs", "needs a `{key}` too", key="formation"))
     fixed: dict[int, int] = {}
     for place, there in named.items():
         where = f"players → {place} → {phase}"
         if place not in places:
-            _fail(where, "belongs to one player, not to a group")
+            _fail(where, say("tactic.one_player", "belongs to one player, not to a group"))
         index = list(shape).index(_known(there, shape, where, "place"))
         if index in fixed.values():
-            _fail(where, f"{there} is taken already")
+            _fail(where, say("tactic.taken", "{place} is taken already", place=there))
         fixed[list(places).index(place)] = index
     return _pair_up(list(places.values()), list(shape.values()), fixed)
 
@@ -242,7 +249,7 @@ def _takers(value: Any, places: dict | None) -> dict[str, list[int]]:
     for key, names in _mapping(value, "takers").items():
         kind = TAKERS[_known(key, TAKERS, "takers", "restart")]
         if places is None:
-            _fail("takers", "choose a `formation` first")
+            _fail("takers", say("tactic.formation_first", "choose a `formation` first"))
         out[kind] = [list(places).index(_known(name, places, f"takers → {key}", "place"))
                      for name in (names if isinstance(names, list) else [names])]
     return out
@@ -254,13 +261,13 @@ def _takers(value: Any, places: dict | None) -> dict[str, list[int]]:
 def _when(value: Any, where: str) -> tuple[float, float, int, int]:
     when = _mapping(value, where)
     if not when:
-        _fail(where, "say when: `from_minute`, `to_minute` or `score`")
+        _fail(where, say("tactic.say_when", "say when: `from_minute`, `to_minute` or `score`"))
     for key in when:
         _known(key, ("from_minute", "to_minute", "score"), where, "condition")
     start, end = when.get("from_minute", 0), when.get("to_minute", 999)
     for key, minute in (("from_minute", start), ("to_minute", end)):
         if isinstance(minute, bool) or not isinstance(minute, (int, float)) or minute < 0:
-            _fail(f"{where} → {key}", "must be a minute of a 90-minute match")
+            _fail(f"{where} → {key}", say("tactic.minute", "must be a minute of a 90-minute match"))
     return (start, end, *SCORES[_known(when.get("score", "any"), SCORES, f"{where} → score", "score")])
 
 
@@ -269,20 +276,20 @@ def _code(value: Any) -> tuple[str, list[str]]:
     if value in (None, ""):
         return "", []
     if not isinstance(value, str):
-        _fail("code", "must be text: `code: |` and the code indented below it")
+        _fail("code", say("tactic.code_text", "must be text: `code: |` and the code indented below it"))
     try:
         tree = ast.parse(value)
     except SyntaxError as error:
-        raise TacticError(f"code: line {error.lineno}: {error.msg}") from error
+        raise TacticError(say("tactic.code_line", "code: line {line}: {error}", line=error.lineno, error=error.msg)) from error
     names = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
     if "decide" in names:
-        _fail("code", "decide() belongs to the base tactic; write the hooks " + ", ".join(HOOKS))
+        _fail("code", say("tactic.no_decide", "decide() belongs to the base tactic; write the hooks {hooks}", hooks=", ".join(HOOKS)))
     taken = {node.name for node in ast.parse(BASE.read_text(encoding="utf-8")).body if isinstance(node, ast.FunctionDef)}
     if taken & set(names):
-        _fail("code", f"the name {sorted(taken & set(names))[0]}() is used by the base tactic, choose another")
+        _fail("code", say("tactic.name_taken", "the name {name}() is used by the base tactic, choose another", name=sorted(taken & set(names))[0]))
     hooks = [name for name in names if name in HOOKS]
     if not hooks:
-        _fail("code", "defines none of the hooks " + ", ".join(HOOKS))
+        _fail("code", say("tactic.no_hook", "defines none of the hooks {hooks}", hooks=", ".join(HOOKS)))
     return value.rstrip("\n") + "\n", hooks
 
 
@@ -297,7 +304,7 @@ def compile_tactic(text: str) -> str:
     plans = [(None, _plan(data, places))]
     changes = data.get("changes") or []
     if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
-        _fail("changes", f"must be a list of up to {MAX_CHANGES} entries")
+        _fail("changes", say("tactic.changes", "must be a list of up to {n} entries", n=MAX_CHANGES))
     for n, change in enumerate(changes, 1):
         where = f"changes {n}"
         change = _mapping(change, where)
@@ -378,5 +385,5 @@ def check_tactic(text: str) -> str | None:
     try:
         compile_tactic(text)
     except TacticError as error:
-        return str(error)
+        return str(error)            # a Message: the page can translate it
     return None

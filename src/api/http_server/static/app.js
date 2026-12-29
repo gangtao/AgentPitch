@@ -37,8 +37,8 @@ let _lastFxScannedTick = -1;     // newest tick we've already extracted fx for
 let _matchId = "";
 let _seed = "—";
 let _logDir = "—";
-let _teamADisplay = "HOME";
-let _teamBDisplay = "AWAY";
+let _teamADisplay = tr("match.home");
+let _teamBDisplay = tr("match.away");
 
 // ── DOM handles ─────────────────────────────────────────────────────
 const canvas = document.getElementById("field-canvas");
@@ -155,7 +155,7 @@ const sbMatch = document.getElementById("sb-match");
 
 // The conditions of the match, in the status bar.
 function _showConditions() {
-  sbMatch.textContent = `Seed ${_seed} · pitch ${FIELD_W} × ${FIELD_H} m · ${_tickRate} ticks per second`;
+  sbMatch.textContent = tr("match.conditions", { seed: _seed, length: FIELD_W, width: FIELD_H, rate: _tickRate });
 }
 
 // ============================================================================
@@ -438,7 +438,7 @@ function paintTick(tickIdx, fraction = 0) {
   // Statbug — possession (team) + carrier (player, if anyone is on the ball)
   const possText = possessingTeam
     ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : "Loose ball";
+    : tr("match.loose_ball");
   bugPossession.textContent = possText;
   bugPossession.style.color = possessingTeam
     ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
@@ -634,7 +634,7 @@ function _setFeedCollapsed(collapsed) {
   sidebar.classList.toggle("collapsed", collapsed);
   sidebar.parentElement.classList.toggle("event-feed-collapsed", collapsed);
   btn.setAttribute("aria-expanded", String(!collapsed));
-  btn.title = collapsed ? "Show the event feed (E)" : "Hide the event feed (E)";
+  btn.title = tr(collapsed ? "match.feed_show" : "match.feed_hide");
   btn.setAttribute("aria-label", btn.title);
   try { localStorage.setItem("ap:event-feed-collapsed", collapsed ? "1" : "0"); } catch { /* private mode */ }
 }
@@ -673,7 +673,7 @@ function seekToTick(realTick) {
   clockCur.textContent = _matchClock(currentTick);
   const end = Math.max(_totalTicks, lastRealTick + 1);
   clockTot.textContent = _matchClock(end);
-  clockTot.title = `${_formatMMSS(end)} simulated`;
+  clockTot.title = tr("match.simulated", { time: _formatMMSS(end) });
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
 }
 
@@ -878,14 +878,14 @@ const MOMENTS = {
 const CLIP_GAP = 20;   // ticks: moments closer together than this are played as one
 
 function _momentOf(ev) {
-  return MOMENTS[ev.cls] || (/^CORNER/.test(ev.label) ? MOMENTS.corner : null);
+  return MOMENTS[ev.cls] || (ev.kind === "corner" ? MOMENTS.corner : null);
 }
 
 // Does this row of the event feed belong to the level?
 function _inLevel(ev, level) {
   if (level === "all") return true;
   if (ev.cls && ev.cls.startsWith("ev-phase")) return level === "key" || ev.cls === "ev-phase-major";
-  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev) || /^SUB /.test(ev.label);
+  return level === "goals" ? ev.cls === "ev-goal" : !!_momentOf(ev) || ev.kind === "sub";
 }
 
 // The parts of the match a level plays: [first tick, last tick], in order, without overlaps.
@@ -916,7 +916,6 @@ let _level = "all";
 let _clips = [];
 let _roaming = false;
 const levelPill = document.getElementById("level-pill");
-const LEVEL_TITLES = { all: "The whole match", key: "Shots, goals, fouls, cards, set pieces and offsides", goals: "Goals with their build-up" };
 
 function _inClip(tick) { return _clips.some(([from, to]) => tick >= from && tick <= to); }
 
@@ -930,7 +929,8 @@ function _setLevel(level) {
     b.setAttribute("aria-pressed", String(on));
     b.disabled = b.dataset.level !== "all" && allTicks.length > 0 && parts.length === 0;
     const ticks = b.dataset.level === "all" ? lastRealTick - firstRealTick : parts.reduce((n, [from, to]) => n + to - from, 0);
-    b.title = b.disabled ? "Nothing to show in this match" : LEVEL_TITLES[b.dataset.level] + (ticks > 0 ? `, ${_formatMMSS(ticks)}` : "");
+    const help = tr(`match.level_help.${b.dataset.level}`);
+    b.title = b.disabled ? tr("match.level_none") : ticks > 0 ? tr("match.level_length", { help, time: _formatMMSS(ticks) }) : help;
   }
   renderEventRows();
   renderScrubMarkers();
@@ -1194,17 +1194,16 @@ function ingestRosters(teams) {
   if (!teams) return;
   for (const teamId of Object.keys(teams)) {
     const teamData = teams[teamId];
-    const teamName = (teamData && teamData.name) || _teamName(teamId);
+    const teamName = teamData?.name ? Lang.team(teamData.name) : _teamName(teamId);
     const players = Array.isArray(teamData)
       ? teamData : [...(teamData?.roster || []), ...(teamData?.bench || [])];
     for (const p of players) {
       const num = p.number;
       const numTag = num ? `#${num}` : "";
-      _playerLabels[p.player_id] = p.name
-        ? `${p.name} ${numTag}`.trim()
-        : `${teamName} ${numTag}`.trim();
+      const name = p.name ? Lang.player(p.name, teamData?.name) : "";
+      _playerLabels[p.player_id] = `${name || teamName} ${numTag}`.trim();
       _playerNumbers[p.player_id] = p.number;
-      _playerNames[p.player_id] = p.name || "";
+      _playerNames[p.player_id] = name;
     }
   }
 }
@@ -1213,23 +1212,24 @@ function ingestRosters(teams) {
 function _strategyText(s) {
   if (!s || !s.name || s.name === "unknown") return "";
   const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
-  return byHand ? s.name : `${s.name} · ${s.model}`;
+  const name = Lang.strategy(s.name).name || Lang.text(s.name);
+  return byHand ? name : `${name} · ${s.model}`;
 }
 
 function _setTeamDisplayNames(teams) {
   function nameFor(slot, fallback) {
     const td = teams && teams[slot];
-    if (td && !Array.isArray(td) && td.name) return td.name;
+    if (td && !Array.isArray(td) && td.name) return Lang.team(td.name);
     return fallback;
   }
-  _teamADisplay = nameFor("team_a", "HOME");
-  _teamBDisplay = nameFor("team_b", "AWAY");
+  _teamADisplay = nameFor("team_a", tr("match.home"));
+  _teamBDisplay = nameFor("team_b", tr("match.away"));
   // Long names are cut on the scoreboard; pointing at them shows the whole.
   teamAName.textContent = teamAName.title = _teamADisplay;
   teamBName.textContent = teamBName.title = _teamBDisplay;
   for (const slot of ["team_a", "team_b"]) {
     const pill = document.querySelector(`#filter-pills [data-filter="${slot}"]`);
-    if (pill) { pill.textContent = _teamName(slot); pill.title = `Only ${_teamName(slot)}`; }
+    if (pill) { pill.textContent = _teamName(slot); pill.title = tr("match.only_team", { team: _teamName(slot) }); }
   }
 }
 
@@ -1256,6 +1256,11 @@ function _nameTakers(ticks) {
   }
 }
 
+// Parts of one event that could stand alone: "FOUL by Leo #4 — free kick by Rex #9".
+function _joined(...parts) {
+  return parts.filter(Boolean).reduce((before, after) => tr("event.and", { before, after }));
+}
+
 function extractEventRows(allTicksData) {
   _nameTakers(allTicksData);
   _refreshPlayerLabels(allTicksData);
@@ -1273,11 +1278,10 @@ function extractEventRows(allTicksData) {
       const details = a.details || {};
 
       if (details.substitution) {
-        const why = details.reason ? ` (${details.reason})` : "";
-        rows.push({ tick: t.tick, team: details.team, icon: "🔄",
-          // These are roster ids (people), not slots — don't resolve occupants.
-          label: `SUB ${_playerLabels[details.player_on] || details.player_on} on for `
-            + `${_playerLabels[details.player_off] || details.player_off}${why}`,
+        // These are roster ids (people), not slots — don't resolve occupants.
+        const men = { on: _playerLabels[details.player_on] || details.player_on, off: _playerLabels[details.player_off] || details.player_off };
+        rows.push({ tick: t.tick, team: details.team, icon: "🔄", kind: "sub",
+          label: details.reason ? tr("event.sub_why", { ...men, reason: Lang.or(`event.sub_reason.${details.reason}`, details.reason) }) : tr("event.sub", men),
           cls: "ev-pickup" });
         continue;
       }
@@ -1288,56 +1292,53 @@ function extractEventRows(allTicksData) {
         // renders with its penalty context instead of as a plain goal.
         const offender = details.offender_id;
         const card = details.card;
-        const cardTxt = card === "red" ? " 🟥 RED CARD"
-          : card === "yellow" ? " 🟨 YELLOW CARD" : "";
-        const sentTxt = details.sent_off ? " — SENT OFF" : "";
         const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
-        const onTxt = victim ? ` on ${_label(victim)}` : "";
+        const what = victim ? tr("event.foul_on", { who: _label(offender), on: _label(victim) }) : tr("event.foul", { who: _label(offender) });
+        const foul = _joined(card === "red" ? `${what} 🟥 ${tr("event.red_card")}` : card === "yellow" ? `${what} 🟨 ${tr("event.yellow_card")}` : what,
+          details.sent_off && tr("event.sent_off"));
         if (details.restart_type === "penalty_kick") {
-          const out = details.penalty_outcome === "goal"
-            ? `⚽ GOAL by ${_label(details.kicker_id)}`
-            : details.penalty_outcome ? `saved (${_label(details.kicker_id)})`
-            : `${_label(details.kicker_id)} to take`;
+          const who = _label(details.kicker_id);
+          const then = details.penalty_outcome === "goal" ? tr("event.penalty_goal", { who })
+            : details.penalty_outcome ? tr("event.penalty_saved", { who }) : tr("event.penalty_to_take", { who });
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt} → PENALTY: ${out}`,
+            label: `${foul} → ${then}`,
             cls: details.penalty_outcome === "goal" ? "ev-goal" : "ev-foul" });
         } else {
           const kicker = details.kicker_id;
-          const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : "";
           rows.push({ tick: t.tick, team: details.restart_team, icon: "⚠️",
-            label: `FOUL by ${_label(offender)}${onTxt}${cardTxt}${sentTxt}${kTxt}`,
+            label: _joined(foul, kicker && tr("event.free_kick_by", { who: _label(kicker) })),
             cls: "ev-foul" });
         }
         continue;
       }
       if (details.withdrawal) {
         rows.push({ tick: t.tick, team: details.team, icon: "🩹",
-          label: `OFF INJURED ${_playerLabels[details.player_off] || details.player_off} — no replacement`,
+          label: tr("event.off_injured", { who: _playerLabels[details.player_off] || details.player_off }),
           cls: "ev-foul" });
         continue;
       }
       if (details.injury_stoppage) {
         rows.push({ tick: t.tick, team: details.restart_team, icon: "⏸",
-          label: `DROPPED BALL — play stopped for ${_label(details.injured_player)}`, cls: "ev-oob" });
+          label: tr("event.dropped_ball", { who: _label(details.injured_player) }), cls: "ev-oob" });
         continue;
       }
       if (details.injury) {
         // Not a `continue`: the player's own action this tick still matters.
-        const by = details.injured_by ? ` in a challenge by ${_label(details.injured_by)}` : "";
+        const hurt = { who: _label(pid), how: Lang.or(`event.injury_kind.${details.injury}`, details.injury), by: details.injured_by && _label(details.injured_by) };
         rows.push({ tick: t.tick, team, icon: "🩹",
-          label: `INJURY ${_label(pid)} — ${details.injury}${by}`, cls: "ev-foul" });
+          label: tr(hurt.by ? "event.injury_by" : "event.injury", hurt), cls: "ev-foul" });
       }
 
       if (details.goal_scored) {
         const scoredBy = details.scored_by || "?";
         const scoringTeam = details.goal_scored;
         rows.push({ tick: t.tick, team: scoringTeam, icon: "⚽",
-          label: `GOAL by ${_label(scoredBy)}${details.penalty ? " — penalty" : ""} (${_teamName(scoringTeam)})`, cls: "ev-goal" });
+          label: tr(details.penalty ? "event.goal_penalty" : "event.goal", { who: _label(scoredBy), team: _teamName(scoringTeam) }), cls: "ev-goal" });
         continue;
       }
       if (details.goal_frame) {
         rows.push({ tick: t.tick, team: null, icon: "🥅",
-          label: `OFF THE ${details.goal_frame === "post" ? "POST" : "CROSSBAR"}${details.shot_by ? ` — shot by ${_label(details.shot_by)}` : ""}`,
+          label: _joined(tr(details.goal_frame === "post" ? "event.post" : "event.crossbar"), details.shot_by && tr("event.shot_was_by", { who: _label(details.shot_by) })),
           cls: "ev-shot" });
       }
       if (details.offside) {
@@ -1346,9 +1347,9 @@ function extractEventRows(allTicksData) {
         const offender = details.offender_id;
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
-        const kTxt = kicker ? ` — free kick by ${_label(kicker)}` : ` — free kick to ${_teamName(restartTeam)}`;
         rows.push({ tick: t.tick, team: restartTeam, icon: "🚫",
-          label: `OFFSIDE on ${_label(offender)}${kTxt}`, cls: "ev-offside" });
+          label: _joined(tr("event.offside", { who: _label(offender) }),
+            kicker ? tr("event.free_kick_by", { who: _label(kicker) }) : tr("event.free_kick_to", { team: _teamName(restartTeam) })), cls: "ev-offside" });
         continue;
       }
       if (details.out_of_bounds) {
@@ -1356,40 +1357,34 @@ function extractEventRows(allTicksData) {
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
         if (restart) {
-          const kTxt = kicker ? ` by ${_label(kicker)}` : ` (${_teamName(restartTeam)})`;
-          let icon = "🚩"; let label = "";
+          // {who} takes it: the man, or "(the team)" where he is not known.
+          const taken = (key, more) => tr(kicker ? `${key}_by` : `${key}_to`, { who: kicker && _label(kicker), team: _teamName(restartTeam), ...more });
+          const spot = details.restart_spot || details.position;
+          let icon = "🚩", label = "", kind;
           if (restart === "throw_in") {
-            const spot = details.restart_spot || details.position;
-            const where = (Array.isArray(spot) && spot[1] <= 1) ? "top side"
-                        : (Array.isArray(spot) && spot[1] >= FIELD_H - 1) ? "bottom side" : "";
-            icon = "🤾"; label = `THROW-IN${kTxt}${where ? " from " + where : ""}`;
+            const side = !Array.isArray(spot) ? "" : spot[1] <= 1 ? "top" : spot[1] >= FIELD_H - 1 ? "bottom" : "";
+            icon = "🤾"; label = taken("event.throw_in");
+            if (side) label = tr("event.from", { what: label, place: tr(`event.side.${side}`) });
           } else if (restart === "goal_kick") {
-            icon = "🥅"; label = `GOAL KICK${kTxt}${details.over_bar ? " (over the bar)" : ""}`;
+            icon = "🥅"; label = taken("event.goal_kick");
+            if (details.over_bar) label = tr("event.over_bar", { what: label });
           } else if (restart === "corner_kick") {
-            const spot = details.restart_spot || details.position;
-            let corner = "";
-            if (Array.isArray(spot)) {
-              const top = spot[1] <= 1; const left = spot[0] <= 1;
-              corner = (top ? "top" : "bottom") + "-" + (left ? "left" : "right");
-            }
-            icon = "🚩"; label = `CORNER${kTxt}${corner ? " from " + corner : ""}`;
+            kind = "corner"; label = taken("event.corner");
+            if (Array.isArray(spot)) label = tr("event.from", { what: label, place: tr(`event.side.${spot[1] <= 1 ? "top" : "bottom"}_${spot[0] <= 1 ? "left" : "right"}`) });
           } else {
-            label = `RESTART (${restart})${kTxt}`;
+            label = taken("event.restart", { what: restart });
           }
-          rows.push({ tick: t.tick, team: restartTeam, icon, label, cls: "ev-oob" });
+          rows.push({ tick: t.tick, team: restartTeam, icon, label, kind, cls: "ev-oob" });
           continue;
         }
         const pos = details.position; const last = details.last_touched_by;
-        let where = "";
+        let out = "event.out";
         if (Array.isArray(pos)) {
-          const isLeft = pos[0] <= 0.5; const isRight = pos[0] >= FIELD_W - 0.5;
-          const isTop = pos[1] >= FIELD_H - 0.5; const isBottom = pos[1] <= 0.5;
-          if (isLeft || isRight) where = " (end line)";
-          else if (isTop || isBottom) where = " (side line)";
+          if (pos[0] <= 0.5 || pos[0] >= FIELD_W - 0.5) out = "event.out_end";
+          else if (pos[1] >= FIELD_H - 0.5 || pos[1] <= 0.5) out = "event.out_side";
         }
-        const fromTxt = last ? ` — last touched by ${_label(last)}` : "";
         rows.push({ tick: t.tick, team: null, icon: "🚩",
-          label: `OUT OF BOUNDS${where}${fromTxt}`, cls: "ev-oob" });
+          label: _joined(tr(out), last && tr("event.last_touch", { who: _label(last) })), cls: "ev-oob" });
         continue;
       }
       if (details.dribble_result) {
@@ -1397,36 +1392,34 @@ function extractEventRows(allTicksData) {
         if (details.first_touch) {
           const won = details.dribble_result === "success";
           rows.push({ tick: t.tick, team, icon: "⚔",
-            label: won ? `CHALLENGE by ${_label(target)}: ${_label(pid)} keeps the ball`
-              : `CHALLENGE by ${_label(target)} wins the ball from ${_label(pid)}`,
+            label: tr(won ? "event.challenge_kept" : "event.challenge_won", { by: _label(target), who: _label(pid) }),
             cls: won ? "ev-dribble-good" : "ev-dribble-bad" });
         } else if (details.dribble_result === "success") {
           rows.push({ tick: t.tick, team, icon: "💨",
-            label: `DRIBBLE by ${_label(pid)} past ${_label(target)} ✓`, cls: "ev-dribble-good" });
+            label: tr("event.dribble_past", { who: _label(pid), by: _label(target) }), cls: "ev-dribble-good" });
         } else {
           rows.push({ tick: t.tick, team, icon: "💨",
-            label: `DRIBBLE by ${_label(pid)} stolen by ${_label(target)}`, cls: "ev-dribble-bad" });
+            label: tr("event.dribble_lost", { who: _label(pid), by: _label(target) }), cls: "ev-dribble-bad" });
         }
         continue;
       }
       if (details.shot_deflection) {
         const from = details.deflected_from;
-        const kick = details.deflected_kick === "Pass" ? "pass" : "shot";
-        const fromTxt = from ? ` from ${_label(from)}'s ${kick}` : "";
+        const block = !from ? "event.block" : details.deflected_kick === "Pass" ? "event.block_pass" : "event.block_shot";
         rows.push({ tick: t.tick, team, icon: "🛑",
-          label: `BLOCK by ${_label(pid)}${fromTxt}`, cls: "ev-deflection" });
+          label: tr(block, { who: _label(pid), from: from && _label(from) }), cls: "ev-deflection" });
         continue;
       }
       if (details.goalkeeper_save === "success") {
         const from = details.saved_from || "?";
         rows.push({ tick: t.tick, team, icon: "🛡",
-          label: `SAVE by ${_label(pid)} from ${_label(from)}`, cls: "ev-save" });
+          label: tr("event.save", { who: _label(pid), from: _label(from) }), cls: "ev-save" });
         continue;
       }
       if (details.goalkeeper_save === "blocked") {
         const from = details.saved_from || "?";
         rows.push({ tick: t.tick, team, icon: "🥅",
-          label: `PARRY by ${_label(pid)} from ${_label(from)} (loose ball)`, cls: "ev-save-blocked" });
+          label: tr("event.parry", { who: _label(pid), from: _label(from) }), cls: "ev-save-blocked" });
         continue;
       }
       // Cooldown-blocked: action="Hold" (effective), intended_action=original intent.
@@ -1434,32 +1427,24 @@ function extractEventRows(allTicksData) {
       // suppressed the action — not a defender block.
       if (result === "cooldown_blocked") {
         const intended = details.intended_action || action;
-        let icon = "⏳"; let label = "";
-        if (intended === "Shoot") {
-          icon = "🎯"; label = `SHOT by ${_label(pid)} (not ready yet)`;
-        } else if (intended === "Pass") {
-          icon = "→"; label = `PASS by ${_label(pid)} (not ready yet)`;
-        } else if (intended === "Tackle") {
-          icon = "⚔"; label = `TACKLE by ${_label(pid)} (not ready yet)`;
-        } else {
-          label = `${intended} by ${_label(pid)} (not ready yet)`;
-        }
-        rows.push({ tick: t.tick, team, icon, label, cls: "ev-blocked" });
+        const [icon, what] = { Shoot: ["🎯", "event.shot"], Pass: ["→", "event.pass"], Tackle: ["⚔", "event.tackle"] }[intended] || ["⏳", "event.action"];
+        rows.push({ tick: t.tick, team, icon, label: tr("event.not_ready", { what: tr(what, { who: _label(pid), action: intended }) }), cls: "ev-blocked" });
         continue;
       }
       if (action === "Shoot") {
         // xG + distance since issue #30; older logs fall back to power.
         const info = details.xg != null
-          ? `xG ${Number(details.xg).toFixed(2)}, ${Math.round(details.shot_distance)} m`
-          : `power ${details.effective_power || details.power || "?"}`;
+          ? tr("event.xg", { xg: Number(details.xg).toFixed(2), metres: Math.round(details.shot_distance) })
+          : tr("event.power", { power: details.effective_power || details.power || "?" });
+        const what = details.penalty_kick ? "event.penalty" : details.header ? "event.header" : "event.shot";
         rows.push({ tick: t.tick, team, icon: "🎯",
-          label: `${details.penalty_kick ? "PENALTY" : details.header ? "HEADER" : "SHOT"} by ${_label(pid)} (${info})`,
+          label: tr("event.with", { what: tr(what, { who: _label(pid) }), info }),
           cls: "ev-shot" });
         continue;
       }
       if (action === "Clear") {
         rows.push({ tick: t.tick, team, icon: "↗",
-          label: `${details.header ? "HEADED CLEARANCE" : "CLEARANCE"} by ${_label(pid)}`, cls: "ev-pass" });
+          label: tr(details.header ? "event.headed_clearance" : "event.clearance", { who: _label(pid) }), cls: "ev-pass" });
         continue;
       }
       if (action === "Pass") {
@@ -1467,35 +1452,33 @@ function extractEventRows(allTicksData) {
         const from = (t.player_positions || {})[pid];
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
-        const target = details.receiver ? ` to ${_label(details.receiver)}`
-          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))}\u00a0m` : "";
+        const pass = details.header ? "event.headed_pass" : details.loft ? "event.lofted_pass" : "event.pass";
+        const who = _label(pid);
         rows.push({ tick: t.tick, team, icon: "→",
-          label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
+          label: details.receiver ? tr(`${pass}_to`, { who, to: _label(details.receiver) })
+            : pos && from ? tr("event.how_far", { what: tr(pass, { who }), metres: Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1])) }) : tr(pass, { who }),
           cls: "ev-pass" });
         continue;
       }
       if (details.ball_pickup === "success") {
         rows.push({ tick: t.tick, team, icon: "●",
-          label: `PICKUP by ${_label(pid)}`, cls: "ev-pickup" });
+          label: tr("event.pickup", { who: _label(pid) }), cls: "ev-pickup" });
         continue;
       }
       if (details.ball_pickup === "failed") {
         const reason = details.reason || "?";
         rows.push({ tick: t.tick, team, icon: "○",
-          label: `PICKUP failed by ${_label(pid)} (${reason})`, cls: "ev-pickup-bad" });
+          label: tr("event.pickup_failed", { who: _label(pid), reason }), cls: "ev-pickup-bad" });
         continue;
       }
       // A foul has its own row, from the restart that follows it.
       if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
       if (action === "Tackle") {
-        let suffix = ""; let cls = "ev-tackle";
-        if (result === "controlled") { suffix = " wins the ball"; cls = "ev-tackle-good"; }
-        else if (result === "blocked") { suffix = " (loose ball)"; cls = "ev-tackle-blocked"; }
-        else if (result === "foul") suffix = `: foul${details.fouled_player ? ` on ${_label(details.fouled_player)}` : ""}`;
-        else if (result === "no_op_carrier_changed") suffix = " (too late)";
-        else if (result === "out_of_range") suffix = " (out of range)";
+        const how = result === "foul" ? (details.fouled_player ? "event.tackle_foul_on" : "event.tackle_foul")
+          : { controlled: "event.tackle_won", blocked: "event.tackle_loose", no_op_carrier_changed: "event.tackle_late", out_of_range: "event.tackle_short" }[result] || "event.tackle";
         rows.push({ tick: t.tick, team, icon: "⚔",
-          label: `TACKLE by ${_label(pid)}${suffix}`, cls });
+          label: tr(how, { who: _label(pid), on: details.fouled_player && _label(details.fouled_player) }),
+          cls: { controlled: "ev-tackle-good", blocked: "ev-tackle-blocked" }[result] || "ev-tackle" });
         continue;
       }
     }
@@ -1508,11 +1491,11 @@ function extractPhaseTransitionRows(transitions) {
   if (!transitions) return [];
   const rows = [];
   const PHASE_DISPLAY = {
-    "kick_off":     { icon: "⏱", label: "KICK-OFF",   cls: "ev-phase" },
+    "kick_off":     { icon: "⏱", label: tr("event.kick_off"),   cls: "ev-phase" },
     "in_play":      { icon: null, label: null,        cls: null },
     "goal_scored":  { icon: null, label: null,        cls: null },
-    "half_time":    { icon: "☕", label: "HALF-TIME", cls: "ev-phase-major" },
-    "full_time":    { icon: "🏁", label: "FULL-TIME", cls: "ev-phase-major" },
+    "half_time":    { icon: "☕", label: tr("event.half_time"), cls: "ev-phase-major" },
+    "full_time":    { icon: "🏁", label: tr("event.full_time"), cls: "ev-phase-major" },
     "pre_match":    { icon: null, label: null,        cls: null },
   };
   for (const pt of transitions) {
@@ -1539,7 +1522,7 @@ function renderEventRows() {
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
-    placeholder.textContent = "Nothing of this kind happened.";
+    placeholder.textContent = tr("match.nothing");
     eventList.appendChild(placeholder);
     return;
   }
@@ -1551,7 +1534,7 @@ function renderEventRows() {
 
     const tEl = document.createElement("span"); tEl.className = "t";
     tEl.textContent = _matchMinute(ev.tick);
-    tEl.title = `Tick ${ev.tick}`;
+    tEl.title = tr("match.tick", { n: ev.tick });
     const iEl = document.createElement("span"); iEl.className = "ico";
     iEl.textContent = ev.icon || "•";
     const txtEl = document.createElement("span"); txtEl.className = "txt";
@@ -1636,7 +1619,7 @@ function _showGoalFx(ev) {
   goalFlash.style.animation = "";
   goalChyron.hidden = false;
   goalChyron.querySelector(".word").className = `word ${side}`;
-  goalChyron.querySelector(".word").textContent = "GOAL";
+  goalChyron.querySelector(".word").textContent = tr("match.goal");
   goalChyron.querySelector(".sub").textContent = ev.label;
   goalChyron.style.animation = "none"; void goalChyron.offsetWidth;
   goalChyron.style.animation = "";
@@ -1648,9 +1631,9 @@ function _showGoalFx(ev) {
 const STOP_SHOW_MS = 2600;
 const WHISTLE_HOLD_MS = 900;   // the taker is quick: hold so the notice is read
 const RESTART_NAMES = {
-  free_kick_foul: "Free kick", free_kick_offside: "Free kick", penalty_kick: "Penalty",
-  throw_in: "Throw-in", corner_kick: "Corner", goal_kick: "Goal kick",
-  dropped_ball: "Dropped ball",
+  free_kick_foul: "stop.free_kick", free_kick_offside: "stop.free_kick", penalty_kick: "stop.penalty",
+  throw_in: "stop.throw_in", corner_kick: "stop.corner", goal_kick: "stop.goal_kick",
+  dropped_ball: "stop.dropped_ball",
 };
 let _stops = [];
 let _stopTimer = 0;
@@ -1669,18 +1652,18 @@ function _indexStops(ticks) {
       _labelTick = t.tick;
       if (d.foul) {
         const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
-        stop.what = "Foul";
-        stop.who = _label(d.offender_id) + (offence ? ` on ${_label(offence.details.fouled_player)}` : "");
+        stop.what = tr("stop.foul");
+        stop.who = offence ? tr("stop.on", { who: _label(d.offender_id), on: _label(offence.details.fouled_player) }) : _label(d.offender_id);
         stop.card = d.card || null;
-        if (d.sent_off) stop.who += ", sent off";
+        if (d.sent_off) stop.who = tr("stop.sent_off", { who: stop.who });
       } else if (d.offside) {
-        stop.what = "Offside";
+        stop.what = tr("stop.offside");
         stop.who = _label(d.offender_id);
       } else if (d.out_of_bounds) {
-        stop.what = d.over_bar ? "Over the bar" : "Out of play";
+        stop.what = tr(d.over_bar ? "stop.over_bar" : "stop.out");
         stop.whistle = false;
       } else if (d.injury_stoppage) {
-        stop.what = "Injury";
+        stop.what = tr("stop.injury");
         stop.who = _label(d.injured_player);
       } else continue;
       _stops.push(stop);
@@ -1705,9 +1688,9 @@ function _showStop(stop) {
   const card = stopNotice.querySelector(".card");
   card.hidden = !stop.card;
   card.className = `card ${stop.card || ""}`;
-  card.setAttribute("aria-label", `${stop.card} card`);
+  card.setAttribute("aria-label", stop.card ? tr(stop.card === "red" ? "event.red_card" : "event.yellow_card") : "");
   stopNotice.querySelector(".next").className = `next ${side}`;
-  stopNotice.querySelector(".restart").textContent = stop.next;
+  stopNotice.querySelector(".restart").textContent = tr(stop.next);
   stopNotice.querySelector(".team").textContent = (side === "a" ? teamAName : teamBName).textContent;
   // Flat view: stay off the half of the pitch where play stopped.
   stopNotice.classList.toggle("low", !_view3D && !!stop.spot && stop.spot[1] < FIELD_H / 2);
@@ -1735,7 +1718,7 @@ function renderScrubMarkers() {
     const side = ev.team === "team_a" ? "a" : "b";
     m.className = `scrub-marker goal ${side}`;
     m.style.left = `${pct}%`;
-    m.title = `GOAL · T${ev.tick}`;
+    m.title = `${tr("match.goal")} · ${_matchMinute(ev.tick)}`;
     scrubMarkers.appendChild(m);
   }
 }
@@ -1748,8 +1731,7 @@ function renderScrubMarkers() {
 function _matchTitle(id) {
   const [, kind, stage, match] = /^(cup|league|series)-.*?-(?:[RD](\d+))?M(\d+)$/i.exec(id) || [];
   if (!kind) return id || "—";
-  return { cup: `Cup, round ${stage}, match ${match}`, league: `League, matchday ${stage}, match ${match}`,
-           series: `Series, match ${match}` }[kind.toLowerCase()];
+  return tr(`match.of_${kind.toLowerCase()}`, { stage, match });
 }
 
 function _deriveSeed(matchId) {
@@ -1791,7 +1773,7 @@ function _hideWaiting() {
 
 function _elapsed(seconds) {
   const m = Math.floor((seconds || 0) / 60), s = (seconds || 0) % 60;
-  return m > 0 ? `${m} min ${s} s` : `${s} s`;
+  return m > 0 ? tr("match.min_s", { m, s }) : tr("match.s", { s });
 }
 
 // Ask /api/matches/<id>/status until the match is over, then load it. The engine
@@ -1817,19 +1799,19 @@ async function _pollMatchStatus(matchId) {
       return;
     }
     if (status?.state === "exited") {
-      _showWaiting("The match could not be played", `The engine stopped before the end${status.exit_code != null ? ` (code ${status.exit_code})` : ""}.`,
-        "Its message is in the window where the server runs.");
+      _showWaiting(tr("match.failed"), status.exit_code != null ? tr("match.engine_stopped_code", { code: status.exit_code }) : tr("match.engine_stopped"),
+        tr("match.failed_hint"));
       return;
     }
     if (status?.state === "running") {
       if (status.team_names) {
         _setTeamDisplayNames({ team_a: { name: status.team_names.team_a }, team_b: { name: status.team_names.team_b } });
       }
-      _showWaiting("The match is being played", `${_elapsed(status.elapsed_sec)} so far`,
-        "It opens here when it is over. You can leave this page in the meantime.", true);
+      _showWaiting(tr("match.playing"), tr("match.so_far", { time: _elapsed(status.elapsed_sec) }),
+        tr("match.playing_hint"), true);
     } else if (status && ++unknown > 1) {
       // A match in progress ends with the server, so nothing more will come.
-      _showWaiting("There is no such match", matchId, "It was deleted, or the server stopped before it was over.");
+      _showWaiting(tr("match.missing"), matchId, tr("match.missing_hint"));
       return;
     }
     await new Promise(r => setTimeout(r, POLL_MS));
@@ -1847,7 +1829,7 @@ async function bootstrap() {
     if (r.status === 202) {
       matchTitle.textContent = _matchTitle(data.match_id);
       matchTitle.title = data.match_id;
-      _showWaiting("Looking for the match", data.match_id);
+      _showWaiting(tr("match.looking"), data.match_id);
       _pollMatchStatus(data.match_id);
       return;
     }
@@ -1863,7 +1845,7 @@ async function bootstrap() {
       matchTitle.textContent = _matchTitle(_matchId);
       matchTitle.title = _matchId;
       bugSeed.textContent = _seed;
-      document.getElementById("match-state").textContent = meta.final_score ? "REPLAY" : "LIVE";
+      document.getElementById("match-state").textContent = tr(meta.final_score ? "match.replay" : "match.live");
       if (meta.final_score) {
         scoreTeamA.textContent = meta.final_score.team_a;
         scoreTeamB.textContent = meta.final_score.team_b;
@@ -1904,12 +1886,12 @@ async function bootstrap() {
         el.textContent = el.title = _strategyText(meta.strategies?.[side]);
       }
     } else {
-      _showWaiting("The match could not be loaded", _activeMatchIdFromHash());
+      _showWaiting(tr("match.load_failed"), _activeMatchIdFromHash());
     }
   } catch (err) {
     if (window._pollGen !== myGen) return;
     console.error("[app.js] loading the match failed:", err);
-    _showWaiting("The match could not be loaded", "Is the server running?", "Reload the page to try again.");
+    _showWaiting(tr("match.load_failed"), tr("match.is_server_running"), tr("match.reload"));
   }
 
   if (meta) {
@@ -1918,7 +1900,7 @@ async function bootstrap() {
       const sep = q ? "&" : "?";
       // The server hands out at most 10000 ticks at a time; 18 minutes have 10800.
       const PAGE = 10000;
-      tickDisplay.textContent = "Loading…";
+      tickDisplay.textContent = tr("common.loading");
       const ticks = [];
       let r;
       do {
@@ -1963,7 +1945,7 @@ async function bootstrap() {
         const data = await r.json();
         const rows = (data.key_events || []).map((kf) => ({
           tick: kf.tick, team: null, icon: "•",
-          label: kf.event_type || "EVENT", cls: "ev-phase",
+          label: kf.event_type || "•", cls: "ev-phase",
         }));
         if (rows.length) {
           _eventRows = rows.sort((a, b) => a.tick - b.tick);
@@ -2035,7 +2017,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _substitutions = [];
 
   // Reset chyron + scoreboard text to the initial loading state.
-  matchTitle.textContent = "loading…";
+  matchTitle.textContent = tr("match.loading");
   bugSeed.textContent = "—";
   scoreTeamA.textContent = "—";
   scoreTeamB.textContent = "—";
@@ -2058,7 +2040,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   // Reset event log to placeholder so the previous match's events disappear.
   const eventLogList = document.getElementById("event-log-list");
   if (eventLogList) {
-    eventLogList.innerHTML = '<div class="evt placeholder">No events yet</div>';
+    eventLogList.innerHTML = `<div class="evt placeholder">${tr("match.no_events")}</div>`;
   }
   const eventsCount = document.getElementById("events-count");
   if (eventsCount) eventsCount.textContent = "0/0";

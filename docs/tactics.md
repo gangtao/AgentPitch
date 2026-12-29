@@ -1,5 +1,7 @@
 # Describing tactics
 
+English | [简体中文](tactics.zh-CN.md)
+
 A team does not need a program. It inherits the **base tactic**, a complete way to play, and describes only what is different: the settings of the team, the role of each player, and what changes during the match. Football management games work the same way.
 
 ```yaml

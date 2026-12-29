@@ -23,6 +23,7 @@ const statusBar = document.getElementById('status-bar');
 const connectionLostBanner = document.getElementById('connection-lost-banner');
 const tooltip = document.getElementById('nav-tooltip');
 const sbVersion = document.getElementById('sb-version');
+const languageSelect = document.getElementById('language-select');
 let versionUpdated = false;
 
 // ── Pages ───────────────────────────────────────────────────────
@@ -30,15 +31,15 @@ let versionUpdated = false;
 // Design produces teams and strategies; Play only uses them.
 // `section` names the module (window.<section>Section) and its #section- element.
 const PAGES = [
-  { id: 'matches', workspace: 'play', section: 'matches', title: 'MATCHES' },
-  { id: 'arena', workspace: 'play', section: 'arena', title: 'ARENA' },
-  { id: 'cup', workspace: 'play', section: 'cup', title: 'CUP' },
-  { id: 'league', workspace: 'play', section: 'league', title: 'LEAGUE' },
-  { id: 'teams', workspace: 'design', section: 'config', subsection: 'teams', title: 'TEAMS' },
-  { id: 'strategies', workspace: 'design', section: 'strategies', title: 'STRATEGIES' },
-  { id: 'guide', workspace: 'design', section: 'guide', title: 'TACTICS GUIDE' },
-  { id: 'models', workspace: 'design', section: 'config', subsection: 'llm', title: 'MODELS' },
-  { id: 'config', workspace: 'play', section: 'config', title: 'SETUP' },
+  { id: 'matches', workspace: 'play', section: 'matches', title: 'page.matches' },
+  { id: 'arena', workspace: 'play', section: 'arena', title: 'page.arena' },
+  { id: 'cup', workspace: 'play', section: 'cup', title: 'page.cup' },
+  { id: 'league', workspace: 'play', section: 'league', title: 'page.league' },
+  { id: 'teams', workspace: 'design', section: 'config', subsection: 'teams', title: 'page.teams' },
+  { id: 'strategies', workspace: 'design', section: 'strategies', title: 'page.strategies' },
+  { id: 'guide', workspace: 'design', section: 'guide', title: 'page.guide' },
+  { id: 'models', workspace: 'design', section: 'config', subsection: 'llm', title: 'page.models' },
+  { id: 'config', workspace: 'play', section: 'config', title: 'page.setup' },
 ];
 const HOME = { play: '#/matches', design: '#/config/teams' };
 
@@ -70,7 +71,7 @@ function activateSection(section, subsection = null) {
   }
   currentSection = section;
 
-  const title = page ? page.title : 'NOT FOUND';
+  const title = tr(page ? page.title : 'page.not_found');
   sectionTitle.textContent = shellSubtitle.textContent = title;
   document.title = `Agent Pitch — ${title}`;
   if (page) {
@@ -107,7 +108,7 @@ function loadSectionContent(section, subsection = null) {
   const module = window[`${section}Section`];
   if (!module) {
     // A mistyped address, or a script that did not load.
-    sectionBody.dataset.problem = `There is no page "${section}".`;
+    sectionBody.dataset.problem = tr('shell.no_page', { name: section });
     return;
   }
   delete sectionBody.dataset.problem;
@@ -115,7 +116,7 @@ function loadSectionContent(section, subsection = null) {
     module.activate({ section, subsection });
   } catch (error) {
     console.error('Failed to load section:', section, error);
-    sectionBody.dataset.problem = 'This page could not be loaded. Reload to try again.';
+    sectionBody.dataset.problem = tr('shell.page_failed');
   }
 }
 
@@ -123,11 +124,11 @@ function loadSectionContent(section, subsection = null) {
 function updateNavPinState() {
   if (navPinned) {
     bodyGrid.classList.add('nav-pinned');
-    pinToggle.setAttribute('aria-label', 'Unpin navigation');
+    pinToggle.setAttribute('aria-label', tr('nav.unpin'));
     pinToggle.setAttribute('aria-pressed', 'true');
   } else {
     bodyGrid.classList.remove('nav-pinned');
-    pinToggle.setAttribute('aria-label', 'Pin navigation');
+    pinToggle.setAttribute('aria-label', tr('nav.pin'));
     pinToggle.setAttribute('aria-pressed', 'false');
   }
 }
@@ -275,6 +276,16 @@ function setupEventHandlers() {
     item.addEventListener('blur', () => {
       hideTooltip();
     });
+  });
+
+  languageSelect.innerHTML = Lang.all().map(([code, name]) => `<option value="${code}"${code === Lang.code ? ' selected' : ''}>${name}</option>`).join('');
+  languageSelect.addEventListener('change', () => {
+    const leave = () => { Lang.choose(languageSelect.value); window.location.reload(); };
+    if (!window.configSection?.hasUnsaved()) return leave();
+    window.configSection.confirmLeave(leave);
+    const wanted = languageSelect.value;      // the list says what is shown until the reader has answered
+    languageSelect.value = Lang.code;
+    return wanted;
   });
 
   for (const button of workspaceButtons) {

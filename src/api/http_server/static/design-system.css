@@ -32,8 +32,9 @@
   --err:       #ff6b6b;
 
   /* ── Type ── */
-  --font:      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-disp: "Space Grotesk", -apple-system, "Segoe UI", sans-serif;
+  /* Chinese comes from the fonts of the system: nothing is downloaded for it (issue #321). */
+  --font:      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  --font-disp: "Space Grotesk", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   /* Legacy alias used by shell.css / app.css / per-module CSS. */
   --font-mono: var(--font);

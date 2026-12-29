@@ -21,7 +21,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--bg, #0a0d10);
-  font-family: 'JetBrains Mono', 'Fira Mono', 'Consolas', monospace;
+  font-family: var(--font-mono);
   color: var(--ink, #e8edf1);
 }
 
@@ -188,7 +188,7 @@
   justify-content: space-between;
   padding: 6px 10px;
   font-size: 11px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--ink-dim, #9aa4ad);
   border-bottom: 1px solid rgba(255,255,255,0.06);
   min-height: 30px;
@@ -228,7 +228,7 @@
 
 .cup-match-status {
   font-size: 9px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 1px 4px;
@@ -247,7 +247,7 @@
 
 .cup-elapsed {
   font-size: 9px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   color: var(--dim, #5a6473);
 }
 
@@ -255,7 +255,7 @@
   font-size: 10px;
   color: var(--a, #f2a44b);
   text-decoration: none;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   margin-left: auto;
 }
 
@@ -288,7 +288,7 @@
 
 .cup-error-banner strong {
   display: block;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   text-transform: uppercase;
   color: var(--amber, #f2c14b);
@@ -324,7 +324,7 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--ink-dimer, #5b6872);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 /* ── Form error ─────────────────────────────────────────────────*/

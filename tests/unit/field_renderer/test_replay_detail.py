@@ -22,13 +22,13 @@ def _js(expression):
     return json.loads(context.eval(f"JSON.stringify({expression})"))
 
 
-def _row(tick, cls, label=""):
-    return {"tick": tick, "cls": cls, "label": label}
+def _row(tick, cls, label="", kind=None):
+    return {"tick": tick, "cls": cls, "label": label, "kind": kind}
 
 
 ROWS = [_row(0, "ev-phase", "KICK-OFF"), _row(400, "ev-pass", "PASS"), _row(500, "ev-shot", "SHOT"), _row(505, "ev-save", "SAVE"),
-        _row(800, "ev-oob", "THROW-IN"), _row(1000, "ev-foul", "FOUL"), _row(1500, "ev-offside", "OFFSIDE"), _row(2000, "ev-oob", "CORNER"),
-        _row(2500, "ev-pickup", "SUB A on for B"), _row(3000, "ev-shot", "SHOT"), _row(3004, "ev-goal", "GOAL"), _row(5400, "ev-phase-major", "HALF-TIME")]
+        _row(800, "ev-oob", "THROW-IN"), _row(1000, "ev-foul", "FOUL"), _row(1500, "ev-offside", "OFFSIDE"), _row(2000, "ev-oob", "CORNER", "corner"),
+        _row(2500, "ev-pickup", "SUB A on for B", "sub"), _row(3000, "ev-shot", "SHOT"), _row(3004, "ev-goal", "GOAL"), _row(5400, "ev-phase-major", "HALF-TIME")]
 
 
 def _clips(level, rows=ROWS, last=10799):

@@ -35,14 +35,14 @@ export function showDeleteConfirmModal({ title, body, expectedText, option, onCo
       <div class="delete-modal-title" id="delete-modal-title"></div>
       <div class="delete-modal-body">
         <span class="delete-modal-body-text"></span>
-        <label class="delete-confirm-label" ${expectedText ? '' : 'hidden'}>Type the name to confirm:
+        <label class="delete-confirm-label" ${expectedText ? '' : 'hidden'}>${tr('delete.type_name')}
           <input type="text" class="ipt delete-confirm-input" autocomplete="off">
         </label>
         <label class="delete-option" ${option ? '' : 'hidden'}><input type="checkbox"> <span></span></label>
       </div>
       <div class="delete-modal-actions">
-        <button class="btn delete-modal-cancel">Cancel</button>
-        <button class="btn btn-danger delete-modal-confirm" ${expectedText ? 'disabled' : ''}>Delete</button>
+        <button class="btn delete-modal-cancel">${tr('common.cancel')}</button>
+        <button class="btn btn-danger delete-modal-confirm" ${expectedText ? 'disabled' : ''}>${tr('common.delete')}</button>
       </div>
     </div>
   `;
@@ -72,14 +72,14 @@ export function showDeleteConfirmModal({ title, body, expectedText, option, onCo
     confirmBtn.disabled = true;
     cancelBtn.disabled = true;
     input.disabled = true;
-    confirmBtn.textContent = label || 'Working…';
+    confirmBtn.textContent = label || tr('delete.working');
   }
 
   function setError(msg) {
-    confirmBtn.textContent = msg || 'Failed';
+    confirmBtn.textContent = msg || tr('delete.failed');
     setTimeout(() => {
       // Re-enable for retry, restore label.
-      confirmBtn.textContent = 'Delete';
+      confirmBtn.textContent = tr('common.delete');
       cancelBtn.disabled = false;
       input.disabled = false;
       // Re-validate — only enable confirm if input still matches.
@@ -101,7 +101,7 @@ export function showDeleteConfirmModal({ title, body, expectedText, option, onCo
       await onConfirm(ctx);
     } catch (err) {
       console.error('[modals] onConfirm threw:', err);
-      setError('Failed');
+      setError();
     }
   };
 

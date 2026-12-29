@@ -6,6 +6,7 @@ A pack is a zip file:
     teams/<slug>.yaml       a squad as Design → Teams saves it
     strategies/<name>.py    .py, .js, .rs, or .yaml for a described tactic
     configs/<name>.yaml     optional match configs these teams were made for
+    lang/<code>.yaml        optional: names and notes in another language (issue #321)
 
 Installing copies the files into the libraries of the data folder, so matches,
 cups and leagues find them like any other team. `packs/<id>.json` remembers what
@@ -32,6 +33,7 @@ from pathlib import Path
 import yaml
 
 from src import team_library
+from src.languages import say
 from src.tactic import check_tactic
 from src.strategy_library import (
     StrategyLibraryMeta, library_dir, meta_path, write_strategy,
@@ -52,7 +54,9 @@ _FILES = {
     "strategy": re.compile(r"strategies/([A-Za-z0-9_-]{1,64})(\.py|\.js|\.rs|\.yaml)"),
     "config": re.compile(r"configs/([A-Za-z0-9_-]{1,64})\.yaml"),
 }
+_LANGUAGE = re.compile(r"lang/([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)\.yaml")
 _IGNORED = re.compile(r"__MACOSX/.*|(.*/)?\.DS_Store|README\.md|LICENSE(\.md|\.txt)?")
+_NAME, _NOTE = 120, 2000      # longest name and longest text of a translation
 _TEXTS = {"name": 80, "description": 2000, "author": 120, "season": 40, "license": 80}
 
 Check = Callable[[str, dict], None]     # (kind of file, content) → raises ValueError
@@ -66,7 +70,7 @@ class PackConflict(PackError):
     """Files of the same name are the user's own. `items`: {"kind", "name", "why"}."""
 
     def __init__(self, items: list[dict]):
-        super().__init__("These are already in your library: " + ", ".join(f"{i['kind']} {i['name']}" for i in items))
+        super().__init__(say("pack.conflict", "These are already in your library: {names}", names=", ".join(f"{i['kind']} {i['name']}" for i in items)))
         self.items = items
 
 
@@ -74,6 +78,7 @@ class PackConflict(PackError):
 class Pack:
     info: dict
     files: dict[str, bytes] = field(repr=False)      # path in the pack → content
+    languages: dict[str, dict] = field(default_factory=dict, repr=False)     # code → translated names, see _translated
 
     def names(self, kind: str) -> list[str]:
         return sorted(m[1] for m in map(_FILES[kind].fullmatch, self.files) if m)
@@ -85,58 +90,58 @@ def _yaml(data: bytes, path: str) -> dict:
     try:
         content = yaml.safe_load(data.decode("utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError, RecursionError) as error:
-        raise PackError(f"{path} cannot be read: {str(error).splitlines()[0]}") from error
+        raise PackError(say("pack.unreadable_why", "{file} cannot be read: {error}", file=path, error=str(error).splitlines()[0])) from error
     if not isinstance(content, dict):
-        raise PackError(f"{path} cannot be read")
+        raise PackError(say("pack.unreadable", "{file} cannot be read", file=path))
     return content
 
 
 def _info(raw: dict) -> dict:
     if raw.get("format") != FORMAT:
-        raise PackError(f"This version of Agent Pitch reads packs of format {FORMAT}; this one has format {raw.get('format')!r}")
+        raise PackError(say("pack.format", "This version of Agent Pitch reads packs of format {known}; this one has format {found}", known=FORMAT, found=repr(raw.get("format"))))
     info = {"format": FORMAT, "id": str(raw.get("id", "")), "version": str(raw.get("version", "")), "kind": raw.get("kind")}
     if not _ID.fullmatch(info["id"]):
-        raise PackError("pack.yaml: id needs lower-case letters, digits, _ and -")
+        raise PackError(say("pack.id", "pack.yaml: id needs lower-case letters, digits, _ and -"))
     if not _VERSION.fullmatch(info["version"]):
-        raise PackError("pack.yaml: version is missing or has other characters than letters, digits, . + and -")
+        raise PackError(say("pack.version", "pack.yaml: version is missing or has other characters than letters, digits, . + and -"))
     if info["kind"] not in KINDS:
-        raise PackError(f"pack.yaml: kind is one of {', '.join(KINDS)}")
+        raise PackError(say("pack.kind", "pack.yaml: kind is one of {kinds}", kinds=", ".join(KINDS)))
     for key, longest in _TEXTS.items():
         text = " ".join(str(raw.get(key) or "").split())
         if len(text) > longest:
-            raise PackError(f"pack.yaml: {key} is longer than {longest} characters")
+            raise PackError(say("pack.too_long", "pack.yaml: {key} is longer than {n} characters", key=key, n=longest))
         if text:
             info[key] = text
     if "name" not in info:
-        raise PackError("pack.yaml: name is missing")
+        raise PackError(say("pack.no_name", "pack.yaml: name is missing"))
     return info
 
 
 def _unzip(data: bytes) -> dict[str, bytes]:
     if len(data) > MAX_BYTES:
-        raise PackError(f"The file is larger than {MAX_BYTES // 1_000_000} MB")
+        raise PackError(say("pack.too_big", "The file is larger than {n} MB", n=MAX_BYTES // 1_000_000))
     files, total = {}, 0
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             entries = [e for e in archive.infolist() if not e.is_dir() and not _IGNORED.fullmatch(e.filename)]
             if len(entries) > MAX_FILES:
-                raise PackError(f"The pack has more than {MAX_FILES} files")
+                raise PackError(say("pack.too_many", "The pack has more than {n} files", n=MAX_FILES))
             for entry in entries:
                 name = entry.filename
-                if name != "pack.yaml" and not any(p.fullmatch(name) for p in _FILES.values()):
-                    raise PackError(f"The pack contains {name!r}, which does not belong into a pack")
+                if name != "pack.yaml" and not any(p.fullmatch(name) for p in (*_FILES.values(), _LANGUAGE)):
+                    raise PackError(say("pack.stray", "The pack contains {file}, which does not belong into a pack", file=repr(name)))
                 if name in files:
-                    raise PackError(f"The pack contains {name} twice")
+                    raise PackError(say("pack.twice", "The pack contains {file} twice", file=name))
                 with archive.open(entry) as stream:
                     content = stream.read(MAX_FILE + 1)      # the size in the header can be wrong
                 total += len(content)
                 if len(content) > MAX_FILE or total > MAX_BYTES:
-                    raise PackError(f"{name} is too large")
+                    raise PackError(say("pack.file_too_big", "{file} is too large", file=name))
                 files[name] = content
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, OSError, ValueError) as error:
         if isinstance(error, PackError):
             raise
-        raise PackError("This is not a tactics pack, or it is damaged") from error
+        raise PackError(say("pack.damaged", "This is not a tactics pack, or it is damaged")) from error
     return files
 
 
@@ -144,40 +149,122 @@ def read_pack(data: bytes, check: Check | None = None) -> Pack:
     """Read and check a pack. `check` validates teams and configs like the editor does."""
     files = _unzip(data)
     if "pack.yaml" not in files:
-        raise PackError("This is not a tactics pack: pack.yaml is missing")
-    pack = Pack(_info(_yaml(files.pop("pack.yaml"), "pack.yaml")), files)
+        raise PackError(say("pack.no_info", "This is not a tactics pack: pack.yaml is missing"))
+    info = _info(_yaml(files.pop("pack.yaml"), "pack.yaml"))
+    translations = {name: files.pop(name) for name in sorted(files) if _LANGUAGE.fullmatch(name)}
+    pack = Pack(info, files)
     teams, strategies = pack.names("team"), pack.names("strategy")
     if not teams:
-        raise PackError("The pack has no teams")
+        raise PackError(say("pack.no_teams", "The pack has no teams"))
     if len(set(strategies)) < len(strategies):
-        raise PackError("The pack has two strategies of the same name")
+        raise PackError(say("pack.same_name", "The pack has two strategies of the same name"))
     for name in files:
         kind = next(k for k, p in _FILES.items() if p.fullmatch(name))
         if kind == "strategy":
             try:
                 text = files[name].decode("utf-8")
             except UnicodeDecodeError as error:
-                raise PackError(f"{name} is not a text file") from error
+                raise PackError(say("pack.not_text", "{file} is not a text file", file=name)) from error
             problem = check_tactic(text) if name.endswith(".yaml") else None
             if problem:
-                raise PackError(f"{name}: {problem}")
+                raise PackError(say("pack.in_file", "{file}: {problem}", file=name, problem=problem))
             continue
         content, stem = _yaml(files[name], name), Path(name).stem
         if check:
             try:
                 check(kind, content)
             except ValueError as error:
-                raise PackError(f"{name}: {error}") from error
+                raise PackError(say("pack.in_file", "{file}: {problem}", file=name, problem=error)) from error
         if kind == "team":
             if content.get("team_id") != stem:
-                raise PackError(f"{name}: team_id must be {stem}")
+                raise PackError(say("pack.team_id", "{file}: team_id must be {name}", file=name, name=stem))
             if content.get("strategy") and content["strategy"] not in strategies:
-                raise PackError(f"{name}: its strategy {content['strategy']} is not in the pack")
+                raise PackError(say("pack.no_strategy", "{file}: its strategy {name} is not in the pack", file=name, name=content["strategy"]))
         else:
             missing = [content.get(side) for side in ("team_a", "team_b") if content.get(side) not in teams]
             if missing:
-                raise PackError(f"{name}: team {missing[0]} is not in the pack")
+                raise PackError(say("pack.no_team", "{file}: team {name} is not in the pack", file=name, name=missing[0]))
+    for name, data in translations.items():
+        pack.languages[_LANGUAGE.fullmatch(name)[1]] = _translated(pack, _yaml(data, name), name)
     return pack
+
+
+def _translated(pack: Pack, content: dict, file: str) -> dict:
+    """A language file, checked, as original → translation. Teams go by their name, because
+    matches, cups and leagues remember the name:
+
+    {"texts": {original: text}, "teams": {name: name}, "players": {team: {name: name}},
+     "strategies": {file name: {"name", "description", "notes": {place: text}}}}
+    """
+    def fail(where: tuple, problem: str):
+        raise PackError(say("pack.in_file", "{file}: {problem}", file=" → ".join((file, *map(str, where))), problem=problem))
+
+    def part(value, where: tuple, known=None) -> dict:
+        if not isinstance(value or {}, dict):
+            fail(where, say("pack.lang_list", "must be a list of `name: value` lines"))
+        for key in value or {}:
+            if known is not None and key not in known:
+                fail(where, say("pack.lang_unknown", "there is no {name} in the pack", name=repr(key)))
+        return value or {}
+
+    def words(value, where: tuple, longest: int = _NAME) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value) > longest:
+            fail(where, say("pack.lang_text", "must be a text of up to {n} characters", n=longest))
+        return " ".join(value.split())
+
+    top = part(content, (), ("name", "description", "season", "names", "teams", "strategies"))
+    out: dict = {"texts": {}, "teams": {}, "players": {}, "strategies": {}}
+    for key in ("name", "description", "season"):
+        if top.get(key) and pack.info.get(key):
+            out["texts"][pack.info[key]] = words(top[key], (key,), _NOTE if key == "description" else _NAME)
+    for original, text in part(top.get("names"), ("names",)).items():
+        out["texts"][str(original)] = words(text, ("names", original))
+    for slug, entry in part(top.get("teams"), ("teams",), pack.names("team")).items():
+        team = _yaml(pack.files[f"teams/{slug}.yaml"], f"teams/{slug}.yaml")
+        name, entry = str(team.get("name") or slug), part(entry, ("teams", slug), ("name", "players"))
+        if entry.get("name"):
+            out["teams"][name] = words(entry["name"], ("teams", slug, "name"))
+        squad = {p.get("name") for p in [*(team.get("players") or []), *(team.get("bench") or [])] if isinstance(p, dict)}
+        players = part(entry.get("players"), ("teams", slug, "players"), squad)
+        if players:
+            out["players"][name] = {player: words(text, ("teams", slug, "players", player)) for player, text in players.items()}
+    for name, entry in part(top.get("strategies"), ("strategies",), pack.names("strategy")).items():
+        at = ("strategies", name)
+        entry, texts = part(entry, at, ("name", "description", "notes")), {}
+        for key, longest in (("name", _NAME), ("description", _NOTE)):
+            if entry.get(key):
+                texts[key] = words(entry[key], (*at, key), longest)
+        notes = part(entry.get("notes"), (*at, "notes"))
+        if notes:
+            texts["notes"] = {str(place): words(text, (*at, "notes", place), _NOTE) for place, text in notes.items()}
+        out["strategies"][name] = texts
+    return out
+
+
+def names(data_home: Path | str) -> dict[str, dict]:
+    """Language → translated names of all installed packs, for the page (static/lang.js)."""
+    out: dict[str, dict] = {}
+    for record in _records(data_home):
+        for code, translated in (record.get("languages") or {}).items():
+            target = out.setdefault(code, {"texts": {}, "teams": {}, "players": {}, "strategies": {}})
+            for kind, entries in translated.items():
+                target.setdefault(kind, {}).update(entries)
+    return out
+
+
+def names_of_match(meta: dict, translated: dict[str, dict]) -> dict[str, dict]:
+    """The part of `names()` that one recorded match needs: an exported replay carries it."""
+    sides = [team for team in (meta.get("teams") or {}).values() if isinstance(team, dict)]
+    teams = {re.sub(r" \(.*\)$", "", team.get("name") or "") for team in sides}
+    played = {(entry or {}).get("name") for entry in (meta.get("strategies") or {}).values() if isinstance(entry, dict)}
+    out = {}
+    for code, all_names in translated.items():
+        own = {"teams": {k: v for k, v in all_names["teams"].items() if k in teams},
+               "players": {k: v for k, v in all_names["players"].items() if k in teams},
+               "strategies": {k: {"name": v["name"]} for k, v in all_names["strategies"].items() if k in played and v.get("name")}}
+        if any(own.values()):
+            out[code] = own
+    return out
 
 
 # ---------- what is installed ----------
@@ -211,6 +298,10 @@ def _target(data_home: Path | str, name: str) -> Path:
 
 def _kind_and_name(name: str) -> dict:
     return {"kind": {"teams": "team", "strategies": "strategy", "configs": "match config"}[name.split("/")[0]], "name": Path(name).stem}
+
+
+def _kind_word(item: dict) -> str:
+    return {"team": say("kind.team", "team"), "strategy": say("kind.strategy", "strategy")}.get(item["kind"], say("kind.config", "match config"))
 
 
 def _present(data_home: Path | str, name: str) -> Path | None:
@@ -287,7 +378,8 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
             owned[name] = _hash(data)
             continue
         if there and (name in others or name not in before or not _untouched(home, name, before[name])):
-            why = f"from the pack {others[name]}" if name in others else "changed by you" if name in before else "your own"
+            why = (say("pack.why_pack", "from the pack {pack}", pack=others[name]) if name in others
+                   else say("pack.why_changed", "changed by you") if name in before else say("pack.why_own", "your own"))
             conflicts.append({**_kind_and_name(name), "why": why})
             if on_conflict == "keep":
                 result["kept"].append(_kind_and_name(name))
@@ -335,7 +427,8 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
                 _delete(home, name)
                 result["removed"].append(_kind_and_name(name))
         remember(record)
-        _write(record, (json.dumps({"info": pack.info, "installed_at": _now(), "files": owned}, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        _write(record, (json.dumps({"info": pack.info, "installed_at": _now(), "files": owned,
+                                    **({"languages": pack.languages} if pack.languages else {})}, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         # What was taken over from another pack is no longer that pack's.
         for other in records:
             taken = set(other["files"]) & set(write)
@@ -350,7 +443,7 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
                 path.unlink(missing_ok=True) if data is None else _write(path, data)
             except OSError:
                 continue
-        raise PackError(f"Could not write the pack, nothing was changed: {error}") from error
+        raise PackError(say("pack.not_written", "Could not write the pack, nothing was changed: {error}", error=error)) from error
     return result
 
 
@@ -387,7 +480,7 @@ def remove(data_home: Path | str, pack_id: str) -> dict:
     records = _records(home)
     record = next((r for r in records if r["info"]["id"] == pack_id), None)
     if record is None:
-        raise PackError(f"The pack {pack_id} is not installed")
+        raise PackError(say("pack.not_installed", "The pack {name} is not installed", name=pack_id))
     # A team that came with two packs stays until both are gone.
     shared = {n for r in records if r is not record for n in r["files"]}
     files = {n: h for n, h in record["files"].items() if n not in shared}
@@ -397,7 +490,7 @@ def remove(data_home: Path | str, pack_id: str) -> dict:
         for name, user in in_use.items():
             if user not in files:
                 what, by = _kind_and_name(name), _kind_and_name(user)
-                raise PackError(f"The {what['kind']} {what['name']} is still used by the {by['kind']} {by['name']}")
+                raise PackError(say("pack.in_use", "The {kind} {name} is still used by the {by_kind} {by_name}", kind=_kind_word(what), name=what["name"], by_kind=_kind_word(by), by_name=by["name"]))
         if not in_use:
             break
         stays |= set(in_use)          # what a changed team or config needs stays with it
@@ -423,14 +516,18 @@ def pack_bytes(info: dict, files: dict[str, bytes], check: Check | None = None) 
     return out.getvalue()
 
 
-def build(data_home: Path | str, info: dict, teams: list[str], configs: list[str] = (), check: Check | None = None) -> bytes:
-    """Make a pack from teams in a data folder, each with the strategy it plays."""
+def build(data_home: Path | str, info: dict, teams: list[str], configs: list[str] = (), check: Check | None = None,
+          languages: Path | str | None = None) -> bytes:
+    """Make a pack from teams in a data folder, each with the strategy it plays.
+    `languages` is a folder with a file <code>.yaml for each translation."""
     home, files = Path(data_home), {}
+    if languages:
+        files |= {f"lang/{path.name}": path.read_bytes() for path in sorted(Path(languages).glob("*.yaml"))}
     for slug in teams:
         team = team_library.read_team(home, slug)
         tactics = team_library.tactics_of(home, slug, team)
         if tactics["source"] == "missing":
-            raise PackError(f"{team.get('name') or slug} has no strategy")
+            raise PackError(say("team.no_strategy", "{team} has no strategy", team=team.get("name") or slug))
         files[f"teams/{slug}.yaml"] = (team_library.teams_dir(home) / f"{slug}.yaml").read_bytes()
         if tactics["source"] != "baseline":
             strategy = team_library.strategy_file(home, tactics["strategy"])
@@ -438,7 +535,7 @@ def build(data_home: Path | str, info: dict, teams: list[str], configs: list[str
     for name in configs:
         path = home / "configs" / f"{name}.yaml"
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name) or not path.exists():
-            raise PackError(f"Match config {name} not found")
+            raise PackError(say("pack.no_config", "Match config {name} not found", name=name))
         # `output` names a folder on this computer
         content = {k: v for k, v in _yaml(path.read_bytes(), name).items() if k != "output"}
         files[f"configs/{name}.yaml"] = yaml.safe_dump(content, sort_keys=False, allow_unicode=True).encode("utf-8")

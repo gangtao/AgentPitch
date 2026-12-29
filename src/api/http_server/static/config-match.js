@@ -64,7 +64,7 @@ function renderSubView(subView, name = null) {
   }
 }
 
-// ── Top-strip "Back to list" button ─────────────────────────────
+// ── Top-strip tr('common.back') button ─────────────────────────────
 // Mounts a `.btn-link` button into the App Shell's #right-cap when the user
 // is in the editor / new sub-view. Mirrors the matches.js Replay back-button
 // pattern so the back affordance lives in one consistent spot across the app
@@ -76,7 +76,7 @@ function addBackButton() {
 
   const backBtn = document.createElement('button');
   backBtn.className = 'btn-link config-match-back-btn';
-  backBtn.textContent = 'Back to list';
+  backBtn.textContent = tr('common.back');
   backBtn.onclick = () => navigateToSubView('list');
 
   rightCap.innerHTML = '';
@@ -98,23 +98,23 @@ async function renderListSubView() {
 
     const configRowsHTML = configs.map(({ name, summary, modified_iso: when }) => listRow({
       id: name, tag: 'data-config', title: esc(name), detail: esc(createSummaryString(summary)), when,
-      label: `Match config ${name}`, open: `window.configMatchTab.openEditor('${name}')`,
-      actions: [{ name: 'Edit', run: `window.configMatchTab.openEditor('${name}')` }, { name: 'Delete', danger: true, run: `window.configMatchTab.askDelete('${name}')` }],
+      label: tr('config.one', { name }), open: `window.configMatchTab.openEditor('${name}')`,
+      actions: [{ name: tr('common.edit'), run: `window.configMatchTab.openEditor('${name}')` }, { name: tr('common.delete'), danger: true, run: `window.configMatchTab.askDelete('${name}')` }],
     })).join('');
 
     const emptyStateHTML = configs.length === 0 ? `
       <div class="list-empty-state">
-        <div class="empty-heading">no match configs yet</div>
-        <div class="empty-subtext">create your first configuration to get started</div>
-        <button class="btn btn-primary btn-lg" id="new-config-btn-empty">+ New config</button>
+        <div class="empty-heading">${tr('config.none')}</div>
+        <div class="empty-subtext">${tr('config.none_hint')}</div>
+        <button class="btn btn-primary btn-lg" id="new-config-btn-empty">${tr('config.new')}</button>
       </div>
     ` : '';
 
     rootElement.innerHTML = `
       <div class="match-list-view">
         <div class="list-action-bar">
-          <button class="btn btn-primary new-config-btn" id="new-config-btn">+ New config</button>
-          <div class="list-count">${configs.length} ${configs.length === 1 ? 'config' : 'configs'}</div>
+          <button class="btn btn-primary new-config-btn" id="new-config-btn">${tr('config.new')}</button>
+          <div class="list-count">${tr('count.config', { n: configs.length })}</div>
         </div>
 
         <div class="list-body" id="config-list">
@@ -131,12 +131,12 @@ async function renderListSubView() {
     rootElement.innerHTML = `
       <div class="match-list-view">
         <div class="list-action-bar">
-          <button class="btn btn-primary" disabled>+ New config</button>
-          <div class="list-count">Error</div>
+          <button class="btn btn-primary" disabled>${tr('config.new')}</button>
+          <div class="list-count">${tr('common.error')}</div>
         </div>
         <div class="list-error">
-          <div class="error-message">Failed to load match configurations</div>
-          <button class="btn" onclick="window.configMatchTab.mount(this.closest('.config-tab-body'), {})">Retry</button>
+          <div class="error-message">${tr('config.list_failed')}</div>
+          <button class="btn" onclick="window.configMatchTab.mount(this.closest('.config-tab-body'), {})">${tr('common.retry')}</button>
         </div>
       </div>
     `;
@@ -146,7 +146,7 @@ async function renderListSubView() {
 function setupListEventHandlers() {
   if (!rootElement) return;
 
-  // "+ New config" buttons (action bar + empty state)
+  // tr('config.new') buttons (action bar + empty state)
   ['#new-config-btn', '#new-config-btn-empty'].forEach(sel => {
     const btn = rootElement.querySelector(sel);
     if (btn) btn.addEventListener('click', () => navigateToSubView('new'));
@@ -164,9 +164,9 @@ function createSummaryString(summary) {
   // boundary is unambiguous (avoids "2-1-1-2-1-1" which reads as one formation).
   const formA = summary.formation?.team_a || '?';
   const formB = summary.formation?.team_b || '?';
-  const formations = `${formA} vs ${formB}`;
+  const formations = tr('matches.versus', { a: formA, b: formB });
 
-  return `${matchup} · ${formations} · ${summary.duration_min} min · ${summary.field_w} × ${summary.field_h} m`;
+  return `${matchup} · ${formations} · ${tr('config.size', { minutes: summary.duration_min, width: summary.field_w, height: summary.field_h })}`;
 }
 
 // ── Editor Sub-view ─────────────────────────────────────────────
@@ -188,7 +188,7 @@ async function renderEditorSubView(configName) {
         <div class="editor-header">
           <h2 class="config-title">
             ${configName}
-            <a href="#" class="save-as-link" id="save-as-link" title="Save under a different name">Save as…</a>
+            <a href="#" class="save-as-link" id="save-as-link" title="${tr('config.save_as_help')}">${tr('config.save_as')}</a>
           </h2>
         </div>
 
@@ -204,7 +204,7 @@ async function renderEditorSubView(configName) {
 
   } catch (error) {
     console.error('[config-match] Failed to load config for editing:', error);
-    rootElement.innerHTML = notFound(`There is no match config "${configName}"`, '#/config/match');
+    rootElement.innerHTML = notFound(tr('config.missing', { name: configName }), '#/config/match');
     document.getElementById('config-action-row').hidden = true;
   }
 }
@@ -244,11 +244,11 @@ function renderNewSubView() {
   rootElement.innerHTML = `
     <div class="match-new-view">
       <div class="editor-header">
-        <h2 class="config-title">New match config</h2>
+        <h2 class="config-title">${tr('config.new_title')}</h2>
       </div>
 
       <div class="config-name-section">
-        <label class="field-label" for="config-name-input">NAME</label>
+        <label class="field-label" for="config-name-input">${tr('config.name')}</label>
         <input
           type="text"
           id="config-name-input"
@@ -307,7 +307,7 @@ function validateNameInput(input) {
 
   if (!isValid && value) {
     input.classList.add('field-error-state');
-    errorElement.textContent = '⚠ Use letters, numbers, hyphens, underscores only (1-64 chars)';
+    errorElement.textContent = tr('config.characters');
     errorElement.style.display = 'block';
   } else {
     input.classList.remove('field-error-state');
@@ -320,13 +320,13 @@ function validateConfigName(name) {
   return /^[A-Za-z0-9_-]{1,64}$/.test(name);
 }
 
-// id, field, label, unit, min, max, step
+// id, field (its label and unit are texts), min, max, step
 const MATCH_FIELDS = [
-  ['duration', 'duration_minutes', 'DURATION', 'simulated minutes; a longer match has more of everything but goals, 90 = a real one', 1, 90, 1],
-  ['seed', 'seed', 'SEED', 'the same seed gives the same match', 0, 2147483647, 1],
-  ['tick-rate', 'tick_rate', 'TICK RATE', 'ticks per second', 1, 60, 1],
-  ['field-width', 'field_width', 'PITCH LENGTH', 'm', 50, 200, 0.1],
-  ['field-height', 'field_height', 'PITCH WIDTH', 'm', 30, 120, 0.1],
+  ['duration', 'duration_minutes', 1, 90, 1],
+  ['seed', 'seed', 0, 2147483647, 1],
+  ['tick-rate', 'tick_rate', 1, 60, 1],
+  ['field-width', 'field_width', 50, 200, 0.1],
+  ['field-height', 'field_height', 30, 120, 0.1],
 ];
 
 // ── Form Rendering ──────────────────────────────────────────────
@@ -336,13 +336,13 @@ function renderConfigForm(config) {
       <!-- Simple form fields stay in the narrow 720px column for legibility. -->
       <div class="match-form-column">
         <section class="form-section">
-          <div class="section-header"><span class="section-title">MATCH</span></div>
+          <div class="section-header"><span class="section-title">${tr('config.match')}</span></div>
           <div class="form-grid">
-            ${MATCH_FIELDS.map(([id, key, label, unit, min, max, step]) => `
+            ${MATCH_FIELDS.map(([id, key, min, max, step]) => `
             <div class="form-field-row">
-              <label class="field-label" for="${id}">${label}</label>
+              <label class="field-label" for="${id}">${tr(`config.field.${key}`)}</label>
               <input type="number" id="${id}" class="ipt ipt-num" value="${config.match[key]}" min="${min}" max="${max}" step="${step}" data-field="match.${key}" />
-              <span class="unit-label">${unit}</span>
+              <span class="unit-label">${tr(`config.field.${key}.unit`)}</span>
             </div>`).join('')}
             <!-- match_id is per-run, supplied at match-start time (Matches'
                  Start sub-view), not stored in saved configs. -->
@@ -360,18 +360,18 @@ function renderConfigForm(config) {
              rows above: .form-field-row > .field-label + .sel control. -->
         <section class="form-section">
           <div class="section-header">
-            <span class="section-title">TEAMS</span>
+            <span class="section-title">${tr('page.teams')}</span>
           </div>
           <div class="form-field-row">
-            <label class="field-label" for="match-team-a">HOME</label>
+            <label class="field-label" for="match-team-a">${tr('match.home')}</label>
             <div class="match-team"><select id="match-team-a" class="sel"></select><div id="match-team-a-plays"></div></div>
           </div>
           <div class="form-field-row">
-            <label class="field-label" for="match-team-b">AWAY</label>
+            <label class="field-label" for="match-team-b">${tr('match.away')}</label>
             <div class="match-team"><select id="match-team-b" class="sel"></select><div id="match-team-b-plays"></div></div>
           </div>
           <p class="config-hint" style="font-size: 11px; color: var(--ink-dimer); margin: 12px 0 0;">
-            A match can be started with any other two teams. You make them, and choose what they play, in <a href="#/config/teams" style="color: var(--a);">Design → Teams</a>.
+            ${tr('config.teams_help', { link: `<a href="#/config/teams" style="color: var(--a);">${tr('nav.design')} → ${tr('nav.teams')}</a>` })}
           </p>
         </section>
       </div>
@@ -457,7 +457,6 @@ function setNestedValue(obj, path, value) {
 }
 
 /** The reasons of a refused request: a text, or a list of {msg}. */
-const errorText = (detail) => (Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail);
 
 // ── API Functions ───────────────────────────────────────────────
 async function fetchMatchConfigs() {
@@ -483,7 +482,7 @@ async function fetchMatchConfig(name) {
 
     if (!response.ok) {
       if (response.status === 404) {
-        throw new Error(`Configuration '${name}' not found`);
+        throw new Error(tr('config.missing', { name }));
       }
       throw new Error(`HTTP ${response.status}`);
     }
@@ -508,7 +507,7 @@ async function saveConfig(name, data) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorText(errorData.detail) || `Server returned ${response.status}`);
+      throw new Error(Lang.message(errorData) || tr('common.server_returned', { code: response.status }));
     }
 
     const result = await response.json();
@@ -523,7 +522,7 @@ async function saveConfig(name, data) {
 
   } catch (error) {
     console.error('[config-match] Failed to save config:', error);
-    window.configFeedback(`Not saved: ${error.message}`, 'error');
+    window.configFeedback(tr('setup.not_saved', { error: error.message }), 'error');
   }
 }
 
@@ -540,7 +539,7 @@ async function saveNewConfig(name, data) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorText(errorData.detail) || `Server returned ${response.status}`);
+      throw new Error(Lang.message(errorData) || tr('common.server_returned', { code: response.status }));
     }
 
     const result = await response.json();
@@ -555,18 +554,18 @@ async function saveNewConfig(name, data) {
 
   } catch (error) {
     console.error('[config-match] Failed to save new config:', error);
-    window.configFeedback(`Not saved: ${error.message}`, 'error');
+    window.configFeedback(tr('setup.not_saved', { error: error.message }), 'error');
   }
 }
 
 function askDelete(name) {
   showDeleteConfirmModal({
-    title: `Delete the match config ${name}?`,
-    body: 'Matches that were played with it stay.',
+    title: tr('config.delete', { name }),
+    body: tr('config.delete_body'),
     onConfirm: async (ctx) => {
-      ctx.setBusy('Deleting…');
+      ctx.setBusy(tr('common.deleting'));
       const response = await fetch(`/api/config/match/${encodeURIComponent(name)}`, { method: 'DELETE' });
-      if (!response.ok) { ctx.setError('Delete failed'); return; }
+      if (!response.ok) { ctx.setError(tr('common.delete_failed')); return; }
       ctx.close();
       window.dispatchEvent(new CustomEvent('config:matchConfigDeleted', { detail: { name } }));
       if (currentSubView === 'list') renderListSubView();
@@ -579,13 +578,13 @@ function showSaveAsModal(configData) {
   modal.className = 'confirm-modal save-as-modal';
   modal.innerHTML = `
     <div class="modal-content">
-      <h3 class="modal-title">Save configuration as…</h3>
-      <label class="field-label" for="save-as-name-input">NAME</label>
+      <h3 class="modal-title">${tr('config.save_as_title')}</h3>
+      <label class="field-label" for="save-as-name-input">${tr('config.name')}</label>
       <input type="text" id="save-as-name-input" class="ipt" placeholder="new_config_name" pattern="[A-Za-z0-9_-]{1,64}" maxlength="64" />
       <div class="field-error" id="save-as-error"></div>
       <div class="modal-actions">
-        <button class="btn" id="modal-cancel-btn">Cancel</button>
-        <button class="btn btn-primary" id="modal-save-btn" disabled>Save</button>
+        <button class="btn" id="modal-cancel-btn">${tr('common.cancel')}</button>
+        <button class="btn btn-primary" id="modal-save-btn" disabled>${tr('common.save')}</button>
       </div>
     </div>
   `;
@@ -604,7 +603,7 @@ function showSaveAsModal(configData) {
     saveBtn.disabled = !isValid || !value || !!_problem(value);
 
     if (value && !isValid) {
-      errorElement.textContent = '⚠ Use letters, numbers, hyphens, underscores only (1-64 chars)';
+      errorElement.textContent = tr('config.characters');
       errorElement.style.display = 'block';
     } else {
       errorElement.textContent = '';
@@ -731,15 +730,16 @@ function discard() {
 // ── What the buttons at the bottom may do ─────────────────────
 /** What is missing before the form can be saved, or ''. */
 function _problem(name = currentSubView === 'new' ? rootElement?.querySelector('#config-name-input')?.value.trim() || '' : 'x') {
-  if (!name) return 'Give it a name.';
-  if (!validateConfigName(name)) return 'The name can have letters, digits, - and _.';
-  for (const [, key, label, , min, max] of MATCH_FIELDS) {
+  if (!name) return tr('config.give_name');
+  if (!validateConfigName(name)) return tr('config.name_characters');
+  for (const [, key, min, max] of MATCH_FIELDS) {
     const value = currentFormData.match?.[key];
     if (!Number.isFinite(value) || value < min || value > max) {
-      return `${label[0]}${label.slice(1).toLowerCase()}: a number from ${min} to ${max}.`;
+      const label = tr(`config.field.${key}`);
+      return tr('config.range', { name: label[0] + label.slice(1).toLowerCase(), min, max });
     }
   }
-  if (!currentFormData.team_a || !currentFormData.team_b) return 'Choose a home and an away team.';
+  if (!currentFormData.team_a || !currentFormData.team_b) return tr('config.choose_teams');
   return '';
 }
 

@@ -19,7 +19,7 @@
   /* Brand block matches the pinned-nav width (200px) so the left column
      aligns with the body-grid's nav column. The 64px collapsed nav still
      fits underneath; the brand stays 200px regardless. */
-  grid-template-columns: 200px minmax(0, 1fr) 200px;
+  grid-template-columns: 200px minmax(0, 1fr) 200px auto;
   align-items: stretch;
   background: #000;
   border-bottom: 1px solid var(--line);
@@ -408,6 +408,11 @@
   }
 }
 
+/* The language, at the end of the top strip. */
+.language-choice { display: flex; align-items: center; padding: 0 12px; border-left: 1px solid var(--line); background: #05080a; }
+.language-choice .sel { width: auto; padding: 5px 24px 5px 8px; font-size: 12px; background-color: transparent; border-color: transparent; }
+.language-choice .sel:hover, .language-choice .sel:focus-visible { border-color: var(--line); }
+
 /* ── Reduced Motion ─────────────────────────────────────── */
 /* The 150ms nav-width transition is the shell's only animation.
    Honor user preference and disable it when reduce-motion is set. */
@@ -421,12 +426,17 @@
 @media (max-width: 760px) {
   .app-shell { grid-template-rows: 48px minmax(0, 1fr); height: 100dvh; }
   .status-bar { display: none; }
-  .top-strip { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .top-strip { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .brand-block { padding: 0 12px; }
   .brand-block .brand-meta, .top-strip .section-title { display: none; }
   .workspace-switch { margin-right: 0; }
   .workspace-switch button { min-width: 0; padding: 0 14px; }
-  .right-cap { padding: 0 12px; }
+  .right-cap { padding: 0 8px; }
+  /* Only a sign: the list of languages opens over it. */
+  .language-choice { position: relative; justify-content: center; width: 38px; padding: 0; color: var(--ink-dim); }
+  .language-choice::before { content: "文A"; font: 600 12px var(--font); }
+  .language-choice .sel { position: absolute; inset: 0; width: 100%; opacity: 0; }
+  .language-choice:focus-within { outline: 2px solid var(--a); outline-offset: -2px; }
 
   .body-grid, .body-grid.nav-pinned { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 52px; }
   .left-nav { grid-row: 2; flex-direction: row; border-right: none; border-top: 1px solid var(--line); }

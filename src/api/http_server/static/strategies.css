@@ -440,6 +440,7 @@
 .strategy-players summary { display: inline; margin-left: 5px; cursor: pointer; }
 .strategy-players-give { display: flex; gap: 8px; min-width: 0; }
 .strategy-players-give .sel { min-width: 0; width: 320px; }
+.strategy-players-give .btn { flex: none; }
 .strategy-players-note { color: var(--ok); }
 .strategy-players-note .is-error { color: var(--err); }
 .strategy-players-note:empty { display: none; }

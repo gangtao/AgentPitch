@@ -22,7 +22,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--bg, #0a0d10);
-  font-family: 'JetBrains Mono', 'Fira Mono', 'Consolas', monospace;
+  font-family: var(--font-mono);
   color: var(--ink, #e8edf1);
 }
 
@@ -108,7 +108,7 @@
 
 .arena-error-banner strong {
   display: block;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   text-transform: uppercase;
   color: var(--amber, #f2c14b);
@@ -162,7 +162,7 @@
   justify-content: center;
   font-size: 11px;
   font-weight: 500;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   border: 1px solid var(--line, #242c34);
   padding: 4px;
   box-sizing: border-box;
@@ -216,7 +216,7 @@
 .arena-live-match-link {
   color: var(--ink-dim, #9aa4ad);
   text-decoration: underline;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 .arena-live-match-link:hover {
@@ -243,7 +243,7 @@
   font-weight: 600;
   text-transform: uppercase;
   color: var(--ink, #e8edf1);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 .arena-banner-sequence {
@@ -311,7 +311,7 @@
   height: 36px;
   border: 1px solid rgba(255,255,255,0.15);
   background: var(--panel, #11161b);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-dim, #9aa4ad);
@@ -337,7 +337,7 @@
 /* ── Help text ──────────────────────────────────────────────────*/
 /* ── Form error ─────────────────────────────────────────────────*/
 .form-error {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--amber, #f2c14b);
   padding: 4px 0;

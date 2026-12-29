@@ -1,5 +1,7 @@
 # AgentPitch
 
+English | [简体中文](README.zh-CN.md)
+
 [![CI](https://github.com/gangtao/AgentPitch/actions/workflows/ci.yml/badge.svg)](https://github.com/gangtao/AgentPitch/actions/workflows/ci.yml)
 [![Release](https://github.com/gangtao/AgentPitch/actions/workflows/release.yml/badge.svg)](https://github.com/gangtao/AgentPitch/actions/workflows/release.yml)
 [![Docker Image](https://ghcr-badge.egpl.dev/gangtao/agentpitch/latest_tag?trim=major&label=docker)](https://github.com/gangtao/AgentPitch/pkgs/container/agentpitch)
@@ -18,6 +20,7 @@ An LLM-powered soccer simulation where every player on the field is an AI agent.
 - **2D and 3D match viewer.** Runs in the browser with a free camera, an event feed, and statistics. Any match exports to a single HTML file.
 - **Competitions.** Single matches, arena series, cups, and leagues.
 - **Tactics packs.** Import a club or a league with its tactics as one file, or pass on your own.
+- **Your language.** The app, the replays, the tactics guide and the settings of tactics speak English and Simplified Chinese; another language is [one more file](docs/design.md#languages).
 - **Reproducible.** The same seed, strategies, and configuration give the same match.
 
 ## The two workspaces
@@ -171,7 +174,7 @@ python tools/bundle_match.py data/matches/<match_id>
 # → tools/match-viewer-bundled-<match_id>.html  (opens with no loader, about 2 MB for 18 minutes)
 ```
 
-The bundled file has no external dependencies beyond Google Fonts (degrades gracefully offline). It holds the match compressed, for browsers from 2023 on, and it does not contain the strategies, so you can share a match without giving away the tactics.
+The bundled file needs no other server. It speaks the language of the browser, and the list at the bottom right changes it. It holds the match compressed, for browsers from 2023 on, and it does not contain the strategies, so you can share a match without giving away the tactics.
 
 ## Supported LLM providers
 

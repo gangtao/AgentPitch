@@ -19,6 +19,9 @@ from functools import lru_cache
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).parent / "foundation" / "system_prompt_builder" / "skills" / "soccer-tactics"
+# Translations for the guide: guide/<language>/<group>.md with the same `## ` sections in the same order.
+# A model always gets the English text, which was measured.
+TRANSLATIONS = SKILL_DIR.parent / "guide"
 # Which references are searched, in order of importance when space is short.
 SEARCHED = ("formations", "styles", "roles", "principles", "set-pieces")
 MAX_DETAIL_CHARS = 16_000        # about 4,500 tokens of named topics
@@ -131,35 +134,49 @@ def for_prompt(request: str = "", language: str = "python") -> str:
     return "\n\n".join(parts)
 
 
-@lru_cache(maxsize=1)
-def guide() -> tuple[dict, ...]:
+def _translated(file: str, language: str) -> list[tuple[str, str]] | None:
+    """Title and text of every section in `language`; ``` alone stands for the next code block of the English text."""
+    path = TRANSLATIONS / language / f"{file}.md"
+    if language == "en" or not re.fullmatch(r"[A-Za-z-]+", language) or not path.exists():
+        return None
+    parts = re.split(r"^## ", path.read_text(encoding="utf-8"), flags=re.MULTILINE)[1:]
+    return [(part.split("\n", 1)[0].strip(), part.split("\n", 1)[1].strip()) for part in parts]
+
+
+@lru_cache(maxsize=8)
+def guide(language: str = "en") -> tuple[dict, ...]:
     """The whole skill as groups of topics, for people to read.
 
     `choice` marks the formations, styles and roles that a team can choose. The
-    other topics are advice.
+    other topics are advice. `name` is the English title, which requests to a model
+    use; a translated topic has its English text in `original`.
     """
     known = {(topic.file, topic.title): topic for topic in topics()}
+    titles = _translated("groups", language)
+    titles = [title for title, _ in titles] if titles else None
 
     def group(file: str, title: str, sections: list[tuple[str, str]]) -> dict:
-        return {"id": file, "title": title, "topics": [{
-            "id": f"{file}-{_slug(heading)}", "title": heading,
-            "aliases": list(known[file, heading].names[1:]) if (file, heading) in known else [],
-            "choice": file in CHOICE and bool(re.search(CHOICE[file], body, re.MULTILINE)),
-            "text": re.sub(r"^(Aliases|Roles):.*\n", "", body, flags=re.MULTILINE).strip(),
-        } for heading, body in sections]}
+        translated = _translated(file, language)
+        out = []
+        for i, (heading, body) in enumerate(sections):
+            aliases = list(known[file, heading].names[1:]) if (file, heading) in known else []
+            text = re.sub(r"^(Aliases|Roles):.*\n", "", body, flags=re.MULTILINE).strip()
+            topic = {"id": f"{file}-{_slug(heading)}", "title": heading, "name": heading, "aliases": aliases,
+                     "choice": file in CHOICE and bool(re.search(CHOICE[file], body, re.MULTILINE)), "text": text}
+            if translated and i < len(translated):
+                code = iter(re.findall(r"^```\w*\n.*?^```$", text, flags=re.MULTILINE | re.DOTALL))
+                shown = re.sub(r"^```$", lambda _: next(code, ""), translated[i][1], flags=re.MULTILINE)
+                names = [name for name in (heading, *aliases) if name.lower() != translated[i][0].lower()] if aliases else []
+                topic |= {"title": translated[i][0], "text": shown, "original": text, "aliases": names}
+            out.append(topic)
+        return {"id": file, "title": title, "topics": out}
 
     book = [(part.split("\n", 1)[0].strip(), part.split("\n", 1)[1].strip())
             for part in re.split(r"^### ", playbook(), flags=re.MULTILINE) if part.strip()]
-    return (
-        group("playbook", "Playbook", book),
-        group("formations", "Formations", _sections("formations")),
-        group("styles", "Styles", _sections("styles")),
-        group("roles", "Roles", _sections("roles")),
-        group("principles", "Principles", _sections("principles")),
-        group("set-pieces", "Set pieces", _sections("set-pieces")),
-        group("code-patterns", "Example code", _sections("code-patterns")),
-        group("evidence", "Sources", _sections("evidence")),
-    )
+    groups = [("playbook", "Playbook", book), *((file, title, _sections(file)) for file, title in (
+        ("formations", "Formations"), ("styles", "Styles"), ("roles", "Roles"), ("principles", "Principles"),
+        ("set-pieces", "Set pieces"), ("code-patterns", "Example code"), ("evidence", "Sources")))]
+    return tuple(group(file, titles[i] if titles else title, sections) for i, (file, title, sections) in enumerate(groups))
 
 
 def _slug(title: str) -> str:
