@@ -647,7 +647,7 @@ def decide(game_state, player_state, history):
         """The man who replaces me now, or None. Everybody works out the same list of changes and looks for himself."""
         now = tick / max(1.0, tick + game_state["ticks_remaining"]) - T["fresh"]
         planned = max([n for share, n in CHANGES if now >= share] or [0]) - bench["used"]
-        ours = [(p["current_health"], q, p) for q, p in mates + [(me_id, player_state)] if q not in (kicker, cid)]
+        ours = [(p["current_health"], q, p) for q, p in mates + [(me_id, P[me_id])] if q not in (kicker, cid)]
         hurt = {"major": 0, "minor": 1}
         off = [(hurt[p["injury_severity"]], h, q, p) for h, q, p in ours if p.get("injury_severity") in hurt]
         if now >= 0.55:
@@ -1381,7 +1381,7 @@ def decide(game_state, player_state, history):
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
         beaten = adv(pos) * W - max(6.0, ball_next - GOALSIDE[line])
         if beaten > 0.0 and mine > 4.0:
-            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min(1.0 if line in ("CB", "FB", "WB") else 0.9, (0.72 if line in ("CB", "FB", "WB") else 0.6) + 0.05 * beaten))
+            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min((1.0 if line in ("CB", "FB", "WB") else 0.9) if player_state["sprint_energy"] > 20 else 0.72, (0.72 if line in ("CB", "FB", "WB") else 0.6) + 0.05 * beaten))
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
             # They move as one line: who is behind the others waits for them, who is ahead of them hurries back.
             row = []
