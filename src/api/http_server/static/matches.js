@@ -18,6 +18,9 @@ function escapeHtml(s) {
 let currentSubView = 'list';  // 'list' | 'replay' | 'new'
 let currentMatchId = null;
 let matchesData = [];
+let runningData = [];   // matches that are being played now
+let refreshTimer = null;
+let shownRows = '';
 let isLoading = false;
 
 // ── Sub-view Routing ────────────────────────────────────────────
@@ -50,6 +53,7 @@ function renderListSubView() {
   currentMatchId = null;
 
   if (window.matchStats) window.matchStats.clear();
+  window._pollGen = (window._pollGen || 0) + 1;   // stop loading or waiting for the match shown before
 
   // Hide live viewer DOM + Start sub-view, show list view container
   hideAllLiveViewerDOM();
@@ -85,6 +89,7 @@ function hideAllLiveViewerDOM() {
     }
   });
 
+  document.getElementById('sb-match').textContent = '';
   // Also hide the chyron and body containers
   const chyron = document.querySelector('#section-matches .chyron');
   const body = document.querySelector('#section-matches .body');
@@ -157,13 +162,15 @@ function hideStartSubViewContainer() {
   }
 }
 
-async function loadMatches() {
+const listIsShown = () => currentSubView === 'list' && !document.getElementById('section-matches').hidden;
+
+async function loadMatches({ quiet = false } = {}) {
   if (isLoading) return;
 
   isLoading = true;
 
   try {
-    renderLoadingState();
+    if (!quiet) renderLoadingState();
 
     const response = await fetch('/api/matches');
     if (!response.ok) {
@@ -171,7 +178,15 @@ async function loadMatches() {
     }
 
     matchesData = await response.json();
-    renderMatchesList();
+    const playing = await fetch('/api/matches/running');
+    runningData = playing.ok ? await playing.json() : [];
+    if (currentSubView !== 'list') return;
+    const seen = JSON.stringify([runningData.map((m) => m.match_id), matchesData.map((m) => m.match_id)]);
+    if (!quiet || seen !== shownRows) renderMatchesList();
+    shownRows = seen;
+    // A match that is being played moves to the others when it is over.
+    clearTimeout(refreshTimer);
+    if (runningData.length) refreshTimer = setTimeout(() => { if (listIsShown()) loadMatches({ quiet: true }); }, 5000);
 
   } catch (error) {
     console.error('[matches.js] Failed to load matches:', error);
@@ -216,13 +231,13 @@ function renderMatchesList() {
   const listView = document.getElementById('matches-list-view');
   if (!listView) return;
 
-  if (matchesData.length === 0) {
+  if (matchesData.length + runningData.length === 0) {
     renderEmptyState();
     return;
   }
 
   const matchCount = matchesData.length;
-  const rowsHTML = matchesData.map(renderMatchRow).join('');
+  const rowsHTML = runningData.map(renderRunningRow).join('') + matchesData.map(renderMatchRow).join('');
 
   listView.innerHTML = `
     <div class="list-action-bar">
@@ -258,28 +273,38 @@ function strategyLabel(name, model) {
 }
 
 // Matches of a competition are named after it: cup-<id>-R1M2, league-<id>-D3M1, series-<id>-m2.
-function competition(id) {
+function competition(id, name) {
   let m = /^cup-.*-R(\d+)M(\d+)$/.exec(id);
-  if (m) return `Cup, round ${m[1]}, match ${m[2]}`;
+  if (m) return `${name || 'Cup'}, round ${m[1]}, match ${m[2]}`;
   m = /^league-.*-D(\d+)M(\d+)$/.exec(id);
-  if (m) return `League, matchday ${m[1]}, match ${m[2]}`;
+  if (m) return `${name || 'League'}, matchday ${m[1]}, match ${m[2]}`;
   m = /^series-.*-m(\d+)$/i.exec(id);
   return m ? `Arena series, match ${m[1]}` : '';
 }
 
+function renderRunningRow({ match_id: id, team_names: names, duration_minutes: minutes }) {
+  const [a, b] = [names?.team_a || 'Home', names?.team_b || 'Away'];
+  return listRow({
+    id, tag: 'data-match-id', title: `${esc(a)} <span class="dim">against</span> ${esc(b)}`,
+    detail: [esc(id), minutes ? `${minutes} min simulated` : ''].filter(Boolean).join(' · '),
+    status: 'running', label: `${a} against ${b}, being played`,
+    open: `openMatchReplay('${id}')`,
+    actions: [{ name: 'View', run: `openMatchReplay('${id}')` }],
+  });
+}
+
 function renderMatchRow(match) {
   const { match_id: id, final_score: score, models = {}, strategies = {}, team_names: names = {}, shootout } = match;
-  const event = competition(id);
+  const contest = match.contest;
+  const event = competition(id, contest?.name);
   const played = ['team_a', 'team_b'].map((t) => strategyLabel(strategies[t], models[t]));
-  // In a cup or league the strategies are the contestants, whatever shirts they wear.
-  const contest = /^(cup|league)-/.test(id) && played[0] && played[1];
-  const [a, b] = contest ? played : [names.team_a || 'Home', names.team_b || 'Away'];
+  const [a, b] = ['team_a', 'team_b'].map((t, i) => contest?.[t] || names[t] || ['Home', 'Away'][i]);
   const winner = shootout ? shootout.winner : score.team_a > score.team_b ? 'team_a' : score.team_b > score.team_a ? 'team_b' : null;
   const side = (name, team) => (winner === team ? `<b>${esc(name)}</b>` : esc(name));
   const pens = shootout ? ` <span class="dim">(${shootout.team_a}–${shootout.team_b} on penalties)</span>` : '';
   const detail = [
-    event || esc(match.config_name),
-    contest || !(played[0] || played[1]) ? '' : esc(`${played[0] || '?'} vs ${played[1] || '?'}`),
+    esc(event || match.match_id),
+    !(played[0] || played[1]) || (a === played[0] && b === played[1]) ? '' : esc(`${played[0] || '?'} vs ${played[1] || '?'}`),
     `seed ${esc(match.seed)}`,
     `${Math.max(1, Math.round(match.duration_sec / 60))} min simulated`,
   ].filter(Boolean).join(' · ');
