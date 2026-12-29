@@ -1,0 +1,37 @@
+name: Settings
+
+# Does every setting of a described tactic do what it says? Plays matches between
+# two invented teams that differ in one setting (tools/tactic_check.py), spread
+# over 20 machines. For a commit that changes src/tactic:
+#
+#   git push origin HEAD:settings/my-test
+#
+# Locally the same takes about an hour on two processors.
+on:
+  push:
+    branches: ["settings/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: settings-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -q -e .
+      - run: PYTHONPATH=$PWD python tools/tactic_check.py -n 8 --part ${{ matrix.part }}/20
