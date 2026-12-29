@@ -17,7 +17,7 @@
   /* ── Ink ── */
   --ink:       #e8edf1;
   --ink-dim:   #9aa4ad;
-  --ink-dimer: #5b6872;
+  --ink-dimer: #7b8892;
   --ink-faint: #3a4550;
 
   /* ── Accent ── */
@@ -204,7 +204,7 @@ html, body {
 }
 .ipt:hover { border-color: #2e3942; }
 .ipt:focus { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
-.ipt::placeholder { color: var(--ink-faint); }
+.ipt::placeholder { color: #66727c; }
 .ipt[disabled] { color: var(--ink-faint); background: var(--panel); cursor: not-allowed; }
 .ipt.invalid { border-color: var(--err); }
 .ipt.invalid:focus { box-shadow: inset 0 0 0 1px var(--err); }

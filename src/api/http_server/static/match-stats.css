@@ -43,7 +43,7 @@
   background: var(--panel);
   border-top: 1px solid var(--line);
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 12px;
 }
 /* Fullview mode: panel expands to fill the space vacated by the field */
 #match-stats-panel.stats-fullview {
@@ -81,6 +81,7 @@
 /* ── Team summary table ── */
 .stats-team-section {
   min-width: 320px;
+  max-width: 420px;
 }
 .stats-section-label {
   font-size: 10px;
@@ -94,8 +95,7 @@
   width: 100%;
 }
 .stats-team-table th {
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-size: 12px;
   color: var(--ink-dimer);
   font-weight: 500;
   text-align: right;
@@ -122,20 +122,19 @@
 }
 .stats-team-table td.val-a { color: var(--a); }
 .stats-team-table td.val-b { color: var(--b); }
-.stats-team-table td.val-engine { color: var(--ok); }
+.stats-team-table td.val-error { color: var(--err); }
 
 /* ── Per-player expandable section ── */
 .stats-players-section {
   min-width: 0;
+  overflow-x: auto;
 }
 details.stats-team-detail {
   margin-bottom: 8px;
 }
 details.stats-team-detail > summary {
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font: 600 14px var(--font-disp);
   color: var(--ink-dim);
-  text-transform: uppercase;
   cursor: pointer;
   padding: 4px 0;
   list-style: none;
@@ -159,8 +158,14 @@ details.stats-team-detail > summary .team-label-b { color: var(--b); }
 .stats-player-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 11px;
+  min-width: 640px;
+  table-layout: fixed;   /* both teams have the same columns below each other */
+  font-size: 12px;
 }
+.stats-player-table .player-col { width: 23%; }
+.stats-player-table th:last-child { width: 58px; }
+.stats-player-table td { white-space: nowrap; }
+.stats-player-table .role-col { width: 44px; }
 .stats-player-table th {
   font-size: 10px;
   letter-spacing: 0.08em;
@@ -188,17 +193,17 @@ details.stats-team-detail > summary .team-label-b { color: var(--b); }
   text-align: left;
   padding-left: 0;
 }
-.stats-player-table td.pid-cell {
-  color: var(--ink-dim);
-  font-size: 10px;
+.stats-player-table tbody th {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--ink);
+  font-weight: 400;
+  border-bottom-color: var(--line-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.stats-player-table td.role-cell {
-  color: var(--ink-dimer);
-  font-size: 10px;
-}
-.stats-player-table td.dist-cell {
-  color: var(--ink-dim);
-}
+.stats-player-table td.role-cell { color: var(--ink-dim); font-size: 10px; }
+.stats-player-table td.val-none { color: var(--ink-dimer); }
 
 /* ── Loading / error state ── */
 .stats-loading,
