@@ -105,7 +105,8 @@ class GameConfig(BaseModel):
 
     # Source: SimulationConfig.half_time_pause_ticks
     half_time_pause_ticks: int = Field(default=60, ge=0, le=300, description="Ticks to pause at half-time")
-    reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0, description="Match length that stands for 90 minutes without scaling tiredness, injuries and fouls (0 = never scale)")
+    reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0, description="Match length that stands for 90 minutes without scaling tiredness, injuries and goals (0 = never scale)")
+    goals_level: float = Field(default=1.0, ge=0.1, le=5.0, description="How easy it is to score: 1 = about as many goals as in a real match, whatever the length")
 
     # Source: SimulationConfig.min_player_separation
     min_player_separation: float = Field(default=1.0, ge=0.0, le=5.0, description="Minimum distance between players")
@@ -119,8 +120,8 @@ class GameConfig(BaseModel):
     )
     # Source: SimulationConfig.fouls_enabled … foul_red_share (issue #145)
     fouls_enabled: bool = Field(default=True, description="Challenges can be fouls, with free kicks, penalties and cards")
-    tackle_foul_base: float = Field(default=0.34, ge=0.0, le=1.0, description="Chance that a tackle is a foul, for a player with offensive 10")
-    beaten_foul_base: float = Field(default=0.4, ge=0.0, le=1.0, description="Chance that a defender who was dribbled past fouls the carrier")
+    tackle_foul_base: float = Field(default=0.2, ge=0.0, le=1.0, description="Chance that a tackle is a foul, for a player with offensive 10")
+    beaten_foul_base: float = Field(default=0.22, ge=0.0, le=1.0, description="Chance that a defender who was dribbled past fouls the carrier")
     foul_yellow_share: float = Field(default=0.18, ge=0.0, le=1.0, description="Share of fouls punished with a yellow card")
     foul_red_share: float = Field(default=0.006, ge=0.0, le=1.0, description="Share of fouls punished with a straight red card")
 

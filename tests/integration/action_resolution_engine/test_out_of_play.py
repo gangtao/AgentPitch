@@ -28,11 +28,9 @@ def _cross(build, attacker, seeds=80):
     return out
 
 
-def test_a_defender_under_pressure_puts_the_ball_behind(build):
-    pressed = _cross(build, attacker=(92.5, 26.0)).count("corner_kick")
-    free = _cross(build, attacker=(60.0, 26.0)).count("corner_kick")
-    assert pressed >= 15
-    assert pressed > 3 * free
+def test_nobody_puts_it_behind_who_was_not_told_to(build):
+    """Where a clearance goes is up to the strategy; the engine does not make corners (#319)."""
+    assert _cross(build, attacker=(92.5, 26.0)).count("corner_kick") <= 8
 
 
 def test_he_never_puts_it_into_his_own_net(build):

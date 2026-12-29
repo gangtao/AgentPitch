@@ -69,6 +69,7 @@ const GAME_FIELDS = {
       { key: 'goal_reset_ticks', label: 'GOAL RESET TICKS', min: 0, max: 300, unit: 'ticks' },
       { key: 'half_time_pause_ticks', label: 'HALF TIME PAUSE TICKS', min: 0, max: 300, unit: 'ticks' },
       { key: 'reference_minutes', label: 'REFERENCE LENGTH', min: 0, max: 120, step: 1, unit: 'minutes that stand for 90 (0 = off)' },
+      { key: 'goals_level', label: 'GOALS', min: 0.1, max: 5, step: 0.1, unit: 'how easy it is to score, 1 = as many goals as a real match' },
       { key: 'min_player_separation', label: 'MIN PLAYER SEPARATION', min: 0, max: 5, unit: 'units' }
     ]
   },
@@ -383,11 +384,12 @@ function _getDefaultValue(key) {
     goal_reset_ticks: 30,
     half_time_pause_ticks: 60,
     reference_minutes: 18,
+    goals_level: 1,
     min_player_separation: 1.0,
     offside_enabled: true,
     fouls_enabled: true,
-    tackle_foul_base: 0.34,
-    beaten_foul_base: 0.4,
+    tackle_foul_base: 0.2,
+    beaten_foul_base: 0.22,
     foul_yellow_share: 0.18,
     foul_red_share: 0.006,
     restart_walk_in_enabled: true,
