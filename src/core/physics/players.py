@@ -18,7 +18,7 @@ BODY_RESTITUTION = 0.1
 SUBSTEPS = 4
 
 
-@dataclass
+@dataclass(slots=True)
 class Body:
     """One player's motion this tick. `wanted` is the velocity they aim for."""
 
@@ -164,13 +164,14 @@ def _keep_on_pitch(b: Body, width: float, height: float) -> None:
 
 def _separate(bodies: dict[str, Body], gap: float, width: float, height: float) -> None:
     """Sequential pairwise contacts in player-id order, hence deterministic."""
-    ids = sorted(bodies)
-    for i, first in enumerate(ids):
-        a = bodies[first]
-        for second in ids[i + 1:]:
-            b = bodies[second]
-            dx, dy = b.x - a.x, b.y - a.y
-            if abs(dx) >= gap or abs(dy) >= gap:
+    ordered = [bodies[pid] for pid in sorted(bodies)]
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1:]:
+            dx = b.x - a.x
+            if abs(dx) >= gap:
+                continue
+            dy = b.y - a.y
+            if abs(dy) >= gap:
                 continue
             d = math.hypot(dx, dy)
             if d >= gap:

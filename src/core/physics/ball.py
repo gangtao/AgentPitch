@@ -51,7 +51,7 @@ STEP = 0.01
 FINE_STEP = 0.0025
 
 
-@dataclass
+@dataclass(slots=True)
 class BallState:
     """Mutable kinematic state. Spin is an angular velocity vector in rad/s."""
 
@@ -80,14 +80,14 @@ class BallState:
 
 def step(ball: BallState, dt: float, surface: Surface = GRASS) -> None:
     """Advance `ball` in place by `dt` seconds on an open pitch."""
-    if ball.airborne:
+    if ball.z > 0.0 or ball.vz > 0.0:       # airborne
         _fly(ball, dt, surface)
     else:
         _roll(ball, dt, surface)
 
 
 def _fly(b: BallState, dt: float, surface: Surface) -> None:
-    v = b.speed
+    v = math.sqrt(b.vx ** 2 + b.vy ** 2 + b.vz ** 2)
     ax = ay = 0.0
     az = -GRAVITY
     if v > 1e-9:
