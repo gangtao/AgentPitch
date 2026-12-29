@@ -232,7 +232,7 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
             add("ground_after_win", ball[0] - running.get("won_at", ball[0]))
         if won == n:
             running["won_at"] = ball[0]
-        if lost > 0 and n == lost + 20 and owner != me:
+        if lost > 0 and n == lost + 30 and owner != me:
             add("chaser_after_loss", sorted(_far(p, ball) for p in mine.values())[1])
         if running.get("corner", 0) < 0 and n + running["corner"] == 60:
             box = [p for p in others.values() if p[0] < 17 and abs(p[1] - H / 2) < 20]

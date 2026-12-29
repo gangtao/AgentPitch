@@ -1071,6 +1071,8 @@ def decide(game_state, player_state, history):
                 far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
             far = max(0.45, far)
             need = 1.3 * T["shoot"] * far * (2.0 if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and men == 0 else 1.5) if outside else T["shoot"]
+            if outside:
+                need *= max(0.4, min(1.4, T["shoot"] / 0.014)) ** 0.8       # who is told to shoot tries it from there as well
             need *= CHOOSY * (1.0 + (0.5 if outside else 0.2) * block)      # with all of them in the way there will be a better chance
             need = max(need, 0.029 - 0.013 * T["long"])     # however fond of it he is: nobody shoots from the halfway line
             tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
@@ -1234,7 +1236,7 @@ def decide(game_state, player_state, history):
     if upfront:
         # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
         near_it = max(-0.3, min(0.5, T["press"] - 0.4))
-        a, y = a + 0.5 * near_it * (ba + 0.04 - a), y + 0.6 * near_it * (bp[1] - y)
+        a, y = a + 0.8 * near_it * (ba + 0.04 - a), y + 0.9 * near_it * (bp[1] - y)
     stands_in = False
     if line in ("DM", "CM") and T["target"] is None and kicker is None and (not attacking or ba > 0.45):
         # A full-back who has gone forward leaves a gap: until he is back the nearest of the midfield stands in for him.
