@@ -110,7 +110,7 @@ Match config (conditions) + two teams, each with a strategy file
   │   ActionResolutionEngine.resolve_tick()                      │
   │   ├─ Phase 1  build_tick_snapshot()                          │
   │   ├─ Phase 2  Sandbox.execute() → Action per player          │
-  │   │           (5 ms signal timeout; fallback → Hold)         │
+  │   │           (25 ms signal timeout; fallback → Hold)        │
   │   ├─ Phase 3  action validation (range, cooldown)            │
   │   ├─ Phase 4  movement with momentum and contacts            │
   │   ├─ Phase 5  kicks: pass, shoot, clear                      │
@@ -132,7 +132,7 @@ The 7-phase tick structure ensures all player decisions are based on the same sn
 | Phase | Action |
 |-------|--------|
 | 1 | Collect per-player snapshots (`game_state`, `player_state`, `history`) |
-| 2 | Execute `decide()` in sandbox (5 ms budget; failure → `Hold`) |
+| 2 | Execute `decide()` in sandbox (25 ms budget; failure → `Hold`) |
 | 3 | Validate actions (range checks, cooldown enforcement) |
 | 4 | Move players: `PlayerMovementSystem` turns actions into intended moves, [3D physics](#3d-physics) carries them out |
 | 5 | Kick the ball (pass, shoot, clear) |
@@ -188,7 +188,7 @@ class SandboxResult:
 |--------|---------|
 | `SUCCESS` | Valid `Action` returned |
 | `COMPILE_ERROR` | Source failed AST compile or module-body execution |
-| `TIMEOUT` | Exceeded 5 ms CPU-time budget |
+| `TIMEOUT` | Exceeded 25 ms CPU-time budget |
 | `EXCEPTION` | Callback raised an exception |
 | `INVALID_RETURN` | Callback returned a non-`Action` value (or generator/coroutine) |
 | `DISABLED` | Circuit breaker tripped; returns `Hold()` without calling the code |
@@ -215,7 +215,7 @@ If a callable `decide` symbol is not found after both steps, the result is `COMP
 `execute()` procedure:
 
 1. **Copy** `game_state`, `player_state`, and `history` before arming the timer, by pickling (copy cost is measured separately as `serialization_ms`). All players of a tick share one `history`, so it is pickled once per tick (`shared_argument.py`); every callback still gets its own copy.
-2. **Arm timer** — `signal.setitimer(ITIMER_VIRTUAL, 5 ms)` pointing at `_timeout_handler`. The budget is CPU time, so a busy host cannot cause a timeout and seeded matches stay reproducible. Garbage collection is paused for the call.
+2. **Arm timer** — `signal.setitimer(ITIMER_VIRTUAL, 25 ms)` pointing at `_timeout_handler`. The budget is CPU time, so a busy host cannot cause a timeout and seeded matches stay reproducible. Garbage collection is paused for the call.
 3. **Call** `compiled_fn(gs_copy, ps_copy, h_copy)`.
 4. **Disarm timer** immediately in the `finally` block and restore the prior `SIGVTALRM` handler.
 5. **Validate return** — must be an `Action` instance that is not a generator or coroutine.
@@ -255,7 +255,7 @@ Then evaluates the user source and verifies `typeof decide === 'function'`.
 
 `execute()` procedure:
 
-1. **Set time limit** — `ctx.set_time_limit(5 ms)`.
+1. **Set time limit** — `ctx.set_time_limit(25 ms)`.
 2. **Serialise** arguments to a JSON string (`serialization_ms`); `history` once per tick.
 3. **Call** a small wrapper, captured before the user source runs, that does `JSON.parse`, `decide`, and `JSON.stringify` inside the context.
 4. **Parse** the returned JSON string and call `Action.from_tagged(tagged)` to normalise the JS object dict into a Python `Action` subclass.

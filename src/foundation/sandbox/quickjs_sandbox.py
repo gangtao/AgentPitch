@@ -24,6 +24,7 @@ from typing import Any
 import quickjs
 
 from src.foundation.action import Action, Hold
+from src.foundation.sandbox.base import DECISION_MS
 from src.foundation.sandbox.result import SandboxResult
 from src.foundation.sandbox.shared_argument import SharedArgument, SharedEntries
 from src.foundation.sandbox.status import ExecutionStatus
@@ -79,7 +80,7 @@ class QuickJSSandbox:
 
     def __init__(
         self,
-        timeout_ms: float = 5.0,
+        timeout_ms: float = DECISION_MS,
         consecutive_failures_limit: int = 10,
     ) -> None:
         self.timeout_ms = timeout_ms

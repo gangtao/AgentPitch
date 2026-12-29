@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict
 from RestrictedPython import RestrictingNodeTransformer, compile_restricted
 
 from src.foundation.action import Action, Hold
+from src.foundation.sandbox.base import DECISION_MS
 from src.foundation.sandbox.namespace import is_dunder_key, make_restricted_globals
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
 from src.foundation.sandbox.shared_argument import SharedArgument, SharedEntries
@@ -189,7 +190,7 @@ class RestrictedPythonSandbox:
 
     def __init__(
         self,
-        timeout_ms: float = 5.0,
+        timeout_ms: float = DECISION_MS,
         consecutive_failures_limit: int = 10,
     ) -> None:
         self.timeout_ms = timeout_ms
@@ -268,7 +269,7 @@ class RestrictedPythonSandbox:
         player_state,
         history,
     ) -> SandboxResult:
-        """Run the player's compiled `decide` callback within a 5ms CPU-time budget.
+        """Run the player's compiled `decide` callback within the CPU time `timeout_ms`.
 
         CPU time rather than wall-clock: a normal callback needs well under
         0.1 ms, so wall-clock timeouts came from the host being busy and made
