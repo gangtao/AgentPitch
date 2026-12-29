@@ -3,7 +3,7 @@ from src.foundation.action import Move, Tackle
 from tests.integration.action_resolution_engine.test_physics_3d import _place, build  # noqa: F401
 
 
-def _dribble_past(build, spot, seeds=150, force=1.0, **sim):
+def _dribble_past(build, spot, seeds=300, force=1.0, **sim):
     """A carrier runs at a defender; returns (times he got past, fouls on him, restarts)."""
     past, fouls, restarts = 0, 0, []
     for seed in range(seeds):
@@ -30,16 +30,16 @@ def _dribble_past(build, spot, seeds=150, force=1.0, **sim):
 def test_a_beaten_defender_sometimes_fouls(build):
     past, fouls, restarts = _dribble_past(build, (55.0, 30.0))
     assert past > 50
-    assert 0.2 * past < fouls < 0.5 * past
+    assert 0.05 * past < fouls < 0.4 * past
     assert set(restarts) == {"free_kick_foul"}
     past, fouls, _ = _dribble_past(build, (55.0, 30.0), force=None)
-    assert 0 < fouls < 0.25 * past, "one who did not tackle lets him go"
+    assert fouls < 0.05 * past, "one who did not tackle lets him go"
 
 
 def test_he_decides_how_hard_he_goes_in(build):
     """In his own box the engine does not hold him back: that is up to him (#288)."""
     past, fouls, restarts = _dribble_past(build, (90.0, 30.0))
-    assert fouls > 0.2 * past and set(restarts) == {"penalty_kick"}
+    assert fouls > 0.05 * past and set(restarts) == {"penalty_kick"}
     careful, fewer, _ = _dribble_past(build, (90.0, 30.0), force=0.4)
     assert fewer / careful < 0.5 * fouls / past
 
@@ -72,14 +72,29 @@ def test_no_fouls_when_switched_off(build):
     assert past > 30 and fouls == 0
 
 
-def test_an_average_tackle_is_a_foul_about_one_time_in_three(build):
+def _challenge(build, spot, run, carrier_run=(0.0, 0.0), minutes=18, seeds=400):
+    """Fouls by a defender at `spot` who runs like that (m/s) into a carrier at (50, 30)."""
     fouls = 0
-    for seed in range(200):
+    for seed in range(seeds):
         gsm, are, sandbox = build(seed=seed)
-        _place(gsm, team_a_4=(50.0, 30.0), team_b_2=(51.0, 30.0))
-        gsm.state.players["team_b_2"]["offensive"] = 10
+        gsm.config = gsm.config.model_copy(update={"match": gsm.config.match.model_copy(update={"duration_minutes": minutes})})
+        _place(gsm, team_a_4=(50.0, 30.0), team_b_2=spot)
+        gsm.state.players["team_b_2"].update(offensive=10, velocity=(run[0] / 10, run[1] / 10))
+        gsm.state.players["team_a_4"]["velocity"] = (carrier_run[0] / 10, carrier_run[1] / 10)
         gsm.transfer_possession(None, "team_a_4")
         gsm.update_ball_position((50.0, 30.0))
         sandbox.actions["team_b_2"] = Tackle("team_a_4")
         fouls += are.resolve_tick(50, [])["team_b_2"].get("result") == "foul"
-    assert 50 < fouls < 95
+    return fouls / seeds
+
+
+def test_a_foul_follows_from_the_way_he_goes_in(build):
+    """From behind there is a man in the way, and whoever comes in fast cannot pull out (#319)."""
+    waits = _challenge(build, (51.0, 30.0), (0.0, 0.0), (4.0, 0.0))
+    behind = _challenge(build, (49.0, 30.0), (4.0, 0.0), (4.0, 0.0))
+    lunges = _challenge(build, (49.0, 30.0), (9.0, 0.0), (3.0, 0.0))
+    assert waits < 0.18 < behind < lunges < 0.6
+
+
+def test_the_length_of_the_match_makes_no_foul(build):
+    assert len({_challenge(build, (49.0, 30.0), (6.0, 0.0), (4.0, 0.0), minutes=m, seeds=100) for m in (5, 18, 90)}) == 1

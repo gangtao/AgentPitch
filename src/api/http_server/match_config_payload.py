@@ -13,7 +13,7 @@ class MatchSection(BaseModel):
     model_config = ConfigDict(frozen=True)
     seed: int = Field(ge=0, le=2**31 - 1)
     tick_rate: int = Field(ge=1, le=60)
-    duration_minutes: int = Field(ge=1, le=60)
+    duration_minutes: int = Field(ge=1, le=120)
     field_width: float = Field(ge=50.0, le=200.0)
     field_height: float = Field(ge=30.0, le=120.0)
     # match_id is per-run, not per-config — it's supplied at match-start time

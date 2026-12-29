@@ -322,7 +322,7 @@ function validateConfigName(name) {
 
 // id, field (its label and unit are texts), min, max, step
 const MATCH_FIELDS = [
-  ['duration', 'duration_minutes', 1, 60, 1],
+  ['duration', 'duration_minutes', 1, 90, 1],
   ['seed', 'seed', 0, 2147483647, 1],
   ['tick-rate', 'tick_rate', 1, 60, 1],
   ['field-width', 'field_width', 50, 200, 0.1],
