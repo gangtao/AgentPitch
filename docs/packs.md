@@ -119,7 +119,7 @@ strategies:
 
 - Everything is optional. What is missing is shown as it is in the pack, and a pack without `lang/` works as before.
 - A team, player or strategy that the pack does not have is an error, so that a misspelt name does not go unnoticed.
-- The team, strategy and config files stay as they are. The app only shows the other names: in lists and forms, on the scoreboard and the pitch, in the event feed, the statistics, cups and leagues. Matches that were recorded before the translation came show it too.
+- The team, strategy and config files stay as they are. The app only shows the other names: in lists and forms, on the scoreboard and the pitch, in the event feed, the statistics, cups and leagues. Matches that were recorded before the translation came show it too. A copy of a team from the pack ([Duplicate](config.md#creating--editing-a-team)) keeps the other names of its players, also when you rename the copy; the name of the copy itself is not translated.
 - [Exported replays](matches.md) carry the names of their two teams in every language the pack has.
 - A version of Agent Pitch that does not know `lang/` yet refuses such a pack.
 

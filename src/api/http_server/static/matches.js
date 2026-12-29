@@ -268,7 +268,7 @@ function renderEmptyState() {
 // What a team played with: the strategy's name, plus the model that wrote it.
 function strategyLabel(name, model) {
   if (!name || name === 'unknown') return model === 'unknown' ? '' : model;
-  if (!model || ['unknown', 'baseline', 'manual/hand-written'].includes(model) || model.endsWith(name)) return strategyName(name);
+  if (!model || ['unknown', 'baseline', 'manual/hand-written'].includes(model) || model.startsWith('pack/') || model.endsWith(name)) return strategyName(name);
   return `${strategyName(name)} (${model})`;
 }
 

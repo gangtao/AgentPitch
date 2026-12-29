@@ -11,7 +11,7 @@ from src import tactics_pack as packs
 from src.api.http_server import create_app
 from src.api.http_server.pack_cli import main as pack_cli
 from src.api.http_server.pack_payload import check_file
-from src.team_library import read_team, strategy_file, tactics_of
+from src.team_library import copy_team, read_team, strategy_file, tactics_of
 
 CODE = "def decide(game_state, player_state, history):\n    return Hold()\n"
 INFO = {"id": "river-league", "name": "River League", "version": "1.0.0", "kind": "league"}
@@ -293,6 +293,23 @@ def test_a_pack_brings_its_names_in_other_languages(tmp_path):
         "strategies": {"otters": {"name": "急流", "description": "向前打。", "notes": {"ST": "回撤接应。"}}}}}
     assert read_team(tmp_path, "otters")["name"] == "Otters"          # the files stay as they are
     assert packs.installed(tmp_path)[0]["changed"] == []
+
+
+def test_a_copy_of_a_team_keeps_the_translated_names_of_its_players(tmp_path):
+    squad = {"P0": "零", "P1": "一", "P2": "二"}
+    install(tmp_path, in_chinese({"teams": {"otters": {"name": "河獭队", "players": squad}}}))
+    copy = copy_team(tmp_path, "otters")
+    assert packs.names(tmp_path)["zh"]["players"]["Otters copy"] == squad
+    # also when it is renamed and somebody has left; not a team that shares one name by chance
+    path = tmp_path / f"configs/teams/{copy['slug']}.yaml"
+    changed = yaml.safe_load(path.read_text())
+    path.write_text(yaml.safe_dump({**changed, "name": "Night Otters", "players": changed["players"][1:]}))
+    (tmp_path / "configs/teams/foxes.yaml").write_text(yaml.safe_dump({"team_id": "foxes", "name": "Foxes", "players": [{"name": "P0"}, {"name": "Bo"}]}))
+    names = packs.names(tmp_path)["zh"]
+    assert names["players"]["Night Otters"] == {"P1": "一", "P2": "二"}
+    assert "Foxes" not in names["players"] and "Night Otters" not in names["teams"]
+    meta = {"teams": {"team_a": {"name": "Night Otters"}}}
+    assert packs.names_of_match(meta, {"zh": names})["zh"]["players"] == {"Night Otters": {"P1": "一", "P2": "二"}}
 
 
 def test_a_pack_without_languages_works_as_before(tmp_path):

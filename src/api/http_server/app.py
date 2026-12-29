@@ -1834,6 +1834,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         return JSONResponse({
             "name":         name,
+            "title":        team_library.strategy_title(data_home, name),
             "source":       source_content,
             "size_bytes":   size_bytes,
             "line_count":   line_count,

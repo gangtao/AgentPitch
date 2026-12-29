@@ -4,7 +4,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { esc, listRow, loadingRows, strategyName as displayName } from './list-row.js';
-import { findTeam, loadLibrary, problemOf, tacticsText, teamsWith } from './entrants.js';
+import { findTeam, loadLibrary, packName, problemOf, tacticsText, teamsWith } from './entrants.js';
 import { mountTacticForm } from './tactic-form.js';
 import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
 
@@ -231,6 +231,7 @@ function formatProviderBadge(meta) {
   if (!meta || !meta.provider || meta.provider === 'unknown') return '—';
   if (meta.provider === 'baseline' || meta.provider === 'manual') return meta.provider;
   if (!meta.model || meta.model === 'unknown') return meta.provider;
+  if (meta.provider === 'pack') return packName(meta.model) || meta.model;
   return `${meta.provider}/${meta.model}`;
 }
 
@@ -258,6 +259,7 @@ async function loadStrategyForEditor(strategyName) {
     }
 
     editorData = await response.json();
+    await loadLibrary().catch((error) => console.error('[strategies.js] teams:', error));   // names of packs
     editorData.language = editorData.language || (editorData.meta && editorData.meta.language) || 'python';
     lastSavedSource = editorData.source;
     isDirty = unsaved?.name === strategyName && unsaved.source !== lastSavedSource;
@@ -299,6 +301,13 @@ function renderEditorError(strategyName) {
   }
 }
 
+/** What the strategy is called, in the reader's language if its pack says so, and its file name if that is another. HTML. */
+function editorTitle(dirtyIndicator) {
+  const { name, title: own } = editorData;
+  const title = displayName(name) === name ? own || name : displayName(name);
+  return `${esc(title)}${title.toLowerCase() === name.toLowerCase() ? '' : ` <small>${esc(name)}</small>`}${dirtyIndicator}`;
+}
+
 function renderEditor() {
   const strategiesSection = document.getElementById('section-strategies');
   if (!strategiesSection || !editorData) return;
@@ -309,7 +318,7 @@ function renderEditor() {
   strategiesSection.innerHTML = `
     <div class="editor-container">
       <div class="editor-header">
-        <div class="strategy-name">${editorData.name}${dirtyIndicator}</div>
+        <div class="strategy-name">${editorTitle(dirtyIndicator)}</div>
       </div>
       <div class="strategy-players" id="strategy-players"></div>
 
@@ -363,7 +372,7 @@ function renderEditor() {
 async function renderTacticEditor(section, dirtyIndicator) {
   section.innerHTML = `
     <div class="editor-container">
-      <div class="editor-header"><div class="strategy-name">${editorData.name}${dirtyIndicator}</div></div>
+      <div class="editor-header"><div class="strategy-name">${editorTitle(dirtyIndicator)}</div></div>
       <div class="strategy-players" id="strategy-players"></div>
       <div class="tactic-editor">
         <div class="tabs" role="tablist">
@@ -538,7 +547,7 @@ function updateEditorHeader() {
   const headerEl = document.querySelector('.strategy-name');
   if (headerEl && editorData) {
     const dirtyIndicator = isDirty ? ` ● ${tr('strategies.changed')}` : '';
-    headerEl.textContent = `${editorData.name}${dirtyIndicator}`;
+    headerEl.innerHTML = editorTitle(dirtyIndicator);
   }
 }
 
@@ -564,7 +573,7 @@ function renderMetaPanel(meta) {
   const rows = [];
 
   // Provider / model
-  const providerLabel = formatProviderBadge(meta);
+  const providerLabel = Lang.text(formatProviderBadge(meta));
   rows.push({ key: tr('strategies.meta.provider'), val: providerLabel });
 
   // Created by

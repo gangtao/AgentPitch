@@ -17,12 +17,16 @@ export async function loadLibrary() {
   // A team can be in the pack of its club and in that of its league: the larger one names the group.
   const packOf = (slug) => packs.filter((p) => p.teams.includes(slug)).sort((a, b) => b.teams.length - a.teams.length)[0]?.name || '';
   library = {
+    packs,
     teams: Object.entries(teams).map(([slug, team]) => ({
       slug, name: Lang.team(team.name) || slug, players: (team.players || []).length, tactics: tactics[slug] || { strategy: null, source: 'missing' }, pack: packOf(slug),
     })).sort((a, b) => a.name.localeCompare(b.name, Lang.locale())),
   };
   return library;
 }
+
+/** The name of an installed pack, for its id. */
+export const packName = (id) => library?.packs.find((p) => p.id === id)?.name || '';
 
 export const findTeam = (slug) => library.teams.find((t) => t.slug === slug);
 

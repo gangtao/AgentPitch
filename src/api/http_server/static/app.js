@@ -1208,10 +1208,10 @@ function ingestRosters(teams) {
   }
 }
 
-/** What a team plays: the name of its strategy, and the model that wrote it. */
+/** What a team plays: the name of its strategy, and the model that wrote it. For one from a pack `model` is the id of the pack. */
 function _strategyText(s) {
   if (!s || !s.name || s.name === "unknown") return "";
-  const byHand = !s.model || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
+  const byHand = !s.model || s.provider === "pack" || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
   const name = Lang.strategy(s.name).name || Lang.text(s.name);
   return byHand ? name : `${name} · ${s.model}`;
 }

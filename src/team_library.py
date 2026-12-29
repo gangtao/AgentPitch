@@ -83,6 +83,39 @@ def _described(path: Path, _changed: int) -> dict:
     return {"formation": formation, "description": text.splitlines()[0][:300] if text else ""}
 
 
+def strategy_title(data_home: Path | str, name: str) -> str:
+    """What a described tactic calls itself; '' for code or without a name."""
+    path = strategy_file(data_home, name)
+    if path is None or path.suffix != DESCRIBED:
+        return ""
+    try:
+        title = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER).get("name")
+    except (OSError, ValueError, AttributeError, yaml.YAMLError):
+        return ""
+    return " ".join(str(title or "").split())[:120]
+
+
+@lru_cache(maxsize=1024)
+def _squad(path: Path, _changed: int) -> tuple[str, frozenset]:
+    try:
+        team = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
+        men = [*(team.get("players") or []), *(team.get("bench") or [])]
+        return str(team.get("name") or path.stem), frozenset(p["name"] for p in men if isinstance(p, dict) and p.get("name"))
+    except (OSError, ValueError, AttributeError, TypeError, yaml.YAMLError):
+        return "", frozenset()
+
+
+def squad_names(data_home: Path | str) -> dict[str, tuple[str, frozenset]]:
+    """slug → (name, names of its players) of every team; read again only when a file has changed."""
+    out = {}
+    for path in sorted(teams_dir(data_home).glob("*.yaml")):
+        try:
+            out[path.stem] = _squad(path, path.stat().st_mtime_ns)
+        except OSError:
+            continue
+    return out
+
+
 def about_strategy(data_home: Path | str, name: str | None) -> dict:
     """What people want to know about the strategy of a team before a match: {} for code or
     a missing strategy, {"formation", "description"} for a described tactic."""

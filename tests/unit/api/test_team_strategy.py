@@ -109,3 +109,10 @@ def test_the_squad_goes_to_the_model(client):
         client.post("/api/strategies/generate", json={"name": "x", "prompt": "Press high.", "provider": "p", "model": "m", "team": "red"})
     prompt = fake.cmd[fake.cmd.index("--prompt") + 1]
     assert prompt.startswith("Press high.") and "for the team Red Lions" in prompt and "0: GK Leo" in prompt
+
+
+def test_a_described_tactic_says_what_it_is_called(client):
+    client.post("/api/strategies", json={"name": "river_press", "language": "tactic", "source": "name: River  press\nformation: 4-3-3\n"})
+    assert client.get("/api/strategies/river_press").json()["title"] == "River press"
+    client.post("/api/strategies", json={"name": "code", "source": "def decide(g, p, h):\n    return Hold()\n"})
+    assert client.get("/api/strategies/code").json()["title"] == ""

@@ -242,14 +242,33 @@ def _translated(pack: Pack, content: dict, file: str) -> dict:
 
 
 def names(data_home: Path | str) -> dict[str, dict]:
-    """Language → translated names of all installed packs, for the page (static/lang.js)."""
+    """Language → translated names of all installed packs, for the page (static/lang.js).
+
+    Players go by the name of their team. A team of the user's own that was copied from one
+    of a pack gets the translated players of that one, also under another name.
+    """
     out: dict[str, dict] = {}
     for record in _records(data_home):
         for code, translated in (record.get("languages") or {}).items():
             target = out.setdefault(code, {"texts": {}, "teams": {}, "players": {}, "strategies": {}})
             for kind, entries in translated.items():
                 target.setdefault(kind, {}).update(entries)
+    if any(translated["players"] for translated in out.values()):
+        theirs = {Path(name).stem for record in _records(data_home) for name in record["files"] if name.startswith("teams/")}
+        squads = [squad for slug, squad in team_library.squad_names(data_home).items() if slug not in theirs]
+        for translated in out.values():
+            brought = dict(translated["players"])
+            for team, men in squads:
+                if team not in brought and (source := _comes_from(team, men, brought)):
+                    translated["players"][team] = {man: text for man, text in brought[source].items() if man in men}
     return out
+
+
+def _comes_from(team: str, men: frozenset, brought: dict[str, dict]) -> str | None:
+    """The team of a pack that most of these players are from: at least half of those it has a translation for."""
+    common = {source: len(men & players.keys()) for source, players in brought.items()}
+    best = max(common, key=lambda source: (common[source], team.startswith(source)), default=None)
+    return best if best and common[best] and common[best] * 2 >= len(brought[best]) else None
 
 
 def names_of_match(meta: dict, translated: dict[str, dict]) -> dict[str, dict]:
