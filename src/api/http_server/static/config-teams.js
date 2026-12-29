@@ -219,11 +219,29 @@ async function refreshList() {
     id: slug, tag: 'data-slug', title: esc(t.name || slug),
     detail: [esc(from(slug)), esc(tacticsText(data.tactics[slug])), plural((t.players || []).length, 'player'), t.bench?.length ? plural(t.bench.length, 'substitute') : ''].filter(Boolean).join(' · '),
     label: `Team ${t.name || slug}`, open: `window.configTeamsTab.edit('${slug}')`,
-    actions: [{ name: 'Edit', run: `window.configTeamsTab.edit('${slug}')` }, { name: 'Delete', danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
+    actions: [{ name: 'Edit', run: `window.configTeamsTab.edit('${slug}')` }, { name: 'Duplicate', run: `window.configTeamsTab.duplicate('${slug}')` }, { name: 'Delete', danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
   })).join('');
 }
 
 let names = {};   // slug to name of the teams in the list
+
+/** The same players and strategy as a second team, for example to try another tactic with them. */
+async function duplicate(slug) {
+  const say = (text) => (currentSubView === 'list' ? packMessage(esc(text), 'err') : window.configFeedback(text, 'error'));
+  if (window.configSection?.hasUnsaved()) return say('Save or discard your changes first, then duplicate the team.');
+  let copy;
+  try {
+    const res = await fetch(`${apiBase()}/api/config/teams/${slug}/copy`, { method: 'POST' });
+    copy = await res.json();
+    if (!res.ok) throw new Error(errorText(copy.detail) || res.statusText);
+  } catch (error) {
+    return say(`Not duplicated: ${error.message}`);
+  }
+  justCopied = copy.slug;
+  return navigateToSubView('editor', copy.slug);
+}
+
+let justCopied = '';   // a copy that was made a moment ago: its page says what to do with it
 
 function handleDelete(slug) {
   showDeleteConfirmModal({
@@ -292,7 +310,9 @@ function renderEditorForm(slug, isNew) {
     <div class="${wrapperClass}">
       <div class="editor-header">
         <h2 class="config-title">${esc(title)}</h2>
+        ${isNew ? '' : '<button class="btn" id="team-duplicate" title="A second team with the same players and strategy">Duplicate</button>'}
       </div>
+      ${!isNew && slug === justCopied ? '<p class="team-copied" role="status">This is the copy. Give it another name if you like, and the strategy you want to try with these players.</p>' : ''}
 
       <div class="team-fields">
         <label class="team-field">Name
@@ -313,7 +333,7 @@ function renderEditorForm(slug, isNew) {
       </div>
 
       <div class="team-tactics">
-        <label class="team-field" for="team-strategy-select">Tactics
+        <label class="team-field" for="team-strategy-select">Strategy this team plays
           <select id="team-strategy-select" class="sel"></select>
         </label>
         <button class="btn" id="team-open-strategy">Open the strategy</button>
@@ -338,6 +358,8 @@ function renderEditorForm(slug, isNew) {
     if (!ownId) currentFormData.team_id = idInput.value = idFrom(e.target.value);
     markDirty();
   };
+  if (!isNew) document.getElementById('team-duplicate').onclick = () => duplicate(slug);
+  justCopied = '';
   mountTactics(slug);
   for (const [key] of COLORS) {
     const text = document.getElementById(`team-${key}-input`);
@@ -377,12 +399,16 @@ async function mountTactics(slug) {
   try {
     names = (await (await fetch(`${apiBase()}/api/strategies`)).json()).map((s) => s.name).sort((a, b) => a.localeCompare(b));
   } catch (error) { console.error('[config-teams] strategies:', error); }
+  // A new team starts with the base tactic, so that it can play at once.
+  if (!slug && !currentFormData.team_id && !currentFormData.strategy && names.includes('baseline')) {
+    savedFormData.strategy = currentFormData.strategy = 'baseline';
+  }
   const own = currentFormData.strategy || '';
-  if (own && !names.includes(own)) names.unshift(own);
+  const missing = own && !names.includes(own);
+  if (missing) names.unshift(own);
   // Without a name in the file, a strategy called like the team counts as its own.
-  const usual = names.includes(slug) ? slug : 'baseline';
-  select.innerHTML = `<option value="">None of its own, plays ${usual}</option>`
-    + names.map((name) => `<option${name === own ? ' selected' : ''}>${esc(name)}</option>`).join('');
+  select.innerHTML = `<option value="">${names.includes(slug) ? `${esc(slug)}, because it is called like the team` : 'None yet: the team cannot play'}</option>`
+    + names.map((name) => `<option value="${esc(name)}"${name === own ? ' selected' : ''}>${esc(name)}${missing && name === own ? ' (does not exist)' : ''}</option>`).join('');
   update();
 }
 
@@ -501,5 +527,5 @@ window.configTeamsTab = {
     const pack = installed.find((p) => p.id === id);
     if (pack) packMessage(`<b>${esc(pack.name)}</b> ${esc(pack.version)}${pack.description ? `<br>${esc(pack.description)}` : ''}<br>Teams: ${esc(pack.teams.join(', '))}`);
   },
-  edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList,
+  edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, duplicate, mount, unmount, save, discard, reset, refresh: refreshList,
 };

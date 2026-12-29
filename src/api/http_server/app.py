@@ -447,7 +447,7 @@ def _derive_formation(players: list) -> str:
 
 
 def _strip_deprecated_llm_fields(data: dict) -> dict:
-    """Remove deprecated llm_provider/llm_model fields from config data.
+    """Remove fields that a config does not have any more: the model, and strategies.
 
     Post-team-slug migration, ``team_a`` / ``team_b`` are slug strings and
     cannot themselves carry these fields; only the legacy inline-dict shape
@@ -466,6 +466,9 @@ def _strip_deprecated_llm_fields(data: dict) -> dict:
     # Remove from root level if present
     cleaned.pop("llm_provider", None)
     cleaned.pop("llm_model", None)
+    # A config names teams, and a team its strategy. The engine never read a strategy here.
+    for key in ("strategy_a", "strategy_b", "strategies"):
+        cleaned.pop(key, None)
 
     return cleaned
 
@@ -1410,7 +1413,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
         out: dict = {}
         if not teams_dir.exists():
-            return JSONResponse({"teams": out})
+            return JSONResponse({"teams": out, "tactics": {}})
 
         for path in sorted(teams_dir.glob("*.yaml")):
             slug = path.stem
@@ -1421,7 +1424,10 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
             except Exception:
                 # Tolerate malformed team files — skip them in the list
                 continue
-        tactics = {slug: team_library.tactics_of(data_home, slug, team) for slug, team in out.items() if isinstance(team, dict)}
+        out = {slug: team for slug, team in out.items() if isinstance(team, dict)}
+        tactics = {slug: team_library.tactics_of(data_home, slug, team) for slug, team in out.items()}
+        for plays in tactics.values():
+            plays.update(team_library.about_strategy(data_home, plays["strategy"]))
         return JSONResponse({"teams": out, "tactics": tactics})
 
     @app.put("/api/config/teams/{slug}/strategy")
@@ -1435,11 +1441,17 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         if payload.strategy:
             _strategy_path(data_home, payload.strategy)
         team = {**{k: v for k, v in team.items() if k != "strategy"}, **({"strategy": payload.strategy} if payload.strategy else {})}
-        path = team_library.teams_dir(data_home) / f"{slug}.yaml"
-        tmp = path.with_suffix(".yaml.tmp")
-        tmp.write_text(yaml.safe_dump(team, sort_keys=False, allow_unicode=True), encoding="utf-8")
-        os.replace(tmp, path)
+        team_library.write_team(data_home, slug, team)
         return JSONResponse({"slug": slug, "tactics": team_library.tactics_of(data_home, slug)})
+
+    @app.post("/api/config/teams/{slug}/copy", status_code=201)
+    async def copy_team(slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
+        """A second team with the same players and strategy, under a name of its own."""
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        try:
+            return team_library.copy_team(data_home, slug)
+        except team_library.TeamLibraryError as e:
+            raise HTTPException(status_code=404, detail=str(e))
 
     @app.get("/api/config/teams/{slug}")
     async def get_team(slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):

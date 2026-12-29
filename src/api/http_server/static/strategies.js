@@ -4,7 +4,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, loadingRows } from './list-row.js';
-import { loadLibrary } from './entrants.js';
+import { findTeam, loadLibrary, problemOf, tacticsText, teamsWith } from './entrants.js';
 import { mountTacticForm } from './tactic-form.js';
 import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
 
@@ -112,7 +112,7 @@ async function loadStrategies() {
   try {
     renderLoadingState();
 
-    const response = await fetch('/api/strategies');
+    const [response] = await Promise.all([fetch('/api/strategies'), loadLibrary()]);
     if (!response.ok) {
       throw new Error(`Server returned ${response.status}`);
     }
@@ -201,15 +201,23 @@ function renderEmptyState() {
 
 const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust', tactic: 'Described' };
 
+/** "played by Blue Sharks, Red Lions and 3 more" */
+function playedBy(name) {
+  const teams = teamsWith(name).map((t) => t.name);
+  if (!teams.length) return 'no team plays it';
+  const named = teams.slice(0, 3).join(', ');
+  return `played by ${named}${teams.length > 3 ? ` and ${teams.length - 3} more` : ''}`;
+}
+
 function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified_iso: when, meta, language }) {
   return listRow({
     id: name, tag: 'data-strategy-name',
     title: esc(name),
-    detail: [esc(formatProviderBadge(meta)), LANGUAGE[language] || 'Python', count(lines, 'line'),
+    detail: [esc(playedBy(name)), esc(formatProviderBadge(meta)), LANGUAGE[language] || 'Python', count(lines, 'line'),
       size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].join(' · '),
     when, label: `Strategy ${name}`,
     open: `openStrategyEditor('${name}')`,
-    actions: [{ name: 'Play', run: `playStrategy('${name}')` }, { name: 'Edit', run: `openStrategyEditor('${name}')` }, { name: 'Delete', danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
+    actions: [teamsWith(name).length ? { name: 'Play', run: `playStrategy('${name}')` } : { name: 'Give to a team', run: `openStrategyEditor('${name}')` }, { name: 'Edit', run: `openStrategyEditor('${name}')` }, { name: 'Delete', danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
   });
 }
 
@@ -303,6 +311,7 @@ function renderEditor() {
       <div class="editor-header">
         <div class="strategy-name">${editorData.name}${dirtyIndicator}</div>
       </div>
+      <div class="strategy-players" id="strategy-players"></div>
 
       <div class="editor-body">
         <div class="editor-left">
@@ -340,7 +349,7 @@ function renderEditor() {
       <div class="editor-action-row">
         <button class="btn" onclick="handleEditorCancel()">Cancel</button>
         <button class="btn" onclick="handleSaveAs()">Save a copy</button>
-        <button class="btn" onclick="playStrategy('${editorData.name}')">Play a match</button>
+        <button class="btn" id="editor-play-btn" onclick="playStrategy('${editorData.name}')" disabled>Play a match</button>
         <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>Save</button>
       </div>
     </div>
@@ -355,6 +364,7 @@ async function renderTacticEditor(section, dirtyIndicator) {
   section.innerHTML = `
     <div class="editor-container">
       <div class="editor-header"><div class="strategy-name">${editorData.name}${dirtyIndicator}</div></div>
+      <div class="strategy-players" id="strategy-players"></div>
       <div class="tactic-editor">
         <div class="tabs" role="tablist">
           <button class="tab active" role="tab" data-view="form" aria-selected="true">Form</button>
@@ -375,7 +385,7 @@ async function renderTacticEditor(section, dirtyIndicator) {
       <div class="editor-action-row">
         <button class="btn" onclick="handleEditorCancel()">Cancel</button>
         <button class="btn" onclick="handleSaveAs()">Save a copy</button>
-        <button class="btn" onclick="playStrategy('${editorData.name}')">Play a match</button>
+        <button class="btn" id="editor-play-btn" onclick="playStrategy('${editorData.name}')" disabled>Play a match</button>
         <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>Save</button>
       </div>
     </div>`;
@@ -396,7 +406,48 @@ async function renderTacticEditor(section, dirtyIndicator) {
   await show('form').catch((error) => { console.error('[strategies.js] tactic form:', error); show('text'); });
 }
 
+/** Which teams play the open strategy, and a way to give it to another one. */
+async function renderPlayers(name, message = '') {
+  let all;
+  try {
+    all = (await loadLibrary()).teams;
+  } catch (error) {
+    console.error('[strategies.js] teams:', error);
+    return;
+  }
+  const box = document.getElementById('strategy-players');
+  if (!box || currentStrategyName !== name) return;
+  const teams = teamsWith(name);
+  const others = all.filter((t) => !teams.includes(t));
+  const links = teams.map((t) => `<a href="#/config/teams/${esc(t.slug)}">${esc(t.name)}</a>`);
+  const more = links.splice(8);
+  const play = document.getElementById('editor-play-btn');
+  play.disabled = !teams.length;
+  play.title = teams.length ? '' : 'Give the strategy to a team first';
+  box.innerHTML = `
+    <div class="strategy-players-now">${teams.length ? `Played by ${links.join(', ')}${more.length ? `<details><summary>and ${more.length} more</summary>${more.join(', ')}</details>` : ''}` : 'No team plays this strategy yet.'}</div>
+    <div class="strategy-players-give">
+      <select class="sel" id="give-team" aria-label="Team that gets this strategy">
+        <option value="">Give it to a team</option>
+        ${others.map((t) => `<option value="${esc(t.slug)}">${esc(t.name)}, ${esc(problemOf(t.tactics) ? tacticsText(t.tactics) : `${tacticsText(t.tactics)} now`)}</option>`).join('')}
+      </select>
+      <button class="btn" id="give-btn" disabled>Give</button>
+    </div>
+    <div class="strategy-players-note" role="status">${message}</div>`;
+  const select = box.querySelector('#give-team');
+  const button = box.querySelector('#give-btn');
+  select.onchange = () => { button.disabled = !select.value; };
+  button.onclick = async () => {
+    button.disabled = true;
+    const team = findTeam(select.value);
+    const before = problemOf(team.tactics) ? '' : ` instead of ${team.tactics.strategy}`;
+    const given = await giveStrategy(team.slug, name);
+    await renderPlayers(name, given ? esc(`${team.name} now plays ${name}${before}.`) : '<span class="is-error">The team could not be changed. Is the server running?</span>');
+  };
+}
+
 function setupEditor() {
+  renderPlayers(editorData.name);
   const textarea = document.getElementById('editor-textarea');
   const lineNumbers = document.getElementById('editor-line-numbers');
   const escapeHint = document.getElementById('editor-escape-hint');
@@ -888,11 +939,16 @@ async function renderTeamChoice() {
 /** Give the saved strategy to the team it was written for. */
 async function giveToTeam(name) {
   const { team } = picks();
-  if (!team) return;
+  if (team) await giveStrategy(team, name);
+}
+
+/** From now on the team plays this strategy. */
+async function giveStrategy(team, name) {
   const response = await fetch(`/api/config/teams/${team}/strategy`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ strategy: name }),
-  });
-  if (!response.ok) console.error(`[strategies.js] could not give ${name} to ${team}: ${response.status}`);
+  }).catch(() => null);
+  if (!response?.ok) console.error(`[strategies.js] could not give ${name} to ${team}: ${response?.status}`);
+  return !!response?.ok;
 }
 
 function renderNewModeBody() {
@@ -2245,11 +2301,15 @@ function openStrategyEditor(strategyName) {
   navigateToSubView('editor', strategyName);
 }
 
-/** From Design to Play: a new match with this strategy for team A. */
+/** From Design to Play: a new match with a team that plays this strategy at home. */
 function playStrategy(name) {
+  const teams = teamsWith(name).map((t) => t.slug);
+  if (!teams.length) return;
   try {
     const form = JSON.parse(localStorage.getItem('ap_match_lastForm') || '{}');
-    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, a: { ...form.a, strategy: name } }));
+    const last = form.a?.team;
+    const home = teams.includes(last) ? last : teams.find((slug) => slug !== form.b?.team) || teams[0];
+    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, a: { team: home } }));
   } catch { /* the form opens without it */ }
   window.location.hash = '#/matches/new';
 }
@@ -2257,7 +2317,9 @@ function playStrategy(name) {
 function openDeleteStrategyConfirm(strategyName) {
   showDeleteConfirmModal({
     title: `Delete strategy ${strategyName}?`,
-    body: 'This removes its file permanently.',
+    body: teamsWith(strategyName).length
+      ? `This removes its file permanently. It is ${playedBy(strategyName)}: without another strategy they cannot play.`
+      : 'This removes its file permanently.',
     expectedText: strategyName,
     onConfirm: async (ctx) => {
       ctx.setBusy('Deleting…');

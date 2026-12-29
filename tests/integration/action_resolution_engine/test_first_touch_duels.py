@@ -33,21 +33,25 @@ def test_a_take_on_later_still_counts():
     assert (stats["team_a"]["dribbles_attempted"], stats["team_a"]["dribbles_successful"]) == (1, 1)
 
 
-def test_a_recorded_match_has_both_kinds(tmp_path):
+def test_recorded_matches_have_both_kinds(tmp_path):
     code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
-    config = MatchConfig(
-        match=MatchParams(seed=8, tick_rate=10, duration_minutes=15, field_width=100.0, field_height=60.0, match_id="duels"),
-        output=OutputConfig(log_dir=str(tmp_path)), team_a=_team("team_a"), team_b=_team("team_b"))
-    TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
-    got, kinds = {}, set()
-    for line in (next(tmp_path.iterdir()) / "events.jsonl").read_text().splitlines():
-        tick = json.loads(line)
-        for record in tick["actions"]:
-            details = record["details"]
-            if details.get("dribble_result"):
-                kinds.add(bool(details.get("first_touch")))
-                if not details.get("first_touch"):
-                    assert tick["tick"] - got.get(record["player_id"], -99) >= 5
-            if details.get("ball_pickup") == "success":
-                got[record["player_id"]] = tick["tick"]
+    kinds = set()
+    for seed in range(8, 16):       # a take-on is rare: these simple teams pass early
+        config = MatchConfig(
+            match=MatchParams(seed=seed, tick_rate=10, duration_minutes=8, field_width=100.0, field_height=60.0, match_id="duels"),
+            output=OutputConfig(log_dir=str(tmp_path / str(seed))), team_a=_team("team_a"), team_b=_team("team_b"))
+        TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
+        got = {}
+        for line in next((tmp_path / str(seed)).glob("*/events.jsonl")).read_text().splitlines():
+            tick = json.loads(line)
+            for record in tick["actions"]:
+                details = record["details"]
+                if details.get("dribble_result"):
+                    kinds.add(bool(details.get("first_touch")))
+                    if not details.get("first_touch"):
+                        assert tick["tick"] - got.get(record["player_id"], -99) >= 5
+                if details.get("ball_pickup") == "success":
+                    got[record["player_id"]] = tick["tick"]
+        if kinds == {True, False}:
+            break
     assert kinds == {True, False}

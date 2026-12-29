@@ -8,7 +8,7 @@ This document describes the design principles, layer boundaries, and data flows 
 
 AgentPitch is an LLM-powered soccer simulation where every player on the field is an AI agent. Each player runs a `decide()` callback inside a language-specific sandbox. You or a large language model write it, in Python, JavaScript, or Rust.
 
-**Design time and run time are separate.** At design time teams are built and their strategies written, by hand or with an LLM. A team names the strategy it plays (`src/team_library.py`). At run time a match, series, cup, or league only plays them: it calls no LLM and changes no strategy. Teams and strategies on disk are the only connection between the two.
+**Design time and run time are separate.** At design time teams are built and their strategies written, by hand or with an LLM. A team names the strategy it plays (`src/team_library.py`). At run time a match, series, cup, or league only plays them: one chooses teams, never a strategy, and no LLM is called and no strategy changed. To try another tactic with a team, one duplicates the team and gives the copy that strategy. The HTTP API and `agent-pitch run` still accept a strategy beside a team, for scripts and older clients; the interface does not send one. Teams and strategies on disk are the only connection between the two.
 
 The system has four layers:
 

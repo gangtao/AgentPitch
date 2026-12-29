@@ -1,7 +1,7 @@
 // matches-start.js: the form for a new match (#/matches/new).
 
 import { esc } from './list-row.js';
-import { loadLibrary, sidePicker, sideProblem } from './entrants.js';
+import { TRY_HELP, loadLibrary, sidePicker, sideProblem, usualConfig } from './entrants.js';
 
 const FORM_KEY = 'ap_match_lastForm';
 let root = null;
@@ -34,17 +34,19 @@ function problem({ config_name: config, match_id: id, seed, a, b }) {
 
 function render() {
   const form = saved();
+  const lastConfig = usualConfig(configs.map(({ name }) => name), form.config_name);
   root.innerHTML = `
     <form class="form-page" id="start-form" novalidate>
       <div class="form-column">
         <div class="form-section" id="side-a"></div>
         <div class="form-section" id="side-b"></div>
+        <div class="form-section field-help"><div>${TRY_HELP}</div></div>
         <div class="form-section">
           <label class="section-label" for="config-select">MATCH CONFIG</label>
           <div class="config-picker-group">
             <select class="sel" id="config-select">
               <option value="">Choose a config</option>
-              ${configs.map(({ name }) => `<option value="${esc(name)}"${name === form.config_name ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+              ${configs.map(({ name }) => `<option value="${esc(name)}"${name === lastConfig ? ' selected' : ''}>${esc(name)}</option>`).join('')}
             </select>
             <a href="#/config/match" class="btn-link">Edit configs</a>
           </div>
@@ -53,7 +55,7 @@ function render() {
         <div class="form-section">
           <label class="section-label" for="seed-input">SEED (OPTIONAL)</label>
           <input type="number" class="ipt" id="seed-input" value="${esc(form.seed || '')}" min="0" step="1" placeholder="from the config">
-          <div class="field-help">The same seed, teams and tactics give the same match again.</div>
+          <div class="field-help">The same seed and teams give the same match again.</div>
         </div>
         <div class="form-section">
           <label class="section-label" for="match-id-input">MATCH ID</label>
@@ -101,14 +103,14 @@ async function start(event) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         config_name: form.config_name, match_id: form.match_id, seed_override: form.seed ? Number(form.seed) : null,
-        team_a: form.a.team, strategy_a: form.a.strategy || null, team_b: form.b.team, strategy_b: form.b.strategy || null,
+        team_a: form.a.team, team_b: form.b.team,
       }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw new Error(Array.isArray(result.detail) ? result.detail.map((d) => d.msg).join('; ') : result.detail || `Server returned ${response.status}`);
     }
-    // Keep teams, tactics and config for the next match; the ID is used up.
+    // Keep teams and config for the next match; the ID is used up.
     try { localStorage.setItem(FORM_KEY, JSON.stringify({ ...form, match_id: '' })); } catch { /* private mode */ }
     window.location.hash = `#/matches/${result.match_id || form.match_id}`;
   } catch (error) {

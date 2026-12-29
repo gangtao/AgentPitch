@@ -84,7 +84,7 @@ license: CC-BY-4.0
 ```
 
 - Teams and match configs are the files that the app saves in `data/configs/`. `team_id` equals the file name.
-- A strategy that a team names has to be in the pack. A team without one plays `baseline`.
+- A strategy that a team names has to be in the pack. A team without one cannot be chosen under Play until somebody gives it a strategy.
 - `README.md` and `LICENSE` may be included and are ignored. Any other file makes the pack invalid.
 - Limits: 1 MB for each file, 30 MB and 1000 files for the pack.
 
