@@ -189,7 +189,7 @@ class SimulationConfig(BaseModel):
 
     # Match length, in simulated minutes, at which the probabilities below
     # give the numbers of a real 90-minute match. Matches of another length
-    # scale tiredness and injuries, and longer ones also fouls, so that the
+    # scale tiredness and injuries, so that the
     # totals stay the same. Physics and success rates never change. 0 = off.
     reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0)
     # Goals of a match, whatever its length, against a real one: 1.0 = as many.
@@ -296,12 +296,11 @@ class SimulationConfig(BaseModel):
     # Base probability that a tackle attempt (in range, target is carrier)
     # commits a foul, at offensive=10:
     # foul_prob = tackle_foul_base * offensive / 10 * force ** 2.
-    # Calibrated in issue #145: real matches have almost as many fouls as
-    # tackles (about 29 and 35 per match).
-    tackle_foul_base: float = Field(default=0.2, ge=0.0, le=1.0)
+    # Per minute of play about as many fouls as in real matches, whatever the length.
+    tackle_foul_base: float = Field(default=0.13, ge=0.0, le=1.0)
     # Chance that a defender who tackled and has just been dribbled past fouls
     # the carrier, at offensive=10 and usual force.
-    beaten_foul_base: float = Field(default=0.22, ge=0.0, le=1.0)
+    beaten_foul_base: float = Field(default=0.14, ge=0.0, le=1.0)
     # Severity split for a committed foul (one hash_01 draw):
     #   draw < red_share                       → excessive force → red card
     #   draw < red_share + yellow_share        → reckless        → yellow card

@@ -50,6 +50,9 @@ RESTART_STUCK_TICKS = 10
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
 RUN_UP_TICKS = 8
+BRAKING = 7.0            # m/s² of a man who runs and has to stop
+# How long a man who was fouled stays down.
+DOWN_SECONDS = 1.5
 RESTART_GRACE_TICKS = 100
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
@@ -166,6 +169,7 @@ class ActionResolutionEngine:
         self._cooldown_blocked: dict[str, str] = {}
         self._dribble_records: dict[str, dict] = {}
         self._last_touching_team: str | None = None
+        self._down: dict[str, int] = {}      # who has been brought down, and until which tick
         # Issue #31 (IFAB Law 11): player ids flagged in an OFFSIDE POSITION
         # at the moment of the most recent Pass. Persists across ticks while
         # the pass travels; the offence fires in Phase 7 only if a flagged
@@ -1093,7 +1097,7 @@ class ActionResolutionEngine:
         The taker goes to the ball, opponents leave the exclusion zone. Everything else a player does is up to his strategy (#287).
         Returns {pid: (Move, reason)}.
         """
-        moves: dict[str, tuple[Any, str]] = {}
+        moves: dict[str, tuple[Any, str]] = {pid: (Hold(), "down") for pid, until in self._down.items() if tick < until and pid in snap["players"]}
         if self._restart_exclusion is not None:
             spot, team, radius = self._restart_exclusion
             for pid, p in snap["players"].items():
@@ -1123,23 +1127,24 @@ class ActionResolutionEngine:
         spot = walk["spot"]
         ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
         kind = (self._restart or {}).get("type")
-        if kind in ("free_kick", "penalty") and ready - tick > RUN_UP_TICKS:
+        steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS       # not when it is taken quickly
+        if steps_back and ready - tick > RUN_UP_TICKS:
             side = "team_b" if taker["team"] == "team_a" else "team_a"
             goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
             away = math.dist(goal, spot) or 1.0
             walk["nearest"] = math.inf      # the run-up is a new way to the ball
-            return self._walk_to(taker, (spot[0] - (goal[0] - spot[0]) / away * RUN_UP, spot[1] - (goal[1] - spot[1]) / away * RUN_UP))
-        dx, dy = spot[0] - taker["position"][0], spot[1] - taker["position"][1]
-        running_up = kind in ("free_kick", "penalty") and walk.get("wait", 0) > RUN_UP_TICKS
-        if ready > tick and not (running_up and math.hypot(dx, dy) > RESTART_ARRIVAL_RADIUS):
-            return self._walk_to(taker, spot)       # no hurry: he does not run past the ball
-        return Move(dx=dx, dy=dy, speed=1.0)
+            start = (spot[0] - (goal[0] - spot[0]) / away * RUN_UP, spot[1] - (goal[1] - spot[1]) / away * RUN_UP)
+            walk["runs_up"] = walk["kicker"] if math.dist(taker["position"], start) < 0.6 else None        # he stands behind the ball, ready for his run-up
+            return self._walk_to(taker, start)
+        if walk.get("runs_up") == walk["kicker"]:
+            return Move(dx=spot[0] - taker["position"][0], dy=spot[1] - taker["position"][1], speed=1.0)
+        return self._walk_to(taker, spot)       # he slows down in time and does not run past the ball
 
     @staticmethod
     def _walk_to(player: dict, spot: tuple[float, float]) -> Any:
         dx, dy = spot[0] - player["position"][0], spot[1] - player["position"][1]
         away = math.hypot(dx, dy)
-        return Hold() if away < 0.3 else Move(dx=dx, dy=dy, speed=max(0.15, min(1.0, away / 4.0)))
+        return Hold() if away < 0.3 else Move(dx=dx, dy=dy, speed=max(0.15, min(1.0, math.sqrt(away) / 3.0)))      # he brakes evenly, from 9 m on
 
     def _penalty_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
         """Law 14: everyone but the taker and the keeper stays out of the area."""
@@ -1266,16 +1271,18 @@ class ActionResolutionEngine:
             return
         kicker, spot = walk["kicker"], walk["spot"]
         pos = self.gsm.state.players[kicker]["position"]
-        arrived = ((pos[0] - spot[0]) ** 2 + (pos[1] - spot[1]) ** 2) ** 0.5 <= RESTART_ARRIVAL_RADIUS
-        waited = tick - walk["tick"]
-        # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
         away = math.dist(pos, spot)
+        waited = tick - walk["tick"]
+        # In his run-up he kicks when he is at the ball: he neither stops there nor runs past it.
+        runs_up = walk.get("runs_up") == kicker
+        arrived = away <= (0.8 if runs_up else RESTART_ARRIVAL_RADIUS)
+        # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
         if away < walk.get("nearest", math.inf) - 0.05 or walk.get("runner") != kicker:
             walk.update(nearest=away, progress=tick, runner=kicker)
         limit = self._sim_float("restart_walk_max_ticks", 80)
         on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
         overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
-        if arrived and waited >= walk.get("wait", 0) or overdue:
+        if arrived and waited >= walk.get("wait", 0) - (RUN_UP_TICKS if runs_up else 0) or overdue:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
@@ -1919,6 +1926,10 @@ class ActionResolutionEngine:
             record["sent_off"] = True
         tackle_records[tackler_id] = record
 
+        # He is brought down: he does not run on, and needs a moment to get up.
+        self.gsm.stop_player(target_id)
+        self._down[target_id] = tick + round(DOWN_SECONDS * self._ticks_per_second())
+
         # Restart: penalty (Law 14) vs direct free kick (Law 13).
         if self._is_in_penalty_area(foul_spot, fouling_team, snap):
             self._resolve_penalty_kick(fouling_team, fouled_team, foul_spot,
@@ -1927,7 +1938,7 @@ class ActionResolutionEngine:
         else:
             self._apply_foul_free_kick(fouling_team, fouled_team, foul_spot,
                                        tackler_id, snap, tick, tackle_records,
-                                       card=card, sent_off=sent_off)
+                                       card=card, sent_off=sent_off, fouled=target_id)
 
     def _is_in_penalty_area(self, pos: tuple[float, float],
                             defending_team: str, snap: dict) -> bool:
@@ -1949,7 +1960,7 @@ class ActionResolutionEngine:
 
     def _apply_foul_free_kick(self, fouling_team, fouled_team, foul_spot,
                               offender_id, snap, tick, records, *,
-                              card=None, sent_off=False) -> None:
+                              card=None, sent_off=False, fouled=None) -> None:
         """Issue #38 — IFAB Law 13: direct free kick at the foul spot.
 
         Mirrors _apply_offside_free_kick mechanics (ball + nearest fouled-
@@ -1973,8 +1984,10 @@ class ActionResolutionEngine:
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
 
-        kicker_id = self._select_restarter(fouled_team, restart_spot,
-                                           exclude_role="GK")
+        # Somebody else takes it while the man who was fouled gets up, if somebody is near.
+        kicker_id = self._select_restarter(fouled_team, restart_spot, exclude_role="GK", exclude_pid=fouled)
+        if kicker_id is None or math.dist(self.gsm.state.players[kicker_id].get("position", restart_spot), restart_spot) > 20.0:
+            kicker_id = self._select_restarter(fouled_team, restart_spot, exclude_role="GK")
         radius = self._free_kick_exclusion_radius()
         wait = 0
         if self._live_set_pieces():
@@ -2586,7 +2599,7 @@ class ActionResolutionEngine:
                           exclude_role: str | None = None,
                           prefer_role: str | None = None,
                           exclude_pid: str | None = None) -> str | None:
-        """Pick the team player nearest to `spot` to take a restart.
+        """Pick the team player who is at `spot` first to take a restart. Whoever runs away from it has to stop first.
 
         - `prefer_role`: if any team player matches this role, choose the
           nearest of those (used for goal kicks → prefer GK).
@@ -2596,6 +2609,15 @@ class ActionResolutionEngine:
         """
         if not isinstance(self.gsm.state.players, dict):
             return None
+        rate = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "tick_rate", 10)
+        if not isinstance(rate, (int, float)):
+            rate = 10
+
+        def way(p: dict) -> float:
+            (x, y), (vx, vy) = p.get("position", (0.0, 0.0)), p.get("velocity", (0.0, 0.0))
+            slows = math.hypot(vx, vy) * rate * rate / (2.0 * BRAKING)       # ticks until he stands, halved
+            return math.hypot(x + vx * slows - spot[0], y + vy * slows - spot[1])
+
         candidates = []
         for pid, p in self.gsm.state.players.items():
             if p.get("team") != team or not _player_available(p) or pid == exclude_pid:
@@ -2603,8 +2625,7 @@ class ActionResolutionEngine:
             role = p.get("role")
             if exclude_role is not None and role == exclude_role:
                 continue
-            ppos = p.get("position", (0.0, 0.0))
-            d = ((ppos[0] - spot[0]) ** 2 + (ppos[1] - spot[1]) ** 2) ** 0.5
+            d = way(p)
             preferred = (prefer_role is not None and role == prefer_role)
             # Sort key: preferred role first, then nearest, then pid for stability.
             candidates.append(((0 if preferred else 1), d, pid))
@@ -2613,9 +2634,7 @@ class ActionResolutionEngine:
             for pid, p in self.gsm.state.players.items():
                 if p.get("team") != team or not _player_available(p):
                     continue
-                ppos = p.get("position", (0.0, 0.0))
-                d = ((ppos[0] - spot[0]) ** 2 + (ppos[1] - spot[1]) ** 2) ** 0.5
-                candidates.append((1, d, pid))
+                candidates.append((1, way(p), pid))
         if not candidates:
             return None
         candidates.sort()

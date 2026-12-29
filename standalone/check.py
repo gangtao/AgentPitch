@@ -6,6 +6,7 @@ and plays a match between a described tactic and a JavaScript strategy and a cup
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import subprocess
@@ -75,7 +76,8 @@ def main(program: str) -> None:
         meta = data / "matches" / "match_check" / "meta.json"
         result = wait("the match ends", lambda: meta.exists() and json.loads(meta.read_text(encoding="utf-8")), 300)
         assert result.get("fallback_count") == 0, f"{result.get('fallback_count')} decisions failed"
-        ticks = sum(1 for _ in (data / "matches" / "match_check" / "events.jsonl").open(encoding="utf-8"))
+        with gzip.open(data / "matches" / "match_check" / "events.jsonl.gz", "rt", encoding="utf-8") as recording:
+            ticks = sum(line.startswith('{"tick"') for line in recording)
         assert ticks > 500, f"only {ticks} ticks"
         print(f"match played: {ticks} ticks, score {result.get('final_score')}")
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 quickjs = pytest.importorskip("quickjs")
-SOURCE = Path("src/api/http_server/static/pitch3d.js").read_text(encoding="utf-8")
+SOURCE = Path("src/api/http_server/static/motion3d.js").read_text(encoding="utf-8")
 
 
 def _tick(n, x, actions=(), ball=(50.0, 30.0)):
@@ -20,7 +20,7 @@ def _act(pid, action, **details):
 def _frames(ticks, at, ball=(50.0, 30.0, 0.0), carrier=None):
     """The picture at each moment in `at`, played in order."""
     context = quickjs.Context()
-    context.eval("var window = {};" + SOURCE + ";var motion = window.Pitch3D.createMotion({tallOf: () => 1.8});")
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
     return json.loads(context.eval(
         f"""(() => {{ const ticks = {json.dumps(ticks)};
             return JSON.stringify({json.dumps(at)}.map((t) =>
@@ -36,7 +36,8 @@ def test_legs_move_with_the_distance_covered():
     standing = [_tick(n, 40.0) for n in range(40)]
     running = [_tick(n, 40.0 + 0.6 * n) for n in range(40)]
     moments = [t / 2 for t in range(20, 60)]
-    assert max(map(_spread, _frames(standing, moments))) < 0.1
+    still = [_spread(frame) for frame in _frames(standing, moments)]
+    assert max(still) - min(still) < 0.05
     assert max(map(_spread, _frames(running, moments))) > 1.0
 
 
@@ -77,7 +78,7 @@ def test_a_man_who_stands_on_the_ball_does_not_spin():
     ticks = [_tick(n, 40.0) for n in range(40)]
     balls = [(40.0 + 0.3 * (-1) ** n, 30.0 + 0.3 * (-1) ** (n // 2), 0.0) for n in range(20, 36)]
     context = quickjs.Context()
-    context.eval("var window = {};" + SOURCE + ";var motion = window.Pitch3D.createMotion({tallOf: () => 1.8});")
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
     turned = json.loads(context.eval(
         f"""(() => {{ const ticks = {json.dumps(ticks)}, balls = {json.dumps(balls)};
             return JSON.stringify(balls.map((b, i) => motion.frame(ticks, 20 + i, 0, b, "team_a_9").players.team_a_9.pose.heading)); }})()"""))
@@ -98,7 +99,7 @@ def _pair(gap, details=None, run=0.0, n=30):
     if details:
         ticks[15]["actions"] = [_act("team_a_9", "Move", **details)]
     context = quickjs.Context()
-    context.eval("var window = {};" + SOURCE + ";var motion = window.Pitch3D.createMotion({tallOf: () => 1.8});")
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
     return json.loads(context.eval(
         f"""(() => {{ const ticks = {json.dumps(ticks)}, out = [];
             for (let t = 4; t < {n - 2}; t += 0.5) {{ const i = Math.floor(t), p = ticks[i].player_positions.team_a_9;
@@ -122,3 +123,39 @@ def test_a_hit_is_seen():
     stumble, fall = tip({"knocked": "stumble", "knocked_by": "team_b_4"}), tip({"knocked": "down", "knocked_by": "team_b_4"})
     assert 0.2 < max(stumble) < 0.6 and max(fall) > 1.2
     assert stumble[-1] < 0.05, "he catches himself"
+
+
+FIGURE = Path("src/api/http_server/static/scene3d.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("speed", [1.4, 3.0, 5.0, 8.0])
+def test_a_foot_on_the_ground_stays_where_it_is(speed):
+    """Feet that slide over the grass look like a figure pushed along, not like a man who runs."""
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + FIGURE)
+    slides, lowest, airborne = json.loads(context.eval("""(() => {
+        const speed = %f, steps = 240, out = new Float32Array(window.Scene3D.BONES.length * 12), toe = window.Scene3D.BONES.indexOf("toeL");
+        const slides = []; let lowest = 1, airborne = 0, last = null;
+        for (let i = 0; i <= steps; i++) {
+          const x = window.Motion3D.stride(speed) * i / steps, body = window.Motion3D.gait(i / steps, speed, 0, 0);
+          window.Scene3D.skeleton({ x, y: 0, tall: 1.8, pose: Object.assign({ heading: 0, lift: 0 }, body) }, out);
+          const at = [0, 2].map((r) => out[toe * 12 + r * 4] * 0.12 + out[toe * 12 + r * 4 + 1] * -0.095 + out[toe * 12 + r * 4 + 2] * 0.01 + out[toe * 12 + r * 4 + 3]);
+          lowest = Math.min(lowest, at[1]);
+          if (at[1] > 0.05) airborne++;
+          if (last && at[1] < 0.02 && last[1] < 0.02) slides.push(Math.abs(at[0] - last[0]) * steps / window.Motion3D.stride(speed) * speed);
+          last = at;
+        }
+        return JSON.stringify([slides.sort((a, b) => a - b), lowest, airborne / steps]); })()""" % speed))
+    assert slides[len(slides) // 2] < 0.1 * speed, "metres per second over the grass"
+    assert lowest > -0.03 and airborne > 0.2
+
+
+def test_the_body_is_one_closed_figure_of_a_man():
+    context = quickjs.Context()
+    context.eval("var window = {};" + FIGURE)
+    size, top, bones, bad = json.loads(context.eval("""(() => {
+        const m = window.Scene3D.bodyMesh(), z = Array.from(m.pos).filter((v, i) => i %% 3 === 2);
+        const bad = Array.from(m.pos).concat(Array.from(m.normal), Array.from(m.weight)).filter((v) => !Number.isFinite(v)).length;
+        return JSON.stringify([m.pos.length / 3, Math.max(...z), Math.max(...m.bone), bad]); })()""".replace("%%", "%")))
+    assert bad == 0 and size < 65536, "indices have 16 bits"
+    assert 1.78 < top < 1.84 and bones == 17

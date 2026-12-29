@@ -43,7 +43,7 @@ def test_app_js_fetches_match_meta():
 
 def test_app_js_fetches_ticks():
     js = (STATIC / "app.js").read_text()
-    assert "/api/match/ticks" in js
+    assert "/api/match/recording" in js
 
 
 def test_app_js_uses_request_animation_frame():

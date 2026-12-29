@@ -162,7 +162,7 @@ PLAYER = _all(
     Setting("passing", "Passing", "Passing", "Shorter or more direct than the team.", {
         "shorter": {"direct+": -0.35}, "normal": {}, "more_direct": {"direct+": 0.4}}),
     Setting("risk", "Passing", "Risk", "Only safe passes, or the difficult one that opens the defence.", {
-        "safe": {"fear*": 1.8, "through+": -0.02}, "normal": {}, "risky": {"fear*": 0.45, "through+": 0.03}}),
+        "safe": {"fear*": 1.8, "keep*": 1.3, "through+": -0.02}, "normal": {}, "risky": {"fear*": 0.45, "keep*": 0.5, "through+": 0.03}}),
     Setting("direction", "Passing", "Direction", "Where he looks first.", {
         "inside": {"toward": -4.5}, "left": {"left": 2.6}, "normal": {}, "right": {"left": -2.6}, "outside": {"toward": 4.5}}),
     Setting("crossing", "Passing", "Crossing", "Crosses when he is out wide.", {

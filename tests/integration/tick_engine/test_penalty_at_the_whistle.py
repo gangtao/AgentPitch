@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from src.match_recording import read_ticks
 from src.foundation.action_resolution_engine import ActionResolutionEngine
 from src.orchestration.tick_engine import TickEngine
 from tests.integration.tick_engine.test_foul_system_match import _aggressive_config, _seed_strategies
@@ -27,8 +28,8 @@ def test_the_half_lasts_until_the_penalty_is_decided(tmp_path, monkeypatch, awar
     config = config.model_copy(update={"simulation": config.simulation.model_copy(update={"fouls_enabled": False})})
     _seed_strategies(config)
     TickEngine().run_match(config)
-    folder = next(p for p in tmp_path.iterdir() if (p / "events.jsonl").exists())
-    ticks = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    folder = next(p for p in tmp_path.iterdir() if (p / "meta.json").exists())
+    ticks = list(read_ticks(folder))
     kick = next(t["tick"] for t in ticks for a in t["actions"] if a["details"].get("penalty_kick"))
     assert kick > awarded + 40
     meta = json.loads((folder / "meta.json").read_text())

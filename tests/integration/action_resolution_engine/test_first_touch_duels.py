@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from src.match_recording import read_ticks
 from src.api.http_server.match_stats import compute_match_stats
 from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig
 from src.orchestration.tick_engine import TickEngine
@@ -42,8 +43,7 @@ def test_recorded_matches_have_both_kinds(tmp_path):
             output=OutputConfig(log_dir=str(tmp_path / str(seed))), team_a=_team("team_a"), team_b=_team("team_b"))
         TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
         got = {}
-        for line in next((tmp_path / str(seed)).glob("*/events.jsonl")).read_text().splitlines():
-            tick = json.loads(line)
+        for tick in read_ticks(tmp_path / str(seed) / "match_duels"):
             for record in tick["actions"]:
                 details = record["details"]
                 if details.get("dribble_result"):

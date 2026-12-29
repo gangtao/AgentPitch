@@ -53,7 +53,7 @@ The stateful game simulation engine.
 | `game_state_manager.py` | Single source of truth for all match state (player positions, ball, score, phase, cooldowns). Builds the per-tick snapshot passed to every `decide()` call. Deterministic kickoff via hash of a seed. |
 | `player_movement_system.py` | Stateless functions that apply validated `Move` actions to player positions. Calibrated to ≈10 m/s maximum speed. |
 | `physics/` | 3D physics in metres and seconds: ball flight, bounce, roll and goal frame (`ball.py`), kick solvers (`kicks.py`), player inertia (`players.py`), body contact (`contact.py`). No engine state, no randomness. |
-| `match_log_system.py` | Records a `TickRecord` + `ActionRecord` per player per tick. Implements a `LIVE → FINALIZED` state machine; prevents double-finalization. Selects up to 5 key events (goals, fallbacks, tackles, shots, interceptions) with recency bias for the match summary. |
+| `match_log_system.py` | Records a `TickRecord` + `ActionRecord` per player per tick. Implements a `LIVE → FINALIZED` state machine; prevents double-finalization. Hands every tick to `src/match_recording.py`, which writes it to disk at once, and keeps only the last ten. |
 
 ### Orchestration (`src/orchestration/`)
 
@@ -120,7 +120,7 @@ Match config (conditions) + two teams, each with a strategy file
   └──────────────────────────────────────────────────────────────┘
         │
         ▼
-  MatchLog.finalize() → data/matches/<id>/events.jsonl + meta.json
+  MatchLog.serialize() → end of data/matches/<id>/events.jsonl.gz, then meta.json
 ```
 
 ---
@@ -363,11 +363,49 @@ A strategy changes only when you edit it. Between the matches of a series, cup, 
 
 ```
 data/matches/match_<id>/
-├── meta.json              # match metadata, team rosters, config, timestamps
-├── events.jsonl           # one JSON record per tick (TickRecord + ActionRecords)
+├── events.jsonl.gz        # the recording: a line for every tick, written while the match runs
+├── meta.json              # result, teams, conditions; written last, so it says that the match is over
+├── perf.json              # how long the ticks took on this machine
 ├── strategy_team_a.<ext>  # snapshot of team_a's code used in this match
 └── strategy_team_b.<ext>  # snapshot of team_b's code used in this match
 ```
+
+### Recordings
+
+`src/match_recording.py` is the only code that knows the format. Every tool reads a match with
+
+```python
+from src.match_recording import read_ticks
+
+for tick in read_ticks("data/matches/match_x"):     # the directory, or the file
+    tick["tick"], tick["score"], tick["ball_position"], tick["ball_height"], tick["ball_possession"]
+    tick["player_positions"]["team_a_3"]            # [x, y] in metres
+    tick["actions"]                                 # player_id, team, action, result, details
+    tick["is_key_event"], tick["event_type"]
+```
+
+and gets the same keys whatever version wrote the file. It reads one tick after the other, so a long match needs no more memory than a short one unless the caller keeps them. `routine=False` leaves out the records that only say that a player moved or stood still, which is several times faster; statistics and viewers do that.
+
+| `format` in `meta.json` | File | A match of 18 / 90 minutes |
+|---|---|---|
+| missing: version 1 | `events.jsonl`, every tick written out in full, at the end of the match | 48 / 243 MB, and 17 / 84 MB of `perf.jsonl` |
+| 2 | `events.jsonl.gz`, gzipped JSON lines | 1.5 / 7.2 MB |
+
+Two thirds of version 1 were 235 000 records of "he moved", and most of the rest were positions with 15 decimals. In version 2 such a record is one letter or nothing, and lengths are whole millimetres. The lines, as `zcat events.jsonl.gz` shows them:
+
+```
+{"format":2,"match":{…}}                   what is known before the first tick: teams, seed, pitch, length, strategies
+{"players":["team_a_0",…]}                 whose positions follow, until the next such line (after a red card)
+{"phase":[0,"pre_match","kick_off"]}       tick, old phase, new phase
+{"tick":7,"ball":[58964,28704,0],"own":"team_a","score":[0,0],"pos":[8417,33913,…],"acts":"HMMx…","more":[{…}],"event":"pass"}
+```
+
+The head of `src/match_recording.py` explains every key. What follows from the format:
+
+- **Written while the match runs.** The memory of a match stays the same whatever its length. After every 50 ticks a reader sees all of them, so the viewer can show a match in progress (`GET /api/match/recording?start=<lines read so far>`), whoever plays it. No `meta.json` and a recording that has not grown for a minute: the match was cut off, and what there is can be watched.
+- **The same match gives the same bytes.** Nothing that depends on the clock is in `events.jsonl.gz` or `meta.json`; that is why the times of the ticks have their own file.
+- **Old recordings stay as they are** and open everywhere. Nothing converts them.
+- **A new version** needs a new number, a branch in `decode()`, and the same in `static/recording.js`, which `match-viewer.html` holds as a copy.
 
 Tournament output mirrors this structure:
 
@@ -465,11 +503,19 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 
 The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_by`) and which foul was a push (`push`). Leaning into each other and the arm that holds a man off are worked out by the viewer from the positions.
 
-**Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in `events.jsonl`). `physics3d.py` converts.
+**Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in a recorded tick). `physics3d.py` converts.
 
 **The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents retreat 9.15 m, and everybody leaves the area for a penalty. Who takes the restart, whether there is a wall, and the sides at a penalty are up to the strategies.
 
-**3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `createMotion()` in the same file turns the recorded ticks into poses: heading, stride and actions. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
+**3D view.** Three files without a library or any image or model file, so that a bundled replay stays a single file; `tools/match-viewer.html` contains exact copies, checked by a test.
+
+| File | What it does |
+|------|--------------|
+| `static/motion3d.js` | Turns the recorded ticks into poses. While a foot is on the ground it moves back under the body exactly as fast as the body goes forward, and the leg angles follow from that, so feet do not slide. In the air the leg swings through angles that depend on the speed, from a walk to a sprint. Kicks, headers, tackles, saves, falls and celebrations are laid over it. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it |
+| `static/scene3d.js` | Draws with WebGL 2: the body (one mesh with 18 bones, computed at the start), pitch, goals, ball, stands, and the shadows of the sun |
+| `static/pitch3d.js` | The camera, and what is written over the picture: names, the path of the ball, the small map |
+
+Without WebGL 2 the view says so; the flat view always works.
 
 ---
 
