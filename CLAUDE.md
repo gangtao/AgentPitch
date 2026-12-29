@@ -84,7 +84,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 
 ### Two match viewers
 
-`src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D renderer `static/pitch3d.js` and the reader of recordings `static/recording.js` are embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` and `tests/unit/test_match_recording.py` fail when they differ.
+`src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D view (`static/motion3d.js`: poses, `static/scene3d.js`: WebGL, `static/pitch3d.js`: camera and overlay) and the reader of recordings `static/recording.js` are embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` and `tests/unit/test_match_recording.py` fail when they differ.
 
 ### Languages
 

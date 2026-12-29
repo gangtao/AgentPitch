@@ -8,16 +8,21 @@ STATIC = Path("src/api/http_server/static")
 VIEWER = Path("tools/match-viewer.html")
 
 
-def test_bundled_viewer_carries_the_same_renderer():
+PARTS = ("motion3d", "scene3d", "pitch3d")
+
+
+@pytest.mark.parametrize("part", PARTS)
+def test_bundled_viewer_carries_the_same_renderer(part):
     html = VIEWER.read_text(encoding="utf-8")
-    start = html.index("<script>\n", html.index("<!-- BEGIN pitch3d.js")) + len("<script>\n")
-    embedded = html[start:html.index("</script>\n<!-- END pitch3d.js", start)]
-    assert embedded == (STATIC / "pitch3d.js").read_text(encoding="utf-8")
+    start = html.index("<script>\n", html.index(f"<!-- BEGIN {part}.js")) + len("<script>\n")
+    embedded = html[start:html.index(f"</script>\n<!-- END {part}.js", start)]
+    assert embedded == (STATIC / f"{part}.js").read_text(encoding="utf-8")
 
 
 def test_renderer_loads_before_the_app():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert html.index("/static/pitch3d.js") < html.index("/static/app.js")
+    places = [html.index(f"/static/{part}.js") for part in (*PARTS, "app")]
+    assert places == sorted(places)
 
 
 @pytest.mark.parametrize("page,script", [

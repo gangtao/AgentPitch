@@ -495,7 +495,15 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 
 **The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents retreat 9.15 m, and everybody leaves the area for a penalty. Who takes the restart, whether there is a wall, and the sides at a penalty are up to the strategies.
 
-**3D view.** `static/pitch3d.js` draws the match in perspective on the ordinary canvas. `createMotion()` in the same file turns the recorded ticks into poses: heading, stride and actions. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it. `tools/match-viewer.html` contains an exact copy, checked by a test, so bundled replays stay a single file.
+**3D view.** Three files without a library or any image or model file, so that a bundled replay stays a single file; `tools/match-viewer.html` contains exact copies, checked by a test.
+
+| File | What it does |
+|------|--------------|
+| `static/motion3d.js` | Turns the recorded ticks into poses. While a foot is on the ground it moves back under the body exactly as fast as the body goes forward, and the leg angles follow from that, so feet do not slide. In the air the leg swings through angles that depend on the speed, from a walk to a sprint. Kicks, headers, tackles, saves, falls and celebrations are laid over it. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it |
+| `static/scene3d.js` | Draws with WebGL 2: the body (one mesh with 18 bones, computed at the start), pitch, goals, ball, stands, and the shadows of the sun |
+| `static/pitch3d.js` | The camera, and what is written over the picture: names, the path of the ball, the small map |
+
+Without WebGL 2 the view says so; the flat view always works.
 
 ---
 

@@ -458,7 +458,7 @@ const TRAIL_TICKS = 10;
 const BOOTS = ["#f4f6f8", "#16181b", "#e4572e", "#d7f205", "#16181b"];
 const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
 let _view3D = false;
-const _motion = window.Pitch3D.createMotion({
+const _motion = window.Motion3D.create({
   tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 1.8,
 });
 let _last3D = { time: 0, tick: 0 };
@@ -559,6 +559,12 @@ function _onPitch(p) {
   return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
 }
 
+// The crowd is on its feet for some seconds after a goal.
+function _celebrating(tick) {
+  for (let i = tick; i > tick - 60; i -= 1) if (_goalTicks.has(i)) return true;
+  return false;
+}
+
 function _paint3D(tickIdx, fraction) {
   const t = allTicks[tickIdx];
   if (!t || !t.ball_position) return;
@@ -592,9 +598,8 @@ function _paint3D(tickIdx, fraction) {
     const dark = _luminance(shirt) > 0.12;
     const shorts = dark ? "#1b2126" : "#e8edf1";
     players.push({
-      x, y, pose, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
+      x, y, pose, team, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
       shorts, socks: shirt, boots: BOOTS[number % BOOTS.length],
-      shirtFar: _shaded(shirt), shortsFar: _shaded(shorts), socksFar: _shaded(shirt),
       outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
       hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
     });
@@ -617,7 +622,7 @@ function _paint3D(tickIdx, fraction) {
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     radar: { at: _radarAt, folded: !_radar }, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
-    dt: (clock - _last3D.time) / 1000,
+    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
   _last3D = { time: clock, tick: t.tick };
@@ -1069,7 +1074,6 @@ function _luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 // The same colour on the side away from the light.
-function _shaded(hex) { return `rgb(${_rgb(hex).map((v) => Math.round(v * 0.76)).join(",")})`; }
 function _inkOn(hex) { return _luminance(hex) > 0.22 ? "#0d1014" : "#ffffff"; }
 // Lighten a shirt colour until it reads as text on the dark interface.
 function _readable(hex) {
