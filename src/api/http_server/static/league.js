@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
-import { loadLibrary, tacticsText, teamGroups, toEntrant } from './entrants.js';
+import { keptTeams, loadLibrary, playsHtml, problemOf, teamGroups, usualConfig } from './entrants.js';
 import { count, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
@@ -377,7 +377,24 @@ function renderLeagueNewSubView() {
   initLeagueNewForm();
 }
 
+const FORM_KEY = 'ap_league_lastForm';   // the form stays while one changes a team in Design
+const keptForm = () => { try { return JSON.parse(localStorage.getItem(FORM_KEY)) || {}; } catch { return {}; } };
+
+function keepForm() {
+  try {
+    localStorage.setItem(FORM_KEY, JSON.stringify({
+      name: document.getElementById('league-name-input').value,
+      config_name: document.getElementById('league-config-select').value,
+      num_rounds: document.querySelector('input[name="league-rounds"]:checked')?.value || '1',
+      teams: Array.from(document.querySelectorAll('input[name="league-team"]:checked')).map((el) => el.value),
+    }));
+  } catch { /* private mode */ }
+}
+
 async function initLeagueNewForm() {
+  const kept = keptForm();
+  document.getElementById('league-name-input').value = kept.name || '';
+  for (const radio of document.querySelectorAll('input[name="league-rounds"]')) radio.checked = radio.value === (kept.num_rounds || '1');
   // Populate config dropdown
   const configSelect = document.getElementById('league-config-select');
   if (configSelect) {
@@ -392,6 +409,7 @@ async function initLeagueNewForm() {
           opt.textContent = c.name;
           configSelect.appendChild(opt);
         });
+        configSelect.value = usualConfig(configs.map((c) => c.name), kept.config_name);
       }
     } catch {}
   }
@@ -399,33 +417,38 @@ async function initLeagueNewForm() {
   const pickerEl = document.getElementById('league-team-picker');
   if (pickerEl) {
     try {
-      const { strategies } = await loadLibrary();
-      const box = (value, text, off = false) => `
-        <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(value)}"
-          onchange="window._leagueUpdateTeamCount()"${off ? ' disabled' : ''}>${text}</label>`;
-      pickerEl.innerHTML = `
-        ${teamGroups().map(({ pack, teams }) => `
-        <h4>${escapeHtml(pack || 'Teams, each with its own players')}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">Choose all ${teams.length}</button>` : ''}</h4>
-        ${teams.map((t) => box(`team:${t.slug}`, `<span>${escapeHtml(t.name)}<small>${t.players === 11 ? '' : `${t.players} players, `}${escapeHtml(tacticsText(t.tactics))}</small></span>`, t.tactics.source === 'missing')).join('')}`).join('')}
-        <h4>Strategies, all with the players of the config</h4>
-        ${strategies.map((name) => box(`strategy:${name}`, escapeHtml(name))).join('')}`;
+      await loadLibrary();
+      const box = (t) => `
+        <div class="league-team">
+          <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(t.slug)}"
+            onchange="window._leagueUpdateTeamCount()"${problemOf(t.tactics) ? ' disabled' : ''}>${escapeHtml(t.name)}${t.players === 11 ? '' : `, ${t.players} players`}</label>
+          ${playsHtml(t.slug)}
+        </div>`;
+      pickerEl.innerHTML = teamGroups().map(({ pack, teams }) => `
+        <h4>${escapeHtml(pack || 'Your teams')}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">Choose all ${teams.length}</button>` : ''}</h4>
+        ${teams.map(box).join('')}`).join('');
+      const chosen = keptTeams(kept.teams);
+      pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && chosen.includes(el.value); });
+      window._leagueUpdateTeamCount();
       // The teams of a pack, and nobody else
       pickerEl.querySelectorAll('button[data-pack]').forEach((button) => {
         button.onclick = () => {
-          const slugs = teamGroups().find((g) => g.pack === button.dataset.pack).teams.map((t) => `team:${t.slug}`);
+          const slugs = teamGroups().find((g) => g.pack === button.dataset.pack).teams.map((t) => t.slug);
           pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && slugs.includes(el.value); });
           window._leagueUpdateTeamCount();
+          keepForm();
         };
       });
     } catch (error) {
       console.error('[league.js] Failed to load teams:', error);
-      pickerEl.textContent = 'Could not load teams and strategies.';
+      pickerEl.textContent = 'Could not load the teams.';
     }
   }
 
   // Form submission
   const form = document.getElementById('league-new-form');
   if (form) {
+    form.onchange = keepForm;
     form.onsubmit = async (e) => {
       e.preventDefault();
       await submitLeagueForm();
@@ -461,8 +484,8 @@ async function submitLeagueForm() {
 
   if (!name) { showLeagueFormError('League name is required.'); return; }
   if (!configName) { showLeagueFormError('Choose a match config.'); return; }
-  if (selectedTeams.length < 2) { showLeagueFormError('Choose at least 2.'); return; }
-  if (selectedTeams.length > 32) { showLeagueFormError('Choose at most 32.'); return; }
+  if (selectedTeams.length < 2) { showLeagueFormError('Choose at least 2 teams.'); return; }
+  if (selectedTeams.length > 32) { showLeagueFormError('Choose at most 32 teams.'); return; }
 
   const submitBtn = document.getElementById('league-submit-btn');
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating…'; }
@@ -475,7 +498,7 @@ async function submitLeagueForm() {
         name,
         config_name: configName,
         num_rounds: numRounds,
-        entrants: selectedTeams.map(toEntrant),
+        entrants: selectedTeams.map((team) => ({ team })),
       }),
     });
     if (!response.ok) {
@@ -485,6 +508,7 @@ async function submitLeagueForm() {
       return;
     }
     const { league_id } = await response.json();
+    try { localStorage.removeItem(FORM_KEY); } catch { /* private mode */ }
     leagueNavigateSubView('detail', league_id);
   } catch (err) {
     showLeagueFormError('Network error — could not reach server.');

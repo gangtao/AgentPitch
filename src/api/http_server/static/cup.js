@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/cup | #/cup/new | #/cup/<cup_id>
 
-import { entrantOptions, loadLibrary, teamGroups, toEntrant } from './entrants.js';
+import { findTeam, keptTeams, loadLibrary, playsHtml, problemOf, teamGroups, teamOptions, usualConfig } from './entrants.js';
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { count, esc, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 
@@ -523,7 +523,7 @@ function renderCupNewSubView() {
 
   // Populate pickers
   loadConfigsForCupPicker();
-  loadStrategiesForCupPicker();
+  loadTeamsForCupPicker();
 
   // Restore form state
   restoreCupNewForm();
@@ -546,13 +546,15 @@ async function loadConfigsForCupPicker() {
       catch { return ''; }
     })();
 
+    const usual = usualConfig(configs.map((cfg) => cfg.name), saved);
+
     selectEl.innerHTML = '<option value="">Choose a config</option>';
     configs.forEach(cfg => {
       const name = typeof cfg === 'string' ? cfg : (cfg.name || cfg);
       const opt = document.createElement('option');
       opt.value = name;
       opt.textContent = name;
-      if (name === saved) opt.selected = true;
+      if (name === usual) opt.selected = true;
       selectEl.appendChild(opt);
     });
   } catch (error) {
@@ -563,49 +565,56 @@ async function loadConfigsForCupPicker() {
   }
 }
 
-async function loadStrategiesForCupPicker() {
+async function loadTeamsForCupPicker() {
   try {
     await loadLibrary();
     renderTeamSlots(parseInt(document.getElementById('cup-bracket-size')?.value || '4', 10));
   } catch (error) {
     console.error('[cup.js] Failed to load teams:', error);
-    document.getElementById('cup-team-slots').textContent = 'Could not load teams and strategies.';
+    document.getElementById('cup-team-slots').textContent = 'Could not load the teams.';
   }
 }
 
-/** One select per place in the bracket: a team, or a strategy alone. */
+/** One list of teams per place in the bracket, and what the chosen team plays. */
 function renderTeamSlots(count) {
   const container = document.getElementById('cup-team-slots');
   if (!container) return;
-  const saved = (() => {
-    try { return JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}').entrants || []; }
+  const saved = keptTeams((() => {
+    try { return JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}').entrants; }
     catch { return []; }
-  })();
+  })());
   container.innerHTML = Array.from({ length: count }, (_, i) => `
     <div class="cup-team-slot">
       <label class="cup-team-slot-label" for="cup-team-slot-${i}">${i + 1}</label>
-      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${entrantOptions(saved[i] || '')}</select>
+      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${teamOptions(saved[i])}</select>
+      <div class="cup-team-plays"></div>
     </div>`).join('');
+  const showPlays = () => container.querySelectorAll('.cup-team-slot').forEach((slot) => {
+    slot.querySelector('.cup-team-plays').innerHTML = playsHtml(slot.querySelector('select').value);
+  });
+  showPlays();
 
   // Draw the places from the teams of a pack
   const draw = document.getElementById('cup-draw');
-  const packs = teamGroups().filter((g) => g.pack && g.teams.length >= count);
+  const packs = teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => !problemOf(t.tactics)) }))
+    .filter((g) => g.pack && g.teams.length >= count);
   draw.innerHTML = packs.map((g) => `<button type="button" class="btn btn-sm" data-pack="${escapeHtml(g.pack)}">Draw ${count} from ${escapeHtml(g.pack)}</button>`).join('');
   draw.hidden = packs.length === 0;
   draw.onclick = (event) => {
     const group = packs.find((g) => g.pack === event.target.dataset.pack);
     if (!group) return;
-    const urn = group.teams.filter((t) => t.tactics.source !== 'missing').map((t) => t.slug);
+    const urn = group.teams.map((t) => t.slug);
     container.querySelectorAll('.cup-team-select').forEach((sel) => {
       const [slug] = urn.splice(Math.floor(Math.random() * urn.length), 1);
-      sel.value = slug ? `team:${slug}` : '';
+      sel.value = slug;
     });
+    showPlays();
     persistCupNewForm();
   };
 
   // Wire change events for persistence
   container.querySelectorAll('.cup-team-select').forEach(sel => {
-    sel.onchange = persistCupNewForm;
+    sel.onchange = () => { showPlays(); persistCupNewForm(); };
   });
 }
 
@@ -713,7 +722,12 @@ async function handleCupCreate() {
 
   const emptySlots = teams.filter(t => !t);
   if (emptySlots.length > 0) {
-    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = `Choose who plays in all ${bracketSize} places.`; }
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = `Choose a team for all ${bracketSize} places.`; }
+    return;
+  }
+  const unable = teams.map(findTeam).find((t) => problemOf(t.tactics));
+  if (unable) {
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = `${unable.name} cannot play: ${problemOf(unable.tactics)}.`; }
     return;
   }
 
@@ -728,7 +742,7 @@ async function handleCupCreate() {
       name,
       config_name: configName,
       bracket_size: bracketSize,
-      entrants: teams.map(toEntrant),
+      entrants: teams.map((team) => ({ team })),
     };
 
     const response = await fetch('/api/cups', {

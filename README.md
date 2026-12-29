@@ -42,7 +42,7 @@ In the data folder they are ordinary files:
 | Teams with their players | `data/configs/teams/<team>.yaml` |
 | Strategies | `data/strategies/<strategy>.yaml` (described), `.py`, `.js` or `.rs` (code) |
 
-A team file names its strategy, so choosing the team is enough. Two invented 11-a-side teams and two 5-a-side teams come with the platform, and the `baseline` strategy plays for them.
+A team file names its strategy, so in a match, series, cup, or league you choose teams only. To try another tactic, duplicate a team and give the copy that strategy. Two invented 11-a-side teams and two 5-a-side teams come with the platform, and the `baseline` strategy plays for them.
 
 ## Documentation
 

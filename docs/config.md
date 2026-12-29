@@ -179,7 +179,7 @@ Give the configuration a unique **Name**. Then set the match parameters:
 
 ![Team selection](imgs/config/config_match_team_selection.png)
 
-Below the match parameters, pick the two teams that will play. **Home** and **Away** are dropdowns populated from the team configs managed under **Design → Teams** — pick any pair from the list. Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
+Below the match parameters, pick the two teams that will play. **Home** and **Away** are dropdowns populated from the team configs managed under **Design → Teams** — pick any pair from the list. Below each stands [what it plays](matches.md#what-a-team-plays). Roster sizes and per-player attributes are owned by the team configs themselves; the match config only references them by slug.
 
 To create, edit, or delete teams, open **Design → Teams** (next section).
 
@@ -191,7 +191,7 @@ Click **Save** to write the configuration to disk, or **Save as…** beside its 
 
 ![Teams list](imgs/config/config_teams.png)
 
-A team is its players, their roles, and the tactics written for them. In a match, series, cup, or league you choose teams, and each plays its own tactics. Teams are stored as `data/configs/teams/<slug>.yaml`.
+A team is its players, their roles, and the tactics written for them. In a match, series, cup, or league you choose teams, and each plays its own strategy. Teams are stored as `data/configs/teams/<slug>.yaml`.
 
 Four built-in teams ship out of the box. They play the `baseline` strategy:
 
@@ -202,7 +202,7 @@ Four built-in teams ship out of the box. They play the `baseline` strategy:
 | `red5` | Red Lions (5) | 5 |
 | `blue5` | Blue Sharks (5) | 5 |
 
-Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Delete** to remove it (refused while a match config still uses the team), **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
+Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Duplicate** to make a copy, **Delete** to remove it (refused while a match config still uses the team), **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
 
 ### Creating / editing a team
 
@@ -213,9 +213,11 @@ Each row in the list shows the name, the tactics, and the size of the squad. Use
 | Name | 1–64 character name shown in the live and replay viewers, match list, and cup pages. |
 | Team ID | Filename stem. Must match `^[a-z0-9_-]+$`. Made from the name unless you type another one. Read-only when editing an existing team. |
 | Home shirt / Away shirt | Shirt colors as `#rrggbb` or from the picker, both optional. When two teams would look alike, the visitors change first. Goalkeepers get their own color automatically. |
-| Tactics | The strategy this team plays. A team without tactics of its own plays a strategy that is called like the team, otherwise `baseline`. |
+| Strategy this team plays | The team plays it in every match. A new team starts with `baseline`. A team that names no strategy plays the one that is called like the team; if there is none, it cannot be chosen under Play until you give it one. |
 
 **Write tactics for this team** opens the form for a new [strategy](strategies.md#creating-a-strategy). The model gets the squad with the roles and attributes of all players, and the team plays the strategy as soon as you save it.
+
+**Duplicate**, here or in the list, makes a second team with the same players, shirts and strategy, called *Red Lions copy*, and opens it. Give the copy another strategy to try a different tactic with the same players; let the two play a [series](arena.md) to compare them.
 
 Below them is the squad. The list on the left holds 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. The order matters: the players of a position stand side by side **from left to right**, as the team sees it, unless the strategy places them itself. Leave the bench empty for a team that makes no changes. Click a player, or walk through the list with the arrow keys, to edit him on the right. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
 
