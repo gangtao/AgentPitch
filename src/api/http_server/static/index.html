@@ -303,78 +303,79 @@
         <div id="section-arena" hidden>
           <!-- List sub-view -->
           <section id="arena-list-view" aria-labelledby="arena-list-heading">
-            <h2 id="arena-list-heading" class="sr-only">Arena series list</h2>
+            <h2 id="arena-list-heading" class="sr-only" data-t="arena.list">Arena series list</h2>
             <div class="list-action-bar">
-              <button class="btn btn-primary" id="arena-new-btn" onclick="location.hash='#/arena/new'">+ New series</button>
-              <span id="arena-count" class="list-count">0 series</span>
+              <button class="btn btn-primary" id="arena-new-btn" onclick="location.hash='#/arena/new'" data-t="arena.new">+ New series</button>
+              <span id="arena-count" class="list-count" data-t="arena.zero">0 series</span>
             </div>
             <div id="arena-list" class="list-body" role="list"></div>
           </section>
 
           <!-- Series Detail sub-view -->
           <section id="arena-detail-view" aria-labelledby="series-detail-heading" hidden>
-            <h2 id="series-detail-heading" class="sr-only">Series detail</h2>
-            <section aria-label="Series header">
+            <h2 id="series-detail-heading" class="sr-only" data-t="arena.detail">Series detail</h2>
+            <section aria-label="Series header" data-t-aria-label="arena.header">
               <div id="arena-series-header" class="arena-series-header"></div>
             </section>
-            <section aria-label="Match progression">
-              <div id="arena-progression-bar" class="arena-progression-bar" role="status" aria-live="polite" aria-atomic="false" aria-label="Match progression"></div>
+            <section aria-label="Match progression" data-t-aria-label="arena.progress">
+              <div id="arena-progression-bar" class="arena-progression-bar" role="status" aria-live="polite" aria-atomic="false" aria-label="Match progression" data-t-aria-label="arena.progress"></div>
             </section>
-            <section aria-label="Live viewer" aria-live="polite">
+            <section aria-label="Live viewer" data-t-aria-label="arena.live" aria-live="polite">
               <div id="arena-live-section" hidden>
-                <div id="arena-live-status" class="arena-live-status">Live match in progress...</div>
+                <div id="arena-live-status" class="arena-live-status" data-t="arena.live_now">Live match in progress...</div>
               </div>
             </section>
             <div id="arena-result-banner" class="arena-result-banner" hidden></div>
-            <section aria-label="Completed matches">
+            <section aria-label="Completed matches" data-t-aria-label="arena.completed">
               <div id="arena-matches-list" class="arena-matches-list" role="list"></div>
             </section>
-            <section aria-label="Series configuration">
+            <section aria-label="Series configuration" data-t-aria-label="arena.configuration">
               <div id="arena-config-footer" class="arena-config-footer"></div>
             </section>
           </section>
 
           <!-- New sub-view -->
           <div id="arena-new-view" hidden>
-            <h2 id="arena-new-heading" class="sr-only">New series</h2>
+            <h2 id="arena-new-heading" class="sr-only" data-t="arena.new_title">New series</h2>
             <form id="arena-new-form" class="form-page" novalidate aria-labelledby="arena-new-heading">
               <div class="form-column">
 
                 <!-- Series length -->
                 <div class="form-section">
-                  <label class="section-label">SERIES LENGTH</label>
+                  <label class="section-label" data-t="arena.length">SERIES LENGTH</label>
                   <fieldset class="arena-radio-group">
-                    <legend class="sr-only">Series length</legend>
-                    <label><input type="radio" name="series-format" value="3-match" checked> 3-match series</label>
-                    <label><input type="radio" name="series-format" value="5-match"> 5-match series</label>
+                    <legend class="sr-only" data-t="arena.length_legend">Series length</legend>
+                    <label><input type="radio" name="series-format" value="3-match" checked> <span data-t="arena.three">3-match series</span></label>
+                    <label><input type="radio" name="series-format" value="5-match"> <span data-t="arena.five">5-match series</span></label>
                   </fieldset>
                 </div>
 
                 <div class="form-section" id="arena-side-a"></div>
                 <div class="form-section" id="arena-side-b"></div>
+                <div class="form-section field-help"><div data-t="arena.help">A series compares two teams, each with its players and its strategy. To compare two strategies with the same players, <a href="#/config/teams" data-slot="link" data-t="play.try_link">duplicate the team in Design</a> and give the copy the other strategy.</div></div>
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="arena-config-select">MATCH CONFIG</label>
+                  <label class="section-label" for="arena-config-select" data-t="play.config">MATCH CONFIG</label>
                   <div class="config-picker-group">
                     <select id="arena-config-select" class="sel" required aria-required="true">
-                      <option value="">Choose a config</option>
+                      <option value="" data-t="play.choose_config">Choose a config</option>
                     </select>
-                    <a class="btn-link" href="#/config/match">Edit configs</a>
+                    <a class="btn-link" href="#/config/match" data-t="play.edit_configs">Edit configs</a>
                   </div>
                 </div>
 
                 <div class="form-section">
-                  <label class="section-label" for="arena-seed">SEED (OPTIONAL)</label>
-                  <input id="arena-seed" class="ipt" type="number" min="0" step="1" placeholder="from the config">
-                  <div class="field-help">Every match gets its own seed: this one, then the numbers after it. The same seeds give the same series again.</div>
+                  <label class="section-label" for="arena-seed" data-t="play.seed">SEED (OPTIONAL)</label>
+                  <input id="arena-seed" class="ipt" type="number" min="0" step="1" placeholder="from the config" data-t-placeholder="play.from_config">
+                  <div class="field-help" data-t="arena.seed_help">Every match gets its own seed: this one, then the numbers after it. The same seeds give the same series again.</div>
                 </div>
 
                 <div id="arena-form-error" class="form-error" hidden role="alert"></div>
 
                 <div class="action-row">
-                  <button type="button" class="btn btn-ghost" id="arena-cancel-btn">Cancel</button>
-                  <button type="submit" class="btn btn-primary" id="arena-start-btn">Start series</button>
+                  <button type="button" class="btn btn-ghost" id="arena-cancel-btn" data-t="common.cancel">Cancel</button>
+                  <button type="submit" class="btn btn-primary" id="arena-start-btn" data-t="arena.start">Start series</button>
                 </div>
 
               </div>
@@ -387,18 +388,18 @@
         <div id="section-cup" hidden>
           <!-- List sub-view -->
           <section id="cup-list-view" aria-labelledby="cup-list-heading">
-            <h2 id="cup-list-heading" class="cup-sr-only">Cup list</h2>
+            <h2 id="cup-list-heading" class="cup-sr-only" data-t="cup.list">Cup list</h2>
             <div class="list-action-bar">
-              <button class="btn btn-primary" id="cup-new-btn" onclick="window.cupNavigateSubView('new')">+ New cup</button>
-              <span id="cup-count" class="list-count">0 cups</span>
+              <button class="btn btn-primary" id="cup-new-btn" onclick="window.cupNavigateSubView('new')" data-t="cup.new">+ New cup</button>
+              <span id="cup-count" class="list-count" data-t="cup.zero">0 cups</span>
             </div>
             <div id="cup-list" class="list-body" role="list"></div>
           </section>
 
           <!-- Cup Detail sub-view -->
           <section id="cup-detail-view" aria-labelledby="cup-detail-heading" hidden>
-            <h2 id="cup-detail-heading" class="cup-sr-only">Cup detail</h2>
-            <section aria-label="Cup header">
+            <h2 id="cup-detail-heading" class="cup-sr-only" data-t="cup.detail">Cup detail</h2>
+            <section aria-label="Cup header" data-t-aria-label="cup.header">
               <div id="cup-detail-header" class="cup-detail-header"></div>
             </section>
             <div id="cup-result-banner" class="cup-result-banner" hidden></div>
@@ -409,38 +410,38 @@
 
           <!-- New Cup sub-view -->
           <div id="cup-new-view" hidden>
-            <h2 id="cup-new-heading" class="cup-sr-only">New cup</h2>
+            <h2 id="cup-new-heading" class="cup-sr-only" data-t="cup.new_title">New cup</h2>
             <form id="cup-new-form" class="form-page" novalidate aria-labelledby="cup-new-heading">
               <div class="form-column">
 
                 <!-- Cup Name -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-name-input">CUP NAME</label>
-                  <input type="text" id="cup-name-input" class="ipt" placeholder="e.g. Spring 2026 Cup" required aria-required="true">
+                  <label class="section-label" for="cup-name-input" data-t="cup.name">CUP NAME</label>
+                  <input type="text" id="cup-name-input" class="ipt" placeholder="e.g. Spring 2026 Cup" data-t-placeholder="cup.name_example" required aria-required="true">
                 </div>
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-config-select">MATCH CONFIG</label>
+                  <label class="section-label" for="cup-config-select" data-t="play.config">MATCH CONFIG</label>
                   <select id="cup-config-select" class="sel" required aria-required="true">
-                    <option value="">Choose a config</option>
+                    <option value="" data-t="play.choose_config">Choose a config</option>
                   </select>
                 </div>
 
                 <!-- Bracket Size -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-bracket-size">BRACKET SIZE</label>
+                  <label class="section-label" for="cup-bracket-size" data-t="cup.size">BRACKET SIZE</label>
                   <select id="cup-bracket-size" class="sel">
-                    <option value="4" selected>4 teams</option>
-                    <option value="8">8 teams</option>
-                    <option value="16">16 teams</option>
-                    <option value="32">32 teams</option>
+                    <option value="4" selected data-t="cup.teams_4">4 teams</option>
+                    <option value="8" data-t="cup.teams_8">8 teams</option>
+                    <option value="16" data-t="cup.teams_16">16 teams</option>
+                    <option value="32" data-t="cup.teams_32">32 teams</option>
                   </select>
                 </div>
 
                 <!-- Team Slots (dynamic) -->
                 <div class="form-section">
-                  <label class="section-label">WHO PLAYS</label>
+                  <label class="section-label" data-t="play.who">WHO PLAYS</label>
                   <div id="cup-draw" class="cup-draw" hidden></div>
                   <div id="cup-team-slots" class="cup-team-slots-grid"></div>
                 </div>
@@ -448,8 +449,8 @@
                 <div id="cup-form-error" class="form-error" hidden role="alert"></div>
 
                 <div class="action-row">
-                  <button type="button" class="btn btn-ghost" id="cup-cancel-btn">Cancel</button>
-                  <button type="submit" class="btn btn-primary" id="cup-submit-btn">Create cup</button>
+                  <button type="button" class="btn btn-ghost" id="cup-cancel-btn" data-t="common.cancel">Cancel</button>
+                  <button type="submit" class="btn btn-primary" id="cup-submit-btn" data-t="cup.create">Create cup</button>
                 </div>
 
               </div>
@@ -462,17 +463,17 @@
         <div id="section-league" hidden>
           <!-- List sub-view -->
           <section id="league-list-view" aria-labelledby="league-list-heading">
-            <h2 id="league-list-heading" class="league-sr-only">League list</h2>
+            <h2 id="league-list-heading" class="league-sr-only" data-t="league.list">League list</h2>
             <div class="list-action-bar">
-              <button class="btn btn-primary" id="league-new-btn" onclick="window.leagueNavigateSubView('new')">+ New league</button>
-              <span id="league-count" class="list-count">0 leagues</span>
+              <button class="btn btn-primary" id="league-new-btn" onclick="window.leagueNavigateSubView('new')" data-t="league.new">+ New league</button>
+              <span id="league-count" class="list-count" data-t="league.zero">0 leagues</span>
             </div>
             <div id="league-list" class="list-body" role="list"></div>
           </section>
 
           <!-- League Detail sub-view -->
           <section id="league-detail-view" aria-labelledby="league-detail-heading" hidden>
-            <h2 id="league-detail-heading" class="league-sr-only">League detail</h2>
+            <h2 id="league-detail-heading" class="league-sr-only" data-t="league.detail">League detail</h2>
             <div id="league-detail-header" class="league-detail-header"></div>
             <div id="league-result-banner" class="league-result-banner" hidden></div>
             <div id="league-standings-container" class="league-standings-container"></div>
@@ -481,46 +482,46 @@
 
           <!-- New League sub-view -->
           <div id="league-new-view" hidden>
-            <h2 id="league-new-heading" class="league-sr-only">New league</h2>
+            <h2 id="league-new-heading" class="league-sr-only" data-t="league.new_title">New league</h2>
             <form id="league-new-form" class="form-page" novalidate aria-labelledby="league-new-heading">
               <div class="form-column">
 
                 <!-- League Name -->
                 <div class="form-section">
-                  <label class="section-label" for="league-name-input">LEAGUE NAME</label>
-                  <input type="text" id="league-name-input" class="ipt" placeholder="e.g. Spring 2026 League" required aria-required="true">
+                  <label class="section-label" for="league-name-input" data-t="league.name">LEAGUE NAME</label>
+                  <input type="text" id="league-name-input" class="ipt" placeholder="e.g. Spring 2026 League" data-t-placeholder="league.name_example" required aria-required="true">
                 </div>
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="league-config-select">MATCH CONFIG</label>
+                  <label class="section-label" for="league-config-select" data-t="play.config">MATCH CONFIG</label>
                   <select id="league-config-select" class="sel" required aria-required="true">
-                    <option value="">Choose a config</option>
+                    <option value="" data-t="play.choose_config">Choose a config</option>
                   </select>
                 </div>
 
                 <!-- Rounds -->
                 <div class="form-section">
-                  <label class="section-label">ROUNDS</label>
+                  <label class="section-label" data-t="league.rounds">ROUNDS</label>
                   <fieldset class="league-radio-group">
-                    <legend class="sr-only">Number of rounds</legend>
-                    <label><input type="radio" name="league-rounds" value="1" checked> Everyone plays everyone once</label>
-                    <label><input type="radio" name="league-rounds" value="2"> Everyone plays everyone twice, home and away</label>
+                    <legend class="sr-only" data-t="league.rounds_legend">Number of rounds</legend>
+                    <label><input type="radio" name="league-rounds" value="1" checked> <span data-t="league.once">Everyone plays everyone once</span></label>
+                    <label><input type="radio" name="league-rounds" value="2"> <span data-t="league.twice">Everyone plays everyone twice, home and away</span></label>
                   </fieldset>
                 </div>
 
                 <div class="form-section">
-                  <label class="section-label">WHO PLAYS</label>
-                  <div class="league-team-picker-help">Choose 2 to 32. With an odd number, one team rests on every matchday.</div>
+                  <label class="section-label" data-t="play.who">WHO PLAYS</label>
+                  <div class="league-team-picker-help" data-t="league.pick_help">Choose 2 to 32 teams. With an odd number, one team rests on every matchday.</div>
                   <div id="league-team-picker" class="league-team-picker"></div>
-                  <div id="league-team-count-label" class="league-team-count-label dimer">0 selected</div>
+                  <div id="league-team-count-label" class="league-team-count-label dimer" data-t="league.selected_zero">0 selected</div>
                 </div>
 
                 <div id="league-form-error" class="form-error" hidden role="alert"></div>
 
                 <div class="action-row">
-                  <button type="button" class="btn btn-ghost" id="league-cancel-btn">Cancel</button>
-                  <button type="submit" class="btn btn-primary" id="league-submit-btn">Create league</button>
+                  <button type="button" class="btn btn-ghost" id="league-cancel-btn" data-t="common.cancel">Cancel</button>
+                  <button type="submit" class="btn btn-primary" id="league-submit-btn" data-t="league.create">Create league</button>
                 </div>
 
               </div>

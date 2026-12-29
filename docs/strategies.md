@@ -17,12 +17,13 @@ The list shows every strategy saved in your library (`data/strategies/`). Each r
 | Field | Description |
 |-------|-------------|
 | Language badge | `PY`, `JS`, or `RS` — the sandbox the strategy runs in. |
-| Name | The unique identifier used to assign this strategy to a team when starting a match. |
+| Name | The unique name by which a team refers to its strategy. |
+| Played by | The teams that play this strategy. |
 | Timestamp | When the strategy file was last modified. |
 | Tag | `BASELINE` for the initial hand-written default; LLM-generated strategies show the provider and model. |
 | Size | Line count and file size. |
 
-Click **Edit** to open the strategy in the editor, or **Delete** to permanently remove it. Click **+ New strategy** to create one.
+Click **Edit** to open the strategy in the editor, or **Delete** to permanently remove it. Teams that play a deleted strategy cannot play until they get another one. Click **+ New strategy** to create one.
 
 ---
 
@@ -70,7 +71,9 @@ The new strategy is compiled and called once for each player at the kick-off of 
 
 ### Try it
 
-**Play** in the list and **Play a match** in the editor open the form for a new match with the strategy for team A. For a more reliable comparison, let two strategies play a [series](arena.md).
+A strategy is played by a team. The line below the name of an open strategy shows which teams play it. Choose another team in **Give it to a team** and click **Give**: from then on that team plays it. To keep the team as it is, [duplicate it](config.md#creating--editing-a-team) first and give the strategy to the copy.
+
+**Play** in the list and **Play a match** in the editor open the form for a new match with a team that plays the strategy at home. For a more reliable comparison, let two teams play a [series](arena.md).
 
 ---
 

@@ -3,12 +3,13 @@
 // A language is one file, static/lang/<code>.json: key → text. English is the
 // source, and what a language does not have is shown in English.
 //
-//   t('list.back')                       the text
-//   t('league.day', { n: 3, of: 38 })    "Matchday {n} of {of}"
-//   t('list.matches', { n: 1 })          {"one": "{n} match", "other": "{n} matches"}, by the number n
+//   tr('list.back')                       the text
+//   tr('league.day', { n: 3, of: 38 })    "Matchday {n} of {of}"
+//   tr('list.matches', { n: 1 })          {"one": "{n} match", "other": "{n} matches"}, by the number n
 //
 // In HTML: data-t="key" for the text of an element, data-t-title, data-t-aria-label
-// and data-t-placeholder for its attributes. Texts have no <, >, & or " in them, so
+// and data-t-placeholder for its attributes; a link inside the text is a child with
+// data-slot="name", which takes the place of {name}. Texts have no <, >, & or " in them, so
 // they can stand in HTML; what is put into {…} has to be escaped there as usual.
 //
 // AP_LANGUAGES holds the files, AP_NAMES the translated names of installed tactics
@@ -59,12 +60,17 @@
 
   // ── Names from tactics packs; without a translation the original ──
   const own = () => names[code] || {};
-  const text = (original) => own().texts?.[original] ?? original;
+  // What Agent Pitch itself brings (its teams, the base tactic) stands in the languages as builtin.*
+  const builtin = Object.fromEntries(Object.entries(LANGUAGES.en).filter(([key]) => key.startsWith('builtin.')).map(([key, original]) => [original, key]));
+  const text = (original) => own().texts?.[original] ?? (Object.hasOwn(builtin, original) ? t(builtin[original]) : original);
   function team(original) {
     const teams = own().teams || {};
     if (teams[original]) return teams[original];
+    if (Object.hasOwn(builtin, original ?? '')) return text(original);
     const [, name, rest] = /^(.*) (\(.*\))$/.exec(original || '') || [];   // "Red Lions (press)": other tactics
-    return teams[name] ? `${teams[name]} ${rest}` : original;
+    if (teams[name]) return `${teams[name]} ${rest}`;
+    // What the server calls the sides of a recording without names
+    return { Home: or('common.home', original), Away: or('common.away', original) }[original] || text(original);
   }
   const player = (original, teamName) => own().players?.[String(teamName ?? '').replace(/ \(.*\)$/, '')]?.[original] ?? original;
   /** { name, description, notes } of a strategy that came with a pack; empty without a translation. */
@@ -74,7 +80,12 @@
   function apply(from = root.document) {
     if (!from) return;
     if (from === root.document) from.documentElement.lang = or('language.locale', code);
-    for (const el of from.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+    for (const el of from.querySelectorAll('[data-t]')) {
+      const slots = [...el.querySelectorAll('[data-slot]')];
+      if (!slots.length) { el.textContent = t(el.dataset.t); continue; }
+      const parts = t(el.dataset.t, Object.fromEntries(slots.map((slot) => [slot.dataset.slot, `\n${slot.dataset.slot}\n`]))).split('\n');
+      el.replaceChildren(...parts.map((part, i) => (i % 2 ? slots.find((slot) => slot.dataset.slot === part) : part)));
+    }
     for (const attribute of ['title', 'aria-label', 'placeholder']) {
       for (const el of from.querySelectorAll(`[data-t-${attribute}]`)) el.setAttribute(attribute, t(el.getAttribute(`data-t-${attribute}`)));
     }
@@ -87,7 +98,7 @@
     try { root.localStorage.setItem(KEY, wanted); } catch { /* private mode */ }
   }
 
-  root.t = t;
+  root.tr = t;      // not `t`: that is a name for a team, a tick or a topic everywhere
   root.Lang = {
     apply, choose, has, locale, message, or, player, strategy, team, text,
     get code() { return code; },

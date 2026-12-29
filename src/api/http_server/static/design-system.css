@@ -32,8 +32,9 @@
   --err:       #ff6b6b;
 
   /* ── Type ── */
-  --font:      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-disp: "Space Grotesk", -apple-system, "Segoe UI", sans-serif;
+  /* Chinese comes from the fonts of the system: nothing is downloaded for it (issue #321). */
+  --font:      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  --font-disp: "Space Grotesk", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   /* Legacy alias used by shell.css / app.css / per-module CSS. */
   --font-mono: var(--font);
@@ -575,10 +576,18 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
 .form-page .config-picker-group { display: flex; align-items: center; gap: 12px; }
 .form-page .config-picker-group .sel { flex: 1; }
 .form-page .field-help { font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
-.form-page .side-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-page .arena-model-row { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; }
 .form-page .action-row { display: flex; justify-content: flex-end; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
 .form-page input[type=radio], .form-page input[type=checkbox] { accent-color: var(--a); }
+
+/* What the chosen team plays, beside every list of teams in Play. */
+.team-plays { min-width: 0; font-size: 11px; line-height: 1.6; color: var(--ink-dim); }
+.team-plays b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.team-plays-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+.team-plays .btn-link { padding: 0; font-size: 11px; white-space: nowrap; }
+.team-plays-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-plays.is-problem { color: var(--warn); }
+.field-help a:not(.btn-link) { color: var(--a); }
 
 /* Empty / error states centered inside .list-body */
 .list-empty-state,
@@ -613,7 +622,6 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   .form-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .form-row .row-wide { grid-column: 1; }
   .form-sect { padding: 16px 14px; }
-  .form-page .side-picker { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 
 /* Nothing in the list yet: its button is in the middle of the page. */

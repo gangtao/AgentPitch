@@ -5,13 +5,17 @@ like `strategy_library`.
 """
 from __future__ import annotations
 
+import os
 import re
+from functools import lru_cache
+from itertools import count
 from pathlib import Path
 
 import yaml
 
 from src.languages import say
 from src.strategy_library import library_dir
+from src.tactic.compiler import SUFFIX as DESCRIBED
 
 BASELINE = "baseline"          # what a team without tactics of its own plays
 EXTENSIONS = (".py", ".js", ".rs", ".yaml")
@@ -60,6 +64,73 @@ def tactics_of(data_home: Path | str, slug: str, team: dict | None = None) -> di
         if strategy_file(data_home, name):
             return {"strategy": name, "source": source}
     return {"strategy": None, "source": "missing"}
+
+
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+@lru_cache(maxsize=1024)
+def _described(path: Path, _changed: int) -> dict:
+    """Formation and first line of the description in a described tactic."""
+    try:
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
+    except (OSError, ValueError, yaml.YAMLError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    # "auto", like no formation at all, leaves the places to the roles in the squad
+    formation, text = str(data.get("formation") or "auto"), str(data.get("description") or "").strip()
+    return {"formation": formation, "description": text.splitlines()[0][:300] if text else ""}
+
+
+def about_strategy(data_home: Path | str, name: str | None) -> dict:
+    """What people want to know about the strategy of a team before a match: {} for code or
+    a missing strategy, {"formation", "description"} for a described tactic."""
+    path = strategy_file(data_home, name) if name else None
+    if path is None or path.suffix != DESCRIBED:
+        return {}
+    try:
+        return dict(_described(path, path.stat().st_mtime_ns))
+    except OSError:
+        return {}
+
+
+def write_team(data_home: Path | str, slug: str, team: dict) -> None:
+    """Write the file of a team in one step."""
+    path = teams_dir(data_home) / f"{slug}.yaml"
+    tmp = path.with_suffix(".yaml.tmp")
+    tmp.write_text(yaml.safe_dump(team, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def copy_team(data_home: Path | str, slug: str) -> dict:
+    """A second team with the same players and the same strategy: {"slug", "name"}.
+
+    To try another tactic with a team, one gives it to the copy.
+    """
+    team = read_team(data_home, slug)
+    # "Red Lions", "Red Lions copy", "Red Lions copy 2"; the copy of a copy counts on
+    base_name = re.sub(r" copy( \d+)?$", "", str(team.get("name") or slug))
+    base_slug = re.sub(r"_copy(_\d+)?$", "", slug)
+    names = set()
+    for path in teams_dir(data_home).glob("*.yaml"):
+        try:
+            names.add(read_team(data_home, path.stem).get("name"))
+        except TeamLibraryError:
+            continue
+
+    def free(base: str, sep: str, taken) -> str:
+        endings = (f"{sep}copy" + (f"{sep}{n}" if n > 1 else "") for n in count(1))
+        return next(new for new in (base[:64 - len(end)].rstrip() + end for end in endings) if not taken(new))
+
+    name = free(base_name, " ", names.__contains__)
+    new = free(base_slug, "_", lambda s: (teams_dir(data_home) / f"{s}.yaml").exists())
+    plays = tactics_of(data_home, slug, team)
+    copy = {**team, "team_id": new, "name": name}
+    if plays["source"] == "name":      # it plays the strategy that is called like the team; the copy has another name
+        copy["strategy"] = plays["strategy"]
+    write_team(data_home, new, copy)
+    return {"slug": new, "name": name}
 
 
 def entrant(data_home: Path | str, team: str | None, strategy: str | None) -> dict:

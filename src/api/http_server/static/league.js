@@ -2,8 +2,8 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
-import { loadLibrary, tacticsText, teamGroups, toEntrant } from './entrants.js';
-import { count, listRow, notFound, loadingRows, statusPill } from './list-row.js';
+import { keptTeams, loadLibrary, playsHtml, problemOf, sized, teamGroups, usualConfig } from './entrants.js';
+import { listRow, notFound, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
 // ── State ───────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ function updateMatchRow(data) {
   const linkEl = rowEl.querySelector('.league-match-link');
   if (scoreEl) scoreEl.textContent = score ? `${score.team_a}–${score.team_b}` : '—';
   rowEl.dataset.result = result || '';
-  if (linkEl) linkEl.textContent = 'Replay';
+  if (linkEl) linkEl.textContent = tr('cup.replay');
   rowEl.dataset.status = 'complete';
 }
 
@@ -145,13 +145,13 @@ function updateMatchRowStatus(matchSlot, matchId, status) {
   if (matchId) {
     const linkEl = rowEl.querySelector('.league-match-link');
     if (linkEl) {
-      linkEl.textContent = 'Watch';
+      linkEl.textContent = tr('arena.watch');
       linkEl.setAttribute('href', `#/matches/${encodeURIComponent(matchId)}`);
     }
   }
 }
 
-const MATCHDAY = { pending: 'Not played yet', running: 'Being played', complete: 'Played' };
+const MATCHDAY = { pending: tr('league.day.pending'), running: tr('league.day.running'), complete: tr('league.day.complete') };
 
 function updateMatchdayStatus(matchdayNumber, status) {
   const el = document.querySelector(`[data-matchday="${matchdayNumber}"]`);
@@ -168,7 +168,7 @@ function renderLeagueListSubView() {
   currentLeagueId = null;
   closeSseSource();
   showOnlySubView('league-list-view');
-  updateSubtitle('LEAGUE');
+  updateSubtitle(tr('page.league'));
   unmountLeagueBackButton();
   loadLeagueList();
 }
@@ -183,19 +183,19 @@ async function loadLeagueList() {
     if (!response.ok) throw new Error(`${response.status}`);
     leagueListData = await response.json();
   } catch (err) {
-    if (listEl) listEl.innerHTML = '<div class="league-list-error"><div class="league-error-message">Could not load leagues — server unreachable</div></div>';
+    if (listEl) listEl.innerHTML = `<div class="league-list-error"><div class="league-error-message">${tr('league.list_failed')}</div></div>`;
     return;
   }
 
-  if (countEl) countEl.textContent = `${leagueListData.length} league${leagueListData.length !== 1 ? 's' : ''}`;
+  if (countEl) countEl.textContent = tr('count.league', { n: leagueListData.length });
 
   if (!listEl) return;
   if (leagueListData.length === 0) {
     listEl.innerHTML = `
       <div class="list-empty-state">
-        <div class="empty-heading">No leagues yet</div>
-        <div class="empty-subtext">Everybody plays everybody, once or twice</div>
-        <button class="btn btn-primary" onclick="window.leagueNavigateSubView('new')">+ New league</button>
+        <div class="empty-heading">${tr('league.none')}</div>
+        <div class="empty-subtext">${tr('league.none_hint')}</div>
+        <button class="btn btn-primary" onclick="window.leagueNavigateSubView('new')">${tr('league.new')}</button>
       </div>`;
     return;
   }
@@ -205,11 +205,11 @@ async function loadLeagueList() {
 function renderLeagueRow({ league_id: id, name, status, team_count: teams, num_rounds: rounds, created_iso: when, champion }) {
   return listRow({
     id, tag: 'data-league-id',
-    title: `<b>${escapeHtml(name || id)}</b>${champion ? ` <span class="dim">won by</span> ${escapeHtml(champion)}` : ''}`,
-    detail: `${count(teams, 'team')} · everyone plays everyone ${rounds === 2 ? 'twice' : 'once'}`,
-    when, status, label: `League ${name || id}`,
+    title: champion ? tr('cup.won_by', { name: `<b>${escapeHtml(Lang.text(name) || id)}</b>`, team: escapeHtml(Lang.team(champion)) }) : `<b>${escapeHtml(Lang.text(name) || id)}</b>`,
+    detail: `${tr('count.team', { n: teams })} · ${tr(rounds === 2 ? 'league.twice_short' : 'league.once_short')}`,
+    when, status, label: tr('league.one', { name: name || id }),
     open: `window.leagueOpenDetail('${id}')`,
-    actions: [{ name: 'View', run: `window.leagueOpenDetail('${id}')` }, { name: 'Delete', danger: true, run: `window.leagueDelete('${id}')` }],
+    actions: [{ name: tr('common.view'), run: `window.leagueOpenDetail('${id}')` }, { name: tr('common.delete'), danger: true, run: `window.leagueDelete('${id}')` }],
   });
 }
 
@@ -220,20 +220,20 @@ function renderLeagueDetailSubView(leagueId) {
   currentLeagueId = leagueId;
   closeSseSource();
   showOnlySubView('league-detail-view');
-  updateSubtitle('LEAGUE · DETAIL');
-  mountLeagueBackButton('Back to list', '#/league');
+  updateSubtitle(`${tr('page.league')} · ${tr('page.detail')}`);
+  mountLeagueBackButton(tr('common.back'), '#/league');
   loadLeagueDetail(leagueId);
 }
 
 async function loadLeagueDetail(leagueId) {
   const headerEl = document.getElementById('league-detail-header');
-  if (headerEl) headerEl.innerHTML = '<div class="dimer">Loading…</div>';
+  if (headerEl) headerEl.innerHTML = `<div class="dimer">${tr('common.loading')}</div>`;
 
   try {
     const response = await fetch(`/api/leagues/${encodeURIComponent(leagueId)}`);
     if (!response.ok) {
       if (response.status === 404) {
-        if (headerEl) headerEl.innerHTML = notFound('There is no such league', '#/league');
+        if (headerEl) headerEl.innerHTML = notFound(tr('league.missing'), '#/league');
         return;
       }
       throw new Error(`${response.status}`);
@@ -244,7 +244,7 @@ async function loadLeagueDetail(leagueId) {
       openSseSource(leagueId);
     }
   } catch (err) {
-    if (headerEl) headerEl.innerHTML = `<div class="league-error-message">Could not load league — server unreachable</div>`;
+    if (headerEl) headerEl.innerHTML = `<div class="league-error-message">${tr('league.failed')}</div>`;
   }
 }
 
@@ -262,12 +262,12 @@ function renderLeagueHeader(league) {
   const completedMatchdays = (league.matchdays || []).filter(md => md.status === 'complete').length;
   const progressText = league.status === 'complete'
     ? ''
-    : `Matchday ${completedMatchdays + 1} of ${totalMatchdays}`;
+    : tr('league.progress', { n: completedMatchdays + 1, total: totalMatchdays });
   headerEl.innerHTML = `
-    <div class="league-detail-title">${escapeHtml(league.name || league.league_id)}</div>
+    <div class="league-detail-title">${escapeHtml(Lang.text(league.name) || league.league_id)}</div>
     <div class="league-detail-meta">
       ${statusPill(league.status)}
-      <span class="dimer">${escapeHtml(league.config_name)} · ${count((league.teams || []).length, 'team')} · everyone plays everyone ${league.num_rounds === 2 ? 'twice' : 'once'}</span>
+      <span class="dimer">${escapeHtml(league.config_name)} · ${tr('count.team', { n: (league.teams || []).length })} · ${tr(league.num_rounds === 2 ? 'league.twice_short' : 'league.once_short')}</span>
       <span class="dimer">${escapeHtml(progressText)}</span>
     </div>
   `;
@@ -277,7 +277,7 @@ function renderLeagueResultBanner(league) {
   const bannerEl = document.getElementById('league-result-banner');
   if (!bannerEl) return;
   if (league.status === 'complete' && league.champion) {
-    bannerEl.innerHTML = `<span class="league-champion-text">Champion: ${escapeHtml(league.champion)}</span>`;
+    bannerEl.innerHTML = `<span class="league-champion-text">${tr('league.champion', { team: escapeHtml(Lang.team(league.champion)) })}</span>`;
     bannerEl.removeAttribute('hidden');
   } else {
     bannerEl.setAttribute('hidden', '');
@@ -288,13 +288,13 @@ function renderStandings(standings) {
   const container = document.getElementById('league-standings-container');
   if (!container) return;
   if (!standings || standings.length === 0) {
-    container.innerHTML = '<div class="dimer">No standings yet</div>';
+    container.innerHTML = `<div class="dimer">${tr('league.no_table')}</div>`;
     return;
   }
   const rows = standings.map(s => `
     <tr class="league-standing-row ${s.rank === 1 ? 'league-leader' : ''}">
       <td class="league-rank">${s.rank}</td>
-      <td class="league-team-name">${escapeHtml(s.name || s.strategy_name)}</td>
+      <td class="league-team-name">${escapeHtml(Lang.team(s.name) || s.strategy_name)}</td>
       <td>${s.played}</td>
       <td>${s.won}</td>
       <td>${s.drawn}</td>
@@ -306,12 +306,12 @@ function renderStandings(standings) {
     </tr>
   `).join('');
   container.innerHTML = `
-    <h3 class="league-section-heading">Standings</h3>
+    <h3 class="league-section-heading">${tr('league.table')}</h3>
     <table class="league-standings-table">
       <thead>
         <tr>
-          <th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th>
-          <th>GF</th><th>GA</th><th>GD</th><th>Pts</th>
+          <th>#</th><th>${tr('league.column.team')}</th><th>${tr('league.column.played')}</th><th>${tr('league.column.won')}</th><th>${tr('league.column.drawn')}</th><th>${tr('league.column.lost')}</th>
+          <th>${tr('league.column.for')}</th><th>${tr('league.column.against')}</th><th>${tr('league.column.difference')}</th><th>${tr('league.column.points')}</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -324,7 +324,7 @@ function renderMatchdays(league) {
   if (!container) return;
   const matchdays = league.matchdays || [];
   const slotToName = {};
-  (league.teams || []).forEach(t => { slotToName[t.slot] = t.name || t.strategy_name; });
+  (league.teams || []).forEach(t => { slotToName[t.slot] = Lang.team(t.name) || t.strategy_name; });
 
   const runningIdx = matchdays.findIndex(md => md.status === 'running');
   const firstPendingIdx = matchdays.findIndex(md => md.status === 'pending');
@@ -333,10 +333,10 @@ function renderMatchdays(league) {
   const sections = matchdays.map((md, idx) => {
     const isOpen = idx === expandIdx;
     const matchRows = (md.matches || []).map(m => {
-      const nameA = escapeHtml(slotToName[m.team_a_slot] || `Slot ${m.team_a_slot}`);
-      const nameB = escapeHtml(slotToName[m.team_b_slot] || `Slot ${m.team_b_slot}`);
+      const nameA = escapeHtml(slotToName[m.team_a_slot] || tr('cup.slot', { n: m.team_a_slot }));
+      const nameB = escapeHtml(slotToName[m.team_b_slot] || tr('cup.slot', { n: m.team_b_slot }));
       const score = m.final_score ? `${m.final_score.team_a}–${m.final_score.team_b}` : '—';
-      const linkLabel = m.status === 'running' ? 'Watch' : m.status === 'complete' ? 'Replay' : '';
+      const linkLabel = m.status === 'running' ? tr('arena.watch') : m.status === 'complete' ? tr('cup.replay') : '';
       const linkHtml = (m.match_id && linkLabel)
         ? `<a href="#/matches/${encodeURIComponent(m.match_id)}" class="league-match-link">${linkLabel}</a>`
         : `<span class="league-match-link"></span>`;
@@ -351,11 +351,11 @@ function renderMatchdays(league) {
     }).join('');
     const playing = new Set((md.matches || []).flatMap((m) => [m.team_a_slot, m.team_b_slot]));
     const resting = (league.teams || []).filter((t) => !playing.has(t.slot)).map((t) => slotToName[t.slot]);
-    const restRow = resting.length ? `<div class="league-rest">${escapeHtml(resting.join(', '))} ${resting.length > 1 ? 'rest' : 'rests'}</div>` : '';
+    const restRow = resting.length ? `<div class="league-rest">${tr('league.rest', { n: resting.length, teams: escapeHtml(resting.join(tr('list.comma'))) })}</div>` : '';
     return `
       <details class="league-matchday" data-matchday="${md.matchday_number}" data-status="${md.status}" ${isOpen ? 'open' : ''}>
         <summary class="league-matchday-summary">
-          Matchday ${md.matchday_number}
+          ${tr('league.matchday', { n: md.matchday_number })}
           <span class="league-matchday-status">${MATCHDAY[md.status] || md.status}</span>
         </summary>
         <div class="league-matchday-matches">${matchRows}${restRow}</div>
@@ -363,7 +363,7 @@ function renderMatchdays(league) {
     `;
   }).join('');
 
-  container.innerHTML = `<h3 class="league-section-heading">Matchdays</h3>${sections}`;
+  container.innerHTML = `<h3 class="league-section-heading">${tr('league.matchdays')}</h3>${sections}`;
 }
 
 // ── New League Sub-view ──────────────────────────────────────────
@@ -372,16 +372,33 @@ function renderLeagueNewSubView() {
   currentSubView = 'new';
   closeSseSource();
   showOnlySubView('league-new-view');
-  updateSubtitle('LEAGUE · NEW');
-  mountLeagueBackButton('Back to list', '#/league');
+  updateSubtitle(`${tr('page.league')} · ${tr('page.new')}`);
+  mountLeagueBackButton(tr('common.back'), '#/league');
   initLeagueNewForm();
 }
 
+const FORM_KEY = 'ap_league_lastForm';   // the form stays while one changes a team in Design
+const keptForm = () => { try { return JSON.parse(localStorage.getItem(FORM_KEY)) || {}; } catch { return {}; } };
+
+function keepForm() {
+  try {
+    localStorage.setItem(FORM_KEY, JSON.stringify({
+      name: document.getElementById('league-name-input').value,
+      config_name: document.getElementById('league-config-select').value,
+      num_rounds: document.querySelector('input[name="league-rounds"]:checked')?.value || '1',
+      teams: Array.from(document.querySelectorAll('input[name="league-team"]:checked')).map((el) => el.value),
+    }));
+  } catch { /* private mode */ }
+}
+
 async function initLeagueNewForm() {
+  const kept = keptForm();
+  document.getElementById('league-name-input').value = kept.name || '';
+  for (const radio of document.querySelectorAll('input[name="league-rounds"]')) radio.checked = radio.value === (kept.num_rounds || '1');
   // Populate config dropdown
   const configSelect = document.getElementById('league-config-select');
   if (configSelect) {
-    configSelect.innerHTML = '<option value="">Choose a config</option>';
+    configSelect.innerHTML = `<option value="">${tr('play.choose_config')}</option>`;
     try {
       const resp = await fetch('/api/config/match');
       if (resp.ok) {
@@ -392,6 +409,7 @@ async function initLeagueNewForm() {
           opt.textContent = c.name;
           configSelect.appendChild(opt);
         });
+        configSelect.value = usualConfig(configs.map((c) => c.name), kept.config_name);
       }
     } catch {}
   }
@@ -399,33 +417,38 @@ async function initLeagueNewForm() {
   const pickerEl = document.getElementById('league-team-picker');
   if (pickerEl) {
     try {
-      const { strategies } = await loadLibrary();
-      const box = (value, text, off = false) => `
-        <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(value)}"
-          onchange="window._leagueUpdateTeamCount()"${off ? ' disabled' : ''}>${text}</label>`;
-      pickerEl.innerHTML = `
-        ${teamGroups().map(({ pack, teams }) => `
-        <h4>${escapeHtml(pack || 'Teams, each with its own players')}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">Choose all ${teams.length}</button>` : ''}</h4>
-        ${teams.map((t) => box(`team:${t.slug}`, `<span>${escapeHtml(t.name)}<small>${t.players === 11 ? '' : `${t.players} players, `}${escapeHtml(tacticsText(t.tactics))}</small></span>`, t.tactics.source === 'missing')).join('')}`).join('')}
-        <h4>Strategies, all with the players of the config</h4>
-        ${strategies.map((name) => box(`strategy:${name}`, escapeHtml(name))).join('')}`;
+      await loadLibrary();
+      const box = (t) => `
+        <div class="league-team">
+          <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(t.slug)}"
+            onchange="window._leagueUpdateTeamCount()"${problemOf(t.tactics) ? ' disabled' : ''}>${escapeHtml(sized(t))}</label>
+          ${playsHtml(t.slug)}
+        </div>`;
+      pickerEl.innerHTML = teamGroups().map(({ pack, teams }) => `
+        <h4>${escapeHtml(pack ? Lang.text(pack) : tr('play.your_teams'))}${pack && teams.length > 1 ? ` <button type="button" class="btn-link" data-pack="${escapeHtml(pack)}">${tr('league.choose_all', { n: teams.length })}</button>` : ''}</h4>
+        ${teams.map(box).join('')}`).join('');
+      const chosen = keptTeams(kept.teams);
+      pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && chosen.includes(el.value); });
+      window._leagueUpdateTeamCount();
       // The teams of a pack, and nobody else
       pickerEl.querySelectorAll('button[data-pack]').forEach((button) => {
         button.onclick = () => {
-          const slugs = teamGroups().find((g) => g.pack === button.dataset.pack).teams.map((t) => `team:${t.slug}`);
+          const slugs = teamGroups().find((g) => g.pack === button.dataset.pack).teams.map((t) => t.slug);
           pickerEl.querySelectorAll('input[name="league-team"]').forEach((el) => { el.checked = !el.disabled && slugs.includes(el.value); });
           window._leagueUpdateTeamCount();
+          keepForm();
         };
       });
     } catch (error) {
       console.error('[league.js] Failed to load teams:', error);
-      pickerEl.textContent = 'Could not load teams and strategies.';
+      pickerEl.textContent = tr('cup.no_teams');
     }
   }
 
   // Form submission
   const form = document.getElementById('league-new-form');
   if (form) {
+    form.onchange = keepForm;
     form.onsubmit = async (e) => {
       e.preventDefault();
       await submitLeagueForm();
@@ -442,7 +465,7 @@ window._leagueUpdateTeamCount = function() {
   const label = document.getElementById('league-team-count-label');
   if (label) {
     const n = checked.length;
-    label.textContent = `${n} selected`;
+    label.textContent = tr('league.selected', { n });
   }
 };
 
@@ -459,13 +482,13 @@ async function submitLeagueForm() {
   const configName = configSelect ? configSelect.value : '';
   const numRounds = roundsRadio ? parseInt(roundsRadio.value, 10) : 1;
 
-  if (!name) { showLeagueFormError('League name is required.'); return; }
-  if (!configName) { showLeagueFormError('Choose a match config.'); return; }
-  if (selectedTeams.length < 2) { showLeagueFormError('Choose at least 2.'); return; }
-  if (selectedTeams.length > 32) { showLeagueFormError('Choose at most 32.'); return; }
+  if (!name) { showLeagueFormError(tr('league.name_required')); return; }
+  if (!configName) { showLeagueFormError(tr('play.choose_config_first')); return; }
+  if (selectedTeams.length < 2) { showLeagueFormError(tr('league.at_least')); return; }
+  if (selectedTeams.length > 32) { showLeagueFormError(tr('league.at_most')); return; }
 
   const submitBtn = document.getElementById('league-submit-btn');
-  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating…'; }
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = tr('common.creating'); }
 
   try {
     const response = await fetch('/api/leagues', {
@@ -475,21 +498,22 @@ async function submitLeagueForm() {
         name,
         config_name: configName,
         num_rounds: numRounds,
-        entrants: selectedTeams.map(toEntrant),
+        entrants: selectedTeams.map((team) => ({ team })),
       }),
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      const detail = body.detail || `Server error ${response.status}`;
+      const detail = Lang.message(body) || tr('common.server_returned', { code: response.status });
       showLeagueFormError(detail);
       return;
     }
     const { league_id } = await response.json();
+    try { localStorage.removeItem(FORM_KEY); } catch { /* private mode */ }
     leagueNavigateSubView('detail', league_id);
   } catch (err) {
-    showLeagueFormError('Network error — could not reach server.');
+    showLeagueFormError(tr('league.no_server'));
   } finally {
-    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Create League'; }
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = tr('league.create'); }
   }
 }
 
@@ -515,12 +539,12 @@ function leagueHandleRoute(route = {}) {
 
 function leagueDelete(leagueId) {
   showDeleteConfirmModal({
-    title: 'Delete this league?',
-    body: 'The table is removed for good. Its matches stay in the list of matches.',
+    title: tr('league.delete'),
+    body: tr('league.delete_body'),
     onConfirm: async (ctx) => {
-      ctx.setBusy('Deleting…');
+      ctx.setBusy(tr('common.deleting'));
       const response = await fetch(`/api/leagues/${encodeURIComponent(leagueId)}`, { method: 'DELETE' });
-      if (!response.ok) { ctx.setError('Could not delete it'); return; }
+      if (!response.ok) { ctx.setError(tr('league.delete_failed')); return; }
       ctx.close();
       if (currentSubView === 'list') loadLeagueList(); else leagueNavigateSubView('list');
     },

@@ -228,7 +228,7 @@ function draw() {
     <div class="tactic-form">
       <div class="tactic-side">
         <div class="tactic-fields">
-          ${form.change === null ? select('formation', 'Formation', Object.keys(catalog.formations), form.data.formation, 'From the squad') : ''}
+          ${form.change === null ? select('formation', tr('strategies.formation'), Object.keys(catalog.formations), form.data.formation, tr('tactic.from_squad')) : ''}
           ${form.change === null && places() ? select('formation_with_ball', tr('tactic.with_ball'), Object.keys(catalog.formations), form.data.formation_with_ball, tr('tactic.same')) : ''}
           ${form.change === null && places() ? select('formation_without_ball', tr('tactic.without_ball'), Object.keys(catalog.formations), form.data.formation_without_ball, tr('tactic.same')) : ''}
           ${select('style', tr('strategies.style'), Object.keys(catalog.styles), part().style ?? form.data.style ?? 'balanced', undefined, 'style')}

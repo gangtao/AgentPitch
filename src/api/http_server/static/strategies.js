@@ -4,7 +4,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { esc, listRow, loadingRows, strategyName as displayName } from './list-row.js';
-import { loadLibrary } from './entrants.js';
+import { findTeam, loadLibrary, problemOf, tacticsText, teamsWith } from './entrants.js';
 import { mountTacticForm } from './tactic-form.js';
 import { clearPicks, loadGuide, pick, picks, requestText, setPicks } from './tactics-picks.js';
 
@@ -112,7 +112,7 @@ async function loadStrategies() {
   try {
     renderLoadingState();
 
-    const response = await fetch('/api/strategies');
+    const [response] = await Promise.all([fetch('/api/strategies'), loadLibrary()]);
     if (!response.ok) {
       throw new Error(`Server returned ${response.status}`);
     }
@@ -201,15 +201,23 @@ function renderEmptyState() {
 
 const LANGUAGE = { javascript: 'JavaScript', rust: 'Rust', tactic: tr('strategies.described') };
 
+/** "played by Blue Sharks, Red Lions and 3 more" */
+function playedBy(name) {
+  const teams = teamsWith(name).map((t) => t.name);
+  if (!teams.length) return tr('strategies.nobody');
+  const names = teams.slice(0, 3).join(tr('list.comma'));
+  return tr('strategies.played_by', { names: teams.length > 3 ? tr('guide.and_more', { names, n: teams.length - 3 }) : names });
+}
+
 function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified_iso: when, meta, language }) {
   return listRow({
     id: name, tag: 'data-strategy-name',
     title: esc(displayName(name)),
-    detail: [displayName(name) === name ? '' : esc(name), esc(Lang.text(formatProviderBadge(meta))), LANGUAGE[language] || 'Python', tr('count.line', { n: lines }),
+    detail: [displayName(name) === name ? '' : esc(name), esc(playedBy(name)), esc(Lang.text(formatProviderBadge(meta))), LANGUAGE[language] || 'Python', tr('count.line', { n: lines }),
       size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].filter(Boolean).join(' · '),
     when, label: tr('strategies.one', { name }),
     open: `openStrategyEditor('${name}')`,
-    actions: [{ name: tr('strategies.play'), run: `playStrategy('${name}')` }, { name: tr('common.edit'), run: `openStrategyEditor('${name}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
+    actions: [teamsWith(name).length ? { name: tr('strategies.play'), run: `playStrategy('${name}')` } : { name: tr('strategies.give_team'), run: `openStrategyEditor('${name}')` }, { name: tr('common.edit'), run: `openStrategyEditor('${name}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
   });
 }
 
@@ -303,6 +311,7 @@ function renderEditor() {
       <div class="editor-header">
         <div class="strategy-name">${editorData.name}${dirtyIndicator}</div>
       </div>
+      <div class="strategy-players" id="strategy-players"></div>
 
       <div class="editor-body">
         <div class="editor-left">
@@ -340,7 +349,7 @@ function renderEditor() {
       <div class="editor-action-row">
         <button class="btn" onclick="handleEditorCancel()">${tr('common.cancel')}</button>
         <button class="btn" onclick="handleSaveAs()">${tr('strategies.save_copy')}</button>
-        <button class="btn" onclick="playStrategy('${editorData.name}')">${tr('strategies.play_match')}</button>
+        <button class="btn" id="editor-play-btn" onclick="playStrategy('${editorData.name}')" disabled>${tr('strategies.play_match')}</button>
         <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>${tr('common.save')}</button>
       </div>
     </div>
@@ -355,6 +364,7 @@ async function renderTacticEditor(section, dirtyIndicator) {
   section.innerHTML = `
     <div class="editor-container">
       <div class="editor-header"><div class="strategy-name">${editorData.name}${dirtyIndicator}</div></div>
+      <div class="strategy-players" id="strategy-players"></div>
       <div class="tactic-editor">
         <div class="tabs" role="tablist">
           <button class="tab active" role="tab" data-view="form" aria-selected="true">${tr('strategies.form')}</button>
@@ -375,7 +385,7 @@ async function renderTacticEditor(section, dirtyIndicator) {
       <div class="editor-action-row">
         <button class="btn" onclick="handleEditorCancel()">${tr('common.cancel')}</button>
         <button class="btn" onclick="handleSaveAs()">${tr('strategies.save_copy')}</button>
-        <button class="btn" onclick="playStrategy('${editorData.name}')">${tr('strategies.play_match')}</button>
+        <button class="btn" id="editor-play-btn" onclick="playStrategy('${editorData.name}')" disabled>${tr('strategies.play_match')}</button>
         <button class="btn btn-primary" id="editor-save-btn" onclick="handleSave()" ${!isDirty ? 'disabled' : ''}>${tr('common.save')}</button>
       </div>
     </div>`;
@@ -396,7 +406,49 @@ async function renderTacticEditor(section, dirtyIndicator) {
   await show('form').catch((error) => { console.error('[strategies.js] tactic form:', error); show('text'); });
 }
 
+/** Which teams play the open strategy, and a way to give it to another one. */
+async function renderPlayers(name, message = '') {
+  let all;
+  try {
+    all = (await loadLibrary()).teams;
+  } catch (error) {
+    console.error('[strategies.js] teams:', error);
+    return;
+  }
+  const box = document.getElementById('strategy-players');
+  if (!box || currentStrategyName !== name) return;
+  const teams = teamsWith(name);
+  const others = all.filter((t) => !teams.includes(t));
+  const links = teams.map((t) => `<a href="#/config/teams/${esc(t.slug)}">${esc(t.name)}</a>`);
+  const more = links.splice(8);
+  const play = document.getElementById('editor-play-btn');
+  play.disabled = !teams.length;
+  play.title = teams.length ? '' : tr('strategies.give_first');
+  box.innerHTML = `
+    <div class="strategy-players-now">${teams.length ? `${tr('strategies.players', { names: links.join(tr('list.comma')) })}${more.length ? `<details><summary>${tr('pack.more', { n: more.length })}</summary>${more.join(tr('list.comma'))}</details>` : ''}` : tr('strategies.no_players')}</div>
+    <div class="strategy-players-give">
+      <select class="sel" id="give-team" aria-label="${tr('strategies.give_label')}">
+        <option value="">${tr('strategies.give_choose')}</option>
+        ${others.map((t) => `<option value="${esc(t.slug)}">${esc(tr(problemOf(t.tactics) ? 'strategies.team_has' : 'strategies.team_now', { team: t.name, what: tacticsText(t.tactics) }))}</option>`).join('')}
+      </select>
+      <button class="btn" id="give-btn" disabled>${tr('strategies.give')}</button>
+    </div>
+    <div class="strategy-players-note" role="status">${message}</div>`;
+  const select = box.querySelector('#give-team');
+  const button = box.querySelector('#give-btn');
+  select.onchange = () => { button.disabled = !select.value; };
+  button.onclick = async () => {
+    button.disabled = true;
+    const team = findTeam(select.value);
+    const before = problemOf(team.tactics) ? '' : displayName(team.tactics.strategy);
+    const now = { team: team.name, name: displayName(name), before };
+    const given = await giveStrategy(team.slug, name);
+    await renderPlayers(name, given ? esc(tr(before ? 'strategies.given_instead' : 'strategies.given', now)) : `<span class="is-error">${tr('strategies.give_failed')}</span>`);
+  };
+}
+
 function setupEditor() {
+  renderPlayers(editorData.name);
   const textarea = document.getElementById('editor-textarea');
   const lineNumbers = document.getElementById('editor-line-numbers');
   const escapeHint = document.getElementById('editor-escape-hint');
@@ -887,11 +939,16 @@ async function renderTeamChoice() {
 /** Give the saved strategy to the team it was written for. */
 async function giveToTeam(name) {
   const { team } = picks();
-  if (!team) return;
+  if (team) await giveStrategy(team, name);
+}
+
+/** From now on the team plays this strategy. */
+async function giveStrategy(team, name) {
   const response = await fetch(`/api/config/teams/${team}/strategy`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ strategy: name }),
-  });
-  if (!response.ok) console.error(`[strategies.js] could not give ${name} to ${team}: ${response.status}`);
+  }).catch(() => null);
+  if (!response?.ok) console.error(`[strategies.js] could not give ${name} to ${team}: ${response?.status}`);
+  return !!response?.ok;
 }
 
 function renderNewModeBody() {
@@ -2247,11 +2304,15 @@ function openStrategyEditor(strategyName) {
   navigateToSubView('editor', strategyName);
 }
 
-/** From Design to Play: a new match with this strategy for team A. */
+/** From Design to Play: a new match with a team that plays this strategy at home. */
 function playStrategy(name) {
+  const teams = teamsWith(name).map((t) => t.slug);
+  if (!teams.length) return;
   try {
     const form = JSON.parse(localStorage.getItem('ap_match_lastForm') || '{}');
-    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, a: { ...form.a, strategy: name } }));
+    const last = form.a?.team;
+    const home = teams.includes(last) ? last : teams.find((slug) => slug !== form.b?.team) || teams[0];
+    localStorage.setItem('ap_match_lastForm', JSON.stringify({ ...form, a: { team: home } }));
   } catch { /* the form opens without it */ }
   window.location.hash = '#/matches/new';
 }
@@ -2259,7 +2320,7 @@ function playStrategy(name) {
 function openDeleteStrategyConfirm(strategyName) {
   showDeleteConfirmModal({
     title: tr('strategies.delete', { name: strategyName }),
-    body: tr('strategies.delete_body'),
+    body: teamsWith(strategyName).length ? tr('strategies.delete_played', { who: playedBy(strategyName) }) : tr('strategies.delete_body'),
     expectedText: strategyName,
     onConfirm: async (ctx) => {
       ctx.setBusy(tr('common.deleting'));

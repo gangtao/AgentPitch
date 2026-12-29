@@ -2,9 +2,9 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/cup | #/cup/new | #/cup/<cup_id>
 
-import { entrantOptions, loadLibrary, teamGroups, toEntrant } from './entrants.js';
+import { findTeam, keptTeams, loadLibrary, playsHtml, problemOf, teamGroups, teamOptions, usualConfig } from './entrants.js';
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
-import { count, esc, listRow, notFound, loadingRows, statusPill } from './list-row.js';
+import { esc, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 
 // ── State ───────────────────────────────────────────────────────
 let currentSubView = 'list';  // 'list' | 'detail' | 'new'
@@ -108,7 +108,7 @@ function renderCupListSubView() {
 
   closeSseSource();
   showOnlySubView('cup-list-view');
-  updateSubtitle('CUP');
+  updateSubtitle(tr('page.cup'));
   unmountCupBackButton();
 
   loadCupList();
@@ -138,7 +138,7 @@ function renderListLoading() {
   const countEl = document.getElementById('cup-count');
   const newBtn = document.getElementById('cup-new-btn');
 
-  if (countEl) countEl.textContent = 'Loading…';
+  if (countEl) countEl.textContent = tr('common.loading');
   if (newBtn) newBtn.disabled = true;
 
   if (!listEl) return;
@@ -152,14 +152,14 @@ function renderListError() {
   const countEl = document.getElementById('cup-count');
   const newBtn = document.getElementById('cup-new-btn');
 
-  if (countEl) countEl.textContent = 'Error';
+  if (countEl) countEl.textContent = tr('common.error');
   if (newBtn) newBtn.disabled = false;
 
   if (!listEl) return;
   listEl.innerHTML = `
     <div class="cup-list-error">
-      <div class="cup-error-message">Could not load cups — server unreachable</div>
-      <button class="btn btn-sm" onclick="window.cupRetryList()">Retry</button>
+      <div class="cup-error-message">${tr('cup.list_failed')}</div>
+      <button class="btn btn-sm" onclick="window.cupRetryList()">${tr('common.retry')}</button>
     </div>
   `;
 }
@@ -169,7 +169,7 @@ function renderCupList() {
   const countEl = document.getElementById('cup-count');
   const newBtn = document.getElementById('cup-new-btn');
 
-  if (countEl) countEl.textContent = `${cupListData.length} cup${cupListData.length !== 1 ? 's' : ''}`;
+  if (countEl) countEl.textContent = tr('count.cup', { n: cupListData.length });
   if (newBtn) newBtn.disabled = false;
 
   if (!listEl) return;
@@ -177,9 +177,9 @@ function renderCupList() {
   if (cupListData.length === 0) {
     listEl.innerHTML = `
       <div class="list-empty-state">
-        <div class="empty-heading">No cups yet</div>
-        <div class="empty-subtext">4 to 32 teams, the loser goes home</div>
-        <button class="btn btn-primary" onclick="window.cupNavigateSubView('new')">+ New cup</button>
+        <div class="empty-heading">${tr('cup.none')}</div>
+        <div class="empty-subtext">${tr('cup.none_hint')}</div>
+        <button class="btn btn-primary" onclick="window.cupNavigateSubView('new')">${tr('cup.new')}</button>
       </div>
     `;
     return;
@@ -191,11 +191,11 @@ function renderCupList() {
 function renderCupRow({ cup_id: id, name, status, config_name: config, bracket_size: size, created_iso: when, winner }) {
   return listRow({
     id, tag: 'data-cup-id',
-    title: `<b>${esc(name || id)}</b>${winner ? ` <span class="dim">won by</span> ${esc(winner)}` : ''}`,
-    detail: `${count(size || 0, 'team')} · ${esc(config || '—')}`,
-    when, status, label: `Cup ${name || id}`,
+    title: winner ? tr('cup.won_by', { name: `<b>${esc(Lang.text(name) || id)}</b>`, team: esc(Lang.team(winner)) }) : `<b>${esc(Lang.text(name) || id)}</b>`,
+    detail: `${tr('count.team', { n: size || 0 })} · ${esc(config || '—')}`,
+    when, status, label: tr('cup.one', { name: name || id }),
     open: `window.cupOpenDetail('${id}')`,
-    actions: [{ name: 'View', run: `window.cupOpenDetail('${id}')` }, { name: 'Delete', danger: true, run: `window.cupDeleteCup('${id}')` }],
+    actions: [{ name: tr('common.view'), run: `window.cupOpenDetail('${id}')` }, { name: tr('common.delete'), danger: true, run: `window.cupDeleteCup('${id}')` }],
   });
 }
 
@@ -211,8 +211,8 @@ function renderCupDetailSubView(cupId) {
 
   closeSseSource();
   showOnlySubView('cup-detail-view');
-  updateSubtitle('CUP · DETAIL');
-  mountCupBackButton('Back to list', '#/cup');
+  updateSubtitle(`${tr('page.cup')} · ${tr('page.detail')}`);
+  mountCupBackButton(tr('common.back'), '#/cup');
 
   loadCupDetail(cupId);
 }
@@ -249,7 +249,7 @@ function clearDetailPanels() {
   const bracketEl = document.getElementById('cup-bracket-container');
   const bannerEl = document.getElementById('cup-result-banner');
 
-  if (headerEl) headerEl.innerHTML = '<div class="dimer">Loading…</div>';
+  if (headerEl) headerEl.innerHTML = `<div class="dimer">${tr('common.loading')}</div>`;
   if (bracketEl) bracketEl.innerHTML = '';
   if (bannerEl) { bannerEl.setAttribute('hidden', ''); bannerEl.innerHTML = ''; }
 }
@@ -257,7 +257,7 @@ function clearDetailPanels() {
 function renderCupNotFound(cupId) {
   const headerEl = document.getElementById('cup-detail-header');
   if (headerEl) {
-    headerEl.innerHTML = notFound('There is no such cup', '#/cup');
+    headerEl.innerHTML = notFound(tr('cup.missing'), '#/cup');
   }
 }
 
@@ -266,9 +266,9 @@ function renderDetailError(cupId) {
   if (headerEl) {
     headerEl.innerHTML = `
       <div class="cup-not-found">
-        <div class="cup-error-message">Could not load cup — server unreachable</div>
-        <button class="btn btn-sm" onclick="window.cupRetryDetail('${cupId}')">Retry</button>
-        <button class="btn btn-sm" onclick="window.cupNavigateSubView('list')">Back to list</button>
+        <div class="cup-error-message">${tr('cup.failed')}</div>
+        <button class="btn btn-sm" onclick="window.cupRetryDetail('${cupId}')">${tr('common.retry')}</button>
+        <button class="btn btn-sm" onclick="window.cupNavigateSubView('list')">${tr('common.back')}</button>
       </div>
     `;
   }
@@ -325,9 +325,9 @@ function renderCupHeader(cup) {
   const el = document.getElementById('cup-detail-header');
   if (!el) return;
 
-  const name = escapeHtml(cup.name || cup.cup_id);
+  const name = escapeHtml(Lang.text(cup.name) || cup.cup_id);
   const configName = escapeHtml(cup.config_name || '—');
-  const bracketSize = cup.bracket_size ? `${cup.bracket_size} teams` : '—';
+  const bracketSize = cup.bracket_size ? tr('count.team', { n: cup.bracket_size }) : '—';
   const badgeHtml = statusPill(cup.status);
 
   el.innerHTML = `
@@ -338,13 +338,13 @@ function renderCupHeader(cup) {
       <span class="cup-header-sep">·</span>
       <span class="cup-header-meta">${bracketSize}</span>
       <span class="cup-header-sep">·</span>
-      <span class="cup-header-meta">Config: ${configName}</span>
+      <span class="cup-header-meta">${tr('arena.config', { name: configName })}</span>
     </div>
     <div class="cup-detail-actions">
       <button class="btn btn-sm btn-danger"
               onclick="window.cupDeleteCup('${escapeHtml(cup.cup_id)}')"
-              aria-label="Delete cup ${escapeHtml(cup.cup_id)}">
-        Delete cup
+              aria-label="${tr('cup.delete_one', { name: escapeHtml(cup.cup_id) })}">
+        ${tr('cup.delete_button')}
       </button>
     </div>
   `;
@@ -360,13 +360,13 @@ function renderCupBracket(cup) {
 
   const rounds = cup.rounds || [];
   if (rounds.length === 0) {
-    containerEl.innerHTML = '<div class="dimer" style="padding:16px">No rounds yet.</div>';
+    containerEl.innerHTML = `<div class="dimer" style="padding:16px">${tr('cup.no_rounds')}</div>`;
     return;
   }
 
   // Who plays from which slot
   const slotNames = {};
-  (cup.teams || []).forEach(t => { slotNames[t.slot] = t.name || t.strategy_name || `Slot ${t.slot}`; });
+  (cup.teams || []).forEach(t => { slotNames[t.slot] = Lang.team(t.name) || t.strategy_name || tr('cup.slot', { n: t.slot }); });
 
   const roundsHtml = rounds.map((round, roundIdx) => {
     const roundLabel = getRoundLabel(round.round_number, rounds.length);
@@ -391,16 +391,16 @@ function renderCupBracket(cup) {
 
 function getRoundLabel(roundNumber, totalRounds) {
   const roundsFromEnd = totalRounds - roundNumber;
-  if (roundsFromEnd === 0) return 'Final';
-  if (roundsFromEnd === 1) return 'Semi-Finals';
-  if (roundsFromEnd === 2) return 'Quarter-Finals';
-  return `Round ${roundNumber}`;
+  if (roundsFromEnd === 0) return tr('cup.final');
+  if (roundsFromEnd === 1) return tr('cup.semi');
+  if (roundsFromEnd === 2) return tr('cup.quarter');
+  return tr('cup.round', { n: roundNumber });
 }
 
 function renderBracketRound(round, roundIdx, slotNames) {
   const matches = round.matches || [];
   if (matches.length === 0) {
-    return '<div class="bracket-match" data-status="pending"><div class="bracket-team dimer">TBD</div><div class="bracket-team dimer">TBD</div></div>';
+    return `<div class="bracket-match" data-status="pending"><div class="bracket-team dimer">${tr('cup.open')}</div><div class="bracket-team dimer">${tr('cup.open')}</div></div>`;
   }
 
   const matchesHtml = matches.map((match, matchIdx) => {
@@ -418,8 +418,8 @@ function renderBracketMatch(match, slotKey, slotNames) {
   // Resolve team names from slot numbers using the cup.teams lookup
   const slotA = match.team_a_slot;
   const slotB = match.team_b_slot;
-  const team1Name = slotA != null ? escapeHtml(slotNames[slotA] || `Slot ${slotA}`) : 'TBD';
-  const team2Name = slotB != null ? escapeHtml(slotNames[slotB] || `Slot ${slotB}`) : 'TBD';
+  const team1Name = slotA != null ? escapeHtml(slotNames[slotA] || tr('cup.slot', { n: slotA })) : tr('cup.open');
+  const team2Name = slotB != null ? escapeHtml(slotNames[slotB] || tr('cup.slot', { n: slotB })) : tr('cup.open');
 
   // Scores from final_score.team_a / final_score.team_b
   const finalScore = match.final_score || null;
@@ -429,8 +429,8 @@ function renderBracketMatch(match, slotKey, slotNames) {
   // Winner from winner_slot; tiebreak from tiebreak field
   const winnerSlot = match.winner_slot != null ? match.winner_slot : null;
   const decided = match.shootout
-    ? `<div class="bracket-decided">${match.shootout.team_a}–${match.shootout.team_b} on penalties</div>`
-    : match.decided_by === 'extra_time' ? '<div class="bracket-decided">after extra time</div>' : '';
+    ? `<div class="bracket-decided">${tr('matches.on_penalties', { score: `${match.shootout.team_a}–${match.shootout.team_b}` })}</div>`
+    : match.decided_by === 'extra_time' ? `<div class="bracket-decided">${tr('cup.extra_time')}</div>` : '';
   const matchId = match.match_id || null;
 
   const team1IsWinner = winnerSlot != null && winnerSlot === slotA;
@@ -443,10 +443,10 @@ function renderBracketMatch(match, slotKey, slotNames) {
 
   let matchInfoHtml = '';
   if (matchId && (status === 'running' || status === 'complete')) {
-    const linkLabel = status === 'running' ? 'Watch' : 'Replay';
+    const linkLabel = status === 'running' ? tr('arena.watch') : tr('cup.replay');
     const statusLabel = status === 'running'
-      ? '<span class="cup-match-status running">running</span>'
-      : '<span class="cup-match-status complete">finished</span>';
+      ? `<span class="cup-match-status running">${tr('run.running')}</span>`
+      : `<span class="cup-match-status complete">${tr('run.complete')}</span>`;
     const startTs = _cupMatchStartTimes[matchId];
     const elapsedHtml = (status === 'running' && startTs)
       ? `<span class="cup-elapsed" data-match-start="${startTs}">0:00</span>`
@@ -479,8 +479,8 @@ function renderResultBanner(cup) {
       <div class="cup-error-banner">
         <span class="cup-error-banner-icon">✕</span>
         <div>
-          <strong>The cup stopped</strong>
-          <div class="cup-error-banner-detail">${escapeHtml(cup.error || 'No reason was recorded. The server log has the details.')}</div>
+          <strong>${tr('cup.stopped')}</strong>
+          <div class="cup-error-banner-detail">${escapeHtml(cup.error || tr('run.no_reason'))}</div>
         </div>
       </div>
     `;
@@ -495,10 +495,10 @@ function renderResultBanner(cup) {
 
   bannerEl.removeAttribute('hidden');
 
-  const winner = cup.winner ? escapeHtml(cup.winner) : '—';
+  const winner = cup.winner ? escapeHtml(Lang.team(cup.winner)) : '—';
   bannerEl.innerHTML = `
     <div class="cup-result-banner-inner">
-      Winner: <strong>${winner}</strong>
+      ${tr('cup.winner', { team: `<strong>${winner}</strong>` })}
     </div>
   `;
 }
@@ -514,8 +514,8 @@ function renderCupNewSubView() {
 
   closeSseSource();
   showOnlySubView('cup-new-view');
-  updateSubtitle('CUP · NEW');
-  mountCupBackButton('Back to list', '#/cup');
+  updateSubtitle(`${tr('page.cup')} · ${tr('page.new')}`);
+  mountCupBackButton(tr('common.back'), '#/cup');
 
   // Wire cancel button
   const cancelBtn = document.getElementById('cup-cancel-btn');
@@ -523,7 +523,7 @@ function renderCupNewSubView() {
 
   // Populate pickers
   loadConfigsForCupPicker();
-  loadStrategiesForCupPicker();
+  loadTeamsForCupPicker();
 
   // Restore form state
   restoreCupNewForm();
@@ -546,66 +546,75 @@ async function loadConfigsForCupPicker() {
       catch { return ''; }
     })();
 
-    selectEl.innerHTML = '<option value="">Choose a config</option>';
+    const usual = usualConfig(configs.map((cfg) => cfg.name), saved);
+
+    selectEl.innerHTML = `<option value="">${tr('play.choose_config')}</option>`;
     configs.forEach(cfg => {
       const name = typeof cfg === 'string' ? cfg : (cfg.name || cfg);
       const opt = document.createElement('option');
       opt.value = name;
       opt.textContent = name;
-      if (name === saved) opt.selected = true;
+      if (name === usual) opt.selected = true;
       selectEl.appendChild(opt);
     });
   } catch (error) {
     console.error('[cup.js] Failed to load configs:', error);
     if (selectEl) {
-      selectEl.innerHTML = '<option value="">Could not load configs</option>';
+      selectEl.innerHTML = `<option value="">${tr('cup.no_configs')}</option>`;
     }
   }
 }
 
-async function loadStrategiesForCupPicker() {
+async function loadTeamsForCupPicker() {
   try {
     await loadLibrary();
     renderTeamSlots(parseInt(document.getElementById('cup-bracket-size')?.value || '4', 10));
   } catch (error) {
     console.error('[cup.js] Failed to load teams:', error);
-    document.getElementById('cup-team-slots').textContent = 'Could not load teams and strategies.';
+    document.getElementById('cup-team-slots').textContent = tr('cup.no_teams');
   }
 }
 
-/** One select per place in the bracket: a team, or a strategy alone. */
+/** One list of teams per place in the bracket, and what the chosen team plays. */
 function renderTeamSlots(count) {
   const container = document.getElementById('cup-team-slots');
   if (!container) return;
-  const saved = (() => {
-    try { return JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}').entrants || []; }
+  const saved = keptTeams((() => {
+    try { return JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}').entrants; }
     catch { return []; }
-  })();
+  })());
   container.innerHTML = Array.from({ length: count }, (_, i) => `
     <div class="cup-team-slot">
       <label class="cup-team-slot-label" for="cup-team-slot-${i}">${i + 1}</label>
-      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${entrantOptions(saved[i] || '')}</select>
+      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${teamOptions(saved[i])}</select>
+      <div class="cup-team-plays"></div>
     </div>`).join('');
+  const showPlays = () => container.querySelectorAll('.cup-team-slot').forEach((slot) => {
+    slot.querySelector('.cup-team-plays').innerHTML = playsHtml(slot.querySelector('select').value);
+  });
+  showPlays();
 
   // Draw the places from the teams of a pack
   const draw = document.getElementById('cup-draw');
-  const packs = teamGroups().filter((g) => g.pack && g.teams.length >= count);
-  draw.innerHTML = packs.map((g) => `<button type="button" class="btn btn-sm" data-pack="${escapeHtml(g.pack)}">Draw ${count} from ${escapeHtml(g.pack)}</button>`).join('');
+  const packs = teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => !problemOf(t.tactics)) }))
+    .filter((g) => g.pack && g.teams.length >= count);
+  draw.innerHTML = packs.map((g) => `<button type="button" class="btn btn-sm" data-pack="${escapeHtml(g.pack)}">${tr('cup.draw', { n: count, pack: escapeHtml(Lang.text(g.pack)) })}</button>`).join('');
   draw.hidden = packs.length === 0;
   draw.onclick = (event) => {
     const group = packs.find((g) => g.pack === event.target.dataset.pack);
     if (!group) return;
-    const urn = group.teams.filter((t) => t.tactics.source !== 'missing').map((t) => t.slug);
+    const urn = group.teams.map((t) => t.slug);
     container.querySelectorAll('.cup-team-select').forEach((sel) => {
       const [slug] = urn.splice(Math.floor(Math.random() * urn.length), 1);
-      sel.value = slug ? `team:${slug}` : '';
+      sel.value = slug;
     });
+    showPlays();
     persistCupNewForm();
   };
 
   // Wire change events for persistence
   container.querySelectorAll('.cup-team-select').forEach(sel => {
-    sel.onchange = persistCupNewForm;
+    sel.onchange = () => { showPlays(); persistCupNewForm(); };
   });
 }
 
@@ -699,13 +708,13 @@ async function handleCupCreate() {
   if (errorEl) { errorEl.setAttribute('hidden', ''); errorEl.textContent = ''; }
 
   if (!name) {
-    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = 'Cup name is required.'; }
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = tr('cup.name_required'); }
     if (nameEl) nameEl.focus();
     return;
   }
 
   if (!configName) {
-    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = 'Choose a match config.'; }
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = tr('play.choose_config_first'); }
     if (configEl) configEl.setAttribute('aria-invalid', 'true');
     return;
   }
@@ -713,12 +722,17 @@ async function handleCupCreate() {
 
   const emptySlots = teams.filter(t => !t);
   if (emptySlots.length > 0) {
-    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = `Choose who plays in all ${bracketSize} places.`; }
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = tr('cup.choose_all', { n: bracketSize }); }
+    return;
+  }
+  const unable = teams.map(findTeam).find((t) => problemOf(t.tactics));
+  if (unable) {
+    if (errorEl) { errorEl.removeAttribute('hidden'); errorEl.textContent = tr('play.team_cannot', { team: unable.name, problem: problemOf(unable.tactics) }); }
     return;
   }
 
   // Submit
-  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating…'; }
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = tr('common.creating'); }
   if (formEl) {
     Array.from(formEl.elements).forEach(el => { el.disabled = true; });
   }
@@ -728,7 +742,7 @@ async function handleCupCreate() {
       name,
       config_name: configName,
       bracket_size: bracketSize,
-      entrants: teams.map(toEntrant),
+      entrants: teams.map((team) => ({ team })),
     };
 
     const response = await fetch('/api/cups', {
@@ -739,10 +753,7 @@ async function handleCupCreate() {
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      const detail = Array.isArray(err.detail)
-        ? err.detail.map(e => e.msg || JSON.stringify(e)).join('; ')
-        : (err.detail || err.error || `Server returned ${response.status}`);
-      throw new Error(detail);
+      throw new Error(Lang.message(err) || tr('common.server_returned', { code: response.status }));
     }
 
     const result = await response.json();
@@ -758,10 +769,10 @@ async function handleCupCreate() {
     console.error('[cup.js] Failed to create cup:', error);
     if (errorEl) {
       errorEl.removeAttribute('hidden');
-      errorEl.textContent = `Could not create cup: ${error.message}`;
+      errorEl.textContent = tr('cup.create_failed', { error: error.message });
     }
     // Re-enable form
-    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Create Cup'; }
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = tr('cup.create'); }
     if (formEl) {
       Array.from(formEl.elements).forEach(el => { el.disabled = false; });
     }
@@ -827,21 +838,21 @@ function closeSseSource() {
 
 function cupDeleteCup(cupId) {
   showDeleteConfirmModal({
-    title: 'Delete this cup?',
-    body: 'The bracket is removed for good. Its matches stay in the list of matches.',
+    title: tr('cup.delete'),
+    body: tr('cup.delete_body'),
     onConfirm: async (ctx) => {
-      ctx.setBusy('Deleting…');
+      ctx.setBusy(tr('common.deleting'));
       try {
         const response = await fetch(`/api/cups/${encodeURIComponent(cupId)}`, { method: 'DELETE' });
         if (!response.ok && response.status !== 204) {
-          ctx.setError('Delete Failed');
+          ctx.setError(tr('common.delete_failed'));
           console.error(`[cup.js] DELETE /api/cups/${cupId} → ${response.status}`);
           return;
         }
         ctx.close();
         if (currentSubView === 'list') loadCupList(); else cupNavigateSubView('list');
       } catch (error) {
-        ctx.setError('Delete Failed');
+        ctx.setError(tr('common.delete_failed'));
         console.error('[cup.js] Delete cup error:', error);
       }
     }

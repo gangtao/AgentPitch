@@ -197,7 +197,7 @@ async function refreshList() {
   } catch (e) {
     if (body) body.innerHTML = `
       <div class="list-error">
-        <div class="error-message">Could not load the teams: ${esc(e.message)}</div>
+        <div class="error-message">${tr('teams.failed', { error: esc(e.message) })}</div>
         <button class="btn" onclick="window.configTeamsTab.refresh()">${tr('common.retry')}</button>
       </div>`;
     if (count) count.textContent = tr('common.error');
@@ -227,11 +227,29 @@ async function refreshList() {
     id: slug, tag: 'data-slug', title: esc(names[slug]),
     detail: [esc(from(slug)), esc(tacticsText(data.tactics[slug])), tr('count.player', { n: (t.players || []).length }), t.bench?.length ? tr('count.substitute', { n: t.bench.length }) : ''].filter(Boolean).join(' · '),
     label: tr('teams.one', { name: names[slug] }), open: `window.configTeamsTab.edit('${slug}')`,
-    actions: [{ name: tr('common.edit'), run: `window.configTeamsTab.edit('${slug}')` }, { name: tr('common.delete'), danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
+    actions: [{ name: tr('common.edit'), run: `window.configTeamsTab.edit('${slug}')` }, { name: tr('teams.duplicate'), run: `window.configTeamsTab.duplicate('${slug}')` }, { name: tr('common.delete'), danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
   })).join('');
 }
 
 let names = {};   // slug to name of the teams in the list
+
+/** The same players and strategy as a second team, for example to try another tactic with them. */
+async function duplicate(slug) {
+  const say = (text) => (currentSubView === 'list' ? packMessage(esc(text), 'err') : window.configFeedback(text, 'error'));
+  if (window.configSection?.hasUnsaved()) return say(tr('teams.duplicate_first'));
+  let copy;
+  try {
+    const res = await fetch(`${apiBase()}/api/config/teams/${slug}/copy`, { method: 'POST' });
+    copy = await res.json();
+    if (!res.ok) throw new Error(Lang.message(copy) || res.statusText);
+  } catch (error) {
+    return say(tr('teams.duplicate_failed', { error: error.message }));
+  }
+  justCopied = copy.slug;
+  return navigateToSubView('editor', copy.slug);
+}
+
+let justCopied = '';   // a copy that was made a moment ago: its page says what to do with it
 
 function handleDelete(slug) {
   showDeleteConfirmModal({
@@ -297,7 +315,9 @@ function renderEditorForm(slug, isNew) {
     <div class="${wrapperClass}">
       <div class="editor-header">
         <h2 class="config-title">${esc(title)}</h2>
+        ${isNew ? '' : `<button class="btn" id="team-duplicate" title="${tr('teams.duplicate_help')}">${tr('teams.duplicate')}</button>`}
       </div>
+      ${!isNew && slug === justCopied ? `<p class="team-copied" role="status">${tr('teams.copied')}</p>` : ''}
 
       <div class="team-fields">
         <label class="team-field">${tr('strategies.name')}
@@ -318,7 +338,7 @@ function renderEditorForm(slug, isNew) {
       </div>
 
       <div class="team-tactics">
-        <label class="team-field" for="team-strategy-select">${tr('teams.tactics')}
+        <label class="team-field" for="team-strategy-select">${tr('teams.strategy')}
           <select id="team-strategy-select" class="sel"></select>
         </label>
         <button class="btn" id="team-open-strategy">${tr('teams.open')}</button>
@@ -343,6 +363,8 @@ function renderEditorForm(slug, isNew) {
     if (!ownId) currentFormData.team_id = idInput.value = idFrom(e.target.value);
     markDirty();
   };
+  if (!isNew) document.getElementById('team-duplicate').onclick = () => duplicate(slug);
+  justCopied = '';
   mountTactics(slug);
   for (const [key] of COLORS) {
     const text = document.getElementById(`team-${key}-input`);
@@ -382,12 +404,17 @@ async function mountTactics(slug) {
   try {
     names = (await (await fetch(`${apiBase()}/api/strategies`)).json()).map((s) => s.name).sort((a, b) => a.localeCompare(b));
   } catch (error) { console.error('[config-teams] strategies:', error); }
+  // A new team starts with the base tactic, so that it can play at once.
+  if (!slug && !currentFormData.team_id && !currentFormData.strategy && names.includes('baseline')) {
+    savedFormData.strategy = currentFormData.strategy = 'baseline';
+  }
   const own = currentFormData.strategy || '';
-  if (own && !names.includes(own)) names.unshift(own);
+  const missing = own && !names.includes(own);
+  if (missing) names.unshift(own);
   // Without a name in the file, a strategy called like the team counts as its own.
-  const usual = names.includes(slug) ? slug : 'baseline';
-  select.innerHTML = `<option value="">${tr('teams.no_tactics', { name: esc(strategyName(usual)) })}</option>`
-    + names.map((name) => `<option value="${esc(name)}"${name === own ? ' selected' : ''}>${esc(strategyName(name))}</option>`).join('');
+  const shown = (name) => esc(missing && name === own ? tr('teams.strategy_gone', { name }) : strategyName(name));
+  select.innerHTML = `<option value="">${names.includes(slug) ? tr('teams.same_name', { name: esc(strategyName(slug)) }) : tr('teams.no_strategy')}</option>`
+    + names.map((name) => `<option value="${esc(name)}"${name === own ? ' selected' : ''}>${shown(name)}</option>`).join('');
   update();
 }
 
@@ -506,5 +533,5 @@ window.configTeamsTab = {
     const pack = installed.find((p) => p.id === id);
     if (pack) packMessage(`<b>${esc(Lang.text(pack.name))}</b> ${esc(pack.version)}${pack.description ? `<br>${esc(Lang.text(pack.description))}` : ''}<br>${tr('pack.teams', { names: esc(pack.teams.map((slug) => names[slug] || slug).join(tr('list.comma'))) })}`);
   },
-  edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, mount, unmount, save, discard, reset, refresh: refreshList,
+  edit: (slug) => navigateToSubView('editor', slug), remove: handleDelete, duplicate, mount, unmount, save, discard, reset, refresh: refreshList,
 };

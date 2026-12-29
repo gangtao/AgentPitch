@@ -57,7 +57,7 @@ function pitch({ text: shown, original: text = shown }) {
     <figure><svg viewBox="0 0 136 210" role="img" aria-label="${title}">
       <g fill="none" stroke="var(--line)"><rect x="4" y="4" width="128" height="202"/><path d="M4 105 H132 M36 4 V34 H100 V4 M36 206 V176 H100 V206"/><circle cx="68" cy="105" r="18"/></g>
       ${dots(phase).map(({ slot, x, y }) => `<circle cx="${68 + x * 64}" cy="${206 - y * 202}" r="6" fill="var(--a)"><title>${esc(slot)}</title></circle>`).join('')}
-      <circle cx="68" cy="${phase === 'attack' ? 184 : 197}" r="6" fill="none" stroke="var(--a)" stroke-width="2"><title>${tr('tactic.place.GK')}</title></circle>
+      <circle cx="68" cy="${phase === 'attack' ? 184 : 197}" r="6" fill="none" stroke="var(--a)" stroke-width="2"><title>${esc(Lang.or('tactic.place.GK', 'goalkeeper'))}</title></circle>
     </svg><figcaption>${title}</figcaption></figure>`;
   return `<div class="guide-pitch">${field('attack', tr('tactic.with_ball'))}${field('block', tr('tactic.without_ball'))}</div>`;
 }

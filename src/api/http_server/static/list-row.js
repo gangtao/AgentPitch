@@ -12,7 +12,7 @@ export function formatWhen(iso) {
 }
 
 /** What a strategy is called in the reader's language; its file name where nobody translated it. */
-export const strategyName = (name) => Lang.strategy(name).name || name;
+export const strategyName = (name) => Lang.strategy(name).name || Lang.text(name);
 
 export function statusPill(status) {
   if (!status) return '';
