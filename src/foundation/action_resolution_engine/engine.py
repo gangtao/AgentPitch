@@ -54,6 +54,8 @@ BRAKING = 7.0            # m/s² of a man who runs and has to stop
 # How long a man who was fouled stays down.
 DOWN_SECONDS = 1.5
 RESTART_GRACE_TICKS = 100
+# Getting a toe to the ball is easier than keeping it: half of all real take-ons fail.
+POKE = 1.2
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
 # Issue #135 — a pass of this length has the full error, and
@@ -1362,7 +1364,7 @@ class ActionResolutionEngine:
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
             defender_power = (defender["strength"] * self._injury_factor(defender)
-                              * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target))
+                              * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target) * POKE)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
