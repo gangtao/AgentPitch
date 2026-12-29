@@ -3068,6 +3068,81 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 })();
 </script>
 
+<!-- BEGIN recording.js (exact copy of src/api/http_server/static/recording.js) -->
+<script>
+// The recording of a match, read in the browser. The format is described in
+// src/match_recording.py. tools/match-viewer.html holds an exact copy of this file.
+
+'use strict';
+
+(function () {
+  const ROUTINE = new Set(['action', 'result', 'tick', 'engine_move']);
+  const isRoutine = (a) => (a.action === 'Move' || a.action === 'Hold') && a.result === 'ok'
+    && Object.keys(a.details || {}).every((key) => ROUTINE.has(key));
+
+  // A tick with the keys of version 1. The places stay the numbers of the file
+  // until somebody asks: a match of 90 minutes has more than a million of them.
+  class Tick {
+    constructor(line, players) {
+      const [x, y, height] = line.ball;
+      this.tick = line.tick;
+      this.ball_position = [x / 1000, y / 1000];
+      this.ball_height = height / 1000;
+      this.ball_possession = line.own ?? null;
+      this.score = { team_a: line.score[0], team_b: line.score[1] };
+      this.actions = line.more ?? [];
+      this.event_type = line.event ?? null;
+      this.is_key_event = line.key ?? this.event_type !== null;
+      this._players = players;
+      this._places = line.pos;
+    }
+
+    get player_positions() {
+      const positions = {};
+      this._players.forEach((pid, i) => { positions[pid] = [this._places[2 * i] / 1000, this._places[2 * i + 1] / 1000]; });
+      return positions;
+    }
+  }
+
+  class Recording {
+    constructor() {
+      this.lines = 0;       // read so far
+      this.match = {};      // what was known before the first tick
+      this.phases = [];     // as phase_transitions in meta.json
+      this.ticks = [];      // without the records that only say "he moved" or "he stood still"
+      this._players = [];
+    }
+
+    /** Read more whole lines; returns how many. */
+    add(text) {
+      let count = 0;
+      for (let from = 0; from < text.length;) {
+        let to = text.indexOf('\n', from);
+        if (to < 0) to = text.length;
+        const source = text.slice(from, to).trim();
+        from = to + 1;
+        if (!source) continue;
+        count++;
+        const line = JSON.parse(source);
+        if (line.players) this._players = line.players;
+        else if (line.pos) this.ticks.push(new Tick(line, this._players));
+        else if (line.phase) this.phases.push({ tick: line.phase[0], old_phase: line.phase[1], new_phase: line.phase[2] });
+        else if (line.format) this.match = line.match || {};
+        else {    // version 1: a whole tick
+          if (line.actions) line.actions = line.actions.filter((a) => !isRoutine(a));
+          this.ticks.push(line);
+        }
+      }
+      this.lines += count;
+      return count;
+    }
+  }
+
+  window.MatchRecording = Recording;
+}());
+</script>
+<!-- END recording.js -->
+
 <!-- BEGIN pitch3d.js (exact copy of src/api/http_server/static/pitch3d.js) -->
 <script>
 // 3D match view (issue #129): perspective drawing on a plain 2D canvas, no
@@ -4949,10 +5024,10 @@ const levelPill = document.getElementById("level-pill");
 
 function _inClip(tick) { return _clips.some(([from, to]) => tick >= from && tick <= to); }
 
-function _setLevel(level) {
+// Work out the parts to play, the feed and the marks on the timeline, from _eventRows.
+function _applyLevel(level) {
   _level = level;
   _clips = _clipsFor(_eventRows, level, firstRealTick, lastRealTick);
-  _roaming = false;
   for (const b of levelPill.querySelectorAll("button")) {
     const on = b.dataset.level === level, parts = _clipsFor(_eventRows, b.dataset.level, firstRealTick, lastRealTick);
     b.classList.toggle("active", on);
@@ -4964,6 +5039,11 @@ function _setLevel(level) {
   }
   renderEventRows();
   renderScrubMarkers();
+}
+
+function _setLevel(level) {
+  _applyLevel(level);
+  _roaming = false;
   if (_clips.length > 0 && !_inClip(currentTick)) seekToTick((_clips.find(([from]) => from > currentTick) || _clips[0])[0]);
 }
 
@@ -5264,14 +5344,13 @@ function _setTeamDisplayNames(teams) {
 }
 
 function _refreshPlayerLabels(allTicksData) {
-  for (const t of allTicksData) {
-    for (const pid of Object.keys(t.player_positions || {})) {
-      if (_playerLabels[pid]) continue;
-      const idx = parseInt(pid.split("_").pop(), 10);
-      const number = isNaN(idx) ? "?" : (idx + 1);
-      _playerLabels[pid] = `${_teamName(pid.slice(0, 6))} #${number}`;
-      _playerNumbers[pid] = number;
-    }
+  // Everybody is there at the kick-off, and a substitute keeps the slot of the man he replaces.
+  for (const pid of Object.keys(allTicksData[0]?.player_positions || {})) {
+    if (_playerLabels[pid]) continue;
+    const idx = parseInt(pid.split("_").pop(), 10);
+    const number = isNaN(idx) ? "?" : (idx + 1);
+    _playerLabels[pid] = `${_teamName(pid.slice(0, 6))} #${number}`;
+    _playerNumbers[pid] = number;
   }
 }
 
@@ -5841,12 +5920,19 @@ function startFromData(meta, ticks) {
   if (loaderScreen) loaderScreen.classList.add('hidden');
 }
 
-/** The match that tools/bundle_match.py has put into this file: base64 of gzipped JSON. */
+function readTicks(text) {
+  const recording = new MatchRecording();
+  recording.add(text);
+  return recording.ticks;
+}
+
+/** The match that tools/bundle_match.py has put into this file: base64 of gzipped JSON, { meta, recording }. */
 async function readBundle(element) {
   const bytes = Uint8Array.from(atob(element.textContent), (c) => c.charCodeAt(0));
   element.remove();
   const plain = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(plain).json();
+  const { meta, recording } = await new Response(plain).json();
+  return { meta, ticks: readTicks(recording) };
 }
 
 async function bootstrap() {
@@ -5892,19 +5978,12 @@ window.seekToTick = seekToTick;
 <script>
 'use strict';
 
-// ── JSONL parser ──────────────────────────────────────────────────────────────
-function parseJsonl(text) {
-  return text.split('\n')
-    .filter(line => line.trim())
-    .map(line => JSON.parse(line));
-}
-
 // ── File set → data extraction ────────────────────────────────────────────────
 function extractMatchFiles(fileList) {
   // fileList is either a FileList (from <input>) or an Array of File objects
   const files = Array.from(fileList);
   const meta = files.find(f => f.name === 'meta.json');
-  const events = files.find(f => f.name === 'events.jsonl');
+  const events = files.find(f => f.name === 'events.jsonl.gz') || files.find(f => f.name === 'events.jsonl');
   return { meta, events };
 }
 
@@ -5926,18 +6005,14 @@ async function loadMatchFromFiles(fileList) {
   const { meta: metaFile, events: eventsFile } = extractMatchFiles(fileList);
 
   if (!metaFile) { showLoaderError(tr('viewer.not_in_folder', { file: 'meta.json' })); return; }
-  if (!eventsFile) { showLoaderError(tr('viewer.not_in_folder', { file: 'events.jsonl' })); return; }
+  if (!eventsFile) { showLoaderError(tr('viewer.not_in_folder', { file: 'events.jsonl.gz' })); return; }
 
   try {
     const [metaText, eventsText] = await Promise.all([
       readFileText(metaFile),
-      readFileText(eventsFile),
+      eventsFile.name.endsWith('.gz') ? new Response(eventsFile.stream().pipeThrough(new DecompressionStream('gzip'))).text() : readFileText(eventsFile),
     ]);
-    const meta = JSON.parse(metaText);
-    const ticks = parseJsonl(eventsText);
-
-
-    window.startFromData(meta, ticks);
+    window.startFromData(JSON.parse(metaText), readTicks(eventsText));
   } catch (err) {
     showLoaderError(tr('viewer.load_error', { error: err.message }));
   }

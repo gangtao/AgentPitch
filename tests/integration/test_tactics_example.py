@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from src.match_recording import read_ticks
 from src.foundation.config_models import (
     MatchConfig, MatchParams, OutputConfig, PlayerConfig, TeamConfig,
 )
@@ -27,8 +28,7 @@ def test_the_example_plays_a_match_without_errors(tmp_path, size):
                                            field_height=60.0, match_id="example"),
                          output=OutputConfig(log_dir=str(tmp_path)), **teams)
     TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
-    ticks = [json.loads(line) for line in
-             next(tmp_path.glob("*/events.jsonl")).read_text(encoding="utf-8").splitlines()]
+    ticks = list(read_ticks(tmp_path / "match_example"))
     actions = [a for t in ticks for a in t["actions"]]
     assert not [a for a in actions if a["details"].get("fallback_substituted")]
     assert sum(a["action"] == "Pass" and a["result"] == "ok" for a in actions) > 10

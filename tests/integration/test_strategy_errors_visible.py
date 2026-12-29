@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from src.match_recording import read_ticks
 from src.api.http_server.match_stats import compute_match_stats
 from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig
 from src.orchestration.tick_engine import TickEngine
@@ -29,7 +30,7 @@ def played(tmp_path_factory):
         output=OutputConfig(log_dir=str(out)), team_a=_team("team_a"), team_b=_team("team_b"))
     TickEngine().run_match(config, team_codes={"team_a": CRASHES, "team_b": BASELINE})
     folder = next(out.iterdir())
-    events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    events = list(read_ticks(folder))
     return events, json.loads((folder / "meta.json").read_text())
 
 

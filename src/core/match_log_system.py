@@ -13,13 +13,14 @@ Story: production/epics/match-log-system/story-001-tickrecord-schemas-constructi
 from __future__ import annotations
 import json
 import logging
-import math
 import os
 import re
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
+
+from src import match_recording
 
 # Tuning knob (default; loaded from config in production)
 HISTORY_MAX_TICKS = 10
@@ -79,7 +80,10 @@ class MatchLog:
     """The simulation's authoritative record. Single instance per match.
 
     Owned by Tick Engine. Transitions LIVE → FINALIZED on finalize() call.
-    Per-tick recording in Story 002. State machine in Story 003.
+
+    After open() every tick goes straight to disk and only the last few stay in
+    memory: read them back with src.match_recording.read_ticks(). Without open()
+    the ticks wait in memory until serialize() writes them.
     """
 
     def __init__(self, match_id: str) -> None:
@@ -99,10 +103,15 @@ class MatchLog:
         self.match_id = match_id
 
         # Internal data structures (GDD Rule 3)
-        self._ticks: list[TickRecord] = []
+        self._ticks: list[TickRecord] = []       # empty while they are written to disk
+        self._tick_count = 0
+        self._last_tick: int | None = None
+        self._writer: match_recording.Writer | None = None
+        self.match_dir: Path | None = None       # where the match is written, once that is known
         self._key_events: list[int] = []         # tick indices where is_key_event == True
         self._history_deque: deque[TickRecord] = deque(maxlen=HISTORY_MAX_TICKS)
         self._fallback_events: list[Any] = []    # FallbackEvent shape — typed in Fallback Handler epic
+        self._fallback_count = 0
         self._phase_transitions: list[tuple[int, str, str]] = []  # (tick, old_phase, new_phase)
         # Finalised match state dict. Initialised to {} so _build_meta() is
         # safe to call even before finalize() (e.g. in tests). finalize()
@@ -113,7 +122,7 @@ class MatchLog:
         # set_strategies_meta(). Per-team strategy provenance recorded per-match.
         self._strategies_meta: dict | None = None
         # Optional per-team strategy source code, populated by TickEngine via
-        # set_strategy_codes(). When present, serialize() drops a snapshot at
+        # set_strategy_codes(). When present, open() drops a snapshot at
         # <match_dir>/strategy_<team>.py so the API viewer can serve the exact
         # code that ran in this match (instead of whatever current.py points
         # at globally).
@@ -129,10 +138,11 @@ class MatchLog:
         # not published; the UI falls back to a hardcoded tick_rate=10.
         self._match_meta: dict | None = None
 
-        # Per-tick performance data. Each entry is a dict written as a line
-        # in perf.jsonl alongside events.jsonl. Populated by TickEngine via
+        # How long the ticks took, for perf.json: per measure, how often each time
+        # (in ms, to three digits) came up. Populated by TickEngine via
         # record_tick_perf() on each active tick (pause ticks are omitted).
-        self._perf_ticks: list[dict] = []
+        self._perf_ticks = 0
+        self._perf: dict[str, Counter[float]] = {}
 
         # State machine (Story 003)
         self._state: MatchLogState = "LIVE"
@@ -154,20 +164,23 @@ class MatchLog:
             )
 
         # Monotonicity check (EC-MLS-25)
-        if self._ticks:
-            prev_tick = self._ticks[-1].tick
-            if tick_record.tick <= prev_tick:
-                raise ValueError(
-                    f"TickRecord tick {tick_record.tick} is non-monotonic: "
-                    f"expected > {prev_tick}, got {tick_record.tick}"
-                )
+        if self._last_tick is not None and tick_record.tick <= self._last_tick:
+            raise ValueError(
+                f"TickRecord tick {tick_record.tick} is non-monotonic: "
+                f"expected > {self._last_tick}, got {tick_record.tick}"
+            )
 
-        self._ticks.append(tick_record)
+        if self._writer is None:
+            self._ticks.append(tick_record)
+        else:
+            self._writer.tick(self._tick_dict(tick_record))
+        self._last_tick = tick_record.tick
         self._history_deque.append(tick_record)
 
         # Key event index update
         if tick_record.is_key_event:
-            self._key_events.append(len(self._ticks) - 1)
+            self._key_events.append(self._tick_count)
+        self._tick_count += 1
 
     def record_fallback(self, fallback_event: Any) -> None:
         """Append a FallbackEvent to the match log.
@@ -178,7 +191,9 @@ class MatchLog:
             raise MatchAlreadyFinalizedError(
                 f"record_fallback called on FINALIZED match {self.match_id!r}"
             )
-        self._fallback_events.append(fallback_event)
+        self._fallback_count += 1
+        if self._writer is None:
+            self._fallback_events.append(fallback_event)
 
     def record_phase_transition(
         self, tick: int, old_phase: str, new_phase: str
@@ -189,9 +204,11 @@ class MatchLog:
                 f"record_phase_transition called on FINALIZED match {self.match_id!r}"
             )
         self._phase_transitions.append((tick, old_phase, new_phase))
+        if self._writer is not None:
+            self._writer.phase(tick, old_phase, new_phase)
 
     def record_tick_perf(self, perf: dict) -> None:
-        """Append a per-tick performance record.
+        """Count the times of a tick.
 
         Called once per active tick by TickEngine after are.resolve_tick().
         Silently drops records when FINALIZED so compile-phase overhead
@@ -213,7 +230,13 @@ class MatchLog:
         """
         if self._state != "LIVE":
             return
-        self._perf_ticks.append(perf)
+        self._perf_ticks += 1
+        for name in ("tick_total_ms", "snapshot_ms", "callbacks_ms"):
+            self._perf.setdefault(name, Counter())[round(perf[name], 3)] += 1
+        for times in perf.get("players", {}).values():
+            for name in ("serial_ms", "exec_ms"):
+                key = f"{times.get('lang', 'unknown')}/{name}"
+                self._perf.setdefault(key, Counter())[round(times.get(name, 0.0), 3)] += 1
 
     def finalize(self, final_state: dict) -> None:
         """Transition LIVE → FINALIZED. Triggered by Tick Engine at FULL_TIME.
@@ -285,11 +308,47 @@ class MatchLog:
             ],
         }
 
-    def serialize(self, log_dir: str = MLS_LOG_DIR) -> Path:
-        """Write events.jsonl + meta.json to {log_dir}/match_{match_id}/.
+    def open(self, log_dir: str = MLS_LOG_DIR) -> Path:
+        """Start the recording in {log_dir}/match_{match_id}/ and write every tick from now on.
 
-        meta.json is written LAST via atomic temp+rename so an incomplete
-        events.jsonl always pairs with an absent meta.json (ADR-0005, EC-MLS-16).
+        Call it when the set_*() methods have been called: the first line of the
+        recording holds what is known about the match, so that a match in progress,
+        or one that never ends, can be shown.
+
+        Files of an earlier match with the same id go: meta.json says that a match
+        is over, and an old one next to a new recording would lie (ADR-0005).
+
+        Raises:
+            OSError: any disk write failure, here and in the record_* methods.
+        """
+        match_dir = Path(log_dir) / f"match_{self.match_id}"
+        match_dir.mkdir(parents=True, exist_ok=True)
+        # EC-MLS-15: overwrite warning
+        for name in (match_recording.FILE, match_recording.OLD_FILE, "meta.json", "perf.json", "perf.jsonl"):
+            path = match_dir / name
+            if path.exists():
+                logger.warning("%s already exists at %s (size=%d) — overwriting", name, path, path.stat().st_size)
+                path.unlink()
+        self._write_strategies(match_dir)
+        self.match_dir = match_dir
+        self._writer = match_recording.Writer(match_dir, self._known_before())
+        for tick, old, new in self._phase_transitions:
+            self._writer.phase(tick, old, new)
+        waiting, self._ticks = self._ticks, []
+        try:
+            for record in waiting:
+                self._writer.tick(self._tick_dict(record))
+        except BaseException:
+            self._writer.close()
+            raise
+        return match_dir
+
+    def serialize(self, log_dir: str = MLS_LOG_DIR) -> Path:
+        """Finish the match on disk: the rest of the recording, then meta.json.
+
+        Writes the whole recording when open() was not called. meta.json is written
+        LAST via atomic temp+rename, so that a recording without it is one of a match
+        in progress or cut off (ADR-0005, EC-MLS-16).
 
         Returns:
             Path: the directory containing the written files.
@@ -302,136 +361,53 @@ class MatchLog:
             raise MatchNotFinalizedError(
                 f"serialize called on LIVE match {self.match_id!r} — call finalize() first"
             )
+        if self._writer is None:
+            self.open(log_dir)
+        self._writer.close()
 
-        match_dir = Path(log_dir) / f"match_{self.match_id}"
-        match_dir.mkdir(parents=True, exist_ok=True)
-
-        events_path = match_dir / "events.jsonl"
-        meta_path = match_dir / "meta.json"
-        meta_tmp_path = match_dir / "meta.json.tmp"
-
-        # EC-MLS-15: overwrite warning
-        if events_path.exists():
-            logger.warning(
-                "events.jsonl already exists at %s (size=%d) — overwriting",
-                events_path, events_path.stat().st_size,
-            )
-        if meta_path.exists():
-            logger.warning(
-                "meta.json already exists at %s (size=%d) — overwriting; "
-                "removing before write so partial-write detection works",
-                meta_path, meta_path.stat().st_size,
-            )
-            meta_path.unlink()
-
-        # Write events.jsonl (line-by-line; raises immediately on IOError per EC-MLS-16)
-        with events_path.open("w") as f:
-            for tr in self._ticks:
-                f.write(self._jsonl_line(tr) + "\n")
-
-        # Per-team strategy snapshots — written BEFORE meta.json so that if a
-        # consumer sees meta.json (the sentinel for "match complete") the
-        # strategy files are guaranteed to be in place. Best-effort: a write
-        # error here logs and continues so meta.json still lands and the rest
-        # of the match dir is consumable.
-        if self._strategy_codes is not None:
-            for team_id, code in self._strategy_codes.items():
-                lang = (self._strategy_languages or {}).get(team_id, "python")
-                _LANG_EXT = {"python": ".py", "javascript": ".js", "rust": ".rs"}
-                ext = _LANG_EXT.get(lang, ".py")
-                snap_path = match_dir / f"strategy_{team_id}{ext}"
-                snap_tmp_path = match_dir / f"strategy_{team_id}{ext}.tmp"
-                try:
-                    with snap_tmp_path.open("w") as f:
-                        f.write(code)
-                        f.flush()
-                        os.fsync(f.fileno())
-                    os.replace(snap_tmp_path, snap_path)
-                except OSError:
-                    logger.exception(
-                        "Failed to write strategy snapshot for %s in %s",
-                        team_id, match_dir,
-                    )
-                    if snap_tmp_path.exists():
-                        try:
-                            snap_tmp_path.unlink()
-                        except OSError:
-                            pass
-
-        # Write perf.jsonl (one line per active tick) before meta.json so
-        # the sentinel ordering guarantee (meta last) still holds.
+        # How fast the match ran differs from run to run, so it has its own file:
+        # the others are the same whenever the same match is played.
         if self._perf_ticks:
-            perf_path = match_dir / "perf.jsonl"
-            with perf_path.open("w") as f:
-                for perf in self._perf_ticks:
-                    f.write(json.dumps(perf) + "\n")
+            (self.match_dir / "perf.json").write_text(json.dumps(self._build_perf_summary(), indent=2))
 
-        # Write meta.json LAST, atomically (ADR-0005 + EC-MLS-16)
-        meta_dict = self._build_meta()
+        meta_path = self.match_dir / "meta.json"
+        meta_tmp_path = self.match_dir / "meta.json.tmp"
         with meta_tmp_path.open("w") as f:
-            json.dump(meta_dict, f, indent=2)
+            json.dump(self._build_meta(), f, indent=2)
             f.flush()
             os.fsync(f.fileno())
         os.replace(meta_tmp_path, meta_path)
 
-        return match_dir
+        return self.match_dir
 
-    def _jsonl_line(self, tr: TickRecord) -> str:
-        """One line of events.jsonl."""
-        try:
-            return json.dumps(self._jsonl_dict(tr, [ar.details for ar in tr.actions]))
-        except Exception:
-            # Something in it cannot be written: find out what, and write the rest.
-            return json.dumps(self._tick_record_to_jsonl_dict(tr))
+    def _write_strategies(self, match_dir: Path) -> None:
+        """The code of both teams as it is played. Best-effort: an error here is
+        logged, and the match goes on."""
+        for team_id, code in (self._strategy_codes or {}).items():
+            lang = (self._strategy_languages or {}).get(team_id, "python")
+            ext = {"python": ".py", "javascript": ".js", "rust": ".rs"}.get(lang, ".py")
+            try:
+                (match_dir / f"strategy_{team_id}{ext}").write_text(code)
+            except OSError:
+                logger.exception("Failed to write strategy snapshot for %s in %s", team_id, match_dir)
 
     @staticmethod
-    def _jsonl_dict(tr: TickRecord, details: list) -> dict:
+    def _tick_dict(tr: TickRecord) -> dict:
+        """A tick as src.match_recording takes it and gives it back."""
         return {
             "tick": tr.tick,
-            "ball_position": list(tr.ball_position),
+            "ball_position": tr.ball_position,
             "ball_height": tr.ball_height,
             "ball_possession": tr.ball_possession,
-            "score": dict(tr.score),
-            "player_positions": {pid: list(pos) for pid, pos in tr.player_positions.items()},
+            "score": tr.score,
+            "player_positions": tr.player_positions,
             "actions": [
-                {
-                    "player_id": ar.player_id,
-                    "team": ar.team,
-                    "action": ar.action,
-                    "result": ar.result,
-                    "details": written,
-                }
-                for ar, written in zip(tr.actions, details)
+                {"player_id": ar.player_id, "team": ar.team, "action": ar.action, "result": ar.result, "details": ar.details}
+                for ar in tr.actions
             ],
             "is_key_event": tr.is_key_event,
             "event_type": tr.event_type,
         }
-
-    def _tick_record_to_jsonl_dict(self, tr: TickRecord) -> dict:
-        """Convert TickRecord to JSONL line dict. Handles EC-MLS-17 (non-serializable)."""
-        try:
-            details = []
-            for action_idx, ar in enumerate(tr.actions):
-                # EC-MLS-17: per-action details serialization with fallback
-                try:
-                    details_serialized = json.loads(json.dumps(ar.details))
-                except (TypeError, ValueError) as e:
-                    logger.error(
-                        "Tick %d action %d (%s.%s): details non-serializable (%s) — "
-                        "replacing with __SERIALIZATION_ERROR__",
-                        tr.tick, action_idx, ar.player_id, ar.action, e,
-                    )
-                    details_serialized = "__SERIALIZATION_ERROR__"
-                details.append(details_serialized)
-            return self._jsonl_dict(tr, details)
-        except Exception:
-            logger.exception("Catastrophic serialization failure for tick %d", tr.tick)
-            return {
-                "tick": tr.tick,
-                "ball_position": list(tr.ball_position),
-                "score": dict(tr.score),
-                "_serialization_error": True,
-            }
 
     def set_teams_meta(self, teams_meta: dict) -> None:
         """Publish team rosters and display data for inclusion in meta.json.
@@ -470,11 +446,11 @@ class MatchLog:
 
         Expected shape: {"team_a": "<source>", "team_b": "<source>"}.
 
-        team_languages (optional) declares each team's language so serialize()
+        team_languages (optional) declares each team's language so open()
         writes the snapshot with the correct file extension (.py for python,
         .js for javascript). Defaults to python for both when omitted.
 
-        Optional — if not called, serialize() omits the per-match strategy
+        Optional — if not called, open() omits the per-match strategy
         files and the API viewer 404s. Used by the single-match path so the
         match dir is self-contained (no dependency on a global current.py).
         """
@@ -497,14 +473,14 @@ class MatchLog:
     def _build_meta(self) -> dict:
         """Build meta.json content."""
         final_score = self._final_state.get("final_score", {"team_a": 0, "team_b": 0})
-        final_tick = self._ticks[-1].tick if self._ticks else 0
         meta = {
+            "format": match_recording.FORMAT,
             "match_id": self.match_id,
             "final_score": final_score,
-            "final_tick": final_tick,
-            "tick_count": len(self._ticks),
+            "final_tick": self._last_tick or 0,
+            "tick_count": self._tick_count,
             "key_event_indices": list(self._key_events),
-            "fallback_count": len(self._fallback_events),
+            "fallback_count": self._fallback_count,
             "phase_transitions": [
                 {"tick": t, "old_phase": old, "new_phase": new}
                 for (t, old, new) in self._phase_transitions
@@ -517,60 +493,46 @@ class MatchLog:
         meta["after_extra_time_score"] = fs.get("after_extra_time_score")
         meta["shootout"] = fs.get("shootout")
 
-        if self._teams_meta is not None:
-            meta["teams"] = self._teams_meta
-        if self._match_meta is not None:
-            meta.update(self._match_meta)
-        if self._strategies_meta is not None:
-            meta["strategies"] = self._strategies_meta
-        if self._perf_ticks:
-            meta["perf_summary"] = self._build_perf_summary()
+        meta.update(self._known_before())
         return meta
 
+    def _known_before(self) -> dict:
+        """What meta.json says that is known before the first tick."""
+        known: dict = {"match_id": self.match_id}
+        if self._teams_meta is not None:
+            known["teams"] = self._teams_meta
+        if self._match_meta is not None:
+            known.update(self._match_meta)
+        if self._strategies_meta is not None:
+            known["strategies"] = self._strategies_meta
+        return known
+
     def _build_perf_summary(self) -> dict:
-        """Aggregate per-tick perf data into match-level summary for meta.json."""
-        tick_totals = [p["tick_total_ms"] for p in self._perf_ticks]
-        callbacks_list = [p["callbacks_ms"] for p in self._perf_ticks]
-        snapshot_list = [p["snapshot_ms"] for p in self._perf_ticks]
+        """What the ticks took, for perf.json."""
+        def _stats(name: str) -> dict:
+            times = self._perf[name]
+            ordered, count = sorted(times.items()), sum(times.values())
 
-        # Per-language breakdown: collect serial_ms and exec_ms separately
-        lang_serial: dict[str, list[float]] = {}
-        lang_exec: dict[str, list[float]] = {}
-        for p in self._perf_ticks:
-            for pid_data in p.get("players", {}).values():
-                lang = pid_data.get("lang", "unknown")
-                lang_serial.setdefault(lang, []).append(pid_data.get("serial_ms", 0.0))
-                lang_exec.setdefault(lang, []).append(pid_data.get("exec_ms", 0.0))
+            def at(rank: int) -> float:
+                for value, often in ordered:
+                    rank -= often
+                    if rank < 0:
+                        return value
+                return ordered[-1][0]
 
-        def _pct(s: list[float], p: float) -> float:
-            idx = p / 100.0 * (len(s) - 1)
-            lo = int(idx)
-            hi = min(lo + 1, len(s) - 1)
-            return round(s[lo] + (s[hi] - s[lo]) * (idx - lo), 4)
+            def percentile(p: int) -> float:
+                whole, part = divmod(p * (count - 1), 100)
+                low, high = at(whole), at(min(whole + 1, count - 1))
+                return round(low + (high - low) * part / 100, 4)
 
-        def _stats(data: list[float]) -> dict:
-            if not data:
-                return {"mean": 0.0, "p50": 0.0, "p95": 0.0, "p99": 0.0}
-            data = sorted(data)
-            return {
-                "mean": round(math.fsum(data) / len(data), 4),
-                "p50": _pct(data, 50),
-                "p95": _pct(data, 95),
-                "p99": _pct(data, 99),
-            }
+            return {"mean": round(sum(v * n for v, n in ordered) / count, 4),
+                    "p50": percentile(50), "p95": percentile(95), "p99": percentile(99)}
 
-        langs = set(lang_serial) | set(lang_exec)
-        summary: dict = {
-            "active_ticks": len(self._perf_ticks),
-            "tick_total_ms": _stats(tick_totals),
-            "snapshot_ms": _stats(snapshot_list),
-            "callbacks_ms": _stats(callbacks_list),
-            "by_language": {
-                lang: {
-                    "serial_ms": _stats(lang_serial.get(lang, [])),
-                    "exec_ms": _stats(lang_exec.get(lang, [])),
-                }
-                for lang in langs
-            },
+        languages = sorted({name.split("/")[0] for name in self._perf if "/" in name})
+        return {
+            "active_ticks": self._perf_ticks,
+            "tick_total_ms": _stats("tick_total_ms"),
+            "snapshot_ms": _stats("snapshot_ms"),
+            "callbacks_ms": _stats("callbacks_ms"),
+            "by_language": {lang: {name: _stats(f"{lang}/{name}") for name in ("serial_ms", "exec_ms")} for lang in languages},
         }
-        return summary

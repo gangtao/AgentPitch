@@ -20,6 +20,7 @@ import json
 import sys
 from pathlib import Path
 
+from src import match_recording
 from src.api.http_server.match_stats import compute_match_stats
 from src.strategy.dead_zone_check import (
     DEFAULT_POSSESSION_MIN,
@@ -40,7 +41,7 @@ def _build_parser() -> argparse.ArgumentParser:
         action="append",
         required=True,
         metavar="PATH",
-        help="A match directory (containing events.jsonl + meta.json), or a "
+        help="A match directory (a recording and meta.json), or a "
              "parent directory whose match_*/ subdirectories are all scanned. "
              "Repeatable.",
     )
@@ -64,14 +65,14 @@ def _resolve_match_dirs(raw_dirs: list[str]) -> list[Path]:
     """Expand each --match-dir argument into concrete match directories.
 
     A path is treated as a single match dir when it directly contains
-    events.jsonl; otherwise its match_*/ subdirectories are scanned (so a
+    a recording; otherwise its match_*/ subdirectories are scanned (so a
     parent like data/matches can be passed). Results are de-duplicated and
     sorted for deterministic output.
     """
     resolved: list[Path] = []
     for raw in raw_dirs:
         p = Path(raw)
-        if (p / "events.jsonl").exists():
+        if match_recording.find(p):
             resolved.append(p)
         else:
             resolved.extend(sorted(d for d in p.glob("match_*") if d.is_dir()))
@@ -87,12 +88,7 @@ def _resolve_match_dirs(raw_dirs: list[str]) -> list[Path]:
 
 def _load_stats(match_dir: Path) -> dict:
     meta = json.loads((match_dir / "meta.json").read_text(encoding="utf-8"))
-    events = [
-        json.loads(line)
-        for line in (match_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    return compute_match_stats(events, meta)
+    return compute_match_stats(match_recording.read_ticks(match_dir, routine=False), meta)
 
 
 def check_match_dir(
@@ -103,7 +99,7 @@ def check_match_dir(
 ) -> list[dict]:
     """Compute stats for one match dir and return any dead-zone flags.
 
-    Raises FileNotFoundError if events.jsonl or meta.json is missing, and
+    Raises FileNotFoundError if the recording or meta.json is missing, and
     json.JSONDecodeError on malformed meta — callers decide how to surface
     those. Returns the (possibly empty) list from detect_dead_zone.
     """

@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from src.match_recording import read_ticks
 from tests.integration.action_resolution_engine.test_physics_3d import _loose_ball, _place, build  # noqa: F401
 
 
@@ -85,7 +86,7 @@ def test_a_recorded_match_shows_the_flight(tmp_path):
         output=OutputConfig(log_dir=str(tmp_path)), team_a=_team("team_a"), team_b=_team("team_b"))
     code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
     TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
-    ticks = [json.loads(line) for line in (next(tmp_path.iterdir()) / "events.jsonl").read_text().splitlines()]
+    ticks = list(read_ticks(next(tmp_path.iterdir())))
     assert [t["tick"] for t in ticks] == sorted({t["tick"] for t in ticks})
     outside = [t for t in ticks if not (0 <= t["ball_position"][0] <= 100 and 0 <= t["ball_position"][1] <= 60)]
     assert outside

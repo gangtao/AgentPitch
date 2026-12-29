@@ -161,7 +161,7 @@ make docker-run           # run standalone image with ./data volume mapped
 
 `tools/match-viewer.html` is a self-contained HTML file that replays any saved match with no server required. Open it directly in a browser.
 
-**Folder picker mode** — select a match directory (contains `meta.json` + `events.jsonl`):
+**Folder picker mode** — select a match directory (contains `meta.json` and the recording, `events.jsonl.gz`):
 
 ```
 Open tools/match-viewer.html → click "Select Match Folder" → pick data/matches/<match_id>/

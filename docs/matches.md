@@ -43,9 +43,11 @@ A team without a strategy, or whose strategy has been deleted, cannot play. The 
 
 ![Waiting for result](imgs/match/match_waiting_results.png)
 
-The engine plays the whole match first, which takes from seconds to some minutes. The page names the two teams and the time so far, and opens the match when it is over. You can leave it in the meantime: the match goes on, and it is at the top of the list under **Matches**.
+The match opens as soon as it has begun, after a second or two, and is marked **LIVE**. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and LIVE becomes REPLAY. If you go to the end of the timeline before that, playback waits there for more. The statistics open when the match is over. Matches of a cup, a league or the arena can be watched the same way while they are played.
 
-If the engine stops before the end, the page says so; the reason is in the window where the server runs. A match in progress ends with the server.
+You can leave the page in the meantime: the match goes on, and it is at the top of the list under **Matches**.
+
+If the engine stops before the end, the page says so; the reason is in the window where the server runs. What was played until then is marked **CUT OFF** and can still be watched at its address, `#/matches/<match-id>`, but it is not in the list. A match in progress ends with the server.
 
 ---
 
@@ -53,7 +55,7 @@ If the engine stops before the end, the page says so; the reason is in the windo
 
 ![Live view](imgs/match/match_liveview.png)
 
-The live view plays the finished match on a top-down pitch or in 3D.
+The live view plays a match, finished or in progress, on a top-down pitch or in 3D.
 
 ### Scoreboard header
 
@@ -182,7 +184,7 @@ The left column shows aggregate statistics for each team side by side:
 | Corners | Corner kicks awarded. |
 | Throw-ins | Throw-ins awarded. |
 | Goal kicks | Goal kicks awarded. |
-| Errors in the strategy | Only shown when there are any: ticks where the `decide()` function failed and `Hold()` was substituted. The error itself is in the action's `details.error` in `events.jsonl`. |
+| Errors in the strategy | Only shown when there are any: ticks where the `decide()` function failed and `Hold()` was substituted. The error itself is in the action's `details.error` in the recording. |
 
 ### Per-player breakdown
 
@@ -212,6 +214,7 @@ Each match is saved under `data/matches/match_<match-id>/` and contains:
 
 | File | Contents |
 |------|----------|
-| `meta.json` | Match metadata: strategies used, seed, team rosters, final score. |
-| `events.jsonl` | One JSON record per tick: player positions, ball state, all actions and their outcomes. Used to compute stats and replay the match. |
+| `meta.json` | Match metadata: strategies used, seed, team rosters, final score. Written last: without it the match is still being played, or was cut off. |
+| `events.jsonl.gz` | The recording: a line of JSON for every tick, with the positions of players and ball and all actions and their outcomes. Statistics and replay come from it. About 1.5 MB for 18 minutes, 7 MB for 90. `zcat` shows it; [Recordings](design.md#recordings) explains it and how to read it in Python. Matches played before have a much larger `events.jsonl`, which still opens everywhere. |
+| `perf.json` | How long the ticks took. |
 | `strategy_team_a.<ext>`, `strategy_team_b.<ext>` | The strategies as they were played, archived for reproducibility. |

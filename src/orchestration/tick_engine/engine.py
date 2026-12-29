@@ -329,7 +329,7 @@ class TickEngine:
             except Exception:
                 pass  # tolerant — header parsing must never break engine init
 
-        # Hand the compiled-and-ready strategy code to the log so serialize()
+        # Hand the compiled-and-ready strategy code to the log so open()
         # can drop a per-match snapshot at <match_dir>/strategy_<team>.py.
         # Without this the API viewer would have to fall back on a global
         # current.py (which gets overwritten between runs and shows the wrong
@@ -342,6 +342,11 @@ class TickEngine:
                 log.set_strategy_codes(dict(team_codes))
             except Exception:
                 pass  # tolerant of mock variations
+
+        # From here on every tick goes to disk: memory stays flat, the browser can
+        # show the match while it runs, and one that is stopped can still be watched.
+        # A disk that cannot be written to ends the match here, not after an hour.
+        log.open(config.output.log_dir)
 
         # Rule 4: start match
         gsm.start_match()
@@ -393,18 +398,8 @@ class TickEngine:
             except Exception:
                 pass  # tolerant of mock variations
 
-        # Persist match data to disk so downstream consumers (HTTP server,
-        # CLI orchestrator) can read events.jsonl +
-        # meta.json. Without this, the browser layer sees nothing and live
-        # LLM seasons produce no observable history. Closes tech-debt #2.
-        if hasattr(log, "serialize"):
-            try:
-                log.serialize(config.output.log_dir)
-            except Exception:
-                # Tolerant of mock variations in unit tests; real MatchLog
-                # raises only on disk I/O failures, which the caller can
-                # observe via missing files.
-                pass
+        # Finish the recording and write meta.json, which says that the match is over.
+        log.serialize(config.output.log_dir)
 
         return log
 
@@ -651,7 +646,7 @@ class TickEngine:
         # so the Event Log can render it. Was previously skipped, which
         # silently dropped OOB rows from the per-tick log (the classifier
         # still saw them, so event_type="oob" appeared in meta — but the
-        # row had no detail in events.jsonl). Fixed 2026-04-23.
+        # row had no detail in the recording). Fixed 2026-04-23.
         # Substitutions come first: they took effect before this tick's play.
         action_record_objects = [
             ActionRecord(player_id="system", team="system",
@@ -693,7 +688,7 @@ class TickEngine:
         log.record_tick(tick_record)
 
         # Collect per-player sandbox timing from MatchSandboxes and record
-        # into the match log for perf.jsonl + meta.json perf_summary.
+        # into the match log for perf.json.
         if hasattr(are, "sandbox") and hasattr(are.sandbox, "drain_exec_times"):
             _tick_total_ms = (_time.perf_counter_ns() - _t0_tick) / 1_000_000
             exec_times = are.sandbox.drain_exec_times()
