@@ -1550,10 +1550,13 @@ def decide(game_state, player_state, history):
             if best is not None:
                 MEM[1], MEM[3] = tick + RUN, best[1]
                 MEM[2] = MEM[1] + T["rest"] * (1.0 if line == "ST" else 0.8) * (1.5 if ba < 0.42 else 1.0) * min(1.0, 0.1 + tempo)
-        if own_ball and adv(pos) > off + 0.05 or adv(pos) > ba + 0.42:
+        if own_ball and adv(pos) > off + 0.022 or adv(pos) > ba + 0.42:
             MEM[1] = 0      # the pass has not come: back onside
         if tick < MEM[1]:
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.1)
+    if own_ball and cid != me_id and adv(pos) > max(off, ba, 0.5) + 0.012 and line in ("ST", "WG", "WM", "AM", "CM"):
+        # offside he is of no use to anybody: back at once, in an arc across the line of the defenders
+        return run(at(max(off, ba, 0.5) - 0.012, pos[1] + (4.0 if pos[1] < bp[1] else -4.0)), 0.62)
     if tick < MEM[25] and cid != me_id and dist(pos, hub) < 25.0:
         # after his throw-in he steps onto the pitch and stays near the line: whoever got the ball can give it back to him
         return go((pos[0] + 0.15 * (hub[0] - d * 5.0 - pos[0]), 4.0 if pos[1] < cy else H - 4.0), 0.3)
