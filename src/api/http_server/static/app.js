@@ -378,8 +378,9 @@ function paintTick(tickIdx, fraction = 0) {
     ctx.fillText(String(num), cx, cy);
 
     // Player name above the dot (only when name is known from roster).
+    // On a small pitch they would cover each other: only the man on the ball.
     const nm = _playerNames[who];
-    if (nm) {
+    if (nm && (cssW >= 520 || playerId === carrier)) {
       const nameY = cy - PLAYER_RADIUS - 4;
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
       ctx.textBaseline = "bottom";
@@ -1467,7 +1468,7 @@ function extractEventRows(allTicksData) {
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
         const target = details.receiver ? ` to ${_label(details.receiver)}`
-          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))} m` : "";
+          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))}\u00a0m` : "";
         rows.push({ tick: t.tick, team, icon: "→",
           label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
@@ -1743,6 +1744,14 @@ function renderScrubMarkers() {
 // Bootstrap — fetch all data on load
 // ============================================================================
 
+// Matches of a competition have long ids: cup-<id>-R1M2, league-<id>-D3M1, series-<id>-m2.
+function _matchTitle(id) {
+  const [, kind, stage, match] = /^(cup|league|series)-.*?-(?:[RD](\d+))?M(\d+)$/i.exec(id) || [];
+  if (!kind) return id || "—";
+  return { cup: `Cup, round ${stage}, match ${match}`, league: `League, matchday ${stage}, match ${match}`,
+           series: `Series, match ${match}` }[kind.toLowerCase()];
+}
+
 function _deriveSeed(matchId) {
   // Match IDs commonly look like "iter11v4_r6_seed600" — pull the trailing seed.
   const m = /seed(\d+)/i.exec(matchId || "");
@@ -1836,7 +1845,8 @@ async function bootstrap() {
     const data = await r.json();
     if (window._pollGen !== myGen) return;
     if (r.status === 202) {
-      matchTitle.textContent = data.match_id;
+      matchTitle.textContent = _matchTitle(data.match_id);
+      matchTitle.title = data.match_id;
       _showWaiting("Looking for the match", data.match_id);
       _pollMatchStatus(data.match_id);
       return;
@@ -1850,7 +1860,8 @@ async function bootstrap() {
       _seed = (meta.seed !== undefined && meta.seed !== null)
         ? String(meta.seed)
         : _deriveSeed(_matchId);
-      matchTitle.textContent = _matchId || "—";
+      matchTitle.textContent = _matchTitle(_matchId);
+      matchTitle.title = _matchId;
       bugSeed.textContent = _seed;
       document.getElementById("match-state").textContent = meta.final_score ? "REPLAY" : "LIVE";
       if (meta.final_score) {

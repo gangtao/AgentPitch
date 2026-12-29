@@ -1829,8 +1829,7 @@
 
     /* ── Team summary table ── */
     .stats-team-section {
-      min-width: 320px;
-      max-width: 420px;
+      width: 380px;
     }
     .stats-section-label {
       font-size: 10px;
@@ -1842,7 +1841,10 @@
     .stats-team-table {
       border-collapse: collapse;
       width: 100%;
+      table-layout: fixed;   /* a long name does not push the numbers away */
     }
+    .stats-team-table th:first-child { width: 44%; }
+    .stats-team-table th { overflow-wrap: anywhere; vertical-align: bottom; }
     .stats-team-table th {
       font-size: 12px;
       color: var(--ink-dimer);
@@ -1907,7 +1909,7 @@
     .stats-player-table {
       border-collapse: collapse;
       width: 100%;
-      min-width: 640px;
+      min-width: 580px;
       table-layout: fixed;   /* both teams have the same columns below each other */
       font-size: 12px;
     }
@@ -2071,10 +2073,13 @@
       .events.collapsed .when-collapsed { writing-mode: horizontal-tb; }
     }
 
-    /* Narrow windows and phones: the players below the team totals, sideways if they must */
+    @media (max-width: 1240px) {
+  .stats-team-section { width: 300px; }
+}
+/* Narrow windows and phones: the players below the team totals, sideways if they must */
     @media (max-width: 760px) {
       .stats-panel-body { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-      .stats-team-section { min-width: 0; }
+      .stats-team-section { width: auto; }
       .stats-team-table { width: 100%; }
       .stats-players-section { overflow-x: auto; }
     }
@@ -4218,8 +4223,9 @@ function paintTick(tickIdx, fraction = 0) {
     ctx.fillText(String(num), cx, cy);
 
     // Player name above the dot (only when name is known from roster).
+    // On a small pitch they would cover each other: only the man on the ball.
     const nm = _playerNames[who];
-    if (nm) {
+    if (nm && (cssW >= 520 || playerId === carrier)) {
       const nameY = cy - PLAYER_RADIUS - 4;
       ctx.font = "500 10px 'Space Grotesk', -apple-system, sans-serif";
       ctx.textBaseline = "bottom";
@@ -5305,7 +5311,7 @@ function extractEventRows(allTicksData) {
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
         const target = details.receiver ? ` to ${_label(details.receiver)}`
-          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))} m` : "";
+          : pos && from ? `, ${Math.round(Math.hypot(pos[0] - from[0], pos[1] - from[1]))}\u00a0m` : "";
         rows.push({ tick: t.tick, team, icon: "→",
           label: `${details.header ? "HEADED PASS" : details.loft ? "LOFTED PASS" : "PASS"} by ${_label(pid)}${target}`,
           cls: "ev-pass" });
@@ -5581,6 +5587,14 @@ function renderScrubMarkers() {
 // Bootstrap — fetch all data on load
 // ============================================================================
 
+// Matches of a competition have long ids: cup-<id>-R1M2, league-<id>-D3M1, series-<id>-m2.
+function _matchTitle(id) {
+  const [, kind, stage, match] = /^(cup|league|series)-.*?-(?:[RD](\d+))?M(\d+)$/i.exec(id) || [];
+  if (!kind) return id || "—";
+  return { cup: `Cup, round ${stage}, match ${match}`, league: `League, matchday ${stage}, match ${match}`,
+           series: `Series, match ${match}` }[kind.toLowerCase()];
+}
+
 function _deriveSeed(matchId) {
   // Match IDs commonly look like "iter11v4_r6_seed600" — pull the trailing seed.
   const m = /seed(\d+)/i.exec(matchId || "");
@@ -5597,7 +5611,8 @@ function startFromData(meta, ticks) {
   _seed = (meta.seed !== undefined && meta.seed !== null)
     ? String(meta.seed)
     : _deriveSeed(_matchId);
-  matchTitle.textContent = _matchId || '—';
+  matchTitle.textContent = _matchTitle(_matchId);
+  matchTitle.title = _matchId;
   bugSeed.textContent = _seed;
 
   if (meta.final_score) {

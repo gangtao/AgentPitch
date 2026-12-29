@@ -38,7 +38,7 @@ def test_a_pass_names_the_man_it_is_for():
 
 
 def test_a_pass_for_nobody_says_how_far_it_goes():
-    assert _labels(_act("leo", "Pass", landing_pos=[40, 30], loft=8), positions={"leo": [10, 30]}) == ["LOFTED PASS by LEO, 30 m"]
+    assert _labels(_act("leo", "Pass", landing_pos=[40, 30], loft=8), positions={"leo": [10, 30]}) == ["LOFTED PASS by LEO, 30\u00a0m"]
 
 
 def test_a_foul_is_one_event_with_both_men():

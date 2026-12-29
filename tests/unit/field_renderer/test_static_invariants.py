@@ -150,3 +150,16 @@ def test_the_scoreboard_names_the_strategy_and_its_model():
     assert text("{name: 'press', provider: 'manual', model: 'hand-written', language: 'python'}") == "press"
     assert text("{name: 'press', provider: 'x', model: 'some-model'}") == "press · some-model"
     assert text("undefined") == ""
+
+
+def test_a_match_of_a_competition_has_a_readable_title():
+    quickjs = pytest.importorskip("quickjs")
+    code = [_between(p, "function _matchTitle(id) {", "function _deriveSeed") for p in (STATIC / "app.js", VIEWER)]
+    assert code[0] == code[1]
+    context = quickjs.Context()
+    context.eval(code[0])
+    title = lambda match_id: context.eval(f"_matchTitle('{match_id}')")  # noqa: E731
+    assert title("cup-20260102-0304-ab12cd-R1M2") == "Cup, round 1, match 2"
+    assert title("league-20260102-0304-ab12cd-D3M1") == "League, matchday 3, match 1"
+    assert title("series-20260102-0304-m2") == "Series, match 2"
+    assert title("m1") == "m1"
