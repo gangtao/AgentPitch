@@ -383,7 +383,7 @@ function _getDefaultValue(key) {
     half_time_pause_ticks: 60,
     reference_minutes: 18,
     goals_level: 1,
-    min_player_separation: 1.0,
+    min_player_separation: 0.6,
     offside_enabled: true,
     fouls_enabled: true,
     tackle_foul_base: 0.2,

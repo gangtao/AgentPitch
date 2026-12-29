@@ -219,7 +219,7 @@ class SimulationConfig(BaseModel):
     # Minimum distance between any two players, enforced post-movement-commit
     # in ARE Phase 4 (per ADR-0017). Default 1.0u ≈ 1m on the 100m-wide field
     # — matches real footballer diameter. Set to 0.0 to disable separation.
-    min_player_separation: float = Field(default=1.0, ge=0.0, le=5.0)
+    min_player_separation: float = Field(default=0.6, ge=0.0, le=5.0)
 
     # ADR-0018 (2026-04-22): realism-pass tuning knobs.
     # Pass landing deviation max at skill=1; scaled down for higher skill via
