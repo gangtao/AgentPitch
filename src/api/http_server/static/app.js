@@ -629,7 +629,7 @@ function _paint3D(tickIdx, fraction) {
 }
 
 _setRadar(_radar);
-try { if (localStorage.getItem("agentpitch.view") === "3d") _setView(true); } catch { /* private mode */ }
+try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
 function _setFeedCollapsed(collapsed) {
