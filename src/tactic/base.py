@@ -322,7 +322,7 @@ def decide(game_state, player_state, history):
     # With nearly all of them behind the ball there is nothing to hurry for: keep it, look for the gap. With a few of
     # them caught in front of it every second counts.
     block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > min(ba, 0.72)]) - 5.0) / 3.0)) * (1.0 - 0.5 * stale) if attacking else 0.0
-    hold = T["hold"] * (1.0 + 0.8 * near) * (1.0 - 0.6 * stale * (1.0 - 0.7 * near)) * (1.0 + 0.9 * block)
+    hold = T["hold"] * (1.0 + 0.8 * near) * (1.0 - 0.6 * stale * (1.0 - 0.7 * near)) * (1.0 + (0.9 - 0.4 * near) * block)
     if quiet:
         MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
     # Most of a match is walking and jogging. Away from the ball nobody sprints, unless the way to a goal is open.
@@ -499,7 +499,7 @@ def decide(game_state, player_state, history):
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
                 loss = cost(lead) * (1.0 - 0.5 * max(0.0, 1.0 - min(lead[1], H - lead[1]) / 10.0)) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
-                u = prob * (gain * (1.0 - (0.75 + 0.2 * near) * block) + hold) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
+                u = prob * (gain * (1.0 - (0.75 + 0.15 * near) * block) + hold) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (1.8 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
                 if q == MEM[10] and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
