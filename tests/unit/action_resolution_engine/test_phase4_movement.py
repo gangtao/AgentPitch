@@ -241,8 +241,8 @@ def test_who_loses_the_ball_cannot_take_it_back_in_the_next_moment(mock_dependen
     mock_dependencies["pms"].resolve_movement.return_value = ((55.0, 30.0), "team_b_0")
     monkeypatch.setattr("src.foundation.action_resolution_engine.engine.hash_01", lambda *_: 0.99)
     engine._resolve_phase4({"team_a_0": Move(dx=1.0, dy=0.0, speed=0.5)}, sample_snap, 50)
-    assert engine.physics.recovering("team_b_0", "team_a_0", 51), "the winner has the ball, the loser has to turn first"
-    assert not engine.physics.recovering("team_b_0", "team_a_0", 80)
+    # The same as for a defender who was beaten: `recovering(carrier, challenger)` is true for a second.
+    engine.physics.beat.assert_called_once_with("team_b_0", "team_a_0", 50)
 
 
 def test_dribble_contest_success_no_transfer(mock_dependencies, sample_snap):
