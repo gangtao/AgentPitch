@@ -1120,7 +1120,7 @@ def decide(game_state, player_state, history):
             keepup = 0.95
             if rival is not None and ahead < 5.0:
                 mine = ((player_state["dribbling"] + player_state["speed"]) / 2.0) ** 2.5
-                duel = mine / (mine + rival["strength"] ** 2.5)
+                duel = mine / (mine + (1.2 * rival["strength"]) ** 2.5)
                 keepup = duel + (0.95 - duel) * ahead / 5.0
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
             if launch > 0.25 and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):
@@ -1136,7 +1136,7 @@ def decide(game_state, player_state, history):
             carry += (0.03 if ahead < 7.0 else 0.012) * (T["dribble"] - 1.0)      # told to take people on, or not to
             free = max(0.0, min(1.0, (min(press, ahead) - 5.0) / 4.0)) * calm if line in ("CB", "FB", "WB", "DM", "CM") and adv(pos) < 0.62 else 0.0
             carry += (0.006 + 0.012 * stale) * free      # nobody attacks him: he brings it forward until somebody has to leave his man
-            carry += slip(1) - 0.004 * max(0, crowded - 1) - 0.4 * peril(pos)
+            carry += slip(1) - 0.012 * max(0, crowded - 1) - 0.4 * peril(pos)
             carry -= 0.02 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
                 away = clearance()

@@ -60,6 +60,7 @@ PRESSURE_RADIUS = 3.0
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
 # How much easier scoring is at the reference length, and how that changes with the length.
+POKE = 1.2      # getting a toe to the ball is easier than keeping it: half of all real take-ons fail
 FINISHING = 6.4
 FINISHING_BY_LENGTH = 1.8
 PASS_PRESSURE_RANGE = 3.0
@@ -1362,7 +1363,7 @@ class ActionResolutionEngine:
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
             defender_power = (defender["strength"] * self._injury_factor(defender)
-                              * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target))
+                              * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target) * POKE)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
