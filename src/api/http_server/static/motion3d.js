@@ -164,6 +164,7 @@ window.Motion3D = (function () {
   function create({ rate = 10, tallOf = () => BODY, keeper = (pid) => /_0$/.test(pid) } = {}) {
     let source = null, count = 0, acts = {}, throws = [], holds = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
+    let shown = { now: -99, at: null, who: null }, slide = { now: -99, gap: [0, 0, 0] };    // where it was drawn last, and at whose feet
     let state = {};                   // what has built up per player: heading, stride, speed
 
     // Value at `off` on a list of [time, value] corners.
@@ -206,7 +207,9 @@ window.Motion3D = (function () {
                     scorer: other === d.scored_by });
             }
           }
-          if (d.dribble_target) add(d.dribble_target, { kind: "lunge", tick, to: 6 });
+          // Where the ball was when he went for it: his foot has to get there.
+          const was = (ticks[Math.max(0, i - 1)] || t).ball_position || t.ball_position;
+          if (d.dribble_target) add(d.dribble_target, { kind: "lunge", tick, to: 7, ball: was });
           if (d.goalkeeper_save && at[pid]) {
             // He faces where the shot comes from until he is up again.
             const before = ticks[Math.max(0, i - 6)].ball_position || t.ball_position;
@@ -253,7 +256,7 @@ window.Motion3D = (function () {
             if (held && held.pid === pid) held.until = tick - 0.5;
             if (a.action === "Shoot") struck = tick;
           } else if (a.action === "Tackle") {
-            add(pid, { kind: d.push ? "shove" : a.result === "foul" ? "slide" : "lunge", tick, to: 7 });
+            add(pid, { kind: d.push ? "shove" : a.result === "foul" ? "slide" : "lunge", tick, to: 7, ball: was });
           }
         }
         if (held) {
@@ -345,6 +348,7 @@ window.Motion3D = (function () {
       }
       if (act && act.kind === "dive") want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       if (act && act.kind === "block") want = looking;
+      if (act && act.kind === "lunge" && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
       const fresh = () => ({ heading: want, phase: (pid.charCodeAt(pid.length - 1) * 0.37) % 1, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
                              vx: m.vx, vy: m.vy, ax: 0, ay: 0, turning: 0, speed });
       let st = state[pid] || (state[pid] = fresh());
@@ -486,7 +490,7 @@ window.Motion3D = (function () {
         kick: () => curve([[-3.5 - act.power, 0], [-1.8 - 0.5 * act.power, 1], [2.5, 1], [6.5, 0]], off),
         header: () => curve([[-6, 0], [-3.5, 1], [3, 1], [6, 0]], off),
         throw: () => curve([[-9, 0], [-7, 1], [2, 1], [5, 0]], off),
-        lunge: () => curve([[-2.5, 0], [0, 1], [2, 1], [6, 0]], off),
+        lunge: () => curve([[-3, 0], [-0.3, 1], [1.5, 1], [7, 0]], off),
         slide: () => curve([[-3, 0], [0, 1], [4, 1], [7, 0]], off),
         block: () => curve([[-4, 0], [-1, 1], [3, 1], [8, 0]], off),
         dive: () => curve([[-3.5, 0], [-0.4, 1], [10, 1], [19, 0]], off),
@@ -533,8 +537,22 @@ window.Motion3D = (function () {
         }
         limbs(legs, 0, w, { thigh: 0.35, knee: 0.25 }); limbs(legs, 1, w, { thigh: -0.3, knee: 0.2 });
         blend(out, "lean", curve([[-4, 0], [-1.5, -0.3], [1, 0.25]], off), w);
-      } else if (act.kind === "lunge" || act.kind === "slide") {
-        const low = act.kind === "slide";
+      } else if (act.kind === "lunge") {
+        // A standing tackle: down on the bent standing leg, the other one stretched to the ball with the foot across it,
+        // the body side-on over it and the arms out. What his leg is too short for he makes up with a step.
+        const dx = act.ball[0] - m.x, dy = act.ball[1] - m.y, metres = clamp(Math.hypot(dx, dy), 0.35, 1.7);
+        const to = angle(st.heading, Math.atan2(dy, dx)), far = Math.min(metres, 0.8), step = metres - far;
+        if (act.foot === undefined) act.foot = to < 0 ? 0 : 1;
+        const kicks = act.foot, stands = 1 - kicks, side = kicks ? 1 : -1, down = HIP_STANDING - 0.24;
+        const leg = reach(far * Math.cos(to), far * Math.sin(to), down - ANKLE - 0.03), other = reach(-0.16, -side * 0.12, down - ANKLE);
+        limbs(legs, kicks, w, { thigh: leg.thigh, knee: leg.knee, out: leg.out, foot: -0.15 });
+        limbs(legs, stands, w, { thigh: other.thigh, knee: other.knee, out: other.out, foot: 0.35 });
+        limbs(arms, kicks, w, { up: -0.35, elbow: 0.5, out: 0.85 }); limbs(arms, stands, w, { up: 0.55, elbow: 0.7, out: 0.75 });
+        blend(out, "lean", 0.34, w); blend(out, "twist", -0.3 * side, w);
+        out.nod = mix(out.nod, 0.35, w);
+        out.step = [step * w * dx / Math.max(0.01, Math.hypot(dx, dy)), step * w * dy / Math.max(0.01, Math.hypot(dx, dy))];
+      } else if (act.kind === "slide") {
+        const low = true;
         // Sliding he sits on the folded leg, stretches the other one and props himself up with a hand.
         limbs(legs, 1, w, { thigh: low ? 1.4 : 0.8, knee: low ? 0.1 : 0.25 });
         limbs(legs, 0, w, low ? { thigh: 1.15, knee: 2.45, out: -0.5 } : { thigh: -0.35, knee: 0.65 });
@@ -620,7 +638,12 @@ window.Motion3D = (function () {
       for (const pid of Object.keys(ticks[idx].player_positions || {})) spots[pid] = spot(ticks, idx, fraction, pid);
       for (const pid in spots) {
         const m = spots[pid];
-        players[pid] = { x: m.x, y: m.y, vx: m.vx, vy: m.vy, pose: pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession) };
+        const pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
+        // Not into the other man: his leg goes past him, his body does not.
+        let step = pose_.step || [0, 0];
+        const free = (k) => Object.keys(spots).every((id) => id === pid || Math.hypot(m.x + k * step[0] - spots[id].x, m.y + k * step[1] - spots[id].y) > 0.62);
+        if (step[0] || step[1]) step = [1, 0.75, 0.5, 0.25].filter(free).concat(0).slice(0, 1).flatMap((k) => [k * step[0], k * step[1]]);
+        players[pid] = { x: m.x + step[0], y: m.y + step[1], vx: m.vx, vy: m.vy, pose: pose_ };
       }
       const put = (pid, ahead, z, right = 0) => {
         const p = players[pid], h = p.pose.heading;
@@ -660,6 +683,15 @@ window.Motion3D = (function () {
         at = ball.map((v, k) => v + gap[k]);
       }
       aside = { now, gap };
+      // From one man's foot to the other's it rolls: it does not jump.
+      const since = now - shown.now, who = at === ball ? null : carrier;
+      if (since < 0 || since > 4) slide = { now: -99, gap: [0, 0, 0] };
+      else if (who && who !== shown.who && shown.at && Math.hypot(shown.at[0] - at[0], shown.at[1] - at[1]) < 3) {
+        slide = { now: shown.now, gap: shown.at.map((v, k) => v - at[k]) };
+      }
+      const left = who ? Math.exp(-Math.max(0, now - slide.now) / 1.3) : 0;
+      if (left > 0.02) at = at.map((v, k) => v + slide.gap[k] * left);
+      shown = { now, at, who };
       return { players, ball: at };
     }
 
