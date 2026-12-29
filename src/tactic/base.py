@@ -517,7 +517,8 @@ def decide(game_state, player_state, history):
             ahead_, across = {30.0: (41.0, 23.0), 50.0: (30.0, 36.0), 75.0: (12.0, 45.0)}[wide_]
             t = (pos[0] + d * ahead_, pos[1] + s_ * across)
             t = (t[0], max(0.0, min(H, t[1])))
-            win = (0.3 + 0.02 * min(8.0, near_opp(t))) * (1.0 - smothered(t))
+            # a long clearance finds a team-mate about once in ten times; a third of them go out
+            win = (0.04 + 0.015 * min(8.0, near_opp(t))) * (1.0 - smothered(t))
             kinds.append((win * (value(t) + 0.5 * T["hold"]) - (1.0 - win) * 0.5 * cost(t) + 0.02 * alarm - smothered(t) * (0.03 + 0.7 * peril(pos)) + slip(2 + k), Clear(angle=s_ * wide_, power=18)))
         line_ = H / 2.0 - abs(pos[1] - cy)
         if line_ < 8.0 and press_me < 2.6 and adv(pos) < 0.75:
