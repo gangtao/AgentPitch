@@ -52,12 +52,12 @@ RUN_UP_TICKS = 8
 RESTART_GRACE_TICKS = 100
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
-# A longer match has more challenges, but far from in proportion: teams keep the
-# ball more calmly. The foul chance falls with this power of the length.
-FOULS_BY_LENGTH = 0.15
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
+# How much easier scoring is at the reference length, and how that changes with the length.
+FINISHING = 8.5
+FINISHING_BY_LENGTH = 1.8
 PASS_PRESSURE_RANGE = 3.0
 # Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
 CLEAR_BASE_DISTANCE = 20.0
@@ -71,6 +71,23 @@ LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared
 def _force(tackle: Any) -> float:
     """How hard a tackle is, within what is possible."""
     return max(0.2, min(1.5, tackle.force)) if _is_finite_number(tackle.force) else 1.0
+
+
+def _challenge_risk(defender: dict, carrier: dict, rate: float) -> float:
+    """How easily a challenge becomes a foul, 1.0 on average.
+
+    From behind the man is between the defender and the ball; from the front the
+    ball comes first. Whoever arrives fast cannot pull out, and nobody can who is
+    still a step away.
+    """
+    v, w = ([rate * c for c in p.get("velocity") or (0.0, 0.0)] for p in (carrier, defender))      # m/s
+    away = (defender["position"][0] - carrier["position"][0], defender["position"][1] - carrier["position"][1])
+    speed, reach = math.hypot(v[0], v[1]), math.hypot(*away)
+    front = 0.0
+    if speed > 0.5 and reach > 0.05:
+        front = (away[0] * v[0] + away[1] * v[1]) / (speed * reach) * min(1.0, speed / 3.0)
+    lunge = math.hypot(w[0] - v[0], w[1] - v[1])
+    return (1.0 - 0.6 * front) * (0.7 + 0.1 * min(lunge, 9.0)) * (0.75 + 0.2 * min(reach, 2.5))
 
 
 def _player_available(player: Any) -> bool:
@@ -691,6 +708,21 @@ class ActionResolutionEngine:
         if reference <= 0.0 or not isinstance(minutes, (int, float)) or minutes <= 0:
             return 1.0
         return max(0.1, min(2.0, reference / minutes))
+
+    def _finishing(self) -> float:
+        """How much easier it is to score than in a real match (issue #319).
+
+        Players and ball move as in reality, so a short match has fewer chances
+        than 90 minutes. It should still bring as many goals. This is the only
+        number that sees to that: above 1 shots go nearer to where they were
+        aimed and keepers save fewer of them.
+        """
+        level = self._sim_float("goals_level", 1.0)
+        reference = self._sim_float("reference_minutes", 0.0)
+        minutes = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "duration_minutes", None)
+        if reference <= 0.0 or not isinstance(minutes, (int, float)) or minutes <= 0:
+            return level
+        return level * FINISHING * max(0.15, min(4.0, reference / minutes)) ** FINISHING_BY_LENGTH
 
     def _pass_max_deviation(self) -> float:
         return self._sim_float("pass_max_deviation", 8.0)
@@ -1323,6 +1355,7 @@ class ActionResolutionEngine:
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
                               * self._injury_factor(carrier))
             attacker_power *= self.physics.running_control(pid, carrier)
+            attacker_power *= self.physics.shielding(carrier, defender)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
             defender_power = (defender["strength"] * self._injury_factor(defender)
@@ -1543,7 +1576,7 @@ class ActionResolutionEngine:
             shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
             # A shot is hit through the run more often than a pass, so it suffers less.
             rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
-            shot_spread *= 1.0 + 0.3 * (rush - 1.0)
+            shot_spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.5
             angular_spread = shot_spread * self._shot_max_angle()
             skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
 
@@ -1688,7 +1721,8 @@ class ActionResolutionEngine:
             # the tackler's `offensive` rating (neutral at 10).
             if self._fouls_enabled():
                 foul_prob = self._foul_probability(
-                    self._tackle_foul_base(), tackler_id, _force(action) ** 2)
+                    self._tackle_foul_base(), tackler_id,
+                    _force(action) ** 2 * _challenge_risk(players_by_id[tackler_id], players_by_id[target_id], self._ticks_per_second()))
                 foul_draw = hash_01(self.gsm.seed, tick, tackler_id, "foul")
                 if foul_draw < foul_prob:
                     self._resolve_foul(tackler_id, target_id, snap, tick,
@@ -1774,11 +1808,14 @@ class ActionResolutionEngine:
 
     def _foul_probability(self, base: float, pid: str, force: float) -> float:
         """Chance that this player's challenge is a foul: his own aggression
-        counts, and how hard he chose to go in."""
+        counts, how hard he chose to go in, and from where and how fast.
+
+        It does not depend on the length of the match: a short match simply has
+        fewer fouls."""
         offensive = self.gsm.build_player_state(pid).get("offensive", 10)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        return base * force * (offensive / 10.0) * min(1.0, self._match_scale()) ** FOULS_BY_LENGTH
+        return base * force * (offensive / 10.0)
 
     def _foul_beaten_defenders(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
         """A defender who has just been dribbled past sometimes brings the man down, seldom if he did not tackle."""
@@ -1795,7 +1832,8 @@ class ActionResolutionEngine:
                 continue
             tackle = actions.get(defender)
             force = _force(tackle) ** 2 if isinstance(tackle, Tackle) else LETS_HIM_GO
-            chance = self._foul_probability(base, defender, force)
+            risk = _challenge_risk(snap["players"][defender], snap["players"][carrier], self._ticks_per_second())
+            chance = self._foul_probability(base, defender, force * risk)
             if hash_01(self.gsm.seed, tick, defender, "foul_beaten") < chance:
                 self._resolve_foul(defender, carrier, snap, tick, records)
 

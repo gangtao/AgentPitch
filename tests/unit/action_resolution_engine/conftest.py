@@ -18,6 +18,7 @@ def _quiet_physics(engine):
     physics.dead_ball.return_value = None
     physics.running_control.return_value = 1.0
     physics.footing.return_value = 1.0
+    physics.shielding.return_value = 1.0
     physics.kick_error.return_value = 1.0
     physics.inspired.return_value = False
     physics.recovering.return_value = False

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from src.core.game_state_manager import GameStateManager
-from src.foundation.action import Pass
+from src.foundation.action import Clear, Pass
 from src.foundation.config_models import (
     MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig,
 )
@@ -116,3 +116,15 @@ def test_configured_attributes_reach_the_strategies(tmp_path):
     for view in (gsm.build_player_state("team_a_4"), snap["players"]["team_a_4"]):
         assert (view["height_cm"], view["jumping"], view["heading"]) == (196, 17, 19)
     assert snap["field"]["crossbar_height"] == 2.0
+
+
+def test_two_team_mates_do_not_head_the_same_ball_at_once(build):  # noqa: F811
+    """The second one has no time to react to the header next to him (#319)."""
+    for seed in range(40):
+        gsm, are, sandbox = build(seed=seed)
+        _place(gsm, team_b_2=(94.0, 30.0), team_b_3=(94.6, 30.4))
+        _loose_ball(gsm, are, (92.0, 24.0), (4.0, 12.0), height=2.3, vertical=0.5, by="team_a_4")
+        for pid in ("team_b_2", "team_b_3"):
+            sandbox.actions[pid] = Clear(angle=20.0, power=18)
+        heads = [tick for tick in range(1, 8) for pid, r in are.resolve_tick(tick, []).items() if pid.startswith("team_b") and r.get("header")]
+        assert len(heads) < 2 or heads[1] - heads[0] > 2, (seed, heads)
