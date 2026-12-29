@@ -321,7 +321,7 @@ def decide(game_state, player_state, history):
     stale = max(0.0, min(1.0, (tick - MEM[22] - 30.0 - 70.0 * T["keep"]) / 110.0)) if attacking and ba < 0.8 and not quiet else 0.0
     # With nearly all of them behind the ball there is nothing to hurry for: keep it, look for the gap. With a few of
     # them caught in front of it every second counts.
-    block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > ba]) - 6.0) / 3.0)) * (1.0 - stale) if attacking else 0.0
+    block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > min(ba, 0.72)]) - 6.0) / 3.0)) * (1.0 - stale) if attacking else 0.0
     hold = T["hold"] * (1.0 - 0.5 * near) * (1.0 - 0.6 * stale) * (1.0 + 0.5 * block)
     if quiet:
         MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
