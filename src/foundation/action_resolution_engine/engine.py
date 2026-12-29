@@ -1391,6 +1391,8 @@ class ActionResolutionEngine:
             if draw >= prob:  # FAIL → defender steals
                 poked = self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
+                # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
+                self.physics.beat(dribble_target, pid, tick)
                 if poked:
                     self.gsm.update_ball_velocity(poked)
                     self._last_touching_team = defender["team"]
