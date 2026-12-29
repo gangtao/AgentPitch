@@ -13,12 +13,13 @@ import logging
 import math
 from typing import Any
 
+from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
 from src.foundation.action_resolution_engine import set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 from src.core.injury_model import (
-    CHALLENGE_FORCE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
+    CHALLENGE_FORCE, NONE, SPRINT_SPEED, performance_factor, roll_injury, vulnerability,
 )
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,6 @@ def expected_goals(distance: float, mouth_angle: float) -> float:
     scored goals agree. About 0.19 from the penalty spot, 0.09 at the edge of
     the area and 0.03 from 25 u, close to reported open-play values.
     """
-    import math
     logit = -1.45 - 0.0925 * distance + 1.56 * mouth_angle
     return 1.0 / (1.0 + math.exp(-logit))
 
@@ -115,7 +115,6 @@ def _is_finite_number(value: Any) -> bool:
     numeric validation with this before math.isfinite(), which raises TypeError
     on non-real inputs. bool is excluded — it is not a meaningful coordinate.
     """
-    import math
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
@@ -454,8 +453,6 @@ class ActionResolutionEngine:
             - validated_actions: Dict mapping player_id to validated Action objects
             - validation_reasons: Dict mapping player_id to reason string for logging
         """
-        from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
-
         validated: dict[str, Any] = {}
         reasons: dict[str, str] = {}
         carrier_id = snap["ball"].get("carrier_id")
@@ -940,6 +937,8 @@ class ActionResolutionEngine:
             if not isinstance(live, dict):
                 return 1.0
             player = live
+        if player.get("injury_severity", NONE) == NONE:
+            return 1.0      # nearly everybody, nearly always
         return performance_factor(
             player,
             self._sim_float("injury_knock_factor", 0.90),
@@ -960,8 +959,6 @@ class ActionResolutionEngine:
         A major injury stops play with a dropped ball (Law 8) unless this
         tick already ended in a restart or a goal.
         """
-        from src.foundation.action import Move
-
         if not self._sim_flag("injuries_enabled"):
             return
         self.gsm.recover_knocks(tick)
@@ -1085,8 +1082,6 @@ class ActionResolutionEngine:
         The taker goes to the ball, opponents leave the exclusion zone. Everything else a player does is up to his strategy (#287).
         Returns {pid: (Move, reason)}.
         """
-        from src.foundation.action import Move
-
         moves: dict[str, tuple[Any, str]] = {}
         if self._restart_exclusion is not None:
             spot, team, radius = self._restart_exclusion
@@ -1113,8 +1108,6 @@ class ActionResolutionEngine:
 
     def _taker_move(self, taker: dict, field: dict, tick: int) -> Any:
         """He goes to the ball and stands there. If there is time he steps back for his run-up and starts it when he may kick."""
-        from src.foundation.action import Move
-
         walk = self._restart_walk
         spot = walk["spot"]
         ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
@@ -1133,16 +1126,12 @@ class ActionResolutionEngine:
 
     @staticmethod
     def _walk_to(player: dict, spot: tuple[float, float]) -> Any:
-        from src.foundation.action import Hold, Move
-
         dx, dy = spot[0] - player["position"][0], spot[1] - player["position"][1]
         away = math.hypot(dx, dy)
         return Hold() if away < 0.3 else Move(dx=dx, dy=dy, speed=max(0.15, min(1.0, away / 4.0)))
 
     def _penalty_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
         """Law 14: everyone but the taker and the keeper stays out of the area."""
-        from src.foundation.action import Hold, Move
-
         goal_x, mark = self._penalty["goal_x"], self._penalty["mark"]
         upfield = 1.0 if mark[0] > goal_x else -1.0
         moves: dict[str, tuple[Any, str]] = {}
@@ -1173,8 +1162,6 @@ class ActionResolutionEngine:
         The engine's own choice only stands while nobody asks. Of several, the
         nearest goes, but a man who asked before and still asks keeps the ball.
         """
-        from src.foundation.action import Take
-
         walk = self._restart_walk
         if walk is None or self._restart is None:
             return
@@ -1193,8 +1180,6 @@ class ActionResolutionEngine:
 
     def _watch_penalty_keeper(self, actions: dict[str, Any], snap: dict) -> None:
         """Where the keeper throws himself: a run along his line. Standing still, he waits for the kick."""
-        from src.foundation.action import Move
-
         keeper = (self._penalty or {}).get("keeper")
         if keeper is None:
             return
@@ -1309,8 +1294,6 @@ class ActionResolutionEngine:
         Returns:
             Set of defender player_ids that were targeted by dribble contests
         """
-        from src.foundation.action import Move
-
         # Players reach every part of the pitch, whatever its size.
         field = snap.get("field")
         pitch_w = field.get("width", 100.0) if isinstance(field, dict) else 100.0
@@ -1419,8 +1402,6 @@ class ActionResolutionEngine:
 
         Updates `move_results` in place with where everyone really ends up.
         """
-        from src.foundation.action import Clear, Pass, Shoot, Tackle
-
         intents = {}
         for pid, (target, _) in move_results.items():
             pos = snap["players"][pid]["position"]
@@ -1461,9 +1442,6 @@ class ActionResolutionEngine:
         Returns:
             Dict mapping player_id to ball action record dict with action details
         """
-        from src.foundation.action import Clear, Pass, Shoot
-        import math
-
         if current_carrier is None:
             return {}
 
@@ -1659,8 +1637,6 @@ class ActionResolutionEngine:
         Returns:
             Dict mapping player_id to tackle record dict with action details
         """
-        from src.foundation.action import Tackle
-
         # Per simulation config (was hard-coded 1.5u). Default 2.0u — see
         # SimulationConfig.tackle_range comment + tech-debt register.
         TACKLE_RANGE = self._tackle_range()
@@ -1819,8 +1795,6 @@ class ActionResolutionEngine:
 
     def _foul_beaten_defenders(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
         """A defender who has just been dribbled past sometimes brings the man down, seldom if he did not tackle."""
-        from src.foundation.action import Tackle
-
         if not self._fouls_enabled():
             return
         base = self._sim_float("beaten_foul_base", 0.40)
@@ -2010,8 +1984,6 @@ class ActionResolutionEngine:
 
     @staticmethod
     def _valid_touch(touch: Any) -> bool:
-        from src.foundation.action import Clear, Pass, Shoot
-
         if isinstance(touch, (Shoot, Clear)):
             return _is_finite_number(touch.angle)
         return (isinstance(touch, Pass) and isinstance(touch.target_pos, (tuple, list))

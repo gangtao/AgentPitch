@@ -635,16 +635,15 @@ class TickEngine:
         # Build player positions dict for TickRecord
         # Skip ARE-injected synthetic "system" key (engine.py:577, 643 use it
         # for ball-pickup/goal events that have no responsible player).
-        # build_player_state would KeyError on it.
         player_positions = {}
         player_teams = {}
         for player_id in action_records.keys():
             if player_id == "system":
                 continue
-            player_state = gsm.build_player_state(player_id)
-            pos = player_state["position"]
+            player = gsm.state.players[player_id]
+            pos = player["position"]
             player_positions[player_id] = [pos[0], pos[1]]  # tuple to list
-            player_teams[player_id] = player_state["team"]
+            player_teams[player_id] = player["team"]
 
         # Convert action_records dict values to ActionRecord objects.
         # The synthetic "system" record (emitted by ARE Phase 7 for OOB
