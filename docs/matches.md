@@ -155,6 +155,7 @@ Each entry shows the minute (point at it for the tick), the acting team and play
 | `FOUL by Hillcrest #4 on Riverside #8 — free kick by Riverside #6` | A foul, with any card, and who takes the free kick. |
 | `FOUL by Hillcrest #4 on Riverside #9 → PENALTY: Riverside #9 to take` | Everyone leaves the area, then `PENALTY by Riverside #9` follows. |
 | `CORNER by Riverside #3 from bottom-right` | A corner kick awarded to Riverside. |
+| `Hillcrest #1 held the ball for more than eight seconds — CORNER (Riverside)` | A goalkeeper kept the ball in his hands for too long. |
 | `GOAL KICK by Hillcrest #1` | Goal kick taken by Hillcrest's goalkeeper. |
 
 The filter buttons at the top of the feed (**ALL** and the names of the two teams) let you focus on events for one team only. The counter shows how many events are loaded out of the total (e.g. `1157 / 1157`).

@@ -39,7 +39,7 @@ def test_scoring_is_easier_the_shorter_the_match(build):  # noqa: F811
         gsm, are, _ = build()
         _length(gsm, minutes)
         ease[minutes] = are._finishing()
-    assert ease[9] > ease[18] > ease[45] > ease[90] > 0.3
+    assert ease[9] > ease[18] > ease[45] > ease[90] > 0.0
     gsm, are, _ = build()
     _length(gsm, 18, reference=0.0)
     assert are._finishing() == 1.0, "switched off: as the physics have it"

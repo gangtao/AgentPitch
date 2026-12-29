@@ -307,6 +307,7 @@ class TestAC10BallState:
             "height": 0.0,
             "vertical_velocity": 0.0,
             "carrier_id": None,
+            "in_hands": False,
             "possession": None,
             "path": [],
         }

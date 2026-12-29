@@ -460,6 +460,7 @@ const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
 let _view3D = false;
 const _motion = window.Motion3D.create({
   tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 1.8,
+  keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
@@ -1394,6 +1395,11 @@ function extractEventRows(allTicksData) {
             kicker ? tr("event.free_kick_by", { who: _label(kicker) }) : tr("event.free_kick_to", { team: _teamName(restartTeam) })), cls: "ev-offside" });
         continue;
       }
+      if (details.held_too_long) {
+        rows.push({ tick: t.tick, team: details.restart_team, icon: "🚩", kind: "corner", cls: "ev-oob",
+          label: _joined(tr("event.held_too_long", { who: _label(details.held_too_long) }), tr("event.corner_to", { team: _teamName(details.restart_team) })) });
+        continue;
+      }
       if (details.out_of_bounds) {
         const restart = details.restart_type;
         const restartTeam = details.restart_team;
@@ -1719,6 +1725,9 @@ function _indexStops(ticks) {
       } else if (d.out_of_bounds) {
         stop.what = tr(d.over_bar ? "stop.over_bar" : "stop.out");
         stop.whistle = false;
+      } else if (d.held_too_long) {
+        stop.what = tr("stop.held_too_long");
+        stop.who = _label(d.held_too_long);
       } else if (d.injury_stoppage) {
         stop.what = tr("stop.injury");
         stop.who = _label(d.injured_player);
