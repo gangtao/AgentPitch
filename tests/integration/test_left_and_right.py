@@ -1,6 +1,7 @@
 """Issue #245: left is left, for both teams and in both halves."""
 import pytest
 
+from src.match_recording import read_ticks
 from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, PlayerConfig, TeamConfig
 from src.orchestration.tick_engine import TickEngine
 
@@ -30,19 +31,19 @@ def ticks(tmp_path_factory):
     config = MatchConfig(
         match=MatchParams(seed=5, tick_rate=10, duration_minutes=3, field_width=100.0, field_height=60.0, match_id="sides"),
         output=OutputConfig(log_dir=str(tmp_path_factory.mktemp("log"))), team_a=_team("team_a"), team_b=_team("team_b"))
-    log = TickEngine().run_match(config, team_codes={"team_a": KEEP_YOUR_PLACE, "team_b": KEEP_YOUR_PLACE})
-    return log._ticks
+    folder = TickEngine().run_match(config, team_codes={"team_a": KEEP_YOUR_PLACE, "team_b": KEEP_YOUR_PLACE}).match_dir
+    return list(read_ticks(folder))
 
 
 @pytest.mark.parametrize("slot", ["team_a", "team_b"])
 @pytest.mark.parametrize("half", [0, 1])
 def test_the_first_of_a_line_plays_on_the_left(ticks, slot, half):
-    records = [t for t in ticks if (t.tick >= len(ticks) // 2) == bool(half)]
+    records = [t for t in ticks if (t["tick"] >= len(ticks) // 2) == bool(half)]
     attacks_right = (slot == "team_a") != bool(half)
 
     def side(index):
         """Average side as the team sees it: negative = left. y grows downwards."""
-        ys = [t.player_positions[f"{slot}_{index}"][1] for t in records]
+        ys = [t["player_positions"][f"{slot}_{index}"][1] for t in records]
         return (sum(ys) / len(ys) - 30.0) * (1 if attacks_right else -1)
 
     assert all(side(i) < -5 for i in LEFT), [round(side(i), 1) for i in LEFT]

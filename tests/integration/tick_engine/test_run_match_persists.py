@@ -9,7 +9,7 @@ produced no observable history.
 This test exercises the true end-to-end path with NO mocks: real MatchConfig
 constructed via the GSM conftest factory, real TickEngine, real GSM, real
 ARE/PMS/BPS, real Sandbox compiling a hand-seeded chase-ball strategy. Asserts
-events.jsonl and meta.json appear on disk after run_match() returns.
+the recording and meta.json appear on disk after run_match() returns.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from src.match_recording import read_ticks
 from src.orchestration.tick_engine import TickEngine
 from src.foundation.strategy_storage import write_strategy, StrategyMetadata
 from tests.unit.game_state_manager.conftest import _create_test_config
@@ -61,22 +62,20 @@ def _seed_strategies(config):
         )
 
 
-def test_run_match_writes_events_jsonl_to_disk(fast_config):
-    """run_match() must serialize events.jsonl without an explicit caller call."""
+def test_run_match_writes_the_recording_to_disk(fast_config):
+    """run_match() must write the recording without an explicit caller call."""
     _seed_strategies(fast_config)
 
     TickEngine().run_match(fast_config)
 
     match_dir = Path(fast_config.output.log_dir) / f"match_{fast_config.match.match_id}"
-    events_path = match_dir / "events.jsonl"
+    events_path = match_dir / "events.jsonl.gz"
     assert events_path.exists(), (
-        f"events.jsonl not written — run_match() must persist before returning. "
+        f"events.jsonl.gz not written — run_match() must persist before returning. "
         f"Expected at {events_path}"
     )
     # File should contain at least one tick record.
-    lines = events_path.read_text().splitlines()
-    assert len(lines) > 0, "events.jsonl is empty"
-    first = json.loads(lines[0])
+    first = next(read_ticks(match_dir))
     assert "tick" in first
     assert "player_positions" in first
 
@@ -110,5 +109,5 @@ def test_run_match_caller_does_not_need_to_call_serialize(fast_config):
     assert log is not None
     # And the disk artifacts are already there.
     match_dir = Path(fast_config.output.log_dir) / f"match_{fast_config.match.match_id}"
-    assert (match_dir / "events.jsonl").exists()
+    assert (match_dir / "events.jsonl.gz").exists()
     assert (match_dir / "meta.json").exists()

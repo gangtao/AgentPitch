@@ -1,7 +1,7 @@
 """Match statistics computation for the HTTP API layer.
 
 Computes per-team and per-player statistics from a completed match's
-events.jsonl records and meta.json. Pure function: no filesystem I/O,
+recorded ticks and meta.json. Pure function: no filesystem I/O,
 no simulation imports (ADR-0006 compliant).
 
 Called by the GET /api/match/stats endpoint in app.py.
@@ -9,14 +9,14 @@ Called by the GET /api/match/stats endpoint in app.py.
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Iterable
 
 
-def compute_match_stats(events: list[dict], meta: dict) -> dict:
-    """Compute full match statistics from events.jsonl records and meta.json.
+def compute_match_stats(events: Iterable[dict], meta: dict) -> dict:
+    """Compute full match statistics from the recorded ticks and meta.json.
 
     Args:
-        events: Parsed list of tick records from events.jsonl.
+        events: The ticks, as src.match_recording.read_ticks() gives them.
         meta: Parsed meta.json dict for the match.
 
     Returns:

@@ -7,6 +7,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from src import tactics_pack as packs
+from src.match_recording import read_ticks
 from src.api.http_server import create_app
 from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig
 from src.orchestration.cli import _load_team_baseline
@@ -31,7 +32,7 @@ def _play(tmp_path, roles, first, second="", minutes=1):
                          simulation=SimulationConfig(), output=OutputConfig(log_dir=str(tmp_path)), team_a=team("team_a"), team_b=team("team_b"))
     TickEngine().run_match(config, team_codes={"team_a": compile_tactic(first), "team_b": compile_tactic(second)})
     folder = tmp_path / "match_described"
-    ticks = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    ticks = list(read_ticks(folder))
     wrong = {a["details"].get("error_message") or a["result"] for t in ticks for a in t["actions"] if str(a["result"]).startswith("callback")}
     assert json.loads((folder / "meta.json").read_text())["fallback_count"] == 0 and not wrong, wrong
     return ticks
