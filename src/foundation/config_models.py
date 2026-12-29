@@ -190,6 +190,8 @@ class SimulationConfig(BaseModel):
     # scale tiredness and injuries, and longer ones also fouls, so that the
     # totals stay the same. Physics and success rates never change. 0 = off.
     reference_minutes: float = Field(default=18.0, ge=0.0, le=120.0)
+    # Goals of a match, whatever its length, against a real one: 1.0 = as many.
+    goals_level: float = Field(default=1.0, ge=0.1, le=5.0)
 
     # Issue #83 — single-elimination (knockout) rules. When True, a match
     # level at full time plays extra time and, if still level, a penalty
@@ -295,10 +297,10 @@ class SimulationConfig(BaseModel):
     # foul_prob = tackle_foul_base * offensive / 10 * force ** 2.
     # Calibrated in issue #145: real matches have almost as many fouls as
     # tackles (about 29 and 35 per match).
-    tackle_foul_base: float = Field(default=0.34, ge=0.0, le=1.0)
+    tackle_foul_base: float = Field(default=0.2, ge=0.0, le=1.0)
     # Chance that a defender who tackled and has just been dribbled past fouls
     # the carrier, at offensive=10 and usual force.
-    beaten_foul_base: float = Field(default=0.4, ge=0.0, le=1.0)
+    beaten_foul_base: float = Field(default=0.22, ge=0.0, le=1.0)
     # Severity split for a committed foul (one hash_01 draw):
     #   draw < red_share                       → excessive force → red card
     #   draw < red_share + yellow_share        → reckless        → yellow card
