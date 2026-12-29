@@ -1,5 +1,6 @@
 """Issue #129 — the 3D view is wired into the app and into bundled replays."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -49,3 +50,22 @@ def test_the_radar_can_be_switched_in_both_viewers(page, script):
     assert 'id="radar-switch"' in html
     assert "radar: { at: _radarAt, folded: !_radar }" in js and '"agentpitch.radar-at"' in js, "moved and folded, and it stays so"
     assert "radarSwitch.hidden = !is3D" in js and '"agentpitch.radar"' in js
+
+
+@pytest.mark.parametrize("camera", ["tv", "close"])
+@pytest.mark.parametrize("size", [(960, 600), (1500, 800), (600, 700)])
+def test_ball_and_goal_are_in_the_picture_when_somebody_scores(camera, size):
+    """The television camera stopped 26 m before the goal line and showed neither the goal nor the ball."""
+    quickjs = pytest.importorskip("quickjs")
+    context = quickjs.Context()
+    context.eval("""var window = {}, tr = (k) => k;
+        const any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 1 : any, apply: () => any, set: () => true });
+        window.Scene3D = { create: () => any };""" + (STATIC / "pitch3d.js").read_text(encoding="utf-8"))
+    w, h = size
+    for goal in (0.0, 105.0):
+        seen = json.loads(context.eval(f"""(() => {{ const view = window.Pitch3D.create(); view.setPreset("{camera}");
+            const field = {{ width: 105, height: 68, goalWidth: 7.32, crossbar: 2.44 }};
+            for (let i = 0; i < 120; i++) view.render(any, {w}, {h}, {{ field, players: [], trail: [], dt: 1 / 60,
+                ball: {{ x: 52.5 + ({goal} - 52.5) * Math.min(1, i / 60), y: 34, z: 0.1 }}, time: i / 60 }});      // 50 m in a second
+            return JSON.stringify([view.project({goal}, 34, 0.1), view.project({goal}, 34, 2.44)]); }})()"""))
+        assert all(p and 0.03 * w < p[0] < 0.97 * w and 0 < p[1] < h for p in seen), seen
