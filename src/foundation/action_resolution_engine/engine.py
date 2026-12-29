@@ -66,6 +66,8 @@ PASS_ERROR_REFERENCE = 25.0
 # How much easier scoring is at the reference length, and how that changes with the length.
 FINISHING = 11.5
 FINISHING_BY_LENGTH = 1.8
+# From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
+SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
 PASS_PRESSURE_RANGE = 3.0
 # Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
 CLEAR_BASE_DISTANCE = 20.0
@@ -738,7 +740,12 @@ class ActionResolutionEngine:
         minutes = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "duration_minutes", None)
         if reference <= 0.0 or not isinstance(minutes, (int, float)) or minutes <= 0:
             return level
-        return level * FINISHING * max(0.15, min(4.0, reference / minutes)) ** FINISHING_BY_LENGTH
+        easier = FINISHING * max(0.15, min(4.0, reference / minutes)) ** FINISHING_BY_LENGTH
+        # On a small pitch one goal is near the other: chances come all the time and need no help.
+        field = self.gsm.state.field
+        length = abs(field.get("team_b_goal_x", FULL_LENGTH) - field.get("team_a_goal_x", 0.0))
+        share = max(0.0, min(1.0, (length - SMALL_LENGTH) / (FULL_LENGTH - SMALL_LENGTH)))
+        return level * easier ** share
 
     def _pass_max_deviation(self) -> float:
         return self._sim_float("pass_max_deviation", 8.0)
