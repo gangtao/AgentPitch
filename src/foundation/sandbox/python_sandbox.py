@@ -16,6 +16,8 @@ import inspect
 import pickle
 import signal
 import time
+from functools import lru_cache
+from types import CodeType
 from typing import Any, Dict
 
 from RestrictedPython import RestrictingNodeTransformer, compile_restricted
@@ -110,6 +112,17 @@ class _StrategyPolicy(RestrictingNodeTransformer):
         return super().visit_AugAssign(node)
 
 
+@lru_cache(maxsize=32)
+def _translate(code_str: str) -> tuple[CodeType, bool]:
+    """Restricted bytecode of a strategy, and whether it reads the history.
+
+    All players of a team run the same code, so it is translated once. Bytecode
+    cannot be changed; each player runs it in a namespace of his own.
+    """
+    return (compile_restricted(code_str, "<strategy>", "exec", policy=_StrategyPolicy),
+            _reads_history(code_str))
+
+
 def _reads_history(code_str: str) -> bool:
     """False when decide() never mentions its third parameter."""
     tree = ast.parse(code_str)
@@ -156,8 +169,7 @@ class RestrictedPythonSandbox:
 
         # Step 1: AST-level compile via RestrictedPython
         try:
-            compiled = compile_restricted(code_str, "<strategy>", "exec", policy=_StrategyPolicy)
-            ctx.reads_history = _reads_history(code_str)
+            compiled, ctx.reads_history = _translate(code_str)
         except SyntaxError as e:
             return SandboxResult(
                 status=ExecutionStatus.COMPILE_ERROR,
