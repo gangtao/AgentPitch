@@ -420,7 +420,7 @@ class GameStateManager:
                 # Issue #38: sent-off players are EXCLUDED — every engine
                 # phase iterates this snapshot, so exclusion here removes
                 # them from play (no callbacks, no movement, no contests).
-                pid: {**dict(pstate), "player_id": pid}
+                pid: {**pstate, "player_id": pid}
                 for pid, pstate in s.players.items()
                 if not pstate.get("sent_off", False)
             },

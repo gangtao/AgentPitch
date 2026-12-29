@@ -614,6 +614,10 @@ class Physics3D:
         return path, frame_hit, None
 
     @staticmethod
+    def _outside(ball: BallState, pitch: Pitch) -> bool:
+        return ball.x < 0.0 or ball.x > pitch.width or ball.y < 0.0 or ball.y > pitch.height
+
+    @staticmethod
     def _left_pitch(before: BallState, ball: BallState, pitch: Pitch) -> str | None:
         """Classify a boundary crossing and pull the ball back to the line."""
         fraction, line = 2.0, None
@@ -964,9 +968,9 @@ class Physics3D:
             return None
         ahead, surface = ball.copy(), self._surface
         for _ in range(400):
-            before = ahead.copy()
+            x, y, z = ahead.x, ahead.y, ahead.z
             step(ahead, STEP, surface)
-            leaves = self._left_pitch(before, ahead, pitch)
+            leaves = self._left_pitch(BallState(x, y, z), ahead, pitch) if self._outside(ahead, pitch) else None
             if leaves:
                 if leaves != "goal":
                     return None

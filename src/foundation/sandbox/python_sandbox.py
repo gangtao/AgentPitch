@@ -13,17 +13,18 @@ import ast
 import copy
 import gc
 import inspect
-import pickle
 import signal
 import time
-from typing import Any, Dict
+from functools import lru_cache
+from types import CodeType
+from typing import Any, Callable, Dict
 
 from RestrictedPython import RestrictingNodeTransformer, compile_restricted
 
 from src.foundation.action import Action, Hold
 from src.foundation.sandbox.namespace import is_dunder_key, make_restricted_globals
 from src.foundation.sandbox.result import PlayerSandboxContext, SandboxResult
-from src.foundation.sandbox.shared_argument import SharedArgument
+from src.foundation.sandbox.shared_argument import SharedArgument, SharedEntries
 from src.foundation.sandbox.status import ExecutionStatus
 from src.foundation.sandbox.watchdog import Watchdog
 
@@ -34,21 +35,41 @@ class _SandboxTimeoutError(BaseException):
     """
 
 
-def _freeze(value: Any) -> tuple[bytes | None, Any]:
-    """Snapshot a value so that `_restore` can make independent copies of it.
+_PLAIN = frozenset({int, float, str, bool, bytes, type(None)})
 
-    Pickling plain dicts, lists and tuples is several times faster than
-    `copy.deepcopy` and gives the same result.
+
+def _cannot_change(value: Any) -> bool:
+    kind = type(value)
+    return kind in _PLAIN or kind is tuple and (
+        _PLAIN.issuperset(map(type, value)) or all(map(_cannot_change, value)))
+
+
+def _copier(value: Any) -> Callable[[], Any]:
+    """A function that returns a new independent copy of `value` on every call.
+
+    What can be changed inside `value` is looked up once, here. A copy then only
+    has to duplicate those dicts and lists and can share the numbers and texts in
+    them, which is many times faster than `copy.deepcopy` or pickling.
     """
-    try:
-        return pickle.dumps(value, pickle.HIGHEST_PROTOCOL), None
-    except Exception:  # noqa: BLE001 — something unpicklable: copy it the slow way
-        return None, copy.deepcopy(value)
+    if _cannot_change(value):
+        return lambda: value
+    if type(value) is dict:
+        inner = [(key, _copier(item)) for key, item in value.items()
+                 if type(item) not in _PLAIN and not _cannot_change(item)]
+    elif type(value) is list:
+        inner = [(index, _copier(item)) for index, item in enumerate(value)
+                 if type(item) not in _PLAIN and not _cannot_change(item)]
+    else:
+        return lambda: copy.deepcopy(value)
+    if not inner:
+        return value.copy
 
-
-def _restore(frozen: tuple[bytes | None, Any]) -> Any:
-    data, value = frozen
-    return pickle.loads(data) if data is not None else copy.deepcopy(value)
+    def copy_with_contents() -> Any:
+        new = value.copy()
+        for key, copy_item in inner:
+            new[key] = copy_item()
+        return new
+    return copy_with_contents
 
 
 # True only while a callback is running. The alarm can be delivered after the
@@ -84,20 +105,49 @@ def _timeout_handler(signum, frame):
 _INPLACE_OPERATORS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
 
 
+# Attributes whose guard has to look at the object, not only at the name.
+_GUARDED_ATTRIBUTES = frozenset({"format", "format_map", "get_field", "get_value", "vformat", "Formatter"})
+
+
+def _is_harmless_key(key: ast.expr) -> bool:
+    """True if a subscript written like this can never be a dunder name."""
+    if isinstance(key, ast.Constant):
+        return type(key.value) is int or type(key.value) is str and not is_dunder_key(key.value)
+    if isinstance(key, ast.UnaryOp):          # p[-1]
+        return isinstance(key.operand, ast.Constant) and type(key.operand.value) is int
+    return isinstance(key, ast.Slice)
+
+
 class _StrategyPolicy(RestrictingNodeTransformer):
     """RestrictedPython's rules, without run-time checks that cannot fail.
 
-    `_safe_getitem` only inspects the key. When the key is a literal, the same
-    check is done here once, instead of on every read: strategies read
-    `ball["position"]` or `p[0]` hundreds of times per call.
+    A check that only inspects something written in the source is done here once,
+    instead of on every read: strategies read `ball["position"]` or `p[0]`
+    hundreds of times per call.
     """
 
     def visit_Subscript(self, node: ast.Subscript):
-        if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant):
-            key = node.slice.value
-            if type(key) is int or (type(key) is str and not is_dunder_key(key)):
-                return self.node_contents_visit(node)
+        # `_safe_getitem` only inspects the key.
+        if isinstance(node.ctx, ast.Load) and _is_harmless_key(node.slice):
+            return self.node_contents_visit(node)
         return super().visit_Subscript(node)
+
+    def visit_Attribute(self, node: ast.Attribute):
+        # `safer_getattr` refuses names that `super()` has refused already, and
+        # `format` on text. For every other name it is getattr(object, name, None).
+        checked = super().visit_Attribute(node)
+        if isinstance(node.ctx, ast.Load) and node.attr not in _GUARDED_ATTRIBUTES and node.attr != "_":
+            checked.func.id = "_plain_getattr_"
+            checked.args.append(ast.copy_location(ast.Constant(None), node))
+        return checked
+
+    # The guard for iteration is plain `iter` here (see namespace.py), which is
+    # what Python calls anyway in loops and when it unpacks a sequence.
+    def guard_iter(self, node):
+        return self.node_contents_visit(node)
+
+    def protect_unpack_sequence(self, target: ast.Tuple, value: ast.expr) -> ast.expr:
+        return value
 
     def visit_AugAssign(self, node: ast.AugAssign):
         # Same meaning as `_safe_inplacevar`: x += y is x = x + y.
@@ -108,6 +158,17 @@ class _StrategyPolicy(RestrictingNodeTransformer):
             ast.copy_location(assign, node)
             return ast.fix_missing_locations(assign)
         return super().visit_AugAssign(node)
+
+
+@lru_cache(maxsize=32)
+def _translate(code_str: str) -> tuple[CodeType, bool]:
+    """Restricted bytecode of a strategy, and whether it reads the history.
+
+    All players of a team run the same code, so it is translated once. Bytecode
+    cannot be changed; each player runs it in a namespace of his own.
+    """
+    return (compile_restricted(code_str, "<strategy>", "exec", policy=_StrategyPolicy),
+            _reads_history(code_str))
 
 
 def _reads_history(code_str: str) -> bool:
@@ -134,7 +195,8 @@ class RestrictedPythonSandbox:
         self.timeout_ms = timeout_ms
         self.consecutive_failures_limit = consecutive_failures_limit
         self._contexts: Dict[str, PlayerSandboxContext] = {}
-        self._frozen_history = SharedArgument(_freeze)
+        self._copy_history = SharedArgument(_copier)
+        self._copy_entry = SharedEntries(_copier)
 
     @property
     def language(self) -> str:
@@ -156,8 +218,7 @@ class RestrictedPythonSandbox:
 
         # Step 1: AST-level compile via RestrictedPython
         try:
-            compiled = compile_restricted(code_str, "<strategy>", "exec", policy=_StrategyPolicy)
-            ctx.reads_history = _reads_history(code_str)
+            compiled, ctx.reads_history = _translate(code_str)
         except SyntaxError as e:
             return SandboxResult(
                 status=ExecutionStatus.COMPILE_ERROR,
@@ -191,6 +252,14 @@ class RestrictedPythonSandbox:
 
         ctx.compiled_fn = decide
         return SandboxResult(status=ExecutionStatus.SUCCESS)
+
+    def _copy_state(self, game_state: Dict[str, Any]) -> Dict[str, Any]:
+        """Deep copy of the game state."""
+        own = dict(game_state)
+        for key, value in game_state.items():
+            if type(value) not in _PLAIN:
+                own[key] = self._copy_entry(key, value)()
+        return own
 
     def execute(
         self,
@@ -235,9 +304,9 @@ class RestrictedPythonSandbox:
         # Deep-copy BEFORE arming timer (deep-copy is bounded; not subject to timeout).
         # Timed separately so callers can distinguish serialisation vs execution cost.
         serial_start_ns = time.perf_counter_ns()
-        gs_copy = _restore(_freeze(game_state))
-        ps_copy = _restore(_freeze(player_state))
-        h_copy = _restore(self._frozen_history(history)) if ctx.reads_history else []
+        gs_copy = self._copy_state(game_state)
+        ps_copy = _copier(player_state)()
+        h_copy = self._copy_history(history)() if ctx.reads_history else []
         serial_ms = (time.perf_counter_ns() - serial_start_ns) / 1_000_000
 
         global _callback_running

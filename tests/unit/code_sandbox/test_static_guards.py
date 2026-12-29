@@ -74,3 +74,45 @@ def test_history_is_not_copied_when_unused():
     sandbox = RestrictedPythonSandbox()
     sandbox.compile("team_a_0", "def decide(g, p, h):\n    return Hold()\n")
     assert sandbox.execute("team_a_0", GS, {}, NoCopy([1])).status is ExecutionStatus.SUCCESS
+
+
+@pytest.mark.parametrize("body, dx", [
+    ('    return Move(game_state.get("ball").get("position")[0], 0.0, 1.0)\n', 3.0),
+    ('    p = game_state["ball"]["position"][-2:]\n    return Move(p[0], 0.0, 1.0)\n', 3.0),
+    ('    a, *b = [3.0, 4.0, 5.0]\n    return Move(a, float(len(b)), 1.0)\n', 3.0),
+    ('    return Move(sum(b for a, b in [(0, 1.0), (0, 2.0)]), 0.0, 1.0)\n', 3.0),
+    ('    none = game_state.no_such_thing\n    return Move(3.0 if none is None else 0.0, 0.0, 1.0)\n', 3.0),
+])
+def test_attributes_slices_and_loops_work(body, dx):
+    result = _run(body)
+    assert result.status is ExecutionStatus.SUCCESS, result.error_message
+    assert result.action.dx == dx
+
+
+@pytest.mark.parametrize("body, error", [
+    ('    return "{0.__class__}".format(1)\n', "NotImplementedError"),
+    ('    return "{a}".format_map({"a": 1})\n', "NotImplementedError"),
+    ('    f = str.format\n    return f("{0.__class__}", 1)\n', "NotImplementedError"),
+    ('    for a, b in 5:\n        pass\n', "TypeError"),
+    ('    Move.speed = 1\n    return Hold()\n', "TypeError"),
+    ('    del Move.speed\n    return Hold()\n', "TypeError"),
+    ('    Move.speed, x = 1, 2\n    return Hold()\n', "TypeError"),
+    ('    for Move.speed in [1]:\n        pass\n', "TypeError"),
+])
+def test_what_depends_on_the_object_is_still_checked_when_it_runs(body, error):
+    result = _run(body)
+    assert (result.status, result.error_type) == (ExecutionStatus.EXCEPTION, error), result.error_message
+
+
+@pytest.mark.parametrize("body", [
+    "    return game_state.__class__\n",
+    "    return (lambda: 1).gi_frame\n",
+    "    return _plain_getattr_(Move, '__mro__', None)\n",
+    "    return _getattr_(Move, 'mro')\n",
+    "    _getitem_ = 1\n    return Hold()\n",
+    "    for _getiter_ in []:\n        pass\n",
+    "    a, _write_ = 1, 2\n    return Hold()\n",
+])
+def test_forbidden_names_do_not_compile(body):
+    code = "def decide(game_state, player_state, history):\n" + body
+    assert RestrictedPythonSandbox().compile("team_a_0", code).status is ExecutionStatus.COMPILE_ERROR
