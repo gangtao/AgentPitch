@@ -282,7 +282,16 @@ function setupEventHandlers() {
   }
 
   // Hash change
+  let shownHash = window.location.hash;
   window.addEventListener('hashchange', () => {
+    const wanted = window.location.hash;
+    if (wanted !== shownHash && window.configSection?.hasUnsaved()) {
+      // Back to the address of the open page until the reader has answered.
+      history.replaceState(null, '', shownHash);
+      window.configSection.confirmLeave(() => { window.location.hash = wanted; });
+      return;
+    }
+    shownHash = wanted;
     const route = parseRoute();
     activateSection(route.section, route.subsection);
   });

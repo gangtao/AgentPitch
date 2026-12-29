@@ -1,6 +1,9 @@
 """The two workspaces of the UI: Design prepares, Play plays (issue #237)."""
+import json
 import re
 from pathlib import Path
+
+import pytest
 
 STATIC = Path("src/api/http_server/static")
 SHELL = (STATIC / "shell.js").read_text(encoding="utf-8")
@@ -34,3 +37,33 @@ def test_teams_strategies_and_models_are_design():
 def test_play_pages_do_not_ask_for_a_model():
     for name in ("matches-start", "arena", "cup", "league", "config-match"):
         assert "/api/config/llm" not in (STATIC / f"{name}.js").read_text(encoding="utf-8")
+
+
+def _handler(code, start, end, setup, script):
+    """Run one handler of the interface with stand-ins for the browser."""
+    quickjs = pytest.importorskip("quickjs")
+    context = quickjs.Context()
+    context.eval(setup)
+    body = code[code.index(start):]
+    context.eval(body[:body.index(end) + len(end)])
+    return json.loads(context.eval(f"JSON.stringify({script})"))
+
+
+@pytest.mark.parametrize("unsaved, answer, shown, address", [
+    (False, True, ["#/matches"], "#/matches"),
+    (True, False, [], "#/config/teams/red"),             # stay: the page and its address are as before
+    (True, True, ["#/matches"], "#/matches"),
+])
+def test_a_page_with_changes_is_left_only_after_a_yes(unsaved, answer, shown, address):
+    setup = f"""
+        let handler, unsaved = {json.dumps(unsaved)}; const shown = [];
+        const window = {{
+          location: {{ hash: '#/config/teams/red' }},
+          addEventListener: (name, f) => {{ handler = f; }},
+          configSection: {{ hasUnsaved: () => unsaved, confirmLeave: (leave) => {{ if ({json.dumps(answer)}) {{ unsaved = false; leave(); handler(); }} }} }},
+        }};
+        const history = {{ replaceState: (a, b, hash) => {{ window.location.hash = hash; }} }};
+        const parseRoute = () => ({{}}), activateSection = () => shown.push(window.location.hash);"""
+    result = _handler(SHELL, "let shownHash =", "activateSection(route.section, route.subsection);\n  });", setup,
+                      "(window.location.hash = '#/matches', handler(), { shown, address: window.location.hash })")
+    assert result == {"shown": shown, "address": address}

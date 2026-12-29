@@ -2,6 +2,9 @@
 // Implements 4-tab navigation, hash routing, action row, and placeholder tab bodies
 // Phase 3a scope: shell structure only, tab content comes in later phases
 
+/** Are there changes on the open page that a move to another one would lose? */
+let unsaved = false;
+
 // ── State ───────────────────────────────────────────────────────
 let isActive = false;
 let currentTab = 'match';
@@ -81,6 +84,7 @@ function parseConfigRoute() {
 
 function activateTab(tab, subtab = null) {
   currentTab = tab;
+  unsaved = false;
 
   // Update tab button states (visual + ARIA in tandem so screen readers
   // and sighted users see the same active-tab signal).
@@ -299,6 +303,7 @@ async function activate({ section, subsection } = {}) {
 
 function deactivate() {
   isActive = false;
+  unsaved = false;
 
   // Clear cached elements
   tabStrip = null;
@@ -466,8 +471,9 @@ async function handleLLMSave() {
       // Show success feedback
       showActionFeedback('Saved');
 
-      // Re-fetch config data to refresh all tabs
+      // The page shows what was saved, and has no changes any more.
       await refetchConfigData();
+      if (isActive && currentTab === 'llm' && configData) window.configLLMTab.mount(tabBody, configData.llm);
 
     } else {
       const error = await response.json();
@@ -637,8 +643,37 @@ function showDiscardConfirmModal() {
   modal.showModal();
 }
 
+/** Ask before leaving a page with changes; `leave` runs when the answer is yes. */
+function confirmLeave(leave) {
+  document.querySelector('.leave-confirm-modal')?.remove();
+  const modal = document.createElement('dialog');
+  modal.className = 'confirm-modal leave-confirm-modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <h3 class="modal-title">Leave without saving?</h3>
+      <p class="modal-body">What you have changed on this page will be lost.</p>
+      <div class="modal-actions">
+        <button class="btn" data-answer="stay" autofocus>Stay here</button>
+        <button class="btn btn-danger" data-answer="leave">Leave</button>
+      </div>
+    </div>`;
+  modal.onclick = (event) => {
+    const answer = event.target.dataset.answer;
+    if (!answer) return;
+    modal.close();
+    if (answer === 'leave') { unsaved = false; leave(); }
+  };
+  modal.onclose = () => modal.remove();
+  document.body.appendChild(modal);
+  modal.showModal();
+}
+
 // ── Event Handlers ──────────────────────────────────────────────
 function setupEventHandlers() {
+  // Reloading or closing the page: the browser asks in its own words.
+  window.addEventListener('beforeunload', (event) => { if (unsaved) event.preventDefault(); });
+  window.addEventListener('config:matchConfigSaved', () => { unsaved = false; });
+
   // Listen for shell section changes to deactivate when leaving config
   window.addEventListener('app:sectionChanged', (event) => {
     if (event.detail && event.detail.section !== 'config' && isActive) {
@@ -663,6 +698,7 @@ function handleTabDirtyChanged(detail) {
   const { tab, dirty, valid, why } = detail;
 
   if (tab === currentTab) {
+    unsaved = detail.unsaved ?? dirty;
     // Update action row button states
     if (saveBtn) {
       saveBtn.disabled = !dirty || !valid;
@@ -713,7 +749,9 @@ async function handleGameSaved() {
 window.configFeedback = showActionFeedback;
 window.configSection = {
   activate,
-  deactivate
+  deactivate,
+  hasUnsaved: () => unsaved,
+  confirmLeave,
 };
 
 // ── Bootstrap ───────────────────────────────────────────────────

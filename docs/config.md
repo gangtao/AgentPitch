@@ -8,7 +8,7 @@ The switch at the top chooses between two workspaces. **Design** is where you pr
 | Design → Teams | [Teams and players](#teams) |
 | Design → Models | [LLM providers](#models) |
 
-Changes take effect on the next match unless otherwise noted. Forms have **Discard** and **Save** buttons, which can be used when something has changed. If something is missing or out of range, the line beside them says what. **Reset to defaults** brings back the values the game comes with.
+Changes take effect on the next match unless otherwise noted. Forms have **Discard** and **Save** buttons, which can be used when something has changed. If something is missing or out of range, the line beside them says what. Leaving a page with changes asks first. **Reset to defaults** brings back the values the game comes with.
 
 ---
 

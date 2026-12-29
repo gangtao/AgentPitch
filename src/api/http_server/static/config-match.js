@@ -238,6 +238,7 @@ function renderNewSubView() {
   // Pre-fill with sensible defaults
   const defaultConfig = createDefaultConfig();
   currentFormData = { ...defaultConfig };
+  savedForm = JSON.stringify(currentFormData);
 
   rootElement.innerHTML = `
     <div class="match-new-view">
@@ -758,10 +759,10 @@ function _problem(name = currentSubView === 'new' ? rootElement?.querySelector('
 
 function _emitDirtyState() {
   const editing = currentSubView === 'editor' || currentSubView === 'new';
-  const changed = currentSubView === 'new' || JSON.stringify(currentFormData) !== savedForm;
+  const edited = JSON.stringify(currentFormData) !== savedForm || !!rootElement?.querySelector('#config-name-input')?.value;
   const why = editing ? _problem() : '';
   window.dispatchEvent(new CustomEvent('config:tabDirtyChanged', {
-    detail: { tab: 'match', dirty: editing && changed, valid: !why, why }
+    detail: { tab: 'match', dirty: editing && (edited || currentSubView === 'new'), unsaved: editing && edited, valid: !why, why }
   }));
 }
 
