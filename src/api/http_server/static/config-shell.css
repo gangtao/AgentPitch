@@ -411,3 +411,18 @@
 .list-group { margin: 0; padding: 16px 24px 6px; font: 600 13px var(--font-disp); color: var(--ink-dim); }
 .cup-draw { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .cup-draw[hidden] { display: none; }
+
+/* Narrow windows and phones: what a field means stands below it */
+@media (max-width: 760px) {
+  .config-tab-body { padding: 18px 14px; }
+  .config-action-row { padding: 0 14px; }
+  .config-tab-strip .tab { padding: 0 6px; letter-spacing: 0.08em; white-space: nowrap; }
+  .config-action-row .btn { padding: 8px 12px; white-space: nowrap; }
+  .form-field-row { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 14px; }
+  .form-field-row .unit-label { grid-column: 1 / -1; }
+  .form-field-row .unit-label:empty { display: none; }
+  .form-field-row .sel { min-width: 180px; }
+  .config-name-section { grid-template-columns: minmax(0, 1fr); }
+  .config-name-section .field-error { grid-column: 1; }
+  .confirm-modal { width: calc(100vw - 28px); }
+}

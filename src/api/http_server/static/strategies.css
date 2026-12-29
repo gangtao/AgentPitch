@@ -560,3 +560,11 @@
   justify-content: flex-end;
   gap: 12px;
 }
+
+/* Narrow windows and phones */
+@media (max-width: 760px) {
+  .strategy-name-input.ipt { width: 100%; margin-right: 0; }
+  .tactics-picks { grid-template-columns: minmax(0, 1fr); }
+  .editor-action-row { height: auto; min-height: 52px; gap: 8px; padding: 8px 14px; }
+  .editor-action-row .btn { padding: 8px 10px; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
+}

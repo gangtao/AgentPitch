@@ -607,3 +607,9 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   .list-row-when { flex: 1; width: auto; text-align: left; }
   .list-row-actions { margin-left: auto; }
 }
+@media (max-width: 760px) {
+  .form-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .form-row .row-wide { grid-column: 1; }
+  .form-sect { padding: 16px 14px; }
+  .form-page .side-picker { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}

@@ -28,3 +28,9 @@ def test_exported_replays_carry_the_same_fonts():
     files = re.findall(r"url\((fonts/[\w.-]+)\)", css)
     inside = re.findall(r"url\(data:font/woff2;base64,([^)]+)\)", viewer)
     assert [base64.b64decode(data) for data in inside] == [(STATIC / name).read_bytes() for name in files]
+
+
+@pytest.mark.parametrize("page", [STATIC / "index.html", VIEWER], ids=lambda p: p.name)
+def test_phones_show_the_layout_for_narrow_windows(page):
+    """A fixed width of 1440 made phones shrink the desktop page until nobody could read it."""
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page.read_text(encoding="utf-8")

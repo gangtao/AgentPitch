@@ -74,3 +74,12 @@
 .league-team-picker small { display: block; font-size: 11px; color: var(--ink-dim); }
 .league-team-count-label { font-size: 11px; }
 .league-rest { padding: 8px 12px; font-size: 12px; color: var(--ink-dim); text-align: center; }
+
+/* Narrow windows and phones: the table fits without scrolling */
+@media (max-width: 760px) {
+  #league-detail-view { padding: 0 14px 20px; }
+  .league-standings-table th, .league-standings-table td { padding: 8px 5px; }
+  .league-standings-table th:nth-child(7), .league-standings-table td:nth-child(7),
+  .league-standings-table th:nth-child(8), .league-standings-table td:nth-child(8) { display: none; }
+  .league-match-row { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr) 46px; gap: 8px; }
+}
