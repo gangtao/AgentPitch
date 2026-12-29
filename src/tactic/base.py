@@ -49,7 +49,7 @@ RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and fro
 PASSER = {"GK": (1.2, 0.6, 0.3), "CB": (1.1, 1.0, 0.0), "FB": (1.0, 0.7, 0.5), "WB": (0.9, 1.1, 0.5), "DM": (1.0, 0.7, 0.0),
           "CM": (0.9, 0.6, 0.0), "AM": (0.7, 0.8, -0.3), "WM": (0.8, 0.8, 0.2), "WG": (0.75, 0.8, 0.0), "ST": (0.75, 0.5, -0.2)}
 # Whom the others look for while the attack is built: the men at the back and in the middle, seldom the striker with a man at his back
-SEEK = {"GK": 0.0, "CB": 0.010, "FB": 0.0, "WB": 0.0, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
+SEEK = {"GK": 0.0, "CB": 0.010, "FB": -0.004, "WB": -0.004, "DM": 0.008, "CM": 0.004, "AM": 0.0, "WM": -0.004, "WG": -0.006, "ST": -0.015}
 # Throw-ins: who takes them (metres he may be further away than another man), and where the others offer themselves, by third of the
 # pitch: metres forward and into the pitch from the spot. One comes short, one goes down the line, one is behind the ball, one inside.
 THROWER = {"FB": 16.0, "WB": 16.0, "WM": 5.0, "WG": 2.0, "CB": -10.0, "ST": -14.0}
@@ -275,6 +275,8 @@ def decide(game_state, player_state, history):
             v += 0.07       # in their box anything can happen: a shot, a rebound, a corner, a foul
         if w > 12.0 and a > 0.62:
             v += T["wing"] * min(1.0, (a - 0.62) / 0.14)   # from here he can cross
+            if w > 18.0 and a > 0.86:
+                v -= (0.8 * T["wing"] + 0.045) * min(1.0, (a - 0.86) / 0.1)      # but next to the corner flag there is no angle left and no way out
         return v
 
     ba = adv(bp)
@@ -480,7 +482,7 @@ def decide(game_state, player_state, history):
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
-                    gain += 0.02 * (T["serve"] - 1.0)      # a cross by another name
+                    gain += 0.06 * (min(2.5, T["serve"]) - 1.0) + (0.07 * T["early"] if ba < 0.86 else 0.0)      # a cross by another name
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
@@ -490,6 +492,8 @@ def decide(game_state, player_state, history):
                 if q == MEM[10] and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
                 place = int(q.split("_")[-1])
+                if a < 0.42 and S[place][0] in ("FB", "WB"):
+                    u += 0.016 * prob      # out of the own third the way leads over the full-backs: 4 of 10 real passes there go to the wing
                 u += (SEEK[S[place][0]] + 0.012 * HUB.get(place, 0.0)) * calm * prob
                 if place in T["to"]:
                     u += 0.02 * T["to"][place] * prob      # the man he has been told to look for
@@ -1063,21 +1067,26 @@ def decide(game_state, player_state, history):
             tilt = 0.04
             if adv(pos) > 0.62:
                 # wide men go for the byline first, then turn in
-                tilt = 0.05 if abs(pos[1] - gy) > 13 and adv(pos) < 0.92 else 0.5
+                tilt = (0.05 if adv(pos) < 0.78 or abs(pos[1] - gy) < 20 else 0.16) if abs(pos[1] - gy) > 13 and adv(pos) < 0.92 else 0.5
             if T["inside"] and adv(pos) > 0.5 and abs(pos[1] - gy) > 8:
-                tilt = 0.45 if T["inside"] > 0 else 0.0      # told to cut inside, or to go outside
+                tilt = 0.45 if T["inside"] > 0 else 0.1 if adv(pos) > 0.78 and abs(pos[1] - gy) > 26 else 0.0      # told to cut inside, or to go outside, but not along the line itself
+            alone = False
             # cross, or cut it back, once a wide man meets a defender or gets to the end of the pitch
             if adv(pos) > 0.67 - 0.1 * T["early"] and abs(pos[1] - gy) > 12:
-                if not T["early"] and adv(pos) < 0.9 and near_opp((pos[0] + d * 4.0, pos[1])) > 3.0:
-                    # nobody in his way: a cross from nearer the goal line is better
-                    return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * tilt))
+                # On he goes while nobody is in his way, or nobody there yet for a cross. But he does not run down to the goal line for
+                # its own sake: half of all real crosses are played 9 to 20 m away from it, before somebody blocks them, and he
+                # slows down when he is ahead of his team.
+                arriving = len([1 for q, p in mates if adv(p["position"]) > 0.82 and abs(p["position"][1] - gy) < 17.0])
+                if not T["early"] and adv(pos) < (0.8 if arriving > 1 else 0.9) and near_opp((pos[0] + d * 4.0, pos[1])) > 3.0:
+                    return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * tilt), 1.0 if adv(pos) < 0.78 or arriving > 1 else 0.55)
+                alone = arriving < 2 and adv(pos) > 0.88 and abs(pos[1] - gy) > 16
                 best, bs = None, 0.0
                 for q, p in mates:
                     t = p["position"]
-                    if adv(t) < 0.74 or abs(t[1] - gy) > 12 or adv(t) > max(off, ba) + T["slack"]:
+                    if adv(t) < 0.74 - 0.05 * T["early"] or abs(t[1] - gy) > 12 or adv(t) > max(off, ba) + T["slack"]:
                         continue
                     if adv(t) < 0.88:
-                        t = (t[0] + d * min(6.0, 100.0 * (0.89 - adv(t))), t[1])      # ahead of the man who runs in
+                        t = (t[0] + d * min(6.0 + 5.0 * T["early"], 100.0 * (0.89 - adv(t))), t[1])      # ahead of the man who runs in
                     run_in = adv(p["position"]) < 0.88
                     air = 0.5 + 0.035 * (p.get("heading", 10) - 10) + 0.05 * min(4.0, near_opp(t))
                     m = lane(pos, t)
@@ -1086,9 +1095,12 @@ def decide(game_state, player_state, history):
                         s = s * xg(t) * T["serve"] * (1.0 - 0.8 * smothered(t))
                         if s > bs:
                             best, bs = (t if run_in else ahead_of(p, loft), loft), s
-                if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) and not (adv(pos) < 0.9 and dice(911) < 0.07 * (player_state["dribbling"] - 10.0)):
+                if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.04 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
             step = (pos[0] + d * (6.0 if adv(pos) < 0.93 else 1.5), pos[1] + (gy - pos[1]) * tilt)
+            if alone:
+                # Ahead of his team and nearly out of pitch: he stops, turns inside and keeps the ball until the others are there.
+                step = (pos[0] - d * 1.0, pos[1] + (gy - pos[1]) * 0.2)
             ahead, rival = 9.0, None
             for x in opps:
                 if x["role"] != "GK" and dist(x["position"], step) < ahead:
@@ -1127,6 +1139,8 @@ def decide(game_state, player_state, history):
             if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5):
                 return play(o)
             pace = 1.0 if ahead > 8 else 0.75 if ahead > 4.5 else 0.5
+            if adv(pos) > 0.85 and abs(pos[1] - gy) > 13:
+                pace = min(pace, 0.35 if alone else 0.6)       # near the corner of the pitch he looks up, or he runs out of room
             if quiet and press > 3.0:
                 return go((pos[0], pos[1] + (cy - pos[1]) * 0.1), 0.25)
             if adv(pos) < 0.72 and press > 4.0:
@@ -1496,6 +1510,8 @@ def decide(game_state, player_state, history):
             home = at(min(edge, 0.875) if ba > 0.84 and side * d * (bp[1] - cy) <= 0 else 0.81, gy + far * 5.0)
         else:
             home = at(a, y)
+    elif line == "DM" and ba > 0.8 and abs(bp[1] - gy) > 13 and T["commit"] > 0.25 and T["forward"] > -0.05 and not stands_in:
+        home = at(max(a, 0.785), gy + (bp[1] - gy) * 0.15)      # a cross is coming: at the edge of the box for the second ball and the cut-back
     else:
         home = at(a, y)
     pressed = near_opp(hub) < 3.0
