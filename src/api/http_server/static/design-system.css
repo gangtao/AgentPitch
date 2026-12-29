@@ -605,6 +605,7 @@ textarea.ipt { resize: vertical; min-height: 80px; line-height: 1.5; }
   .list-action-bar, .list-row { padding-left: 14px; padding-right: 14px; }
   .list-row { flex-wrap: wrap; gap: 8px 12px; }
   .list-row-content { flex: 1 1 100%; }
+  .list-row-line-1, .list-row-line-2 { white-space: normal; }   /* a long name must not hide the score */
   .list-row-when { flex: 1; width: auto; text-align: left; }
   .list-row-actions { margin-left: auto; }
 }
