@@ -1083,8 +1083,8 @@ class Physics3D:
         chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (
             rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if self._penalty is None:
-            # Most of all from close range: a shot he sees coming he saves in a short match too.
-            easier = 1.0 + (self.are._finishing() - 1.0) * self.surprise(elapsed)
+            # Most of all from close range, but not only there, or the strikers score all the goals of a short match.
+            easier = 1.0 + (self.are._finishing() - 1.0) * (0.45 + 0.55 * self.surprise(elapsed))
             chance = chance / (chance + (1.0 - chance) * max(0.1, easier))
         if ball.z > self._reach(player) or needed > stretch + 0.3:
             chance = 0.0
