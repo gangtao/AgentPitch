@@ -8,7 +8,6 @@ RestrictedPython-compiled code. Per ADR-0001 + 2026-04-20 prototype:
   - 5 mandatory RestrictedPython guards (_getitem_, _getattr_, _getiter_,
     _write_ = full_write_guard, _inplacevar_) — without these, ALL dict
     access in the callback raises NameError
-  - Plus 2 helper guards for sequence unpacking
 
 Forbidden: __import__, exec, eval, compile, open, getattr, setattr, delattr,
 print, input, breakpoint, exit, quit, globals, locals, vars.
@@ -55,8 +54,9 @@ def _safe_getitem(obj, key):
     """Permit dict/list/tuple subscript access. Required guard hook.
 
     Blocks dunder key access to prevent inspection of internal Python objects.
+    The test is `is_dunder_key`, written out because this runs a million times a match.
     """
-    if is_dunder_key(key):
+    if isinstance(key, str) and key.startswith("__") and key.endswith("__"):
         raise AttributeError(f"Access to dunder key {key!r} is not allowed in sandbox")
     return obj[key]
 
@@ -104,14 +104,11 @@ def make_restricted_globals() -> dict:
     # 5 mandatory RestrictedPython guards (per 2026-04-20 prototype)
     g["_getitem_"] = _safe_getitem
     g["_getattr_"] = safer_getattr
+    # Only for names that the compiler has checked (python_sandbox._StrategyPolicy);
+    # strategies cannot name it, because it starts with an underscore.
+    g["_plain_getattr_"] = getattr
     g["_getiter_"] = iter
     g["_write_"] = full_write_guard
     g["_inplacevar_"] = _safe_inplacevar
-
-    # Unpacking guards. RestrictedPython's versions run every item through
-    # _getiter_; that is plain `iter` here, so they would only copy the
-    # sequence. Python's own unpacking does the same and is much faster.
-    g["_iter_unpack_sequence_"] = lambda it, spec, _getiter_: _getiter_(it)
-    g["_unpack_sequence_"] = lambda it, spec, _getiter_: it
 
     return g

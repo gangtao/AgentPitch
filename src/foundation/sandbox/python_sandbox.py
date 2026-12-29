@@ -102,20 +102,49 @@ def _timeout_handler(signum, frame):
 _INPLACE_OPERATORS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
 
 
+# Attributes whose guard has to look at the object, not only at the name.
+_GUARDED_ATTRIBUTES = frozenset({"format", "format_map", "get_field", "get_value", "vformat", "Formatter"})
+
+
+def _is_harmless_key(key: ast.expr) -> bool:
+    """True if a subscript written like this can never be a dunder name."""
+    if isinstance(key, ast.Constant):
+        return type(key.value) is int or type(key.value) is str and not is_dunder_key(key.value)
+    if isinstance(key, ast.UnaryOp):          # p[-1]
+        return isinstance(key.operand, ast.Constant) and type(key.operand.value) is int
+    return isinstance(key, ast.Slice)
+
+
 class _StrategyPolicy(RestrictingNodeTransformer):
     """RestrictedPython's rules, without run-time checks that cannot fail.
 
-    `_safe_getitem` only inspects the key. When the key is a literal, the same
-    check is done here once, instead of on every read: strategies read
-    `ball["position"]` or `p[0]` hundreds of times per call.
+    A check that only inspects something written in the source is done here once,
+    instead of on every read: strategies read `ball["position"]` or `p[0]`
+    hundreds of times per call.
     """
 
     def visit_Subscript(self, node: ast.Subscript):
-        if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant):
-            key = node.slice.value
-            if type(key) is int or (type(key) is str and not is_dunder_key(key)):
-                return self.node_contents_visit(node)
+        # `_safe_getitem` only inspects the key.
+        if isinstance(node.ctx, ast.Load) and _is_harmless_key(node.slice):
+            return self.node_contents_visit(node)
         return super().visit_Subscript(node)
+
+    def visit_Attribute(self, node: ast.Attribute):
+        # `safer_getattr` refuses names that `super()` has refused already, and
+        # `format` on text. For every other name it is getattr(object, name, None).
+        checked = super().visit_Attribute(node)
+        if isinstance(node.ctx, ast.Load) and node.attr not in _GUARDED_ATTRIBUTES and node.attr != "_":
+            checked.func.id = "_plain_getattr_"
+            checked.args.append(ast.copy_location(ast.Constant(None), node))
+        return checked
+
+    # The guard for iteration is plain `iter` here (see namespace.py), which is
+    # what Python calls anyway in loops and when it unpacks a sequence.
+    def guard_iter(self, node):
+        return self.node_contents_visit(node)
+
+    def protect_unpack_sequence(self, target: ast.Tuple, value: ast.expr) -> ast.expr:
+        return value
 
     def visit_AugAssign(self, node: ast.AugAssign):
         # Same meaning as `_safe_inplacevar`: x += y is x = x + y.
