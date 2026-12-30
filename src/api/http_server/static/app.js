@@ -593,10 +593,9 @@ function _isSetPiece(tick) {
   return _setPieces.some(([from, to]) => tick >= from && tick <= to);
 }
 
-// The crowd is on its feet for some seconds after a goal.
-function _celebrating(tick) {
-  for (let i = tick; i > tick - 60; i -= 1) if (_goalTicks.has(i)) return true;
-  return false;
+// Whose fans are on their feet, how many, and what for: see Broadcast.excitementOf().
+function _joyAt(tick) {
+  return _excitement.findLast((e) => tick >= e.from && tick <= e.to) || null;
 }
 
 function _paint3D(tickIdx, fraction, again = false) {
@@ -663,7 +662,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
-    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
+    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
   _last3D = { time: clock, tick: t.tick };
@@ -1057,6 +1056,7 @@ requestAnimationFrame(loop);
 const WIPE_MS = 640, REPLAY_REST_MS = 600;
 const replayMark = document.getElementById("replay-mark"), replayWipe = document.getElementById("replay-wipe");
 let _replays = [];           // Broadcast.replaysOf()
+let _excitement = [];        // Broadcast.excitementOf()
 let _replayed = null;        // shown already; going back before it shows it once more
 
 /** The replay to show before playback goes from tick `at` to `next`. */
@@ -1270,6 +1270,7 @@ function _indexGoals(ticks) {
   }
   const who = (slot, tick) => slot && _occupant(slot, tick);
   _replays = Broadcast.replaysOf(ticks, FIELD_W);
+  _excitement = Broadcast.excitementOf(ticks);
   _goals = Broadcast.goalsOf(ticks).map((g) => ({ ...g, slot: g.scorer, scorer: who(g.scorer, g.tick), assist: who(g.assist, g.tick) }));
 }
 
@@ -2563,6 +2564,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _playerNames = {};
   _endReplay();
   _replays = [];
+  _excitement = [];
   _replayed = null;
   _substitutions = [];
   _scene = [];

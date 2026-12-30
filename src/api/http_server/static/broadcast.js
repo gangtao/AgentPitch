@@ -90,6 +90,25 @@
     return chosen;
   }
 
+  /** When the crowd gets up: { from, to, team, much, at }. After a goal nearly all fans of that team for six seconds (`much` 1);
+      when a good shot is saved, hits the frame or goes past, about half of them until it is over. `at`: the place. */
+  function excitementOf(ticks) {
+    const found = [];
+    let shot = null;
+    for (const t of ticks) {
+      for (const a of t.actions || []) {
+        const d = a.details || {}, at = t.ball_position;
+        if (a.action === 'Shoot' && a.result !== 'cooldown_blocked') shot = { tick: t.tick, team: a.team, good: d.xg === undefined || d.xg >= 0.06 };
+        const goal = d.goal_scored || (d.penalty_outcome === 'goal' ? d.restart_team : null);
+        const missed = d.goal_frame || d.goalkeeper_save === 'success' || d.goalkeeper_save === 'blocked' || d.restart_type === 'goal_kick';
+        if (goal && at) found.push({ from: t.tick, to: t.tick + 60, team: goal, much: 1, at });
+        else if (missed && at && shot && shot.good && t.tick - shot.tick < 30) found.push({ from: shot.tick, to: t.tick + 12, team: shot.team, much: 0.5, at });
+        if (goal || missed) shot = null;
+      }
+    }
+    return found;
+  }
+
   /** From when until when the ball lies ready for a corner, free kick or penalty and is played: [from, to] in ticks. */
   function setPiecesOf(ticks) {
     const found = [], kinds = /^(corner_kick|free_kick|penalty)/;
@@ -280,5 +299,5 @@
     host.append(field, foot);
   }
 
-  window.Broadcast = { goalsOf, replaysOf, replayPace, setPiecesOf, periodAt, formationOf, caption, changes, dismissals, lineup };
+  window.Broadcast = { goalsOf, replaysOf, replayPace, setPiecesOf, excitementOf, periodAt, formationOf, caption, changes, dismissals, lineup };
 }());

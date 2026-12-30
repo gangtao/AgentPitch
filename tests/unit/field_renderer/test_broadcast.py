@@ -146,3 +146,19 @@ def test_a_set_piece_lasts_until_just_after_the_kick():
              {"tick": 60, "actions": [_act("system", restart_type="throw_in")]}, {"tick": 70, "actions": [_act("team_a_2", "Pass")]},
              {"tick": 200, "actions": [_act("system", restart_type="free_kick_foul")]}]
     assert _call("setPiecesOf", ticks) == [[10, 52], [200, 300]]
+
+
+# ── The crowd ────────────────────────────────────────────────────────
+
+
+def test_the_fans_of_the_team_that_did_it_get_up():
+    def at(tick, *actions):
+        return {"tick": tick, "ball_position": [100, 34], "actions": list(actions)}
+
+    ticks = [at(10, _act("team_a_9", "Shoot", xg=0.2)), at(16, _act("team_b_0", goal_scored="team_a")),
+             at(200, _act("team_b_9", "Shoot", xg=0.1)), at(208, _act("system", restart_type="goal_kick")),
+             at(300, _act("team_b_9", "Shoot", xg=0.01)), at(308, _act("system", restart_type="goal_kick")),
+             at(400, _act("system", restart_type="goal_kick"))]
+    goal, near = _call("excitementOf", ticks)
+    assert (goal["team"], goal["much"], goal["from"], goal["at"]) == ("team_a", 1, 16, [100, 34])
+    assert near["team"] == "team_b" and 0 < near["much"] < 1 and (near["from"], near["to"]) == (200, 220), "from the shot until it is over"
