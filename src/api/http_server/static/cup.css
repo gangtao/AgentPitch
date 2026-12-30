@@ -21,7 +21,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--bg, #0a0d10);
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
   color: var(--ink, #e8edf1);
 }
 
@@ -51,7 +51,7 @@
 }
 
 .cup-error-message {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dim, #9aa4ad);
 }
 
@@ -73,11 +73,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .cup-detail-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink, #e8edf1);
 }
@@ -87,9 +87,8 @@
 }
 
 .cup-header-meta {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
-  text-transform: uppercase;
   color: var(--ink-dim, #9aa4ad);
 }
 
@@ -103,7 +102,7 @@
 .cup-bracket-wrapper {
   flex: 1;
   overflow: auto;
-  padding: 16px;
+  padding: 20px 24px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.20) transparent;
 }
@@ -120,7 +119,7 @@
 /* ── Bracket layout ─────────────────────────────────────────────*/
 .cup-bracket {
   display: flex;
-  gap: 24px;
+  gap: 40px;
   overflow-x: auto;
   padding: 16px 0;
   min-width: fit-content;
@@ -130,16 +129,16 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  min-width: 180px;
+  flex: 1 0 210px;
+  max-width: 340px;
 }
 
 .bracket-round-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-dimer, #5b6872);
-  margin-bottom: 12px;
-  height: 16px;
+  font-size: 13px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 14px;
 }
 
 .bracket-matches {
@@ -147,7 +146,7 @@
   flex-direction: column;
   justify-content: space-around;
   flex: 1;
-  gap: 8px;
+  gap: 20px;
 }
 
 /* ── Bracket match card ─────────────────────────────────────────*/
@@ -186,9 +185,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
-  font-size: 11px;
-  font-family: var(--font-mono);
+  padding: 9px 14px;
+  font-size: 16px;
+  font-family: var(--font-disp);
   color: var(--ink-dim, #9aa4ad);
   border-bottom: 1px solid rgba(255,255,255,0.06);
   min-height: 30px;
@@ -200,18 +199,17 @@
 }
 
 .bracket-team.winner {
-  color: var(--ok, #4fc87a);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .bracket-team .score {
-  color: var(--ink, #e8edf1);
-  font-weight: 600;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
 .bracket-team.winner .score {
-  color: var(--ok, #4fc87a);
+  color: var(--ink);
 }
 
 /* ── Tiebreak badge ─────────────────────────────────────────────*/
@@ -221,16 +219,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 5px;
+  padding: 6px 14px 8px;
   border-top: 1px solid rgba(255,255,255,0.06);
   flex-wrap: wrap;
 }
 
 .cup-match-status {
-  font-size: 9px;
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-family: var(--font-disp);
   padding: 1px 4px;
   border-radius: 3px;
 }
@@ -246,16 +242,16 @@
 }
 
 .cup-elapsed {
-  font-size: 9px;
-  font-family: var(--font-mono);
+  font-size: 11px;
+  font-family: var(--font-disp);
   color: var(--dim, #5a6473);
 }
 
 .cup-live-link {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--a, #f2a44b);
   text-decoration: none;
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
   margin-left: auto;
 }
 
@@ -269,7 +265,7 @@
 }
 
 /* ── Result banner ──────────────────────────────────────────────*/
-.cup-result-banner { flex-shrink: 0; margin: 14px 24px 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--ok); background: var(--panel); font-size: 13px; }
+.cup-result-banner { flex-shrink: 0; margin: 14px 24px 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--ok); background: var(--panel); font-size: 14px; }
 
 /* ── Error banner ───────────────────────────────────────────────*/
 .cup-error-banner {
@@ -288,15 +284,14 @@
 
 .cup-error-banner strong {
   display: block;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-family: var(--font-disp);
+  font-size: 13px;
   color: var(--amber, #f2c14b);
   margin-bottom: 4px;
 }
 
 .cup-error-banner-detail {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dimer, #5b6872);
 }
 
@@ -320,11 +315,9 @@
 }
 
 .cup-team-slot-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 12px;
   color: var(--ink-dimer, #5b6872);
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
 }
 
 /* ── Form error ─────────────────────────────────────────────────*/
@@ -362,4 +355,33 @@
   border: 0;
 }
 
-.bracket-decided { padding: 3px 10px; font-size: 10px; color: var(--ink-dim); border-top: 1px solid var(--line-soft); }
+.bracket-decided { padding: 3px 10px; font-size: 12px; color: var(--ink-dim); border-top: 1px solid var(--line-soft); }
+
+/* The way through the bracket: from each pair to the match of its winners */
+.bracket-matches { gap: 0; }
+.bracket-pair { position: relative; flex: 1; display: flex; flex-direction: column; }
+.bracket-cell { position: relative; flex: 1; display: grid; align-items: center; padding: 8px 0; }
+.bracket-round:not(:last-child) .bracket-pair:not(.is-last)::after {
+  content: ""; position: absolute; left: 100%; top: 25%; bottom: 25%; width: 20px; border: 1.5px solid var(--line-2); border-left: 0;
+}
+.bracket-round:not(:first-child) .bracket-cell::before { content: ""; position: absolute; right: 100%; top: 50%; width: 20px; border-top: 1.5px solid var(--line-2); }
+.bracket-team { justify-content: flex-start; gap: 10px; }
+.bracket-team .kit { height: 18px; }
+.bracket-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bracket-round:last-child .bracket-match { border-color: var(--line-2); }
+
+/* Who has won it */
+.cup-result-banner, .league-result-banner, .arena-result-banner {
+  margin: 18px 24px 6px; padding: 16px 20px; border: 0; background: #1c3b2b; color: #f4f6f1; border-bottom-right-radius: 16px;
+  font-size: 22px; font-weight: 700; line-height: 1.25; text-align: left;
+}
+.cup-result-banner-inner, .league-result-banner { display: flex; align-items: center; gap: 14px; }
+:is(.cup-result-banner, .league-result-banner, .arena-result-banner) .kit { width: 14px; height: 30px; }
+.league-result-banner[hidden] { display: none; }
+
+/* One round below the other */
+@media (max-width: 760px) {
+  .cup-bracket { flex-direction: column; gap: 24px; min-width: 0; padding: 0; }
+  .bracket-round { flex: none; max-width: none; }
+  .bracket-pair::after, .bracket-cell::before { display: none; }
+}

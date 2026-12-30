@@ -22,7 +22,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--bg, #0a0d10);
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
   color: var(--ink, #e8edf1);
 }
 
@@ -53,7 +53,7 @@
 }
 
 .arena-error-message {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dim, #9aa4ad);
 }
 
@@ -76,19 +76,20 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
+.arena-header-score .tie { font-size: 20px; }
+.arena-header-score .tie .score { background: #f4f6f1; color: #12241c; font-weight: 700; text-align: center; }
 .arena-header-score {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink, #e8edf1);
 }
 
 .arena-header-status {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
-  text-transform: uppercase;
   color: var(--ink-dim, #9aa4ad);
 }
 
@@ -108,15 +109,14 @@
 
 .arena-error-banner strong {
   display: block;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-family: var(--font-disp);
+  font-size: 13px;
   color: var(--amber, #f2c14b);
   margin-bottom: 4px;
 }
 
 .arena-error-banner-detail {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dimer, #5b6872);
 }
 
@@ -138,9 +138,8 @@
 }
 
 .arena-progression-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
-  text-transform: uppercase;
   color: var(--ink-dimer, #5b6872);
   margin-bottom: 6px;
   height: 20px;
@@ -160,9 +159,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
   border: 1px solid var(--line, #242c34);
   padding: 4px;
   box-sizing: border-box;
@@ -170,15 +169,8 @@
   color: var(--ink-dimer, #5b6872);
 }
 
-.arena-progress-seg[data-state="team_a"] {
-  background: rgba(242,164,75,0.12);
-  color: var(--a, #f2a44b);
-}
-
-.arena-progress-seg[data-state="team_b"] {
-  background: rgba(176,140,255,0.12);
-  color: var(--b, #b08cff);
-}
+.arena-progress-seg:is([data-state="team_a"], [data-state="team_b"]) { gap: 10px; background: var(--panel-3); font-weight: 700; }
+.arena-progress-seg .kit { height: 16px; }
 
 .arena-progress-seg[data-state="tie"] {
   background: var(--panel, #11161b);
@@ -207,7 +199,7 @@
 }
 
 .arena-live-status {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dim, #9aa4ad);
   padding: 10px 16px;
   gap: 4px;
@@ -216,7 +208,7 @@
 .arena-live-match-link {
   color: var(--ink-dim, #9aa4ad);
   text-decoration: underline;
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
 }
 
 .arena-live-match-link:hover {
@@ -241,13 +233,12 @@
 .arena-banner-headline {
   font-size: 1.25rem;
   font-weight: 600;
-  text-transform: uppercase;
   color: var(--ink, #e8edf1);
-  font-family: var(--font-mono);
+  font-family: var(--font-disp);
 }
 
 .arena-banner-sequence {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--ink-dim, #9aa4ad);
   margin-top: 8px;
@@ -311,8 +302,8 @@
   height: 36px;
   border: 1px solid rgba(255,255,255,0.15);
   background: var(--panel, #11161b);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-disp);
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-dim, #9aa4ad);
   cursor: pointer;
@@ -337,8 +328,8 @@
 /* ── Help text ──────────────────────────────────────────────────*/
 /* ── Form error ─────────────────────────────────────────────────*/
 .form-error {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-disp);
+  font-size: 13px;
   color: var(--amber, #f2c14b);
   padding: 4px 0;
 }

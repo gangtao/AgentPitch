@@ -777,6 +777,14 @@ class TickEngine:
                     return "penalty_kick"
                 return "foul"
 
+        # Law 5: a foul after which play goes on, and cards that are shown at a later stoppage.
+        for rec in recs:
+            if rec.get("cards"):
+                return "red_card" if any(c["card"] == "red" for c in rec["cards"]) else "yellow_card"
+        for rec in recs:
+            if rec.get("advantage") == "played":
+                return "advantage"
+
         # OOB — added 2026-04-22 alongside ADR-0018. Surfaces when ARE Phase 7
         # detected an out-of-bounds (side line / end line outside goal mouth).
         # Sits above per-action priorities because OOB ends the play.

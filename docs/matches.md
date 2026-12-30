@@ -10,7 +10,7 @@ The **Matches** section is where you run individual matches, watch them, and rev
 
 ![Match list](imgs/match/match.png)
 
-When no matches have been run yet the page shows a prompt to start your first one. After matches have completed they appear here as a history list, each showing the teams, the score (with penalties), the strategies or the round of the cup, league or arena series it belongs to, the seed, the simulated length and when it was played. A match that is still being played is at the top of the list. Click **+ Start a New Match** to configure and launch a new match.
+When no matches have been run yet the page shows a prompt to start your first one. After matches have completed they appear here as a history list, each showing the two shirts and the score (with penalties), the strategies or the round of the cup, league or series it belongs to, the simulated length and when it was played. A match that is still being played is at the top of the list. Click **+ Start a New Match** to configure and launch a new match.
 
 ---
 
@@ -22,16 +22,16 @@ Clicking **+ Start a New Match** opens the match setup form. Fill in the followi
 
 | Field | Description |
 |-------|-------------|
-| **Match config** | The conditions: players per side, length, pitch and seed (see [Match configs](config.md#match-configs)). The line below shows them. |
+| **Length and pitch** | The match config, that is the conditions: players per side, length, pitch and seed (see [Match configs](config.md#match-configs)). The line below shows them. |
 | **Home / Away** | The two teams. Each brings its players and plays the strategy it has in [Design → Teams](config.md#teams). Only teams that start with as many players as the config says are in the lists. |
-| **Seed** | Optional. The same seed with the same teams, strategies and config gives the same match again. |
-| **Match ID** | Name of this match, filled in for you. Letters, digits, dashes and underscores. |
+| **More options: Seed** | Optional. The same seed with the same teams, strategies and config gives the same match again. |
+| **More options: Match ID** | Name of this match, filled in for you. Letters, digits, dashes and underscores. |
 
-The form remembers your choices for the next match. The first time it suggests two teams, so that you can start at once. If you change to a config with another number of players, it offers other teams, and brings yours back when they fit again.
+The form remembers your choices for the next match. The first time it suggests two teams, so that you can start at once; the button between them swaps home and away. If you change to a config with another number of players, it offers other teams, and brings yours back when they fit again.
 
 ### What a team plays
 
-A team and its strategy belong together, so there is nothing else to choose. Below each chosen team stand the name of its strategy and, for a [described tactic](tactics.md), the formation and the first line of the description. **Change in Design** opens the team, where you can give it another strategy. This is the same in the arena and in cups and leagues.
+A team and its strategy belong together, so there is nothing else to choose. Below each chosen team stand the name of its strategy and, for a [described tactic](tactics.md), the formation and the first line of the description. **Change in Design** opens the team, where you can give it another strategy. This is the same in a series, a cup and a league.
 
 A team without a strategy, or whose strategy has been deleted, cannot play. The form says why, and the link beside it leads to the team. Nothing else is played in its place.
 
@@ -43,7 +43,7 @@ A team without a strategy, or whose strategy has been deleted, cannot play. The 
 
 ![Waiting for result](imgs/match/match_waiting_results.png)
 
-The match opens as soon as it has begun, after a second or two, and is marked **Live** under the clock. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and the mark goes away. If you go to the end of the timeline before that, playback waits there for more. The statistics open when the match is over. Matches of a cup, a league or the arena can be watched the same way while they are played.
+The match opens as soon as it has begun, after a second or two, and is marked **Live** under the clock. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and the mark goes away. If you go to the end of the timeline before that, playback waits there for more. Matches of a cup, a league or a series can be watched the same way while they are played.
 
 You can leave the page in the meantime: the match goes on, and it is at the top of the list under **Matches**.
 
@@ -63,13 +63,17 @@ The score hangs over the upper left of the picture, as on television: the clock 
 
 The bar at the very bottom has the rest: the name of the match, or its place in a cup, league or series (point at it for the ID), seed, pitch size and tick rate, who is on the ball, and the tick. On a phone the app leaves this bar out.
 
-The buttons on the picture fade away while the match plays and the mouse rests. Move the mouse and they are back. In windows under 760 pixels they have a row of their own under the picture, which can be pushed sideways.
+The buttons on the picture fade away while the match plays and the mouse rests. Move the mouse and they are back. 
+
+On a phone held upright, play, the timeline and what to watch stand under the picture; the button **⋯** opens cameras, line-ups, statistics and full screen, where the browser has it. Held sideways, the picture has the whole screen: play and the timeline lie on it and fade while the match plays, a tap brings them back, and **☰** opens the list of events over it.
+
+![On a phone held sideways](imgs/match/match_phone.png)
 
 ### Line-ups
 
 ![Line-ups](imgs/match/match_lineups.png)
 
-A match opens with both teams on a pitch: numbers, names and formation. For a [described tactic](tactics.md) there are also the style of play and, if the description sets them, mentality, defensive line and where the press starts; the name of the strategy comes last. For other strategies, and in recordings from before this was noted, the formation is taken from the roles in the squad.
+A match opens with both teams on a pitch: numbers, names and formation. For a [described tactic](tactics.md) there are also the style of play and, if the description sets them, mentality, defensive line and where the press starts; the name of the strategy comes last. Below stands who is on the bench. For other strategies, and in recordings from before this was noted, the formation is taken from the roles in the squad.
 
 **Play match** starts the replay. A click anywhere, the play button, the space bar or a jump along the timeline closes the line-ups too, and after a quarter of a minute they go by themselves. The **Line-ups** button or the `L` key brings them back.
 
@@ -105,7 +109,7 @@ In the 2D view a small point shows which way each player faces. A ball in the ai
 
 ### Captions
 
-Captions stand at the lower left, one at a time. A goal names the scorer with his number, the minute, and who gave the last pass; an own goal shows the shirt of the man who scored it. When play stops, the caption says who did what, and the dark line under it what follows and for whom.
+Captions stand at the lower left, one at a time. A goal names the scorer with his number, the minute, who gave the last pass, and what else he has done in the match; an own goal shows the shirt of the man who scored it. When play stops, the caption says who did what, and the dark line under it what follows and for whom. With a card stands how many fouls he has made.
 
 ![Caption for a foul](imgs/match/match_stoppage.png)
 
@@ -120,15 +124,28 @@ Playback holds for a moment on fouls, offsides and injuries, because free kicks 
 
 ### Playback controls
 
-The control bar at the bottom lets you scrub through the match timeline. Space plays and pauses, the left and right keys go one tick back and forward, with Shift 500 ticks.
+The control bar at the bottom lets you scrub through the match timeline. `?` or the button with the question mark shows all keys:
+
+| Key | |
+|-----|---|
+| Space | Play or pause |
+| ← → | 5 seconds back or forward, with Shift 50 |
+| , . | One tick back or forward |
+| [ ] | To the key event before or after |
+| − + | Slower or faster |
+| 1 2 3 4 | Camera |
+| V, F | Flat or 3D, full screen |
+| S, L, E | Match report, line-ups, list of events |
+| A | Show or hide what is to come |
+| M, N, R | Small map, names, replays |
 
 | Control | Description |
 |---------|-------------|
 | Play / Pause | Start or pause playback. |
-| Scrubber | Drag to jump to any point in the recorded timeline. Goals (a ball) and cards of the home team are above the bar, those of the away team below it; a line marks half-time. Point at a mark to see who and when, click it to watch the moment. |
+| Scrubber | Drag to jump to any point in the recorded timeline. Goals (a ball) and cards of the home team are above the bar, those of the away team below it; a line marks half-time. Behind it, bars show who was on top: for every minute how long the ball was near the goal of the away team (upward) and of the home team (downward). The minute under the mouse stands above the bar. Point at a mark to see who and when, click it to watch the moment. |
 | Speed buttons | **0.5×**, **1×**, **2×**, **4×** — playback speed multipliers. |
 
-At half-time the replay rests for a few seconds and shows the score and the scorers with possession, shots, corners, and fouls so far. It does the same at the end of the match.
+At half-time the replay rests for a few seconds and shows the score and the scorers with possession, shots, expected goals, corners and fouls so far, and where the shots were taken. It does the same at the end of the match, with buttons to the match report, to all goals once more, and to the start.
 
 ![Half-time](imgs/match/match_half_time.png)
 
@@ -138,8 +155,8 @@ The switch next to the timeline chooses how much of a match is played. It works 
 
 | Level | Plays |
 |-------|-------|
-| All | The whole match. |
-| Key moments | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides, substitutions and injuries, each with the seconds around it. |
+| Full match | The whole match. |
+| Highlights | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides, substitutions and injuries, each with the seconds around it. |
 | Goals | Every goal with the 12 seconds that led to it, and the celebration. |
 
 The timeline shows the parts that will be played, and the event feed lists only what belongs to the level. Point at a button to see how long it takes. Dragging the timeline or clicking an event still goes anywhere; the match then plays on from there and returns to the chosen parts at the next one. When the last part is over, the replay goes to the final whistle.
@@ -150,40 +167,55 @@ The timeline shows the parts that will be played, and the event feed lists only 
 
 ![Event feed](imgs/match/match_live_events_feeds.png)
 
-The event feed next to the pitch lists every event of the match in order, with its minute, and follows the playback, unless you point at it. Click an event to go there, or walk through the list with the up and down keys.
+The list next to the pitch has two settings. **Key events**, the usual one, holds goals with the score, shots, saves, cards, fouls, corners, offsides and substitutions; a shot that was saved or went in has one row. **Every touch** adds passes, tackles and everything else. The choice is remembered.
 
-Each entry shows the minute (point at it for the tick), the acting team and player, the action taken, and any notable outcome. Players without a name appear as team and number. Example events:
+**Nothing is told in advance.** List, timeline and pressure show the match up to the farthest moment you have watched, and grow with it. The line at the end of the list, or the `A` key, shows what is to come; that is remembered too. **Highlights** and **Goals** can be chosen at any time, without a word about how many there are.
+
+The list follows the playback, unless you point at it. Click an event to go there, or walk through the list with the up and down keys.
+
+Each entry shows the minute (point at it for the tick), the player, the action taken, and any notable outcome. Players without a name appear as team and number. Example events:
 
 | Example | Meaning |
 |---------|---------|
-| `PASS by Riverside #3 to Riverside #9` | A pass and the man who gets it, or for whom it was meant. |
-| `PASS by Riverside #3, 24 m` | A pass that reached nobody, and how far it went. |
-| `INTERCEPTION by Hillcrest #4 from Riverside #3’s pass` | An opponent gets the pass. |
-| `TACKLE by Hillcrest #3 wins the ball` | A tackle. `(loose ball)`: nobody has it yet; nothing: it failed. |
-| `DRIBBLE by Hillcrest #1 stolen by Riverside #2` | A dribble attempt that was intercepted. |
-| `CHALLENGE by Riverside #2 wins the ball from Hillcrest #1` | A challenge to a man who is not running at the defender: he has just got the ball, shields it, or turns away. It counts as a tackle, not as a dribble. |
-| `PARRY by Hillcrest #1 from Riverside #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
-| `HEADER by Riverside #9 (xG 0.12, 8 m)` | A headed shot. Passes and clearances can be headed too. |
-| `OFF THE CROSSBAR — shot by Riverside #9` | The ball hit the goal frame and stayed in play. |
-| `FOUL by Hillcrest #4 on Riverside #8 — free kick by Riverside #6` | A foul, with any card, and who takes the free kick. |
-| `FOUL by Hillcrest #4 on Riverside #9 → PENALTY: Riverside #9 to take` | Everyone leaves the area, then `PENALTY by Riverside #9` follows. |
-| `CORNER by Riverside #3 from bottom-right` | A corner kick awarded to Riverside. |
-| `Hillcrest #1 held the ball for more than eight seconds — CORNER (Riverside)` | A goalkeeper kept the ball in his hands for too long. |
-| `GOAL KICK by Hillcrest #1` | Goal kick taken by Hillcrest's goalkeeper. |
+| `Pass by Riverside #3 to Riverside #9` | A pass and the man who gets it, or for whom it was meant. |
+| `Pass by Riverside #3, 24 m` | A pass that reached nobody, and how far it went. |
+| `Interception by Hillcrest #4 from Riverside #3’s pass` | An opponent gets the pass. |
+| `Tackle by Hillcrest #3 wins the ball` | A tackle. `(loose ball)`: nobody has it yet; nothing: it failed. |
+| `Dribble by Hillcrest #1 stolen by Riverside #2` | A dribble attempt that was intercepted. |
+| `Challenge by Riverside #2 wins the ball from Hillcrest #1` | A challenge to a man who is not running at the defender: he has just got the ball, shields it, or turns away. It counts as a tackle, not as a dribble. |
+| `Parry by Hillcrest #1 from Riverside #2 (loose ball)` | Goalkeeper parried a shot; ball is loose. |
+| `Header by Riverside #9 (8 m, xG 0.12)` | A headed shot. Passes and clearances can be headed too. |
+| `Off the crossbar — shot by Riverside #9` | The ball hit the goal frame and stayed in play. |
+| `Foul by Hillcrest #4 on Riverside #8 — free kick by Riverside #6` | A foul, with any card, and who takes the free kick. |
+| `Foul by Hillcrest #4 on Riverside #9 → Penalty: Riverside #9 to take` | Everyone leaves the area, then `Penalty by Riverside #9` follows. |
+| `Corner by Riverside #3 from bottom-right` | A corner kick awarded to Riverside. |
+| `Hillcrest #1 held the ball for more than eight seconds — Corner (Riverside)` | A goalkeeper kept the ball in his hands for too long. |
+| `Goal kick by Hillcrest #1` | Goal kick taken by Hillcrest's goalkeeper. |
 
-The filter buttons at the top of the feed (**All** and the names of the two teams) let you focus on events for one team only. The counter shows how many events are loaded out of the total (e.g. `1157 / 1157`).
+The colour at the left says whose event it is; a foul belongs to the team that made it. The buttons **Both** and the names of the two teams show the events of one team only.
 
 ---
 
-## Match statistics
+## Match report
 
-![Match stats](imgs/match/match_stats.png)
+![Match report](imgs/match/match_stats.png)
 
-The **Statistics** button on the picture switches from the live view to the statistics, **Back to the match** returns.
+The **Statistics** button on the picture, the `S` key, or **Match report** after the final whistle open one page about the match, up to the minute on the screen, also while the match is still being played. Playback rests while you read and goes on when **Back to the match** is clicked. **The whole match** shows everything, for whoever wants to know. When you have seen the end, the page has the whole match at once.
 
-### Team summary
+| Part | What it shows |
+|------|---------------|
+| Result | The score and every goal with minute, scorer, assist and the score after it. Click a goal to watch it. **Goals again** plays all of them. |
+| Who was on top | For every two minutes, how long the ball was in the last third before a goal while the defenders did not have it: upward for attacks of the home team, downward for the away team. Goals and red cards are marked. Click to watch from there. |
+| Shots | Where every shot was taken; both teams shoot towards their own side of the drawing, whatever half it was. The larger the mark, the better the chance (expected goals). Goals have a ring, shots on target are filled, blocked ones dashed. Click a shot to watch it. |
+| In figures | Possession, shots, expected goals, passes and how many arrived, corners, fouls, offsides, saves and cards. |
+| Penalties | After a shoot-out: who won it, and every kick; point at one for the taker. The panel at full time has it too. |
+| Player of the match | Who did most: goals count for the most, then assists, saves, shots on target, balls won, dribbles and good passes; fouls, cards and own goals count against him, and the winners have a small advantage. The page says what he did, not how many points that is. |
 
-The left column shows aggregate statistics for each team side by side:
+A pass has arrived when a team-mate has the ball next.
+
+### All figures of both teams
+
+Under this heading at the end of the page:
 
 | Stat | Description |
 |------|-------------|
@@ -205,7 +237,7 @@ The left column shows aggregate statistics for each team side by side:
 
 ### Per-player breakdown
 
-The right panel lists every player for each team with their individual stats:
+The page lists every player of both teams:
 
 | Column | Description |
 |--------|-------------|

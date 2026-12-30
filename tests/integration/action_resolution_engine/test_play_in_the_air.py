@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from src.core.game_state_manager import GameStateManager
-from src.foundation.action import Clear, Pass
+from src.foundation.action import Clear, Pass, Shoot
+from src.foundation.action_resolution_engine.physics3d import BallState
 from src.foundation.config_models import (
     MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig,
 )
@@ -60,6 +61,29 @@ def test_better_heading_puts_more_headers_on_target(build):
                     break
         return scored
     assert goals(20) > 1.2 * goals(2)
+
+
+@pytest.mark.parametrize("opponent, height", [((90.0, 30.7), 2.0), ((60.0, 58.0), 2.5)])
+def test_a_header_under_pressure_or_at_full_stretch_goes_astray_more_often(build, opponent, height):
+    """Alone and in good time he is as sure as ever; with a man at his shoulder, or only just reaching it, he is not."""
+    def on_target(opponent, height):
+        hit = 0
+        for seed in range(150):
+            gsm, are, _ = build(seed=seed)
+            _place(gsm, team_a_4=(90.0, 30.0), team_b_3=opponent, team_b_0=(60.0, 5.0))      # empty goal
+            man = gsm.state.players["team_a_4"]
+            man.update(height_cm=185, jumping=14, heading=12, skill=12)
+            ball = BallState(90.0, 30.0, height)
+            hard = are.physics._awkward(ball, man, gsm.state.players)
+            are.physics._header_at_goal(ball, "team_a_4", man, 100.0, are.physics._pitch(), 10.0, 1, Shoot(angle=10.0, power=15, height=0.6), hard)
+            gsm.state.players["team_b_3"]["position"] = (60.0, 58.0)      # it is his presence that counts here, not a block
+            for tick in range(2, 14):
+                are.resolve_tick(tick, [])
+                if gsm.state.score["team_a"]:
+                    hit += 1
+                    break
+        return hit
+    assert on_target(opponent, height) < 0.93 * on_target((60.0, 58.0), 2.0)
 
 
 def test_headers_can_be_switched_off(build):

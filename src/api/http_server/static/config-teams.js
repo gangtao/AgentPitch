@@ -4,7 +4,7 @@
 // .btn, .form-section, .section-title, .field-label) — this file does
 // not introduce its own colors / fonts / borders, only layout glue.
 
-import { esc, listRow, notFound, strategyName } from './list-row.js';
+import { esc, listRow, notFound, strategyName, shirt } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 import { ATTRIBUTES, mountSquad } from './squad-editor.js';
 import { tacticsText } from './entrants.js';
@@ -224,7 +224,7 @@ async function refreshList() {
   const byName = entries.sort(([a], [b]) => names[a].localeCompare(names[b], Lang.locale()));
   const from = (slug) => data.packs.filter((p) => p.teams.includes(slug)).map((p) => Lang.text(p.name)).join(', ');
   body.innerHTML = (data.packs.length ? `<h3 class="list-group">${tr('teams.packs')}</h3>${packRows(data.packs)}<h3 class="list-group">${tr('nav.teams')}</h3>` : '') + byName.map(([slug, t]) => listRow({
-    id: slug, tag: 'data-slug', title: esc(names[slug]),
+    id: slug, tag: 'data-slug', title: `${shirt(t.color)}${esc(names[slug])}`,
     detail: [esc(from(slug)), esc(tacticsText(data.tactics[slug])), tr('count.player', { n: (t.players || []).length }), t.bench?.length ? tr('count.substitute', { n: t.bench.length }) : ''].filter(Boolean).join(' · '),
     label: tr('teams.one', { name: names[slug] }), open: `window.configTeamsTab.edit('${slug}')`,
     actions: [{ name: tr('common.edit'), run: `window.configTeamsTab.edit('${slug}')` }, { name: tr('teams.duplicate'), run: `window.configTeamsTab.duplicate('${slug}')` }, { name: tr('common.delete'), danger: true, run: `window.configTeamsTab.remove('${slug}')` }],
@@ -310,6 +310,7 @@ function renderEditorForm(slug, isNew) {
   const idDisabled = isNew ? '' : 'disabled';
   const title = isNew ? tr('teams.new_title') : (Lang.team(tname) || slug);
   const wrapperClass = isNew ? 'teams-new-view' : 'teams-editor-view';
+  if (!isNew) window.shell?.updateSubtitle(`${tr('page.teams')} · ${title}`);
 
   rootElement.innerHTML = `
     <div class="${wrapperClass}">

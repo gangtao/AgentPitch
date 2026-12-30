@@ -36,6 +36,11 @@ function render() {
   root.innerHTML = `
     <form class="form-page" id="start-form" novalidate>
       <div class="form-column">
+        <div class="fixture">
+          <div class="form-section" id="side-a"></div>
+          <button type="button" class="btn fixture-swap" id="swap-btn" title="${tr('play.swap')}" aria-label="${tr('play.swap')}">⇄</button>
+          <div class="form-section" id="side-b"></div>
+        </div>
         <div class="form-section">
           <label class="section-label" for="config-select">${tr('play.config')}</label>
           <div class="config-picker-group">
@@ -46,18 +51,19 @@ function render() {
           </div>
           <div class="field-help" id="config-help"></div>
         </div>
-        <div class="form-section" id="side-a"></div>
-        <div class="form-section" id="side-b"></div>
         <div class="form-section field-help"><div>${TRY_HELP}</div></div>
-        <div class="form-section">
-          <label class="section-label" for="seed-input">${tr('play.seed')}</label>
-          <input type="number" class="ipt" id="seed-input" value="${esc(form.seed || '')}" min="0" step="1" placeholder="${tr('play.from_config')}">
-          <div class="field-help">${tr('play.seed_help')}</div>
-        </div>
-        <div class="form-section">
-          <label class="section-label" for="match-id-input">${tr('play.match_id')}</label>
-          <input type="text" class="ipt" id="match-id-input" value="${esc(form.match_id || `match_${Date.now()}`)}" maxlength="128" spellcheck="false" autocapitalize="none" autocorrect="off">
-        </div>
+        <details class="form-more" id="more"${form.seed ? ' open' : ''}>
+          <summary>${tr('play.more')}</summary>
+          <div class="form-section">
+            <label class="section-label" for="seed-input">${tr('play.seed')}</label>
+            <input type="number" class="ipt" id="seed-input" value="${esc(form.seed || '')}" min="0" step="1" placeholder="${tr('play.from_config')}">
+            <div class="field-help">${tr('play.seed_help')}</div>
+          </div>
+          <div class="form-section">
+            <label class="section-label" for="match-id-input">${tr('play.match_id')}</label>
+            <input type="text" class="ipt" id="match-id-input" value="${esc(form.match_id || `match_${Date.now()}`)}" maxlength="128" spellcheck="false" autocapitalize="none" autocorrect="off">
+          </div>
+        </details>
         <div class="form-error" id="start-error" role="alert" hidden></div>
         <div class="action-row">
           <button type="button" class="btn btn-ghost" id="cancel-btn">${tr('common.cancel')}</button>
@@ -75,6 +81,7 @@ function render() {
   config();
   $('start-form').onchange = (event) => { if (event.target.id === 'config-select') config(); changed(); };
   $('start-form').onsubmit = start;
+  $('swap-btn').onclick = () => sides.swap();
   $('cancel-btn').onclick = () => { window.location.hash = '#/matches'; };
 }
 
@@ -87,7 +94,11 @@ async function start(event) {
   event.preventDefault();
   const form = readForm();
   const wrong = problem(form);
-  if (wrong) return showError(wrong);
+  if (wrong) {
+    // What is wrong may stand in the part that is closed.
+    if (!sideProblem('a', form.a) && !sideProblem('b', form.b)) $('more').open = true;
+    return showError(wrong);
+  }
   showError('');
   $('start-match-btn').disabled = true;
   try {

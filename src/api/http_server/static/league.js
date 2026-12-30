@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/league | #/league/new | #/league/<league_id>
 
-import { configHelp, configOptions, fits, keptTeams, loadConfigs, loadLibrary, playsHtml, problemOf, sized, teamGroups } from './entrants.js';
+import { configHelp, configOptions, fits, keptTeams, loadConfigs, loadLibrary, playsHtml, problemOf, shirtOf, sized, suggestTeams, datedName, teamGroups } from './entrants.js';
 import { listRow, notFound, loadingRows, statusPill } from './list-row.js';
 import { showDeleteConfirmModal } from './modals.js';
 
@@ -239,6 +239,8 @@ async function loadLeagueDetail(leagueId) {
       throw new Error(`${response.status}`);
     }
     currentLeagueData = await response.json();
+    await loadLibrary().catch((error) => console.error('[league.js] shirts:', error));
+    updateSubtitle(`${tr('page.league')} · ${Lang.text(currentLeagueData.name) || tr('page.detail')}`);
     renderLeagueDetail(currentLeagueData);
     if (['running', 'pending'].includes(currentLeagueData.status) && !sseSource) {
       openSseSource(leagueId);
@@ -250,7 +252,7 @@ async function loadLeagueDetail(leagueId) {
 
 function renderLeagueDetail(league) {
   renderLeagueHeader(league);
-  renderStandings(league.standings || []);
+  renderStandings(league.standings || [], Object.fromEntries((league.teams || []).map((t) => [t.slot, shirtOf(t.team)])));
   renderMatchdays(league);
   renderLeagueResultBanner(league);
 }
@@ -277,14 +279,14 @@ function renderLeagueResultBanner(league) {
   const bannerEl = document.getElementById('league-result-banner');
   if (!bannerEl) return;
   if (league.status === 'complete' && league.champion) {
-    bannerEl.innerHTML = `<span class="league-champion-text">${tr('league.champion', { team: escapeHtml(Lang.team(league.champion)) })}</span>`;
+    bannerEl.innerHTML = `<span class="league-champion-text">${tr('league.champion', { team: escapeHtml(Lang.team(league.champion)) })}</span>`.replace(/^/, shirtOf((league.teams || []).find((t) => t.name === league.champion)?.team));
     bannerEl.removeAttribute('hidden');
   } else {
     bannerEl.setAttribute('hidden', '');
   }
 }
 
-function renderStandings(standings) {
+function renderStandings(standings, shirts) {
   const container = document.getElementById('league-standings-container');
   if (!container) return;
   if (!standings || standings.length === 0) {
@@ -294,7 +296,7 @@ function renderStandings(standings) {
   const rows = standings.map(s => `
     <tr class="league-standing-row ${s.rank === 1 ? 'league-leader' : ''}">
       <td class="league-rank">${s.rank}</td>
-      <td class="league-team-name">${escapeHtml(Lang.team(s.name) || s.strategy_name)}</td>
+      <td class="league-team-name">${shirts[s.slot] || shirtOf()}${escapeHtml(Lang.team(s.name) || s.strategy_name)}</td>
       <td>${s.played}</td>
       <td>${s.won}</td>
       <td>${s.drawn}</td>
@@ -323,15 +325,16 @@ function renderMatchdays(league) {
   const container = document.getElementById('league-matchdays-container');
   if (!container) return;
   const matchdays = league.matchdays || [];
-  const slotToName = {};
-  (league.teams || []).forEach(t => { slotToName[t.slot] = Lang.team(t.name) || t.strategy_name; });
+  const slotToName = {}, shirts = {};
+  (league.teams || []).forEach(t => { shirts[t.slot] = shirtOf(t.team); slotToName[t.slot] = Lang.team(t.name) || t.strategy_name; });
 
   const runningIdx = matchdays.findIndex(md => md.status === 'running');
   const firstPendingIdx = matchdays.findIndex(md => md.status === 'pending');
   const expandIdx = runningIdx >= 0 ? runningIdx : firstPendingIdx >= 0 ? firstPendingIdx : matchdays.length - 1;
 
   const sections = matchdays.map((md, idx) => {
-    const isOpen = idx === expandIdx;
+    // A short league that is over shows everything.
+    const isOpen = idx === expandIdx || league.status === 'complete' && matchdays.length <= 6;
     const matchRows = (md.matches || []).map(m => {
       const nameA = escapeHtml(slotToName[m.team_a_slot] || tr('cup.slot', { n: m.team_a_slot }));
       const nameB = escapeHtml(slotToName[m.team_b_slot] || tr('cup.slot', { n: m.team_b_slot }));
@@ -342,9 +345,9 @@ function renderMatchdays(league) {
         : `<span class="league-match-link"></span>`;
       return `
         <div class="league-match-row" data-match-slot="${escapeHtml(m.match_slot)}" data-status="${m.status}" data-result="${m.result || ''}">
-          <span class="league-match-team is-a">${nameA}</span>
+          <span class="league-match-team is-a">${nameA}</span>${shirts[m.team_a_slot] || shirtOf()}
           <span class="league-match-score">${score}</span>
-          <span class="league-match-team is-b">${nameB}</span>
+          ${shirts[m.team_b_slot] || shirtOf()}<span class="league-match-team is-b">${nameB}</span>
           ${linkHtml}
         </div>
       `;
@@ -395,7 +398,7 @@ function keepForm() {
 function showLeagueTeams(pickerEl, players, wanted) {
   const box = (t) => `
     <div class="league-team">
-      <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(t.slug)}"${problemOf(t.tactics) ? ' disabled' : wanted.has(t.slug) ? ' checked' : ''}>${escapeHtml(players ? t.name : sized(t))}</label>
+      <label class="league-team-checkbox"><input type="checkbox" name="league-team" value="${escapeHtml(t.slug)}"${problemOf(t.tactics) ? ' disabled' : wanted.has(t.slug) ? ' checked' : ''}>${shirtOf(t.slug)}${escapeHtml(players ? t.name : sized(t))}</label>
       ${playsHtml(t.slug)}
     </div>`;
   const groups = teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => fits(t, players)) })).filter(({ teams }) => teams.length);
@@ -421,7 +424,7 @@ function showLeagueTeams(pickerEl, players, wanted) {
 
 async function initLeagueNewForm() {
   const kept = keptForm();
-  document.getElementById('league-name-input').value = kept.name || '';
+  document.getElementById('league-name-input').value = kept.name || datedName(tr('nav.league'));
   for (const radio of document.querySelectorAll('input[name="league-rounds"]')) radio.checked = radio.value === (kept.num_rounds || '1');
   const configSelect = document.getElementById('league-config-select');
   const pickerEl = document.getElementById('league-team-picker');
@@ -429,7 +432,8 @@ async function initLeagueNewForm() {
   try {
     [configs] = await Promise.all([loadConfigs(), loadLibrary()]);
     configSelect.innerHTML = configOptions(configs, kept.config_name);
-    const wanted = new Set(keptTeams(kept.teams));   // also those that do not have the players for this config
+    const first = configs.find(({ name }) => name === configSelect.value)?.summary.players;
+    const wanted = new Set(kept.teams ? keptTeams(kept.teams) : suggestTeams(4, first).filter(Boolean));   // also those that do not have the players for this config
     const show = () => {
       const config = configs.find(({ name }) => name === configSelect.value);
       document.getElementById('league-config-help').textContent = configHelp(config);

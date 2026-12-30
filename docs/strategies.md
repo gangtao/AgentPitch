@@ -17,11 +17,11 @@ The list shows every strategy saved in your library (`data/strategies/`). Each r
 | Field | Description |
 |-------|-------------|
 | Language badge | `PY`, `JS`, or `RS` — the sandbox the strategy runs in. |
-| Name | The unique name by which a team refers to its strategy. |
+| Name | What a described tactic calls itself; for code the unique name by which a team refers to it. |
 | Played by | The teams that play this strategy. |
 | Timestamp | When the strategy file was last modified. |
 | Tag | `BASELINE` for the initial hand-written default; LLM-generated strategies show the provider and model. |
-| Size | Line count and file size. |
+| Language | Described, or the programming language with the number of lines. |
 
 Click **Edit** to open the strategy in the editor, or **Delete** to permanently remove it. Teams that play a deleted strategy cannot play until they get another one. Click **+ New strategy** to create one.
 
@@ -29,7 +29,7 @@ Click **Edit** to open the strategy in the editor, or **Delete** to permanently 
 
 ## Creating a strategy
 
-Clicking **+ New strategy** opens the creation form with two tabs: **Write it yourself** and **With an LLM**. A draft stays in the form while you look something up on another page.
+Clicking **+ New strategy** opens the creation form with three tabs: **Describe it**, **Write it yourself** and **With an LLM**. A draft stays in the form while you look something up on another page.
 
 **For the team** says who will play it. Tactics and players belong together: a strategy gives roles to certain players, so one that suits one team rarely suits another. The team plays the strategy as soon as you save it. Choose **Any team** for a strategy that only looks at positions and attributes.
 
@@ -207,7 +207,7 @@ Only a player who is too badly hurt to go on is replaced without being asked, an
 The pitch behaves like a real one:
 
 - **The ball** slows down in the air and on the grass, bounces, and rolls on past its target. Feet reach up to about 1.3 m, a keeper's hands up to about 2.75 m. Heads reach body height plus jump: 0.30 m + 0.025 m per point of `jumping`, so 2.35 m for a player of 180 cm with jumping 10. Anything higher flies over.
-- **Aerial duels** favour reach, `strength` and `jumping`. `heading` decides how clean and accurate the header is.
+- **Aerial duels** favour reach, `strength` and `jumping`. `heading` decides how clean and accurate the header is. With an opponent at his shoulder, or at the very limit of his reach, a man heads at goal less accurately than alone and in good time.
 - **First touch:** `Move(dx, dy, speed, touch=...)` says what a player does with a loose ball that reaches him on the way. With `Shoot` he heads a high ball at the goal and hits a low one first time (`angle` and `height` choose the spot), with `Pass` he heads it to a place, with `Clear` he knocks it away at once, high or low. A first-time shot goes astray more than one after control, and a fast or bouncing ball he may miss altogether: `skill` decides how often, `shooting`, `skill` and `composure` how well he places it. A low ball he controls first when he wants to pass. `power` counts only for a first-time shot. Without `touch` he follows his instinct: a header at goal when close to it, away in front of his own goal, otherwise to a team-mate; a low ball in front of his own goal goes behind when an opponent is close.
 - **Players** run at most 5.5 + 0.225 × `speed` metres per second: 7.3 with a rating of 8, 8.7 with 14 and 10 with 20. They need more than a second to reach top speed and about 5 m to stop from it. Lower the `speed` of a `Move` before reaching the target.
 - **Taking a man on:** the average of `dribbling` and `speed` against that of the defender's `strength`, `skill` and `positioning`. A defender who comes in at full speed the other way has to undo his run first and loses up to 40% of his power in the duel; one who stands his ground, backs off or runs along with the carrier has it easier. So stop or cut when somebody rushes at you, and do not rush at a dribbler.

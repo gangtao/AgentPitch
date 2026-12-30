@@ -238,8 +238,8 @@ def test_shapes_that_do_not_work(text, reason):
     assert reason in check_tactic(text)
 
 
-def _keeper_spot(ball_x: float, ours: bool) -> float:
-    """Where the keeper runs to, in metres off his line, from the middle of his goal."""
+def _keeper_spot(ball_x: float, ours: bool, helped: bool = True) -> float:
+    """Where the keeper runs to, in metres off his line, from the middle of his goal. `helped`: a defender is between ball and goal."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
@@ -249,6 +249,8 @@ def _keeper_spot(ball_x: float, ours: bool) -> float:
                                      "position": (abs((0.0 if t == "team_a" else 105.0) - (1.0 if i == 0 else 30.0 + 3 * i)), 34.0 if i == 0 else 6.0 * i)}
                         for t in ("team_a", "team_b") for i in range(11)}
     state["players"][owner].update(position=(ball_x, 34.0), has_ball=True)
+    if helped and not ours:
+        state["players"]["team_a_3"]["position"] = (ball_x - 3.0, 34.0)
     state["ball"].update(position=(ball_x, 34.0), velocity=(0.0, 0.0), carrier_id=owner, possession=owner[:6], path=[], height=0.0)
     state.update(restart_kicker=None, my_team="team_a", my_player_id="team_a_0", tick=100, ticks_remaining=10700)
     sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
@@ -268,7 +270,44 @@ def test_the_keeper_stands_where_real_keepers_stand():
     """Tracking data: 15 m off his line with the ball at halfway in our feet, 10 m when they have it, 3 m near his box."""
     assert 11 < _keeper_spot(50.0, True) < 19
     assert 5 < _keeper_spot(50.0, False) < 13
-    assert _keeper_spot(18.0, False) < 5
+    assert _keeper_spot(18.0, False) < 3.5
+    assert 5 < _keeper_spot(18.0, False, helped=False) < 8, "who is through alone is met"
+
+
+def test_the_keeper_asks_what_the_man_on_the_ball_can_do():
+    """Near the goal line it can be the near post, from further out it is a cross: then he waits nearly in the middle."""
+    def place(ball, inside=((8.0, 34.0),)):
+        state, player, _ = _smoke_situation_with_ball(ball, inside)
+        sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+        sandbox.compile("team_a_0", compile_tactic("formation: 4-3-3"))
+        me, spot = state["players"]["team_a_0"], (3.0, 34.0)
+        for _ in range(60):
+            me["position"] = spot
+            action = sandbox.execute("team_a_0", state, {**player, **me}, []).action
+            if type(action).__name__ == "Move":
+                spot = (spot[0] + 0.4 * action.speed * action.dx, spot[1] + 0.4 * action.speed * action.dy)
+        return spot[0], spot[1] - 34.0
+    near_post, cross = place((3.0, 50.0)), place((15.0, 62.0))
+    assert near_post[0] < 2.2 and near_post[1] > 1.8
+    assert cross[1] < near_post[1] - 0.6 and 1.0 < cross[0] < 3.5
+    assert place((3.0, 18.0))[1] < -1.8, "the other side as well"
+
+
+def _smoke_situation_with_ball(ball, inside):
+    """team_b_9 has it at `ball`, others of his side wait at the places `inside`; everybody else is far away."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, extra = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=30.3, goal_bottom=37.7)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": (1.0 if t == "team_a" and i == 0 else 104.0 if i == 0 else 60.0, 34.0 if i == 0 else 6.0 * i)}
+                        for t in ("team_a", "team_b") for i in range(11)}
+    state["players"]["team_b_9"].update(position=ball, has_ball=True)
+    for n, spot in enumerate(inside):
+        state["players"][f"team_b_{n + 1}"]["position"] = spot
+    state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id="team_b_9", possession="team_b", path=[], height=0.0)
+    state.update(restart_kicker=None, my_team="team_a", my_player_id="team_a_0", tick=100, ticks_remaining=10700)
+    return state, player, extra
 
 
 # ── restarts: the tactic decides who takes them and how they are defended (issue #288) ──
@@ -739,7 +778,63 @@ def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
     ("team: {{possession: {}}}", "keep_it", "take_risks", 0)])
 def test_the_coach_changes_where_he_takes_it(setting, little, much, way):
     """Inside or outside; to the side and out of trouble, or forward."""
-    wing = [(103, 34), (80, 13), (88, 28), (88, 40), (84, 50), (76, 38), (75, 28), (74, 46), (66, 14), (62, 30), (62, 44)]
+    wing = [(103, 34), (77, 11), (88, 28), (88, 40), (84, 50), (76, 38), (75, 28), (74, 46), (66, 14), (62, 30), (62, 44)]
     where = (8, (75.0, 10.0), wing) if way else (5, (50.0, 34.0), BLOCK)
     less, more = (_takes_it(*where, more=setting.format(option))[way] for option in (little, much))
     assert more > less + 0.1
+
+
+def _after_a_moment(me: int, spot: tuple, theirs: list, vx: float, ours: list | None = None, ticks: int = 26, **more) -> tuple[float, float]:
+    """Where he is a few seconds later if he runs as he wants to and the others stay where they are."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    ours = [spot if i == me else xy for i, xy in enumerate(ours or ELEVEN)]
+    pid, sandbox, (x, y), (u, v) = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), spot, (vx, 0.0)
+    sandbox.compile(pid, compile_tactic("formation: 4-3-3\n" + more.pop("text", "")))
+    for tick in range(100, 100 + ticks):
+        state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == pid, "velocity": (0.0, 0.0),
+                                         "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+        state["players"][pid].update(position=(x, y), velocity=(u, v))
+        state["ball"].update(position=(x, y), velocity=(u, v), carrier_id=pid, possession="team_a", path=[], height=0.0)
+        state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
+        action = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 3, **more}, []).action
+        wx, wy = (action.dx * action.speed * 0.8, action.dy * action.speed * 0.8) if type(action).__name__ == "Move" else (0.0, 0.0)
+        size = ((wx - u) ** 2 + (wy - v) ** 2) ** 0.5
+        k = min(1.0, 0.06 / (size + 1e-9))
+        u, v = u + (wx - u) * k, v + (wy - v) * k
+        x, y = x + u, y + v
+    return x, y
+
+
+def test_a_winger_goes_past_a_man_who_stands_off():
+    """The defender waits 5 m away: he runs at him and is past him, close by, not in a wide circle."""
+    theirs = [(103, 34), (80, 12), (92, 30), (92, 40), (88, 50), (76, 38), (72, 30), (74, 46), (66, 22), (62, 30), (62, 44)]
+    company = [*ELEVEN[:6], (80, 26), (90, 32), (66, 8), (90, 36), (89, 44)]
+    past = 0
+    for y in (10.0, 11.0, 12.0, 13.0, 14.0):
+        x, _ = _after_a_moment(8, (75.0, y), theirs, 0.35, company, dribbling=18, speed=16, text="players: {LW: {dribbling: more}}")
+        past += x > 81.0
+    assert past >= 4
+
+
+@pytest.mark.parametrize("possession", ["normal", "keep_it"])
+def test_a_free_winger_crosses_when_they_are_there(possession):
+    """Four of his side are in the box and nobody is near him: it gets no better by waiting, not even for a side that likes the ball."""
+    ours = [(40, 34), (50, 58), (47, 26), (47, 42), (52, 10), (56, 34), (92, 27), (90, 44), (92, 6), (92, 34), (91, 40)]
+    theirs = [(103, 34), (94, 28), (94, 34), (94, 41), (92, 16), (88, 26), (86, 36), (90, 46), (70, 34), (88, 20), (60, 20)]
+    actions = _one_man(8, ours, theirs, (92.0, 6.0), "team_a_8", ticks=25, more=f"team: {{possession: {possession}}}\nplayers: {{LW: {{role: winger}}}}")
+    crosses = [a for a in actions if type(a).__name__ == "Pass" and a.target_pos[0] > 88 and abs(a.target_pos[1] - 34) < 13]
+    assert len(crosses) > 4
+
+
+def test_a_dribble_never_ends_in_an_error():
+    """Every kind of run with the ball, one after the other, with men around him in many places."""
+    import random
+    luck = random.Random(5)
+    for _ in range(25):
+        spot = (luck.uniform(20, 100), luck.uniform(3, 65))
+        theirs = [(103, 34)] + [(spot[0] + luck.uniform(-9, 12), min(67.0, max(1.0, spot[1] + luck.uniform(-9, 9)))) if i < 4 else (luck.uniform(30, 100), luck.uniform(2, 66)) for i in range(10)]
+        assert _one_man(8, ELEVEN, theirs, spot, "team_a_8", ticks=14, start=luck.randrange(100, 9000), dribbling=18, more="team: {dribbling: more}")

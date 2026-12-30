@@ -33,7 +33,7 @@ def test_event_feed_can_be_folded_away_in_both_viewers():
         assert 'id="event-feed-toggle"' in page.read_text(encoding="utf-8")
         js = script.read_text(encoding="utf-8")
         assert 'getElementById("event-feed-toggle")?.addEventListener("click", _toggleFeed)' in js
-        assert '"KeyE"' in js
+        assert "KeyE: _toggleFeed" in js
 
 
 def test_only_one_script_answers_the_fold_button():
@@ -45,7 +45,7 @@ def test_only_one_script_answers_the_fold_button():
 def test_both_viewers_have_the_same_layout_for_narrow_windows():
     def rules(path):
         css = path.read_text(encoding="utf-8")
-        block = css[css.index("/* ── Narrow windows and phones: the pitch on top"):]
-        return " ".join(block[:block.index(".when-collapsed { writing-mode: horizontal-tb; }")].split())
+        block = css[css.index("/* ── Phones ─"):]
+        return " ".join(block[:block.index(".events-collapse-btn { width: 40px; height: 38px; }")].split())
 
     assert rules(STATIC / "app.css") == rules(Path("tools/match-viewer.html"))

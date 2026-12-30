@@ -1,129 +1,90 @@
 // Agent Pitch — Match Statistics Panel Module
-// Fetches GET /api/match/stats and renders a team-summary + per-player table
-// below the scrub bar when a completed match is viewed.
+// The page behind the Statistics button: the report (app.js, report.js) and below it the tables of the players.
 //
 // Public API (window.matchStats):
-//   load(matchId)  — fetch stats for matchId, show panel
-//   hide()         — hide panel and toggle button
-//   clear()        — reset to empty state (call on navigation away)
+//   load()     — a match is on the screen: show the button
+//   refresh()  — draw the open page again, for another moment of the match
+//   clear()    — reset to empty state (call on navigation away)
+// tools/match-viewer.html holds an exact copy.
 
 'use strict';
 
 (function () {
-  let _statsCache = null;
   let _visible = false;
-  let _fetching = false;
+  let _turn = 0;          // raised whenever the page changes: whoever still counts for the one before stops
 
   // ── Public API ────────────────────────────────────────────────────────────
 
   window.matchStats = {
-    load(matchId) {
+    load() {
       _hidePanel();
-      _statsCache = null;
-      _visible = false;
-      _showButton(matchId);
+      const btn = document.getElementById('stats-toggle');
+      if (!btn) return;
+      btn.removeAttribute('hidden');
+      btn.style.display = '';    // clear any inline style from hideAllLiveViewerDOM
+      btn.onclick = _toggle;
     },
 
-    hide() {
-      _hidePanel();
-      _hideButton();
-    },
+    refresh() { if (_visible) _show(); },
 
     clear() {
-      _statsCache = null;
-      _visible = false;
-      _fetching = false;
       _hidePanel();
-      _hideButton();
+      const btn = document.getElementById('stats-toggle');
+      if (!btn) return;
+      btn.setAttribute('hidden', '');
+      btn.onclick = null;
     },
   };
 
-  // ── Button wiring ─────────────────────────────────────────────────────────
-
-  function _showButton(matchId) {
-    const btn = document.getElementById('stats-toggle');
-    if (!btn) return;
-    btn.removeAttribute('hidden');
-    btn.style.display = '';    // clear any inline style from hideAllLiveViewerDOM
-    btn.classList.remove('active');
-    // Re-wire click on each load to bind the current matchId
-    btn.onclick = () => _toggle(matchId);
-  }
-
-  function _hideButton() {
-    const btn = document.getElementById('stats-toggle');
-    if (btn) {
-      btn.setAttribute('hidden', '');
-      btn.classList.remove('active');
-      btn.onclick = null;
-    }
-  }
-
   // ── Panel toggle ──────────────────────────────────────────────────────────
 
-  async function _toggle(matchId) {
-    if (_fetching) return;  // ignore clicks while fetch is in-flight
+  const _field = () => document.querySelector('.body');
 
+  function _toggle() {
     const panel = document.getElementById('match-stats-panel');
-    const btn = document.getElementById('stats-toggle');
     if (!panel) return;
-
-    if (_visible) {
-      _hidePanel();
-      if (btn) btn.classList.remove('active');
-      _visible = false;
-      return;
+    if (_visible) _hidePanel();
+    else {
+      _visible = true;
+      document.getElementById('stats-toggle')?.classList.add('active');
+      panel.removeAttribute('hidden');
+      panel.style.display = '';   // clear inline style from hideAllLiveViewerDOM
+      _field().style.display = 'none';
     }
+    // The match rests meanwhile, see app.js, which says how much of it the page shows.
+    window.dispatchEvent(new CustomEvent('matchStats:toggled', { detail: { open: _visible } }));
+    if (_visible) { _show(); panel.scrollTop = 0; }
+  }
 
-    _visible = true;
-    if (btn) btn.classList.add('active');
-    panel.removeAttribute('hidden');
-    panel.style.display = '';   // clear inline style from hideAllLiveViewerDOM
-    panel.classList.add('stats-fullview');
-
-    // Hide the field area so the stats panel fills the vacated space
-    const body = document.querySelector('#section-matches .body');
-    if (body) body.style.display = 'none';
-
-    if (_statsCache) {
-      _renderStats(panel, _statsCache);
-      return;
-    }
-
-    _fetching = true;
-    _renderLoading(panel);
-    try {
-      const resp = await fetch(`/api/match/stats?match_id=${encodeURIComponent(matchId)}`);
-      if (resp.status === 409) {
-        _renderError(panel, tr('stats.in_progress'));
-        return;
-      }
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      _statsCache = await resp.json();
-      _renderStats(panel, _statsCache);
-    } catch (err) {
-      console.error('[match-stats.js] fetch failed:', err);
-      _renderError(panel, tr('stats.failed'));
-    } finally {
-      _fetching = false;
-    }
+  /** The report at once, the tables when they are counted: that goes through every step of every player. */
+  function _show() {
+    const panel = document.getElementById('match-stats-panel'), turn = ++_turn;
+    panel.innerHTML = `
+      <div class="stats-panel-header">${_back()}</div>
+      <div class="report-body">
+        <div class="report"></div>
+        <div class="stats-loading">${tr('stats.computing')}</div>
+      </div>
+    `;
+    window.matchReport?.(panel.querySelector('.report'));     // app.js: the result, the shots and who was on top
+    setTimeout(() => {
+      const stats = turn === _turn && _visible && window.matchFigures?.();
+      if (stats) panel.querySelector('.stats-loading').outerHTML = _tablesHtml(stats);
+    }, 60);
   }
 
   function _hidePanel() {
-    const panel = document.getElementById('match-stats-panel');
-    if (panel) {
-      panel.setAttribute('hidden', '');
-      panel.classList.remove('stats-fullview');
-    }
-    // Restore the field area when leaving fullview stats
-    const body = document.querySelector('#section-matches .body');
-    if (body) body.style.display = '';
+    _visible = false;
+    _turn++;
+    document.getElementById('match-stats-panel')?.setAttribute('hidden', '');
+    document.getElementById('stats-toggle')?.classList.remove('active');
+    if (_field()) _field().style.display = '';
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
-  // The button that opened the panel is on the picture, which is away now: the way back is in the panel.
   const _back = () => `<button type="button" class="stats-back">${tr('stats.back')}</button>`;
+  // The button that opened the panel is on the picture, which is away now: the way back is in the panel.
   document.getElementById('match-stats-panel')?.addEventListener('click', (e) => {
     if (!e.target.closest('.stats-back')) return;
     const btn = document.getElementById('stats-toggle');
@@ -131,30 +92,10 @@
     btn?.focus();
   });
 
-  function _renderLoading(panel) {
-    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-loading">${tr('stats.computing')}</div>`;
-  }
-
-  function _renderError(panel, msg) {
-    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-error">${_esc(msg)}</div>`;
-  }
-
-  function _renderStats(panel, stats) {
-    const teams = stats.teams || {};
-    const players = stats.players || {};
-    const ta = teams.team_a || {};
-    const tb = teams.team_b || {};
-
-    panel.innerHTML = `
-      <div class="stats-panel-header">
-        <span>${tr('stats.title')}</span>
-        ${_back()}
-      </div>
-      <div class="stats-panel-body">
-        ${_teamSummaryHtml(ta, tb)}
-        ${_playerSectionHtml(players, { team_a: ta.name, team_b: tb.name })}
-      </div>
-    `;
+  function _tablesHtml({ teams, players }) {
+    const { team_a: ta, team_b: tb } = teams;
+    return `<div class="stats-panel-body">${_playerSectionHtml(players, { team_a: ta.name, team_b: tb.name })}</div>
+        <details class="stats-all"><summary>${tr('stats.all')}</summary>${_teamSummaryHtml(ta, tb)}</details>`;
   }
 
   function _teamSummaryHtml(ta, tb) {
@@ -202,7 +143,6 @@
 
     return `
       <div class="stats-team-section">
-        <div class="stats-section-label">${tr('nav.teams')}</div>
         <table class="stats-team-table" aria-label="${tr('stats.team_table')}">
           <thead>
             <tr>

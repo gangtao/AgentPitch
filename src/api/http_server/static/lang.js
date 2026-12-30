@@ -20,6 +20,7 @@
   const LANGUAGES = root.AP_LANGUAGES || { en: {} };
   const KEY = 'agentpitch.language';
   let names = root.AP_NAMES || {};
+  const titles = { ...root.AP_TITLES };       // file name of a described tactic → what it calls itself
 
   const wished = () => (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
   const stored = () => { try { return root.localStorage.getItem(KEY); } catch { return null; } };
@@ -73,8 +74,8 @@
     return { Home: or('common.home', original), Away: or('common.away', original) }[original] || text(original);
   }
   const player = (original, teamName) => own().players?.[String(teamName ?? '').replace(/ \(.*\)$/, '')]?.[original] ?? original;
-  /** { name, description, notes } of a strategy that came with a pack; empty without a translation. */
-  const strategy = (name) => own().strategies?.[name] || {};
+  /** { name, description, notes } of a strategy: translated by its pack, or the name it gives itself. */
+  const strategy = (name) => ({ ...(titles[name] && { name: titles[name] }), ...own().strategies?.[name] });
 
   /** Put the texts into the elements that name one. */
   function apply(from = root.document) {
@@ -104,6 +105,7 @@
     get code() { return code; },
     /** [code, name in its own language] of every language there is. */
     all: () => Object.entries(LANGUAGES).map(([c, texts]) => [c, texts['language.name'] || c]),
+    know: (more) => { Object.assign(titles, more); },
     setNames: (translated) => { names = translated || {}; },
   };
   if (root.document?.body) apply();

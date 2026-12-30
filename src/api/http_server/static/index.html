@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/design-system.css">
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/broadcast.css">
+  <link rel="stylesheet" href="/static/report.css">
   <link rel="stylesheet" href="/static/shell.css">
   <link rel="stylesheet" href="/static/config-shell.css">
   <link rel="stylesheet" href="/static/matches-list.css">
@@ -19,7 +20,6 @@
   <link rel="stylesheet" href="/static/arena.css">
   <link rel="stylesheet" href="/static/cup.css">
   <link rel="stylesheet" href="/static/league.css">
-  <link rel="stylesheet" href="/static/match-stats.css">
   <link rel="stylesheet" href="/static/highlight.theme.css">
 </head>
 <body>
@@ -29,8 +29,7 @@
       <div class="brand-block">
         <div class="brand-mark">A<span class="dot"></span>P</div>
         <div class="brand-meta">
-          <div><b>AGENT PITCH</b></div>
-          <div id="shell-subtitle"></div>
+          <b>Agent Pitch</b>
         </div>
       </div>
       <div class="section-header" id="section-header">
@@ -61,9 +60,9 @@
               <line x1="9" y1="3.5" x2="11" y2="16.5"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.matches">MATCHES</span>
+          <span class="nav-label" data-t="page.matches">Matches</span>
         </button>
-        <button class="nav-item" id="nav-arena" data-workspace="play" data-route="arena" aria-label="Arena" data-t-aria-label="nav.arena">
+        <button class="nav-item" id="nav-arena" data-workspace="play" data-route="arena" aria-label="Series" data-t-aria-label="nav.arena">
           <span class="nav-icon">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square">
               <rect x="2.5" y="2.5" width="15" height="15"/>
@@ -71,7 +70,7 @@
               <rect x="9"   y="9"   width="2"  height="2" fill="currentColor"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.arena">ARENA</span>
+          <span class="nav-label" data-t="page.arena">Series</span>
         </button>
         <button class="nav-item" id="nav-cup" data-workspace="play" data-route="cup" aria-label="Cup" data-t-aria-label="nav.cup">
           <span class="nav-icon">
@@ -83,7 +82,7 @@
               <line x1="7" y1="17" x2="13" y2="17"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.cup">CUP</span>
+          <span class="nav-label" data-t="page.cup">Cup</span>
         </button>
         <button class="nav-item" id="nav-league" data-workspace="play" data-route="league" aria-label="League" data-t-aria-label="nav.league">
           <span class="nav-icon">
@@ -94,7 +93,7 @@
               <circle cx="17" cy="21" r="1"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.league">LEAGUE</span>
+          <span class="nav-label" data-t="page.league">League</span>
         </button>
         <button class="nav-item" id="nav-config" data-workspace="play" data-route="config/match" aria-label="Setup" data-t-aria-label="nav.setup">
           <span class="nav-icon">
@@ -107,7 +106,7 @@
               <rect x="13" y="13" width="3" height="4" fill="currentColor" stroke="none"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.setup">SETUP</span>
+          <span class="nav-label" data-t="page.setup">Setup</span>
         </button>
         <button class="nav-item" id="nav-teams" data-workspace="design" data-route="config/teams" aria-label="Teams" data-t-aria-label="nav.teams">
           <span class="nav-icon">
@@ -115,7 +114,7 @@
               <path d="M7 3 L2.5 5.5 L4 9 L6 8 V17 H14 V8 L16 9 L17.5 5.5 L13 3 C12 5 8 5 7 3 Z"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.teams">TEAMS</span>
+          <span class="nav-label" data-t="page.teams">Teams</span>
         </button>
         <button class="nav-item" id="nav-strategies" data-workspace="design" data-route="strategies" aria-label="Strategies" data-t-aria-label="nav.strategies">
           <span class="nav-icon">
@@ -127,7 +126,7 @@
               <path d="M10 5 V9 H3.5 V13 M10 9 V13 M10 9 H16.5 V13"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.strategies">STRATEGIES</span>
+          <span class="nav-label" data-t="page.strategies">Strategies</span>
         </button>
         <button class="nav-item" id="nav-guide" data-workspace="design" data-route="guide" aria-label="Tactics guide" data-t-aria-label="nav.guide">
           <span class="nav-icon">
@@ -135,7 +134,7 @@
               <path d="M10 5 C8 3.5 5 3.5 2.5 4 V16 C5 15.5 8 15.5 10 17 C12 15.5 15 15.5 17.5 16 V4 C15 3.5 12 3.5 10 5 Z M10 5 V17"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.guide_short">GUIDE</span>
+          <span class="nav-label" data-t="page.guide_short">Guide</span>
         </button>
         <button class="nav-item" id="nav-models" data-workspace="design" data-route="config/llm" aria-label="Models" data-t-aria-label="nav.models">
           <span class="nav-icon">
@@ -144,7 +143,7 @@
               <path d="M8 2 V5 M12 2 V5 M8 15 V18 M12 15 V18 M2 8 H5 M2 12 H5 M15 8 H18 M15 12 H18"/>
             </svg>
           </span>
-          <span class="nav-label" data-t="page.models">MODELS</span>
+          <span class="nav-label" data-t="page.models">Models</span>
         </button>
         <div class="tooltip" id="nav-tooltip" role="tooltip" hidden></div>
       </nav>
@@ -179,9 +178,13 @@
                 <div id="break-notice" class="break-notice" role="status" hidden>
                   <div class="headline"></div>
                   <div class="result"><span class="team a"></span><span class="goals a"></span><span class="goals b"></span><span class="team b"></span><span class="scorers a"></span><span class="scorers b"></span></div>
-                  <table class="figures"></table>
+                  <div class="after"></div>
+                  <div class="sums"></div>
+                  <div class="map"></div>
+                  <div class="report-actions"></div>
                 </div>
                 <section id="lineup" class="lineup" aria-label="Line-ups" data-t-aria-label="lineup.title" hidden></section>
+                <section id="keys-help" class="keys-help" aria-label="Keys" data-t-aria-label="keys.title" hidden></section>
                 <div id="match-waiting-overlay" class="match-waiting-overlay" hidden>
                   <div class="waiting-spinner">▶</div>
                   <div class="waiting-title" data-t="match.looking">Looking for the match</div>
@@ -214,6 +217,12 @@
                   <button type="button" id="lineup-toggle" title="Show or hide the line-ups (L)" data-t-title="lineup.help" aria-pressed="false" hidden data-t="lineup.title">Line-ups</button>
                   <button type="button" id="stats-toggle" title="Show the statistics of the match" data-t-title="match.stats_help" hidden data-t="match.stats">Statistics</button>
                 </div>
+                <div class="speed-pill" id="full-pill" hidden>
+                  <button type="button" id="full-toggle" title="Full screen (F)" data-t-title="match.full" aria-label="Full screen (F)" data-t-aria-label="match.full">⛶</button>
+                </div>
+                <div class="speed-pill keys-pill">
+                  <button type="button" id="keys-toggle" title="Keys (?)" data-t-title="keys.open" aria-label="Keys (?)" data-t-aria-label="keys.open" aria-pressed="false">?</button>
+                </div>
               </div>
               <div class="scrub">
                 <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" data-t-title="match.play_help" aria-label="Play or pause (Space)" data-t-aria-label="match.play_help">▶</button>
@@ -224,8 +233,8 @@
                   <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline" data-t-aria-label="match.timeline">
                 </div>
                 <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch" data-t-aria-label="match.level">
-                  <button data-level="all" class="active" aria-pressed="true" title="The whole match" data-t-title="match.level_help.all" data-t="match.level.all">All</button>
-                  <button data-level="key" aria-pressed="false" data-t="match.level.key">Key moments</button>
+                  <button data-level="all" class="active" aria-pressed="true" title="The whole match" data-t-title="match.level_help.all" data-t="match.level.all">Full match</button>
+                  <button data-level="key" aria-pressed="false" data-t="match.level.key">Highlights</button>
                   <button data-level="goals" aria-pressed="false" data-t="match.level.goals">Goals</button>
                 </div>
                 <div class="speed-pill" id="speed-pill">
@@ -234,15 +243,21 @@
                   <button data-speed="2">2x</button>
                   <button data-speed="4">4x</button>
                 </div>
+                <button type="button" class="scrub-btn on-phone sideways-only" id="feed-open" title="Match events" data-t-title="match.feed" aria-label="Match events" data-t-aria-label="match.feed">☰</button>
+                <button type="button" class="scrub-btn on-phone" id="more-toggle" title="Camera, line-ups, statistics" data-t-title="match.more" aria-label="Camera, line-ups, statistics" data-t-aria-label="match.more" aria-expanded="false">⋯</button>
               </div>
             </div>
 
             <div class="events" id="event-log-sidebar">
               <div class="events-head">
-                <div class="events-head-label"><span data-t="match.feed">Event feed</span> · <span id="events-count">0/0</span></div>
-                <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">Event feed</span></button>
+                <div class="events-head-label" data-t="match.feed">Match events</div>
+                <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">Match events</span></button>
+                <div class="seg filter-pills" id="feed-pills" role="group" aria-label="What the list shows" data-t-aria-label="match.feed_what">
+                  <button data-feed="key" class="active" aria-pressed="true" title="Goals, shots, saves, cards, fouls, corners and substitutions" data-t-title="match.feed_key_help" data-t="match.feed_key">Key events</button>
+                  <button data-feed="all" aria-pressed="false" title="Every pass and every tackle as well" data-t-title="match.feed_all_help" data-t="match.feed_all">Every touch</button>
+                </div>
                 <div class="seg filter-pills" id="filter-pills">
-                  <button data-filter="all" class="active" data-t="match.level.all">All</button>
+                  <button data-filter="all" class="active" data-t="match.both">Both</button>
                   <button data-filter="team_a" data-t="common.home">Home</button>
                   <button data-filter="team_b" data-t="common.away">Away</button>
                 </div>
@@ -250,6 +265,7 @@
               <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them" data-t-aria-label="match.feed_help">
                 <div class="evt placeholder" data-t="match.no_events">No events yet</div>
               </div>
+              <button type="button" class="events-ahead" id="ahead-toggle" aria-pressed="false" title="Goals, cards and pressure that have not happened yet, in the list and on the timeline (A)" data-t-title="match.ahead_help"><span data-t="match.ahead_off">Later events are hidden</span><b data-t="match.ahead_show">Show</b></button>
             </div>
           </div>
           <!-- Match statistics panel (post-match only, opened by the Statistics button).
@@ -266,7 +282,7 @@
         <div id="section-arena" hidden>
           <!-- List sub-view -->
           <section id="arena-list-view" aria-labelledby="arena-list-heading">
-            <h2 id="arena-list-heading" class="sr-only" data-t="arena.list">Arena series list</h2>
+            <h2 id="arena-list-heading" class="sr-only" data-t="arena.list">List of series</h2>
             <div class="list-action-bar">
               <button class="btn btn-primary" id="arena-new-btn" onclick="location.hash='#/arena/new'" data-t="arena.new">+ New series</button>
               <span id="arena-count" class="list-count" data-t="arena.zero">0 series</span>
@@ -303,9 +319,15 @@
             <form id="arena-new-form" class="form-page" novalidate aria-labelledby="arena-new-heading">
               <div class="form-column">
 
+                <div class="fixture">
+                  <div class="form-section" id="arena-side-a"></div>
+                  <span class="fixture-against" aria-hidden="true"></span>
+                  <div class="form-section" id="arena-side-b"></div>
+                </div>
+
                 <!-- Series length -->
                 <div class="form-section">
-                  <label class="section-label" data-t="arena.length">SERIES LENGTH</label>
+                  <label class="section-label" data-t="arena.length">Series length</label>
                   <fieldset class="arena-radio-group">
                     <legend class="sr-only" data-t="arena.length_legend">Series length</legend>
                     <label><input type="radio" name="series-format" value="3-match" checked> <span data-t="arena.three">3-match series</span></label>
@@ -315,25 +337,26 @@
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="arena-config-select" data-t="play.config">MATCH CONFIG</label>
+                  <label class="section-label" for="arena-config-select" data-t="play.config">Length and pitch</label>
                   <div class="config-picker-group">
                     <select id="arena-config-select" class="sel" required aria-required="true">
                       <option value="" data-t="play.choose_config">Choose a config</option>
                     </select>
-                    <a class="btn-link" href="#/config/match" data-t="play.edit_configs">Edit configs</a>
+                    <a class="btn-link" href="#/config/match" data-t="play.edit_configs">Edit match configs</a>
                   </div>
                   <div class="field-help" id="arena-config-help"></div>
                 </div>
 
-                <div class="form-section" id="arena-side-a"></div>
-                <div class="form-section" id="arena-side-b"></div>
                 <div class="form-section field-help"><div data-t="arena.help">A series compares two teams, each with its players and its strategy. To compare two strategies with the same players, <a href="#/config/teams" data-slot="link" data-t="play.try_link">duplicate the team in Design</a> and give the copy the other strategy.</div></div>
 
+                <details class="form-more">
+                  <summary data-t="play.more">More options</summary>
                 <div class="form-section">
-                  <label class="section-label" for="arena-seed" data-t="play.seed">SEED (OPTIONAL)</label>
+                  <label class="section-label" for="arena-seed" data-t="play.seed">Seed (optional)</label>
                   <input id="arena-seed" class="ipt" type="number" min="0" step="1" placeholder="from the config" data-t-placeholder="play.from_config">
                   <div class="field-help" data-t="arena.seed_help">Every match gets its own seed: this one, then the numbers after it. The same seeds give the same series again.</div>
                 </div>
+                </details>
 
                 <div id="arena-form-error" class="form-error" hidden role="alert"></div>
 
@@ -380,13 +403,13 @@
 
                 <!-- Cup Name -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-name-input" data-t="cup.name">CUP NAME</label>
+                  <label class="section-label" for="cup-name-input" data-t="cup.name">Cup name</label>
                   <input type="text" id="cup-name-input" class="ipt" placeholder="e.g. Spring 2026 Cup" data-t-placeholder="cup.name_example" required aria-required="true">
                 </div>
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-config-select" data-t="play.config">MATCH CONFIG</label>
+                  <label class="section-label" for="cup-config-select" data-t="play.config">Length and pitch</label>
                   <select id="cup-config-select" class="sel" required aria-required="true">
                     <option value="" data-t="play.choose_config">Choose a config</option>
                   </select>
@@ -395,7 +418,7 @@
 
                 <!-- Bracket Size -->
                 <div class="form-section">
-                  <label class="section-label" for="cup-bracket-size" data-t="cup.size">BRACKET SIZE</label>
+                  <label class="section-label" for="cup-bracket-size" data-t="cup.size">Bracket size</label>
                   <select id="cup-bracket-size" class="sel">
                     <option value="4" selected data-t="cup.teams_4">4 teams</option>
                     <option value="8" data-t="cup.teams_8">8 teams</option>
@@ -406,7 +429,7 @@
 
                 <!-- Team Slots (dynamic) -->
                 <div class="form-section">
-                  <label class="section-label" data-t="play.who">WHO PLAYS</label>
+                  <label class="section-label" data-t="play.who">Who plays</label>
                   <div id="cup-draw" class="cup-draw" hidden></div>
                   <div id="cup-team-slots" class="cup-team-slots-grid"></div>
                 </div>
@@ -453,13 +476,13 @@
 
                 <!-- League Name -->
                 <div class="form-section">
-                  <label class="section-label" for="league-name-input" data-t="league.name">LEAGUE NAME</label>
+                  <label class="section-label" for="league-name-input" data-t="league.name">League name</label>
                   <input type="text" id="league-name-input" class="ipt" placeholder="e.g. Spring 2026 League" data-t-placeholder="league.name_example" required aria-required="true">
                 </div>
 
                 <!-- Config -->
                 <div class="form-section">
-                  <label class="section-label" for="league-config-select" data-t="play.config">MATCH CONFIG</label>
+                  <label class="section-label" for="league-config-select" data-t="play.config">Length and pitch</label>
                   <select id="league-config-select" class="sel" required aria-required="true">
                     <option value="" data-t="play.choose_config">Choose a config</option>
                   </select>
@@ -468,7 +491,7 @@
 
                 <!-- Rounds -->
                 <div class="form-section">
-                  <label class="section-label" data-t="league.rounds">ROUNDS</label>
+                  <label class="section-label" data-t="league.rounds">Rounds</label>
                   <fieldset class="league-radio-group">
                     <legend class="sr-only" data-t="league.rounds_legend">Number of rounds</legend>
                     <label><input type="radio" name="league-rounds" value="1" checked> <span data-t="league.once">Everyone plays everyone once</span></label>
@@ -477,7 +500,7 @@
                 </div>
 
                 <div class="form-section">
-                  <label class="section-label" data-t="play.who">WHO PLAYS</label>
+                  <label class="section-label" data-t="play.who">Who plays</label>
                   <div class="league-team-picker-help" data-t="league.pick_help">Choose 2 to 32 teams. With an odd number, one team rests on every matchday.</div>
                   <div id="league-team-picker" class="league-team-picker"></div>
                   <div id="league-team-count-label" class="league-team-count-label dimer" data-t="league.selected_zero">0 selected</div>
@@ -527,6 +550,8 @@
   <script src="/static/scene3d.js"></script>
   <script src="/static/pitch3d.js"></script>
   <script src="/static/broadcast.js"></script>
+  <script src="/static/report.js"></script>
+  <script src="/static/match-count.js"></script>
   <script type="module" src="/static/app.js"></script>
   <script type="module" src="/static/matches-start.js"></script>
   <script type="module" src="/static/matches.js"></script>

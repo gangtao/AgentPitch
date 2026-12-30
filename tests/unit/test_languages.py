@@ -102,7 +102,7 @@ def test_a_page_has_no_text_of_its_own(name):
 
 # scene3d.js is left out: its long texts are programs for the graphics card.
 # What scripts write that is the same in every language: names, file names, keys, code, addresses.
-_SAME = {"Agent Pitch — {}", "Agent Pitch {}", "Python", "JavaScript", "Rust", "URL", "GB", "MB", "KB", "xG", "my-tactic", "my-strategy", "generated-strategy",
+_SAME = {"OpenAI", "Anthropic", "Gemini", "Agent Pitch — {}", "Agent Pitch {}", "Python", "JavaScript", "Rust", "URL", "GB", "MB", "KB", "xG", "my-tactic", "my-strategy", "generated-strategy",
          "match_config_name", "new_config_name", "#rrggbb", "https://api.example.com/v1", "&nbsp;", "Formation: {}.", "Style: {}.", "Roles: {}.",
          "Home", "Away", "Tackle", "Pass", "Clear", "Shoot", "Space", "Escape", "Enter", "Tab", "Goalkeeper", "Content-Type",
          "DOMContentLoaded", 'disabled title="{}"', "{}Section", '[lang] no text "{}"', "/Users/username"}

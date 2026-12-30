@@ -147,3 +147,11 @@ def test_the_switch_is_remembered_in_both_viewers(source):
     assert '"agentpitch.replays"' in js and "replaySwitch.hidden = !is3D" in js
     # Seeking, by whatever way, and any key or click end it.
     assert re.search(r"function seekToTick\(realTick\) \{\s+_endReplay\(\);", js)
+
+
+def test_a_long_jump_back_finds_the_pitch_again():
+    """From the end to the beginning of a match the camera looked at nothing: 0 times infinity is no number."""
+    seen = _run("""(() => { const view = Pitch3D.create(), field = { width: 105, height: 68, goalWidth: 7.32, crossbar: 2.44 };
+        const show = (x, time) => view.render(any, 960, 600, { field, players: [], trail: [], dt: 1 / 60, ball: { x, y: 34, z: 0 }, time });
+        show(60, 1079); show(52, 0); show(52, 0.1); return view.project(52, 34, 0); })()""", STAGE, _script("pitch3d.js"))
+    assert seen and 0 < seen[0] < 960 and 0 < seen[1] < 600

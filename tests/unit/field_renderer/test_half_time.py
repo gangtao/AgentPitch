@@ -7,7 +7,8 @@ import pytest
 from src.api.http_server.match_stats import compute_match_stats
 
 quickjs = pytest.importorskip("quickjs")
-APP = Path("src/api/http_server/static/app.js").read_text(encoding="utf-8")
+APP_FOLDER = Path("src/api/http_server/static")
+APP = (APP_FOLDER / "app.js").read_text(encoding="utf-8")
 
 
 def _function(name):
@@ -18,8 +19,14 @@ def _function(name):
 def _js(expression, **values):
     context = quickjs.Context()
     context.eval("".join(f"const {key} = {json.dumps(value)};" for key, value in values.items())
-                 + _function("_halfBetween") + _function("_figuresUntil"))
+                 + _function("_halfBetween"))
     return json.loads(context.eval(f"JSON.stringify({expression})"))
+
+
+def _report(call):
+    context = quickjs.Context()
+    context.eval("var window = globalThis;" + (APP_FOLDER / "broadcast.js").read_text(encoding="utf-8") + (APP_FOLDER / "report.js").read_text(encoding="utf-8"))
+    return json.loads(context.eval(f"JSON.stringify(MatchReport.{call})"))
 
 
 PHASES = [{"tick": 0, "old_phase": "pre_match", "new_phase": "kick_off"}, {"tick": 5400, "old_phase": "in_play", "new_phase": "half_time"},
@@ -52,10 +59,11 @@ def test_the_figures_are_those_of_the_match_statistics():
     roster = {team: {"name": team, "roster": [{"player_id": f"{team}_{n}", "name": str(n), "role": "GK" if n == 0 else "FWD"} for n in range(11)]}
               for team in ("team_a", "team_b")}
     stats = compute_match_stats(ticks, {"teams": roster, "final_score": {"team_a": 1, "team_b": 1}})["teams"]
-    figures = _js("_figuresUntil(99)", allTicks=ticks)
+    figures = _report(f"teamsOf({json.dumps(ticks)}, 99)")
     for team in ("team_a", "team_b"):
         his = stats[team]
-        assert figures[team] == {"possession": f"{round(his['possession_pct'])}%", "shots": his["shots"], "on_target": his["shots_on_target"],
-                                 "corners": his["oob_corners"], "fouls": his["fouls"]}
+        assert {key: figures[team][key] for key in ("possession", "shots", "on_target", "corners", "fouls", "yellow", "goals", "saves")} == {
+            "possession": round(his["possession_pct"]), "shots": his["shots"], "on_target": his["shots_on_target"], "corners": his["oob_corners"],
+            "fouls": his["fouls"], "yellow": his["yellow_cards"], "goals": his["goals"], "saves": his["gk_saves_caught"] + his["gk_saves_parried"]}
     assert figures["team_a"]["on_target"] == 2 and figures["team_b"]["corners"] == 1
-    assert _js("_figuresUntil(0)", allTicks=ticks)["team_a"]["on_target"] == 0
+    assert _report(f"teamsOf({json.dumps(ticks)}, 0)")["team_a"]["on_target"] == 0

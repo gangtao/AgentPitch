@@ -1,5 +1,6 @@
 """One second of watching shows one second of play, also on a computer that draws few pictures."""
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -53,3 +54,8 @@ def test_a_goal_is_never_passed_over():
 def test_the_viewer_has_the_same_loop():
     squeeze = lambda text: "\n".join(line.strip() for line in text.splitlines())
     assert squeeze(_part("function _passOver(", "// ── Playback loop")) in squeeze(VIEWER)
+
+
+def test_a_replay_file_knows_everything_the_loop_asks_for():
+    """A slow computer left the loop with an error in exported replays: the match stood still."""
+    assert re.search(r"^(let|const) _following = false\b", VIEWER, re.M)

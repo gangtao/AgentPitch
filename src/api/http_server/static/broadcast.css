@@ -100,6 +100,8 @@
 .strip b { font-weight: 600; }
 .strip .team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip .kit { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.facts { padding: 5px 20px 0 14px; background: var(--paint); color: var(--on-paint); font-size: 15px; line-height: 1.3; }
+.facts:last-child { padding-bottom: 6px; }
 .strip .cause { color: var(--on-paint); }
 .caption.goal .shirt-no { min-width: 78px; font-size: 42px; }
 .caption.goal .words { padding: 12px 26px 13px 18px; }
@@ -116,6 +118,7 @@
 .change i { font-style: normal; font-size: 11px; }
 .change b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--paint-soft); }
 .change span span { overflow: hidden; text-overflow: ellipsis; }
+.change small { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--paint); }
 .change .on { font-weight: 600; }
 .change .on i { color: #0b7a3e; }
 .change .off i { color: var(--red); }
@@ -136,15 +139,18 @@
 }
 @keyframes replayWipe { from { transform: translateX(-100%) skewX(-14deg); } to { transform: translateX(100%) skewX(-14deg); } }
 
-/* ── Half-time and full time: result, scorers and figures ──── */
+/* ── Half-time and full time: result, scorers, figures, shots ── */
 .break-notice {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
-  width: min(520px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: hidden;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; --quiet: var(--paint-soft);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  width: min(820px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: hidden auto;
   background: var(--chalk); color: var(--paint); border-bottom-right-radius: 24px;
   box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35);
   font-family: var(--font-disp); text-align: center; pointer-events: none;
-  animation: breakIn 260ms ease-out;
+  animation: breakIn 360ms cubic-bezier(0.2, 0, 0, 1);
 }
+.break-notice > :is(.headline, .result, .after, .report-actions) { grid-column: 1 / -1; }
+.break-notice .after:not(:empty) { padding: 0 22px 10px; }
 .break-notice .headline { padding: 7px 20px 8px; background: var(--paint); color: #fff; font-size: 15px; font-weight: 600; line-height: 1.3; }
 .break-notice .result { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 16px 22px 0; }
 .break-notice .team { font-size: 20px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
@@ -156,11 +162,31 @@
 .break-notice .scorers { align-self: start; min-height: 12px; padding: 10px 0 12px; font-size: 14px; line-height: 1.4; color: var(--paint-soft); }
 .break-notice .scorers.a { grid-column: 1; text-align: right; }
 .break-notice .scorers.b { grid-column: 4; text-align: left; }
-.break-notice .figures { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-.break-notice .figures th { font-weight: 400; color: var(--paint-soft); }
-.break-notice .figures td { width: 28%; font-weight: 600; }
-.break-notice .figures :is(td, th) { padding: 5px 0; border-top: 1px solid var(--chalk-2); }
-@keyframes breakIn { from { opacity: 0; } to { opacity: 1; } }
+.break-notice .sums { padding: 2px 10px 14px 24px; }
+.break-notice .map { padding: 6px 24px 14px 14px; }
+.break-notice .figure { padding: 5px 0; animation: rowIn 420ms cubic-bezier(0.2, 0, 0, 1) both; animation-delay: calc(200ms + var(--n) * 70ms); }
+.break-notice .share { transform-origin: left; }
+/* The pitch of the shots is grass in the chalk. */
+.break-notice .shot-map { padding: 8px; background: #1c3b2b; border-bottom-right-radius: var(--arc); pointer-events: auto; }
+.break-notice .shot-map svg { margin: 0; }
+.break-notice .report-actions { padding: 12px 20px 14px; background: var(--paint); pointer-events: auto; }
+.break-notice .report-actions:empty { display: none; }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes breakIn { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 -30px -30px -30px); } }
+
+/* ── The keys ──────────────────────────────────────────────── */
+.keys-help {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8;
+  width: min(560px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: auto; padding: 18px 24px 20px;
+  background: var(--chalk); color: var(--paint); border-bottom-right-radius: 24px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-disp); font-feature-settings: normal; cursor: pointer;
+}
+.keys-help h2 { margin: 0 0 10px; font-size: 20px; line-height: 1.3; }
+.keys-help dl { display: grid; grid-template-columns: repeat(2, auto minmax(0, 1fr)); align-items: center; gap: 7px 12px; margin: 0; font-size: 14px; line-height: 1.3; }
+.keys-help dt { display: flex; gap: 3px; }
+.keys-help dd { margin: 0; }
+.keys-help kbd { min-width: 24px; padding: 3px 6px 4px; background: var(--paint); color: #fff; font: 600 13px/1.2 var(--font-disp); text-align: center; }
+@media (hover: none) { .keys-pill { display: none; } }
 
 /* ── Line-ups before the kick-off ──────────────────────────── */
 .lineup {
@@ -182,6 +208,10 @@
 .lineup-team.away .name { flex-direction: row-reverse; }
 .lineup-team .how { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--on-paint); }
 .lineup-team.away .how { justify-content: flex-end; }
+.lineup-team .bench {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--on-paint); opacity: 0.8;
+}
 .lineup-team .how b { color: #fff; font-weight: 600; }
 .lineup-field { grid-area: field; position: relative; min-height: 0; }
 .lineup-field .lines-upright { display: none; }
@@ -203,11 +233,11 @@
 .lineup-foot .lineup-play:hover { background: #fff; }
 @keyframes manIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* The controls take two rows here. */
-@media (min-width: 761px) and (max-width: 1240px) { .lineup-title { min-height: 80px; } }
+/* A large screen stands farther away: the graphics grow with it. */
+@media (min-width: 1700px) and (min-height: 900px) { :is(.score-bug, .captions, .replay-mark, .break-notice, .keys-help) { zoom: 1.25; } }
 
-/* ── A narrow picture ──────────────────────────────────────── */
-@media (max-width: 760px) {
+/* ── A small picture ───────────────────────────────────────── */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
   :root { --edge: 10px; --arc: 10px; }
   .score-bug { top: 10px; }
   .bug-time { min-width: 66px; padding: 0 8px; }
@@ -218,13 +248,11 @@
   .bug-row .name { max-width: 136px; padding: 0 8px; font-size: 14px; }
   .bug-row .goals { font-size: 16px; }
 
-  /* Above the folded map */
-  .captions { bottom: 12px; }
-  .pitch-stage:has(.view-3d) :is(.captions, .captions.beside-map) { bottom: 46px; max-width: calc(100% - 2 * var(--edge)); }
   .shirt-no { min-width: 44px; font-size: 24px; }
   .caption .words { padding: 6px 14px 7px 10px; }
   .caption .who { font-size: 18px; }
   .caption .what, .strip, .change { font-size: 14px; }
+  .facts { padding: 4px 14px 0 10px; font-size: 13px; }
   .strip { padding: 4px 14px 5px 10px; }
   .change { padding: 3px 14px 4px 10px; gap: 0 12px; }
   .caption.goal .shirt-no { min-width: 58px; font-size: 32px; }
@@ -232,20 +260,33 @@
   .caption.goal .who { font-size: 22px; }
   .caption.goal .what { font-size: 16px; }
   .caption.goal .more { font-size: 14px; }
+}
 
-  .break-notice { top: calc(50% + 20px); }           /* clear of the score */
+/* … upright */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+  /* Above the folded map */
+  .captions { bottom: 12px; }
+  .pitch-stage:has(.view-3d) :is(.captions, .captions.beside-map) { bottom: 46px; max-width: calc(100% - 2 * var(--edge)); }
+  .pitch-stage:has(.break-notice:not([hidden])) .score-bug { visibility: hidden; }     /* it is on the panel */
+  .break-notice :is(.figure:nth-child(n + 5), .sums:not(:has(~ .report-actions:empty)) .figure:nth-child(n + 3)) { display: none; }      /* what there is room for */
   .break-notice .headline { padding: 4px 14px 5px; font-size: 14px; }
   .break-notice .result { padding: 10px 14px 0; gap: 0 10px; }
   .break-notice .team { font-size: 16px; }
   .break-notice .goals { min-width: 36px; padding: 4px 6px 6px; font-size: 30px; }
   .break-notice .goals.a { margin-right: -8px; }
   .break-notice .scorers { padding: 6px 0; font-size: 12px; }
-  .break-notice .figures { font-size: 13px; }
-  .break-notice .figures :is(td, th) { padding: 2px 0; }
+  .break-notice { grid-template-columns: minmax(0, 1fr); }
+  .break-notice .sums { padding: 0 14px 6px; }
+  .break-notice .map { display: none; }
+  .break-notice .figure { padding: 1px 0; gap: 1px 8px; font-size: 13px; }
+  .break-notice .figure b { font-size: 14px; }
+  .break-notice .share { height: 4px; }
+  .break-notice .report-actions { position: sticky; bottom: 0; padding: 8px 10px; gap: 6px; }
+  .break-notice .report-actions button { height: 32px; padding: 0 10px; font-size: 13px; }
 
   /* The pitch stands upright: home at the top, away at the bottom, each name on its side. */
   .lineup { grid-template: "home" auto "field" minmax(0, 1fr) "away" auto "foot" auto / minmax(0, 1fr); padding: 8px var(--edge); }
-  .lineup-title { display: none; }
+  .lineup :is(.lineup-title, .bench) { display: none; }
   .lineup-team:is(.home, .away) { display: flex; align-items: baseline; gap: 10px; padding: 0 0 7px; text-align: left; }
   .lineup-team.away { padding: 7px 0 0; }
   .lineup-team:is(.home, .away) .name { flex: none; flex-direction: row; gap: 7px; font-size: 15px; }
@@ -260,8 +301,46 @@
   .lineup-foot { padding-top: 10px; }
 }
 
+/* … sideways: low and wide */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --edge: max(12px, env(safe-area-inset-left)); }
+  .captions, .pitch-stage:has(.view-3d) :is(.captions, .captions.beside-map) { bottom: 74px; max-width: min(420px, 60%); }
+  .replay-mark { bottom: 74px; }
+
+  .pitch-stage:has(.break-notice:not([hidden])) .score-bug { visibility: hidden; }
+  .break-notice { top: 8px; transform: translateX(-50%); width: min(660px, calc(100% - 24px)); max-height: calc(100% - 16px); }
+  .break-notice .headline { padding: 3px 14px 4px; font-size: 14px; }
+  .break-notice .result { padding: 8px 18px 0; }
+  .break-notice .team { font-size: 18px; }
+  .break-notice .goals { min-width: 38px; padding: 3px 6px 5px; font-size: 30px; }
+  .break-notice .goals.a { margin-right: -12px; }
+  .break-notice .scorers { padding: 5px 0; font-size: 13px; }
+  .break-notice .sums { padding: 0 10px 8px 18px; }
+  .break-notice .map { padding: 2px 18px 8px 8px; }
+  .break-notice .shot-map { padding: 5px; }
+  .break-notice .shot-map svg { height: 128px; }
+  .break-notice .figure { gap: 1px 8px; padding: 2px 0; font-size: 13px; }
+  .break-notice .figure b { font-size: 14px; }
+  .break-notice .figure:nth-child(n + 5) { display: none; }
+  .break-notice .report-actions { position: sticky; bottom: 0; gap: 8px; padding: 7px 10px; }
+
+  /* One line for each team, and the pitch has the rest. */
+  .lineup { grid-template: "home foot away" auto "field field field" minmax(0, 1fr) / 1fr auto 1fr; gap: 0 14px; padding: 6px max(12px, env(safe-area-inset-right)) 14px max(12px, env(safe-area-inset-left)); }
+  .lineup :is(.lineup-title, .bench, .how span) { display: none; }
+  .lineup-team { padding: 4px 0 6px; }
+  .lineup-team .name { font-size: 17px; }
+  .lineup-team .name .kit { width: 10px; height: 16px; }
+  .lineup-team .how { margin: 0; font-size: 13px; }
+  .lineup-foot { padding: 0; align-self: center; }
+  .lineup-foot button { height: 40px; }
+  .lineup-field li { width: 90px; margin-left: -45px; margin-top: -18px; }
+  .lineup-field li svg { width: 28px; height: 25px; }
+  .lineup-field li b { top: 5px; font-size: 12px; line-height: 15px; }
+  .lineup-field li span { margin-top: 0; font-size: 12px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .replay-wipe { display: none; }
-  .caption, .subs, .break-notice, .lineup-field li { animation: none; }
+  .caption, .subs, .break-notice, .break-notice .figure, .lineup-field li { animation: none; }
   .bug-row.scored::before { animation-timing-function: step-end; }
 }

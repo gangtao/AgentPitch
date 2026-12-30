@@ -2,7 +2,7 @@
 // One chooses teams only. A team plays the strategy it names in Design → Teams;
 // what that is stands beside every chosen team, with the way to change it.
 
-import { esc, strategyName } from './list-row.js';
+import { esc, shirt, strategyName } from './list-row.js';
 
 let library = null;
 
@@ -14,12 +14,13 @@ export async function loadLibrary() {
     return response.json();
   };
   const [{ teams, tactics }, { packs }] = await Promise.all([get('/api/config/teams'), get('/api/packs')]);
+  Lang.know(Object.fromEntries(Object.values(tactics).filter((t) => t.title).map((t) => [t.strategy, t.title])));
   // A team can be in the pack of its club and in that of its league: the larger one names the group.
   const packOf = (slug) => packs.filter((p) => p.teams.includes(slug)).sort((a, b) => b.teams.length - a.teams.length)[0]?.name || '';
   library = {
     packs,
     teams: Object.entries(teams).map(([slug, team]) => ({
-      slug, name: Lang.team(team.name) || slug, players: (team.players || []).length, tactics: tactics[slug] || { strategy: null, source: 'missing' }, pack: packOf(slug),
+      slug, name: Lang.team(team.name) || slug, color: team.color, players: (team.players || []).length, tactics: tactics[slug] || { strategy: null, source: 'missing' }, pack: packOf(slug),
     })).sort((a, b) => a.name.localeCompare(b.name, Lang.locale())),
   };
   return library;
@@ -29,6 +30,24 @@ export async function loadLibrary() {
 export const packName = (id) => library?.packs.find((p) => p.id === id)?.name || '';
 
 export const findTeam = (slug) => library.teams.find((t) => t.slug === slug);
+
+/** The shirt of a team by its file name; without a colour when it is gone or not known yet. */
+export const shirtOf = (slug) => shirt(library?.teams.find((t) => t.slug === slug)?.color);
+
+/** `count` teams for a new competition: those that were wanted, then others that can play; twice the same name only at the end. */
+export function suggestTeams(count, players, wanted = []) {
+  const able = (slug) => { const t = findTeam(slug); return t && fits(t, players) && !problemOf(t.tactics); };
+  const chosen = Array.from({ length: count }, (_, i) => (able(wanted[i]) ? wanted[i] : ''));
+  const free = library.teams.filter((t) => able(t.slug) && !chosen.includes(t.slug));
+  const names = new Set(chosen.filter(Boolean).map((slug) => findTeam(slug).name));
+  const order = [];
+  for (const t of free) if (!names.has(t.name)) { names.add(t.name); order.push(t); }
+  order.push(...free.filter((t) => !order.includes(t)));
+  return chosen.map((slug) => slug || order.shift()?.slug || '');
+}
+
+/** "Cup, 30 Dec": a name to begin with. */
+export const datedName = (kind) => tr('play.dated_name', { kind, date: new Date().toLocaleDateString(Lang.locale(), { day: 'numeric', month: 'short' }) });
 
 /** Teams that play a strategy. */
 export const teamsWith = (strategy) => library.teams.filter((t) => !problemOf(t.tactics) && t.tactics.strategy === strategy);
@@ -101,7 +120,8 @@ export function configHelp(config) {
 
 /** Options of a list of teams, in groups: those that start with so many players. */
 export function teamOptions(chosen, players) {
-  const label = (t) => (players ? t.name : sized(t));
+  const twice = (t) => library.teams.some((other) => other !== t && other.name === t.name && fits(other, players) === fits(t, players));
+  const label = (t) => (players ? t.name : sized(t)) + (twice(t) && !problemOf(t.tactics) ? tr('list.comma') + strategyName(t.tactics.strategy) : '');
   const row = (t) => `<option value="${esc(t.slug)}"${t.slug === chosen ? ' selected' : ''}>${esc(problemOf(t.tactics) ? tr('play.unable', { team: label(t) }) : label(t))}</option>`;
   return `<option value="">${tr('play.choose_team')}</option>${teamGroups().map(({ pack, teams }) => ({ pack, teams: teams.filter((t) => fits(t, players)) }))
     .filter(({ teams }) => teams.length).map(({ pack, teams }) =>
@@ -110,7 +130,7 @@ export function teamOptions(chosen, players) {
 
 /**
  * Both sides of a match: a list of teams each, and what the chosen one plays.
- * `roots` and `kept` are { a, b }. Returns { read, setPlayers }: `read` gives
+ * `roots` and `kept` are { a, b }. Returns { read, setPlayers, swap }: `read` gives
  * { a: { team }, b: { team } }, `setPlayers` offers the teams for another config.
  * A side whose team does not have the players gets another one, until it fits again.
  */
@@ -122,13 +142,15 @@ export function sidePickers(roots, kept, onChange) {
   const choose = () => {
     for (const side of ['a', 'b']) shown[side] = usable(wanted[side]) ? wanted[side] : '';
     for (const [side, other] of [['a', 'b'], ['b', 'a']]) {
-      shown[side] ||= library.teams.find((t) => fits(t, players) && !problemOf(t.tactics) && t.slug !== shown[other])?.slug || '';
+      const free = library.teams.filter((t) => fits(t, players) && !problemOf(t.tactics) && t.slug !== shown[other]);
+      // Two copies of one team are no good first match.
+      shown[side] ||= (free.find((t) => t.name !== findTeam(shown[other])?.name) || free[0])?.slug || '';
     }
   };
   const draw = (side) => {
     const id = `${roots[side].id}-team`;
     roots[side].innerHTML = `
-      <label class="section-label" for="${id}">${tr(side === 'a' ? 'match.home' : 'match.away')}</label>
+      <label class="section-label" for="${id}">${shirt(findTeam(shown[side])?.color)}${tr(side === 'a' ? 'match.home' : 'match.away')}</label>
       <select class="sel" id="${id}">${teamOptions(shown[side], players)}</select>
       ${playsHtml(shown[side])}`;
     roots[side].querySelector('select').onchange = (event) => {
@@ -141,6 +163,12 @@ export function sidePickers(roots, kept, onChange) {
   return {
     read: () => ({ a: { team: shown.a }, b: { team: shown.b } }),
     setPlayers(n) { players = n; choose(); draw('a'); draw('b'); },
+    swap() {
+      [shown.a, shown.b] = [shown.b, shown.a];
+      [wanted.a, wanted.b] = [shown.a, shown.b];
+      draw('a'); draw('b');
+      onChange();
+    },
   };
 }
 

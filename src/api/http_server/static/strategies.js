@@ -118,6 +118,7 @@ async function loadStrategies() {
     }
 
     strategiesData = await response.json();
+    Lang.know(Object.fromEntries(strategiesData.filter((s) => s.title).map((s) => [s.name, s.title])));
     renderStrategiesList();
 
   } catch (error) {
@@ -209,12 +210,11 @@ function playedBy(name) {
   return tr('strategies.played_by', { names: teams.length > 3 ? tr('guide.and_more', { names, n: teams.length - 3 }) : names });
 }
 
-function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified_iso: when, meta, language }) {
+function renderStrategyRow({ name, line_count: lines, modified_iso: when, meta, language }) {
   return listRow({
     id: name, tag: 'data-strategy-name',
     title: esc(displayName(name)),
-    detail: [displayName(name) === name ? '' : esc(name), esc(playedBy(name)), esc(Lang.text(formatProviderBadge(meta))), LANGUAGE[language] || 'Python', tr('count.line', { n: lines }),
-      size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].filter(Boolean).join(' · '),
+    detail: [esc(playedBy(name)), esc(Lang.text(formatProviderBadge(meta)).replace(/^(—|baseline)$/, '')), language === 'tactic' ? LANGUAGE.tactic : `${LANGUAGE[language] || 'Python'}, ${tr('count.line', { n: lines })}`].filter(Boolean).join(' · '),
     when, label: tr('strategies.one', { name }),
     open: `openStrategyEditor('${name}')`,
     actions: [teamsWith(name).length ? { name: tr('strategies.play'), run: `playStrategy('${name}')` } : { name: tr('strategies.give_team'), run: `openStrategyEditor('${name}')` }, { name: tr('common.edit'), run: `openStrategyEditor('${name}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteStrategyConfirm('${name}')` }],
@@ -241,7 +241,7 @@ function renderEditorSubView(strategyName) {
   currentStrategyName = strategyName;
 
   hideListViewContainer();
-  updateSubtitle(`${tr('page.strategies')} · ${strategyName.toUpperCase()}`);
+  updateSubtitle(`${tr('page.strategies')} · ${displayName(strategyName)}`);
 
   // Load strategy data and render editor
   loadStrategyForEditor(strategyName);
@@ -259,6 +259,7 @@ async function loadStrategyForEditor(strategyName) {
     }
 
     editorData = await response.json();
+    if (editorData.title) Lang.know({ [strategyName]: editorData.title });
     await loadLibrary().catch((error) => console.error('[strategies.js] teams:', error));   // names of packs
     editorData.language = editorData.language || (editorData.meta && editorData.meta.language) || 'python';
     lastSavedSource = editorData.source;

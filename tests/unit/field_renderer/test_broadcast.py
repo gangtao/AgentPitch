@@ -24,7 +24,8 @@ def _call(name, *args):
 # ── The same in both viewers ─────────────────────────────────────────
 
 
-@pytest.mark.parametrize("part, tag", [("broadcast.js", "script"), ("broadcast.css", "style")])
+@pytest.mark.parametrize("part, tag", [("broadcast.js", "script"), ("broadcast.css", "style"), ("report.js", "script"), ("report.css", "style"),
+                                       ("match-count.js", "script"), ("match-stats.js", "script")])
 def test_an_exported_replay_carries_the_same_graphics(part, tag):
     html = VIEWER.read_text(encoding="utf-8")
     start = html.index(f"<{tag}>\n", html.index(f"<!-- BEGIN {part}")) + len(tag) + 3
