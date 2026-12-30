@@ -238,8 +238,8 @@ def test_shapes_that_do_not_work(text, reason):
     assert reason in check_tactic(text)
 
 
-def _keeper_spot(ball_x: float, ours: bool) -> float:
-    """Where the keeper runs to, in metres off his line, from the middle of his goal."""
+def _keeper_spot(ball_x: float, ours: bool, helped: bool = True) -> float:
+    """Where the keeper runs to, in metres off his line, from the middle of his goal. `helped`: a defender is between ball and goal."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
@@ -249,6 +249,8 @@ def _keeper_spot(ball_x: float, ours: bool) -> float:
                                      "position": (abs((0.0 if t == "team_a" else 105.0) - (1.0 if i == 0 else 30.0 + 3 * i)), 34.0 if i == 0 else 6.0 * i)}
                         for t in ("team_a", "team_b") for i in range(11)}
     state["players"][owner].update(position=(ball_x, 34.0), has_ball=True)
+    if helped and not ours:
+        state["players"]["team_a_3"]["position"] = (ball_x - 3.0, 34.0)
     state["ball"].update(position=(ball_x, 34.0), velocity=(0.0, 0.0), carrier_id=owner, possession=owner[:6], path=[], height=0.0)
     state.update(restart_kicker=None, my_team="team_a", my_player_id="team_a_0", tick=100, ticks_remaining=10700)
     sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
@@ -268,7 +270,44 @@ def test_the_keeper_stands_where_real_keepers_stand():
     """Tracking data: 15 m off his line with the ball at halfway in our feet, 10 m when they have it, 3 m near his box."""
     assert 11 < _keeper_spot(50.0, True) < 19
     assert 5 < _keeper_spot(50.0, False) < 13
-    assert _keeper_spot(18.0, False) < 5
+    assert _keeper_spot(18.0, False) < 3.5
+    assert 5 < _keeper_spot(18.0, False, helped=False) < 8, "who is through alone is met"
+
+
+def test_the_keeper_asks_what_the_man_on_the_ball_can_do():
+    """Near the goal line it can be the near post, from further out it is a cross: then he waits nearly in the middle."""
+    def place(ball, inside=((8.0, 34.0),)):
+        state, player, _ = _smoke_situation_with_ball(ball, inside)
+        sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+        sandbox.compile("team_a_0", compile_tactic("formation: 4-3-3"))
+        me, spot = state["players"]["team_a_0"], (3.0, 34.0)
+        for _ in range(60):
+            me["position"] = spot
+            action = sandbox.execute("team_a_0", state, {**player, **me}, []).action
+            if type(action).__name__ == "Move":
+                spot = (spot[0] + 0.4 * action.speed * action.dx, spot[1] + 0.4 * action.speed * action.dy)
+        return spot[0], spot[1] - 34.0
+    near_post, cross = place((3.0, 50.0)), place((15.0, 62.0))
+    assert near_post[0] < 2.2 and near_post[1] > 1.8
+    assert cross[1] < near_post[1] - 0.6 and 1.0 < cross[0] < 3.5
+    assert place((3.0, 18.0))[1] < -1.8, "the other side as well"
+
+
+def _smoke_situation_with_ball(ball, inside):
+    """team_b_9 has it at `ball`, others of his side wait at the places `inside`; everybody else is far away."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, extra = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=30.3, goal_bottom=37.7)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": (1.0 if t == "team_a" and i == 0 else 104.0 if i == 0 else 60.0, 34.0 if i == 0 else 6.0 * i)}
+                        for t in ("team_a", "team_b") for i in range(11)}
+    state["players"]["team_b_9"].update(position=ball, has_ball=True)
+    for n, spot in enumerate(inside):
+        state["players"][f"team_b_{n + 1}"]["position"] = spot
+    state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id="team_b_9", possession="team_b", path=[], height=0.0)
+    state.update(restart_kicker=None, my_team="team_a", my_player_id="team_a_0", tick=100, ticks_remaining=10700)
+    return state, player, extra
 
 
 # ── restarts: the tactic decides who takes them and how they are defended (issue #288) ──

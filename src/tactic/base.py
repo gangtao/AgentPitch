@@ -1092,6 +1092,36 @@ def decide(game_state, player_state, history):
             left = [x for x in left if x[0] != who]
         return at((row + 7.0) / W, gy + near * 3.0)
 
+    def keeper_place():
+        """Where the keeper waits. What can the man on the ball do next: play somebody through, cross, or shoot?
+
+        The places are those of keepers in tracking data of real matches.
+        """
+        k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
+        far = KEEPER[attacking]
+        deep, wide = max(1.0, abs(bp[0] - own_x)), abs(bp[1] - gy)
+        side_ = 1.0 if bp[1] > gy else -1.0
+        if ba > 0.25:
+            # Far away: the space behind his back line is his, the more of it the higher they stand.
+            out = (far[int(k)] + (far[int(k) + 1] - far[int(k)]) * (k - int(k))) * (0.7 + 0.6 * T["line"]) * T["sweep"]
+            return (own_x + d * out, gy + side_ * min(1.9, wide * out / deep))
+        if wide > 13.0:
+            # From there comes a cross, and he has to get to any place in front of the goal: nearly in the middle, close to his line.
+            # The nearer their man is to goal and goal line, the more it can be a shot or a hard ball to the near post; and if
+            # nobody waits in the middle, there is nothing else to guard.
+            inside = [o for o in opps if o["role"] != "GK" and o["player_id"] != cid and adv(o["position"]) < 0.2 and abs(o["position"][1] - gy) < 11.0]
+            post = 1.5 * max(0.0, min(1.0, (24.0 - wide) / 7.0)) * max(0.0, 1.0 - deep / 40.0) + (0.0 if inside else 0.5)
+            return (own_x + d * (1.3 + 0.055 * deep), gy + side_ * min(2.9, 1.3 + post))
+        # In front of the goal: he can shoot. The keeper stands on the line from the ball to the goal. With his men in the way he
+        # stays back, where he has time to see the ball; who is through alone he meets, to make the goal small.
+        out = 1.4 + 0.055 * deep
+        if cid in P and P[cid]["team"] != team:
+            to_goal = dist(bp, (own_x, gy))
+            helpers = [1 for q, p in mates if dist(p["position"], (own_x, gy)) < to_goal and abs((p["position"][1] - gy) * deep - (bp[1] - gy) * abs(p["position"][0] - own_x)) < 2.5 * deep or dist(p["position"], bp) < 1.8]
+            if not helpers:
+                out = max(out, min(0.42 * deep, deep - 4.0, 7.0))
+        return (own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / deep))
+
     def at_throw(spot):
         """Where I go at a throw-in at `spot`, and how fast; None: nothing special. Everybody works out the same places.
 
@@ -1270,20 +1300,13 @@ def decide(game_state, player_state, history):
             if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.1 * top(o))[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
                     [reach(p["position"], 0.1 * top(p))[0] for q, p in mates] or [99]):
                 return meet()
-        # how far he stands off his line: tracking data of real matches, further with a high back line
-        k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
-        far = KEEPER[attacking]
-        out = (far[int(k)] + (far[int(k) + 1] - far[int(k)]) * (k - int(k))) * (0.7 + 0.6 * T["line"]) * T["sweep"]
-        bd = max(1.0, abs(bp[0] - own_x))
-        if ba < 0.25:
-            out = min(4.0, bd * 0.3)
-        aside = max(-2.6, min(2.6, (bp[1] - gy) * min(1.0, out / bd)))
-        if ba < 0.2 and abs(bp[1] - gy) > 16:
-            out, aside = 2.0, aside * 0.3   # a cross is coming: near the middle, ready to come out
-        t = (own_x + d * out, gy + aside)
-        # no small steps all the time: he moves when he is well off his spot
-        MEM[1] = dist(pos, t) > (0.4 if MEM[1] else 1.0 if out < 6.0 else 2.0)
-        return go(t, 1.0 if ba < 0.45 and not attacking else 0.5) if MEM[1] else Hold()
+        t = keeper_place()
+        # no small steps all the time: he moves when he is well off his spot, in front of a shot sooner than otherwise
+        far = dist(pos, t)
+        MEM[1] = far > (0.4 if MEM[1] else 0.7 if ba < 0.25 else 1.0 if ba < 0.45 else 2.0)
+        if not MEM[1]:
+            return Hold()
+        return go(t, min(1.0, 0.25 + 0.3 * far) if ba < 0.45 and not attacking else 0.5)
 
     # ---------- taking a restart ----------
     if player_state["has_ball"] and kicker == me_id:
