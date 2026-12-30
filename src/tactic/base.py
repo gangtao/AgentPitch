@@ -1732,10 +1732,10 @@ def decide(game_state, player_state, history):
 
     # His place. While the ball is far away he keeps a little more distance: the line can step up at any moment.
     edge = off - 0.022 + 0.015 * T["behind"] - 0.05 * max(0.0, min(0.5, off - ba) - 0.15)
+    far_up = a + 0.03 + 0.05 * T["behind"] + 0.6 * max(0.0, ba - 0.6)
     if ba > 0.25:
         # The striker plays on the shoulder of the last defender, the wingers just behind. But only as far up as the team
         # can reach them: in real matches the whole side is 33 to 36 m long, and with a deep defence there is room in front of it.
-        far_up = a + 0.03 + 0.05 * T["behind"] + 0.6 * max(0.0, ba - 0.6)
         if line == "ST":
             a = max(a, min(edge, far_up))
         elif line == "WG":
@@ -1787,6 +1787,7 @@ def decide(game_state, player_state, history):
     # Where their line will be in a second: he does not run after it, he moves with it.
     two_last = sorted([(-adv(o["position"]), o["velocity"][0] * d) for o in opps if o["role"] != "GK"])[:2]
     shoulder = max(ba, min(off - 0.006, edge + 0.6 * look * sum([v for z, v in two_last]) / 2.0 / W)) if len(two_last) > 1 and edge > ba else edge
+    shoulder = min(shoulder, max(ba, far_up + (0.05 if line == "ST" else 0.12)))
 
     def moves_with(what):
         """What a place belongs to and moves with: his team, their last line, the gap between their lines."""
@@ -1937,13 +1938,13 @@ def decide(game_state, player_state, history):
                         gap, y_ = s, t[1]
                 t = at(off + 0.08, y_)
                 able = head_up * max(0.0, min(1.0, (gap - 1.0) / 6.0)) * (0.1 + 0.012 * (P[man]["passing"] if man in P else 12.0))
-                worth = able * (80.0 * max(0.0, value(t) - value(hub)) + 2.0) * (0.4 + 1.1 * T["behind"]) - 2.0 - tired - 8.0 * (1.0 - fresh) ** 0.7
+                worth = able * (80.0 * max(0.0, value(t) - value(hub)) + 4.0) * (0.4 + 1.1 * T["behind"]) - 1.0 - tired - 8.0 * (1.0 - fresh) ** 0.7
                 for q, p in mates:
                     if p["velocity"][0] * d > 0.4 and adv(p["position"]) > off - 0.14:
                         worth -= 3.0        # somebody is on his way already
                     if dist(p["position"], t) < dist(pos, t) and p["velocity"][0] * d > -0.1 and dist(p["position"], at(adv(p["position"]), t[1])) < 9.0 and adv(p["position"]) > off - 0.12:
                         worth -= 5.0        # or stands nearer: it is his run
-                could["behind"] = (stay + worth, t)
+                could["behind"] = (max(stay, could.get("last line", (stay, None))[0]) + worth, t)      # it does all that waiting on their shoulder does, and more
             if (line in ("FB", "WB") and T["overlap"] > 0.2 or line in ("CM", "AM", "WM") and T["commit"] > 0.4 and T["forward"] > -0.05) and man in P \
                     and 0.42 < adv(hub) < 0.84 and dist(pos, hub) < 26.0 and -0.2 < adv(pos) - adv(hub) < 0.03 and abs(hub[1] - cy) > 8.0:
                 # Past the man on the ball: outside him along the line, or inside him into the channel. Two against one, and if he
