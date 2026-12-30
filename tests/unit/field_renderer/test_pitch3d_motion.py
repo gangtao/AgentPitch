@@ -790,3 +790,33 @@ def test_who_goes_back_the_way_he_came_turns_while_he_still_brakes():
     stands = 4 * (39 - 20) + 2          # about here he has stopped
     assert abs(frames[stands]["heading"] - frames[0]["heading"]) > 0.9, "side-on by then"
     assert abs(abs(frames[-1]["heading"] - frames[0]["heading"]) - math.pi) < 0.45, "and round soon after"
+
+
+def test_eleven_men_who_jog_side_by_side_do_not_look_like_one():
+    """How a man carries his arms and takes his steps is his own, and stays so."""
+    men, ticks = [f"team_a_{k}" for k in range(1, 11)], []
+    for n in range(80):
+        ticks.append(_tick(n, 0.0, ball=(95.0, 34.0)))
+        ticks[-1]["player_positions"] = {pid: [20.0 + 0.34 * n, 10.0 + 4 * k] for k, pid in enumerate(men)}
+        ticks[-1]["ball_possession"] = None
+    look = "(f) => Object.values(f.players).map((p) => p.pose.arms.map((a) => [a.elbow, a.out]))"
+    frames = _played(ticks, 10, 70, FAR, look)
+    mean = lambda part, k, j: sum(f[k][i][j] for f in part for i in (0, 1)) / len(part) / 2
+    for j, least in ((0, 0.35), (1, 0.12)):
+        early, late = ([mean(part, k, j) for k in range(10)] for part in (frames[:120], frames[120:]))
+        assert max(early) - min(early) > least
+        assert all(abs(a - b) < 0.35 * least for a, b in zip(early, late)), "not by chance from one moment to the next"
+
+
+def test_who_has_run_hard_is_out_of_breath():
+    """The same walk after half a minute of sprints, and after half a minute of walking."""
+    def walk(sprints):
+        x, ticks = 10.0, []
+        for n in range(360):
+            x += 0.12 if n >= 300 or not sprints else 0.75 if n % 60 < 45 else 0.2
+            ticks.append(_tick(n, x % 200, ball=(95.0, 34.0)))
+            ticks[-1]["player_positions"] = {"team_a_9": [x, 30.0]}
+            ticks[-1]["ball_possession"] = None
+        return _played(ticks, 330, 350, FAR, "(f) => { const p = f.players.team_a_9.pose; return { lean: p.lean, nod: p.nod }; }")
+    fresh, tired = walk(False), walk(True)
+    assert _mean(tired, "lean") > _mean(fresh, "lean") + 0.05 and _mean(tired, "nod") > _mean(fresh, "nod") + 0.03
