@@ -314,6 +314,8 @@
  "event.dribble_lost": "{who} 过人被 {by} 断下",
  "event.dribble_past": "{who} 过掉了 {by} ✓",
  "event.dropped_ball": "坠球恢复比赛，此前因 {who} 受伤暂停",
+ "event.first_time_pass": "{who} 一脚出球",
+ "event.first_time_pass_to": "{who} 一脚出球给 {to}",
  "event.foul": "{who} 犯规",
  "event.foul_on": "{who} 对 {on} 犯规",
  "event.free_kick_by": "{who} 主罚任意球",
