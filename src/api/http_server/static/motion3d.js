@@ -329,7 +329,7 @@ window.Motion3D = (function () {
       const fore = arm.fore !== undefined ? arm.fore : arm.inward ? -arm.inward : out_ * 0.6;
       // The upper arm swings away from a place in front of him, the furthest from where no arm gets to, and the forearm away from the upper arm, neither turns about itself.
       const upper = points(arm.up - bend * 0.3, out_ * s), below = turned(yaw(-s * (arm.across || 0)), points(arm.up + arm.elbow - bend * 0.3, fore * s));
-      const swung = mul(swing(points(1.1, 0.4 * s), upper), hanging(1.1, 0.4 * s));
+      const swung = mul(swing(points(0.75, 0.4 * s), upper), hanging(0.75, 0.4 * s));
       set("arm" + side, from("chest", [0, s * (SHOULDER + (pose.broad || 0)), REST["arm" + side][2]]), mul(round, swung));
       set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, mul(swing(upper, below), swung)));
       set("hand" + side, from("fore" + side, REST["hand" + side]), mul(turn["fore" + side], forward(-0.12)));
