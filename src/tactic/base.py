@@ -1697,7 +1697,7 @@ def decide(game_state, player_state, history):
         elif line in LINES:
             a = back + LINES[line] + ba * (0.07 + 0.2 * (T["press"] - 0.5))
     # How far ahead of the ball a forward still helps: further up nobody finds him when it is won, and the side falls apart.
-    within_reach = max(2.5, 6.0 + 8.0 * (T["behind"] - 0.55) + 0.55 * (50.0 - ba * W))
+    within_reach = max(2.0, 4.0 + 5.0 * (T["behind"] - 0.55) + 0.7 * (50.0 - ba * W))
     # One forward waits near their last defenders. Of two it is the one who is the striker when they attack, not the
     # attacking midfielder who has joined him; of two strikers the one on the right.
     upfront = line == "ST" and side >= 0 and not attacking
@@ -1818,6 +1818,7 @@ def decide(game_state, player_state, history):
         for k in (-14.0, -7.0, 0.0, 7.0, 14.0):
             t = at(reach_, 0.6 * bp[1] + 0.4 * gy + k)
             s = 0.4 * min(8.0, near_opp(t)) + 0.3 * min(4.0, lane(cp, t)) - 0.1 * dist(pos, t)
+            s -= 0.4 * max([8.0 - dist(m, t) for q, m in rest] + [0.0])        # nor where one of his own stands
             if s > bs:
                 best, bs = t, s
         could["outlet"] = (bs + 3.0 * T["behind"] + (1.5 if T["won"] > 0 else 0.0) - (5.0 if higher else 0.0), best)       # one is enough
@@ -1843,8 +1844,8 @@ def decide(game_state, player_state, history):
             return Hold()
         ahead_ = (adv(pos) - adv(spot)) * W         # the ball has gone past him: he comes back, the further the quicker
         if ahead_ > 4.0:
-            HASTE[0] = max(HASTE[0], 0.58)
-        return run(spot, min(0.6, 0.22 + 0.035 * max(ahead_, 0.6 * m)))
+            HASTE[0] = max(HASTE[0], 0.68)
+        return run(spot, min(0.68 if ahead_ > 12.0 else 0.58, 0.22 + 0.035 * max(ahead_, 0.6 * m)))
 
     # ---------- without the ball ----------
     if their_ball or not attacking:
@@ -2061,6 +2062,11 @@ def decide(game_state, player_state, history):
                     best, bs = k, u_
             MEM[30], MEM[31], MEM[32] = tick + 3 + (20 - wise) // 4, best, cid
         job = MEM[31]
+        # The ball has gone past him: the further he has to come back, the harder he runs, and not only when it burns.
+        back_to = jobs[job][1] if job in jobs else home
+        way_home = (adv(pos) - adv(back_to)) * W if not back_line and not quiet else 0.0
+        hurry_ = min(0.68, 0.4 + 0.016 * way_home) if way_home > 6.0 and player_state["sprint_energy"] > 25 else 0.0
+        HASTE[0] = max(HASTE[0], hurry_)
         if job != "home" and job in jobs and not asleep:
             worth, spot, way = jobs[job]
             m = dist(pos, spot)
@@ -2069,11 +2075,9 @@ def decide(game_state, player_state, history):
             # He is there when the ball can be there, no sooner; the more it matters the less he leaves to chance.
             soon_ = max(6.0, (way / 1.5 + 3.0) * (0.6 if chase else 1.0))
             serious = 1.0 if chase and way < 22.0 else min(1.0, worth / 0.03)
-            return go(spot, max(0.18, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.1) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
+            return go(spot, max(0.18, hurry_, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.1) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
         # His place in the team.
         late = (adv(pos) - adv(home)) * W
-        if late > 5.0 and line in ("WG", "WM", "AM"):
-            HASTE[0] = max(HASTE[0], 0.58)      # the ball has gone past him: the sooner he is back the less he has to run later
         if beaten > 0.0 and mine > 4.0:
             # Can he still do something about this attack? He sprints only if the ball runs at a thin defence and he is near
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
@@ -2084,11 +2088,11 @@ def decide(game_state, player_state, history):
             if back_line and coming_ > 1.8:
                 # The line goes back as fast as the ball comes at it, facing it as long as it can.
                 return run(apart(home), max(0.5, min(1.0, (coming_ / 0.6 + 0.5 * beaten) / top(player_state))))
-            return run(apart(home), 0.5 if coming_ > 1.8 or back_line or late > 5.0 and line in ("WG", "WM", "AM") else 0.38)
+            return run(apart(home), max(hurry_, 0.5 if coming_ > 1.8 or back_line else 0.38))
         if back_line and late > 1.0 and comes_fast:
             return run(apart(home), max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
         if late > (1.5 if back_line else 3.0) and line != "ST":
-            return run(apart(home), min(0.55, HURRY + 0.02 * late) if not back_line else min(0.8, HURRY + 0.05 * late))
+            return run(apart(home), max(hurry_, min(0.55, HURRY + 0.02 * late)) if not back_line else min(0.8, HURRY + 0.05 * late))
         if back_line and late < -2.0 and ba > 0.25 and (cid is None or P[cid]["velocity"][0] * d > -0.15):
             return run(apart(home), min(0.75, 0.25 + 0.05 * -late))         # the others have stepped up: he does not stay behind them
         astray = back_line and ba < 0.3 and (adv(pos) < a - 0.025 or abs(pos[1] - home[1]) > 5.0)
