@@ -747,7 +747,9 @@ def test_winning_the_ball_and_playing_it_at_once_is_one_swing():
     ticks[19]["actions"] = [{**_act("team_a_9", "Tackle"), "result": "controlled"}]
     ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=[55.0, 30.0])]
     legs = _played(ticks, 10, 28, "(t) => [40.6 + 1.2 * Math.max(0, t - 20), 30.1, 0]", "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)")
-    assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 300
+    # The leg goes back and then through the ball, it does not lunge first; a thigh that kicks reaches some 400 rad/s².
+    assert min(f[1] for f in legs[28:38]) < 0.35 and max(f[1] for f in legs[36:42]) > 0.7
+    assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 420
 
 
 def _alone(speeds):
@@ -775,7 +777,7 @@ def test_he_brakes_with_his_feet_in_front_of_him_and_his_hips_down():
     even, stop = [0.7] * 60, [0.7 - 0.065 * max(0, min(10.7, n - 29)) for n in range(60)]
     runs, brakes = (_played(_alone(v), 20, 38, FAR, BODY)[44:64] for v in (even, stop))
     assert _mean(brakes, "foot") > 0.2, "the lower foot is in front of his hips"
-    assert _mean(brakes, "hip") < _mean(runs, "hip") - 0.06
+    assert 0.03 < _mean(runs, "hip") - _mean(brakes, "hip") < 0.08, "down, but not in a squat"
     assert min(f["leans"] for f in brakes) > -0.1, "the trunk stays up"
 
 
@@ -847,3 +849,20 @@ def test_a_push_does_not_let_the_legs_jump():
     ticks[30]["actions"] = [_act("team_a_9", "Move", knocked="stumble", knocked_by="team_b_4")]
     legs = _played(ticks, 20, 45, FAR, "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)", step=1 / 6)
     assert max(abs(a[k] - 2 * b[k] + c[k]) for a, b, c in zip(legs, legs[1:], legs[2:]) for k in (0, 1)) * 3600 < 700
+
+
+def test_a_header_by_a_man_who_has_only_just_come_on():
+    ticks = _alone([0.2] * 50)
+    for t in ticks[:22] + ticks[26:]:
+        t["player_positions"] = {"team_b_4": [60.0, 30.0]}
+    ticks[24]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.3)]
+    there = _played(ticks, 10, 40, FAR, "(f) => { const p = f.players.team_a_9; return p ? [p.x, p.pose.lift] : null; }")
+    assert any(there) and all(math.isfinite(v) for place in there if place for v in place)
+
+
+def test_he_stops_with_several_short_steps():
+    """From 7.5 m/s in a little over a second: four or five steps, not the three he would take at a run."""
+    speeds = [0.75 - 0.065 * max(0, min(11.54, n - 29)) for n in range(60)]
+    on = _played(_alone(speeds), 25, 42, FAR, "(f) => f.players.team_a_9.pose.on", step=1 / 6)
+    lands = [n for n, (a, b) in enumerate(zip(on, on[1:])) for k in (0, 1) if b[k] and not a[k] and n >= 27]
+    assert 4 <= len(lands) <= 6
