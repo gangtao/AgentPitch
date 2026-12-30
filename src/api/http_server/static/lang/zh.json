@@ -529,6 +529,7 @@
  "match.looking": "正在查找比赛",
  "match.loose_ball": "无人",
  "match.map": "地图",
+ "match.pictures": "{n} 帧/秒",
  "match.no_3d": "3D 视图需要 WebGL 2，当前浏览器不支持。",
  "match.map_help": "小地图：俯视整个球场（M）",
  "match.min_s": "{m} 分 {s} 秒",
