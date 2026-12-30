@@ -36,6 +36,7 @@ MAX_CURVE_SPIN = 60.0            # rad/s at curve = ±1 (about 10 turns per seco
 # Reach in the air comes from the player's height and jump (issue #131).
 CHEST_SHARE = 0.72               # of body height; above it, use your head
 AERIAL_RANGE = 1.2
+CLIMB_RANGE = 1.1                 # so close he is on the other's back
 # Reach to spare (m) at which a player heads the ball at full strength.
 COMFORTABLE_MARGIN = 0.5
 
@@ -160,6 +161,7 @@ class Physics3D:
         self._shaken: dict[str, list] = {}
         # Opponents whose contact in this tick cost one of them his footing.
         self.hits: list[dict] = []
+        self.climbs: list[tuple[str, str, float]] = []      # contests in the air: who came from behind, over whom, how much in his way
         # The ball after it has left the pitch, until play restarts.
         self._dead: BallState | None = None
         self._dead_in_net = False
@@ -1019,6 +1021,15 @@ class Physics3D:
             if best is None or score > best[0]:
                 best = (score, index, pid)
         _, index, pid = best
+        # Whoever goes up right behind another has to get over him, with his arms or on his back. Behind is where the ball does not come from.
+        came = (path[0].x - 3.0 * path[0].vx * self._dt, path[0].y - 3.0 * path[0].vy * self._dt)
+        for on, near in on_pitch.items():
+            if near["team"] == on_pitch[pid]["team"] or "GK" in (near["role"], on_pitch[pid]["role"]) or math.dist(near["position"], on_pitch[pid]["position"]) > CLIMB_RANGE:
+                continue
+            for by, over in ((pid, on), (on, pid)):
+                way = contact.in_the_way(on_pitch[over]["position"], on_pitch[by]["position"], came)
+                if way > 0.0:
+                    self.climbs.append((by, over, way))
         ball, player = path[index], on_pitch[pid]
         rating = (player["save"] if player["role"] == "GK" else player["heading"])
         speed = ball.speed * self._dt
