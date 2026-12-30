@@ -108,3 +108,13 @@ def test_other_costs_go_before_the_picture_gets_blurry(dots):
     points = [step["sharp"] for step in steps]
     assert points == sorted(points, reverse=True) and len({json.dumps(step) for step in steps}) == len(steps)
     assert points[-1] * dots == pytest.approx(0.5)
+
+
+def test_the_simple_crowd_sits_where_the_other_one_sits():
+    """It used to be one grey surface: on a slow machine the stands looked broken, and flashed when the quality changed."""
+    code = (STATIC / "scene3d.js").read_text(encoding="utf-8")
+    start = code.index("if (blur < 1.0 && uPlain > 0.5) {")
+    plain = code[start:code.index("} else if (blur < 1.0) {", start)]
+    for same in ("texelFetch(uWear, ivec2(cell)", "(fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52", "0.93 + 0.14 * id2", "one, mean, blur"):
+        assert same in plain
+    assert "sin(" not in plain, "it is there to be cheap"

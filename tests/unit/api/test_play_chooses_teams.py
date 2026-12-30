@@ -113,3 +113,11 @@ def test_two_copies_of_a_team_can_be_told_apart(run):
 def test_a_shirt_has_only_a_colour(run):
     assert "#d62839" in run("shirt('#d62839')")
     assert "script" not in run("""shirt('red" onclick="script')""") and "undefined" not in run("shirt(undefined)")
+
+
+def test_a_new_cup_has_different_teams_from_the_start(run):
+    """Only those that can play with this config, what was chosen before stays in its place, and the same name comes last."""
+    assert run("suggestTeams(2, 11)") == ["otters", "herons"]
+    assert run("suggestTeams(3, 11, ['', 'otters'])") == ["herons", "otters", ""]
+    twins = "(library.teams = ['a', 'b', 'c'].map((slug, i) => ({ slug, name: i < 2 ? 'Otters' : 'Herons', players: 11, pack: '', tactics: { strategy: 'x', source: 'team' } })))"
+    assert run(f"{twins} && suggestTeams(3, 11)") == ["a", "c", "b"]

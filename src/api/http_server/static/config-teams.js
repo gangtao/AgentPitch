@@ -310,6 +310,7 @@ function renderEditorForm(slug, isNew) {
   const idDisabled = isNew ? '' : 'disabled';
   const title = isNew ? tr('teams.new_title') : (Lang.team(tname) || slug);
   const wrapperClass = isNew ? 'teams-new-view' : 'teams-editor-view';
+  if (!isNew) window.shell?.updateSubtitle(`${tr('page.teams')} · ${title}`);
 
   rootElement.innerHTML = `
     <div class="${wrapperClass}">

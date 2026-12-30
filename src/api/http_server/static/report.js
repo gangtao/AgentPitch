@@ -260,11 +260,12 @@
   }
 
   /** Bars along the match: up for the home team, down for the away team. marks: goals and red cards, { at, team, kind, text, go };
-      axis: { at, text }; `at` is a share of the whole length. `half`: where half-time is, or null. */
-  function pressure(parts, { marks, half, axis, text, go }) {
+      axis: { at, text }; `at` is a share of the whole length. `half`: where half-time is, or null; `until`: the tick it is told up to. */
+  function pressure(parts, { marks, half, until = Infinity, axis, text, go }) {
     const host = el('div', 'pressure'), pic = svg('svg', { viewBox: '0 0 900 150', preserveAspectRatio: 'none' }, host);
     const step = 900 / parts.length, top = Math.max(0.2, ...parts.flatMap((p) => [p.team_a, p.team_b]));
     parts.forEach((p, i) => {
+      if (p.from > until) return;
       const bar = svg('g', { class: 'part' }, pic);
       svg('rect', { class: 'reach', x: i * step, y: 0, width: step, height: 150 }, bar);
       for (const [team, cls] of [['team_a', 'a'], ['team_b', 'b']]) {
@@ -311,10 +312,28 @@
     return host;
   }
 
+  /** The shoot-out, a row for each team: { said, teams: [{ name, side, goals, kicks: [{ scored, text }] }] }. */
+  function shootout({ said, teams }) {
+    const host = el('div', 'shootout');
+    host.append(el('p', '', said));
+    for (const { name, side, goals, kicks } of teams) {
+      const row = el('div', `kicks ${side}`), list = el('ol');
+      for (const { scored, text } of kicks) {
+        const kick = el('li', scored ? 'in' : 'out');
+        kick.title = text;
+        kick.setAttribute('aria-label', text);
+        list.append(kick);
+      }
+      row.append(el('span', '', name), list, el('b', '', String(goals)));
+      host.append(row);
+    }
+    return host;
+  }
+
   const SHIRT = '<svg viewBox="0 0 44 40" aria-hidden="true"><path d="M15 2 3 8.5 7.5 18 12 16V38H32V16L36.5 18 41 8.5 29 2Q22 9 15 2Z"/></svg>';
 
   /** The whole page. data: { title, teams: [{ name, goals }], goals: [{ team, minute, name, more, score, go }], pressure, shots, rows,
-      best: { man: { name, no, kit }, team, deeds }, words, actions: [{ text, go }] }; the words are texts in the reader's language. */
+      shootout: see there, or null; best: { man: { name, no, kit }, team, deeds }, words, actions: [{ text, go }] }; the words are texts in the reader's language. */
   function page(host, data) {
     const { words } = data;
     host.replaceChildren();
@@ -325,6 +344,7 @@
       head.append(name, el('b', `goals ${side}`, String(team.goals)));
     });
     head.append(el('span', 'how', data.title));
+    if (data.shootout) head.append(shootout(data.shootout));
     const list = el('ol', 'report-goals');
     for (const g of data.goals) {
       const item = el('li', g.team === 'team_a' ? 'a' : 'b'), button = el('button');
@@ -372,5 +392,5 @@
     }
   }
 
-  window.MatchReport = { shotsOf, waysOf, pressureOf, menOf, teamsOf, bestOf, deedsOf, shotMap, pressure, figures, page };
+  window.MatchReport = { shotsOf, waysOf, pressureOf, menOf, teamsOf, bestOf, deedsOf, shotMap, pressure, figures, shootout, page };
 }());

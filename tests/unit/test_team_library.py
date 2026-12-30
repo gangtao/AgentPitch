@@ -4,6 +4,7 @@ import yaml
 
 from src.cup_metadata import generate_bracket
 from src.league_metadata import compute_standings, generate_schedule
+from src import team_library
 from src.team_library import TeamLibraryError, about_strategy, copy_team, entrant, name_at, read_team, side_options, squad_text, tactics_of
 
 
@@ -112,3 +113,13 @@ def test_the_model_gets_the_squad(home):
     team["players"][0]["look"] = {"hair": "red"}
     path.write_text(yaml.safe_dump(team))
     assert squad_text(home, "sharks") == text, "how he looks says nothing about how he plays"
+
+
+def test_a_tactic_is_shown_by_the_name_it_gives_itself(tmp_path):
+    folder = team_library.library_dir(tmp_path)
+    folder.mkdir(parents=True)
+    (folder / "high_press.yaml").write_text("name: High  press\nformation: 4-3-3\n", encoding="utf-8")
+    (folder / "nameless.yaml").write_text("formation: 4-4-2\n", encoding="utf-8")
+    (folder / "code.py").write_text("name = 1\n", encoding="utf-8")
+    assert team_library.strategy_titles(tmp_path) == {"high_press": "High press"}
+    assert [team_library.strategy_title(tmp_path, name) for name in ("high_press", "nameless", "code", "gone")] == ["High press", "", "", ""]

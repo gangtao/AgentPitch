@@ -58,4 +58,4 @@ def test_the_viewer_has_the_same_loop():
 
 def test_a_replay_file_knows_everything_the_loop_asks_for():
     """A slow computer left the loop with an error in exported replays: the match stood still."""
-    assert re.search(r"^(let|const) _following = false;", VIEWER, re.M)
+    assert re.search(r"^(let|const) _following = false\b", VIEWER, re.M)

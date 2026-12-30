@@ -216,6 +216,7 @@
       host.append(plate);
     }
     if (facts) host.append(el('div', 'facts', facts));
+    if (!man && !next) host.append(el('div', 'strip', what));
     if (next) {
       const strip = el('div', 'strip');
       if (!man) strip.append(el('span', 'cause', what));
