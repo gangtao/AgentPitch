@@ -661,3 +661,16 @@ def test_a_first_touch_with_the_part_of_the_body_the_ball_comes_to(height, thigh
     seen = _played(ticks, 10, 24, f"(t) => [40.4 + 1.1 * Math.max(0, 20 - t), 30, t < 20 ? {height} : 0]", "(f) => { const p = f.players.team_a_9.pose; return [Math.max(p.legs[0].thigh, p.legs[1].thigh), p.lean]; }")
     assert thigh[0] < max(s[0] for s in seen[36:44]) < thigh[1]
     assert lean is None or min(s[1] for s in seen[34:42]) < lean, "the chest gives way"
+
+
+@pytest.mark.parametrize("restart, spot, who, way", [("free_kick_foul", [50.0, 30.0], "official_0", (1, 0, 0)), ("free_kick_offside", [50.0, 30.0], "official_0", (0, 0, 1)),
+                                                     ("corner_kick", [105.0, 0.0], "official_1", (1, None, -1)), ("throw_in", [60.0, 0.5], "official_1", (1, 0, 1))])
+def test_the_officials_show_how_play_goes_on(restart, spot, who, way):
+    ticks = [{**_tick(n, 40.0), "player_positions": {"team_a_0": [5.0, 34.0], "team_b_0": [100.0, 34.0], "official_0": [60.0, 40.0], "official_1": [70.0, -0.9], "official_2": [40.0, 68.9]}} for n in range(60)]
+    ticks[20]["actions"] = [_act("system", "Hold", restart_type=restart, restart_spot=spot, restart_team="team_a", offside=restart == "free_kick_offside", foul=restart == "free_kick_foul")]
+    arm = _played(ticks, 10, 32, "() => [50, 30, 0]", f"""(f, bone) => {{ const p = [bone("{who}", "armR", [0, 0.185, 1.45]), bone("{who}", "handR", [0, 0.185, 0.80]), bone("{who}", "armL", [0, -0.185, 1.45]), bone("{who}", "handL", [0, -0.185, 0.80])];
+        return [0, 2].map((k) => p[k + 1].map((v, n) => v - p[k][n])); }}""")[-1]
+    best = max(arm, key=lambda v: sum(a * b for a, b in zip(v, way) if b))
+    for part, sign in zip(best, way):
+        if sign:
+            assert part * sign > 0.3

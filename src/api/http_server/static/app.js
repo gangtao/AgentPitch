@@ -1385,12 +1385,46 @@ let _sceneOf = null;
 
 // ── The officials ───────────────────────────────────────────────────
 // A referee and two assistants, drawn in the 3D view only: the engine knows no such men. The referee runs
-// after play on his diagonal and keeps out of the way; each assistant keeps level with the last defender
+// after play on his diagonal and keeps out of the way and of the penalty area; each assistant keeps level with the last defender
 // but one, or with the ball, in his half.
 let _crew = [];                 // where the three are after the last tick of the scene
 const CREW = ["official_0", "official_1", "official_2"];
 
-function _crewTargets(t, men, before) {
+// How deep he is in a penalty area: metres from its edge, or 0. `long` and `half` are 16.5 and 20.16, or those of the goal area.
+function _inBox(x, y, long, half) {
+  return Math.max(0, Math.min(long - Math.min(x, FIELD_W - x), half - Math.abs(y - FIELD_H / 2)));
+}
+
+// The best place for the referee: 10 to 20 m from the ball, behind it, with the ball between him and the assistant of
+// that half, out of the way of a pass and of everybody, and outside the penalty area.
+function _refereePlace(ball, men, owner, attacks, from) {
+  const other = ball[0] > FIELD_W / 2 ? 1 : -1;            // on which side of the ball the other touchline is
+  const at = Object.keys(men).map((pid) => [men[pid][0], men[pid][1], pid.startsWith(owner || "-")]).filter((p) => Math.abs(p[0] - ball[0]) < 32);
+  let best = null, least = Infinity;
+  const look = (x, y) => {
+    if (x < 2 || x > FIELD_W - 2 || y < 3 || y > FIELD_H - 3) return;
+    const dx = x - ball[0], dy = y - ball[1], far = Math.hypot(dx, dy);
+    let cost = 0.9 * Math.max(0, 11 - far) + 0.5 * Math.max(0, far - 17) + 0.25 * Math.max(0, attacks * dx + 4) + 0.3 * Math.max(0, 5 - other * dy);
+    const deep = _inBox(x, y, 17.5, 21.2);
+    if (deep) cost += 8 + 2 * deep;
+    if (from) cost += 0.10 * Math.hypot(x - from[0], y - from[1]);
+    if (cost >= least) return;
+    for (const [px, py, mate] of at) {
+      const ex = x - px, ey = y - py, gap = ex * ex + ey * ey;
+      if (gap < 12) cost += 1.4 * (3.5 - Math.sqrt(gap));
+      if (!mate) continue;
+      // Between the man on the ball and somebody he can play to.
+      const lx = px - ball[0], ly = py - ball[1], long = Math.hypot(lx, ly), along = (dx * lx + dy * ly) / Math.max(1, long);
+      if (long > 4 && long < 30 && along > 1 && along < long) cost += 1.6 * Math.max(0, 1 - Math.abs(dx * ly - dy * lx) / long / 2.5);
+    }
+    if (cost < least) { least = cost; best = [x, y]; }
+  };
+  for (const far of [11, 14.5, 19]) for (let k = 0; k < 12; k++) look(ball[0] + far * Math.cos(k * Math.PI / 6), ball[1] + far * Math.sin(k * Math.PI / 6));
+  if (from) look(from[0], from[1]);
+  return best || [FIELD_W / 2, FIELD_H / 2];
+}
+
+function _crewTargets(t, men, before, soon) {
   const ball = t.ball_position;
   // One look at everybody: where the keeper of the first team is, and of each team the two farthest to either side.
   let keeper = null;
@@ -1403,21 +1437,15 @@ function _crewTargets(t, men, before) {
   }
   const right = (keeper ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
   const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
-  let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
+  const near_ = before.length ? before[0].at : null;
+  // Where he wants to be is a choice he makes twice a second, not with every step of the ball.
+  if (!before.place || t.tick - before.place.tick >= 6 || t.tick < before.place.tick) before.place = { tick: t.tick, at: _refereePlace(soon || ball, men, t.ball_possession, attacks, near_) };
+  let [x, y] = before.place.at;
   // At a foul he goes there, and nearer still when he has a card to show.
   const call = before.call;
   if (call && t.tick - call.tick < (call.card ? 45 : 25)) {
     const from = _crew.length ? _crew[0].at : [x, y], off = Math.hypot(from[0] - call.spot[0], from[1] - call.spot[1]) || 1, stop = call.card ? 3.5 : 9;
     x = call.spot[0] + (from[0] - call.spot[0]) / off * Math.min(off, stop); y = call.spot[1] + (from[1] - call.spot[1]) / off * Math.min(off, stop);
-  }
-  // Never on top of the ball, and not in anybody's way.
-  const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
-  if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
-  for (const pid in men) {
-    const p = men[pid];
-    if (Math.abs(x - p[0]) > 2.5 || Math.abs(y - p[1]) > 2.5) continue;
-    const d = Math.hypot(x - p[0], y - p[1]);
-    if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
   }
   const line = (side) => {
     const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
@@ -1437,15 +1465,18 @@ function _addCrew(from) {
     for (const { details: d } of t.actions || []) {
       if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
-    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 });
-    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, ahead = _scene[i + 12], goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 }, ahead && ahead.tick < t.tick + 20 && ahead.ball_position);      // he reads play a second ahead
+    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call, place: _crew.place });
     _crew.way = goal.way;
+    // Even on his way somewhere else he goes round the goal area.
+    const inside = _inBox(_crew[0].at[0], _crew[0].at[1], 6.5, 10.2);
+    if (inside) _crew[0].at[0] += (_crew[0].at[0] < FIELD_W / 2 ? 1 : -1) * Math.min(0.5, inside);
     const places = {};
     _crew.forEach((man, k) => {
       const to = goal.at[k], dx = to[0] - man.at[0], dy = to[1] - man.at[1], far = Math.hypot(dx, dy);
       if (k && _crew.call && _crew.call.offside && t.tick - _crew.call.tick < 26) man.goes = false;      // he stands with his flag up
-      else if (far > (k ? 1.2 : 5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
-      const pace = man.goes ? Math.min(k ? 7 : 6.2, 1.2 + far * (k ? 0.9 : 0.35)) / 10 : 0;
+      else if (far > (k ? 1.2 : 3.5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
+      const pace = man.goes ? Math.min(k ? 7 : 6.8, 1.2 + far * (k ? 0.9 : 0.42)) / 10 : 0;
       for (const j of [0, 1]) {
         const want = far > 0.01 ? [dx, dy][j] / far * pace : 0;
         man.v[j] += Math.max(-0.045, Math.min(0.045, want - man.v[j]));

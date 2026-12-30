@@ -3668,6 +3668,21 @@ window.Motion3D = (function () {
         for (const other of Object.keys(ticks[i].player_positions || {})) if (side(other) !== side(pid) && !official(other) && gap(i - 1, other) < near) { near = gap(i - 1, other); who = other; }
         return who;
       };
+      // What the referee and the assistant of that half show: how play goes on, and for whom.
+      const signals = (i, d) => {
+        const t = ticks[i], at = t.player_positions, tick = t.tick, mine = d.restart_team, theirs_ = mine === "team_a" ? "team_b_0" : "team_a_0", own_ = mine && at[mine + "_0"], kind = d.restart_type;
+        const spot_ = d.restart_spot || d.position || t.ball_position, on = own_ && at[theirs_] ? (at[theirs_][0] > own_[0] ? 1 : -1) : 1;        // the way that team plays
+        const flag = [1, 2].map((k) => OFFICIALS + k).filter((id) => at[id]).sort((a, b) => Math.abs(at[a][0] - spot_[0]) - Math.abs(at[b][0] - spot_[0]))[0], near = flag && Math.abs(at[flag][1] - spot_[1]) < 20;
+        const show = (id, after, to, way, up) => id && add(id, { kind: "signal", tick: tick + after, to, up, ...(Array.isArray(way) ? { at: way } : { way }) });
+        const along = on > 0 ? 0 : Math.PI;
+        if (d.card) add(OFFICIALS + 0, { kind: "card", tick: tick + 26, to: 18, card: d.card === "yellow" ? 1 : 2 });
+        if (kind === "free_kick_offside") { show(OFFICIALS + 0, 5, 32, along, 1.5); if (flag) add(flag, { kind: "card", tick: tick + 2, to: 24 }); }
+        else if (kind === "penalty_kick") show(OFFICIALS + 0, 4, 20, spot_, -0.25);
+        else if (kind === "free_kick_foul") show(OFFICIALS + 0, 5, 16, along, 0.05);
+        else if (kind === "corner_kick") { show(OFFICIALS + 0, 5, 14, spot_, 0.5); show(flag, 2, 16, spot_, -0.75); }
+        else if (kind === "goal_kick") { show(OFFICIALS + 0, 5, 14, spot_, -0.1); show(flag, 2, 16, spot_, 0); }
+        else if (kind === "throw_in") show(near ? flag : OFFICIALS + 0, 2, 16, along, near ? 0.7 : 0.15);
+      };
       let thrower = null, held = null, struck = -99, lies = 0, free = 0;
       for (let i = 0; i < ticks.length; i++) {
         const t = ticks[i], at = t.player_positions || {};
@@ -3687,13 +3702,7 @@ window.Motion3D = (function () {
         }
         for (const a of t.actions || []) {
           const d = a.details || {}, pid = a.player_id, tick = t.tick;
-          if (d.restart_type && (d.foul || d.offside) && at[OFFICIALS + 0]) {
-            // The whistle: he points to where the free kick goes, or holds up the card; the assistant has seen the offside.
-            const spot_ = d.restart_spot || d.position || t.ball_position, right_ = spot_[0] > at[OFFICIALS + 0][0] ? 1 : -1;
-            add(OFFICIALS + 0, d.card ? { kind: "card", tick: tick + 26, to: 18, card: d.card === "yellow" ? 1 : 2 } : { kind: "point", tick: tick + 5, to: 14, right: right_ });
-            const flag = [1, 2].map((k) => OFFICIALS + k).filter((id) => at[id]).sort((a, b) => Math.abs(at[a][0] - spot_[0]) - Math.abs(at[b][0] - spot_[0]))[0];
-            if (d.offside && flag) add(flag, { kind: "card", tick: tick + 2, to: 24 });
-          }
+          if (d.restart_type && at[OFFICIALS + 0]) signals(i, d);
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
           if (d.fouled_player && at[d.fouled_player]) {
             const by = at[pid] || at[d.fouled_player], me = at[d.fouled_player];
@@ -4141,6 +4150,11 @@ window.Motion3D = (function () {
         }
       }
       if (act && act.kind === "touch" && typeof act.goes === "number" && off > -1.5 && off < 5) want = act.goes;
+      if (act && act.kind === "signal") {
+        // He stands so that he can point there without twisting his arm.
+        const to = act.at ? Math.atan2(act.at[1] - m.y, act.at[0] - m.x) : act.way, a = angle(looking, to), right_ = pid !== OFFICIALS + 0 ? 1 : a < 0 ? -1 : 1;
+        want = to - right_ * clamp(Math.abs(a) * (a * right_ > 0 ? 1 : 0), 0.35, 1.35);
+      }
       if (act && act.kind === "dive") want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       if (act && ["block", "bar"].includes(act.kind)) want = act.kind === "bar" ? Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x) : looking;
       if (act && act.kind === "hurl" && act.aim) want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
@@ -4381,7 +4395,7 @@ window.Motion3D = (function () {
         fall: () => curve([[0, 0], [1.5, 1], [(act.end || 57) - 3, 1], [act.end || 60, 0]], off),
         stumble: () => curve([[-0.5, 0], [1.8, 1], [5, 0.8], [9, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
-        point: () => curve([[-3, 0], [0, 1], [9, 1], [14, 0]], off),
+        signal: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         joy: () => curve([[0, 0], [4, 1], [act.to - 1, 1], [act.to, 0.8]], off),
         gloom: () => curve([[0, 0], [8, 1], [act.to, 1]], off),
@@ -4638,8 +4652,13 @@ window.Motion3D = (function () {
           for (const i of [0, 1]) limbs(arms, i, there, { up: 1.25, elbow: 0.55, out: 0.5, fore: 0.05 });
           blend(out, "lean", 0.22, there);
         }
-      } else if (act.kind === "point") {
-        limbs(arms, act.right * Math.cos(st.heading) > 0 ? 0 : 1, w, { up: 1.35, elbow: 0.05, out: 0.55 });
+      } else if (act.kind === "signal") {
+        // The assistant has the flag in his right hand, the referee takes the arm on that side.
+        const a = angle(st.heading, act.at ? Math.atan2(act.at[1] - m.y, act.at[0] - m.x) : act.way), i = pid !== OFFICIALS + 0 || a > 0 ? 1 : 0, arm = {}, flat = Math.cos(act.up);
+        const to = [Math.cos(a) * flat, Math.sin(a) * flat, Math.sin(act.up)];
+        aimed(arm, i ? 1 : -1, 0, to, to);
+        limbs(arms, i, w, arm);
+        out.nod = mix(out.nod, 0, w);
       } else if (act.kind === "card") {
         limbs(arms, 1, w, { up: 3.0, elbow: 0.05, out: 0 });
         if (w > 0.2) out.card = act.card;
@@ -8569,12 +8588,46 @@ let _sceneOf = null;
 
 // ── The officials ───────────────────────────────────────────────────
 // A referee and two assistants, drawn in the 3D view only: the engine knows no such men. The referee runs
-// after play on his diagonal and keeps out of the way; each assistant keeps level with the last defender
+// after play on his diagonal and keeps out of the way and of the penalty area; each assistant keeps level with the last defender
 // but one, or with the ball, in his half.
 let _crew = [];                 // where the three are after the last tick of the scene
 const CREW = ["official_0", "official_1", "official_2"];
 
-function _crewTargets(t, men, before) {
+// How deep he is in a penalty area: metres from its edge, or 0. `long` and `half` are 16.5 and 20.16, or those of the goal area.
+function _inBox(x, y, long, half) {
+  return Math.max(0, Math.min(long - Math.min(x, FIELD_W - x), half - Math.abs(y - FIELD_H / 2)));
+}
+
+// The best place for the referee: 10 to 20 m from the ball, behind it, with the ball between him and the assistant of
+// that half, out of the way of a pass and of everybody, and outside the penalty area.
+function _refereePlace(ball, men, owner, attacks, from) {
+  const other = ball[0] > FIELD_W / 2 ? 1 : -1;            // on which side of the ball the other touchline is
+  const at = Object.keys(men).map((pid) => [men[pid][0], men[pid][1], pid.startsWith(owner || "-")]).filter((p) => Math.abs(p[0] - ball[0]) < 32);
+  let best = null, least = Infinity;
+  const look = (x, y) => {
+    if (x < 2 || x > FIELD_W - 2 || y < 3 || y > FIELD_H - 3) return;
+    const dx = x - ball[0], dy = y - ball[1], far = Math.hypot(dx, dy);
+    let cost = 0.9 * Math.max(0, 11 - far) + 0.5 * Math.max(0, far - 17) + 0.25 * Math.max(0, attacks * dx + 4) + 0.3 * Math.max(0, 5 - other * dy);
+    const deep = _inBox(x, y, 17.5, 21.2);
+    if (deep) cost += 8 + 2 * deep;
+    if (from) cost += 0.10 * Math.hypot(x - from[0], y - from[1]);
+    if (cost >= least) return;
+    for (const [px, py, mate] of at) {
+      const ex = x - px, ey = y - py, gap = ex * ex + ey * ey;
+      if (gap < 12) cost += 1.4 * (3.5 - Math.sqrt(gap));
+      if (!mate) continue;
+      // Between the man on the ball and somebody he can play to.
+      const lx = px - ball[0], ly = py - ball[1], long = Math.hypot(lx, ly), along = (dx * lx + dy * ly) / Math.max(1, long);
+      if (long > 4 && long < 30 && along > 1 && along < long) cost += 1.6 * Math.max(0, 1 - Math.abs(dx * ly - dy * lx) / long / 2.5);
+    }
+    if (cost < least) { least = cost; best = [x, y]; }
+  };
+  for (const far of [11, 14.5, 19]) for (let k = 0; k < 12; k++) look(ball[0] + far * Math.cos(k * Math.PI / 6), ball[1] + far * Math.sin(k * Math.PI / 6));
+  if (from) look(from[0], from[1]);
+  return best || [FIELD_W / 2, FIELD_H / 2];
+}
+
+function _crewTargets(t, men, before, soon) {
   const ball = t.ball_position;
   // One look at everybody: where the keeper of the first team is, and of each team the two farthest to either side.
   let keeper = null;
@@ -8587,21 +8640,15 @@ function _crewTargets(t, men, before) {
   }
   const right = (keeper ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
   const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
-  let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
+  const near_ = before.length ? before[0].at : null;
+  // Where he wants to be is a choice he makes twice a second, not with every step of the ball.
+  if (!before.place || t.tick - before.place.tick >= 6 || t.tick < before.place.tick) before.place = { tick: t.tick, at: _refereePlace(soon || ball, men, t.ball_possession, attacks, near_) };
+  let [x, y] = before.place.at;
   // At a foul he goes there, and nearer still when he has a card to show.
   const call = before.call;
   if (call && t.tick - call.tick < (call.card ? 45 : 25)) {
     const from = _crew.length ? _crew[0].at : [x, y], off = Math.hypot(from[0] - call.spot[0], from[1] - call.spot[1]) || 1, stop = call.card ? 3.5 : 9;
     x = call.spot[0] + (from[0] - call.spot[0]) / off * Math.min(off, stop); y = call.spot[1] + (from[1] - call.spot[1]) / off * Math.min(off, stop);
-  }
-  // Never on top of the ball, and not in anybody's way.
-  const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
-  if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
-  for (const pid in men) {
-    const p = men[pid];
-    if (Math.abs(x - p[0]) > 2.5 || Math.abs(y - p[1]) > 2.5) continue;
-    const d = Math.hypot(x - p[0], y - p[1]);
-    if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
   }
   const line = (side) => {
     const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
@@ -8621,15 +8668,18 @@ function _addCrew(from) {
     for (const { details: d } of t.actions || []) {
       if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
-    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 });
-    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, ahead = _scene[i + 12], goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 }, ahead && ahead.tick < t.tick + 20 && ahead.ball_position);      // he reads play a second ahead
+    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call, place: _crew.place });
     _crew.way = goal.way;
+    // Even on his way somewhere else he goes round the goal area.
+    const inside = _inBox(_crew[0].at[0], _crew[0].at[1], 6.5, 10.2);
+    if (inside) _crew[0].at[0] += (_crew[0].at[0] < FIELD_W / 2 ? 1 : -1) * Math.min(0.5, inside);
     const places = {};
     _crew.forEach((man, k) => {
       const to = goal.at[k], dx = to[0] - man.at[0], dy = to[1] - man.at[1], far = Math.hypot(dx, dy);
       if (k && _crew.call && _crew.call.offside && t.tick - _crew.call.tick < 26) man.goes = false;      // he stands with his flag up
-      else if (far > (k ? 1.2 : 5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
-      const pace = man.goes ? Math.min(k ? 7 : 6.2, 1.2 + far * (k ? 0.9 : 0.35)) / 10 : 0;
+      else if (far > (k ? 1.2 : 3.5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
+      const pace = man.goes ? Math.min(k ? 7 : 6.8, 1.2 + far * (k ? 0.9 : 0.42)) / 10 : 0;
       for (const j of [0, 1]) {
         const want = far > 0.01 ? [dx, dy][j] / far * pace : 0;
         man.v[j] += Math.max(-0.045, Math.min(0.045, want - man.v[j]));
