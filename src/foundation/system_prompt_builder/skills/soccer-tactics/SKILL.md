@@ -17,6 +17,10 @@ Turn a tactical idea into positions, distances and conditions. A strategy that o
 
 `references/evidence.md` lists the studies and articles behind the numbers. Numbers marked *(engine)* were measured in Agent Pitch, *(data)* in real matches. All others are starting values to tune.
 
+## A player decides, he does not carry out a drawing
+
+Tables of positions are where a player starts from, not where he has to be. For each player: look (who has the ball, who can hurt us, where will they be in a second), list what he could do now, score what each brings that no team-mate already brings, less what it costs, and keep the choice for half a second or more. Role and style shift the weights. Stop the match at any moment: one sentence must say why he stands there.
+
 ## Playbook
 
 ### Coordinates

@@ -1,4 +1,4 @@
-{# version: 2.32 #}
+{# version: 2.33 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -431,6 +431,30 @@ DO NOT use async def.
 You MAY define nested functions inside decide().
 You MAY use module-level variables for cross-tick persistent state.
 Available builtins: abs, min, max, sum, len, range, sorted, enumerate, isinstance, int, float, str, list, dict, tuple, bool.
+
+=== HOW EACH PLAYER THINKS ===
+decide() runs for one player. Stand in his shoes: he reads the match and decides.
+Do not send him to a fixed place because a rule matches; a rule that names a
+place is wrong sooner or later, one that names a purpose finds the place.
+Each tick, or better every 5 to 10 ticks (keep the choice in between, or he
+changes his mind all the time):
+1. Look: who has the ball, can he pass, run or shoot now? Who is near me? Where
+   will they be in one second (position + 10 * velocity)?
+2. List what I could do now. Without the ball: close down, cover, mark, cut off
+   a pass, hold the line; or come short, run behind, stay wide, stay as cover,
+   keep my place. With it: every pass, carry in several directions, hold, shoot.
+3. Score each: the danger it removes or the chance it adds THAT NO TEAM-MATE
+   ALREADY COVERS (is somebody nearer?), minus the way there, the place I leave,
+   and what happens if it fails.
+4. Role and the coach's wishes are weights in that score, never coordinates. My
+   abilities limit how far ahead I look and how many choices I compare.
+5. Do the best one, at the pace it needs: most men walk or jog most of the time.
+What real defenders do: slow down 3 m from the man with the ball, goal-side and
+a little inside, and tackle only when the ball is loose or he has just received
+it; with nobody behind them they keep a metre more; outnumbered they drop and
+block the pass until help is there. In front of the goal every attacker has a
+marker within 2 m. Test your code with one question at any moment: why is he
+there? If no single sentence answers it, change how he decides.
 
 {% if tactics %}=== FOOTBALL TACTICS ===
 How real teams play, translated into positions, distances and conditions you can
