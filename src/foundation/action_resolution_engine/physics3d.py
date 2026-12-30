@@ -380,6 +380,28 @@ class Physics3D:
         self._touched(tick)
         return True
 
+    def run_out(self, pid: str, tick: int) -> bool:
+        """Has he taken the ball at his feet over a line? It is in front of him, so it gets there before he does."""
+        man, pitch = self.gsm.state.players[pid], self._pitch()
+        (x, y), (vx, vy) = man["position"], man["velocity"]
+        speed = math.hypot(vx, vy) / self._dt
+        ahead = body.ball_ahead(speed) / max(speed * self._dt, 1e-6)
+        spot, pace, out = [x + ahead * vx, y + ahead * vy], [1.15 * vx, 1.15 * vy], False
+        for k, (v, size) in enumerate(((vx, pitch.width), (vy, pitch.height))):
+            side = -1.0 if spot[k] < size / 2.0 else 1.0
+            line = 0.0 if side < 0.0 else size
+            # Who stands over the line, or comes back over it, still has the ball on the pitch.
+            if (spot[k] - line) * side > BALL_RADIUS and v * side > 0.3 * self._dt:
+                spot[k], out = line + side * (BALL_RADIUS - 0.01), True
+                pace[k] += side * 0.5 * self._dt
+        if not out:
+            return False
+        # It rolls on over the line, a little faster than he runs.
+        self.gsm.update_ball_position((spot[0], spot[1]))
+        self.gsm.update_ball_velocity((pace[0], pace[1]))
+        self._touched(tick)
+        return True
+
     def recovering(self, carrier: str, defender: str, tick: int) -> bool:
         """A beaten defender must stop and turn before he can challenge again."""
         return tick - self._beaten.get((carrier, defender), -10**9) < BEATEN_SECONDS / self._dt
@@ -715,15 +737,15 @@ class Physics3D:
 
     @staticmethod
     def _outside(ball: BallState, pitch: Pitch) -> bool:
-        return ball.x < 0.0 or ball.x > pitch.width or ball.y < 0.0 or ball.y > pitch.height
+        return not (-BALL_RADIUS <= ball.x <= pitch.width + BALL_RADIUS and -BALL_RADIUS <= ball.y <= pitch.height + BALL_RADIUS)
 
     @staticmethod
     def _left_pitch(before: BallState, ball: BallState, pitch: Pitch) -> str | None:
-        """Classify a boundary crossing and pull the ball back to the line."""
+        """Classify a boundary crossing and pull the ball back to the line. It is out when all of it is over the line (Law 9)."""
         fraction, line = 2.0, None
         for name, now, then, limit in (
                 ("end", ball.x, before.x, pitch.width), ("side", ball.y, before.y, pitch.height)):
-            edge = 0.0 if now < 0.0 else limit if now > limit else None
+            edge = -BALL_RADIUS if now < -BALL_RADIUS else limit + BALL_RADIUS if now > limit + BALL_RADIUS else None
             if edge is not None:
                 f = 0.0 if now == then else max(0.0, min(1.0, (edge - then) / (now - then)))
                 if f < fraction:

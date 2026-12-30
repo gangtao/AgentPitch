@@ -70,10 +70,13 @@ def test_head_on_sprinters_do_not_pass_through_each_other():
         assert a.x < b.x
 
 
-def test_nobody_runs_off_the_pitch():
+def test_a_line_is_no_wall_but_the_boards_are_near():
     b = _body(x=99.8, vx=9.0, wanted=(9.0, 0.0))
     _advance({"a": b})
-    assert b.x == 100.0 and b.vx == 0.0
+    assert b.x > 100.5 and b.vx == 9.0
+    for _ in range(5):
+        _advance({"a": b})
+    assert b.x == 102.0 and b.vx == 0.0
 
 
 def test_reach_grows_with_height_and_jump():
