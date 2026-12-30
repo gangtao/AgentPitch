@@ -16,6 +16,9 @@ SET_PIECE_TICKS = 75
 # everybody walks back to his side of the ball: without this time the forwards still stand behind the defenders.
 FREE_KICK_TICKS = 45
 GOAL_KICK_TICKS = 50
+# After a foul away from the goal the taker may play it as soon as he is there. How long he waits for his men is up to him, within that time.
+QUICK_FREE_KICK_TICKS = 20
+THROW_IN_TICKS = 10              # so much longer than at other restarts he may look for a man
 
 PENALTY_TICKS = 45               # everyone leaves the area, the taker walks up
 CORNER_TICKS = 55                # before a corner: time for everybody to take up a place
