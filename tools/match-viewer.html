@@ -4567,7 +4567,10 @@ window.Scene3D = (function () {
       vec3 c = grass * (SUN * 0.92 * day + SKY * 0.35);
       c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
       float m_ = 5.2 * max(0.6, k);
-      if (edge > -2.0) c += (grass + 0.012) * 2.6 * (glow(p.y + m_, p.x + m_) + glow(size.y + m_ - p.y, size.x + m_ - p.x) + glow(p.x + m_, size.y + m_ - p.y) + glow(size.x + m_ - p.x, p.y + m_));
+      // The boards that the camera looks over are not drawn, so they do not shine either.
+      vec4 seen = step(vec4(-uEye.y, uEye.y - size.y, -uEye.x, uEye.x - size.x), vec4(4.0));
+      if (edge > -2.0) c += (grass + 0.012) * 2.6 * (seen.x * glow(p.y + m_, p.x + m_) + seen.y * glow(size.y + m_ - p.y, size.x + m_ - p.x)
+        + seen.z * glow(p.x + m_, size.y + m_ - p.y) + seen.w * glow(size.x + m_ - p.x, p.y + m_));
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
