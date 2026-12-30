@@ -633,6 +633,7 @@ def _kick(metres, height=0.0, speed=1.2, action="Pass", aim=0.0, y=30.0, **detai
         gone = max(0, n - 20)
         t["ball_position"] = [40.35 + speed * gone * math.cos(way), y + speed * gone * math.sin(way)]
         t["ball_height"] = height * math.sin(min(math.pi, gone / 12 * math.pi))
+        t["ball_possession"] = "team_a" if n < 20 else None
     ticks[20]["actions"] = [_act("team_a_9", action, landing_pos=[40.0 + metres * math.cos(way), y + metres * math.sin(way)], **details)]
     look = "(f) => { const p = f.players.team_a_9.pose; return { legs: p.legs.map((l) => ({ thigh: l.thigh, open: Math.abs(l.open || 0) })), lean: p.lean, nod: p.nod, arm: Math.max(...p.arms.map((a) => a.out)), look: p.look, tip: p.tipAhead || 0 }; }"
     return _played(ticks, 5, 28, "(t) => { const g = Math.max(0, t - 20); return [40.35 + %f * g * %f, %f + %f * g * %f, 0]; }" % (speed, math.cos(way), y, speed, math.sin(way)), look)
@@ -911,3 +912,36 @@ def test_nobody_crosses_his_legs_when_he_turns_back():
         feet = _played(_alone(speeds), 20, start + 15, FAR, look, step=1 / 6)
         crossed += sum(abs(ahead) < 0.35 and beside < -0.05 and high < 0.2 for ahead, beside, high in feet)
     assert crossed <= 3, "pictures in which both feet are low, side by side and on the wrong sides"
+
+
+def test_the_keeper_brings_the_ball_for_a_goal_kick_and_runs_up():
+    """The recording leaves the ball where it went out until he kicks it, and has him standing on the spot."""
+    ticks = []
+    for n in range(90):
+        t = _tick(n, 0.0, ball=(-3.0, 27.0) if n < 59 else (5.5, 34.0) if n <= 60 else (5.5 + 1.5 * (n - 60), 34.0))
+        t["player_positions"] = {"team_a_0": [min(5.5, 1.0 + 0.15 * n), 34.0], "team_b_4": [60.0, 30.0]}
+        t["ball_possession"] = None
+        ticks.append(t)
+    ticks[60]["actions"] = [_act("team_a_0", "Pass", landing_pos=[45.0, 34.0])]
+    ball = "(t) => t < 59 ? [-3, 27, 0] : [5.5 + 1.5 * Math.max(0, t - 60), 34, 0]"
+    seen = _played(ticks, 20, 64, ball, "(f) => [...f.ball, f.players.team_a_0.x, f.players.team_a_0.y]")
+    held, laid, stands = seen[4 * (30 - 20)], seen[4 * (48 - 20)], seen[4 * (52 - 20)]
+    assert held[2] > 0.7 and math.dist(held[:2], held[3:]) < 0.6, "in his hands on the way"
+    assert laid[2] < 0.02 and math.dist(laid[:2], (5.5, 34.0)) < 0.05
+    assert 1.6 < math.dist(stands[3:], (5.5, 34.0)) < 2.6, "a few steps behind the ball"
+    assert math.dist(seen[4 * (60 - 20)][3:], (5.5, 34.0)) < 0.5
+
+
+def test_a_low_ball_is_stopped_in_front_of_the_keeper():
+    """It is recorded at the place where he stands: drawn there it would go through his legs."""
+    ticks = []
+    for n in range(50):
+        t = _tick(n, 0.0, ball=(3.0 + 0.9 * max(0, 25 - n), 34.0))
+        t["player_positions"] = {"team_a_0": [3.0, 34.0], "team_b_4": [30.0, 34.0]}
+        ticks.append(t)
+    ticks[25]["actions"] = [_act("team_a_0", "Hold", in_hands=True)]
+    look = "(f, bone) => [f.ball[0] - f.players.team_a_0.x, Math.min(...['handL', 'handR'].map((b, i) => { const h = bone('team_a_0', b, [0.02, i ? 0.185 : -0.185, 0.82]); return Math.hypot(h[0] - f.ball[0], h[1] - f.ball[1], h[2] - f.ball[2] - 0.11); }))]"
+    seen = _played(ticks, 10, 40, "(t) => [3 + 0.9 * Math.max(0, 25 - t), 34, 0]", look, step=1 / 6)
+    after = seen[6 * 15 + 2:]
+    assert min(ahead for ahead, _ in after) > 0.2
+    assert max(hand for _, hand in after[6:]) < 0.3, "and his hands are at it"
