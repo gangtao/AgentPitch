@@ -3280,7 +3280,7 @@ window.Motion3D = (function () {
       legs.push(leg);
     }
     // An arm swings with the opposite leg, a little later than it; the elbow opens behind the body and closes in front.
-    const swings = (0.4 + 0.6 * Math.max(0, Math.cos(way))) * mix(0.35, 1, far) * (1 + 0.25 * own.arms);
+    const swings = (0.4 + 0.6 * Math.max(0, Math.cos(way))) * mix(0.35, 1, far) * (1 + mix(0.55, 0.25, run) * own.arms);
     for (const i of [0, 1]) {
       const swing = Math.cos(TURN * (p + (i ? 0 : 0.5) - 0.87)) * swings * (1 + (i ? 0.22 : -0.22) * own.uneven);
       arms.push({ up: mid + 0.16 * own.elbow * run + much * swing, elbow: elbow * (1 + 0.16 * own.arms + 0.20 * own.elbow) + close * swing, out: wide - 0.05 * own.arms + 0.12 * own.wide * move + 0.05 * run * -swing + 0.08 * aside * move,
@@ -3583,6 +3583,14 @@ window.Motion3D = (function () {
   const TOUCH = 0.44;
   // The hands on the hips.
   const SIDE_ON = 0.8;
+  // Where hands go while nothing happens near a man: thumbs in the waistband, fiddling with the hem of the shirt, behind the
+  // back, arms folded; and what one hand does for a moment: wipe the brow, pull a sleeve straight, scratch the neck.
+  const HANDS = {
+    hips: { up: -0.35, out: 0.72, elbow: 0.95, fore: -0.80, across: 0 }, belt: { up: -0.12, out: 0.85, elbow: 0.88, fore: -0.11, across: 1.08 },
+    hem: { up: 0.15, out: 0.26, elbow: 0.44, fore: 0.57, across: 1.74 }, back: { up: -0.36, out: 0.44, elbow: 0.05, fore: -1.02, across: 0 },
+    folded: { up: 0.56, out: 0.20, elbow: 1.18, fore: -0.99, across: 1.76 },
+    brow: { up: 1.46, out: 0.17, elbow: 1.77, fore: 0.65, across: 0.52 }, sleeve: { up: 0.91, out: -0.30, elbow: 2.0, fore: 1.40, across: 0.65 }, neck: { up: 1.75, out: 0.95, elbow: 2.05, fore: 0.30, across: 0.45 },
+  };
   const ON_KNEES = { up: 0.12, out: -0.05, elbow: 0.05, fore: 0, across: 0 };
   const ON_HIPS = { up: -0.35, out: 0.72, elbow: 0.95, fore: -0.80, across: 0 };
 
@@ -4362,6 +4370,30 @@ window.Motion3D = (function () {
       limbs(arms, i, w, arm);
     }
 
+    // How a man stands and walks about while the ball is far away. Everybody has his own ways and keeps to them: which two or three
+    // things he does with his hands, for how long, and whether he looks at the grass now and then. It changes every ten or twenty seconds.
+    function manners(pid, now, st, own, away, slow, still, calm, arms) {
+      const long = (11 + 9 * luck(own, 8)) * rate, n = Math.floor(now / long + own), at = (now / long + own - n) * long;
+      if (!st.manner || st.manner.n !== n || st.jumped) {
+        const likes = ["hips", "belt", "hem", "back", "hips", "folded", "belt"], one = Math.floor(luck(own, 9) * likes.length), two = (one + 1 + Math.floor(luck(own, 10) * 4)) % likes.length, dice = luck(own, n + 0.31);
+        const often = (0.22 + 0.30 * luck(own, 11)) * clamp((away - 10) / 18, 0.4, 1) + (calm ? 0.2 : 0), hands = dice < 0.62 * often ? likes[one] : dice < often ? likes[two] : null;
+        // Some rest one hand only.
+        const only = (hands === "hips" || hands === "belt") && luck(own, n + 0.47) < 0.35 ? (luck(own, 12) < 0.5 ? 0 : 1) : -1;
+        st.manner = { n, hands, only, does: luck(own, n + 0.83) < 0.28 ? ["brow", "sleeve", "neck"][Math.floor(luck(own, n + 0.59) * 3)] : null, with: luck(own, n + 0.71) < 0.7 ? 1 : 0, from: at > 8 ? 99 * rate : (0.25 + 0.4 * luck(own, n + 0.13)) * long,
+                      down: luck(own, n + 0.91) < 0.25 ? 1 : 0 };
+      }
+      const { hands, only, does, from } = st.manner, w = slow * ease((at - 2) / 7) * ease((long - at) / 7);
+      if (hands) {
+        const k = w * (hands === "folded" || hands === "back" ? still : 1), way = HANDS[hands];
+        if (k > 0.001) for (const i of [0, 1]) if (only < 0 || only === i) for (const key in way) arms[i][key] = mix(arms[i][key], way[key], k);
+      }
+      if (does) {
+        const k = slow * curve([[0, 0], [5, 1], [12, 1], [18, 0]], at - from), way = HANDS[does], i = st.manner.with;
+        if (k > 0.001) for (const key in way) arms[i][key] = mix(arms[i][key], way[key], k);
+      }
+      return st.manner.down * w;
+    }
+
     // The keeper waits on his toes, with small bounces now and then.
     function bounces(out, legs, now, own, w) {
       const slow = Math.sin(now / rate * 0.9 + own), much = w * clamp((slow + 0.35) / 0.5, 0, 1), wave = Math.sin(now / rate * TURN * 1.9 + own);
@@ -4443,7 +4475,11 @@ window.Motion3D = (function () {
       const goes = st && st.brake > 0.2 && !watches && !official(pid) && faces <= 0.4 && hypot(...m.will) > 1.5 ? angle(moving, Math.atan2(m.will[1], m.will[0])) : 0;
       if (Math.abs(goes) > 1.3 && speed > 0.5) { if (now > st.rounds + 8) st.round = Math.sign(goes); st.rounds = now; want = moving + st.round * 1.25; }
       // Standing he looks round before he turns his feet.
-      if (speed < 0.35 && faces <= 0.4) want = st && Math.abs(angle(st.heading, looking)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : looking;
+      if (speed < 0.35 && faces <= 0.4) {
+        // Far away nobody stands square to the ball: each at his own angle, and he looks round to it.
+        const his = looking + (official(pid) || goalie ? 0 : 0.75 * Math.sin(own * 7) * clamp((away - 12) / 8, 0, 1));
+        want = st && Math.abs(angle(st.heading, his)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : his;
+      }
       // About to set off he turns that way first.
       if (speed < 0.9 && faces <= 0.4 && !watches && !official(pid) && hypot(...m.will) > 1.5) want = Math.atan2(m.will[1], m.will[0]);
       if (act && act.aim && off > -6 && off < 3 && (act.kind === "kick" || act.kind === "throw")) {
@@ -4589,7 +4625,7 @@ window.Motion3D = (function () {
       for (const i of [0, 1]) {
         // The leg without weight stands a little in front, its knee bent.
         const side = i ? 1 : -1, free = clamp(-side * weight, 0, 1);
-        const broad = Math.max(near, 0.2 * st.low), stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side, side * (0.035 + 0.035 * free + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
+        const broad = Math.max(near, 0.2 * st.low), stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side + 0.05 * self.uneven * side, side * (0.045 + 0.035 * free + 0.03 * self.wide + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], still);
         legs[i].foot *= 1 - still;
         moved.on[i] = moved.on[i] || still > 0.95;
@@ -4611,6 +4647,9 @@ window.Motion3D = (function () {
       const knees = bends_ ? calm_ * ease((tired - 0.2) / 0.15) * clamp((away - 14) / 6, 0, 1) * ease((st.stands - 2 - 20 * luck(own, 6) ** 2) / 7) * ease((70 - st.stands) / 8) * ease((dead[1] - 5 - now) / 7) : 0;
       const idle = calm_ * (Math.sin(own * 5) > -0.2 ? 1 - knees : 0), rest = idle ? dead : null;
       const hips = rest ? idle * ease((now - rest[0] - 6 - 4 * Math.abs(Math.sin(own))) / 5) * ease((rest[1] - now) / 5) : ease((tired - 0.45) / 0.3) * clamp((2.2 - v) / 0.8, 0, 1) * clamp((away - 14) / 6, 0, 1) * (Math.sin(own * 5) > 0 ? 1 - knees : 0);
+      // Whoever is far from the ball and in no hurry.
+      const slow = !act && !official(pid) && !goalie && !atFeet ? clamp((2.0 - v) / 0.6, 0, 1) * clamp((away - 12) / 6, 0, 1) * (1 - clamp(2 * st.touch, 0, 1)) * (1 - clamp(2 * st.low, 0, 1)) * (1 - hips) * (1 - knees) : 0;
+      const eyes = manners(pid, now, st, own, away, slow, still, !!dead, arms);
       if (hips > 0) for (const i of [0, 1]) for (const key in ON_HIPS) arms[i][key] = mix(arms[i][key], ON_HIPS[key], hips);
       // He leans into a turn with his whole body. When he starts the feet push behind him and the trunk is in line with the
       // leg that pushes; when he stops they are out in front of him, the hips drop and the trunk stays up.
@@ -4648,7 +4687,7 @@ window.Motion3D = (function () {
       const leads = clamp(angle(st.heading, st.aim), -1.2, 1.2) * (atFeet ? 0.25 : 0.42);
       const out = { heading: st.heading, speed, legs, arms, on: moved.on, over: moved.over, hip: mix(low, 0.82, knees), lift: 0, lean, twist: moved.twist + st.chest + leads, pelvis: moved.pelvis + 0.3 * st.chest,
                     tilt: moved.tilt * (1 - still) - 0.055 * weight * still, shift: moved.shift * (1 - still) + 0.045 * weight * still,
-                    look: clamp(st.look - 0.2 * st.chest + 0.4 * leads, -1.35, 1.35), nod: nod - 0.35 * lean + self.nod + 0.12 * tired * (1 - run), broad: self.broad, man: self };
+                    look: clamp(st.look - 0.2 * st.chest + 0.4 * leads, -1.35, 1.35) * (1 - 0.75 * eyes), nod: nod - 0.35 * lean + self.nod + 0.12 * tired * (1 - run) + 0.30 * eyes, broad: self.broad, man: self };
       if (real) { const to = leaning(pid, now); if (to) out.step = to; }
       if (st.set > 0.02) {
         // The keeper is set: on the balls of his feet, knees bent, broad, the hands low in front of him.
