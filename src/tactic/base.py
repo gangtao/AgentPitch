@@ -24,6 +24,7 @@ NOTES = {}      # what that code wants to remember
 # what I have decided to do without the ball in attack, until when I do not think again, where, what that place moves with
 MEM = [None, 0, 0, 0, None, 0, 0.5, 0, None, None, None, 0, 0, -9, -9, False, -9999, None, 0, 0, 0, None, 0, 0, None, 0, None, 0, None, 0, 0, "home", None]
 CALM = [0.0, 0.0, -99]      # the ball as the block follows it: not every touch, but where the game goes
+PLACE = [0.0, 0.0, -99]      # his place in the block as it was a moment ago: how high, how far aside, when
 ASIDE = [0.0, 0.0, None]      # how far he stands from his place in the block, and for whom
 SHARE = {"due": -9, "cid": None, "who": {}}      # who takes whom without the ball: when we look again, who had the ball then, {id: opponent, "cover" or None}
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
@@ -276,9 +277,9 @@ def decide(game_state, player_state, history):
         for q, p in mates:
             o = p["position"]
             m = dist(o, pos)
-            if m < 7.0 and p["role"] != "GK":
+            if m < (7.0 if attacking else 4.5) and p["role"] != "GK":
                 side_ = (pos[0] - o[0], pos[1] - o[1]) if m > 0.4 else (0.0, 1.0 if q < me_id else -1.0)
-                push = 2.2 * (7.0 - m) / max(0.4, m)
+                push = 2.2 * ((7.0 if attacking else 4.5) - m) / max(0.4, m)
                 x, y = x + side_[0] * push, y + side_[1] * push
         return go((x, max(0.5, min(H - 0.5, y))), max(speed, 0.4) if (x, y) != t else speed)
 
@@ -289,7 +290,7 @@ def decide(game_state, player_state, history):
             # the longer the way, the harder the run
             return run(t, min(1.0 if player_state["sprint_energy"] > 15 else 0.75, (0.5 + m / 40.0) * (0.75 + 0.3 * sense)))
         if m < 1.5:
-            return run(t, 0.15)
+            return run(t, 0.15) if attacking else Hold() if m < 1.0 else go(t, 0.15)
         crowded = m < 4.0 and [1 for q, p in mates if q < me_id and dist(p["position"], pos) < 3.5]
         return run(t, 0.36 if crowded else min(JOG, 0.13 + STRIDE * m))      # he strolls the last steps only
 
@@ -2191,6 +2192,16 @@ def decide(game_state, player_state, history):
                 # and nobody judges the line to the metre, some less than others
                 a = max(level - (0.075 if comes_fast else 0.045), min(level + 0.03, a)) + 0.04 * (luck - 0.5) * (0.4 + 0.7 * lapse + 0.04 * (13 - player_state["discipline"]))
                 home = at(a, y)
+        if line != "ST" and not thrown:
+            # A pass takes a second, a line that has gone back 5 m does not come up again as quickly. So they do not answer every touch: up
+            # they walk, back they go at a jog, and they run only when the ball is played behind them or somebody comes at them with it.
+            if tick - PLACE[2] < 4:
+                deep_ball = adv(path[-1]) * W < a * W + 8.0 if cid is None else (ba - a) * W < 18.0 and -P[cid]["velocity"][0] * d > 0.35
+                down_, up_ = (0.6 if deep_ball else 0.2) / W, (0.13 if back_line else 0.18) / W
+                a = max(PLACE[0] - down_, min(PLACE[0] + up_, a))
+                y = max(PLACE[1] - 0.4, min(PLACE[1] + 0.4, y))
+            PLACE[0], PLACE[1], PLACE[2] = a, y, tick
+            home = at(a, y)
         if T["target"] is not None and not asleep:
             # one opponent of his own: with him wherever he goes, except far up the pitch
             him = opponent(T["target"])
@@ -2314,11 +2325,11 @@ def decide(game_state, player_state, history):
         open_ = {}
         taken = [x for q, x in SHARE["who"].items() if q != me_id and x is not None]
         for k in sorted(jobs, key=lambda k: -jobs[k][0])[:2 + wise // 3]:
-            open_[k] = jobs[k][0] * (1.0 if k == whose else 0.04 if k in taken else 0.35)
+            open_[k] = jobs[k][0] * (1.0 if k == whose else 0.04 if k in taken else 0.2)
         if whose in jobs and whose not in open_:
             open_[whose] = jobs[whose][0] * 0.7      # he sees him late
         # How much his place in the team counts against that: more for those further forward, less for a side that marks its men.
-        zone = 0.0065 * (1.0 if back_line or line in ("DM", "CM") else 1.3) * max(0.3, 1.0 - 1.4 * (T["mark"] - 0.55)) * (0.5 if hunt else 1.0) * (1.0 - 0.8 * T["man"])
+        zone = 0.013 * (1.0 if back_line or line in ("DM", "CM") else 1.3) * max(0.3, 1.0 - 1.4 * (T["mark"] - 0.55)) * (0.5 if hunt else 1.0) * (1.0 - 0.8 * T["man"])
 
         def use(p):
             """What it is worth to be at `p`: the danger he takes away there, less what he gives up for it."""
@@ -2332,9 +2343,9 @@ def decide(game_state, player_state, history):
             return got
 
         if tick >= MEM[30] or MEM[32] != cid or MEM[31] != "home" and MEM[31] not in jobs:
-            best, bs = "home", use(home) * 1.0 + (0.0015 if MEM[31] == "home" else 0.0)
+            best, bs = "home", use(home) + (0.0015 if MEM[31] == "home" else 0.0)
             for k in open_:
-                u_ = use(jobs[k][1]) + (0.0015 if MEM[31] == k else 0.0)
+                u_ = use(jobs[k][1]) + (max(0.0015, 0.35 * open_[k]) if MEM[31] == k else 0.0)      # what he has begun he finishes
                 if u_ > bs and not asleep:
                     best, bs = k, u_
             MEM[30], MEM[31], MEM[32] = tick + 3 + (20 - wise) // 4, best, cid
@@ -2371,19 +2382,19 @@ def decide(game_state, player_state, history):
             coming_ = ba * W - ball_next
             thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
             if chase and mine < 16.0 or coming_ > 2.0 and thin and mine < (28.0 if back_line else 20.0):
-                return go(apart(home, 4.0), min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + 0.07 * beaten))
+                return go(apart(home), min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + 0.07 * beaten))
             if back_line and coming_ > 1.8:
                 # The line goes back as fast as the ball comes at it, facing it as long as it can.
-                return go(apart(home, 4.0), max(0.5, min(1.0, (coming_ / 0.6 + 0.5 * beaten) / top(player_state))))
-            return go(apart(home, 4.0), max(hurry_, 0.5 if coming_ > 1.8 or back_line else 0.38))
+                return go(apart(home), max(0.5, min(1.0, (coming_ / 0.6 + 0.5 * beaten) / top(player_state))))
+            return go(apart(home), max(hurry_, 0.5 if coming_ > 1.8 or back_line else 0.38))
         if back_line and late > 1.0 and comes_fast:
-            return go(apart(home, 4.0), max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
+            return go(apart(home), max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
         if late > (1.5 if back_line else 3.0) and line != "ST":
-            return go(apart(home, 4.0), max(hurry_, min(0.55, HURRY + 0.02 * late)))
+            return go(apart(home), max(hurry_, min(0.55, HURRY + 0.02 * late)))
         if back_line and late < -2.0 and ba > 0.25 and (cid is None or P[cid]["velocity"][0] * d > -0.15):
-            return go(apart(home, 4.0), min(0.75, 0.25 + 0.05 * -late))         # the others have stepped up: he does not stay behind them
+            return go(apart(home), min(0.75, 0.25 + 0.05 * -late))         # the others have stepped up: he does not stay behind them
         astray = back_line and ba < 0.3 and (adv(pos) < a - 0.025 or abs(pos[1] - home[1]) > 5.0)
-        return shift(apart(home, 4.0), astray or adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
+        return shift(apart(home), astray or adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
     # He looks, lists what he could do now, and does what brings most that nobody else already brings (docs/thinking.md).
