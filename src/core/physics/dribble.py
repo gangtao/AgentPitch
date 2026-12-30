@@ -70,10 +70,10 @@ def style(speed: float, technique: float, room: float, threat: tuple[float, floa
     return Style(stride, 1.0 - 0.3 * crowd * skill, threat if near < 3.5 else None, skill * max(0.0, min(1.0, (3.5 - near) / 1.5)))
 
 
-def runs_away(technique: float) -> float:
-    """Metres a second too much with which a ball gets out of his reach at full tilt. A clumsy man is slower with the ball
-    than without it, so he has more in hand when he has to run after it."""
-    return 1.0 + 1.2 * (20.0 - technique) / 14.0
+def runs_away(reserve: float) -> float:
+    """Metres a second too much with which a ball gets out of his reach. `reserve`: how much faster (m/s) he could run after it
+    than he runs now."""
+    return 1.0 + 0.6 * max(0.0, reserve)
 
 
 def _slowing(speed: float) -> float:

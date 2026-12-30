@@ -44,4 +44,4 @@ def hold(away: float, guarded: float) -> float:
 
     `away` is the way() of the other: at the end of his reach he only pokes at it. `guarded` is guard().
     """
-    return (1.0 + 0.45 * (away - 1.05)) * (0.8 + 0.35 * guarded)
+    return max(0.3, 1.0 + 0.8 * (away - 1.05)) * (0.8 + 0.35 * guarded)

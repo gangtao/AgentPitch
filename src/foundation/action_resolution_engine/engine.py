@@ -69,7 +69,7 @@ RESTART_GRACE_TICKS = 100
 # A man on the ball who moves slower than this (m/s) shields it: he does not take anybody on.
 TAKE_ON_SPEED = 2.0
 # Getting a toe to the ball is easier than keeping it: half of all real take-ons fail.
-POKE = 0.92
+POKE = 1.15
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
 # What a point of composure above his other skills is worth with an opponent on him: when he passes, and when he shoots.
@@ -78,7 +78,7 @@ CALM_SHOT = 0.03
 # So close (m) to the man with the ball it is worth asking whether somebody gets a foot to it.
 DUEL_RANGE = 2.6
 # Who tackles throws himself into it: so much further (m) his foot gets than that of one who only pokes at the ball.
-LUNGE = 0.5
+LUNGE = 0.2
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
@@ -147,7 +147,7 @@ def _challenge_risk(defender: dict, carrier: dict, rate: float, cover: float | N
     if speed > 0.5 and reach > 0.05:
         front = (away[0] * v[0] + away[1] * v[1]) / (speed * reach) * min(1.0, speed / 3.0)
     if cover is not None:
-        front = 0.75 - 1.5 * cover
+        front = 0.65 - 1.5 * cover
     lunge = math.hypot(w[0] - v[0], w[1] - v[1])
     return (1.0 - 0.6 * front) * (0.7 + 0.1 * min(lunge, 9.0)) * (0.75 + 0.2 * min(reach, 2.5))
 

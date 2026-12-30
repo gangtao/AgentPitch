@@ -2367,7 +2367,7 @@ def decide(game_state, player_state, history):
                 carrier = P[cid] if their_ball else player_state
                 loose = game_state["tick"] - MEM[12] < 6 or (carrier["velocity"][0] ** 2 + carrier["velocity"][1] ** 2) ** 0.5 > 0.55 or their_ball and dist(cp, bp) > 0.8
                 moment = scatter((tick // 10) * 7919 + idx * 104729) < (0.16 + (0.22 if loose else 0.0) + (0.25 if chase else 0.0)) * T["tackle"] * (1.1 if covered else 0.8 + 0.02 * (13 - player_state.get("decisions", player_state["skill"])))
-                if their_ball and foot_ < 1.7 * T["tackle"] and ready and moment:
+                if their_ball and foot_ < 1.8 * T["tackle"] and ready and moment:
                     booked = player_state["yellow_cards"] > 0
                     goalside = adv(pos) <= adv(cp) + 0.005
                     if (goalside or foot_ < 1.2 * T["tackle"]) and not ((booked or in_box) and not goalside) and not (booked and foot_ > 0.9) and (not in_box or foot_ < 1.2):

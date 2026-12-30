@@ -443,13 +443,14 @@ class Physics3D:
     def _slip(self, pid: str, speed: float, stride: float) -> tuple[float, float]:
         """What goes wrong with a touch (m/s): in full stride he pushes it too far, seldom if he has the technique."""
         tick = self.now
-        technique = body.technique(self.gsm.state.players[pid])
+        man = self.gsm.state.players[pid]
+        technique = body.technique(man)
         # `heavy_touch_rate` is the chance per tick that it gets out of his reach.
         chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * stride / self._dt
         if chance <= 0.0:
             return 0.0, 0.0
-        usual = dribble.runs_away(technique) / -math.log(min(0.5, chance))
-        far = min(3.0, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
+        usual = dribble.runs_away(body.top_speed(man["speed"]) - speed) / -math.log(min(0.5, chance))
+        far = min(4.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
         return far, 0.4 * far * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
 
     def run_out(self, pid: str, tick: int) -> bool:
