@@ -106,6 +106,12 @@ def test_the_other_camera_sees_the_shot_and_the_goal(size, side, tick, where):
     assert all(math.isclose(a, b, abs_tol=0.01) for a, b in zip(seen["usual"], seen["after"])), "then as before"
 
 
+def test_the_camera_at_the_touchline_moves_away_from_a_man_in_front_of_it():
+    seen = _run("""(() => { const field = { width: 105, height: 68 }, replay = { side: 1, tick: 101, at: [94, 30] }, free = Pitch3D.angleOf(replay, field).eye;
+        const man = [free[0] + 0.12 * (94 - free[0]), free[1] + 0.12 * (30 - free[1])]; return { free, moved: Pitch3D.angleOf(replay, field, [man]).eye, far: Pitch3D.angleOf(replay, field, [[60, 10]]).eye }; })()""", STAGE, _script("pitch3d.js"))
+    assert seen["far"] == seen["free"] and abs(seen["moved"][0] - seen["free"][0]) >= 3 and seen["moved"][1] == seen["free"][1]
+
+
 # ── When ─────────────────────────────────────────────────────────────
 
 
