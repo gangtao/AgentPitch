@@ -216,6 +216,9 @@
                   <button type="button" id="lineup-toggle" title="Show or hide the line-ups (L)" data-t-title="lineup.help" aria-pressed="false" hidden data-t="lineup.title">Line-ups</button>
                   <button type="button" id="stats-toggle" title="Show the statistics of the match" data-t-title="match.stats_help" hidden data-t="match.stats">Statistics</button>
                 </div>
+                <div class="speed-pill" id="full-pill" hidden>
+                  <button type="button" id="full-toggle" title="Full screen (F)" data-t-title="match.full" aria-label="Full screen (F)" data-t-aria-label="match.full">⛶</button>
+                </div>
                 <div class="speed-pill keys-pill">
                   <button type="button" id="keys-toggle" title="Keys (?)" data-t-title="keys.open" aria-label="Keys (?)" data-t-aria-label="keys.open" aria-pressed="false">?</button>
                 </div>
@@ -239,6 +242,8 @@
                   <button data-speed="2">2x</button>
                   <button data-speed="4">4x</button>
                 </div>
+                <button type="button" class="scrub-btn on-phone sideways-only" id="feed-open" title="Match events" data-t-title="match.feed" aria-label="Match events" data-t-aria-label="match.feed">☰</button>
+                <button type="button" class="scrub-btn on-phone" id="more-toggle" title="Camera, line-ups, statistics" data-t-title="match.more" aria-label="Camera, line-ups, statistics" data-t-aria-label="match.more" aria-expanded="false">⋯</button>
               </div>
             </div>
 

@@ -468,11 +468,13 @@ try {
   if (NAMES.includes(saved)) _names = saved;
 } catch { /* private mode */ }
 try { _replaysOn = localStorage.getItem("agentpitch.replays") !== "off"; } catch { /* private mode */ }
-let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
+let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom, or where a phone held sideways has room
+const _sideways = window.matchMedia("(orientation: landscape) and (max-height: 500px)");
+const _radarPlace = () => _radarAt || (_sideways.matches ? [1, 0] : null);
 try {
   // On a phone the map hides too much of the pitch, so it starts folded there.
   const saved = localStorage.getItem("agentpitch.radar");
-  _radar = saved ? saved !== "off" : window.innerWidth > 760;
+  _radar = saved ? saved !== "off" : Math.min(window.innerWidth, window.innerHeight) > 500 && window.innerWidth > 760;
   const at = JSON.parse(localStorage.getItem("agentpitch.radar-at"));
   if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) _radarAt = at;
 } catch { /* private mode */ }
@@ -563,7 +565,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
   const dx = e.clientX - _drag[0], dy = e.clientY - _drag[1];
   _dragged += Math.abs(dx) + Math.abs(dy);
-  if (_grip) _radarAt = _pitch3D.radarMove(_radarAt, dx, dy);
+  if (_grip) _radarAt = _pitch3D.radarMove(_radarPlace(), dx, dy);
   else _pitch3D.orbit(dx, dy);
   _drag = [e.clientX, e.clientY];
   _repaint3D();
@@ -664,7 +666,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
@@ -680,7 +682,7 @@ _setNames(_names);
 try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
-function _setFeedCollapsed(collapsed) {
+function _setFeedCollapsed(collapsed, keep = !_sideways.matches) {
   const sidebar = document.getElementById("event-log-sidebar");
   const btn = document.getElementById("event-feed-toggle");
   if (!sidebar || !btn) return;
@@ -689,13 +691,23 @@ function _setFeedCollapsed(collapsed) {
   btn.setAttribute("aria-expanded", String(!collapsed));
   btn.title = tr(collapsed ? "match.feed_show" : "match.feed_hide");
   btn.setAttribute("aria-label", btn.title);
+  if (!collapsed) eventList.querySelector(".evt.proximity")?.scrollIntoView({ block: "center" });
+  if (!keep) return;
   try { localStorage.setItem("ap:event-feed-collapsed", collapsed ? "1" : "0"); } catch { /* private mode */ }
 }
 function _toggleFeed() {
   _setFeedCollapsed(!document.getElementById("event-log-sidebar")?.classList.contains("collapsed"));
 }
 document.getElementById("event-feed-toggle")?.addEventListener("click", _toggleFeed);
-try { if (localStorage.getItem("ap:event-feed-collapsed") === "1") _setFeedCollapsed(true); } catch { /* private mode */ }
+document.getElementById("feed-open").addEventListener("click", _toggleFeed);
+// On a phone held sideways the picture has the whole screen, and the list opens over it when somebody asks.
+function _placeFeed() {
+  let folded = _sideways.matches;
+  try { folded ||= localStorage.getItem("ap:event-feed-collapsed") === "1"; } catch { /* private mode */ }
+  _setFeedCollapsed(folded, false);
+}
+_sideways.addEventListener("change", _placeFeed);
+_placeFeed();
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
@@ -1087,6 +1099,7 @@ function loop(ts) {
         _showBreak("full_time", lastRealTick);
         playing = false;
         playPauseBtn.textContent = "▶";
+        _wakeControls();
       } else {
         const from = currentTick;
         seekToTick(next);
@@ -1252,11 +1265,13 @@ const KEYS = {
   Digit1: _camera(0), Digit2: _camera(1), Digit3: _camera(2), Digit4: _camera(3),
   KeyV: () => _setView(!_view3D), KeyM: _in3D(() => _setRadar(!_radar)), KeyN: _in3D(_nextNames), KeyR: _in3D(() => _setReplays(!_replaysOn)),
   KeyA: () => { if (!aheadButton.hidden) _setAhead(!_ahead); }, KeyE: _toggleFeed, KeyL: () => lineupButton.click(), KeyS: () => document.getElementById("stats-toggle").click(),
-  KeyF: () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else canvas.closest(".pitch-wrap").requestFullscreen?.().catch(() => { /* not allowed here */ });
-  },
+  KeyF: _fullScreen,
 };
+
+function _fullScreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else canvas.closest(".pitch-wrap").requestFullscreen?.().catch(() => { /* not allowed here */ });
+}
 
 // A small list of the keys, over the picture.
 const keysHelp = document.getElementById("keys-help"), keysButton = document.getElementById("keys-toggle");
@@ -2496,6 +2511,20 @@ function _wakeControls() {
   _controlsTimer = setTimeout(() => { if (playing) pitchWrap.classList.add("quiet"); }, 3500);
 }
 for (const kind of ["pointermove", "pointerdown", "focusin"]) pitchWrap.addEventListener(kind, _wakeControls);
+
+// A phone has room for the play button and the timeline; the rest waits behind one button.
+const moreButton = document.getElementById("more-toggle");
+function _showMore(on) {
+  pitchWrap.classList.toggle("more", on);
+  moreButton.setAttribute("aria-expanded", String(on));
+}
+moreButton.addEventListener("click", () => _showMore(!pitchWrap.classList.contains("more")));
+canvas.addEventListener("pointerdown", () => { if (_sideways.matches) _showMore(false); });
+for (const button of [lineupButton, document.getElementById("stats-toggle")]) button.addEventListener("click", () => _showMore(false));
+
+const fullButton = document.getElementById("full-toggle");
+document.getElementById("full-pill").hidden = !document.fullscreenEnabled;
+fullButton.addEventListener("click", _fullScreen);
 
 // ── Marks on the timeline ───────────────────────────────────────────
 // Goals and cards of the home team above the bar, of the away team below it, and half-time.

@@ -133,7 +133,7 @@ html, body {
 /* Map, names and replays stand together; what changes the picture means nothing over the line-ups. */
 .view-controls :is(#names-switch, #replay-switch) { margin-left: -9px; }
 .pitch-wrap:has(.lineup:not([hidden])) :is(#camera-switch, #radar-switch, #names-switch, #replay-switch, #view-switch) { display: none; }
-@media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
+@media (min-width: 761px), (orientation: landscape) and (max-height: 500px) { .pitch-wrap.quiet:not(.more) .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
 .pitch-stage:has(.view-3d) { padding: 0; }
 #field-canvas.view-3d { cursor: grab; touch-action: none; }
 #field-canvas.view-3d:active { cursor: grabbing; }
@@ -412,37 +412,81 @@ html, body {
   .scrub #speed-pill { justify-self: end; }
 }
 
-/* ── Narrow windows and phones: the pitch on top, the event feed below ── */
-@media (max-width: 760px) {
-  .app { grid-template-rows: minmax(0, 1fr) 24px; }
+/* ── Phones ─────────────────────────────────────────────── */
+.on-phone { display: none; }
+@media (pointer: coarse) {
+  /* A thumb is wider than the bar: the timeline can be caught above and below it, and marks do not get in its way. */
+  #scrub-bar { inset: -15px 0; height: 44px; }
+  .scrub-marker:is(.goal, .yellow, .red) { pointer-events: none; }
+}
+
+/* Upright, and other narrow windows: the pitch on top, the event feed below */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+  .app { grid-template-rows: minmax(0, 1fr); }
   .body, .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(330px, 3fr) minmax(0, 2fr); }
-  .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 40px; }
+  .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 44px; }
   .body:has(.lineup:not([hidden])) { grid-template-rows: minmax(330px, 5fr) minmax(0, 1fr); }
   .pitch-wrap { grid-template-rows: minmax(0, 1fr) auto auto; }
   .pitch-stage { min-height: 0; padding: 72px 0 8px; }
 
-  /* Under the picture, all of them in sight. */
-  .view-controls { position: static; order: 1; justify-content: flex-start; gap: 6px; max-width: none; padding: 8px 10px 0; background: var(--panel); }
-  .view-controls .speed-pill button { height: 32px; min-width: 0; padding: 0 7px; font-size: 12.5px; }
+  /* What is behind the button opens under the picture. */
+  .view-controls { position: static; order: 1; justify-content: flex-start; gap: 8px; max-width: none; padding: 10px 10px 2px; background: var(--panel); }
+  .pitch-wrap:not(.more) .view-controls { display: none; }
+  .view-controls .speed-pill button { min-width: 0; padding: 0 11px; }
   .pitch-wrap .scrub { order: 2; border-top: none; }
 
-  /* The timeline has the whole width */
-  .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 6px; padding: 8px 10px; }
+  /* Play at the left, the button at the right, the timeline between them; below, what to watch and how fast */
+  .scrub { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 10px 12px; padding: 10px; }
   .scrub-teams { display: none; }
-  .scrub .scrub-track { grid-column: 1 / -1; grid-row: 1; margin: 20px 9px; }
-  .scrub #level-pill { grid-column: 2; }
-  .scrub .speed-pill button { min-width: 0; padding: 0 6px; font-size: 12.5px; }
-  .scrub .scrub-btn { height: 32px; width: 36px; }
+  .scrub .scrub-track { grid-column: 2; grid-row: 1; }
+  .on-phone:not(.sideways-only) { display: grid; grid-column: 3; grid-row: 1; }
+  .scrub #level-pill { grid-column: 1 / -1; grid-row: 2; }
+  .scrub #speed-pill { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
+  .scrub .speed-pill button { min-width: 0; padding: 0 8px; font-size: 13px; }
+  .speed-pill button, .events-head .filter-pills.seg button { height: 40px; }
+  .scrub-btn { width: 48px; height: 48px; font-size: 18px; }
 
-  #tick-display { display: none; }
-  #sb-ball { min-width: 0; }
-
-  .events-head { gap: 6px; padding: 8px 10px; }
+  .events-head { gap: 8px; padding: 8px 10px; }
   .events-head-label { display: none; }
   .events-head #feed-pills.seg { grid-column: 1; grid-row: 1; }
   .events { border-left: none; border-top: 1px solid var(--line); }
+  .events-collapse-btn { width: 42px; height: 42px; }
   .events-collapse-btn .chevron { display: inline-block; transform: rotate(90deg); }
   .events.collapsed .events-collapse-btn { flex-direction: row; justify-content: center; padding: 0; }
   .events.collapsed .chevron { transform: rotate(-90deg); }
   .events.collapsed .when-collapsed { writing-mode: horizontal-tb; }
+  .evt { font-size: 15px; }
+  .events-ahead { min-height: 44px; align-items: center; font-size: 14px; }
+}
+
+/* Sideways: the picture has the whole screen, play and the timeline lie on it and fade with the other controls */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app { grid-template-rows: minmax(0, 1fr); }
+  .body, .body.event-feed-collapsed { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .pitch-wrap { grid-template-rows: minmax(0, 1fr); }
+  .pitch-stage { min-height: 0; padding: 58px 0 62px; }
+  .scrub {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; grid-template-columns: 48px minmax(0, 1fr) 48px 48px; gap: 8px 14px;
+    padding: 26px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); border: 0;
+    background: linear-gradient(to top, rgba(10, 13, 16, 0.88) 45%, transparent); transition: opacity 240ms;
+  }
+  .scrub-teams { display: none; }
+  .scrub .scrub-track { grid-column: 2; }
+  .on-phone { display: grid; }
+  .scrub-btn { width: 48px; height: 44px; font-size: 18px; }
+  .scrub #level-pill { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
+  .scrub #speed-pill { grid-column: 2 / -1; grid-row: 2; justify-self: end; }
+  .speed-pill button { height: 38px; }
+  .view-controls { top: 10px; right: 10px; max-width: calc(100% - 250px); }
+  .pitch-wrap:not(.more) :is(.view-controls, #level-pill, #speed-pill), .view-controls #camera-switch ~ .keys-pill { display: none; }
+  .pitch-wrap.quiet:not(.more) .scrub:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+  .pitch-wrap:has(:is(.lineup, .match-waiting-overlay):not([hidden])) :is(.scrub, .view-controls) { display: none; }
+
+  .events { position: absolute; top: 0; right: 0; bottom: 0; z-index: 9; width: min(340px, 62%); box-shadow: 0 0 24px rgba(0, 0, 0, 0.5); }
+  .events.collapsed { display: none; }
+  .events-head { gap: 6px; padding: 6px 10px 8px; }
+  .events-head-label { display: none; }
+  .events-head #feed-pills.seg { grid-column: 1; grid-row: 1; }
+  .events-head .filter-pills.seg button { height: 36px; }
+  .events-collapse-btn { width: 40px; height: 38px; }
 }

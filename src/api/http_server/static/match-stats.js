@@ -50,11 +50,10 @@
       panel.removeAttribute('hidden');
       panel.style.display = '';   // clear inline style from hideAllLiveViewerDOM
       _field().style.display = 'none';
-      _show();
-      panel.scrollTop = 0;
     }
-    // The match rests meanwhile, see app.js.
+    // The match rests meanwhile, see app.js, which says how much of it the page shows.
     window.dispatchEvent(new CustomEvent('matchStats:toggled', { detail: { open: _visible } }));
+    if (_visible) { _show(); panel.scrollTop = 0; }
   }
 
   /** The report at once, the tables when they are counted: that goes through every step of every player. */
