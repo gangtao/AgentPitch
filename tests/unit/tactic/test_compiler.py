@@ -778,7 +778,63 @@ def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
     ("team: {{possession: {}}}", "keep_it", "take_risks", 0)])
 def test_the_coach_changes_where_he_takes_it(setting, little, much, way):
     """Inside or outside; to the side and out of trouble, or forward."""
-    wing = [(103, 34), (80, 13), (88, 28), (88, 40), (84, 50), (76, 38), (75, 28), (74, 46), (66, 14), (62, 30), (62, 44)]
+    wing = [(103, 34), (77, 11), (88, 28), (88, 40), (84, 50), (76, 38), (75, 28), (74, 46), (66, 14), (62, 30), (62, 44)]
     where = (8, (75.0, 10.0), wing) if way else (5, (50.0, 34.0), BLOCK)
     less, more = (_takes_it(*where, more=setting.format(option))[way] for option in (little, much))
     assert more > less + 0.1
+
+
+def _after_a_moment(me: int, spot: tuple, theirs: list, vx: float, ours: list | None = None, ticks: int = 26, **more) -> tuple[float, float]:
+    """Where he is a few seconds later if he runs as he wants to and the others stay where they are."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    ours = [spot if i == me else xy for i, xy in enumerate(ours or ELEVEN)]
+    pid, sandbox, (x, y), (u, v) = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), spot, (vx, 0.0)
+    sandbox.compile(pid, compile_tactic("formation: 4-3-3\n" + more.pop("text", "")))
+    for tick in range(100, 100 + ticks):
+        state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == pid, "velocity": (0.0, 0.0),
+                                         "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+        state["players"][pid].update(position=(x, y), velocity=(u, v))
+        state["ball"].update(position=(x, y), velocity=(u, v), carrier_id=pid, possession="team_a", path=[], height=0.0)
+        state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
+        action = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 3, **more}, []).action
+        wx, wy = (action.dx * action.speed * 0.8, action.dy * action.speed * 0.8) if type(action).__name__ == "Move" else (0.0, 0.0)
+        size = ((wx - u) ** 2 + (wy - v) ** 2) ** 0.5
+        k = min(1.0, 0.06 / (size + 1e-9))
+        u, v = u + (wx - u) * k, v + (wy - v) * k
+        x, y = x + u, y + v
+    return x, y
+
+
+def test_a_winger_goes_past_a_man_who_stands_off():
+    """The defender waits 5 m away: he runs at him and is past him, close by, not in a wide circle."""
+    theirs = [(103, 34), (80, 12), (92, 30), (92, 40), (88, 50), (76, 38), (72, 30), (74, 46), (66, 22), (62, 30), (62, 44)]
+    company = [*ELEVEN[:6], (80, 26), (90, 32), (66, 8), (90, 36), (89, 44)]
+    past = 0
+    for y in (10.0, 11.0, 12.0, 13.0, 14.0):
+        x, _ = _after_a_moment(8, (75.0, y), theirs, 0.35, company, dribbling=18, speed=16, text="players: {LW: {dribbling: more}}")
+        past += x > 81.0
+    assert past >= 4
+
+
+@pytest.mark.parametrize("possession", ["normal", "keep_it"])
+def test_a_free_winger_crosses_when_they_are_there(possession):
+    """Four of his side are in the box and nobody is near him: it gets no better by waiting, not even for a side that likes the ball."""
+    ours = [(40, 34), (50, 58), (47, 26), (47, 42), (52, 10), (56, 34), (92, 27), (90, 44), (92, 6), (92, 34), (91, 40)]
+    theirs = [(103, 34), (94, 28), (94, 34), (94, 41), (92, 16), (88, 26), (86, 36), (90, 46), (70, 34), (88, 20), (60, 20)]
+    actions = _one_man(8, ours, theirs, (92.0, 6.0), "team_a_8", ticks=25, more=f"team: {{possession: {possession}}}\nplayers: {{LW: {{role: winger}}}}")
+    crosses = [a for a in actions if type(a).__name__ == "Pass" and a.target_pos[0] > 88 and abs(a.target_pos[1] - 34) < 13]
+    assert len(crosses) > 4
+
+
+def test_a_dribble_never_ends_in_an_error():
+    """Every kind of run with the ball, one after the other, with men around him in many places."""
+    import random
+    luck = random.Random(5)
+    for _ in range(25):
+        spot = (luck.uniform(20, 100), luck.uniform(3, 65))
+        theirs = [(103, 34)] + [(spot[0] + luck.uniform(-9, 12), min(67.0, max(1.0, spot[1] + luck.uniform(-9, 9)))) if i < 4 else (luck.uniform(30, 100), luck.uniform(2, 66)) for i in range(10)]
+        assert _one_man(8, ELEVEN, theirs, spot, "team_a_8", ticks=14, start=luck.randrange(100, 9000), dribbling=18, more="team: {dribbling: more}")
