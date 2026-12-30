@@ -1660,6 +1660,9 @@ def decide(game_state, player_state, history):
                 late_ = len([1 for q, p in mates if 0.62 < adv(p["position"]) <= 0.82 and p["velocity"][0] * d > 0.3])
                 if arriving < 2 and late_ and press > 2.8 and tick - MEM[12] < 35 and not T["early"]:
                     bs *= 0.4
+                # They are there and he has room to kick: it gets no better by waiting.
+                if best is not None and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > 0.05 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
+                    return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
                 if best is not None and bs + 0.4 * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.04 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)

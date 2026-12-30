@@ -779,3 +779,13 @@ def test_a_winger_goes_past_a_man_who_stands_off():
         x, _ = _after_a_moment(8, (75.0, y), theirs, 0.35, company, dribbling=18, speed=16, text="players: {LW: {dribbling: more}}")
         past += x > 81.0
     assert past >= 4
+
+
+@pytest.mark.parametrize("possession", ["normal", "keep_it"])
+def test_a_free_winger_crosses_when_they_are_there(possession):
+    """Four of his side are in the box and nobody is near him: it gets no better by waiting, not even for a side that likes the ball."""
+    ours = [(40, 34), (50, 58), (47, 26), (47, 42), (52, 10), (56, 34), (92, 27), (90, 44), (92, 6), (92, 34), (91, 40)]
+    theirs = [(103, 34), (94, 28), (94, 34), (94, 41), (92, 16), (88, 26), (86, 36), (90, 46), (70, 34), (88, 20), (60, 20)]
+    actions = _one_man(8, ours, theirs, (92.0, 6.0), "team_a_8", ticks=25, more=f"team: {{possession: {possession}}}\nplayers: {{LW: {{role: winger}}}}")
+    crosses = [a for a in actions if type(a).__name__ == "Pass" and a.target_pos[0] > 88 and abs(a.target_pos[1] - 34) < 13]
+    assert len(crosses) > 4
