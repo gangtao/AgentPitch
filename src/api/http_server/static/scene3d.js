@@ -341,10 +341,10 @@ window.Scene3D = (function () {
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
     float fbm(vec2 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.1 + 7.0) + 0.2 * noise(p * 4.3 + 19.0); }`;
-  // Light of a bright afternoon: the sun from the camera's left, blue sky, green from below.
+  // An evening match: white floodlights (uSun is the strongest of them), a dark sky, a little green from below.
   const LIGHT = `
     uniform vec3 uSun; uniform vec3 uEye; uniform mat4 uShade; uniform highp sampler2DShadow uShadow;
-    const vec3 SUN = vec3(2.05, 1.92, 1.68), SKY = vec3(0.46, 0.53, 0.64), GRASS = vec3(0.15, 0.20, 0.11);
+    const vec3 SUN = vec3(1.92, 1.94, 1.90), SKY = vec3(0.47, 0.50, 0.55), GRASS = vec3(0.13, 0.16, 0.09);
     float lit(vec3 p, float bias) {
       vec4 q = uShade * vec4(p, 1.0); vec3 s = q.xyz * 0.5 + 0.5;
       if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
@@ -354,7 +354,7 @@ window.Scene3D = (function () {
     }
     vec3 paint(vec3 c) { return pow(c, vec3(2.2)); }
     vec3 show(vec3 c) { c *= 0.80; c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
-    vec3 haze(vec3 c, float far) { return mix(c, vec3(0.42, 0.52, 0.62), 0.55 * (1.0 - exp(-max(0.0, far - 60.0) / 260.0))); }`;
+    vec3 haze(vec3 c, float far) { return mix(c, vec3(0.13, 0.16, 0.19), 0.40 * (1.0 - exp(-max(0.0, far - 60.0) / 260.0))); }`;
 
   const BODY_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec2 aBone;
@@ -470,18 +470,22 @@ window.Scene3D = (function () {
       float saw = abs(fract(p.x / wide / 2.0) - 0.5) * 2.0, way = smoothstep(0.5 - soft, 0.5 + soft, saw) * 2.0 - 1.0;
       float across = floor(p.y / (size.y / 12.0));
       vec3 look = normalize(uEye - vPos);
-      float sheen = way * (0.075 + 0.05 * abs(look.x)) + 0.012 * (mod(across, 2.0) * 2.0 - 1.0);
-      vec3 grass = mix(vec3(0.045, 0.118, 0.026), vec3(0.064, 0.152, 0.034), 0.5 + 0.5 * way);
-      float close = clamp(1.0 - away / 70.0, 0.0, 1.0);
-      grass *= 1.0 + 0.30 * (fbm(p * 0.35) - 0.5) + sheen;
-      grass *= 1.0 + close * 0.55 * (noise(p * vec2(38.0, 30.0)) - 0.5) + close * close * 0.5 * (noise(p * vec2(140.0, 90.0)) - 0.5);
+      float sheen = way * (0.020 + 0.030 * abs(look.x)) + 0.010 * (mod(across, 2.0) * 2.0 - 1.0);
+      vec3 grass = mix(vec3(0.044, 0.075, 0.024), vec3(0.050, 0.084, 0.027), 0.5 + 0.5 * way);
+      // Never one even green: large dull and fresh areas, tufts, and blades close up. What is finer than a point of the picture is left out.
+      float dot_ = max(fwidth(p.x), fwidth(p.y)), tuft = clamp(1.2 - dot_ / 0.16, 0.0, 1.0), blade = clamp(1.2 - dot_ / 0.035, 0.0, 1.0);
+      float area = fbm(p * 0.16 + 3.0) - 0.5, patch_ = fbm(p * 0.9) - 0.5;
+      grass *= 1.0 + 0.34 * area + 0.20 * patch_ + sheen;
+      grass = mix(grass, grass * vec3(1.30, 1.06, 0.95), clamp(0.5 + 2.2 * area + 1.5 * patch_, 0.0, 1.0) * 0.55);
+      grass *= 1.0 + tuft * (0.10 * (noise(p * vec2(5.3, 4.1)) - 0.5) + 0.17 * (noise(vec2(p.x + 0.4 * p.y, p.y - 0.4 * p.x) * 11.0) - 0.5)) + blade * (0.45 * (noise(p * vec2(38.0, 30.0)) - 0.5) + 0.45 * (noise(p * vec2(140.0, 90.0)) - 0.5));
       // Worn in front of the goals and in the middle
       float g = min(length((p - vec2(3.5, size.y * 0.5)) / vec2(3.0, 4.5)), length((p - vec2(size.x - 3.5, size.y * 0.5)) / vec2(3.0, 4.5)));
-      float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, length(p - size * 0.5) / 2.5)) * (0.35 + 0.65 * fbm(p * 2.3));
-      grass = mix(grass, vec3(0.16, 0.17, 0.07), 0.38 * worn);
-      if (edge > 0.0) grass = mix(grass, vec3(0.044, 0.108, 0.028) * (0.9 + 0.2 * fbm(p)), 0.7);
+      float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, length(p - size * 0.5) / 2.5)) * (0.25 + 0.75 * smoothstep(0.30, 0.70, fbm(p * 1.7)));
+      worn = max(worn, 0.30 * smoothstep(1.1, 0.2, length((vec2(min(p.x, size.x - p.x), p.y) - vec2(11.0 * k, size.y * 0.5)) / vec2(3.0, 6.0))) * smoothstep(0.45, 0.75, fbm(p * 1.3 + 5.0)));
+      grass = mix(grass, vec3(0.125, 0.115, 0.054), 0.50 * worn);
+      if (edge > 0.0) grass = mix(grass, vec3(0.040, 0.078, 0.022) * (0.9 + 0.2 * fbm(p)), 0.7);
       // Around it a strip of artificial grass, then the dark floor in front of the stands
-      if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.075, 0.034), vec3(0.030, 0.036, 0.040), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0) * close);
+      if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.056, 0.026), vec3(0.022, 0.025, 0.028), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0) * tuft);
       if (inside) {
         vec2 q = vec2(min(p.x, size.x - p.x), p.y - size.y * 0.5); float half_ = uField.z * 0.5, w = 0.06, m = 0.0;
         m = max(m, line(edge + 0.06, w));
@@ -493,11 +497,11 @@ window.Scene3D = (function () {
         m = max(m, clamp((0.13 - spot) / fwidth(p.y) + 0.5, 0.0, 1.0));
         if (q.x > 16.5 * k) m = max(m, line(spot - 9.15 * k, w));
         m = max(m, line(length(vec2(q.x, min(p.y, size.y - p.y))) - 1.0 * k, w));
-        grass = mix(grass, vec3(0.80, 0.84, 0.80), 0.92 * m);
+        grass = mix(grass, vec3(0.70, 0.73, 0.69), 0.90 * m);
       }
       float day = lit(vPos, 0.0006);
       vec3 c = grass * (SUN * uSun.z * mix(0.12, 1.0, day) + SKY * 0.9);
-      c += grass * SUN * day * 0.5 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
+      c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
@@ -550,9 +554,9 @@ window.Scene3D = (function () {
   const SKY_F = `${COMMON} in vec2 vAt; out vec4 colour; uniform vec3 uF, uRight, uUp; uniform vec3 uLens; ${NOISE}
     void main() {
       vec3 ray = normalize(uF + uRight * (vAt.x / uLens.x) + uUp * ((vAt.y - uLens.z) / uLens.y));
-      vec3 c = mix(vec3(0.70, 0.79, 0.86), vec3(0.24, 0.44, 0.70), smoothstep(0.0, 0.55, ray.z));
+      vec3 c = mix(vec3(0.17, 0.21, 0.29), vec3(0.035, 0.055, 0.11), smoothstep(0.0, 0.55, ray.z));
       vec2 q = ray.xy / max(0.06, ray.z + 0.08); float cloud = smoothstep(0.52, 0.78, fbm(q * 0.9)) * smoothstep(0.0, 0.15, ray.z);
-      colour = vec4(mix(c, vec3(0.93, 0.95, 0.97), 0.7 * cloud), 1.0);
+      colour = vec4(mix(c, vec3(0.16, 0.18, 0.23), 0.5 * cloud), 1.0);
     }`;
 
   const BALL_V = `${COMMON} layout(location = 0) in vec3 aPos; uniform mat4 uView; uniform vec3 uAt; uniform float uSize; uniform mat3 uTurn;
