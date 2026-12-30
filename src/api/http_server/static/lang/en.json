@@ -303,6 +303,8 @@
  "event.xg": "xG {xg}, {metres} m",
  "event.yellow_card": "YELLOW CARD",
  "goal.assist": "Assist: {who}",
+ "goal.own": "Own goal, {minute}",
+ "goal.own_short": "{minute} (o.g.)",
  "goal.penalty": "Goal from a penalty, {minute}",
  "goal.scored": "Goal, {minute}",
  "guide.also": "Also called {names}",

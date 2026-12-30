@@ -388,6 +388,8 @@
  "event.xg": "xG {xg}，{metres} 米",
  "event.yellow_card": "黄牌",
  "goal.assist": "助攻：{who}",
+ "goal.own": "乌龙球，{minute}",
+ "goal.own_short": "{minute}（乌龙）",
  "goal.penalty": "点球破门，{minute}",
  "goal.scored": "进球，{minute}",
  "guide.also": "也叫 {names}",

@@ -80,7 +80,9 @@ def _act(pid, action="Hold", result="ok", **details):
 def test_a_goal_has_its_scorer_and_assist():
     ticks = [{"tick": 1, "actions": [_act("team_a_7", "Pass")]}, {"tick": 5, "actions": [_act("team_a_9", "Shoot")]},
              {"tick": 9, "actions": [_act("team_b_0", goal_scored="team_a", scored_by="team_a_9")]}]
-    assert _call("goalsOf", ticks) == [{"tick": 9, "team": "team_a", "scorer": "team_a_9", "assist": "team_a_7", "penalty": False}]
+    assert _call("goalsOf", ticks) == [{"tick": 9, "team": "team_a", "scorer": "team_a_9", "assist": "team_a_7", "penalty": False, "own": False}]
+    own = [{"tick": 9, "actions": [_act("team_b_0", goal_scored="team_a", scored_by="team_b_4")]}]
+    assert _call("goalsOf", own)[0]["own"] is True
 
 
 def test_assists_are_those_of_the_match_statistics():

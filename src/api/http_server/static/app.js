@@ -1700,9 +1700,10 @@ function _showGoal(goal) {
   void _bugRow(goal.team).offsetWidth;      // start the change again
   _bugRow(goal.team).classList.add("scored");
   setTimeout(_endGoal, 5000);
+  const his = goal.own ? { team_a: "team_b", team_b: "team_a" }[goal.team] : goal.team;
   _showCaption({
-    kind: "goal", man: _man(goal.scorer, goal.team, goal.slot),
-    what: tr(goal.penalty ? "goal.penalty" : "goal.scored", { minute: _matchMinute(goal.tick) }),
+    kind: "goal", man: _man(goal.scorer, his, goal.slot),
+    what: tr(goal.own ? "goal.own" : goal.penalty ? "goal.penalty" : "goal.scored", { minute: _matchMinute(goal.tick) }),
     more: goal.assist && tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }),
   }, GOAL_SHOW_MS);
 }
@@ -1866,13 +1867,16 @@ function _figuresUntil(tick) {
   return sum;
 }
 
-/** "Rex 23', 61'; Leo 80'" */
+/** "Rex 23', 61'; Leo 80'", with a mark behind an own goal */
 function _scorers(team, tick) {
   const men = new Map();
   for (const g of _goals) {
-    if (g.team === team && g.tick <= tick) men.set(g.scorer, [...(men.get(g.scorer) || []), _matchMinute(g.tick)]);
+    if (g.team !== team || g.tick > tick) continue;
+    const minute = _matchMinute(g.tick);
+    men.set(g.scorer, [...(men.get(g.scorer) || []), g.own ? tr("goal.own_short", { minute }) : minute]);
   }
-  return [...men].map(([who, minutes]) => `${_playerNames[who] || _playerLabels[who] || ""} ${minutes.join(", ")}`).join("; ");
+  // A man and his minutes stay on one line.
+  return [...men].map(([who, minutes]) => `${_playerNames[who] || _playerLabels[who] || ""} ${minutes.join(", ")}`.replace(/ /g, "\u00a0")).join("; ");
 }
 
 function _showBreak(kind, tick) {

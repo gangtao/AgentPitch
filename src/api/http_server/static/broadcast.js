@@ -10,7 +10,7 @@
   // Tackles that never reached the ball: they do not come between a pass and a goal.
   const MISSED = new Set(['out_of_range', 'no_op_settled', 'no_op_carrier_changed', 'no_op_restart_pending']);
 
-  /** Every goal: { tick, team, scorer, assist, penalty }. Assists as in src/api/http_server/match_stats.py. */
+  /** Every goal: { tick, team, scorer, assist, penalty, own }; `team` is the one that gets it. Assists as in src/api/http_server/match_stats.py. */
   function goalsOf(ticks) {
     const goals = [];
     let pass = null, armed = null;          // a pass on its way or received; the shot that followed it
@@ -18,11 +18,12 @@
       for (const a of t.actions || []) {
         const d = a.details || {}, action = String(a.action || '').toLowerCase();
         if (d.offside || d.out_of_bounds || d.foul) {
-          if (d.penalty_outcome === 'goal') goals.push({ tick: t.tick, team: d.restart_team, scorer: d.scored_by || d.kicker_id, assist: null, penalty: true });
+          if (d.penalty_outcome === 'goal') goals.push({ tick: t.tick, team: d.restart_team, scorer: d.scored_by || d.kicker_id, assist: null, penalty: true, own: false });
           pass = armed = null;
         } else if (d.goal_scored) {
           const made = armed && armed.team === d.goal_scored && armed.shooter === d.scored_by;
-          goals.push({ tick: t.tick, team: d.goal_scored, scorer: d.scored_by || null, assist: made ? armed.passer : null, penalty: !!d.penalty });
+          goals.push({ tick: t.tick, team: d.goal_scored, scorer: d.scored_by || null, assist: made ? armed.passer : null, penalty: !!d.penalty,
+            own: !!d.scored_by && !d.scored_by.startsWith(d.goal_scored) });
           pass = armed = null;
         } else if (d.goalkeeper_save === 'success' || d.goalkeeper_save === 'blocked') {
           pass = armed = null;
