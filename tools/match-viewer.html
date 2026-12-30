@@ -2995,11 +2995,14 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 //   hip                height of the hip joints above the ground he stands on
 //   lift               how far the whole man is off the ground (jump, dive)
 //   lean, twist, sway  trunk forward, chest turned to the right, whole body to the right
+//   shift              hips moved to the right, over the leg he stands on
 //   pelvis, tilt       pelvis turned to the right and dropped on the right
 //   look, nod          head turned to the right and bent forward, against the chest
 //   tipSide, tipAhead  fallen over to the right, forward
 //   legs[2], arms[2]   left first. thigh and arm: angle forward from hanging down; knee and
 //                      elbow: how far bent; out: sideways away from the body; foot: toes down
+//                      fore, across: forearm away from the body, and turned in front of it;
+//                      turn, flat: a foot on the ground that does not turn or lean with the body
 window.Motion3D = (function () {
   "use strict";
 
@@ -3030,20 +3033,34 @@ window.Motion3D = (function () {
   // the angles that runners show at that speed.
   //            m/s  on ground  in front  hip    bounce  land   push off
   const GROUND = [[0.0, 0.66, 0.50, 0.945, 0.004, -0.10, 0.35],
-                  [1.4, 0.62, 0.50, 0.925, 0.018, -0.30, 0.85],
-                  [2.2, 0.50, 0.44, 0.905, 0.006, -0.18, 0.95],
-                  [3.0, 0.39, 0.41, 0.890, -0.030, -0.08, 1.05],
-                  [5.0, 0.30, 0.38, 0.885, -0.038, 0.02, 1.15],
-                  [7.0, 0.25, 0.36, 0.890, -0.034, 0.12, 1.20],
-                  [9.0, 0.22, 0.35, 0.895, -0.030, 0.18, 1.20]];
+                  [1.4, 0.62, 0.48, 0.928, 0.016, -0.28, 0.80],
+                  [2.2, 0.47, 0.44, 0.918, -0.010, -0.14, 0.85],
+                  [3.0, 0.37, 0.41, 0.910, -0.026, -0.06, 0.95],
+                  [5.0, 0.29, 0.38, 0.902, -0.032, 0.02, 1.10],
+                  [7.0, 0.24, 0.36, 0.898, -0.032, 0.12, 1.20],
+                  [9.0, 0.21, 0.35, 0.898, -0.030, 0.18, 1.20]];
   // Thigh and knee at 0.28, 0.52, 0.74 and 0.9 of the swing.
   const SWING = [[0.0, 0.05, 0.35, 0.18, 0.45, 0.20, 0.25, 0.14, 0.12],
-                 [1.4, -0.02, 0.85, 0.30, 0.98, 0.47, 0.48, 0.43, 0.15],
-                 [3.0, -0.10, 1.35, 0.42, 1.35, 0.62, 0.80, 0.52, 0.38],
-                 [5.0, -0.06, 1.75, 0.70, 1.65, 0.92, 1.00, 0.72, 0.48],
-                 [7.0, 0.00, 2.05, 0.95, 1.85, 1.15, 1.15, 0.86, 0.52],
+                 [1.4, -0.02, 0.85, 0.28, 0.98, 0.42, 0.48, 0.40, 0.15],
+                 [2.2, -0.08, 1.00, 0.30, 1.05, 0.46, 0.62, 0.44, 0.28],
+                 [3.0, -0.10, 1.22, 0.36, 1.22, 0.54, 0.76, 0.48, 0.38],
+                 [5.0, -0.06, 1.62, 0.60, 1.55, 0.80, 0.98, 0.64, 0.48],
+                 [7.0, 0.00, 1.98, 0.90, 1.80, 1.10, 1.15, 0.83, 0.52],
                  [9.0, 0.05, 2.20, 1.12, 1.95, 1.30, 1.20, 0.95, 0.50]];
-  const stride = (speed) => (speed < 1.5 ? 0.6 + 0.65 * speed : 0.93 + 0.43 * speed);
+  // Arms: the middle of the swing of the upper arm, how far it swings, the elbow and how much it closes in front,
+  // away from the body, forearm in front of the body.
+  const ARMS = [[0.0, 0.02, 0.00, 0.24, 0.00, 0.12, 0.05],
+                [1.4, -0.02, 0.27, 0.32, 0.12, 0.11, 0.15],
+                [2.2, -0.14, 0.27, 0.85, 0.12, 0.13, 0.28],
+                [3.0, -0.26, 0.34, 1.28, 0.14, 0.15, 0.42],
+                [5.0, -0.30, 0.50, 1.48, 0.22, 0.17, 0.46],
+                [7.0, -0.26, 0.70, 1.55, 0.32, 0.17, 0.42],
+                [9.0, -0.22, 0.84, 1.60, 0.38, 0.17, 0.40]];
+  // Metres with both feet: at a jog 160 steps a minute, at a run 175, at a sprint 240.
+  const STRIDE = [[0.0, 0.55], [1.4, 1.50], [2.2, 1.74], [3.0, 2.22], [4.0, 2.82], [5.0, 3.40], [7.0, 4.20], [9.0, 4.50]];
+  // Sideways and backwards the steps are shorter and quicker.
+  const stride = (speed, way = 0) => table(STRIDE, speed)[0]
+    * (1 - mix(0.48, 0.15, clamp((speed - 1.5) / 2, 0, 1)) * Math.abs(Math.sin(way)) - 0.22 * Math.max(0, -Math.cos(way)));
 
   // Angles of a leg whose ankle is at (ahead, right, down) from the hip.
   function reach(ahead, right, down) {
@@ -3088,11 +3105,12 @@ window.Motion3D = (function () {
   }
 
   // One leg at `p` of its stride (0 = touches the ground). `way` is the direction of
-  // the movement against the heading, `side` -1 for the left leg, `hip` the hip height.
-  function gaitLeg(p, speed, way, side, hip, width) {
-    const [share, front, , , land, push] = table(GROUND, speed);
-    const travel = stride(speed) * share, cos = Math.cos(way), sin = Math.sin(way);
-    const footAt = (q) => (q < 0.25 ? mix(land, 0, q / 0.25) : push * ease((q - 0.45) / 0.55) * (cos < 0 ? 0.6 : 1));
+  // the movement against the heading, `side` -1 for the left leg, `hip` the hip height,
+  // `ground` and `keys` the rows of the tables above for this speed.
+  function gaitLeg(p, speed, way, side, hip, width, ground, keys, far) {
+    const [share, front, , , land, push] = ground;
+    const travel = stride(speed, way) * share * far, cos = Math.cos(way), sin = Math.sin(way);
+    const footAt = (q) => (q < 0.25 ? mix(land, 0, q / 0.25) : push * ease((q - 0.45) / 0.55) * (cos < 0 ? 0.6 : 1) * mix(0.4, 1, far));
     // Standing on it, q from 0 to 1.
     const stand = (q) => {
       const foot = footAt(q), at = travel * (front - q);
@@ -3108,50 +3126,62 @@ window.Motion3D = (function () {
       const off = clamp((from[key] - stand(1 - near)[key]) * k, -5, 5), on = clamp((stand(near)[key] - to[key]) * k, -4, 4);
       return [off, on];
     };
-    const keys = table(SWING, speed), at = [0.28, 0.52, 0.74, 0.9];
+    const at = [0.28, 0.52, 0.74, 0.9];
     const curve = (key, n) => spline([[0, from[key]], ...at.map((x, i) => [x, keys[2 * i + n]]), [1, to[key]]], ...bent(key), u);
     const forward = { thigh: curve("thigh", 0), knee: Math.max(0.03, curve("knee", 1)), out: mix(from.out, to.out, ease(u)),
                       foot: spline([[0, from.foot], [0.25, 0.95], [0.6, 0.35], [0.85, -0.1], [1, land]], 0.5, 0.3, u) };
-    const ahead = ease((cos - 0.35) / 0.5);
-    const above = (0.035 + 0.012 * Math.min(speed, 5)) * Math.sin(Math.PI * u) ** 0.6 * clamp(speed, 0, 1);
+    const ahead = ease((cos - 0.35) / 0.5) * ease(far * 1.6 - 0.6);
+    const above = (0.03 + 0.012 * Math.min(speed, 5)) * Math.sin(Math.PI * u) ** 0.6 * clamp(speed, 0, 1);
     if (ahead > 0.999) return clear(forward, hip, above);
-    // Sideways or backwards: the foot is lifted a little and put down again.
-    const place = travel * mix(front - 1, front, ease(u)), up = ANKLE + (0.07 + 0.035 * Math.min(speed, 4)) * Math.sin(Math.PI * u) ** 0.8;
-    const shuffle = Object.assign(reach(place * cos - 0.02, side * width + place * sin, hip - up - 0.04), { foot: mix(from.foot, land, ease(u * 2)) });
+    // Sideways, backwards or on the spot: the foot is lifted a little and put down again.
+    const place = travel * mix(front - 1, front, ease(u)), up = ANKLE + (0.05 + 0.025 * Math.min(speed, 4)) * Math.sin(Math.PI * u) ** 0.8;
+    const shuffle = Object.assign(reach(place * cos - 0.02, side * width + place * sin, hip - up - 0.02), { foot: mix(from.foot, land, ease(u * 2)) });
     const out = {};
     for (const key in forward) out[key] = mix(shuffle[key], forward[key], ahead);
     return clear(out, hip, above);
   }
 
-  // The whole body at phase `p` of the left foot.
-  function gait(p, speed, way, crouch) {
-    const [share, , height, bounce] = table(GROUND, speed);
+  // The whole body at phase `p` of the left foot. `far` shortens the steps: 0 for a man who treads on the spot.
+  // `own` from -1 to 1 is how this man carries his arms.
+  function gait(p, speed, way, crouch, far = 1, own = 0) {
+    const ground = table(GROUND, speed), keys = table(SWING, speed), [share, , height, bounce] = ground;
+    const [mid, much, elbow, close, wide, across] = table(ARMS, speed);
     const frac = (v) => v - Math.floor(v);
-    const run = clamp((speed - 1.8) / 1.6, 0, 1), jog = clamp((speed - 1.7) / 0.8, 0, 1), fast = clamp((speed - 3) / 5, 0, 1), move = clamp(speed / 1.2, 0, 1);
+    const run = clamp((speed - 1.8) / 1.6, 0, 1), fast = clamp((speed - 3) / 5, 0, 1), move = clamp(speed / 1.2, 0, 1);
+    const aside = Math.abs(Math.sin(way));
     // Highest over the standing leg at a walk, between the steps at a run.
-    const hip = height - crouch + bounce * Math.cos(2 * TURN * (p - share / 2));
-    const legs = [], arms = [], width = mix(0.02, -0.035, run);
+    const hip = height - crouch + bounce * mix(0.5, 1, far) * Math.cos(2 * TURN * (p - share / 2));
+    const legs = [], arms = [], on = [], width = mix(0.02, -0.035, run) + 0.07 * aside * (1 - fast);
     for (const i of [0, 1]) {
       const q = frac(p + (i ? 0.5 : 0));
-      legs.push(gaitLeg(q, speed, way, i ? 1 : -1, hip, width));
+      on.push(q < share);
+      legs.push(gaitLeg(q, speed, way, i ? 1 : -1, hip, width, ground, keys, far));
     }
-    // An arm swings with the opposite leg; the elbow opens behind the body and closes in front.
+    // An arm swings with the opposite leg, a little later than it; the elbow opens behind the body and closes in front.
+    const swings = (0.4 + 0.6 * Math.max(0, Math.cos(way))) * mix(0.35, 1, far) * (1 + 0.2 * own);
     for (const i of [0, 1]) {
-      const swing = Math.cos(TURN * (p + (i ? 0 : 0.5) - 0.84)) * (0.45 + 0.55 * Math.max(0, Math.cos(way)));
-      const much = move * mix(mix(0.32, 0.46, jog), 0.82, fast);
-      // From the first jogging step on the hands are up in front of the chest.
-      arms.push({ up: mix(0.05, -0.08, jog) + much * swing, elbow: mix(0.34 + 0.12 * move * Math.max(0, swing), mix(1.68, 1.72, fast) + 0.38 * swing, jog),
-                  out: mix(0.13, 0.15, jog) + 0.05 * run * -swing, fore: mix(0.02, -0.16 - 0.32 * Math.max(0, swing), jog) });
+      const swing = Math.cos(TURN * (p + (i ? 0 : 0.5) - 0.87)) * swings;
+      arms.push({ up: mid + much * swing, elbow: elbow * (1 + 0.14 * own) + close * swing, out: wide + 0.05 * run * -swing + 0.08 * aside * move,
+                  fore: mix(0.02, -0.05, run), across: across * (1 + 0.45 * swing) });
     }
-    const turn = Math.cos(TURN * (p - 0.84));             // the left leg is in front at 1
-    return { hip, legs, arms, pelvis: move * mix(0.08, 0.17, run) * turn, twist: -move * mix(0.07, 0.2, run) * turn,
-             tilt: move * mix(0.05, 0.07, run) * Math.sin(TURN * (p - share / 2 + 0.25)), lean: mix(0.03, 0.06, run) + 0.12 * fast };
+    const turn = Math.cos(TURN * (p - 0.84)) * far * Math.cos(way);             // the left leg is in front at 1
+    return { hip, legs, arms, on, pelvis: move * mix(0.08, 0.15, run) * turn, twist: -move * mix(0.07, mix(0.15, 0.22, fast), run) * turn,
+             tilt: move * mix(0.05, 0.06, run) * mix(0.4, 1, far) * Math.sin(TURN * (p - share / 2 + 0.25)), lean: mix(0.025, 0.07, run) + 0.11 * fast,
+             // Over the foot he stands on.
+             shift: move * mix(0.022, 0.012, run) * -Math.cos(TURN * (p - share / 2)) };
   }
+
+  // The hands on the hips.
+  const ON_HIPS = { up: -0.35, out: 0.72, elbow: 0.95, fore: -0.80, across: 0 };
+
+  // The most a joint turns in a tenth of a second.
+  const LIMITS = { lean: 0.9, twist: 0.9, sway: 0.5, nod: 0.6, look: 0.9, pelvis: 0.7, tilt: 0.4, shift: 0.12, hip: 0.22 };
+  const LEG_LIMITS = { thigh: 2.2, knee: 3.2, foot: 3 }, ARM_LIMITS = { up: 1.8, elbow: 1.8, out: 1.5, fore: 1.5, across: 1.5 };
 
   // ── Recording → poses ────────────────────────────────────────────
   // `ticks` are the recorded ticks in order; times are in ticks, `rate` ticks to a second.
   function create({ rate = 10, tallOf = () => BODY, keeper = (pid) => /_0$/.test(pid) } = {}) {
-    let source = null, count = 0, acts = {}, throws = [], holds = [];
+    let source = null, count = 0, acts = {}, throws = [], holds = [], rests = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
     let shown = { now: -99, at: null, who: null }, slide = { now: -99, gap: [0, 0, 0] };    // where it was drawn last, and at whose feet
     let state = {};                   // what has built up per player: heading, stride, speed
@@ -3168,17 +3198,41 @@ window.Motion3D = (function () {
       return corners[corners.length - 1][1];
     }
 
+    // The referee and his assistants, see _addCrew() in app.js.
+    const OFFICIALS = "official_", official = (pid) => String(pid).startsWith(OFFICIALS);
+
     function index(ticks) {
       if (ticks === source && ticks.length === count) return;
       if (ticks !== source) state = {};
-      source = ticks; count = ticks.length; acts = {}; throws = []; holds = [];
+      source = ticks; count = ticks.length; acts = {}; throws = []; holds = []; rests = [];
       const add = (pid, act) => { (acts[pid] = acts[pid] || []).push(act); };
       const side = (pid) => String(pid).slice(0, 6);
-      let thrower = null, held = null, struck = -99;
+      let thrower = null, held = null, struck = -99, lies = 0, free = 0;
       for (let i = 0; i < ticks.length; i++) {
         const t = ticks[i], at = t.player_positions || {};
+        // The ball lies there for a free kick or a corner: play has stopped.
+        const [bx, by] = t.ball_position || [0, 0], [cx, cy] = (ticks[lies] || t).ball_position || [0, 0];
+        if (t.ball_possession || Math.hypot(bx - cx, by - cy) > 0.05 || i === ticks.length - 1) {
+          if (t.tick - ticks[lies].tick > 12) rests.push([ticks[lies].tick, t.tick]);
+          lies = i;
+        }
+        // Somebody takes a ball that was on its way: his first touch.
+        free = t.ball_possession ? free : free + 1;
+        if (t.ball_possession && free) {
+          const near = (pid) => Math.hypot(at[pid][0] - bx, at[pid][1] - by);
+          const who = Object.keys(at).filter((pid) => side(pid) === t.ball_possession && near(pid) < 0.8).sort((a, b) => near(a) - near(b))[0];
+          if (who && free > 2 && !keeper(who)) add(who, { kind: "touch", tick: t.tick, to: 4, high: ticks[i - 1].ball_height || 0 });
+          free = 0;
+        }
         for (const a of t.actions || []) {
           const d = a.details || {}, pid = a.player_id, tick = t.tick;
+          if (d.restart_type && (d.foul || d.offside) && at[OFFICIALS + 0]) {
+            // The whistle: he points to where the free kick goes, or holds up the card; the assistant has seen the offside.
+            const spot_ = d.restart_spot || d.position || t.ball_position, right_ = spot_[0] > at[OFFICIALS + 0][0] ? 1 : -1;
+            add(OFFICIALS + 0, d.card ? { kind: "card", tick: tick + 26, to: 18, card: d.card === "yellow" ? 1 : 2 } : { kind: "point", tick: tick + 5, to: 14, right: right_ });
+            const flag = [1, 2].map((k) => OFFICIALS + k).filter((id) => at[id]).sort((a, b) => Math.abs(at[a][0] - spot_[0]) - Math.abs(at[b][0] - spot_[0]))[0];
+            if (d.offside && flag) add(flag, { kind: "card", tick: tick + 2, to: 24 });
+          }
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
           if (d.fouled_player) add(d.fouled_player, { kind: "fall", tick, to: 26 });
           if (d.knocked) {
@@ -3191,6 +3245,7 @@ window.Motion3D = (function () {
           if (d.goal_scored) {
             // Arms up for the scorer, his team-mates a little later, hanging heads for the others.
             for (const other of Object.keys(at)) {
+              if (official(other)) continue;
               add(other, side(other) !== d.goal_scored ? { kind: "gloom", tick: tick + (other === pid ? 17 : 4), to: other === pid ? 29 : 42 }
                 : { kind: "joy", tick: tick + (other === d.scored_by ? 1 : 3 + (other.charCodeAt(other.length - 1) % 5)), to: 42,
                     scorer: other === d.scored_by });
@@ -3226,11 +3281,11 @@ window.Motion3D = (function () {
               && Math.hypot(at[other][0] - at[pid][0], at[other][1] - at[pid][1]) < metres;
             const fight = high > 1.7 && at[pid] && Object.keys(at).some((other) => near(other, 3));
             const jump = (who) => Math.max(fight ? 0.3 : 0, high - tallOf(who, tick) + 0.12);
-            add(pid, { kind: "header", tick, to: 6, jump: jump(pid) });
+            add(pid, { kind: "header", tick, to: 6, jump: jump(pid), ball: t.ball_position });
             // Whoever challenges for it goes up as well.
             if (fight) {
               for (const other of Object.keys(at)) {
-                if (near(other, 2.4)) add(other, { kind: "header", tick: tick + 0.6, to: 6, jump: 0.8 * jump(other), beaten: true });
+                if (near(other, 2.4)) add(other, { kind: "header", tick: tick + 0.6, to: 6, jump: 0.8 * jump(other), beaten: true, ball: t.ball_position });
               }
             }
           } else if (a.action === "Pass" || a.action === "Shoot" || a.action === "Clear") {
@@ -3309,7 +3364,7 @@ window.Motion3D = (function () {
       const me = spots[pid], team = String(pid).slice(0, 6);
       let near = 1.05, other = null;
       for (const id in spots) {
-        if (id.slice(0, 6) === team) continue;
+        if (id.slice(0, 6) === team || official(id) || official(pid)) continue;
         const d = Math.hypot(spots[id].x - me.x, spots[id].y - me.y);
         if (d < near) { near = d; other = spots[id]; }
       }
@@ -3319,13 +3374,14 @@ window.Motion3D = (function () {
 
     function pose(pid, now, m, ball, close, owner) {
       const speed = Math.hypot(m.vx, m.vy);
-      const mine = acts[pid] || [];
+      const mine = acts[pid] || [], own = pid.charCodeAt(pid.length - 1) * 1.7 + (pid.charCodeAt(5) || 0);
       // Whoever does something after a fall is on his feet again.
       const up = (a) => mine.some((b) => b.tick > a.tick + 3 && now > b.tick - 4 && now < b.tick + 40);
       // How much he is still down once he gets up: half a second, nobody jumps from his back to his feet.
       const risen = (a) => (a.rises === undefined || now < a.rises ? 1 : 1 - ease((now - a.rises) / 5));
+      const since = (a) => Math.abs(now - a.tick) + (a.kind === "touch" ? 2 : 0);
       const act = mine.filter((a) => now > a.tick - 9 && now < a.tick + a.to && !(a.kind === "fall" && up(a) && risen(a) <= 0))
-        .sort((a, b) => Math.abs(now - a.tick) - Math.abs(now - b.tick))[0];
+        .sort((a, b) => since(a) - since(b))[0];
       const off = act ? now - act.tick : 0;
 
       // Facing: the way he runs, or the ball when he is slow; the target when he kicks.
@@ -3334,17 +3390,26 @@ window.Motion3D = (function () {
       const side = String(pid).slice(0, 6), theirs = owner && owner !== side;
       // Who stands in the way of a man with the ball never takes his eyes off it: he goes sideways and backwards.
       // A keeper does so whenever the ball can come at his goal.
-      const goalie = keeper(pid), watches = goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
-      let want = looking + angle(looking, moving) * clamp((speed - (watches ? 3 : 1.6)) / 1.8, 0, 1);
+      const goalie = keeper(pid), watches = official(pid) ? speed < 4.5 : goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
+      let st = state[pid];
+      // At a walk he may turn towards the ball, the faster he goes the less: hips go where he runs, and only shoulders
+      // and head turn. Who watches the ball goes backwards, others only a few slow steps.
+      const gap = angle(moving, looking), free = watches ? 3.2 - 2.4 * ease((speed - 1.4) / 1.8) : 3.2 - 2.9 * ease((speed - 0.3) / 0.9);
+      const back = Math.abs(gap) > (st && st.back ? 1.7 : 2.1) && speed < (watches ? 3.6 : theirs ? 1.7 : 1.1) + (st && st.back ? 0.4 : 0);
+      let want = back ? moving + Math.PI + clamp(angle(moving + Math.PI, looking), -0.6, 0.6) : moving + clamp(gap, -free, free);
+      // Standing he looks round before he turns his feet.
+      if (speed < 0.35) want = st && Math.abs(angle(st.heading, looking)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : looking;
       if (act && act.aim && off > -6 && off < 3 && (act.kind === "kick" || act.kind === "throw")) {
         want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       }
       if (act && act.kind === "dive") want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       if (act && act.kind === "block") want = looking;
-      if (act && act.kind === "lunge" && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
-      const fresh = () => ({ heading: want, phase: (pid.charCodeAt(pid.length - 1) * 0.37) % 1, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
+      if (act && act.kind === "header" && off < 1 && away > 0.6) want = looking;
+      if (act && (act.kind === "lunge" || act.kind === "slide") && act.ball && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
+      const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [{ on: false, gap: [0, 0, 0, 0] }, { on: false, gap: [0, 0, 0, 0] }], phase: (pid.charCodeAt(pid.length - 1) * 0.37) % 1, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
                              vx: m.vx, vy: m.vy, ax: 0, ay: 0, turning: 0, speed });
-      let st = state[pid] || (state[pid] = fresh());
+      st = st || (state[pid] = fresh());
+      st.back = back;
       // With the ball at his feet there is no direction to look for it: he faces the way he
       // goes, and when he stands he stays as he is.
       if (atFeet && !(act && act.aim)) want = speed > 0.8 ? moving : st.heading;
@@ -3354,7 +3419,8 @@ window.Motion3D = (function () {
       const touching = close ? close.much : 0, his = close ? Math.hypot(ball[0] - close.x, ball[1] - close.y) : 99;
       const shields = away < 1.8 && away < his;
       if (atFeet && shields && close && close.much > 0.4 && speed < 1.2 && !(act && act.aim)) want = close.dir + Math.PI;
-      if (jumped) st = state[pid] = Object.assign(fresh(), { phase: st.phase, touch: touching, dir: st.dir });
+      st.jumped = jumped; st.passed = Math.max(0, passed);
+      if (jumped) st = state[pid] = Object.assign(fresh(), { phase: st.phase, touch: touching, dir: st.dir, jumped, passed: 0 });
       else if (passed > 0) {
         const soft = (ticks) => 1 - Math.exp(-passed / ticks);
         // How hard he brakes, starts or turns, in m/s², without the jitter of single ticks.
@@ -3373,18 +3439,23 @@ window.Motion3D = (function () {
         st.turning += (Math.abs(turned) / passed * rate - st.turning) * soft(2);
         const step = Math.min(2, Math.hypot(m.x - st.x, m.y - st.y));
         // Whoever turns on the spot takes small steps.
-        st.phase += (step + 0.22 * Math.max(0, st.turning - 0.6) * clamp(1 - speed / 1.5, 0, 1) * passed / rate) / stride(st.speed);
+        st.phase += (step + 0.30 * Math.max(0, st.turning - 0.4) * clamp(1 - speed / 1.5, 0, 1) * passed / rate) / stride(st.speed, speed > 0.3 ? angle(st.heading, moving) : 0);
         st.phase -= Math.floor(st.phase);
-        // The head follows the ball, as far as a neck turns.
-        const eyes = clamp(angle(st.heading, looking), -1.2, 1.2) * (away > 0.6 ? 1 : 0);
+        // The head follows the ball, as far as a neck turns, and the shoulders help. Far from it he looks round now and then.
+        const to = angle(st.heading, looking), glance = now / rate / 5.5 + own;
+        const round = away > 14 && speed < 5 && glance - Math.floor(glance) < 0.13 ? (to > 0 ? -0.8 : 0.8) : to;
+        const eyes = clamp(round, -1.35, 1.35) * (away > 0.6 ? 1 : 0);
         st.look += (eyes - st.look) * soft(2.2);
+        const chest = away > 1 ? clamp(to, -1.5, 1.5) * (Math.abs(to) > 2.4 ? 0.1 : 0.36) * clamp(1.25 - speed / 7, 0.2, 1) : 0;
+        st.chest += (chest - st.chest) * soft(3);
         st.x = m.x; st.y = m.y;
       }
       st.now = now;
 
       const v = st.speed, run = clamp((v - 2) / 3, 0, 1), walk = clamp(v / 1.2, 0, 1);
       const stepping = Math.max(v, 1.1 * clamp(st.turning / 3, 0, 1));
-      const near = away < 14 ? (atFeet ? 0.12 : 0.14) : 0;      // ready to go when the ball is near, or at his feet
+      // Ready to go when the ball is near, or at his feet.
+      const near = atFeet ? 0.10 : 0.12 * clamp((16 - away) / 6, 0, 1);
       const cos = Math.cos(st.heading), sin = Math.sin(st.heading);
       const ahead = st.ax * cos + st.ay * sin, beside = st.ay * cos - st.ax * sin, pull = Math.hypot(ahead, beside);
       // A sharp stop, start or cut: one foot is planted far out against the way he wants to go, the body drops and leans away from it.
@@ -3393,24 +3464,32 @@ window.Motion3D = (function () {
       if (!jumped && passed > 0) st.plant += (plants - st.plant) * (1 - Math.exp(-passed / 1.3));
       // Low when he is ready, brakes, turns hard or has the ball at his feet.
       const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * Math.hypot(ahead, beside) * walk, 0, 0.09);
-      const way = v > 0.3 ? angle(st.heading, moving) : 0;
-      const moved = gait(st.phase, stepping, way, crouch);
+      const way = v > 0.3 ? angle(st.heading, moving) : 0, far = clamp(1.25 * v / Math.max(0.2, stepping) - 0.1, 0, 1);
+      const moved = gait(st.phase, stepping, way, crouch, far, Math.sin(own * 7));
       const { legs, arms } = moved;
-      // Standing: weight on one leg, then on the other, breathing.
-      const still = 1 - clamp((stepping - 0.1) / 0.7, 0, 1), own = pid.charCodeAt(pid.length - 1) * 1.7, slow = Math.sin(now / rate * 0.5 + own);
-      const breath = Math.sin(now / rate * 1.7 + own);
-      const hip = mix(moved.hip, HIP_STANDING - crouch - 0.25 * near, still);
+      // Standing: the weight on one leg for a few seconds, then on the other, breathing.
+      const still = 1 - clamp((stepping - 0.1) / 0.7, 0, 1), turns = Math.sin(now / rate * 0.45 + own);
+      const weight = turns / (0.25 + Math.abs(turns)) * 1.2 * (1 - 3 * near), breath = Math.sin(now / rate * 1.7 + own);
+      const hip = mix(moved.hip, HIP_STANDING - 0.012 - crouch - 0.25 * near, still);
       for (const i of [0, 1]) {
-        const side = i ? 1 : -1, stand = reach((i ? 0.05 : -0.04) + 0.3 * near * side, side * (0.045 + 0.6 * near) - 0.025 * slow, hip - ANKLE - 0.002);
+        // The leg without weight stands a little in front, its knee bent.
+        const side = i ? 1 : -1, free = clamp(-side * weight, 0, 1);
+        const stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side, side * (0.035 + 0.035 * free + 0.6 * near) - 0.045 * weight, hip - ANKLE - 0.002);
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], still);
         legs[i].foot *= 1 - still;
-        // Ready: the hands in front of the body, away from it.
-        const ready = near / 0.14 * (1 - run) * (0.35 + 0.65 * still);
-        for (const [key, value] of [["up", 0.12], ["elbow", 0.75], ["out", 0.3], ["fore", -0.1]]) arms[i][key] = mix(arms[i][key], value + (key === "up" ? 0.03 * breath : 0), ready);
-        arms[i].up += 0.02 * breath * still;
+        moved.on[i] = moved.on[i] || still > 0.95;
+        // Ready: the hands a little in front of the body, away from it.
+        const ready = near / 0.12 * (1 - run) * (0.35 + 0.65 * still);
+        for (const [key, value] of [["up", 0.05], ["elbow", 0.72], ["out", 0.24], ["across", 0.25]]) arms[i][key] = mix(arms[i][key], value + (key === "up" ? 0.02 * breath : 0), ready);
+        arms[i].up += 0.015 * breath * still;
         // Sideways and braking he balances with them.
         arms[i].out += clamp(0.035 * Math.abs(beside) + 0.03 * Math.max(0, -ahead), 0, 0.45) * walk;
       }
+      // Play has stopped, and the ball is not his business: some put their hands on their hips.
+      const idle = still * clamp((away - 9) / 3, 0, 1) * (Math.sin(own * 5) > -0.2 ? 1 : 0);
+      const rest = idle && !goalie ? rests.find((r) => now > r[0] && now < r[1]) : null;
+      const hips = rest ? idle * ease((now - rest[0] - 6 - 4 * Math.abs(Math.sin(own))) / 5) * ease((rest[1] - now) / 5) : 0;
+      if (hips > 0) for (const i of [0, 1]) for (const key in ON_HIPS) arms[i][key] = mix(arms[i][key], ON_HIPS[key], hips);
       // He leans into a turn, forward when he starts and back when he stops.
       const much = 1.1 / 9.8 * Math.max(clamp((v - 0.8) / 2, 0, 1), 0.75 * st.plant);
       const low = mix(hip, HIP_STANDING - 0.17, 0.9 * st.plant);
@@ -3427,8 +3506,13 @@ window.Motion3D = (function () {
         far(foot, 0.38, 0.95 * w); far(1 - foot, -0.10, 0.75 * w);
         for (const i of [0, 1]) { arms[i].out += 0.45 * w; arms[i].elbow = mix(arms[i].elbow, 0.9, 0.6 * w); }
       }
-      const out = { heading: st.heading, speed, legs, arms, hip: low, lift: 0, lean: moved.lean + 1.1 * near * (1 - run), twist: moved.twist, pelvis: moved.pelvis,
-                    tilt: moved.tilt * (1 - still) + 0.05 * slow * still, look: st.look, nod: clamp(0.5 - away / 14, 0, 0.45) * (ball[2] < 1 ? 1 : 0) - 0.1 * moved.lean };
+      const lean = moved.lean + 0.9 * near * (1 - run);
+      // He looks at the ball: down at one that is near, and with it at his feet up again now and then.
+      const down = Math.atan2(1.6 - ball[2], Math.max(0.5, away));
+      const nod = atFeet ? 0.32 + 0.14 * Math.sin(now / rate * 1.3 + own) : clamp(0.62 * down, -0.7, 0.42);
+      const out = { heading: st.heading, speed, legs, arms, on: moved.on, hip: low, lift: 0, lean, twist: moved.twist + st.chest, pelvis: moved.pelvis + 0.3 * st.chest,
+                    tilt: moved.tilt * (1 - still) - 0.055 * weight * still, shift: moved.shift * (1 - still) + 0.045 * weight * still,
+                    look: st.look - 0.2 * st.chest, nod: nod - 0.35 * lean };
       if (st.set > 0.02) {
         // The keeper is set: on the balls of his feet, knees bent, broad, the hands low in front of him.
         const s = st.set;
@@ -3440,15 +3524,15 @@ window.Motion3D = (function () {
         out.hip = mix(out.hip, HIP_STANDING - 0.15, s * still) - 0.05 * s * (1 - still);
         out.lean = mix(out.lean, 0.42, s); out.tilt *= 1 - s;
       }
-      if (ball[2] > 2) out.nod = -clamp(Math.atan2(ball[2] - 1.7, away), 0, 0.7);
       out.sway = clamp(beside * much, -0.4, 0.4);
       out.lean += clamp(ahead * much, -0.34, 0.32);
       const blend = (o, key, value, w) => { o[key] = (o[key] || 0) * (1 - w) + value * w; };
       let taken = [0, 0];                  // how much of a leg an action has taken over
       const limbs = (list, i, w, values) => {
         for (const k in values) blend(list[i], k, values[k], w);
-        if (list !== legs) return;
+        if (list !== legs) { if (values.across === undefined) blend(list[i], "across", 0, w); return; }
         taken[i] = Math.max(taken[i], w);
+        if (w > 0.4) out.on[i] = false;
         if (values.out === undefined) blend(legs[i], "out", (i ? 0.03 : -0.03), w);
         if (values.foot === undefined) blend(legs[i], "foot", 0.25 - legs[i].thigh + 0.8 * legs[i].knee, w);
       };
@@ -3482,6 +3566,7 @@ window.Motion3D = (function () {
       const w = {
         kick: () => curve([[-3.5 - act.power, 0], [-1.8 - 0.5 * act.power, 1], [2.5, 1], [6.5, 0]], off),
         header: () => curve([[-6, 0], [-3.5, 1], [3, 1], [6, 0]], off),
+        touch: () => curve([[-3, 0], [-0.8, 1], [0.6, 1], [4, 0]], off),
         throw: () => curve([[-9, 0], [-7, 1], [2, 1], [5, 0]], off),
         lunge: () => curve([[-3, 0], [-0.3, 1], [1.5, 1], [7, 0]], off),
         swerve: () => curve([[-6, 0], [-4, 1], [2, 1], [5, 0]], off),
@@ -3492,6 +3577,8 @@ window.Motion3D = (function () {
         tumble: () => curve([[0, 0], [3.5, 1], [11, 1], [18, 0]], off),
         stumble: () => curve([[-0.5, 0], [1.8, 1], [4, 0.8], [8, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
+        point: () => curve([[-3, 0], [0, 1], [9, 1], [14, 0]], off),
+        card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         joy: () => curve([[0, 0], [4, 1], [36, 1], [42, 0]], off),
         gloom: () => curve([[0, 0], [8, 1], [act.to - 6, 1], [act.to, 0]], off),
       }[act.kind]();
@@ -3500,22 +3587,48 @@ window.Motion3D = (function () {
         if (act.foot === undefined && off > -4) act.foot = angle(st.heading, looking) < -0.35 ? 0 : 1;
         const kicks = act.foot === undefined ? 1 : act.foot, stands = 1 - kicks, hard = act.power, side = kicks ? 1 : -1;
         // The leg goes back with the knee bent, the thigh leads, the shin whips through and the foot swings on across the body.
-        limbs(legs, kicks, w, { thigh: curve([[-3.5 - hard, 0], [-1.5, -0.35 - 0.45 * hard], [-0.4, 0.2], [0, 0.42], [1.6, 0.5 + 0.95 * hard], [6, 0.25]], off),
-                                knee: curve([[-3.5 - hard, 0.3], [-1.3, 0.8 + 1.0 * hard], [-0.4, 0.9], [0, 0.32], [1.2, 0.08], [3, 0.35], [6, 0.35]], off),
-                                out: side * curve([[-1.5, 0.22], [0, 0.12], [1.8, -0.2 * hard], [5, 0]], off),
-                                foot: curve([[-3, 0.6], [-1.2, 1.5], [0, 0.75], [2, 0.1 - 0.4 * hard], [6, 0]], off) });
-        limbs(legs, stands, w, { thigh: curve([[-2, 0.42], [0, 0.18], [3, -0.1]], off), knee: curve([[-2, 0.4], [0, 0.42 + 0.12 * hard], [2.5, 0.15]], off), out: -side * (0.1 + 0.12 * hard),
-                                 foot: curve([[0, 0], [2.5, 0.35 * hard]], off) });
+        // Short passes with the inside of the foot: a small backswing, the toes turned out. The rest with the instep:
+        // the leg goes back with the knee bent, the thigh leads, the shin whips through and the foot swings on across the body.
+        out.sway *= 1 - 0.7 * w;
+        const inside = act.goal ? 0 : clamp((0.75 - hard) / 0.15, 0, 1);
+        limbs(legs, kicks, w, { thigh: curve([[-3.5 - hard, 0], [-1.4, -0.30 - 0.42 * hard], [-0.4, 0.12], [0, 0.40], [1.7, 0.42 + 0.72 * hard], [6, 0.25]], off),
+                                knee: curve([[-3.5 - hard, 0.3], [-1.2, 0.55 + 1.2 * hard], [-0.4, 0.95], [0, 0.30], [1.2, 0.10], [3, 0.35], [6, 0.35]], off),
+                                out: side * curve([[-1.5, 0.16], [0, 0.08], [1.8, -0.24 * hard], [5, 0]], off),
+                                foot: mix(curve([[-3, 0.6], [-1.2, 1.4], [0, 0.85], [2, 0.5 - 0.5 * hard], [6, 0]], off), curve([[-3, 0.5], [-1.2, 0.5], [-0.3, -0.05], [2, -0.1], [6, 0]], off), inside) });
+        legs[kicks].open = side * 1.25 * inside * curve([[-2.6, 0], [-0.9, 1], [1.4, 1], [4, 0]], off);
+        // The other foot comes down beside the ball and stays there while the body goes over it.
+        const vx = (m.vx * cos + m.vy * sin) / rate, vy = (m.vy * cos - m.vx * sin) / rate, at = Math.min(0.5, (act.near || 0.32) - 0.06 - vx * off);
+        const drop = HIP_STANDING - 0.045 - 0.05 * hard - ANKLE;
+        const stand = reach(at - 0.10, -side * 0.12 - clamp(vy * off, -0.3, 0.3), drop);
+        const down = curve([[-2.8, 0], [-1.7, 1], [1.8, 1], [4, 0]], off);
+        limbs(legs, stands, down, { thigh: stand.thigh, knee: stand.knee, out: stand.out, foot: 0.75 * hard * clamp((-0.12 - at) / 0.3, 0, 1) });
+        out.on[stands] = off > -2 && off < 2.4 && at > -0.42;
         // The other arm goes far out for the balance and swings in front of the chest with the kick.
-        limbs(arms, stands, w, { up: curve([[-1.5, -0.55 * hard], [1.5, 0.9 * hard]], off), elbow: 0.35, out: 0.4 + curve([[-1.5, 1.05], [0.3, 0.9], [2, 0.35]], off) * hard,
-                                 fore: 0.4 + curve([[-1.5, 1.0], [2, -0.5]], off) * hard });
-        limbs(arms, kicks, w, { up: curve([[-1.5, 0.35 * hard], [1.5, -0.85 * hard]], off), elbow: 0.6, out: 0.3 + 0.55 * hard, fore: 0.25 + 0.3 * hard });
+        const swing = 0.25 + 0.75 * hard;
+        limbs(arms, stands, w, { up: curve([[-1.5, -0.55 * swing], [1.5, 0.85 * swing]], off), elbow: 0.45, out: 0.3 + curve([[-1.5, 1.05], [0.3, 0.85], [2, 0.35]], off) * swing,
+                                 fore: 0.3 + curve([[-1.5, 0.9], [2, -0.5]], off) * swing });
+        limbs(arms, kicks, w, { up: curve([[-1.5, 0.35 * swing], [1.5, -0.8 * swing]], off), elbow: 0.7, out: 0.25 + 0.45 * swing, fore: 0.2 + 0.3 * swing });
         // He leans back and away from the ball, comes over it as he hits it, and a hard kick lifts him off the ground.
-        blend(out, "lean", curve([[-1.6, -0.16 * hard], [0, act.goal ? 0.16 : 0.06], [2, act.goal ? 0.24 : 0.08], [4, 0.12]], off), w);
-        if (hard > 0.6) out.lift = 0.09 * hard * w * curve([[0.2, 0], [1.8, 1], [3.6, 0]], off) * run;
-        blend(out, "twist", side * curve([[-1.5, 0.45 * hard], [1.5, -0.4 * hard]], off), w);
-        out.pelvis = mix(out.pelvis, side * curve([[-1.5, 0.35 * hard], [1.5, -0.4 * hard]], off), w);
-        out.sway -= curve([[-2.5, 0.05], [-0.8, 0.24], [2, 0.1]], off) * hard * side * w; out.nod = mix(out.nod, 0.35, w);
+        blend(out, "lean", curve([[-1.6, -0.14 * hard], [0, act.goal ? 0.20 : 0.12], [2, act.goal ? 0.28 : 0.12], [4, 0.12]], off), w);
+        if (hard > 0.9) out.lift = 0.07 * w * curve([[1.6, 0], [2.6, 1], [4.2, 0]], off) * run;
+        blend(out, "twist", side * curve([[-1.5, 0.55 * hard], [1.5, -0.45 * hard]], off), w);
+        out.pelvis = mix(out.pelvis, side * curve([[-1.5, 0.45 * hard], [1.5, -0.5 * hard]], off), w);
+        out.sway -= curve([[-2.5, 0.05], [-0.8, 0.22], [2, 0.08]], off) * hard * side * w;
+        // Eyes on the ball until it has gone.
+        out.nod = mix(out.nod, curve([[0.6, 0.55], [3, 0.05]], off), w); out.look *= 1 - curve([[-3, 0], [-1.5, 0.9], [0.6, 0.9], [2.5, 0]], off) * w;
+      } else if (act.kind === "touch") {
+        // The foot goes to meet the ball and gives way with it; a high one he takes on the thigh or the chest.
+        if (act.foot === undefined && off > -2) act.foot = angle(st.heading, looking) < 0 ? 0 : 1;
+        const with_ = act.foot === undefined ? 1 : act.foot, side = with_ ? 1 : -1, high = act.high || 0, soft = 1 - 0.6 * run;
+        if (high < 0.35) {
+          limbs(legs, with_, 0.85 * w * soft, { thigh: curve([[-1.5, 0.5], [0.6, 0.38], [3, 0.2]], off), knee: 0.5, out: 0.12 * side, foot: -0.12 });
+          legs[with_].open = side * 0.95 * w * soft;
+        } else if (high < 1.05) {
+          limbs(legs, with_, w * soft, { thigh: 1.2, knee: 1.35, out: 0.15 * side, foot: 0.4 });
+        }
+        for (const i of [0, 1]) limbs(arms, i, 0.8 * w, { up: high > 1.05 ? -0.2 : 0.05, elbow: 0.75, out: high > 1.05 ? 0.85 : 0.5, across: 0.2 });
+        blend(out, "lean", high > 1.05 ? -0.24 : 0.16, 0.8 * w);
+        out.nod = mix(out.nod, 0.5, w);
       } else if (act.kind === "header") {
         if (act.jump > 0.04) out.lift = act.jump * Math.max(0, 1 - (off / 3.8) ** 2);
         const air = act.jump > 0.12 ? w : w * 0.4;
@@ -3523,7 +3636,10 @@ window.Motion3D = (function () {
         for (const i of [0, 1]) limbs(arms, i, air, { up: 0.15, elbow: 1.0, out: 0.95, fore: 0.7 });
         blend(out, "lean", act.beaten ? 0.05 : curve([[-3, 0], [-1.2, -0.38], [0.6, 0.3], [2.5, 0.25]], off), w);
         out.nod = act.beaten ? 0 : curve([[-1.5, -0.4], [0.5, 1], [3, 0]], off) * w;
-       
+        // His forehead to where the ball is.
+        const ex = act.ball[0] - m.x - 0.22 * cos, ey = act.ball[1] - m.y - 0.22 * sin, gone = Math.hypot(ex, ey);
+        const go = clamp(gone, 0, act.beaten ? 0.25 : 0.65) / Math.max(0.01, gone) * curve([[-5, 0], [-0.4, 1], [1, 1], [6, 0]], off);
+        out.step = [ex * go, ey * go];
       } else if (act.kind === "throw") {
         for (const i of [0, 1]) {
           limbs(arms, i, w, { up: curve([[-3, 3.0], [0, 2.7], [2, 1.7]], off), elbow: curve([[-4, 0.3], [-2, 0.9], [0, 0.1]], off), out: 0 });
@@ -3617,11 +3733,87 @@ window.Motion3D = (function () {
         for (const i of [0, 1]) limbs(legs, i, w * (1 - hop), { thigh: 0.3, knee: 0.6 });
         out.lift = (act.scorer ? 0.3 : 0.16) * hop * w * (1 - walk);
         blend(out, "lean", -0.08, w);
+      } else if (act.kind === "point") {
+        limbs(arms, act.right * Math.cos(st.heading) > 0 ? 0 : 1, w, { up: 1.35, elbow: 0.05, out: 0.55 });
+      } else if (act.kind === "card") {
+        limbs(arms, 1, w, { up: 3.0, elbow: 0.05, out: 0 });
+        if (w > 0.2) out.card = act.card;
       } else if (act.kind === "gloom") {
-        for (const i of [0, 1]) limbs(arms, i, w * (1 - run), { up: -0.35, elbow: 1.5, out: 0.55 });      // hands on his hips
+        for (const i of [0, 1]) limbs(arms, i, w * (1 - run), ON_HIPS);
         out.nod = 0.8 * w;
       }
       return settle();
+    }
+
+    // No joint moves faster than muscles can, whatever two actions follow each other.
+    function calm(st, out) {
+      const all = [["", out, LIMITS], ...out.legs.map((leg, i) => ["l" + i, leg, LEG_LIMITS]), ...out.arms.map((arm, i) => ["a" + i, arm, ARM_LIMITS])];
+      const was = st.was;
+      st.was = {};
+      for (const [name, part, limits] of all) {
+        for (const key in limits) {
+          const most = limits[key] * st.passed, old = was && !st.jumped ? was[name + key] : undefined;
+          if (old !== undefined) part[key] = clamp(part[key] || 0, old - most, old + most);
+          st.was[name + key] = part[key] || 0;
+        }
+      }
+    }
+
+    // Feet on the ground stay where they came down, however the body above them moves, turns or leans: the leg is
+    // worked out again for the place on the grass. When it is lifted the foot comes back to its own path.
+    function plant(st, out, x, y, size) {
+      const tip = out.tipSide || out.tipAhead, passed = st.passed, fade = Math.exp(-passed / 1.1);
+      const sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
+      const bend = 0.45 * (out.lean || 0), tilt = out.tilt || 0, turn = out.pelvis || 0, base = (out.lift || 0) / size + 0.1 / size * Math.abs(ss);
+      out.legs.forEach((leg, i) => {
+        const side = i ? 1 : -1, g = st.feet[i], y0 = side * HIP;
+        // The hip joint and the ankle, in the frame of the leaning body
+        const px = -y0 * Math.sin(tilt) * Math.sin(bend), py = y0 * Math.cos(tilt), hx = px * Math.cos(turn) - py * Math.sin(turn);
+        const hy = px * Math.sin(turn) + py * Math.cos(turn) + (out.shift || 0), hz = out.hip - y0 * Math.sin(tilt) * Math.cos(bend);
+        const o = leg.out || 0, shin = leg.thigh - leg.knee, long = THIGH * Math.cos(leg.thigh) + SHIN * Math.cos(shin);
+        const ax = hx + THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(shin), ay = hy + long * Math.sin(o), az = hz - long * Math.cos(o);
+        // On the pitch, in metres of a man of BODY height from the place between his feet
+        const wy = ay * cs + az * ss, wz = az * cs - ay * ss + base;
+        const foot = leg.foot || 0, yaw = out.heading + side * 0.12 + (leg.open || 0), ball = 0.12 * Math.cos(foot) - 0.07 * Math.max(0, Math.sin(foot));
+        const now = [x / size + ax * ch - wy * sh + ball * Math.cos(yaw), y / size + ax * sh + wy * ch + ball * Math.sin(yaw), yaw];
+        const high = ankleOver(0, foot)[1];
+        const on = out.on[i] && !tip && (out.lift || 0) < 0.02 && wz < high + 0.12;
+        if (tip || st.jumped) { g.on = false; g.gap = [0, 0, 0, 0]; }
+        g.gap = g.gap.map((v) => v * fade);
+        if (on) {
+          if (!g.on) { g.at = now.map((v, k) => v + g.gap[k]); g.on = true; }
+          const dx = g.at[0] - now[0], dy = g.at[1] - now[1], far = Math.hypot(dx, dy), keep = far > 0.30 ? 0.30 / far : 1;
+          g.gap = [dx * keep, dy * keep, clamp(angle(yaw, g.at[2]), -0.55, 0.55), high - wz];
+          g.at = [now[0] + g.gap[0], now[1] + g.gap[1], yaw + g.gap[2]];
+        } else g.on = false;
+        if (tip) return;
+        if (!on && wz + g.gap[3] < high) g.gap[3] = high - wz;     // never through the grass
+        // A leg that swings high goes its own way.
+        const [gx, gy, round, gz] = on ? g.gap : g.gap.map((v) => v * clamp((hz - az - 0.35) / 0.2, 0, 1));
+        leg.turn = round + (leg.open || 0); leg.flat = on ? 1 : 0;
+        if (Math.abs(gx) + Math.abs(gy) + Math.abs(gz) + Math.abs(round) < 1e-4) return;
+        // Turning the foot round its ball moves the ankle.
+        const tx = now[0] + gx - ball * Math.cos(yaw + round) - x / size, ty = now[1] + gy - ball * Math.sin(yaw + round) - y / size, tz = wz + gz - base;
+        const bx = tx * ch + ty * sh, by = -tx * sh + ty * ch;
+        Object.assign(leg, reach(bx - hx, by * cs - tz * ss - hy, hz - (by * ss + tz * cs)));
+      });
+    }
+
+    // At the moment of the kick or the touch the boot is at the ball: the leg is worked out for it, `w` from 0 to 1.
+    // `to` is the way the ball goes, `ball` the place where it is hit.
+    function strike(p, leg, i, ball, to, w, inside, size) {
+      const out = p.pose, side = i ? 1 : -1, sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
+      const bend = 0.45 * (out.lean || 0), tilt = out.tilt || 0, turn = out.pelvis || 0, y0 = side * HIP;
+      const px = -y0 * Math.sin(tilt) * Math.sin(bend), py = y0 * Math.cos(tilt);
+      const hx = px * Math.cos(turn) - py * Math.sin(turn), hy = px * Math.sin(turn) + py * Math.cos(turn) + (out.shift || 0), hz = out.hip - y0 * Math.sin(tilt) * Math.cos(bend);
+      // Behind the ball: with the inside of the foot the ankle is at its height, with the instep above it.
+      const back = mix(0.215, 0.16, inside), up = mix(0.10, -0.01, inside), along = 0.05 * inside, yaw = out.heading + side * 1.25;
+      const wx = ball[0] - back * Math.cos(to) - along * Math.cos(yaw), wy = ball[1] - back * Math.sin(to) - along * Math.sin(yaw);
+      const tx = (wx - p.x) / size, ty = (wy - p.y) / size, tz = (Math.max(0, ball[2]) + 0.11 + up) / size - 0.1 / size * Math.abs(ss) - (out.lift || 0) / size;
+      const bx = tx * ch + ty * sh, by = -tx * sh + ty * ch;
+      if (Math.hypot(tx, ty) > 1) return;
+      const leg2 = reach(bx - hx, by * cs - tz * ss - hy, Math.max(0.3, hz - (by * ss + tz * cs)));
+      for (const key of ["thigh", "knee", "out"]) leg[key] = mix(leg[key], leg2[key], w);
     }
 
     // A dive: how far over he is and how high off the ground. His hands reach about 2.2 m from his feet; at the moment
@@ -3633,6 +3825,33 @@ window.Motion3D = (function () {
                lift: up * curve([[-2.2, 0], [0, 1], [3, 0]], off) };
     }
 
+    // How far each man has to give way so that no two trunks are inside each other: they lean on one another, shoulder
+    // against shoulder or chest against back, and each moves by half of what is missing.
+    function bodies(players) {
+      const ids = Object.keys(players), apart = {}, at = ids.map((pid) => {
+        const { x, y, pose: p } = players[pid], c = Math.cos(p.heading), d = Math.sin(p.heading);
+        apart[pid] = [0, 0];
+        const trunk = (ahead, right) => [x + c * ahead - d * right, y + d * ahead + c * right];
+        const sway = Math.sin(p.sway || 0), shift = p.shift || 0;
+        return { fallen: p.tipSide || p.tipAhead, face: p.heading + 0.6 * p.twist,
+                 parts: [trunk(0.35 * Math.sin(p.lean), 1.3 * sway + shift), trunk(0, 0.95 * sway + shift)] };
+      });
+      // Half the depth and width of a trunk, seen from the way the other one is.
+      const thick = (a, dir) => Math.hypot(0.14 * Math.cos(dir - a.face), 0.215 * Math.sin(dir - a.face));
+      for (let i = 0; i < ids.length; i++) {
+        for (let k = i + 1; k < ids.length; k++) {
+          const a = at[i], b = at[k];
+          if (a.fallen || b.fallen || Math.abs(a.parts[1][0] - b.parts[1][0]) > 1 || Math.abs(a.parts[1][1] - b.parts[1][1]) > 1) continue;
+          const [ux, uy] = [b.parts[1][0] - a.parts[1][0], b.parts[1][1] - a.parts[1][1]], dir = Math.atan2(uy, ux), c = Math.cos(dir), d = Math.sin(dir);
+          const room = Math.min(...[0, 1].map((n) => (b.parts[n][0] - a.parts[n][0]) * c + (b.parts[n][1] - a.parts[n][1]) * d));
+          const more = Math.min(0.25, 0.5 * (thick(a, dir) + thick(b, dir) - room));
+          if (more <= 0) continue;
+          apart[ids[i]][0] -= more * c; apart[ids[i]][1] -= more * d; apart[ids[k]][0] += more * c; apart[ids[k]][1] += more * d;
+        }
+      }
+      return apart;
+    }
+
     // Everybody's place and pose at `fraction` after ticks[idx]; `ball` is where it is drawn.
     // Also moves the ball: into the hands for a throw-in or a catch, and ahead of a man who dribbles.
     function frame(ticks, idx, fraction, ball, carrier) {
@@ -3641,13 +3860,20 @@ window.Motion3D = (function () {
       const spots = {};
       for (const pid of Object.keys(ticks[idx].player_positions || {})) spots[pid] = spot(ticks, idx, fraction, pid);
       for (const pid in spots) {
-        const m = spots[pid];
-        const pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
+        const m = spots[pid], pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
         // Not into the other man: his leg goes past him, his body does not.
         let step = pose_.step || [0, 0];
         const free = (k) => Object.keys(spots).every((id) => id === pid || Math.hypot(m.x + k * step[0] - spots[id].x, m.y + k * step[1] - spots[id].y) > 0.62);
         if (step[0] || step[1]) step = [1, 0.75, 0.5, 0.25].filter(free).concat(0).slice(0, 1).flatMap((k) => [k * step[0], k * step[1]]);
+        calm(state[pid], pose_);
         players[pid] = { x: m.x + step[0], y: m.y + step[1], vx: m.vx, vy: m.vy, pose: pose_ };
+      }
+      const apart = bodies(players);
+      for (const pid in players) {
+        const p = players[pid], st = state[pid], much = st.jumped ? 1 : 1 - Math.exp(-st.passed / 0.9);
+        st.apart = st.apart.map((v, n) => v + (apart[pid][n] - v) * much);
+        p.x += st.apart[0]; p.y += st.apart[1];
+        plant(st, p.pose, p.x, p.y, tallOf(pid, now) / BODY);
       }
       const put = (pid, ahead, z, right = 0) => {
         const p = players[pid], h = p.pose.heading;
@@ -3696,6 +3922,16 @@ window.Motion3D = (function () {
       const left = who ? Math.exp(-Math.max(0, now - slide.now) / 1.3) : 0;
       if (left > 0.02) at = at.map((v, k) => v + slide.gap[k] * left);
       shown = { now, at, who };
+      for (const pid in acts) {
+        const act = players[pid] && acts[pid].find((a) => (a.kind === "kick" || a.kind === "touch") && Math.abs(now - a.tick) < 1.6);
+        if (!act || act.foot === undefined || act.high > 0.35) continue;
+        const p = players[pid], off = now - act.tick, kick = act.kind === "kick";
+        if (off <= 0 || !act.hit) act.hit = at.slice();
+        const run = clamp((p.pose.speed - 2) / 3, 0, 1);
+        const w = kick ? curve([[-1.1, 0], [-0.25, 1], [0.15, 1], [0.9, 0]], off) : (1 - 0.6 * run) * curve([[-1.5, 0], [-0.4, 1], [0.5, 1], [1.5, 0]], off);
+        const to = kick && act.aim ? Math.atan2(act.aim[1] - act.hit[1], act.aim[0] - act.hit[0]) : p.pose.heading;
+        if (w > 0) strike(p, p.pose.legs[act.foot], act.foot, act.hit, to, w, kick ? (act.goal ? 0 : clamp((0.75 - act.power) / 0.15, 0, 1)) : 1, tallOf(pid, now) / BODY);
+      }
       return { players, ball: at };
     }
 
@@ -3746,7 +3982,8 @@ window.Scene3D = (function () {
 
   function bodyMesh() {
     const pos = [], bone = [], weight = [], kind = [], index = [];
-    // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back }.
+    // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back,
+    // slope: how much lower the front is, wave: folds of loose cloth }.
     // `axis` "z": rings lie flat; "x": they stand upright, as along a shoe. Between two rings
     // `fine` more are put in on a smooth curve.
     function tube(rings, around, fine, { axis = "z", square = 2, caps = [true, true], hard = false } = {}) {
@@ -3760,7 +3997,7 @@ window.Scene3D = (function () {
           for (const [name, much] of Object.entries(p1.w)) w[name] = (w[name] || 0) + much * (1 - t);
           for (const [name, much] of Object.entries(p2.w)) w[name] = (w[name] || 0) + much * t;
           list.push({ at: [0, 1, 2].map((n) => val((p) => p.at[n])), a: Math.max(0.001, val((p) => p.a)), b: Math.max(0.001, val((p) => p.b)),
-                      back: val((p) => p.back || 0), w, m: p1.m });
+                      back: val((p) => p.back || 0), slope: val((p) => p.slope || 0), wave: val((p) => p.wave || 0), w, m: p1.m });
         }
         // Where the material changes the ring is there twice, so that the border is a clean line.
         if (p2.m !== p1.m) list.push(Object.assign({ back: 0 }, p2, { m: p1.m }));
@@ -3778,8 +4015,8 @@ window.Scene3D = (function () {
           const t = 2 * Math.PI * k / around, c = Math.cos(t), s = Math.sin(t);
           const pc = Math.sign(c) * Math.abs(c) ** (2 / square), ps = Math.sign(s) * Math.abs(s) ** (2 / square);
           // `back` makes the rear half deeper than the front, like a calf.
-          const depth = r.a * (c < 0 ? 1 + r.back : 1);
-          put(axis === "z" ? [r.at[0] + pc * depth, r.at[1] + ps * r.b, r.at[2]] : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
+          const fold = 1 + (r.wave || 0) * (Math.sin(5 * t + 1) + 0.6 * Math.sin(8 * t + 4 * r.at[2] * 9)), depth = r.a * (c < 0 ? 1 + r.back : 1) * fold;
+          put(axis === "z" ? [r.at[0] + pc * depth, r.at[1] + ps * r.b * fold, r.at[2] - (r.slope || 0) * pc * depth] : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
         }
       }
       // Which way round the corners go so that every face looks outwards
@@ -3802,52 +4039,56 @@ window.Scene3D = (function () {
     // Shirt: broad at the shoulders, hanging loosely over the shorts.
     const P = { pelvis: 1 }, PS = { pelvis: 0.5, spine: 0.5 }, S = { spine: 1 }, SC = { spine: 0.5, chest: 0.5 }, C = { chest: 1 };
     tube([
-      { at: [0.004, 0, 0.925], a: 0.122, b: 0.172, w: P, m: SHIRT },
-      { at: [0.006, 0, 0.918], a: 0.136, b: 0.188, w: P, m: SHIRT },
-      { at: [0.006, 0, 0.955], a: 0.133, b: 0.184, w: P, m: SHIRT },
-      { at: [0.004, 0, 1.02], a: 0.123, b: 0.172, w: PS, m: SHIRT },
-      { at: [0.004, 0, 1.09], a: 0.116, b: 0.164, w: S, m: SHIRT },
-      { at: [0.006, 0, 1.18], a: 0.122, b: 0.175, w: SC, m: SHIRT },
-      { at: [0.008, 0, 1.28], a: 0.134, b: 0.193, w: C, m: SHIRT },
-      { at: [0.004, 0, 1.36], a: 0.135, b: 0.200, w: C, m: SHIRT },
-      { at: [-0.004, 0, 1.42], a: 0.122, b: 0.208, w: C, m: SHIRT },
-      { at: [-0.012, 0, 1.465], a: 0.098, b: 0.178, w: C, m: SHIRT },
-      { at: [-0.014, 0, 1.497], a: 0.078, b: 0.108, w: C, m: SHIRT },
-      { at: [-0.010, 0, 1.512], a: 0.070, b: 0.080, w: C, m: TRIM },
-      { at: [-0.006, 0, 1.532], a: 0.067, b: 0.072, w: C, m: TRIM },
-    ], 24, 2, { square: 2.35, caps: [false, false] });
+      { at: [0.004, 0, 0.915], a: 0.118, b: 0.163, w: P, m: SHIRT, wave: 0.02, back: 0.08 },
+      { at: [0.006, 0, 0.900], a: 0.147, b: 0.186, w: P, m: SHIRT, wave: 0.025, back: 0.08 },
+      { at: [0.006, 0, 0.945], a: 0.143, b: 0.181, w: P, m: SHIRT, wave: 0.02, back: 0.06 },
+      { at: [0.004, 0, 1.02], a: 0.125, b: 0.163, w: PS, m: SHIRT, wave: 0.012 },
+      { at: [0.004, 0, 1.09], a: 0.114, b: 0.157, w: S, m: SHIRT, wave: 0.006 },
+      { at: [0.006, 0, 1.18], a: 0.121, b: 0.173, w: SC, m: SHIRT },
+      { at: [0.010, 0, 1.28], a: 0.134, b: 0.190, w: C, m: SHIRT },
+      { at: [0.004, 0, 1.36], a: 0.133, b: 0.199, w: C, m: SHIRT },
+      { at: [-0.006, 0, 1.415], a: 0.119, b: 0.200, w: C, m: SHIRT },
+      { at: [-0.012, 0, 1.455], a: 0.098, b: 0.170, w: C, m: SHIRT, slope: 0.05 },
+      { at: [-0.014, 0, 1.483], a: 0.082, b: 0.118, w: C, m: SHIRT, slope: 0.15 },
+      { at: [-0.012, 0, 1.499], a: 0.075, b: 0.086, w: C, m: TRIM, slope: 0.28 },
+      { at: [-0.010, 0, 1.510], a: 0.070, b: 0.076, w: C, m: TRIM, slope: 0.32 },
+      { at: [-0.010, 0, 1.500], a: 0.060, b: 0.064, w: C, m: TRIM, slope: 0.32 },
+    ], 28, 2, { square: 2.3, caps: [false, false] });
     // Neck and head: jaw, cheeks, brow, crown.
     const H = { head: 1 }, N = { chest: 0.5, head: 0.5 };
     tube([
-      { at: [-0.014, 0, 1.47], a: 0.062, b: 0.072, w: C, m: SKIN },
-      { at: [-0.010, 0, 1.53], a: 0.058, b: 0.062, w: N, m: SKIN },
-      { at: [-0.004, 0, 1.60], a: 0.060, b: 0.059, w: H, m: SKIN },
+      { at: [-0.016, 0, 1.462], a: 0.070, b: 0.094, w: C, m: SKIN },
+      { at: [-0.014, 0, 1.495], a: 0.063, b: 0.073, w: C, m: SKIN },
+      { at: [-0.010, 0, 1.535], a: 0.060, b: 0.063, w: N, m: SKIN },
+      { at: [-0.008, 0, 1.61], a: 0.064, b: 0.061, w: H, m: SKIN },
     ], 14, 2, { caps: [false, false] });
     tube([
-      { at: [0.052, 0, 1.566], a: 0.016, b: 0.018, w: H, m: SKIN },
-      { at: [0.040, 0, 1.576], a: 0.048, b: 0.046, w: H, m: SKIN },
-      { at: [0.022, 0, 1.605], a: 0.075, b: 0.064, w: H, m: SKIN },
-      { at: [0.012, 0, 1.640], a: 0.087, b: 0.0715, w: H, m: SKIN },
-      { at: [0.006, 0, 1.680], a: 0.092, b: 0.074, w: H, m: SKIN },
-      { at: [0.000, 0, 1.720], a: 0.097, b: 0.0765, w: H, m: SKIN },
+      { at: [0.054, 0, 1.566], a: 0.014, b: 0.016, w: H, m: SKIN },
+      { at: [0.044, 0, 1.574], a: 0.041, b: 0.038, w: H, m: SKIN },
+      { at: [0.026, 0, 1.600], a: 0.069, b: 0.058, w: H, m: SKIN },
+      { at: [0.012, 0, 1.634], a: 0.085, b: 0.0685, w: H, m: SKIN },
+      { at: [0.006, 0, 1.668], a: 0.091, b: 0.0735, w: H, m: SKIN },
+      { at: [0.000, 0, 1.690], a: 0.0935, b: 0.0735, w: H, m: SKIN },
+      { at: [0.000, 0, 1.722], a: 0.096, b: 0.0755, w: H, m: SKIN },
       { at: [-0.004, 0, 1.755], a: 0.093, b: 0.074, w: H, m: SKIN },
       { at: [-0.006, 0, 1.783], a: 0.074, b: 0.060, w: H, m: SKIN },
       { at: [-0.006, 0, 1.798], a: 0.040, b: 0.034, w: H, m: SKIN },
       { at: [-0.006, 0, 1.802], a: 0.004, b: 0.004, w: H, m: SKIN },
-    ], 20, 2, { square: 2.15 });
+    ], 22, 2, { square: 2.15 });
     // Nose
     tube([
-      { at: [0.094, 0, 1.640], a: 0.004, b: 0.006, w: H, m: SKIN },
-      { at: [0.098, 0, 1.648], a: 0.017, b: 0.016, w: H, m: SKIN },
-      { at: [0.096, 0, 1.665], a: 0.012, b: 0.010, w: H, m: SKIN },
-      { at: [0.090, 0, 1.690], a: 0.007, b: 0.007, w: H, m: SKIN },
+      { at: [0.090, 0, 1.640], a: 0.004, b: 0.007, w: H, m: SKIN },
+      { at: [0.093, 0, 1.647], a: 0.016, b: 0.0145, w: H, m: SKIN },
+      { at: [0.092, 0, 1.660], a: 0.013, b: 0.0095, w: H, m: SKIN },
+      { at: [0.088, 0, 1.690], a: 0.007, b: 0.007, w: H, m: SKIN },
     ], 8, 2);
     // Hair lies over the skull; the shader lifts it by the length of the hair.
     tube([
-      { at: [-0.040, 0, 1.618], a: 0.030, b: 0.052, w: H, m: HAIR },
-      { at: [-0.034, 0, 1.650], a: 0.052, b: 0.0705, w: H, m: HAIR },
-      { at: [-0.028, 0, 1.690], a: 0.068, b: 0.0775, w: H, m: HAIR },
-      { at: [-0.008, 0, 1.728], a: 0.092, b: 0.0795, w: H, m: HAIR },
+      { at: [-0.030, 0, 1.612], a: 0.040, b: 0.050, w: H, m: HAIR },
+      { at: [-0.014, 0, 1.640], a: 0.063, b: 0.068, w: H, m: HAIR },
+      { at: [-0.006, 0, 1.670], a: 0.083, b: 0.0742, w: H, m: HAIR },
+      { at: [-0.002, 0, 1.700], a: 0.0935, b: 0.0755, w: H, m: HAIR },
+      { at: [-0.004, 0, 1.728], a: 0.0965, b: 0.0775, w: H, m: HAIR },
       { at: [-0.004, 0, 1.758], a: 0.0975, b: 0.0775, w: H, m: HAIR },
       { at: [-0.006, 0, 1.787], a: 0.079, b: 0.0635, w: H, m: HAIR },
       { at: [-0.006, 0, 1.803], a: 0.043, b: 0.036, w: H, m: HAIR },
@@ -3855,50 +4096,49 @@ window.Scene3D = (function () {
     ], 20, 2, { square: 2.15, caps: [false, true] });
     // Shorts: the seat
     tube([
-      { at: [0, 0, 0.80], a: 0.05, b: 0.05, w: P, m: SHORTS },
-      { at: [-0.004, 0, 0.83], a: 0.092, b: 0.130, w: P, m: SHORTS, back: 0.12 },
-      { at: [-0.004, 0, 0.88], a: 0.106, b: 0.160, w: P, m: SHORTS, back: 0.18 },
-      { at: [0, 0, 0.95], a: 0.104, b: 0.160, w: P, m: SHORTS, back: 0.08 },
-      { at: [0, 0, 1.02], a: 0.096, b: 0.148, w: P, m: SHORTS },
-    ], 20, 2, { square: 2.3 });
+      { at: [0, 0, 0.785], a: 0.05, b: 0.05, w: P, m: SHORTS },
+      { at: [-0.002, 0, 0.81], a: 0.098, b: 0.120, w: P, m: SHORTS, back: 0.06 },
+      { at: [-0.002, 0, 0.86], a: 0.108, b: 0.156, w: P, m: SHORTS, back: 0.12 },
+      { at: [0, 0, 0.93], a: 0.098, b: 0.150, w: P, m: SHORTS, back: 0.08 },
+      { at: [0, 0, 0.99], a: 0.090, b: 0.138, w: P, m: SHORTS },
+    ], 22, 2, { square: 2.3 });
 
     for (const [side, s] of [["L", -1], ["R", 1]]) {
-      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.6, pelvis: 0.4 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
+      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.45, pelvis: 0.55 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
       const T7 = { ["thigh" + side]: 0.82, ["shin" + side]: 0.18 }, L7 = { ["thigh" + side]: 0.15, ["shin" + side]: 0.85 };
       const L = { ["shin" + side]: 1 }, A = { ["shin" + side]: 0.5, ["foot" + side]: 0.5 }, F = { ["foot" + side]: 1 }, FT = { ["foot" + side]: 0.5, ["toe" + side]: 0.5 };
       const O = { ["toe" + side]: 1 }, y = s * HIP;
       // Leg: thigh, knee, calf. From the sock on it is a little thicker.
       tube([
-        { at: [0.008, y, 0.76], a: 0.080, b: 0.076, w: T, m: SKIN },
-        { at: [0.010, y, 0.70], a: 0.085, b: 0.080, w: T, m: SKIN, back: -0.05 },
-        { at: [0.010, y, 0.62], a: 0.073, b: 0.070, w: T, m: SKIN },
-        { at: [0.008, y, 0.565], a: 0.061, b: 0.060, w: T7, m: SKIN },
-        { at: [0.010, y, 0.52], a: 0.059, b: 0.057, w: K, m: SKIN, back: -0.12 },
-        { at: [0.004, y, 0.475], a: 0.050, b: 0.051, w: L7, m: SKIN },
-        { at: [0.000, y, 0.430], a: 0.049, b: 0.050, w: L, m: SKIN },
-      ], 14, 2, { caps: [false, false] });
+        { at: [0.008, y, 0.78], a: 0.088, b: 0.084, w: T, m: SKIN },
+        { at: [0.012, y, 0.70], a: 0.090, b: 0.086, w: T, m: SKIN, back: -0.08 },
+        { at: [0.012, y, 0.63], a: 0.079, b: 0.076, w: T, m: SKIN, back: -0.05 },
+        { at: [0.010, y, 0.575], a: 0.066, b: 0.064, w: T7, m: SKIN },
+        { at: [0.013, y, 0.525], a: 0.062, b: 0.059, w: K, m: SKIN, back: -0.12 },
+        { at: [0.006, y, 0.480], a: 0.054, b: 0.055, w: L7, m: SKIN },
+        { at: [0.002, y, 0.430], a: 0.050, b: 0.051, w: L, m: SKIN },
+      ], 16, 2, { caps: [false, false] });
       tube([
-        { at: [0.000, y, 0.452], a: 0.047, b: 0.048, w: L, m: TRIM },
-        { at: [0.000, y, 0.458], a: 0.054, b: 0.055, w: L, m: TRIM },
-        { at: [0.000, y, 0.440], a: 0.056, b: 0.057, w: L, m: TRIM },
-        { at: [0.000, y, 0.425], a: 0.056, b: 0.057, w: L, m: SOCKS, back: 0.12 },
-        { at: [-0.002, y, 0.375], a: 0.056, b: 0.060, w: L, m: SOCKS, back: 0.36 },
-        { at: [-0.002, y, 0.320], a: 0.053, b: 0.057, w: L, m: SOCKS, back: 0.36 },
-        { at: [-0.002, y, 0.250], a: 0.048, b: 0.048, w: L, m: SOCKS, back: 0.14 },
-        { at: [-0.004, y, 0.170], a: 0.041, b: 0.039, w: L, m: SOCKS },
-        { at: [-0.006, y, 0.115], a: 0.040, b: 0.037, w: A, m: SOCKS },
+        { at: [0.003, y, 0.452], a: 0.046, b: 0.047, w: L, m: TRIM },
+        { at: [0.003, y, 0.464], a: 0.0585, b: 0.0590, w: L, m: TRIM },
+        { at: [0.002, y, 0.440], a: 0.0565, b: 0.0580, w: L, m: SOCKS, back: 0.08 },
+        { at: [-0.001, y, 0.385], a: 0.054, b: 0.0595, w: L, m: SOCKS, back: 0.36 },
+        { at: [-0.002, y, 0.335], a: 0.052, b: 0.0575, w: L, m: SOCKS, back: 0.40 },
+        { at: [-0.002, y, 0.265], a: 0.046, b: 0.047, w: L, m: SOCKS, back: 0.20 },
+        { at: [-0.004, y, 0.180], a: 0.038, b: 0.036, w: L, m: SOCKS, back: 0.05 },
+        { at: [-0.006, y, 0.115], a: 0.038, b: 0.034, w: A, m: SOCKS },
         { at: [-0.006, y, 0.065], a: 0.042, b: 0.034, w: F, m: SOCKS },
       ], 14, 2, { caps: [false, false] });
       // Leg of the shorts, open at the bottom
       tube([
         { at: [0.000, y * 0.90, 0.90], a: 0.080, b: 0.066, w: P, m: SHORTS },
-        { at: [0.000, y * 1.0, 0.85], a: 0.106, b: 0.090, w: TP, m: SHORTS, back: 0.10 },
-        { at: [0.004, y * 1.05, 0.77], a: 0.111, b: 0.098, w: T, m: SHORTS, back: 0.04 },
-        { at: [0.008, y * 1.08, 0.70], a: 0.109, b: 0.101, w: T, m: SHORTS },
-        { at: [0.010, y * 1.09, 0.645], a: 0.110, b: 0.103, w: T, m: SHORTS },
-        { at: [0.010, y * 1.09, 0.632], a: 0.109, b: 0.102, w: T, m: SHORTS },
-        { at: [0.008, y * 1.06, 0.66], a: 0.090, b: 0.086, w: T, m: SHORTS },
-      ], 16, 2, { square: 2.2, caps: [false, false] });
+        { at: [0.000, y * 1.0, 0.84], a: 0.102, b: 0.088, w: TP, m: SHORTS, back: 0.10 },
+        { at: [0.004, y * 1.05, 0.78], a: 0.115, b: 0.100, w: T, m: SHORTS, back: 0.06, wave: 0.006 },
+        { at: [0.008, y * 1.08, 0.70], a: 0.114, b: 0.105, w: T, m: SHORTS, wave: 0.018 },
+        { at: [0.010, y * 1.10, 0.640], a: 0.116, b: 0.108, w: T, m: SHORTS, wave: 0.028 },
+        { at: [0.010, y * 1.10, 0.628], a: 0.114, b: 0.106, w: T, m: SHORTS, wave: 0.028 },
+        { at: [0.008, y * 1.06, 0.66], a: 0.096, b: 0.092, w: T, m: SHORTS },
+      ], 18, 2, { square: 2.2, caps: [false, false] });
       // Boot along the foot, and its sole
       tube([
         { at: [-0.078, y, 0.050], a: 0.010, b: 0.010, w: F, m: BOOTS },
@@ -3923,39 +4163,40 @@ window.Scene3D = (function () {
       const W = { ["fore" + side]: 1 }, WH = { ["fore" + side]: 0.5, ["hand" + side]: 0.5 }, D = { ["hand" + side]: 1 }, x = s * SHOULDER;
       const elbow = 1.45 - UPPER, wrist = elbow - FORE;
       tube([
-        { at: [0, x, 1.38], a: 0.050, b: 0.045, w: U, m: SLEEVE },
-        { at: [0.005, x, 1.30], a: 0.051, b: 0.044, w: U, m: SLEEVE },
-        { at: [0.003, x, 1.22], a: 0.044, b: 0.039, w: U, m: SLEEVE },
-        { at: [0, x, elbow], a: 0.038, b: 0.037, w: E, m: SLEEVE },
-        { at: [0.003, x, elbow - 0.06], a: 0.043, b: 0.039, w: W, m: SLEEVE },
-        { at: [0.002, x, elbow - 0.13], a: 0.036, b: 0.032, w: W, m: SLEEVE },
-        { at: [0, x, wrist + 0.03], a: 0.026, b: 0.021, w: W, m: SLEEVE },
-        { at: [0, x, wrist], a: 0.026, b: 0.020, w: WH, m: SLEEVE },
+        { at: [0, x, 1.38], a: 0.054, b: 0.047, w: U, m: SLEEVE },
+        { at: [0.007, x, 1.29], a: 0.054, b: 0.046, w: U, m: SLEEVE },
+        { at: [0.004, x, 1.215], a: 0.047, b: 0.041, w: U, m: SLEEVE },
+        { at: [0, x, elbow], a: 0.040, b: 0.039, w: E, m: SLEEVE },
+        { at: [0.005, x, elbow - 0.055], a: 0.046, b: 0.041, w: W, m: SLEEVE },
+        { at: [0.004, x, elbow - 0.12], a: 0.039, b: 0.034, w: W, m: SLEEVE },
+        { at: [0.001, x, wrist + 0.035], a: 0.028, b: 0.022, w: W, m: SLEEVE },
+        { at: [0, x, wrist], a: 0.027, b: 0.021, w: WH, m: SLEEVE },
       ], 12, 2, { caps: [false, false] });
       // Sleeve with the round of the shoulder
       tube([
-        { at: [-0.008, x * 0.80, 1.490], a: 0.012, b: 0.012, w: C, m: SHIRT },
-        { at: [-0.010, x * 0.84, 1.476], a: 0.050, b: 0.040, w: UC, m: SHIRT },
-        { at: [-0.006, x * 0.94, 1.448], a: 0.066, b: 0.058, w: UC, m: SHIRT },
-        { at: [0, x * 1.00, 1.40], a: 0.069, b: 0.060, w: U, m: SHIRT },
-        { at: [0, x * 1.02, 1.32], a: 0.065, b: 0.058, w: U, m: SHIRT },
-        { at: [0, x * 1.03, 1.245], a: 0.066, b: 0.060, w: U, m: TRIM },
-        { at: [0, x * 1.03, 1.228], a: 0.065, b: 0.059, w: U, m: TRIM },
-        { at: [0, x * 1.02, 1.250], a: 0.053, b: 0.047, w: U, m: SHIRT },
-      ], 14, 2, { caps: [true, false] });
+        { at: [-0.010, x * 0.74, 1.474], a: 0.012, b: 0.012, w: C, m: SHIRT },
+        { at: [-0.010, x * 0.82, 1.462], a: 0.050, b: 0.040, w: UC, m: SHIRT },
+        { at: [-0.006, x * 0.93, 1.436], a: 0.066, b: 0.058, w: UC, m: SHIRT },
+        { at: [0, x * 1.00, 1.39], a: 0.070, b: 0.062, w: U, m: SHIRT },
+        { at: [0.002, x * 1.02, 1.31], a: 0.068, b: 0.060, w: U, m: SHIRT, wave: 0.012 },
+        { at: [0.002, x * 1.03, 1.225], a: 0.070, b: 0.063, w: U, m: TRIM, wave: 0.03 },
+        { at: [0.002, x * 1.03, 1.208], a: 0.069, b: 0.062, w: U, m: TRIM, wave: 0.03 },
+        { at: [0.002, x * 1.02, 1.232], a: 0.057, b: 0.050, w: U, m: SHIRT },
+      ], 16, 2, { caps: [true, false] });
       // Hand, the fingers a little bent, and the thumb
       tube([
-        { at: [0, x, wrist + 0.012], a: 0.024, b: 0.017, w: WH, m: GLOVES },
-        { at: [0.002, x, wrist - 0.03], a: 0.038, b: 0.015, w: D, m: GLOVES },
-        { at: [0.004, x, wrist - 0.075], a: 0.041, b: 0.015, w: D, m: GLOVES },
-        { at: [0.004, x - s * 0.008, wrist - 0.115], a: 0.036, b: 0.013, w: D, m: GLOVES },
-        { at: [0.002, x - s * 0.026, wrist - 0.148], a: 0.028, b: 0.011, w: D, m: GLOVES },
-        { at: [0.000, x - s * 0.036, wrist - 0.160], a: 0.012, b: 0.006, w: D, m: GLOVES },
+        { at: [0, x, wrist + 0.012], a: 0.025, b: 0.018, w: WH, m: GLOVES },
+        { at: [0.002, x, wrist - 0.03], a: 0.038, b: 0.016, w: D, m: GLOVES },
+        { at: [0.004, x - s * 0.001, wrist - 0.075], a: 0.042, b: 0.016, w: D, m: GLOVES },
+        { at: [0.003, x - s * 0.009, wrist - 0.104], a: 0.039, b: 0.017, w: D, m: GLOVES },
+        { at: [0.001, x - s * 0.030, wrist - 0.124], a: 0.035, b: 0.018, w: D, m: GLOVES },
+        { at: [-0.001, x - s * 0.046, wrist - 0.116], a: 0.029, b: 0.012, w: D, m: GLOVES },
+        { at: [-0.001, x - s * 0.050, wrist - 0.104], a: 0.018, b: 0.006, w: D, m: GLOVES },
       ], 10, 2, { square: 2.5 });
       tube([
         { at: [0.026, x, wrist - 0.022], a: 0.012, b: 0.012, w: D, m: GLOVES },
-        { at: [0.046, x - s * 0.006, wrist - 0.055], a: 0.011, b: 0.011, w: D, m: GLOVES },
-        { at: [0.052, x - s * 0.012, wrist - 0.090], a: 0.007, b: 0.007, w: D, m: GLOVES },
+        { at: [0.045, x - s * 0.010, wrist - 0.053], a: 0.011, b: 0.011, w: D, m: GLOVES },
+        { at: [0.043, x - s * 0.026, wrist - 0.080], a: 0.009, b: 0.008, w: D, m: GLOVES },
       ], 6, 2);
       // Ear
       tube([
@@ -3976,6 +4217,31 @@ window.Scene3D = (function () {
     }
     return { pos: new Float32Array(pos), normal, bone: new Uint8Array(bone), weight: new Float32Array(weight), kind: new Uint8Array(kind),
              index: new Uint16Array(index) };
+  }
+
+  // What throws the shadows: the same man out of a few six-sided pieces, one for each bone. Shadows
+  // are soft and there are four of each, so nobody sees the difference, and drawing takes less time.
+  function castMesh() {
+    const pos = [], normal = [], bone = [], index = [];
+    const piece = (name, low, high, y, a1, b1, a2, b2, x = 0) => {
+      const start = pos.length / 3;
+      for (const [z, a, b] of [[low, a1, b1], [high, a2, b2]]) for (let k = 0; k < 6; k++) {
+        const t = k * Math.PI / 3;
+        pos.push(x + a * Math.cos(t), y + b * Math.sin(t), z); normal.push(0, 0, 1); bone.push(B[name], B[name]);
+      }
+      for (let k = 0; k < 6; k++) { const n = (k + 1) % 6; index.push(start + k, start + n, start + 6 + k, start + n, start + 6 + n, start + 6 + k); }
+      for (let k = 1; k < 5; k++) index.push(start, start + k, start + k + 1, start + 6, start + 6 + k, start + 7 + k);
+    };
+    piece("pelvis", 0.78, 1.04, 0, 0.11, 0.17, 0.11, 0.17); piece("spine", 1.0, 1.22, 0, 0.11, 0.17, 0.12, 0.18);
+    piece("chest", 1.18, 1.50, 0, 0.12, 0.18, 0.09, 0.16); piece("head", 1.50, 1.80, 0, 0.07, 0.06, 0.08, 0.07);
+    for (const [side, s] of [["L", -1], ["R", 1]]) {
+      const y = s * HIP, x = s * SHOULDER, elbow = 1.45 - UPPER, wrist = elbow - FORE;
+      piece("thigh" + side, 0.50, 0.93, y, 0.06, 0.06, 0.10, 0.09); piece("shin" + side, 0.07, 0.54, y, 0.04, 0.04, 0.06, 0.06);
+      piece("foot" + side, 0.0, 0.10, y, 0.11, 0.045, 0.06, 0.04, 0.03); piece("toe" + side, 0.0, 0.05, y, 0.08, 0.05, 0.06, 0.04, 0.12);
+      piece("arm" + side, elbow - 0.02, 1.48, x, 0.045, 0.045, 0.06, 0.06); piece("fore" + side, wrist, elbow + 0.02, x, 0.028, 0.025, 0.042, 0.04);
+      piece("hand" + side, wrist - 0.16, wrist, x, 0.03, 0.015, 0.03, 0.02);
+    }
+    return { pos: new Float32Array(pos), normal: new Float32Array(normal), bone: new Uint8Array(bone), index: new Uint16Array(index) };
   }
 
   // ── Pose → bones ─────────────────────────────────────────────────
@@ -4011,7 +4277,7 @@ window.Scene3D = (function () {
       return place[name].map((x, k) => x + d[k]);
     };
     const lean = pose.lean || 0, twist = pose.twist || 0;
-    set("pelvis", [0, 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
+    set("pelvis", [0, pose.shift || 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
     set("spine", from("pelvis", REST.spine), mul(yaw((pose.pelvis || 0) * 0.4 + twist * 0.4), mul(forward(lean * 0.8), sideways(-(pose.tilt || 0) * 0.5))));
     set("chest", from("spine", REST.chest), mul(yaw(twist), mul(forward(lean * 1.12), sideways(-(pose.tilt || 0) * 0.7))));
     // The head stays level.
@@ -4021,16 +4287,18 @@ window.Scene3D = (function () {
       const thigh = hanging(leg.thigh, leg.out || 0), shin = hanging(leg.thigh - leg.knee, leg.out || 0);
       set("thigh" + side, from("pelvis", REST["thigh" + side]), thigh);
       set("shin" + side, from("thigh" + side, REST["shin" + side]), shin);
-      const foot = mul(yaw(s * 0.12), forward(leg.foot || 0));
+      // On the ground the foot stays where it is while the body turns and leans over it.
+      const flat = mul(sideways(-(leg.flat || 0) * (pose.sway || 0)), yaw(s * 0.12 + (leg.turn || 0)));
+      const foot = mul(flat, forward(leg.foot || 0));
       set("foot" + side, from("shin" + side, REST["foot" + side]), foot);
       // The toes stay flat while the heel is already up.
       const bent = clamp(leg.foot || 0, 0, 0.55) * clamp(1.6 - Math.abs(leg.knee), 0, 1);
-      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(yaw(s * 0.12), forward((leg.foot || 0) - bent)));
+      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(flat, forward((leg.foot || 0) - bent)));
 
       const arm = pose.arms[i], round = yaw(twist), out_ = arm.out || 0, bend = 0.5 * lean;
       const fore = arm.fore !== undefined ? arm.fore : arm.inward ? -arm.inward : out_ * 0.6;
       set("arm" + side, from("chest", REST["arm" + side]), mul(round, hanging(arm.up - bend * 0.3, out_ * s)));
-      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, hanging(arm.up + arm.elbow - bend * 0.3, fore * s)));
+      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, mul(yaw(-s * (arm.across || 0)), hanging(arm.up + arm.elbow - bend * 0.3, fore * s))));
       set("hand" + side, from("fore" + side, REST["hand" + side]), mul(turn["fore" + side], forward(-0.12)));
     });
     BONES.forEach((name, i) => {
@@ -4052,32 +4320,51 @@ window.Scene3D = (function () {
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
     float fbm(vec2 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.1 + 7.0) + 0.2 * noise(p * 4.3 + 19.0); }`;
-  // Light of a bright afternoon: the sun from the camera's left, blue sky, green from below.
+  // An evening match: white floodlights (uSun is the strongest of them), a dark sky, a little green from below.
+  // Masts around the ground: where the light comes from, and its part of all light. The first is the strongest.
+  const LAMPS = [[-0.55, 0.62, 0.80, 0.34], [0.78, 0.46, 0.86, 0.28], [-0.66, -0.62, 0.88, 0.20], [0.52, -0.76, 0.84, 0.18]]
+    .map(([x, y, z, much]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l, much]; });
   const LIGHT = `
-    uniform vec3 uSun; uniform vec3 uEye; uniform mat4 uShade; uniform highp sampler2DShadow uShadow;
-    const vec3 SUN = vec3(2.05, 1.92, 1.68), SKY = vec3(0.46, 0.53, 0.64), GRASS = vec3(0.15, 0.20, 0.11);
-    float lit(vec3 p, float bias) {
-      vec4 q = uShade * vec4(p, 1.0); vec3 s = q.xyz * 0.5 + 0.5;
-      if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
-      float sum = 0.0; vec2 one = 1.0 / vec2(textureSize(uShadow, 0));
-      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sum += texture(uShadow, vec3(s.xy + vec2(i, j) * one, s.z - bias));
-      return sum / 9.0;
+    uniform vec3 uSun; uniform vec3 uEye; uniform vec4 uLamp[4]; uniform mat4 uShade[4]; uniform highp sampler2DShadow uShadow; uniform float uSoft;
+    const vec3 SUN = vec3(1.92, 1.94, 1.90), SKY = vec3(0.47, 0.50, 0.55), GRASS = vec3(0.13, 0.16, 0.09);
+    // How much of lamp i arrives. The shadow map holds the view of each lamp in a quarter of its own.
+    float lit(int i, vec3 p, float bias) {
+      vec3 q = (uShade[i] * vec4(p, 1.0)).xyz;
+      if (max(abs(q.x), abs(q.y)) > 0.97) return 1.0;
+      vec3 at = vec3((q.xy * 0.5 + 0.5 + vec2(i & 1, i >> 1)) * 0.5, q.z * 0.5 + 0.5 - bias); float a = uSoft, b = 0.4 * uSoft;
+      return 0.25 * (texture(uShadow, at + vec3(a, b, 0.0)) + texture(uShadow, at + vec3(-b, a, 0.0)) + texture(uShadow, at + vec3(-a, -b, 0.0)) + texture(uShadow, at + vec3(b, -a, 0.0)));
+    }
+    float lit(vec3 p, float bias) { return lit(0, p, bias); }
+    // All lamps on a surface; day is what arrives of the strongest one.
+    float lamps(vec3 n, float soft, float day) {
+      float sum = 0.0;
+      for (int i = 0; i < 4; i++) sum += uLamp[i].w * max(0.0, (dot(n, uLamp[i].xyz) + soft) / (1.0 + soft)) * (i == 0 ? day : 1.0);
+      return 1.25 * sum;
     }
     vec3 paint(vec3 c) { return pow(c, vec3(2.2)); }
     vec3 show(vec3 c) { c *= 0.80; c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
-    vec3 haze(vec3 c, float far) { return mix(c, vec3(0.42, 0.52, 0.62), 0.55 * (1.0 - exp(-max(0.0, far - 60.0) / 260.0))); }`;
+    vec3 haze(vec3 c, float far) { return mix(c, vec3(0.13, 0.16, 0.19), 0.40 * (1.0 - exp(-max(0.0, far - 60.0) / 260.0))); }`;
+
+  // How high the hair begins: on the forehead, down to the ear, round it and down to the neck. `line` is that of the man.
+  const HAIRLINE = `
+    float hairline(vec3 p, float line) {
+      float front = smoothstep(0.018, 0.062, p.x), back = smoothstep(-0.012, -0.038, p.x);
+      return line + 0.040 * front - 0.030 * (1.0 - front) - 0.043 * back + 0.10 * front * max(0.0, abs(p.y) - 0.045);
+    }`;
 
   const BODY_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec2 aBone;
     layout(location = 3) in vec2 aWeight; layout(location = 4) in uint aKind;
     uniform mat4 uView; uniform vec4 uBones[${BONES.length * 3}]; uniform float uHair; uniform float uTime; uniform float uSpeed;
+    uniform float uHairline;
     out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind;
+    ${HAIRLINE}
     void main() {
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
-      if (aKind == ${HAIR}u) p += n * uHair * (0.8 + 0.5 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0));
+      if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
       // Loose cloth moves with the speed.
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
-        float loose = aKind == ${SHORTS}u || aPos.z < 0.7 ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
+        float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
         p += n * loose * (0.004 + 0.0022 * uSpeed) * sin(uTime * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
         p.x -= loose * 0.0022 * uSpeed;
       }
@@ -4092,9 +4379,9 @@ window.Scene3D = (function () {
     }`;
   const BODY_F = `${COMMON}
     in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind;
-    uniform vec3 uColour[10]; uniform sampler2D uPrint; uniform vec4 uCell; uniform vec3 uInk; uniform float uHairline;
+    uniform vec3 uColour[10]; uniform sampler2D uPrint; uniform vec4 uCell; uniform vec3 uInk; uniform float uHairline; uniform float uBeard;
     out vec4 colour;
-    ${NOISE}${LIGHT}
+    ${NOISE}${LIGHT}${HAIRLINE}
     void main() {
       vec3 base = paint(uColour[vKind]), n = normalize(vNormal), look = normalize(uEye - vPos);
       if (dot(n, look) < 0.0) n = -n;
@@ -4119,24 +4406,37 @@ window.Scene3D = (function () {
         }
       }
       if (vKind == ${SKIN}u) {
-        soft = 0.35; gloss = 0.10; rough = 26.0;
+        soft = 0.35; gloss = 0.07; rough = 22.0;
         if (vRest.z > 1.555 && vRestN.x > -0.2) {
           vec3 hair = paint(uColour[${HAIR}]);
           float s = abs(vRest.y), z = vRest.z;
           float brow = smoothstep(0.0045, 0.002, abs(z - 1.7055 + 6.0 * (s - 0.032) * (s - 0.032))) * step(0.014, s) * step(s, 0.050);
           base = mix(base, hair, 0.8 * brow);
-          vec2 eye = vec2((s - 0.032) / 0.0135, (z - 1.6885) / 0.0062);
+          vec2 eye = vec2((s - 0.031) / 0.0125, (z - 1.6875 - 0.05 * (s - 0.031)) / 0.0050);
           float open = smoothstep(1.15, 0.85, length(eye));
-          vec3 ball = mix(vec3(0.82), vec3(0.05, 0.035, 0.03), smoothstep(0.62, 0.45, length(vec2((s - 0.032) / 0.0105, (z - 1.6885) / 0.0085))));
+          vec3 ball = mix(vec3(0.50, 0.48, 0.46), vec3(0.030, 0.020, 0.016), smoothstep(0.64, 0.46, length(vec2((s - 0.0305) / 0.0105, (z - 1.6880) / 0.0085))));
+          // Eyes lie deep, under the brows and beside the nose.
+          base *= 1.0 - 0.34 * smoothstep(1.0, 0.2, length(vec2((s - 0.029) / 0.024, (z - 1.6930) / 0.0145)));
           base = mix(base, ball, open);
-          base = mix(base, base * vec3(0.62, 0.36, 0.34), smoothstep(0.0055, 0.002, abs(z - 1.6215 - 2.5 * s * s)) * step(s, 0.026));
-          base *= 1.0 - 0.18 * smoothstep(0.02, 0.0, abs(z - 1.698)) * step(s, 0.055);       // under the brow
+          base = mix(base, base * 0.22, smoothstep(0.0024, 0.0008, abs(z - 1.6920 + 22.0 * (s - 0.031) * (s - 0.031))) * step(abs(s - 0.031), 0.0135));
+          base = mix(base, base * vec3(0.70, 0.44, 0.42), smoothstep(0.0062, 0.002, abs(z - 1.6190 - 2.0 * s * s)) * smoothstep(0.026, 0.018, s));
+          base = mix(base, base * 0.45, smoothstep(0.0016, 0.0005, abs(z - 1.6195 - 1.5 * s * s)) * step(s, 0.022));
+          base *= 1.0 - 0.16 * smoothstep(0.012, 0.0, abs(z - 1.6085)) * smoothstep(0.022, 0.008, s);
+        }
+        // Beard: along the jaw, round the mouth and up to the ears.
+        if (vRest.z < 1.665 && vRest.z > 1.555 && vRest.x > -0.015 && length(vRest.xy + vec2(0.008, 0.0)) > 0.0655) {
+          float s = abs(vRest.y), jaw = smoothstep(0.012, -0.016, vRest.z - 1.612 - 0.85 * max(0.0, s - 0.022)), lip = smoothstep(0.0055, 0.003, abs(vRest.z - 1.6310)) * smoothstep(0.030, 0.022, s);
+          base = mix(base, paint(uColour[${HAIR}]), uBeard * max(jaw * smoothstep(0.0045, 0.0075, abs(vRest.z - 1.6195) + 0.35 * max(0.0, s - 0.018)), 0.8 * lip) * (0.75 + 0.5 * noise(vRest.yz * 700.0)));
         }
         // Short hair starts here, before the longer hair above it.
-        if (vRest.z > 1.62) base = mix(base, paint(uColour[${HAIR}]), smoothstep(uHairline - 0.006, uHairline + 0.006, vRest.z - 0.8 * max(0.0, vRest.x) + 0.7 * max(0.0, -vRest.x)));
+        float over = vRest.z - hairline(vRest, uHairline);
+        if (vRest.z > 1.60) base = mix(base, paint(uColour[${HAIR}]), 0.85 * smoothstep(-0.006, 0.010, over));
       }
       if (vKind == ${HAIR}u) {
-        if (vRest.z - 0.8 * max(0.0, vRest.x) + 0.7 * max(0.0, -vRest.x) < uHairline) discard;
+        float over = vRest.z - hairline(vRest, uHairline);
+        if (over < 0.006 * noise(vRest.xy * 260.0)) discard;
+        // Shorn at the sides, so that the skin shows through
+        base = mix(paint(uColour[${SKIN}]), base, clamp(0.55 + over / 0.035, 0.0, 1.0));
         n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(vRest.xz * 420.0), noise(vRest.xy * 420.0)) - 0.5));
         gloss = 0.05; rough = 10.0;
       }
@@ -4144,12 +4444,12 @@ window.Scene3D = (function () {
       if (vKind == ${BOOTS}u) { gloss = 0.5; rough = 60.0; }
       // Darker where body parts meet: under the arms, between the legs, under the chin.
       float shade = 1.0;
-      if (vKind == ${SHIRT}u && abs(vRest.y) > 0.13 && vRest.z < 1.42 && vRest.z > 1.1) shade *= 0.86;
+      if (vKind == ${SHIRT}u) shade *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(vRest.y) - 0.175)) * smoothstep(1.43, 1.36, vRest.z) * smoothstep(1.05, 1.2, vRest.z);
       if (vRest.z < 0.86 && vRest.z > 0.45) shade *= 0.80 + 0.20 * smoothstep(0.0, 0.06, abs(vRest.y));
+      if (vKind == ${SHORTS}u) shade *= 1.0 - 0.30 * smoothstep(0.88, 0.92, vRest.z);        // under the shirt
       if (vKind == ${SKIN}u && vRest.z > 1.47) shade *= 1.0 - 0.28 * smoothstep(1.47, 1.55, vRest.z) * (1.0 - smoothstep(1.575, 1.615, vRest.z));
-      if (vKind == ${SKIN}u && vRest.z > 0.60 && vRest.z < 0.82) shade *= 0.55;
-      float day = lit(vPos + n * 0.02, 0.0012), face = dot(n, uSun);
-      float direct = max(0.0, (face + soft) / (1.0 + soft)) * day;
+      if (vKind == ${SKIN}u && vRest.z > 0.55 && vRest.z < 0.82) shade *= 1.0 - 0.5 * smoothstep(0.605, 0.645, vRest.z);
+      float day = lit(vPos + n * 0.02, 0.0012), direct = lamps(n, soft, day);
       vec3 around = mix(GRASS, SKY, 0.5 + 0.5 * n.z) * (0.75 + 0.25 * clamp(vPos.z, 0.0, 1.0));
       vec3 half_ = normalize(uSun + look);
       float edge = pow(1.0 - max(0.0, dot(n, look)), 3.0);
@@ -4157,7 +4457,22 @@ window.Scene3D = (function () {
       c += SUN * day * gloss * pow(max(0.0, dot(n, half_)), rough) + SKY * edge * (0.10 + 0.12 * cloth) * shade;
       colour = vec4(show(haze(c, length(uEye - vPos))), 1.0);
     }`;
-  const DEPTH_F = `${COMMON} void main() {}`;
+  // Shadows: everything is drawn once for each lamp, into the quarter of the map that belongs to it.
+  const cast = (more, at) => `${COMMON} layout(location = 0) in vec3 aPos; ${more} uniform mat4 uShade[4]; out vec2 vIn;
+    void main() { vec4 q = uShade[gl_InstanceID] * vec4(${at}, 1.0); vIn = q.xy;
+      gl_Position = vec4(q.xy * 0.5 + vec2(gl_InstanceID & 1, gl_InstanceID >> 1) - 0.5, q.z, 1.0); }`;
+  const CAST_F = `${COMMON} in vec2 vIn; void main() { if (max(abs(vIn.x), abs(vIn.y)) > 0.995) discard; }`;
+  const BODY_CAST_V = cast(`layout(location = 2) in uvec2 aBone; uniform vec4 uBones[${BONES.length * 3}];
+    vec3 moved() { int a = int(aBone.x) * 3; vec4 h = vec4(aPos, 1.0); return vec3(dot(uBones[a], h), dot(uBones[a + 1], h), dot(uBones[a + 2], h)); }`, "moved()");
+  const THING_CAST_V = cast("", "aPos"), BALL_CAST_V = cast("uniform vec3 uAt; uniform float uSize;", "uAt + aPos * uSize");
+
+  // Where a boot or the ball is close to the grass no lamp reaches: [x, y, radius, how dark] for each spot.
+  const SPOTS = 96;
+  const SPOT_V = `${COMMON} uniform mat4 uView; uniform vec4 uSpot[${SPOTS}]; out vec2 vAt; flat out float vDark;
+    void main() { vec4 s = uSpot[gl_InstanceID]; vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; vDark = s.w;
+      gl_Position = uView * vec4(s.xy + vAt * s.z, 0.012, 1.0); }`;
+  const SPOT_F = `${COMMON} in vec2 vAt; flat in float vDark; out vec4 colour;
+    void main() { float a = max(0.0, 1.0 - dot(vAt, vAt)); colour = vec4(0.0, 0.0, 0.0, vDark * a * a); }`;
 
   // Flat and simple things: corners with a position, a normal, a place on the surface and a material.
   const THING_V = `${COMMON}
@@ -4181,18 +4496,26 @@ window.Scene3D = (function () {
       float saw = abs(fract(p.x / wide / 2.0) - 0.5) * 2.0, way = smoothstep(0.5 - soft, 0.5 + soft, saw) * 2.0 - 1.0;
       float across = floor(p.y / (size.y / 12.0));
       vec3 look = normalize(uEye - vPos);
-      float sheen = way * (0.075 + 0.05 * abs(look.x)) + 0.012 * (mod(across, 2.0) * 2.0 - 1.0);
-      vec3 grass = mix(vec3(0.045, 0.118, 0.026), vec3(0.064, 0.152, 0.034), 0.5 + 0.5 * way);
-      float close = clamp(1.0 - away / 70.0, 0.0, 1.0);
-      grass *= 1.0 + 0.30 * (fbm(p * 0.35) - 0.5) + sheen;
-      grass *= 1.0 + close * 0.55 * (noise(p * vec2(38.0, 30.0)) - 0.5) + close * close * 0.5 * (noise(p * vec2(140.0, 90.0)) - 0.5);
+      float sheen = way * (0.020 + 0.030 * abs(look.x)) + 0.010 * (mod(across, 2.0) * 2.0 - 1.0);
+      vec3 grass = mix(vec3(0.044, 0.075, 0.024), vec3(0.050, 0.084, 0.027), 0.5 + 0.5 * way);
+      // Never one even green: large dull and fresh areas, tufts, and blades close up. What is finer than a point of the picture is left out.
+      float dot_ = max(fwidth(p.x), fwidth(p.y)), tuft = clamp(1.2 - dot_ / 0.16, 0.0, 1.0), blade = clamp(1.2 - dot_ / 0.035, 0.0, 1.0);
+      float area = fbm(p * 0.16 + 3.0) - 0.5, patch_ = fbm(p * 0.9) - 0.5;
+      grass *= 1.0 + 0.34 * area + 0.20 * patch_ + sheen;
+      grass = mix(grass, grass * vec3(1.30, 1.06, 0.95), clamp(0.5 + 2.2 * area + 1.5 * patch_, 0.0, 1.0) * 0.55);
+      if (tuft > 0.0) grass *= 1.0 + tuft * (0.10 * (noise(p * vec2(5.3, 4.1)) - 0.5) + 0.17 * (noise(vec2(p.x + 0.4 * p.y, p.y - 0.4 * p.x) * 11.0) - 0.5));
+      if (blade > 0.0) grass *= 1.0 + blade * (0.45 * (noise(p * vec2(38.0, 30.0)) - 0.5) + 0.45 * (noise(p * vec2(140.0, 90.0)) - 0.5));
       // Worn in front of the goals and in the middle
       float g = min(length((p - vec2(3.5, size.y * 0.5)) / vec2(3.0, 4.5)), length((p - vec2(size.x - 3.5, size.y * 0.5)) / vec2(3.0, 4.5)));
-      float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, length(p - size * 0.5) / 2.5)) * (0.35 + 0.65 * fbm(p * 2.3));
-      grass = mix(grass, vec3(0.16, 0.17, 0.07), 0.38 * worn);
-      if (edge > 0.0) grass = mix(grass, vec3(0.044, 0.108, 0.028) * (0.9 + 0.2 * fbm(p)), 0.7);
+      float middle = length(p - size * 0.5) / 2.5, spot_ = length((vec2(min(p.x, size.x - p.x), p.y) - vec2(11.0 * k, size.y * 0.5)) / vec2(3.0, 6.0));
+      if (min(min(g / 1.3, middle), spot_ / 1.1) < 1.0) {
+        float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, middle)) * (0.25 + 0.75 * smoothstep(0.30, 0.70, fbm(p * 1.7)));
+        worn = max(worn, 0.30 * smoothstep(1.1, 0.2, spot_) * smoothstep(0.45, 0.75, fbm(p * 1.3 + 5.0)));
+        grass = mix(grass, vec3(0.125, 0.115, 0.054), 0.50 * worn);
+      }
+      if (edge > 0.0) grass = mix(grass, vec3(0.040, 0.078, 0.022) * (0.9 + 0.2 * fbm(p)), 0.7);
       // Around it a strip of artificial grass, then the dark floor in front of the stands
-      if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.075, 0.034), vec3(0.030, 0.036, 0.040), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0) * close);
+      if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.056, 0.026), vec3(0.022, 0.025, 0.028), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0) * tuft);
       if (inside) {
         vec2 q = vec2(min(p.x, size.x - p.x), p.y - size.y * 0.5); float half_ = uField.z * 0.5, w = 0.06, m = 0.0;
         m = max(m, line(edge + 0.06, w));
@@ -4204,15 +4527,16 @@ window.Scene3D = (function () {
         m = max(m, clamp((0.13 - spot) / fwidth(p.y) + 0.5, 0.0, 1.0));
         if (q.x > 16.5 * k) m = max(m, line(spot - 9.15 * k, w));
         m = max(m, line(length(vec2(q.x, min(p.y, size.y - p.y))) - 1.0 * k, w));
-        grass = mix(grass, vec3(0.80, 0.84, 0.80), 0.92 * m);
+        grass = mix(grass, vec3(0.70, 0.73, 0.69), 0.90 * m);
       }
-      float day = lit(vPos, 0.0006);
-      vec3 c = grass * (SUN * uSun.z * mix(0.12, 1.0, day) + SKY * 0.9);
-      c += grass * SUN * day * 0.5 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
+      float day = 0.0;
+      for (int i = 0; i < 4; i++) day += uLamp[i].w * lit(i, vPos, 0.0003);
+      vec3 c = grass * (SUN * 0.92 * day + SKY * 0.35);
+      c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
-  // Stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6)
+  // Stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7)
   const THING_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform float uJoy; uniform sampler2D uBoards;
@@ -4220,26 +4544,31 @@ window.Scene3D = (function () {
     void main() {
       vec3 n = normalize(vNormal), c = vec3(0.3); float away = length(uEye - vPos), day = 1.0, alpha = 1.0; int kind = int(vAt.z + 0.5);
       if (kind == 0) {
-        // Seats of half a metre in rows of 0.8 m, most of them taken.
-        vec2 q = vec2(vAt.x / 0.52, vAt.y / 0.80), cell = floor(q), at = fract(q); float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1);
-        float blur = clamp(fwidth(q.x) * 1.1 - 0.25, 0.0, 1.0), stairs = step(0.955, fract(vAt.x / 14.0 + 0.02));
-        float block = hash(vec2(floor(vAt.x / 14.0), 3.0));
-        vec3 fans = block > 0.86 ? paint(uAway) : paint(uHome), wear = id < 0.40 ? fans : id < 0.58 ? vec3(0.030, 0.035, 0.05) : id < 0.72 ? vec3(0.55, 0.56, 0.58)
-          : 0.5 * vec3(id2, id3, hash(cell + 9.0)) * vec3(0.8, 0.6, 0.7);
-        float hop = uJoy * 0.22 * abs(sin(uTime * 7.0 + id * 6.0)) + 0.03 * sin(uTime * (1.0 + id2) + id * 20.0);
-        vec2 r = at - vec2(0.5 + 0.12 * (id2 - 0.5), 0.30 + hop);
-        float body = smoothstep(0.04, 0.0, length(max(abs(r) - vec2(0.27, 0.24), 0.0)) - 0.08), head = smoothstep(0.16, 0.11, length((r - vec2(0.0, 0.45)) * vec2(1.0, 0.95)));
-        vec3 seat = mix(paint(uHome) * 0.35, vec3(0.05), 0.4), one = mix(seat * (0.6 + 0.4 * at.y), wear, body);
-        one = mix(one, mix(vec3(0.42, 0.25, 0.17), vec3(0.03, 0.02, 0.02), step(0.52, r.y + 0.05 * id)), head);
-        if (id3 > 0.93) one = seat;
-        vec3 mean = mix(seat, 0.40 * fans + vec3(0.075, 0.075, 0.085), 0.72) * (0.92 + 0.16 * id);
+        // Seats of half a metre in rows of 0.8 m, most of them taken. People do not sit in a grid: each is a little
+        // aside, taller or smaller. On a cold evening most wear something dark, the colours of a club come in groups.
+        float row = floor(vAt.y / 0.80); vec2 q = vec2(vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)), vAt.y / 0.80), cell = floor(q), at = fract(q);
+        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0);
+        float blur = clamp(max(fwidth(q.x), fwidth(q.y)) * 1.1 - 0.25, 0.0, 1.0), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
+        float block = hash(vec2(floor(vAt.x / 14.0), 3.0)), group = noise(cell * vec2(0.10, 0.22)), share = block > 0.86 ? 0.34 : 0.06 + 0.36 * group * group;
+        vec3 fans = block > 0.86 ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.34 / (1.0 + 0.9 * much);
+        vec3 dark = mix(vec3(0.016, 0.018, 0.024), vec3(0.060, 0.058, 0.062), id2 * id2) * mix(vec3(1.15, 1.0, 0.85), vec3(0.85, 1.0, 1.35), id3);
+        float pick = hash(cell + 53.3);
+        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.20 * vec3(id2, id3, id4);
+        float hop = uJoy * 0.22 * abs(sin(uTime * 7.0 + id * 6.0)) + 0.03 * sin(uTime * (1.0 + id2) + id * 20.0), tall = 0.85 + 0.3 * id3;
+        vec2 r = (at - vec2(0.5 + 0.26 * (id2 - 0.5), 0.26 + 0.12 * (id4 - 0.5) + hop)) / tall;
+        float body = smoothstep(0.06, 0.0, length(max(abs(r + vec2(0.0, 0.02)) - vec2(0.24 - 0.10 * max(0.0, r.y), 0.22), 0.0)) - 0.09), head = smoothstep(0.15, 0.10, length((r - vec2(0.05 * (id - 0.5), 0.45)) * vec2(1.05, 0.90)));
+        vec3 seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5), one = mix(seat * (0.5 + 0.5 * at.y), wear * (0.65 + 0.7 * at.y), body);
+        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4));
+        one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(0.50 + 0.10 * id, r.y)), head);
+        if (id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(cell.y / 7.0)))) one = seat;
+        // From far away single people melt into a restless dark surface.
+        vec3 mean = (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31));
         c = mix(one, mean, blur);
-        c = mix(c, vec3(0.20, 0.20, 0.21), stairs);
-        // The roof keeps the sun from the upper rows.
-        day = smoothstep(13.0, 9.0, vAt.y) * 0.75 + 0.05;
-        c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8); c *= SUN * 0.42 * day + SKY * 0.55;
+        c = mix(c, vec3(0.055, 0.056, 0.060), stairs);
+        // The lamps are meant for the pitch: the first rows get some of it, the upper ones hardly any.
+        c *= SUN * (0.09 + 0.34 * smoothstep(16.0, 1.0, vAt.y)) + SKY * 0.38;
       } else if (kind == 1 || kind == 2) {
-        c = (kind == 1 ? vec3(0.17, 0.18, 0.20) : vec3(0.30, 0.32, 0.35)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
+        c = (kind == 1 ? vec3(0.055, 0.060, 0.070) : vec3(0.10, 0.11, 0.12)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
         c *= SUN * 0.5 * max(0.0, dot(n, uSun)) + SKY * (0.45 + 0.35 * n.z);
       } else if (kind == 3) {
         vec3 text = texture(uBoards, vec2(fract(vAt.x / 24.0 + uTime * 0.012), vAt.y)).rgb;
@@ -4250,6 +4579,11 @@ window.Scene3D = (function () {
         vec2 q = vAt.xy / 0.13, f = fwidth(q), d = abs(fract(q) - 0.5);
         vec2 thread = clamp((d - 0.5 + 0.075) / f + 0.5, 0.0, 1.0) * min(vec2(1.0), 0.16 / f + 0.12);
         alpha = max(thread.x, thread.y) * 0.85; c = vec3(1.25);
+      } else if (kind == 7) {
+        // One colour for each piece: red, green and blue in 64 steps each, or a team's when negative
+        int whole = int(vAt.x + 0.5); vec3 own = vec3(whole >> 12, (whole >> 6) & 63, whole & 63) / 63.0;
+        c = vAt.x < -1.5 ? paint(uAway) * 0.45 : vAt.x < -0.5 ? paint(uHome) * 0.45 : own * own;
+        c *= SUN * 0.75 * lamps(n, 0.3, 1.0) + SKY * (0.35 + 0.25 * n.z);
       } else {
         c = mix(vec3(0.75, 0.55, 0.02), vec3(0.75, 0.05, 0.03), step(0.5, vAt.x)) * (SUN * 0.5 + SKY * 0.7);
       }
@@ -4261,9 +4595,9 @@ window.Scene3D = (function () {
   const SKY_F = `${COMMON} in vec2 vAt; out vec4 colour; uniform vec3 uF, uRight, uUp; uniform vec3 uLens; ${NOISE}
     void main() {
       vec3 ray = normalize(uF + uRight * (vAt.x / uLens.x) + uUp * ((vAt.y - uLens.z) / uLens.y));
-      vec3 c = mix(vec3(0.70, 0.79, 0.86), vec3(0.24, 0.44, 0.70), smoothstep(0.0, 0.55, ray.z));
+      vec3 c = mix(vec3(0.17, 0.21, 0.29), vec3(0.035, 0.055, 0.11), smoothstep(0.0, 0.55, ray.z));
       vec2 q = ray.xy / max(0.06, ray.z + 0.08); float cloud = smoothstep(0.52, 0.78, fbm(q * 0.9)) * smoothstep(0.0, 0.15, ray.z);
-      colour = vec4(mix(c, vec3(0.93, 0.95, 0.97), 0.7 * cloud), 1.0);
+      colour = vec4(mix(c, vec3(0.16, 0.18, 0.23), 0.5 * cloud), 1.0);
     }`;
 
   const BALL_V = `${COMMON} layout(location = 0) in vec3 aPos; uniform mat4 uView; uniform vec3 uAt; uniform float uSize; uniform mat3 uTurn;
@@ -4276,10 +4610,9 @@ window.Scene3D = (function () {
       float g = max(max(dot(s, vec3(0.0, 0.5257, 0.8507)), dot(s, vec3(0.8507, 0.0, 0.5257))), dot(s, vec3(0.5257, 0.8507, 0.0)));
       float f = max(fwidth(g), 1e-4), dark = clamp((g - 0.948) / f + 0.5, 0.0, 1.0);
       vec3 base = mix(vec3(0.88), vec3(0.03, 0.035, 0.05), dark);
-      vec3 c = base * (SUN * max(0.0, dot(n, uSun)) + mix(GRASS, SKY, 0.5 + 0.5 * n.z)) + SUN * 0.10 * pow(max(0.0, dot(n, normalize(uSun + look))), 40.0);
+      vec3 c = base * (SUN * lamps(n, 0.0, 1.0) + mix(GRASS, SKY, 0.5 + 0.5 * n.z)) + SUN * 0.10 * pow(max(0.0, dot(n, normalize(uSun + look))), 40.0);
       colour = vec4(show(haze(c, length(uEye - vPos))), 1.0);
     }`;
-  const BALL_DEPTH_V = BALL_V;
 
   // ── Drawing ──────────────────────────────────────────────────────
   function create() {
@@ -4312,8 +4645,9 @@ window.Scene3D = (function () {
     function shape(parts, index) {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
+      const kept = parts.map(() => gl.createBuffer());
       parts.forEach(([data, size, whole], i) => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bindBuffer(gl.ARRAY_BUFFER, kept[i]);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         gl.enableVertexAttribArray(i);
         if (whole) gl.vertexAttribIPointer(i, size, gl.UNSIGNED_BYTE, 0, 0);
@@ -4321,7 +4655,7 @@ window.Scene3D = (function () {
       });
       if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); }
       gl.bindVertexArray(null);
-      return { vao, count: index ? index.length : parts[0][0].length / parts[0][1] };
+      return { vao, parts: kept, count: index ? index.length : parts[0][0].length / parts[0][1] };
     }
 
     function picture(unit, width, height) {
@@ -4342,7 +4676,7 @@ window.Scene3D = (function () {
     function start() {
       gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
       if (!gl || gl.isContextLost()) return null;
-      const mesh = bodyMesh();
+      const mesh = bodyMesh(), shape_ = castMesh();
       const ball = [], corner = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
       for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) {
         const [a, b, c, d] = [i / 10 * Math.PI, (i + 1) / 10 * Math.PI, (j / 12 - 0.5) * Math.PI, ((j + 1) / 12 - 0.5) * Math.PI];
@@ -4358,9 +4692,10 @@ window.Scene3D = (function () {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       printed = boarded = built = "";
       return {
-        body: program(BODY_V, BODY_F), bodyDepth: program(BODY_V, DEPTH_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
-        thingDepth: program(THING_V, DEPTH_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_DEPTH_V, DEPTH_F),
+        body: program(BODY_V, BODY_F), bodyDepth: program(BODY_CAST_V, CAST_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
+        thingDepth: program(THING_CAST_V, CAST_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_CAST_V, CAST_F), spot: program(SPOT_V, SPOT_F),
         man: shape([[mesh.pos, 3], [mesh.normal, 3], [mesh.bone, 2, true], [mesh.weight, 2], [mesh.kind, 1, true]], mesh.index),
+        caster: shape([[shape_.pos, 3], [shape_.normal, 3], [shape_.bone, 2, true]], shape_.index),
         sphere: shape([[new Float32Array(ball), 3]]), empty: gl.createVertexArray(), shadow, frame, size,
         print: picture(1, 2048, 1024), boards: picture(2, 2048, 128), things: null, net: null, grass: null,
       };
@@ -4425,6 +4760,31 @@ window.Scene3D = (function () {
       const far = 320, ground = [];
       quad(ground, [[-far, -far, 0], [W + far, -far, 0], [W + far, H + far, 0], [-far, H + far, 0]], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], 0);
 
+      // People and dugouts beside the pitch: tapered pieces with six sides, [low, high] from the ground. They stand still.
+      const dye = (r_, g, b) => (Math.round(r_ * 63) << 12) + (Math.round(g * 63) << 6) + Math.round(b * 63);
+      const LEGS = dye(0.13, 0.13, 0.17), GREY = dye(0.42, 0.44, 0.47), VEST = dye(0.74, 0.48, 0.14), LENS = dye(0.10, 0.10, 0.11), HOME = -1, AWAY = -2;
+      const SKINS = [dye(0.62, 0.46, 0.38), dye(0.55, 0.39, 0.31), dye(0.32, 0.23, 0.19)], HAIRS = [dye(0.12, 0.09, 0.08), dye(0.26, 0.18, 0.13), dye(0.40, 0.40, 0.40)];
+      const lump = (list, put, a, o, low, high, [a1, o1], [a2, o2], colour, shift = 0) => {
+        const ring = (z, ra, ro, by) => [0, 1, 2, 3, 4, 5].map((n) => { const t = n * Math.PI / 3; return put(a + ra * Math.cos(t), o + by + ro * Math.sin(t), z); });
+        const l = ring(low, a1, o1, 0), h = ring(high, a2, o2, shift), mid = put(a, o + shift / 2, (low + high) / 2), at = [[colour, 0], [colour, 0], [colour, 0], [colour, 0]];
+        for (let n = 0; n < 6; n++) {
+          const p = [l[n], l[(n + 1) % 6], h[(n + 1) % 6], h[n]], way = [0, 1].map((c) => (p[0][c] + p[1][c] + p[2][c] + p[3][c]) / 4 - mid[c]), len = Math.hypot(...way) || 1;
+          quad(list, p, [way[0] / len, way[1] / len, 0], at, 7);
+        }
+        quad(list, [h[0], h[1], h[2], h[3]], [0, 0, 1], at, 7); quad(list, [h[0], h[3], h[4], h[5]], [0, 0, 1], at, 7);
+      };
+      // Somebody `a` metres along the side and `o` metres outside the line, looking at the pitch (`way` -1) or at the crowd (1).
+      const somebody = (list, put, a, o, { way = -1, sits = false, wear = GREY, legs = LEGS, lens = false, one = 0 }) => {
+        const hip = sits ? 0.42 : 0.86, big = 0.94 + 0.09 * ((one * 7) % 10) / 10, neck = hip + 0.56 * big, lean = sits ? 0.10 * way : 0.02 * way;
+        if (sits) { lump(list, put, a, o + 0.30 * way, 0, 0.50, [0.13, 0.09], [0.17, 0.09], legs); lump(list, put, a, o + 0.12 * way, 0.30, 0.54, [0.18, 0.24], [0.18, 0.22], legs); }
+        else for (const s of [-0.09, 0.09]) lump(list, put, a + s, o, 0, hip, [0.07, 0.08], [0.10, 0.11], legs);
+        lump(list, put, a, o, hip - 0.04, neck, [0.17, 0.12], [0.22, 0.11], wear, lean);
+        for (const s of [-0.24, 0.24]) lump(list, put, a + s, o + lean + 0.03 * way, hip + 0.08, neck - 0.02, [0.04, 0.05], [0.06, 0.06], wear);
+        lump(list, put, a, o + lean, neck, neck + 0.14, [0.07, 0.08], [0.08, 0.10], SKINS[one % 3]); lump(list, put, a, o + lean, neck + 0.13, neck + 0.25, [0.085, 0.10], [0.05, 0.06], HAIRS[(one >> 1) % 3]);
+        if (lens) lump(list, put, a + 0.03, o + lean + 0.34 * way, neck - 0.05, neck + 0.09, [0.06, 0.18], [0.06, 0.18], LENS);
+      };
+      const chance = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+
       // One stand per side: [along, outwards, up]. Each side is its own piece, because the one the camera stands in is left out.
       const sides = [
         { from: [0, 0], along: [1, 0], out: [0, -1], long: W }, { from: [0, H], along: [1, 0], out: [0, 1], long: W },
@@ -4438,10 +4798,33 @@ window.Scene3D = (function () {
                [[-e1, rows], [side.long + e1, rows], [side.long + e2, rows + len], [-e2, rows + len]], kind);
         };
         const m = 5.2 * Math.max(0.6, k);
-        // Boards along the pitch, printed on the inner face
-        quad(list, [put(-m, m, 0.03), put(side.long + m, m, 0.03), put(side.long + m, m + 0.12, 0.95), put(-m, m + 0.12, 0.95)], [-side.out[0], -side.out[1], 0],
-             side.along[0] * side.out[1] - side.along[1] * side.out[0] < 0 ? [[0, 1], [side.long + 2 * m, 1], [side.long + 2 * m, 0], [0, 0]]
-               : [[side.long + 2 * m, 1], [0, 1], [0, 0], [side.long + 2 * m, 0]], 3);
+        // Boards along the pitch, printed on the inner face. The far side has a gap for each of the two dugouts.
+        const far_ = side.out[1] < 0, bench = 4.6 * Math.max(0.6, k), spot = [side.long / 2 - 0.14 * W, side.long / 2 + 0.14 * W];
+        const gaps = far_ ? spot.flatMap((a) => [a - bench, a + bench]) : [], ends = [-m, ...gaps, side.long + m];
+        const mirrored = side.along[0] * side.out[1] - side.along[1] * side.out[0] >= 0, read = (a) => (mirrored ? side.long + m - a : a + m);
+        for (let n = 0; n < ends.length; n += 2) {
+          const [a1, a2] = [ends[n], ends[n + 1]];
+          quad(list, [put(a1, m, 0.03), put(a2, m, 0.03), put(a2, m + 0.12, 0.95), put(a1, m + 0.12, 0.95)], [-side.out[0], -side.out[1], 0],
+               [[read(a1), 1], [read(a2), 1], [read(a2), 0], [read(a1), 0]], 3);
+        }
+        // Stewards behind the boards look at the crowd
+        const which = sides.indexOf(side) * 100;
+        for (let a = 3, n = which; a < side.long; a += 8 + 7 * chance(n), n++) {
+          if (!far_ || spot.every((c) => Math.abs(a - c) > bench + 1)) somebody(list, put, a, m + 1.6 + 0.8 * chance(n + 0.5), { way: chance(n + 0.2) < 0.75 ? 1 : -1, wear: VEST, one: n });
+        }
+        // Photographers sit in front of the boards beside each goal, in small groups
+        if (side.out[0]) for (const s of [-1, 1]) for (let n = 0, a = 6.5; a < side.long / 2 - 5; n++, a += chance(n * s + which) < 0.72 ? 0.95 + 0.3 * chance(n + 3 * s) : 3.2) {
+          somebody(list, put, side.long / 2 + s * a, m - 0.62, { sits: true, lens: chance(n * 3 + s + which) < 0.8, wear: chance(n + s * 5 + which) < 0.5 ? dye(0.20, 0.30, 0.40) : dye(0.17, 0.17, 0.19), one: n + 3 * s + 9 });
+        }
+        if (far_) spot.forEach((c, n) => {
+          const team = n ? AWAY : HOME, shell = dye(0.20, 0.22, 0.25), flat = [[shell, 0], [shell, 0], [shell, 0], [shell, 0]], o1 = m + 0.35, o2 = m + 2.35;
+          quad(list, [put(c - bench, o1, 2.12), put(c + bench, o1, 2.12), put(c + bench, o2, 1.95), put(c - bench, o2, 1.95)], [0, 0, 1], flat, 7);
+          quad(list, [put(c - bench, o2, 0), put(c + bench, o2, 0), put(c + bench, o2, 1.95), put(c - bench, o2, 1.95)], [0, 1, 0], flat, 7);
+          for (const a of [c - bench, c + bench]) quad(list, [put(a, o1 + 0.5, 0), put(a, o2, 0), put(a, o2, 1.95), put(a, o1, 2.12)], [Math.sign(a - c), 0, 0], flat, 7);
+          for (let p = 0; p < Math.floor(2 * bench / 0.92) - 1; p++) somebody(list, put, c - bench + 0.92 * (p + 1) + 0.1 * chance(p + n), m + 1.55, { sits: true, wear: p < 7 ? team : GREY, one: p + n * 4 });
+          // The coach in front of it
+          somebody(list, put, c + (n ? -3.1 : 2.6) * k, 3.1 * k, { wear: LENS, one: 3 + n * 2 });
+        });
         const b = m + 3.0;
         strip(b, 0, b, 1.3, 1, b, b, 0);
         strip(b, 1.3, b + 17, 10.0, 0, b, b + 17, 0);
@@ -4509,15 +4892,16 @@ window.Scene3D = (function () {
       const dr = against(right), du = against(up), df = against(f), view = new Float32Array(16);
       for (let i = 0; i < 3; i++) { view[i * 4] = sx * right[i]; view[i * 4 + 1] = sy * up[i] + mid * f[i]; view[i * 4 + 2] = A * f[i]; view[i * 4 + 3] = f[i]; }
       view[12] = sx * dr; view[13] = sy * du + mid * df; view[14] = A * df + Z; view[15] = df;
-      const sunRaw = [-0.42, 0.50, 0.76], sl = Math.hypot(...sunRaw), sun = sunRaw.map((v) => v / sl);
-      const focus = cam.focus || [field.width / 2, field.height / 2], reach = clamp(cam.reach || 45, 14, 75);
-      const s1 = [sun[1], -sun[0], 0], l1 = Math.hypot(...s1), a1 = s1.map((v) => v / l1);
-      const a2 = [sun[1] * a1[2] - sun[2] * a1[1], sun[2] * a1[0] - sun[0] * a1[2], sun[0] * a1[1] - sun[1] * a1[0]];
-      const shade = new Float32Array(16), dot = (v) => v[0] * focus[0] + v[1] * focus[1];
-      // Snapped to the points of the shadow map, or edges would shimmer when the camera moves.
-      const point = 2 * reach / ready.size, snap = (v) => Math.round(v / point) * point;
-      for (let i = 0; i < 3; i++) { shade[i * 4] = a1[i] / reach; shade[i * 4 + 1] = a2[i] / reach; shade[i * 4 + 2] = -sun[i] / 90; }
-      shade[12] = -snap(dot(a1)) / reach; shade[13] = -snap(dot(a2)) / reach; shade[14] = dot(sun) / 90; shade[15] = 1;
+      const focus = cam.focus || [field.width / 2, field.height / 2], reach = clamp(cam.reach || 45, 14, 75), sun = LAMPS[0].slice(0, 3);
+      const shades = new Float32Array(64), point = 4 * reach / ready.size;
+      LAMPS.forEach((lamp, n) => {
+        const l1 = Math.hypot(lamp[0], lamp[1]), a1 = [lamp[1] / l1, -lamp[0] / l1, 0];
+        const a2 = [lamp[1] * a1[2] - lamp[2] * a1[1], lamp[2] * a1[0] - lamp[0] * a1[2], lamp[0] * a1[1] - lamp[1] * a1[0]];
+        // Snapped to the points of the shadow map, or edges would shimmer when the camera moves.
+        const shade = shades.subarray(n * 16), dot = (v) => v[0] * focus[0] + v[1] * focus[1], snap = (v) => Math.round(v / point) * point;
+        for (let i = 0; i < 3; i++) { shade[i * 4] = a1[i] / reach; shade[i * 4 + 1] = a2[i] / reach; shade[i * 4 + 2] = -lamp[i] / 90; }
+        shade[12] = -snap(dot(a1)) / reach; shade[13] = -snap(dot(a2)) / reach; shade[14] = dot(lamp) / 90; shade[15] = 1;
+      });
 
       // The ball rolls as far as it moves.
       const here = [ball.x, ball.y];
@@ -4533,21 +4917,49 @@ window.Scene3D = (function () {
 
       const use = (p, matrix) => { gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uView, false, matrix); };
       const light = (p) => {
-        gl.uniform3fv(p.at.uSun, sun); gl.uniform3fv(p.at.uEye, eye); gl.uniformMatrix4fv(p.at.uShade, false, shade); gl.uniform1i(p.at.uShadow, 0);
+        gl.uniform3fv(p.at.uSun, sun); gl.uniform3fv(p.at.uEye, eye); gl.uniformMatrix4fv(p.at.uShade, false, shades); gl.uniform1i(p.at.uShadow, 0);
+        // The edge of a shadow is some 7 cm wide, and never finer than the map.
+        gl.uniform4fv(p.at.uLamp, LAMPS.flat()); gl.uniform1f(p.at.uSoft, Math.max(1.1 / ready.size, 0.07 / (4 * reach)));
       };
       const things = (what, how) => { gl.bindVertexArray(what.vao); gl.drawArrays(gl.TRIANGLES, 0, what.count); void how; };
       const skeletons = players.map((p) => skeleton(p, new Float32Array(bones.length)));
+      // The flags the assistants hold: a stick and a cloth that move with the right hand.
+      const cloth = [], grip = BONES.indexOf("handR") * 12;
+      players.forEach((one, i) => {
+        if (!one.flag && !one.pose.card) return;
+        const b = skeletons[i], at = ([x, y, z]) => [0, 1, 2].map((r) => b[grip + r * 4] * x + b[grip + r * 4 + 1] * y + b[grip + r * 4 + 2] * z + b[grip + r * 4 + 3]);
+        const [hx, hy, hz] = REST.handR, piece = (list, kind) => {
+          for (const c of [0, 1, 2, 0, 2, 3]) cloth.push(...at(list[c][0]), 0, 0.3, 0.95, list[c][1], 0, kind);
+        };
+        if (!one.flag) {      // the referee's card, 8 x 11 cm, a little larger so that it can be seen from the stand
+          piece([[hx, hy - 0.06, hz - 0.09], [hx, hy + 0.06, hz - 0.09], [hx, hy + 0.06, hz - 0.25], [hx, hy - 0.06, hz - 0.25]].map((p) => [p, one.pose.card - 1]), 6);
+          return;
+        }
+        const low = hz - 0.04, end = hz - 0.62, w = 0.012;
+        piece([[[hx - w, hy, low]], [[hx + w, hy, low]], [[hx + w, hy, end]], [[hx - w, hy, end]]].map(([p]) => [p, 0]), 4);
+        piece([[[hx, hy - w, low]], [[hx, hy + w, low]], [[hx, hy + w, end]], [[hx, hy - w, end]]].map(([p]) => [p, 0]), 4);
+        for (const [from, to, tone] of [[0, 0.19, 0], [0.19, 0.38, 1]]) {
+          piece([[hx + from, hy, end], [hx + to, hy + 0.05 * to, end], [hx + to, hy + 0.05 * to, end + 0.32], [hx + from, hy, end + 0.32]].map((p) => [p, tone]), 6);
+        }
+      });
+      if (cloth.length) {
+        ready.flags = ready.flags || shape([[new Float32Array(9), 3], [new Float32Array(9), 3], [new Float32Array(9), 3]]);
+        const cut = (from) => new Float32Array(cloth.length / 3).map((_, k) => cloth[Math.floor(k / 3) * 9 + from + k % 3]);
+        [0, 3, 6].forEach((from, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, ready.flags.parts[i]); gl.bufferData(gl.ARRAY_BUFFER, cut(from), gl.DYNAMIC_DRAW); });
+        ready.flags.count = cloth.length / 9;
+      }
       const men = (p, looks) => {
         gl.bindVertexArray(ready.man.vao);
         players.forEach((one, i) => {
           gl.uniform4fv(p.at.uBones, skeletons[i]);
           gl.uniform1f(p.at.uTime, time + i * 1.7); gl.uniform1f(p.at.uSpeed, one.pose.speed || 0);
-          gl.uniform1f(p.at.uHair, [0.005, 0.007, 0.012, 0.020, 0.009][(+one.number || i) % 5]);
+          gl.uniform1f(p.at.uHair, [0.006, 0.009, 0.015, 0.022, 0.011][(+one.number || i) % 5]);
+          gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.690, 1.706][(+one.number || i) % 5]);
           if (looks) {
             const skin = rgb(one.skin || "#c08a68"), shirt = rgb(one.shirt), ink = rgb(one.ink), glove = one.gk ? [0.93, 0.95, 0.96] : skin;
             const colours = [skin, shirt, rgb(one.shorts), rgb(one.socks), rgb(one.boots), rgb(one.hair), glove, ink, [0.12, 0.13, 0.14], one.gk ? shirt : skin];
             gl.uniform3fv(p.at.uColour, colours.flat()); gl.uniform3fv(p.at.uInk, ink);
-            gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.688, 1.706][(+one.number || i) % 5]);
+            gl.uniform1f(p.at.uBeard, [0, 0.45, 0.12, 0, 0.65, 0.22, 0][(+one.number || i) % 7]);
             gl.uniform4f(p.at.uCell, (i % 4) / 4, Math.floor(i / 4) / 8, 1 / 4, 1 / 8);
           }
           gl.drawElements(gl.TRIANGLES, ready.man.count, gl.UNSIGNED_SHORT, 0);
@@ -4556,7 +4968,11 @@ window.Scene3D = (function () {
       const football = (p) => {
         gl.uniform3f(p.at.uAt, ball.x, ball.y, ball.z + 0.11); gl.uniform1f(p.at.uSize, 0.112);
         gl.uniformMatrix3fv(p.at.uTurn, false, roll.turn);
-        things(ready.sphere);
+      };
+      const shadows = (p, what) => {
+        gl.bindVertexArray(what.vao);
+        if (what === ready.caster) for (const s of skeletons) { gl.uniform4fv(p.at.uBones, s); gl.drawElementsInstanced(gl.TRIANGLES, what.count, gl.UNSIGNED_SHORT, 0, LAMPS.length); }
+        else gl.drawArraysInstanced(gl.TRIANGLES, 0, what.count, LAMPS.length);
       };
 
       // Shadows
@@ -4565,9 +4981,11 @@ window.Scene3D = (function () {
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      use(ready.bodyDepth, shade); men(ready.bodyDepth, false);
-      use(ready.ballDepth, shade); football(ready.ballDepth);
-      use(ready.thingDepth, shade); things(ready.things);
+      for (const [p, what] of [[ready.bodyDepth, ready.caster], [ready.ballDepth, ready.sphere], [ready.thingDepth, ready.things]]) {
+        gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uShade, false, shades);
+        if (what === ready.sphere) football(p);
+        shadows(p, what);
+      }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, width, height);
@@ -4579,11 +4997,12 @@ window.Scene3D = (function () {
       gl.bindVertexArray(ready.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(true);
       use(ready.body, view); light(ready.body); gl.uniform1i(ready.body.at.uPrint, 1); men(ready.body, true);
-      use(ready.ball, view); light(ready.ball); football(ready.ball);
+      use(ready.ball, view); light(ready.ball); football(ready.ball); things(ready.sphere);
       use(ready.thing, view); light(ready.thing);
       gl.uniform1f(ready.thing.at.uTime, time); gl.uniform1f(ready.thing.at.uJoy, joy); gl.uniform1i(ready.thing.at.uBoards, 2);
       gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
       things(ready.things);
+      if (cloth.length) things(ready.flags);
       for (const { drawn, side } of ready.stands) {
         // The camera looks over or through the stand it is in.
         const out = (eye[0] - side.from[0]) * side.out[0] + (eye[1] - side.from[1]) * side.out[1];
@@ -4592,8 +5011,23 @@ window.Scene3D = (function () {
       use(ready.pitch, view); light(ready.pitch);
       gl.uniform4f(ready.pitch.at.uField, field.width, field.height, field.goalWidth, Math.min(1, field.width / 90));
       things(ready.grass);
-      use(ready.thing, view);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      const spots = [[ball.x, ball.y, 0.17, 0.55 * Math.exp(-6 * Math.max(0, ball.z))]];
+      for (const s of skeletons) {
+        const at = (name) => [0, 1, 2].map((r) => s[B[name] * 12 + r * 4 + 3] + REST[name].reduce((n, v, c) => n + v * s[B[name] * 12 + r * 4 + c], 0));
+        const hip = at("pelvis");
+        spots.push([hip[0], hip[1], 0.60, 0.36 * clamp(1.6 - hip[2] * 0.7, 0, 1)]);
+        for (const [foot, toe] of [["footL", "toeL"], ["footR", "toeR"]]) {
+          const [a, b] = [at(foot), at(toe)];
+          spots.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.24, 0.62 * Math.exp(-7 * Math.max(0, Math.min(a[2] - 0.08, b[2] - 0.03)))]);
+        }
+      }
+      use(ready.spot, view); gl.bindVertexArray(ready.empty);
+      for (let i = 0; i < spots.length; i += SPOTS) {
+        const some = spots.slice(i, i + SPOTS);
+        gl.uniform4fv(ready.spot.at.uSpot, some.flat()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, some.length);
+      }
+      use(ready.thing, view);
       things(ready.net);
       gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
       return canvas;
@@ -4623,9 +5057,10 @@ window.Pitch3D = (function () {
   const BODY = 1.8;                   // metres the figure below is modelled at
   const PRESETS = {
     // yaw 90° looks across the pitch from the near touchline.
-    // Far away and high up with a long lens, like the main camera in a stadium: the
-    // players near the camera are then hardly larger than those on the far side.
-    tv:     { yaw: 90, pitch: 22, distance: 80, follow: 1, lens: 2.5, sway: 13 },
+    // Far away, not high, with a long lens, like the main camera in a stadium: the players near
+    // the camera are then hardly larger than those on the far side. `fixed`: how far it stays
+    // on its place at the halfway line and turns after the play; 0 is a camera on rails.
+    tv:     { yaw: 90, pitch: 15, distance: 100, follow: 1, lens: 3.2, fixed: 0.8, lead: 0.7 },
     close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
     behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
     high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
@@ -4636,6 +5071,7 @@ window.Pitch3D = (function () {
     let preset = DEFAULT_PRESET;
     let view = { ...PRESETS[preset] };
     let focus = null;                 // smoothed point the camera looks at
+    let pan = [0, 0], play = null;    // how fast that point moves; the ball: where, how fast, when
     let cam = null;
     const stage = window.Scene3D.create();
     let sharp = 1, slow = 0, fast = 0;          // points of the picture per point of the screen; frames in a row that came late or early
@@ -4674,24 +5110,38 @@ window.Pitch3D = (function () {
       // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
       const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
       const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
+      const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
+      // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
+      const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
+      play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-past / 0.4)) };
+      // Room in front of the ball in the direction of play
+      const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
       const want = view.follow
-        ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
-           height / 2 + (scene.ball.y - height / 2) * (view.lens > 1.8 ? 0.62 : 0.8)]
+        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead)),
+           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8)]
         : [width / 2, height / 2];
-      const ease = focus && !scene.cut ? 1 - Math.exp(-4 * Math.min(0.2, scene.dt || 0)) : 1;
-      focus = focus
-        ? [focus[0] + (want[0] - focus[0]) * ease, focus[1] + (want[1] - focus[1]) * ease]
-        : want;
+      if (cut) { focus = want; pan = [0, 0]; }
+      // An operator's hand: it starts and stops gently, and small touches of the ball leave it still.
+      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3, steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      for (let i = 0; i < steps; i++) {
+        focus = focus.map((at, c) => {
+          const off = want[c] - at, pull = off * off * off / (off * off + still * still);
+          pan[c] += (quick * quick * pull - 2 * quick * pan[c]) * step;
+          return at + pan[c] * step;
+        });
+      }
       // However fast it is, the ball does not leave the picture.
       if (view.follow && Math.abs(Math.sin(view.yaw * Math.PI / 180)) > 0.7) {
-        const ball = Math.max(0, Math.min(width, scene.ball.x));
-        focus[0] = Math.max(ball - reach * 0.75, Math.min(ball + reach * 0.75, focus[0]));
+        const x = Math.max(0, Math.min(width, ball.x)), held = Math.max(x - reach * 0.75, Math.min(x + reach * 0.75, focus[0]));
+        if (held !== focus[0]) { focus[0] = held; pan[0] = Math.max(-40, Math.min(40, play.speed)); }
       }
-      // The television camera stands nearer to the halfway line and turns towards the goals.
-      const turn = (view.sway || 0) * Math.sin(view.yaw * Math.PI / 180) * (focus[0] / width - 0.5) * 2;
-      const yaw = (view.yaw + turn) * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
-      const eye = [focus[0] + Math.cos(yaw) * Math.cos(pitch) * d,
-                   focus[1] + Math.sin(yaw) * Math.cos(pitch) * d,
+      // The television camera stays on its place at the halfway line and turns, unless the viewer
+      // has come nearer or walked around: then it follows the play.
+      const yaw = view.yaw * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
+      const stay = (view.fixed || 0) * Math.sin(yaw) ** 2 * Math.max(0, Math.min(1, (view.distance - 35) / 65));
+      const eye = [focus[0] + Math.cos(yaw) * Math.cos(pitch) * d - stay * (focus[0] - width / 2),
+                   focus[1] + Math.sin(yaw) * Math.cos(pitch) * d - stay * (focus[1] - height / 2),
                    1 + Math.sin(pitch) * d];
       const f = [focus[0] - eye[0], focus[1] - eye[1], 1 - eye[2]];
       const len = Math.hypot(...f);
@@ -4700,7 +5150,8 @@ window.Pitch3D = (function () {
       const flat = Math.hypot(f[0], f[1]) || 1e-6;
       const right = [-f[1] / flat, f[0] / flat, 0];
       const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
-      cam = { eye, f, right, up, w, h, zoom: lens };
+      // It zooms in a little on what is farther away.
+      cam = { eye, f, right, up, w, h, zoom: lens * (len / d) ** 0.7 };
     }
 
     // World → camera space: [sideways, upward, depth].
@@ -4864,7 +5315,7 @@ window.Pitch3D = (function () {
       for (const x of [-0.9, field.width]) ctx.fillRect(X(x), Y((field.height - field.goalWidth) / 2), Math.max(2, 0.9 * k), field.goalWidth * k);
       // Players, the man on the ball last
       const r = Math.max(2.6, 1.35 * k);
-      for (const p of [...players].sort((a, b) => a.carrier - b.carrier)) {
+      for (const p of players.filter((p) => p.team !== "official").sort((a, b) => a.carrier - b.carrier)) {
         ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, 2 * Math.PI);
         ctx.fillStyle = p.shirt; ctx.fill();
         ctx.strokeStyle = p.outline; ctx.lineWidth = 1; ctx.stroke();
@@ -4883,7 +5334,7 @@ window.Pitch3D = (function () {
       labels = [];
       ctx.save();
       ctx.lineJoin = "round";
-      cam.focus = focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
+      cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
       pace(scene.dt);
       const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * sharp), Math.round(ctx.canvas.height * sharp));
       if (!picture) {
@@ -4897,7 +5348,7 @@ window.Pitch3D = (function () {
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        labelOf(p);
+        if (p.team !== "official") labelOf(p);
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
@@ -5479,7 +5930,7 @@ function paintTick(tickIdx, fraction = 0) {
     ? _motion.frame(_scene, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
   for (const playerId of Object.keys(positions)) {
     const pos = positions[playerId];
-    if (!pos) continue;
+    if (!pos || playerId.startsWith("official")) continue;
     const team = playerId.startsWith("team_a") ? "team_a" : "team_b";
     const cx = (pos[0] / FIELD_W) * cssW;
     const cy = (pos[1] / FIELD_H) * cssH;
@@ -5732,7 +6183,14 @@ function _paint3D(tickIdx, fraction) {
   }
   const moved = _motion.frame(_scene, tickIdx, fraction, ball3, carrier);
   const players = [];
+  const crewShirt = _crewShirt();
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
+    if (pid.startsWith("official")) {
+      const dark = crewShirt === "#16191d";
+      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: 1.8, ink: dark ? "#ffffff" : "#16191d", carrier: false,
+        shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", hair: HAIR[+pid.slice(-1) % HAIR.length], number: "", name: "" });
+      continue;
+    }
     const team = pid.startsWith("team_a") ? "team_a" : "team_b";
     const gk = _slotRoles[pid.split("~")[0]] === "GK";
     const shirt = gk ? _kits[team].gk : _kits[team].shirt;
@@ -6356,10 +6814,92 @@ function _occupant(pid, tick) {
 let _scene = [];
 let _sceneOf = null;
 
+// ── The officials ───────────────────────────────────────────────────
+// A referee and two assistants, drawn in the 3D view only: the engine knows no such men. The referee runs
+// after play on his diagonal and keeps out of the way; each assistant keeps level with the last defender
+// but one, or with the ball, in his half.
+let _crew = [];                 // where the three are after the last tick of the scene
+const CREW = ["official_0", "official_1", "official_2"];
+
+function _crewTargets(t, men, before) {
+  const ball = t.ball_position;
+  const mean = (team) => { const own = men.filter(([pid]) => pid.startsWith(team) && _slotRoles[pid] === "GK"); return own.length ? own[0][1][0] : null; };
+  const right = (mean("team_a") ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
+  const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
+  let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
+  // At a foul he goes there, and nearer still when he has a card to show.
+  const call = before.call;
+  if (call && t.tick - call.tick < (call.card ? 45 : 25)) {
+    const from = _crew.length ? _crew[0].at : [x, y], off = Math.hypot(from[0] - call.spot[0], from[1] - call.spot[1]) || 1, stop = call.card ? 3.5 : 9;
+    x = call.spot[0] + (from[0] - call.spot[0]) / off * Math.min(off, stop); y = call.spot[1] + (from[1] - call.spot[1]) / off * Math.min(off, stop);
+  }
+  // Never on top of the ball, and not in anybody's way.
+  const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
+  if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
+  for (const [, p] of men) {
+    const d = Math.hypot(x - p[0], y - p[1]);
+    if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
+  }
+  const line = (side) => {
+    const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
+    const last = men.filter(([pid]) => pid.startsWith(team)).map(([, p]) => deep(p[0])).sort((a, b) => b - a);
+    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, last[1] ?? 0, deep(ball[0])));
+    return side > 0 ? at : FIELD_W - at;
+  };
+  return { way: attacks, at: [[Math.max(3, Math.min(FIELD_W - 3, x)), Math.max(3, Math.min(FIELD_H - 3, y))], [line(1), -0.9], [line(-1), FIELD_H + 0.9]] };
+}
+
+// Adds the three to the ticks from `from` on. They start late, speed up gently and stop: nobody is always exactly in place.
+function _addCrew(from) {
+  if (FIELD_W < 80) return;                 // small-sided games have none
+  if (!from) _crew = [];
+  for (let i = from; i < _scene.length; i++) {
+    const t = _scene[i], men = t.player_positions;       // unpacked once, not at every use
+    if (!t.ball_position || !men) continue;
+    for (const { details: d } of t.actions || []) {
+      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
+    }
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, Object.entries(men), _crew.length ? _crew : { way: 1 });
+    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
+    _crew.way = goal.way;
+    const places = {};
+    _crew.forEach((man, k) => {
+      const to = goal.at[k], dx = to[0] - man.at[0], dy = to[1] - man.at[1], far = Math.hypot(dx, dy);
+      if (k && _crew.call && _crew.call.offside && t.tick - _crew.call.tick < 26) man.goes = false;      // he stands with his flag up
+      else if (far > (k ? 1.2 : 5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
+      const pace = man.goes ? Math.min(k ? 7 : 6.2, 1.2 + far * (k ? 0.9 : 0.35)) / 10 : 0;
+      for (const j of [0, 1]) {
+        const want = far > 0.01 ? [dx, dy][j] / far * pace : 0;
+        man.v[j] += Math.max(-0.045, Math.min(0.045, want - man.v[j]));
+        man.at[j] += man.v[j] * Math.min(passed, 3);
+      }
+      // He steps out of the way of whoever comes near.
+      if (!k) for (const p of [t.ball_position, ...Object.values(men)]) {
+        const d = Math.hypot(man.at[0] - p[0], man.at[1] - p[1]);
+        if (d < 2.2) for (const j of [0, 1]) man.at[j] += (man.at[j] - p[j] || 0.1) / Math.max(d, 0.4) * 0.22 * (2.2 - d);
+      }
+      if (k) man.at[1] = to[1];
+      places[CREW[k]] = [...man.at];
+    });
+    // Still unpacked only when somebody asks, see recording.js.
+    _scene[i] = Object.defineProperty({ ...t }, "player_positions", { configurable: true, get: () => ({ ...t.player_positions, ...places }) });
+  }
+}
+
+// A colour neither team nor goalkeeper wears.
+function _crewShirt() {
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const worn = ["team_a", "team_b"].flatMap((side) => [_kits[side].shirt, _kits[side].gk]).map(rgb);
+  const gap = (hex) => Math.min(...worn.map((w) => Math.hypot(...rgb(hex).map((v, i) => v - w[i]))));
+  return ["#f0e14a", "#16191d", "#4fb7e8", "#f07f9a"].reduce((best, hex) => (gap(hex) > gap(best) + 15 ? hex : best));
+}
+// ── End of the officials ────────────────────────────────────────────
+
 function _setStage() {
   if (_sceneOf !== allTicks || _scene.length > allTicks.length) { _scene = []; _sceneOf = allTicks; }
   const known = _scene.length;
   for (let i = known; i < allTicks.length; i++) _scene.push(allTicks[i]);
+  _addCrew(known);
   const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;

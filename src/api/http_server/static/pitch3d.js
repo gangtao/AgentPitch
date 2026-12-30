@@ -12,9 +12,10 @@ window.Pitch3D = (function () {
   const BODY = 1.8;                   // metres the figure below is modelled at
   const PRESETS = {
     // yaw 90° looks across the pitch from the near touchline.
-    // Far away and high up with a long lens, like the main camera in a stadium: the
-    // players near the camera are then hardly larger than those on the far side.
-    tv:     { yaw: 90, pitch: 22, distance: 80, follow: 1, lens: 2.5, sway: 13 },
+    // Far away, not high, with a long lens, like the main camera in a stadium: the players near
+    // the camera are then hardly larger than those on the far side. `fixed`: how far it stays
+    // on its place at the halfway line and turns after the play; 0 is a camera on rails.
+    tv:     { yaw: 90, pitch: 15, distance: 100, follow: 1, lens: 3.2, fixed: 0.8, lead: 0.7 },
     close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
     behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
     high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
@@ -25,6 +26,7 @@ window.Pitch3D = (function () {
     let preset = DEFAULT_PRESET;
     let view = { ...PRESETS[preset] };
     let focus = null;                 // smoothed point the camera looks at
+    let pan = [0, 0], play = null;    // how fast that point moves; the ball: where, how fast, when
     let cam = null;
     const stage = window.Scene3D.create();
     let sharp = 1, slow = 0, fast = 0;          // points of the picture per point of the screen; frames in a row that came late or early
@@ -63,24 +65,38 @@ window.Pitch3D = (function () {
       // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
       const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
       const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
+      const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
+      // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
+      const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
+      play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-past / 0.4)) };
+      // Room in front of the ball in the direction of play
+      const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
       const want = view.follow
-        ? [Math.max(inset, Math.min(width - inset, scene.ball.x)),
-           height / 2 + (scene.ball.y - height / 2) * (view.lens > 1.8 ? 0.62 : 0.8)]
+        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead)),
+           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8)]
         : [width / 2, height / 2];
-      const ease = focus && !scene.cut ? 1 - Math.exp(-4 * Math.min(0.2, scene.dt || 0)) : 1;
-      focus = focus
-        ? [focus[0] + (want[0] - focus[0]) * ease, focus[1] + (want[1] - focus[1]) * ease]
-        : want;
+      if (cut) { focus = want; pan = [0, 0]; }
+      // An operator's hand: it starts and stops gently, and small touches of the ball leave it still.
+      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3, steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      for (let i = 0; i < steps; i++) {
+        focus = focus.map((at, c) => {
+          const off = want[c] - at, pull = off * off * off / (off * off + still * still);
+          pan[c] += (quick * quick * pull - 2 * quick * pan[c]) * step;
+          return at + pan[c] * step;
+        });
+      }
       // However fast it is, the ball does not leave the picture.
       if (view.follow && Math.abs(Math.sin(view.yaw * Math.PI / 180)) > 0.7) {
-        const ball = Math.max(0, Math.min(width, scene.ball.x));
-        focus[0] = Math.max(ball - reach * 0.75, Math.min(ball + reach * 0.75, focus[0]));
+        const x = Math.max(0, Math.min(width, ball.x)), held = Math.max(x - reach * 0.75, Math.min(x + reach * 0.75, focus[0]));
+        if (held !== focus[0]) { focus[0] = held; pan[0] = Math.max(-40, Math.min(40, play.speed)); }
       }
-      // The television camera stands nearer to the halfway line and turns towards the goals.
-      const turn = (view.sway || 0) * Math.sin(view.yaw * Math.PI / 180) * (focus[0] / width - 0.5) * 2;
-      const yaw = (view.yaw + turn) * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
-      const eye = [focus[0] + Math.cos(yaw) * Math.cos(pitch) * d,
-                   focus[1] + Math.sin(yaw) * Math.cos(pitch) * d,
+      // The television camera stays on its place at the halfway line and turns, unless the viewer
+      // has come nearer or walked around: then it follows the play.
+      const yaw = view.yaw * Math.PI / 180, pitch = view.pitch * Math.PI / 180;
+      const stay = (view.fixed || 0) * Math.sin(yaw) ** 2 * Math.max(0, Math.min(1, (view.distance - 35) / 65));
+      const eye = [focus[0] + Math.cos(yaw) * Math.cos(pitch) * d - stay * (focus[0] - width / 2),
+                   focus[1] + Math.sin(yaw) * Math.cos(pitch) * d - stay * (focus[1] - height / 2),
                    1 + Math.sin(pitch) * d];
       const f = [focus[0] - eye[0], focus[1] - eye[1], 1 - eye[2]];
       const len = Math.hypot(...f);
@@ -89,7 +105,8 @@ window.Pitch3D = (function () {
       const flat = Math.hypot(f[0], f[1]) || 1e-6;
       const right = [-f[1] / flat, f[0] / flat, 0];
       const up = [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat];
-      cam = { eye, f, right, up, w, h, zoom: lens };
+      // It zooms in a little on what is farther away.
+      cam = { eye, f, right, up, w, h, zoom: lens * (len / d) ** 0.7 };
     }
 
     // World → camera space: [sideways, upward, depth].
@@ -253,7 +270,7 @@ window.Pitch3D = (function () {
       for (const x of [-0.9, field.width]) ctx.fillRect(X(x), Y((field.height - field.goalWidth) / 2), Math.max(2, 0.9 * k), field.goalWidth * k);
       // Players, the man on the ball last
       const r = Math.max(2.6, 1.35 * k);
-      for (const p of [...players].sort((a, b) => a.carrier - b.carrier)) {
+      for (const p of players.filter((p) => p.team !== "official").sort((a, b) => a.carrier - b.carrier)) {
         ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, 2 * Math.PI);
         ctx.fillStyle = p.shirt; ctx.fill();
         ctx.strokeStyle = p.outline; ctx.lineWidth = 1; ctx.stroke();
@@ -272,7 +289,7 @@ window.Pitch3D = (function () {
       labels = [];
       ctx.save();
       ctx.lineJoin = "round";
-      cam.focus = focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
+      cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
       pace(scene.dt);
       const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * sharp), Math.round(ctx.canvas.height * sharp));
       if (!picture) {
@@ -286,7 +303,7 @@ window.Pitch3D = (function () {
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        labelOf(p);
+        if (p.team !== "official") labelOf(p);
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
