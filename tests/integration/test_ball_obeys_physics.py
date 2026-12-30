@@ -113,3 +113,45 @@ def test_nobody_sees_it_fly_faster_than_a_shot(ticks):
     new_ball = _restarts(ticks)
     ways = [(math.dist(a[:2], b[:2]) * 60, n // 6) for n, (a, b) in enumerate(zip(steps, steps[1:]))]
     assert not [(way, tick) for way, tick in ways if way > 34.0 and not {tick, tick + 1} & new_ball]
+
+
+@pytest.fixture(scope="module")
+def short(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("short")
+    config = MatchConfig(
+        match=MatchParams(seed=7, tick_rate=10, duration_minutes=2, field_width=105.0, field_height=68.0, match_id="ball"),
+        output=OutputConfig(log_dir=str(folder)), team_a=_team("team_a"), team_b=_team("team_b"))
+    code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
+    TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
+    return list(read_ticks(next(folder.iterdir())))
+
+
+def test_the_drawn_ball_is_the_recorded_one(short):
+    """The viewer invents nothing: six pictures to a tick over a whole match, the ball is where the recording has it, and
+    changes its way only in a moment in which the recorded one does."""
+    keys = ("tick", "ball_position", "ball_height", "ball_possession", "player_positions", "actions")
+    context = quickjs.Context()
+    context.eval("var window = {};" + MOTION + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    seen = json.loads(context.eval(f"""(() => {{ const T = {json.dumps([{k: t[k] for k in keys} for t in short])}, out = [];
+      for (let i = 0; i < T.length - 1; i++) for (let f = 0; f < 6; f++) {{
+        const t = T[i], u = T[i + 1], w = f / 6, far = Math.hypot(u.ball_position[0] - t.ball_position[0], u.ball_position[1] - t.ball_position[1]) > 6;
+        const mix = (a, b) => far ? a : a + (b - a) * w, at = [0, 1].map((k) => mix(t.ball_position[k], u.ball_position[k])).concat(mix(t.ball_height || 0, u.ball_height || 0));
+        const p = motion.frame(T, i, w, at, null); out.push([...p.ball, ...at, p.held || far ? 1 : 0]);
+      }} return JSON.stringify(out); }})()"""))
+    places = [t["ball_position"] for t in short]
+
+    def turns(n):
+        """How much the recorded ball changes its velocity around tick `n`, in metres a second."""
+        return max(math.dist((0, 0), [10 * (places[k + 1][c] - 2 * places[k][c] + places[k - 1][c]) for c in (0, 1)])
+                   for k in range(max(1, n - 1), min(len(places) - 1, n + 3)))
+    held = [n for n, f in enumerate(seen) if f[6]]
+    near_hands = {n + k for n in held for k in range(-1, 4)}
+    checked = 0
+    for n, (a, b, c) in enumerate(zip(seen, seen[1:], seen[2:])):
+        if near_hands & {n, n + 1, n + 2}:
+            continue
+        checked += 1
+        assert math.dist(b[:2], b[3:5]) < 0.1 and abs(b[2] - b[5]) < 0.35, f"tick {(n + 1) / 6:.1f}: away from the recorded ball"
+        change = 60 * math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1])
+        assert change < 2.0 or turns((n + 1) // 6) > 0.6 * change, f"tick {(n + 1) / 6:.1f}: {change:.1f} m/s out of nothing"
+    assert checked > 0.7 * len(seen)
