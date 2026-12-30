@@ -29,18 +29,19 @@ PENALTY_GUESSED = 0.18           # what it changes when the keeper goes the righ
 PENALTY_WAITED = 0.25            # and when he stays and the ball comes straight at him
 
 
-def way_out(dx: float, dy: float, home: float) -> tuple[float, float]:
-    """Which way an opponent leaves the ball he must keep away from: out of the circle, but towards his own side of it.
+def way_out(dx: float, dy: float, to_goal: tuple[float, float]) -> tuple[float, float]:
+    """Which way an opponent leaves the ball he must keep away from: out of the circle, but on the side of his own goal.
 
-    dx, dy: from the ball to him; home: +1 or -1, the side his own goal is on. Nobody retreats by running on
-    towards the other goal: who is past the ball goes round it.
+    dx, dy: from the ball to him; to_goal: from the ball to the middle of his own goal. Nobody retreats by running on
+    towards the other goal, or into the corner beside his own: who stands there goes round the ball.
     """
-    away = math.hypot(dx, dy)
-    if away < 2.0:
-        return home, 0.0
-    turn = math.atan2(abs(dy), dx * home)      # 0: his way out is the way home, pi: he stands beyond the ball
-    turn = max(0.0, turn - math.radians(75.0))
-    return home * math.cos(turn), math.sin(turn) * (1.0 if dy >= 0 else -1.0)
+    home = math.atan2(to_goal[1], to_goal[0])
+    if math.hypot(dx, dy) < 2.0:
+        return math.cos(home), math.sin(home)
+    out = math.atan2(dy, dx)
+    turn = math.remainder(out - home, 2.0 * math.pi)        # 0: his way out is the way home, pi: he stands beyond the ball
+    turn = math.copysign(max(0.0, abs(turn) - math.radians(75.0)), turn)
+    return math.cos(home + turn), math.sin(home + turn)
 
 
 def penalty_side(angle: float | None, distance: float, half_goal: float, upfield: float) -> int | None:

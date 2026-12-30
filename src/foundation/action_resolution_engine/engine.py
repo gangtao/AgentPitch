@@ -1133,7 +1133,7 @@ class ActionResolutionEngine:
                 if (isinstance(own, Move) and all(map(_is_finite_number, (own.dx, own.dy, own.speed))) and own.speed >= 0.5
                         and own.dx * dx + own.dy * dy > 0.3 * math.hypot(dx, dy) * math.hypot(own.dx, own.dy)):
                     continue      # he is leaving already, and he chooses where to
-                dx, dy = set_pieces.way_out(dx, dy, 1.0 if snap["field"][f"{team}_goal_x"] > spot[0] else -1.0)
+                dx, dy = set_pieces.way_out(dx, dy, (snap["field"][f"{team}_goal_x"] - spot[0], (snap["field"]["goal_top"] + snap["field"]["goal_bottom"]) / 2.0 - spot[1]))
                 moves[pid] = (Move(dx=dx, dy=dy, speed=0.8), "restart_retreat")
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap))

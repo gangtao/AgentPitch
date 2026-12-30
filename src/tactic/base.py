@@ -43,6 +43,7 @@ LEAVE = 0.012      # how far a defender leaves his line to stay with a man
 HURRY = 0.34       # how fast they get back into their lines
 GOALSIDE = {"CB": 3.0, "FB": 3.0, "WB": 3.0, "DM": 2.0, "CM": 1.0, "WM": 1.0, "AM": -4.0, "WG": -4.0, "ST": -30.0}   # how far behind the ball they get when we do not have it, in metres
 DEPTH = (0.093, 0.129, 0.177, 0.234, 0.297, 0.359, 0.423, 0.483, 0.522, 0.525)   # the back line by where the ball is, own goal to theirs
+TUCKED = 11.0      # metres to either side of its middle that the back line covers in front of its own goal
 LINES = {"DM": 0.055, "CM": 0.075, "WM": 0.075, "WG": 0.10, "AM": 0.12}   # how far in front of the back line they defend
 RING = ((1.0, 0.0), (0.7, 0.7), (0.7, -0.7), (0.0, 1.0), (0.0, -1.0), (-0.7, 0.7), (-0.7, -0.7), (-1.0, 0.0))
 RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and from how far behind the line
@@ -1285,6 +1286,11 @@ def decide(game_state, player_state, history):
     elif line == "ST" and not attacking:
         a = min(a, back + 0.24)     # his partner drops off, in front of their holding midfielders
     y = cy + d * H * side * wide + (bp[1] - cy) * slide
+    if line in ("CB", "FB", "WB") and not attacking and ba < 0.28:
+        # In front of their own goal the back line stands together, 16 to 22 m broad and shifted towards the ball: nobody
+        # guards an empty wing there.
+        middle = gy + 0.45 * (bp[1] - gy)
+        y += min(1.0, (0.28 - ba) / 0.1) * (max(middle - TUCKED, min(middle + TUCKED, y)) - y)
     if line == "ST" and not attacking:
         # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
         near_it = max(-0.3, min(0.5, T["press"] - 0.4))
@@ -1447,10 +1453,11 @@ def decide(game_state, player_state, history):
             back_line, comes = line in ("CB", "FB", "WB"), ba * W - ball_next
             thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
             if chase and mine < 16.0 or comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
-                rush = 0.95 if player_state["sprint_energy"] > 20 else 0.72
+                rush = min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + 0.07 * beaten)      # he does not run past his place
             else:
                 rush = 0.5 if comes > 1.8 or back_line else 0.38
-            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), rush)
+            # But not on to the goal line, where he guards nothing and plays everybody onside.
+            return run(apart(at(min(a, max(0.055, adv(pos) - 0.02 - beaten / W)), y)), rush)
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
             # They move as one line: who is behind the others waits for them, who is ahead of them hurries back.
             row = []
@@ -1534,7 +1541,7 @@ def decide(game_state, player_state, history):
                 if late > (1.5 if line in ("CB", "FB", "WB") else 3.0):
                     return run(spot, min(0.6, HURRY + 0.03 * late))
                 # stay with a man who is running away, or who could be played in
-                return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01)
+                return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01 or line in ("CB", "FB", "WB") and ba < 0.3 and dist(spot, pos) > 4.0)
         if line in ("CB", "FB", "WB") and T["man"] > 0.0 and ba > 0.17:
             # Nobody to mark: he goes with the others at the back, and not far behind them where he plays everybody onside.
             row = [adv(pos)]
@@ -1548,7 +1555,9 @@ def decide(game_state, player_state, history):
         late = (adv(pos) - adv(home)) * W
         if late > (1.5 if line in ("CB", "FB", "WB") else 3.0) and line != "ST":
             return run(apart(home), min(0.55, HURRY + 0.02 * late))
-        return shift(apart(home), adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
+        # Out on the wing or on the goal line there is nothing to guard: he hurries back to the others.
+        astray = line in ("CB", "FB", "WB") and ba < 0.3 and (adv(pos) < a - 0.025 or abs(pos[1] - home[1]) > 5.0)
+        return shift(apart(home), astray or adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
     # While the ball is far away he keeps a little more distance: the line can step up at any moment.
