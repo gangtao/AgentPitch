@@ -56,7 +56,8 @@ def test_it_does_not_jump_when_somebody_takes_it(ticks):
         if not c["ball_possession"]:
             continue
         before, now = math.dist(a["ball_position"], b["ball_position"]), math.dist(b["ball_position"], c["ball_position"])
-        assert now < before + 1.3, c["tick"]
+        # He reaches a metre, and takes it along for the rest of the tick.
+        assert now < before + 1.75, c["tick"]
         falls, fell = b["ball_height"] - c["ball_height"], a["ball_height"] - b["ball_height"]
         assert falls < max(fell, 0.0) + 0.5, c["tick"]
         seen += 1

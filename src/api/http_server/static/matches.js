@@ -3,7 +3,7 @@
 // Manages List view of past matches, tr('matches.new') (placeholder), and Replay integration
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
-import { esc, listRow, loadingRows, strategyName } from './list-row.js';
+import { esc, listRow, loadingRows, strategyName, shirt } from './list-row.js';
 
 function escapeHtml(s) {
   return String(s)
@@ -253,7 +253,7 @@ function renderEmptyState() {
   listView.innerHTML = `
     <div class="list-empty-state">
       <div class="empty-heading">${tr('matches.none')}</div>
-      <div class="empty-subtext">${tr('matches.none_hint')}</div>
+      <ol class="first-steps">${[1, 2, 3].map((n) => `<li>${tr(`matches.first_${n}`, { link: `<a href="#/config/teams">${tr('matches.first_link')}</a>` })}</li>`).join('')}</ol>
       <button class="btn btn-primary btn-lg" onclick="navigateMatchesSubView('new')">${tr('matches.new')}</button>
     </div>
   `;
@@ -279,11 +279,11 @@ function competition(id, name) {
 function renderRunningRow({ match_id: id, team_names: names, duration_minutes: minutes }) {
   const [a, b] = [Lang.team(names?.team_a) || tr('common.home'), Lang.team(names?.team_b) || tr('common.away')];
   return listRow({
-    id, tag: 'data-match-id', title: tr('matches.against', { a: esc(a), b: esc(b) }),
-    detail: [esc(id), minutes ? tr('matches.minutes', { n: minutes }) : ''].filter(Boolean).join(' · '),
+    id, tag: 'data-match-id', title: `<span class="tie"><span class="side a">${esc(a)}</span><i></i><span class="score">–</span><i></i><span class="side">${esc(b)}</span></span>`,
+    detail: [minutes ? tr('matches.minutes', { n: minutes }) : ''].filter(Boolean).join(' · '),
     status: 'running', label: tr('matches.being_played', { a, b }),
     open: `openMatchReplay('${id}')`,
-    actions: [{ name: tr('common.view'), run: `openMatchReplay('${id}')` }],
+    actions: [{ name: tr('matches.watch'), run: `openMatchReplay('${id}')` }],
   });
 }
 
@@ -297,18 +297,17 @@ function renderMatchRow(match) {
   const side = (name, team) => (winner === team ? `<b>${esc(name)}</b>` : esc(name));
   const pens = shootout ? ` <span class="dim">(${tr('matches.on_penalties', { score: `${shootout.team_a}–${shootout.team_b}` })})</span>` : '';
   const detail = [
-    esc(event || match.match_id),
+    event ? esc(event) : '',
     !(played[0] || played[1]) || (a === played[0] && b === played[1]) ? '' : esc(tr('matches.versus', { a: played[0] || '?', b: played[1] || '?' })),
-    tr('matches.seed', { seed: esc(match.seed) }),
     tr('matches.minutes', { n: Math.max(1, Math.round(match.duration_sec / 60)) }),
   ].filter(Boolean).join(' · ');
   return listRow({
     id, tag: 'data-match-id',
-    title: `${side(a, 'team_a')} <span class="score">${score.team_a}–${score.team_b}</span> ${side(b, 'team_b')}${pens}`,
+    title: `<span class="tie"><span class="side a">${side(a, 'team_a')}</span>${shirt(match.team_colors?.team_a)}<span class="score">${score.team_a}–${score.team_b}</span>${shirt(match.team_colors?.team_b)}<span class="side">${side(b, 'team_b')}${pens}</span></span>`,
     detail, when: match.date_iso,
     label: `${a} ${score.team_a}, ${b} ${score.team_b}`,
     open: `openMatchReplay('${id}')`,
-    actions: [{ name: tr('common.view'), run: `openMatchReplay('${id}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteConfirm('${id}')` }],
+    actions: [{ name: tr('matches.watch'), run: `openMatchReplay('${id}')` }, { name: tr('common.delete'), danger: true, run: `openDeleteConfirm('${id}')` }],
   });
 }
 

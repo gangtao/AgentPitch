@@ -77,11 +77,18 @@ PASS_ERROR_REFERENCE = 25.0
 KICK_CONTRAST = 1.2
 KICK_ERROR = 1.8
 PASS_WORST = 2.2
+# The same for shots: the error of a perfect shooter, and what a man without any gift for it adds.
+SHOT_ERROR, SHOT_ERROR_POOR = 0.45, 1.1
 
 
 def kick_spread(skill: float) -> float:
     """How far a kick goes astray for this rating: 0 for a perfect one."""
     return KICK_ERROR * max(0.0, 1.0 - skill / 20.0) ** KICK_CONTRAST
+
+
+def shot_spread(skill: float) -> float:
+    """How far a shot goes astray: hit with all he has, it is never as sure as a pass, not even from the best."""
+    return SHOT_ERROR + SHOT_ERROR_POOR * max(0.0, 1.0 - skill / 20.0) ** KICK_CONTRAST
 
 
 def pass_miss(draw: float) -> float:
@@ -90,7 +97,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 5.0
+FINISHING = 20.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
@@ -1130,11 +1137,27 @@ class ActionResolutionEngine:
                     continue      # he is leaving already, and he chooses where to
                 dx, dy = set_pieces.way_out(dx, dy, (snap["field"][f"{team}_goal_x"] - spot[0], (snap["field"]["goal_top"] + snap["field"]["goal_bottom"]) / 2.0 - spot[1]))
                 moves[pid] = (Move(dx=dx, dy=dy, speed=0.8), "restart_retreat")
+        if self._restart is not None and self._restart["type"] == "goal_kick":
+            moves.update({pid: (move, "restart_retreat") for pid, move in self._out_of_the_area(snap, self._restart["team"]).items()})
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap))
         if self._restart_walk is not None:
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
+        return moves
+
+    def _out_of_the_area(self, snap: dict, team: str) -> dict[str, Any]:
+        """Law 16: until a goal kick of `team` is in play its opponents are outside the penalty area. They leave it the shortest way."""
+        goal_x, moves = snap["field"][f"{team}_goal_x"], {}
+        middle = (snap["field"]["goal_top"] + snap["field"]["goal_bottom"]) / 2.0
+        upfield = 1.0 if goal_x < snap["field"]["width"] / 2.0 else -1.0
+        for pid, p in snap["players"].items():
+            x, y = p["position"]
+            if p["team"] == team or not self._is_in_penalty_area((x, y), team, snap):
+                continue
+            aside = 1.0 if y > middle else -1.0
+            sideways = not self._is_in_penalty_area((x, y + aside * (PENALTY_AREA_DEPTH - abs(x - goal_x))), team, snap)
+            moves[pid] = Move(dx=0.0, dy=aside, speed=0.8) if sideways else Move(dx=upfield, dy=0.0, speed=0.8)
         return moves
 
     def _taker_move(self, taker: dict, field: dict, tick: int) -> Any:
@@ -1553,7 +1576,7 @@ class ActionResolutionEngine:
         # deviation. Pass and Shoot use their specialised effective skill;
         # fall back is identical to the prior behaviour.
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
-        shot_spread = kick_spread(self._shooting_skill(passer, snap))
+        shot_error = shot_spread(self._shooting_skill(passer, snap))
 
         if isinstance(action, (Pass, Clear)):
             self._last_shot_distance = None
@@ -1611,7 +1634,7 @@ class ActionResolutionEngine:
             return {current_carrier: record}
 
         else:  # Shoot
-            aim = self._aim_shot(passer, snap, action, shot_spread, tick)
+            aim = self._aim_shot(passer, snap, action, shot_error, tick)
             self.gsm.transfer_possession(current_carrier, None)
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
@@ -1654,7 +1677,7 @@ class ActionResolutionEngine:
         wanted = math.atan2(centre_y - y, goal_x - x) + math.radians(action.angle)
         # A shot is hit through the run more often than a pass, so it suffers less.
         rush = self.physics.kick_error(pid, wanted, self._shooting_skill(shooter, snap))
-        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.25      # mostly the keeper: a poor shot stays one
+        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.35      # mostly the keeper: a poor shot stays one
         draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
         angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
         return {"heading": wanted + (draw - 0.5) * 2.0 * spread * self._shot_max_angle(), "spread": spread,
@@ -2583,7 +2606,7 @@ class ActionResolutionEngine:
         self._last_ball_action_pid = pid
         self._offside_pids_at_pass.clear()
         self.gsm.record_action_cooldown(pid, tick)
-        spread = max(FIRST_TIME_LEAST, kick_spread(self._shooting_skill(player, snap))) * outcome["harder"]
+        spread = max(FIRST_TIME_LEAST, shot_spread(self._shooting_skill(player, snap))) * outcome["harder"]
         aim = self._aim_shot(player, snap, shot, spread, tick)
         launch = self.physics.shot_velocity(player, aim["heading"], shot, aim["spread"], tick)
         self.physics.launch(pid, self.physics.from_height(launch, outcome["contact"], aim["distance"]), tick)

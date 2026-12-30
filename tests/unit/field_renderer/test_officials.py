@@ -65,3 +65,27 @@ def test_small_pitches_have_none():
 def test_their_shirt_is_nobody_elses():
     _, context = _officials([_tick(0, [50, 34])])
     assert context.eval("_crewShirt()") not in ("#f0e14a", "#16191d")
+
+
+def _in_box(x, y, long, half):
+    return min(x, 105 - x) < long and abs(y - 34) < half
+
+
+def test_the_referee_stays_out_of_the_penalty_area_in_a_long_attack():
+    """The ball goes from wing to wing in front of the goal and into the goal area."""
+    ticks = [_tick(n, [92 + 9 * math.sin(n / 40), 34 + 22 * math.cos(n / 55)]) for n in range(900)]
+    seen = [referee for referee, *_ in _officials(ticks)[0]][80:]
+    assert not any(_in_box(x, y, 5.5, 9.16) for x, y in seen)
+    assert sum(_in_box(x, y, 16.5, 20.16) for x, y in seen) < 0.05 * len(seen)
+    far = sorted(math.dist(p, t["ball_position"]) for p, t in zip(seen, ticks[80:]))
+    assert far[len(far) // 10] > 7 and 10 < far[len(far) // 2] < 21
+
+
+def test_he_does_not_stand_in_the_way_of_a_pass():
+    ticks = [_tick(n, [50, 34]) for n in range(200)]
+    x, y = _officials(ticks)[0][-1][0]
+    for mate in ([30, 20], [30, 48], [60, 34]):
+        long = math.dist(mate, [50, 34])
+        along = ((x - 50) * (mate[0] - 50) + (y - 34) * (mate[1] - 34)) / long
+        off = abs((x - 50) * (mate[1] - 34) - (y - 34) * (mate[0] - 50)) / long
+        assert off > 1.5 or not 0 < along < long

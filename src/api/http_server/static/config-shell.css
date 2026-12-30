@@ -34,7 +34,7 @@
   width: 100%;
   text-align: center;
   color: var(--ink-dim);
-  font-size: 12px;
+  font-size: 13px;
   padding: 40px 24px;
 }
 
@@ -62,7 +62,7 @@
 
 .action-row-right { display: flex; gap: 12px; margin-left: auto; }
 /* What is missing before Save can be used */
-.action-why { flex: 1; min-width: 0; padding: 0 16px; font-size: 11px; line-height: 1.4; text-align: right; color: var(--warn); }
+.action-why { flex: 1; min-width: 0; padding: 0 16px; font-size: 13px; line-height: 1.4; text-align: right; color: var(--warn); }
 
 /* ── Form Grid ──────────────────────────────────────────────────── */
 
@@ -74,17 +74,13 @@
   align-items: center;
   justify-content: space-between;
   margin: 24px 0 16px 0;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--ink-dim);
 }
 .form-section .section-header:first-child { margin-top: 0; }
 
 .form-section .section-title {
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--ink-dim);
   font-weight: 500;
 }
@@ -92,9 +88,7 @@
 /* Field label cells (in form grids) */
 .form-field-row > .field-label { margin-bottom: 0; }   /* strategies.css puts labels above their field */
 .field-label {
-  font-size: 11px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--ink-dim);
   display: flex;
   align-items: center;
@@ -108,14 +102,14 @@
 
 /* Unit labels */
 .unit-label {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dimer);
 }
 
 /* Validation errors (Pattern 17) */
 .field-error {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--err);
   margin-top: -4px;
   margin-bottom: 4px;
@@ -154,7 +148,7 @@
 
 /* Storage tab read-only display */
 .storage-tab-form .readonly-value {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -163,7 +157,7 @@
 }
 .storage-tab-form .readonly-hint {
   margin-top: 12px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dim);
   line-height: 1.5;
 }
@@ -175,12 +169,11 @@
 
 /* Save-as link in Match Editor header */
 .config-title .save-as-link {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--ink-dim);
   margin-left: 12px;
   text-decoration: none;
-  letter-spacing: 0.04em;
   text-transform: lowercase;
 }
 .config-title .save-as-link:hover,
@@ -209,7 +202,7 @@
 
 /* Action feedback (success/error toast in action row) — banner-style */
 .action-feedback {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   padding: 8px 12px;
   position: absolute; right: 14px; bottom: calc(100% + 10px);   /* above the buttons, which stay where they are */
@@ -237,15 +230,13 @@
 
 .modal-content { padding: 24px; }
 .modal-title {
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 15px;
   color: var(--ink);
   margin: 0 0 12px 0;
   font-weight: 600;
 }
 .modal-body {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-dim);
   margin: 0 0 24px 0;
   line-height: 1.5;
@@ -273,11 +264,11 @@
 .team-fields { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1.3fr) repeat(2, minmax(150px, 1fr)); gap: 16px; margin: 4px 0 20px; }
 .team-tactics { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .team-tactics .team-field { flex: 0 1 360px; }
-.team-copied { margin: 0 0 16px; font-size: 12px; color: var(--ink); }
+.team-copied { margin: 0 0 16px; font-size: 13px; color: var(--ink); }
 .teams-editor-view .editor-header .btn { margin-left: auto; }
-.config-hint { margin: 12px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
+.config-hint { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
 .team-tactics .btn { height: 35px; }   /* as high as the list beside it */
-.team-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); }
+.team-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-dim); }
 .team-field .ipt { width: 100%; }
 .team-color { display: flex; }
 .team-color input[type=color] { flex: none; width: 36px; height: auto; padding: 3px; border: 1px solid var(--line); border-right: 0; background: var(--panel); cursor: pointer; }
@@ -305,11 +296,11 @@
   gap: 6px;
   align-items: baseline;
   padding: 14px 14px 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-dim);
 }
 .squad-head abbr { text-decoration: none; text-align: right; }
-.squad-title { font-size: 13px; color: var(--ink); }
+.squad-title { font-size: 14px; color: var(--ink); }
 .squad-title b { color: var(--ink-dim); font-weight: 400; margin-left: 4px; }
 .squad-row {
   display: grid;
@@ -324,7 +315,7 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -334,11 +325,11 @@
 .squad-number { text-align: right; color: var(--ink-dim); }
 .squad-number.is-auto { color: var(--ink-dimer); }
 .squad-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
-.squad-role { font-size: 10px; color: var(--ink-dim); }
+.squad-role { font-size: 12px; color: var(--ink-dim); }
 .squad-role.role-GK { color: var(--warn); }
 .squad-avg { text-align: right; color: var(--grade); }
 .squad-add { margin: 10px 14px 6px; }
-.squad-empty, .squad-warning { margin: 0; padding: 4px 14px; font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
+.squad-empty, .squad-warning { margin: 0; padding: 4px 14px; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
 .squad-warning { color: var(--err); padding-bottom: 8px; }
 
 .grade-top  { --grade: #6ee3a5; }
@@ -352,7 +343,7 @@
 .player-shirt path { fill: var(--shirt); stroke: rgba(255, 255, 255, 0.25); stroke-linejoin: round; }
 .player-shirt.is-auto text { opacity: 0.55; }
 .player-shirt text { fill: var(--shirt-ink); font: 700 21px var(--font-disp); }
-.player-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--ink-dim); border: 0; margin: 0; padding: 0; min-width: 0; }
+.player-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-dim); border: 0; margin: 0; padding: 0; min-width: 0; }
 .player-field-name { flex: 1 1 200px; max-width: 320px; }
 .player-field-name .ipt { width: 100%; }
 .player-field-number .ipt { width: 70px; }
@@ -361,17 +352,17 @@
 .player-roles div { display: flex; }
 .player-roles label { flex: none; margin: 0 -1px 0 0; cursor: pointer; }
 .player-roles input { position: absolute; opacity: 0; }
-.player-roles span { display: block; padding: 0 12px; line-height: 32px; border: 1px solid var(--line); font-size: 12px; color: var(--ink-dim); }
+.player-roles span { display: block; padding: 0 12px; line-height: 32px; border: 1px solid var(--line); font-size: 13px; color: var(--ink-dim); }
 .player-roles label:hover span { color: var(--ink); }
 .player-roles input:checked + span { background: var(--a); border-color: var(--a); color: var(--a-ink); font-weight: 600; }
 .player-roles input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
 .player-remove { margin-left: auto; }
 
 .player-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 36px; padding-top: 14px; }
-.player-group h3 { margin: 0 0 6px; font: 600 14px var(--font-disp); color: var(--ink); }
-.attr { display: grid; grid-template-columns: 96px minmax(60px, 1fr) 44px 18px; align-items: center; gap: 8px; height: 32px; font-size: 12px; }
+.player-group h3 { margin: 0 0 6px; font: 600 15px var(--font-disp); color: var(--ink); }
+.attr { display: grid; grid-template-columns: 96px minmax(60px, 1fr) 44px 18px; align-items: center; gap: 8px; height: 32px; font-size: 13px; }
 .attr-look { grid-template-columns: 96px minmax(60px, 1fr) 18px; }
-.attr-look .ipt { height: 26px; padding: 0 6px; font-size: 12px; }
+.attr-look .ipt { height: 26px; padding: 0 6px; font-size: 13px; }
 .attr-label { color: var(--ink); white-space: nowrap; }
 .attr-bar {
   -webkit-appearance: none; appearance: none;
@@ -386,7 +377,7 @@
 .attr-value {
   width: 100%; height: 26px; padding: 0 4px;
   background: var(--bg); border: 1px solid var(--line); color: var(--grade);
-  font: inherit; font-size: 13px; font-weight: 600; text-align: center;
+  font: inherit; font-size: 14px; font-weight: 600; text-align: center;
   -moz-appearance: textfield; appearance: textfield;
 }
 .attr-value::-webkit-inner-spin-button, .attr-value::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -395,10 +386,10 @@
 .attr.is-blank .attr-label { color: var(--ink-dim); }
 .attr.is-blank .attr-bar { opacity: 0.35; }
 .attr.is-blank .attr-value { border-style: dashed; }
-.attr-clear { width: 18px; padding: 0; border: 0; background: none; color: var(--ink-dimer); font: inherit; font-size: 14px; cursor: pointer; }
+.attr-clear { width: 18px; padding: 0; border: 0; background: none; color: var(--ink-dimer); font: inherit; font-size: 15px; cursor: pointer; }
 .attr-clear:hover, .attr-clear:focus-visible { color: var(--ink); }
 .attr-clear:disabled { visibility: hidden; }
-.player-hint { margin: 14px 0 0; min-height: 36px; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
+.player-hint { margin: 14px 0 0; min-height: 36px; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
 .player-hint b { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 960px) {
@@ -412,13 +403,13 @@
 /* ── Tactics packs in the team list ─────────────────────────────── */
 .teams-actions { display: flex; gap: 10px; }
 .teams-actions .btn { height: auto; padding: 10px 16px; }
-.pack-message { padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; line-height: 1.5; }
+.pack-message { padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 14px; line-height: 1.5; }
 .pack-message.err { color: var(--err); }
 .pack-message p { margin: 0; }
 .pack-message ul { margin: 6px 0 10px; padding-left: 20px; max-height: 180px; overflow-y: auto; }
 .pack-choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.pack-tag { margin-left: 8px; font-size: 11px; color: var(--ink-dim); }
-.list-group { margin: 0; padding: 16px 24px 6px; font: 600 13px var(--font-disp); color: var(--ink-dim); }
+.pack-tag { margin-left: 8px; font-size: 13px; color: var(--ink-dim); }
+.list-group { margin: 0; padding: 16px 24px 6px; font: 600 14px var(--font-disp); color: var(--ink-dim); }
 .cup-draw { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .cup-draw[hidden] { display: none; }
 
@@ -426,7 +417,7 @@
 @media (max-width: 760px) {
   .config-tab-body { padding: 18px 14px; }
   .config-action-row { padding: 0 14px; }
-  .config-tab-strip .tab { padding: 0 6px; letter-spacing: 0.08em; white-space: nowrap; }
+  .config-tab-strip .tab { padding: 0 6px; white-space: nowrap; }
   .config-action-row .btn { padding: 8px 12px; white-space: nowrap; }
   .form-field-row { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 14px; }
   .form-field-row .unit-label { grid-column: 1 / -1; }

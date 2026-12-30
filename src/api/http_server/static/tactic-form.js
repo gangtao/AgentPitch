@@ -98,17 +98,30 @@ const select = (id, label, options, value, none, names) => `
       ${options.map((o) => `<option value="${esc(o)}"${o === value ? ' selected' : ''}>${esc(capital(names ? say(names, o) : o))}</option>`).join('')}
     </select></label>`;
 
+/** A long role takes two lines, or it would run into the man beside him. */
+function roleLines(text) {
+  const words = text.split(' ');
+  if (text.length < 13 || words.length < 2) return [text];
+  const cut = words.reduce((best, _, n) => (n && Math.abs(words.slice(0, n).join(' ').length - text.length / 2) < Math.abs(words.slice(0, best).join(' ').length - text.length / 2) ? n : best), 1);
+  return [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+}
+
 function pitch() {
   const list = places();
   if (!list) return `<p class="tactic-note">${tr('tactic.no_formation')}</p>`;
   const W = 320, H = 420;
+  // How far a word has to move so that the edge does not cut it off; a letter is about 5.6 wide, a Chinese one 10.
+  const inside = (x, words) => {
+    const half = [...words].reduce((sum, c) => sum + (c > '\u2e80' ? 10 : 5.6), 0) / 2 + 4;
+    return Math.round(Math.max(half, Math.min(W - half, x)) - x);
+  };
   const men = list.map(({ place, line, side }) => {
     const x = W * (0.5 - side), y = H * (0.97 - 0.92 * DEPTH[line]);
     const role = roleOf(place);
     const own = Object.keys(form.data.players?.[place] || {}).length || (form.change !== null && Object.keys(part().players?.[place] || {}).length);
     return `<g class="man${form.place === place ? ' chosen' : ''}${own ? ' own' : ''}" data-place="${place}" role="button" tabindex="0"
                aria-label="${esc([placeName(place), role && say('role', role)].filter(Boolean).join(', '))}" aria-pressed="${form.place === place}" transform="translate(${x} ${y})">
-      <circle r="15"/><text class="place" y="4">${place}</text><text class="role" y="28">${esc(role ? say('role', role) : '')}</text></g>`;
+      <circle r="15"/><text class="place" y="4">${place}</text>${roleLines(role ? say('role', role) : '').map((words, n) => `<text class="role" x="${inside(x, words)}" y="${27 + 11 * n}">${esc(words)}</text>`).join('')}</g>`;
   }).join('');
   return `<svg class="tactic-pitch" viewBox="0 0 ${W} ${H}" role="group" aria-label="${tr('tactic.pitch')}">
     <rect width="${W}" height="${H}" class="grass"/>

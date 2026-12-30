@@ -11,7 +11,7 @@
 .tactic-settings h3 { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; font-family: var(--font-disp); font-size: 18px; }
 
 .tactic-fields { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: flex-end; }
-.tactic-field { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--ink-dim); }
+.tactic-field { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-dim); }
 .tactic-field .sel, .tactic-field .ipt { width: 100%; }
 .tactic-field.narrow { flex: 0 1 92px; }
 .tactic-changes { margin-bottom: 14px; }
@@ -26,22 +26,22 @@
 .tactic-pitch .man:hover circle, .tactic-pitch .man:focus-visible circle { stroke: #fff; stroke-opacity: 1; }
 .tactic-pitch .man.chosen circle { fill: var(--a); stroke: var(--a); }
 .tactic-pitch text { text-anchor: middle; font-family: var(--font-disp); fill: #fff; }
-.tactic-pitch .place { font-size: 10px; font-weight: 700; }
+.tactic-pitch .place { font-size: 11px; font-weight: 700; }
 .tactic-pitch .chosen .place { fill: var(--a-ink); }
-.tactic-pitch .role { font-size: 10px; fill: #d5dae2; }
+.tactic-pitch .role { font-size: 10.5px; fill: #d5dae2; }
 
 .tactic-group { border: none; margin: 0 0 22px; padding: 0; min-width: 0; }
-.tactic-group legend { padding: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--a); }
+.tactic-group legend { padding: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--a); }
 .tactic-setting { display: grid; grid-template-columns: minmax(180px, 1fr) auto; align-items: center; gap: 6px 20px; padding: 8px 0; border-top: 1px solid var(--line); }
-.tactic-label b { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
-.tactic-label span { font-size: 11px; line-height: 1.45; color: var(--ink-dim); }
+.tactic-label b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
+.tactic-label span { font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
 .tactic-label em { font-style: normal; color: var(--ink); }
 .tactic-form .seg { flex-wrap: wrap; }
-.tactic-form .seg button { padding: 6px 11px; letter-spacing: 0.02em; text-transform: none; }
+.tactic-form .seg button { padding: 6px 11px; text-transform: none; }
 .tactic-form .seg button.inherited { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink-dim); }
 .tactic-form .seg button:focus-visible { outline: 1px solid var(--a); outline-offset: -1px; }
-.tactic-note { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
-.tactic-check { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-size: 12px; border-top: 1px solid var(--line); }
+.tactic-note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+.tactic-check { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-size: 13px; border-top: 1px solid var(--line); }
 .tactic-check input { accent-color: var(--a); }
 
 @media (max-width: 1100px) {
@@ -52,7 +52,7 @@
   .tactic-side, .tactic-settings { overflow: visible; padding: 14px; border-right: none; }
   .tactic-editor > .tabs { padding: 0; }
 }
-.tactic-takes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 12px; border-top: 1px solid var(--line); }
+.tactic-takes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 13px; border-top: 1px solid var(--line); }
 .tactic-takes .tactic-check { border-top: 0; }
 .tactic-field.note { display: block; margin: 8px 0; }
 .tactic-field.note .ipt { width: 100%; }

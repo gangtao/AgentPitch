@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from src.foundation.action import Shoot
 from src.foundation.action_resolution_engine.physics3d import Physics3D
-from tests.integration.action_resolution_engine.test_physics_3d import _kick, _place, build  # noqa: F401
+from tests.integration.action_resolution_engine.test_physics_3d import _kick, _place, build, no_scatter  # noqa: F401
 
 
 def _shots(build, seeds, **spots):  # noqa: F811
@@ -20,7 +20,21 @@ def _seen(records, key):
     return [r[pid][key] for r in records for pid in r if r[pid].get(key)]
 
 
-def test_a_team_mate_lets_the_shot_pass(build):  # noqa: F811
+def test_a_good_foot_hits_the_goal_more_often_but_never_always(build):  # noqa: F811
+    """Alone, 16 m from an empty goal, aiming 2.4 m from its middle."""
+    hits = {}
+    for rating in (8, 18):
+        hits[rating] = 0
+        for seed in range(80):
+            gsm, are, sandbox = build(seed=seed, substitutions_enabled=False)
+            _place(gsm, team_a_4=(84.0, 30.0), team_b_0=(60.0, 5.0))
+            gsm.state.players["team_a_4"].update(shooting=rating, skill=rating)
+            records = _kick(gsm, are, sandbox, "team_a_4", Shoot(8.5, 16, height=0.5), ticks=20)[1]
+            hits[rating] += bool(_seen(records, "goal_scored"))
+    assert 20 < hits[8] < hits[18] - 6 and hits[18] < 78
+
+
+def test_a_team_mate_lets_the_shot_pass(build, no_scatter):  # noqa: F811
     goals = sum(bool(_seen(records, "goal_scored")) for records in _shots(build, 12, team_a_3=(86.0, 30.0)))
     assert goals == 12
 

@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.foundation.action_resolution_engine.engine import ActionResolutionEngine, kick_spread, pass_miss
+from src.foundation.action_resolution_engine.engine import ActionResolutionEngine, kick_spread, pass_miss, shot_spread
 from src.foundation.action import Pass, Shoot
 
 
@@ -146,13 +146,13 @@ def test_shoot_shooting_attr_dominates_skill(mock_dependencies):
     # Sanity: with high shooting, angular deviation is small. Compare against
     # plain skill=10 — the angle off-axis with shooting=20 should be smaller.
     eff_skill = (2.0 * 20 + 10) / 3.0
-    expected_spread = _spread(eff_skill) * 0.25  # default shot_max_angle
+    expected_spread = shot_spread(eff_skill) * 0.25  # default shot_max_angle
     expected_dev = (1.0 - 0.5) * 2.0 * expected_spread
     # Base angle = atan2(30 - 30, 100 - 50) = 0 (toward goal center)
     actual_angle = engine.physics.shot_velocity.call_args.args[1]
     assert abs(actual_angle - expected_dev) < 1e-5
     # Plain skill=10 would have a much larger deviation
-    plain_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.25
+    plain_dev = (1.0 - 0.5) * 2.0 * shot_spread(10) * 0.25
     assert abs(actual_angle) < abs(plain_dev) * 0.7
 
 
@@ -169,6 +169,6 @@ def test_shoot_no_shooting_attr_falls_back_to_skill(mock_dependencies):
         h.side_effect = lambda seed, tick, pid, ctx: 1.0 if ctx == "shot_dev_angle" else 0.5
         engine._resolve_phase5(actions, snap, 50, "team_a_0")
 
-    expected_dev = (1.0 - 0.5) * 2.0 * _spread(10) * 0.25
+    expected_dev = (1.0 - 0.5) * 2.0 * shot_spread(10) * 0.25
     actual_angle = engine.physics.shot_velocity.call_args.args[1]
     assert abs(actual_angle - expected_dev) < 1e-5
