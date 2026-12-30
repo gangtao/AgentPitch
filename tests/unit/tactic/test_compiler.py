@@ -764,13 +764,16 @@ def test_the_score_near_the_end_changes_what_he_does():
 
 
 def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
-    def goes_at_him(theirs):
-        moves = [a for a in _one_man(8, ELEVEN, theirs, (75.0, 12.0), "team_a_8", ticks=150, cooldown_remaining=3, dribbling=18, more="players: {LW: {dribbling: more}}")
-                 if type(a).__name__ == "Move"]
-        return sum(a.speed > 0.55 for a in moves) / len(moves)
     others = [(104, 34), (84, 40), (84, 50), (82, 60), (70, 40), (70, 50), (66, 36), (64, 44), (60, 34)]
-    one, two = goes_at_him([*others, (80, 13), (62, 56)]), goes_at_him([*others, (80, 13), (83, 15)])
-    assert one > 0.5 and one > two
+    ours = [(75.0, 12.0) if i == 8 else xy for i, xy in enumerate(ELEVEN)]
+
+    def goes_at_him(theirs, dribbling):
+        moves = [a for start in range(100, 9000, 700) for a in _one_man(8, ours, theirs, (75.0, 12.0), "team_a_8", ticks=8, start=start, cooldown_remaining=3, dribbling=dribbling)
+                 if type(a).__name__ == "Move"]
+        return sum(a.speed > 0.6 and a.dx > 0.6 for a in moves) / len(moves)
+    one, two = goes_at_him([*others, (80, 13), (62, 56)], 15), goes_at_him([*others, (80, 13), (83, 16)], 15)
+    clumsy = goes_at_him([*others, (80, 13), (62, 56)], 9)
+    assert one > 0.5 and two < 0.2 and clumsy < 0.2
 
 
 @pytest.mark.parametrize("setting, little, much, way", [
