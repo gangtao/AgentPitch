@@ -1031,7 +1031,7 @@ window.Scene3D = (function () {
     let marked = new Float32Array(4096);
     // A colour as the light needs it, worked out once
     const linear = (hex) => painted[hex] || (painted[hex] = rgb(hex).map((v) => v ** 2.2));
-    const HAIR_LONG = [0.006, 0.009, 0.015, 0.022, 0.011], HAIR_LOW = [1.703, 1.698, 1.692, 1.690, 1.706], GLOVE = [0.93, 0.95, 0.96].map((v) => v ** 2.2), SOLES = [0.12, 0.13, 0.14].map((v) => v ** 2.2);
+    const HAIR_LONG = [0.006, 0.009, 0.015, 0.022, 0.011, 0], HAIR_LOW = [1.703, 1.698, 1.692, 1.690, 1.706, 9], GLOVE = [0.93, 0.95, 0.96].map((v) => v ** 2.2), SOLES = [0.12, 0.13, 0.14].map((v) => v ** 2.2);
     function dress(one, i, row) {
       const man = one.pose.man || { skin: one.skin, hair: one.hair, long: i % 5, beard: 0, heavy: 0 }, skin = linear(man.skin || "#c08a68"), shirt = linear(one.shirt), at = (row * ROW + COLOURS) * 4;
       const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(man.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin];

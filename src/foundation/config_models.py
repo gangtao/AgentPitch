@@ -12,6 +12,15 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+class PlayerLook(BaseModel):
+    """How a player is drawn in the 3D view. What is left out is up to chance; the match does not know any of it."""
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    skin: Optional[int] = Field(default=None, ge=1, le=6)      # 1 the lightest, 6 the darkest
+    hair: Optional[Literal["black", "dark_brown", "brown", "blond", "red", "grey", "none"]] = None
+    beard: Optional[bool] = None
+    build: Optional[Literal["slim", "normal", "strong"]] = None
+
+
 class PlayerConfig(BaseModel):
     """
     Player configuration model.
@@ -79,6 +88,8 @@ class PlayerConfig(BaseModel):
     off_ball: Optional[int] = Field(default=None, ge=1, le=20)
     positioning: Optional[int] = Field(default=None, ge=1, le=20)
     flair: Optional[int] = Field(default=None, ge=1, le=20)
+
+    look: Optional[PlayerLook] = None
 
     @model_validator(mode="after")
     def validate_save_gk_only(self) -> "PlayerConfig":

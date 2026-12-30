@@ -225,6 +225,18 @@ def test_aerial_attributes_round_trip_and_are_bounded(client):
         assert client.put("/api/config/teams/red", json=broken).status_code == 422
 
 
+def test_looks_round_trip_and_typos_are_refused(client):
+    team = _valid_team()
+    team["players"][1]["look"] = {"skin": 5, "hair": "none", "beard": False}
+    assert client.put("/api/config/teams/red", json=team).status_code == 200
+    saved = client.get("/api/config/teams/red").json()["players"]
+    assert saved[1]["look"] == team["players"][1]["look"] and "look" not in saved[2]
+    for bad in ({"skin": 7}, {"hair": "green"}, {"build": "tall"}, {"hiar": "red"}):
+        broken = _valid_team()
+        broken["players"][1]["look"] = bad
+        assert client.put("/api/config/teams/red", json=broken).status_code == 422
+
+
 def test_mental_attributes_round_trip_and_are_bounded(client):
     """Issue #216."""
     mental = dict(vision=18, decisions=7, composure=12, anticipation=15, off_ball=9, positioning=11, flair=20)

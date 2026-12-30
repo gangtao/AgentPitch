@@ -227,7 +227,7 @@ def side_options(data: dict, data_home: Path | str, side: str, slot: int | None)
     return options
 
 
-_IDENTITY = ("name", "number", "role")
+_IDENTITY = ("name", "number", "role", "look")      # says nothing about how he plays
 
 
 def squad_text(data_home: Path | str, slug: str) -> str:
