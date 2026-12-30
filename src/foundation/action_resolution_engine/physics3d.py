@@ -36,7 +36,10 @@ MAX_CURVE_SPIN = 60.0            # rad/s at curve = ±1 (about 10 turns per seco
 # How high players play the ball (m, lowest point of the ball).
 # Reach in the air comes from the player's height and jump (issue #131).
 CHEST_SHARE = 0.72               # of body height; above it, use your head
-AERIAL_RANGE = 1.2
+# How far beside him (m) the ball may be: chest and forehead get this far with a
+# lean, and less far the higher he has to jump for it.
+AERIAL_RANGE = 0.75
+AERIAL_RANGE_TOP = 0.5
 CLIMB_RANGE = 1.1                 # so close he is on the other's back
 # Reach to spare (m) at which a player heads the ball at full strength.
 COMFORTABLE_MARGIN = 0.5
@@ -113,6 +116,7 @@ BLOCK_RANGE = 1.5
 # ... if there is time: what his body covers (m), how long before the kick he
 # sees it coming (s), and how fast a leg is stretched out (m/s).
 BODY_WIDTH = 0.4
+SHIN = 0.16                 # so near to the middle of him a ball on the ground hits a leg
 SEES_IT_COMING = 0.1
 LUNGE_SPEED = 4.0
 # In front of his own goal, with an opponent this close, a defender puts the
@@ -124,7 +128,7 @@ HEADER_DUEL_RADIUS = 2.5
 # ... and there he has the better place in the air: goal-side, facing the ball.
 AERIAL_DEFENCE = 1.25
 # How far a keeper reaches for a high ball, arms up.
-KEEPER_CLAIM = 2.2
+KEEPER_CLAIM = 1.9
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
 BOARD_HEIGHT = 1.0          # metres: a higher ball flies over them
@@ -175,6 +179,7 @@ class Physics3D:
         # The ball after it has left the pitch, until play restarts.
         self._dead: BallState | None = None
         self._dead_in_net = False
+        self._dead_left: float | None = None       # seconds of this tick it has still to go after it crossed the line
 
     # ── helpers ──────────────────────────────────────────────────────
 
@@ -266,6 +271,7 @@ class Physics3D:
             fit = p.get("current_health", 100.0) / self.are._health_max()
             top = body.top_speed(p["speed"]) * (1.0 - body.TIRED_LEGS * (1.0 - fit))
             if sprint_seconds > 0.0 and pid not in coasting:
+                wanted = body.stays_near((p["position"], (vx, vy)), wanted, state.field_width, state.field_height)
                 limit = top * body.sprint_speed_share(state.players[pid].get("sprint_energy", 100.0))
                 pace = math.hypot(*wanted)
                 if pace > limit:
@@ -582,7 +588,8 @@ class Physics3D:
     def out_of_reach(self, pid: str) -> bool:
         """The ball has got away from the man who had it."""
         man, ball = self.gsm.state.players[pid], self.gsm.state.ball
-        return math.dist(man["position"], ball["position"]) > dribble.LOST and not (self._feet and self._feet.stretched > 0.0)
+        away = math.dist(man["position"], ball["position"])
+        return away > (dribble.LOST + 0.4 if self._feet and self._feet.stretched > 0.0 else dribble.LOST)
 
     def pushed_too_far(self) -> bool:
         """Was his last touch much too long?"""
@@ -600,7 +607,8 @@ class Physics3D:
         if self._feet is not None and self._feet.man == pid:
             place, height = dribble.roll(self.gsm.state.ball["position"], self.gsm.state.ball["height"], self._feet, self._dt)
             self._place_at_feet(place, height)
-        self._bring(pid)
+        else:
+            self._bring(pid)
         self._feet = None
         return self.gsm.state.ball["position"]
 
@@ -771,7 +779,7 @@ class Physics3D:
         ball = self._load_ball()
         pitch = self._pitch()
         live = self.gsm.state.players
-        on_pitch = {pid: {**p, "position": live[pid]["position"]}
+        on_pitch = {pid: {**p, "position": live[pid]["position"], "velocity": live[pid]["velocity"]}
                     for pid, p in snap["players"].items()}
 
         keeper = self._keeper_facing(ball, pitch, on_pitch)
@@ -814,6 +822,7 @@ class Physics3D:
         self._store_ball(ball)
         if leaves:
             self._dead, self._dead_in_net = ball.copy(), leaves == "goal"
+            self._dead_left = max(0.0, self._dt - (len(path) - 1) * STEP)
         result: dict[str, Any] = {"event": leaves or "in_play", "keeper": keeper,
                                   "position": (ball.x, ball.y), "height": ball.z}
         if self._penalty and leaves == "goal":
@@ -832,6 +841,14 @@ class Physics3D:
         log. The match itself goes on at the restart spot."""
         return None if self._dead is None else ((self._dead.x, self._dead.y), self._dead.z)
 
+    def whistle(self) -> None:
+        """Play is stopped, but the ball does not know that: it rolls on until somebody fetches it for the restart."""
+        ball = self._load_ball()
+        if self._feet is not None:
+            ball.vx, ball.vy = self._feet.vx, self._feet.vy
+        ball.vx, ball.vy = 0.7 * ball.vx, 0.7 * ball.vy          # nobody plays it any more, somebody is in its way
+        self._dead, self._dead_in_net, self._dead_left, self._feet = ball, False, None, None
+
     def clear_dead_ball(self) -> None:
         self._dead = None
 
@@ -841,7 +858,8 @@ class Physics3D:
         if ball is None:
             return
         pitch, surface = self._pitch(), self._surface
-        for _ in range(max(1, round(self._dt / STEP))):
+        seconds, self._dead_left = self._dt if self._dead_left is None else self._dead_left, None
+        for _ in range(round(seconds / STEP)):
             before = ball.copy()
             step(ball, STEP, surface)
             if self._dead_in_net:
@@ -880,6 +898,7 @@ class Physics3D:
             else:
                 continue
             setattr(ball, axis, line + side * limit)
+            ball.wx = ball.wy = ball.wz = 0.0        # and take the spin off it
             if speed * side > 0.0 or limit > BOARDS and limit < STANDS:
                 ball.vx, ball.vy = 0.3 * ball.vx, 0.3 * ball.vy
                 setattr(ball, "v" + axis, -0.25 * speed)
@@ -945,7 +964,8 @@ class Physics3D:
         for pid, p in on_pitch.items():
             if pid in excluded:
                 continue
-            px, py = p["position"]
+            # `position` is where he is at the end of the tick: on the way there he moves, as the ball does.
+            (px, py), (vx, vy) = p["position"], p["velocity"]
             keeper = p["role"] == "GK"
             blocks = self._is_shot and p["team"] != self.are._last_touching_team
             low = max(ground, BLOCK_RANGE) if blocks else ground
@@ -955,8 +975,9 @@ class Physics3D:
                 continue
             best = None
             for i, b in enumerate(path):
-                d = math.hypot(b.x - px, b.y - py)
-                limit = (KEEPER_CLAIM if b.z > chest else hands) if keeper else (AERIAL_RANGE if b.z > chest else low)
+                left = 1.0 - i / max(1, len(path) - 1)
+                d = math.hypot(b.x - px + left * vx, b.y - py + left * vy)
+                limit = (KEEPER_CLAIM if b.z > chest else hands) if keeper else self.reaches_aside(b.z, chest, highest, low)
                 if d > limit or b.z > highest:
                     continue
                 if best is None or d < best[1] - 1e-9:
@@ -965,6 +986,15 @@ class Physics3D:
                 found.append(best)
         found.sort()
         return found
+
+    @staticmethod
+    def reaches_aside(height: float, chest: float, highest: float, low: float) -> float:
+        """How far beside him a ball at this height may be: a leg gets further than a chest, a chest further than a jump."""
+        if height <= 0.3:
+            return low
+        if height <= chest:
+            return low + (AERIAL_RANGE - low) * (height - 0.3) / max(0.1, chest - 0.3)
+        return AERIAL_RANGE + (AERIAL_RANGE_TOP - AERIAL_RANGE) * min(1.0, (height - chest) / max(0.1, highest - chest))
 
     def _alertness(self, tick: int, player: dict) -> float:
         """Share of a player's skill that counts this soon after the touch.
@@ -1040,7 +1070,8 @@ class Physics3D:
                 return {"event": "controlled", "by": pid, "ball": ball.copy()}
             self._redirect(ball, (poked[0] / self._dt, poked[1] / self._dt, 0.8), tick)
             return {"event": "deflected", "by": pid, "kick": "Pass"}
-        if speed < 1.2 and not danger:
+        in_its_way = distance < BODY_WIDTH / 2.0 and ball.z > 0.0 or distance < SHIN
+        if speed < 1.2 and not danger and not in_its_way:
             return None
         bulk = (skill + player["strength"] * factor) / 2.0
         # Defenders throw themselves in front of shots; a pass has to be read.
@@ -1053,6 +1084,8 @@ class Physics3D:
         if self._is_shot and distance > BODY_WIDTH + (self._flown(ball) / ball.speed + SEES_IT_COMING) * LUNGE_SPEED:
             return None                          # too close to the shot: it is past him before his leg is there
         block = bulk / (bulk + (5.5 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
+        if in_its_way:
+            block = max(block, 0.85)             # it hits him, whether he wants to or not; now and then it goes through his legs
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
         if danger and not cross:
@@ -1161,7 +1194,7 @@ class Physics3D:
             power = 1.3 * (power + p["save"]) if p["role"] == "GK" else power + 0.5 * p["heading"]
             # At the limit of his reach a player only just gets something on it.
             spare = max(0.0, min(1.0, (self._reach(p) - path[index].z) / COMFORTABLE_MARGIN))
-            score = (power * (0.4 + 0.6 * spare) * self.are._injury_factor(p) * self.balance(pid)
+            score = (power * (0.2 + 0.8 * spare) * self.are._injury_factor(p) * self.balance(pid)
                      * (1.0 - 0.4 * distance / AERIAL_RANGE)
                      * (0.4 + self._draw(tick, pid, "aerial")))
             own_x = self._pitch().width - self._opponent_goal_x(p["team"])
