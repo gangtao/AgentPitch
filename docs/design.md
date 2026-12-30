@@ -510,6 +510,8 @@ The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_b
 
 **The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents who are not leaving by themselves retreat 9.15 m, towards their own side of the ball, and everybody leaves the area for a penalty. Who takes the restart, whether there is a wall, and the sides at a penalty are up to the strategies.
 
+**Players think.** How the built-in tactic decides, and how a change to it is judged, is in [How a player thinks](thinking.md).
+
 **3D view.** Three files without a library or any image or model file, so that a bundled replay stays a single file; `tools/match-viewer.html` contains exact copies, checked by a test.
 
 | File | What it does |
