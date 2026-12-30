@@ -187,3 +187,12 @@ def test_they_go_up_together_when_he_turns_back():
     after = [side.P[f"team_a_{i}"]["position"][0] for i in (1, 2, 3, 4)]
     assert sum(after) / 4 - sum(before) / 4 > 1.2
     assert max(after) - min(after) < 6.5
+
+
+def test_he_goes_up_to_a_man_who_turns_his_back_wherever_it_is():
+    """Far up the pitch, where a side that stands deep does not press: the man next to him goes all the same."""
+    ours = [(4, 34), (40, 12), (42, 28), (42, 40), (40, 56), (60, 24), (61, 34), (60, 44), (66, 14), (80, 14), (66, 54)]
+    theirs = [(101, 34), (84, 58), (88, 42), (88, 26), (84, 10), (76, 44), (66.5, 34), (76, 24), (56, 60), (50, 34), (56, 8)]
+    side = Side(ours, theirs, tactic="formation: 4-3-3\nteam: {pressing: own_half}")
+    side.play(12, moving={"team_b_6": (0.2, 0.0)})
+    assert math.dist(side.P["team_a_6"]["position"], side.P["team_b_6"]["position"]) < 3.5

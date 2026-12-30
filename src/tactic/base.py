@@ -2244,7 +2244,9 @@ def decide(game_state, player_state, history):
         in_box = ba < 0.165 and abs(cp[1] - gy) < 20
         if line == "ST" and not (chase and mine < hunting_from) and (rank > 1 or kicker is not None or mine > 14.0 or adv(cp) > engage or adv(pos) > ba + 0.04):
             return forward_waits(cp)
-        if (their_ball and adv(cp) < engage or adv(cp) < 0.3) and not ball.get("in_hands") and kicker is None:
+        # He has turned his back on us: he sees nobody, and cannot go past anybody. Whoever is next to him goes up to him, wherever it is.
+        turned_ = their_ball and P[cid]["velocity"][0] * d > 0.1 and rank == 0 and mine < 8.0 and line != "ST" and adv(pos) < adv(cp) + 0.01
+        if (their_ball and adv(cp) < engage or adv(cp) < 0.3 or turned_) and not ball.get("in_hands") and kicker is None:
             # He runs to where the man will be when he gets there, not after him. What he knows of him is a moment
             # old: a straight run he follows easily, a stop or a cut sends him the wrong way until he has seen it.
             lead_t, to_ = min(14.0, 1.3 * max(0.0, mine - 1.5)), cp
@@ -2302,9 +2304,9 @@ def decide(game_state, player_state, history):
                 if mine < 8.0 and not moment and not chase and their_ball and adv(pos) < adv(cp) + 0.01:
                     # Near him he slows down and moves as he moves, instead of running past.
                     quick_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5
-                    if mine > keep_ + 1.5 and adv(pos) < adv(cp) - 0.02 and quick_ > 2.5:
+                    if mine > keep_ + 1.5 and adv(pos) < adv(cp) - 0.02 and forward_ > 2.5:
                         # Still too far off: the man comes to him by himself. He gives way more slowly than the other comes, and takes his speed from him.
-                        return go((pos[0] - d * 3.0, spot[1]), max(0.2, min(0.7, (0.55 * quick_) / top(player_state))))
+                        return go((pos[0] - d * 3.0, spot[1]), max(0.2, min(0.7, (0.55 * forward_) / top(player_state))))
                     return go(spot, max(0.2, min(1.0, (0.9 * quick_ + 1.2 + 0.9 * dist(pos, spot)) / top(player_state))))
                 return go(spot, 1.0 if chase and mine < hunting_from or mine < 9.0 or in_box or ba < 0.3 else 0.55 + 0.35 * T["press"])
             if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
@@ -2378,7 +2380,10 @@ def decide(game_state, player_state, history):
                 # The man on the ball turns round, or it is played back: one calls, and all go up, until somebody can look up again.
                 up_now = P[cid]["velocity"][0] * d > 0.12 if cid is not None else adv(path[-1]) > ba + 0.035
                 if back_line and up_now and ba > 0.25:
-                    a = max(a, min(PLACE[0] + 0.02, ba - 0.09))
+                    # from where they are now: nobody goes on running back while the ball goes away
+                    stand_ = [adv(p["position"]) for q, p in mates + [(me_id, player_state)] if int(q.split("_")[-1]) < len(shape or S) and (shape or S)[int(q.split("_")[-1])][0] in ("CB", "FB", "WB")]
+                    stand_ = min(ba - 0.09, sum(stand_) / len(stand_))
+                    a, PLACE[0] = max(a, min(stand_ + 0.02, ba - 0.09)), max(PLACE[0], stand_)
                 down_, up_ = (0.6 if deep_ball else 0.2) / W, (0.16 if back_line and up_now else 0.13 if back_line else 0.4) / W
                 a = max(PLACE[0] - down_, min(PLACE[0] + up_, a))
                 y = max(PLACE[1] - 0.4, min(PLACE[1] + 0.4, y))
