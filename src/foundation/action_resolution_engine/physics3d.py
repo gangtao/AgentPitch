@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from src.core.physics import contact, kicks, players as body
+from src.core.physics import contact, dribble, kicks, players as body
 from src.core.physics.ball import (
     BALL_RADIUS,
     FINE_STEP,
@@ -67,6 +67,9 @@ STUMBLE_SECONDS = 0.6
 STUMBLE_PUSH = 0.4
 STUMBLE_DUEL = 0.6
 FALL_SECONDS = 1.5
+# A keeper dives for a ball this far beside him (m), and lies on the ground for this long.
+DIVE_DISTANCE = 1.2
+DIVE_SECONDS = 1.8
 # How far the body of a man in the way spoils a jump for the ball behind him, against his equal.
 BOXED_OUT = 0.45
 
@@ -162,6 +165,9 @@ class Physics3D:
         # Opponents whose contact in this tick cost one of them his footing.
         self.hits: list[dict] = []
         self.climbs: list[tuple[str, str, float]] = []      # contests in the air: who came from behind, over whom, how much in his way
+        # The ball of the man who has it at his feet, see src/core/physics/dribble.py.
+        self._feet: dribble.Feet | None = None
+        self._height = 0.0
         # The ball after it has left the pitch, until play restarts.
         self._dead: BallState | None = None
         self._dead_in_net = False
@@ -394,29 +400,26 @@ class Physics3D:
         push = 1.25 + 0.35 * self._draw(tick, pid, "heavy_touch_length")
         turn = math.radians(24.0) * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
         c, s = math.cos(turn), math.sin(turn)
+        self._feet = None
         self.gsm.update_ball_velocity((push * (c * vx - s * vy), push * (s * vx + c * vy)))
         self._touched(tick)
         return True
 
     def run_out(self, pid: str, tick: int) -> bool:
-        """Has he taken the ball at his feet over a line? It is in front of him, so it gets there before he does."""
-        man, pitch = self.gsm.state.players[pid], self._pitch()
-        (x, y), (vx, vy) = man["position"], man["velocity"]
-        speed = math.hypot(vx, vy) / self._dt
-        ahead = body.ball_ahead(speed) / max(speed * self._dt, 1e-6)
-        spot, pace, out = [x + ahead * vx, y + ahead * vy], [1.15 * vx, 1.15 * vy], False
-        for k, (v, size) in enumerate(((vx, pitch.width), (vy, pitch.height))):
-            side = -1.0 if spot[k] < size / 2.0 else 1.0
-            line = 0.0 if side < 0.0 else size
-            # Who stands over the line, or comes back over it, still has the ball on the pitch.
-            if (spot[k] - line) * side > BALL_RADIUS and v * side > 0.3 * self._dt:
-                spot[k], out = line + side * (BALL_RADIUS - 0.01), True
-                pace[k] += side * 0.5 * self._dt
-        if not out:
+        """Has the ball at his feet rolled over a line?"""
+        pitch, (x, y) = self._pitch(), self.gsm.state.ball["position"]
+        if -BALL_RADIUS <= x <= pitch.width + BALL_RADIUS and -BALL_RADIUS <= y <= pitch.height + BALL_RADIUS:
             return False
-        # It rolls on over the line, a little faster than he runs.
-        self.gsm.update_ball_position((spot[0], spot[1]))
-        self.gsm.update_ball_velocity((pace[0], pace[1]))
+        if self._feet is None or self._feet.man != pid:
+            return False
+        self.gsm.update_ball_position((max(-BALL_RADIUS + 0.01, min(pitch.width + BALL_RADIUS - 0.01, x)),
+                                       max(-BALL_RADIUS + 0.01, min(pitch.height + BALL_RADIUS - 0.01, y))))
+        # It rolls on over the line.
+        for side, place, size in ((0, x, pitch.width), (1, y, pitch.height)):
+            speed = [self._feet.vx, self._feet.vy]
+            if place < 0.0 or place > size:
+                speed[side] = math.copysign(max(1.0, abs(speed[side])), place - size / 2.0)
+                self._feet.vx, self._feet.vy = speed
         self._touched(tick)
         return True
 
@@ -453,6 +456,74 @@ class Physics3D:
             if not (0.0 <= ball.x <= pitch.width and 0.0 <= ball.y <= pitch.height):
                 break
         return path
+
+    # ── the ball at his feet ─────────────────────────────────────────
+
+    def take_down(self, pid: str, ball: BallState, left: float) -> None:
+        """He has got a loose ball under control: his first touch, where he met it, `left` seconds before the end of the tick."""
+        self._feet = dribble.Feet(pid, ball.vx, ball.vy, min(0.0, 0.2 * ball.vz))
+        self._place_at_feet((ball.x, ball.y), ball.z)
+        self._play_on(pid, left, first=True)
+
+    def carry(self, pid: str) -> None:
+        """One tick of the ball at the feet of the man who has it."""
+        if self._feet is None or self._feet.man != pid:
+            # He won it from another man, or it lay in front of him.
+            before = self._feet
+            vx, vy = (before.vx, before.vy) if before else (c / self._dt for c in self.gsm.state.ball["velocity"])
+            self._feet = dribble.Feet(pid, vx, vy, before.vz if before else 0.0, stretched=0.6)
+            self._place_at_feet(self.gsm.state.ball["position"], self._height)
+            self._bring(pid)
+        self._play_on(pid, self._dt)
+
+    def _bring(self, pid: str) -> None:
+        """Whoever is given the ball without having played it, as at a kick-off, has it at his feet."""
+        man, ball = self.gsm.state.players[pid], self.gsm.state.ball
+        if math.dist(man["position"], ball["position"]) > 2.0 * dribble.LOST:
+            self.gsm.update_ball_position(man["position"])
+
+    def _play_on(self, pid: str, seconds: float, first: bool = False) -> None:
+        man, ball, feet = self.gsm.state.players[pid], self.gsm.state.ball, self._feet
+        run = (man["velocity"][0] / self._dt, man["velocity"][1] / self._dt)
+        place, height = ball["position"], ball["height"]
+        # The match state has him where he is at the end of the tick.
+        dribble.touch(place, height, feet, (man["position"][0] - run[0] * seconds, man["position"][1] - run[1] * seconds), run,
+                      first=first, keep_in=self._keep_in)
+        place, height = dribble.roll(place, height, feet, seconds)
+        self._place_at_feet(place, height)
+
+    def _keep_in(self, spot: tuple[float, float]) -> tuple[float, float]:
+        """Nobody plays the ball over a line if he can help it, except into the goal."""
+        pitch = self._pitch()
+        y = max(0.25, min(pitch.height - 0.25, spot[1]))
+        return spot if pitch.goal_bottom < spot[1] < pitch.goal_top else (max(0.25, min(pitch.width - 0.25, spot[0])), y)
+
+    def _place_at_feet(self, place: tuple[float, float], height: float) -> None:
+        """While somebody has the ball the match state gives it no speed of its own: what it will do is up to him."""
+        self.gsm.update_ball_position(place)
+        self.gsm.update_ball_velocity((0.0, 0.0), height=height)
+        self._height = height           # taking it off somebody does not put it on the ground
+
+    def out_of_reach(self, pid: str) -> bool:
+        """The ball has got away from the man who had it."""
+        man, ball = self.gsm.state.players[pid], self.gsm.state.ball
+        return math.dist(man["position"], ball["position"]) > dribble.LOST and not (self._feet and self._feet.stretched > 0.0)
+
+    def let_go(self) -> None:
+        """The ball goes on as it rolls, and is nobody's."""
+        feet = self._feet
+        if feet is not None:
+            self.gsm.update_ball_velocity((feet.vx * self._dt, feet.vy * self._dt), height=self.gsm.state.ball["height"])
+        self._feet = None
+
+    def before_the_kick(self, pid: str) -> tuple[float, float]:
+        """The ball rolls on until his foot meets it at the end of the tick. Where is that?"""
+        if self._feet is not None and self._feet.man == pid:
+            place, height = dribble.roll(self.gsm.state.ball["position"], self.gsm.state.ball["height"], self._feet, self._dt)
+            self._place_at_feet(place, height)
+        self._bring(pid)
+        self._feet = None
+        return self.gsm.state.ball["position"]
 
     # ── kicks ────────────────────────────────────────────────────────
 
@@ -595,7 +666,12 @@ class Physics3D:
     def advance_ball(self, snap: dict, tick: int, excluded: set[str]) -> dict:
         """Fly the ball through one tick, stopping at the first thing that
         happens to it. The caller applies the outcome to the match."""
+        self._feet, self._height = None, 0.0
         outcome, path = self._advance(snap, tick, excluded)
+        if outcome["event"] == "controlled":
+            met = outcome["ball"]
+            at = min(range(len(path)), key=lambda k: (path[k].x - met.x) ** 2 + (path[k].y - met.y) ** 2 + (path[k].z - met.z) ** 2)
+            outcome["left"] = self._dt * (1.0 - at / max(1, len(path) - 1))
         if outcome["event"] in ("deflected", "parried", "header"):
             self._fly_on(path)
         return outcome
@@ -882,7 +958,7 @@ class Physics3D:
             if player["team"] != self.are._last_touching_team and player["role"] != "GK" and speed > 0.3:
                 poked = self.poked_out((ball.x, ball.y), pid, tick)
             if poked is None:
-                return {"event": "controlled", "by": pid}
+                return {"event": "controlled", "by": pid, "ball": ball.copy()}
             self._redirect(ball, (poked[0] / self._dt, poked[1] / self._dt, 0.8), tick)
             return {"event": "deflected", "by": pid, "kick": "Pass"}
         if speed < 1.2 and not danger:
@@ -1037,7 +1113,7 @@ class Physics3D:
         if self._draw(tick, pid, "aerial_contact") >= 0.35 + 0.65 * clean:
             return None
         if player["role"] == "GK":
-            return {"event": "controlled", "by": pid}
+            return {"event": "controlled", "by": pid, "ball": ball.copy()}
         goal_x = self._opponent_goal_x(player["team"])
         pitch = self._pitch()
         # In front of his own goal he heads it away in good time.
@@ -1060,7 +1136,7 @@ class Physics3D:
         if own_side and rivals:
             return self._defensive_header(ball, pid, player, goal_x, centre_y, tick)
         if not rivals and self._draw(tick, pid, "ball_control") < clean:
-            return {"event": "controlled", "by": pid}
+            return {"event": "controlled", "by": pid, "ball": ball.copy()}
         return self._flick_on(ball, pid, player, on_pitch, tick)
 
     def _awkward(self, ball: BallState, player: dict, on_pitch: dict) -> float:
@@ -1207,6 +1283,8 @@ class Physics3D:
         draw = self._draw(tick, keeper, "goalkeeper_save")
         if draw >= chance:
             return None
+        if math.hypot(ball.x - kx, ball.y - ky) > DIVE_DISTANCE:
+            self._shaken[keeper] = [round(DIVE_SECONDS / self._dt), True]      # he has to get up again, with the ball or without
         hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.35 - 0.35 * pace + 0.2 * margin))
         if self._penalty == "saved":
             hold = set_pieces.PENALTY_HELD_SHARE
