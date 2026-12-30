@@ -239,8 +239,8 @@ class SimulationConfig(BaseModel):
     # base contest — physical contact often dislodges the ball.
     tackle_blocked_floor: float = Field(default=0.15, ge=0.0, le=1.0)
     # Random ball speed (u/tick) range for tackle-blocked deflections.
-    tackle_block_speed_min: float = Field(default=1.0, ge=0.0, le=5.0)
-    tackle_block_speed_max: float = Field(default=3.0, ge=0.0, le=10.0)
+    tackle_block_speed_min: float = Field(default=0.4, ge=0.0, le=5.0)
+    tackle_block_speed_max: float = Field(default=1.2, ge=0.0, le=10.0)
     # GK save outcome split: of attempts where save_prob is exceeded, this
     # fraction become clean catches; the rest become parried deflections.
     gk_caught_share: float = Field(default=0.60, ge=0.0, le=1.0)

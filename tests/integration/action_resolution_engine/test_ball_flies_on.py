@@ -81,7 +81,7 @@ def test_a_recorded_match_shows_the_flight(tmp_path):
     from pathlib import Path
 
     config = MatchConfig(
-        match=MatchParams(seed=5, tick_rate=10, duration_minutes=2, field_width=100.0, field_height=60.0,
+        match=MatchParams(seed=5, tick_rate=10, duration_minutes=5, field_width=100.0, field_height=60.0,
                           match_id="out"),
         output=OutputConfig(log_dir=str(tmp_path)), team_a=_team("team_a"), team_b=_team("team_b"))
     code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
