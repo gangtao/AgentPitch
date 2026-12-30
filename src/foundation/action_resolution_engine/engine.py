@@ -1410,6 +1410,7 @@ class ActionResolutionEngine:
 
         self._heavy_touch(validated_actions, players_by_id, dribble_consumed, tick)
         self._lose_ball_in_fall(players_by_id, tick)
+        self._run_out(players_by_id, tick)
 
         # Store for Story 006 (Phase 6) to read
         self.dribble_consumed = dribble_consumed
@@ -1448,6 +1449,19 @@ class ActionResolutionEngine:
             self._last_touching_team = players[pid]["team"]
             self._last_ball_action_pid = None
             self._dribble_records[pid] = {"heavy_touch": True}
+
+    def _run_out(self, players: dict, tick: int) -> None:
+        """Whoever takes the ball over a line has put it out of play: the line decides, not his body."""
+        pid = self.gsm.state.ball["carrier_id"]
+        if (pid not in players or self._pending_kick is not None or self._restart_kick_pid is not None or self._restart_walk is not None
+                or self.gsm.state.ball.get("in_hands") is True or not self.physics.run_out(pid, tick)):
+            return
+        self.gsm.transfer_possession(pid, None)
+        self.gsm.record_action_cooldown(pid, tick)
+        self._last_touching_team = players[pid]["team"]
+        self._last_ball_action_pid = pid
+        self._last_shot_distance = None
+        self._dribble_records.setdefault(pid, {})["ran_out"] = True
 
     def _lose_ball_in_fall(self, players: dict, tick: int) -> None:
         """A carrier who is knocked down leaves the ball: it rolls on the way he was going (issue #329)."""
@@ -2299,6 +2313,9 @@ class ActionResolutionEngine:
                 snap_carrier = snap.get("players", {}).get(live_carrier_id, {})
                 carrier_pos = snap_carrier.get("position") if isinstance(snap_carrier, dict) else None
             if isinstance(carrier_pos, tuple) and len(carrier_pos) == 2:
+                if "field" in snap:         # his body may be over the line while the ball at his feet is not
+                    carrier_pos = (max(0.0, min(snap["field"]["width"], carrier_pos[0])),
+                                   max(0.0, min(snap["field"]["height"], carrier_pos[1])))
                 self.gsm.update_ball_position(carrier_pos)
                 # Bugfix #22: a ball *carried* over the goal line within the
                 # goal mouth is a goal. The shot/pass physics path below has

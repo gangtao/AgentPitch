@@ -219,6 +219,29 @@ def decide(game_state, player_state, history):
         """How fast this player can run, in metres per second."""
         return 5.5 + 0.225 * p["speed"]
 
+    def keep_in(dx, dy, speed):
+        """Run on with the ball, but not over the line with it: he takes the pace off in time and turns along it or back inside.
+
+        The ball is ahead of him. How late he can brake he judges by his feel for the ball: a clumsy man thinks he can do it later.
+        """
+        v = [10.0 * x for x in player_state["velocity"]]
+        pace = (v[0] * v[0] + v[1] * v[1]) ** 0.5
+        ahead = 0.4 * min(1.0, pace / 1.5) + 0.5 * max(0.0, min(1.0, (pace - 1.5) / 6.0))
+        way, brakes = [dx, dy], 7.2 - 0.16 * player_state["dribbling"]
+        for k, size in enumerate((W, H)):
+            side = -1.0 if pos[k] < size / 2.0 else 1.0
+            room = (size - pos[k] if side > 0.0 else pos[k]) - 0.25
+            out = v[k] * side
+            if way[k] * side > 0.0 and room < 9.0:
+                # What he may still have towards the line if he is to stop, ball and all, before it.
+                most = (2.0 * brakes * max(0.0, room - ahead * max(0.0, out) / max(pace, 0.1))) ** 0.5
+                if most < max(out, way[k] * side * speed * top(player_state)):
+                    way[k] = side * most / (speed * top(player_state)) if most > 1.0 else -0.25 * side
+        m = (way[0] * way[0] + way[1] * way[1]) ** 0.5
+        if way == [dx, dy] or m < 0.05:
+            return Move(dx=dx, dy=dy, speed=speed) if way == [dx, dy] else Hold()
+        return Move(dx=way[0] / m, dy=way[1] / m, speed=max(0.05, speed * min(1.0, m)))
+
     def go(t, speed=1.0):
         dx, dy = t[0] - pos[0], t[1] - pos[1]
         m = (dx * dx + dy * dy) ** 0.5
@@ -227,7 +250,8 @@ def decide(game_state, player_state, history):
         if speed <= 1.0:
             speed = min(speed, HASTE[0])
             speed *= (7.0 + (top(player_state) - 7.0) * speed * speed) / top(player_state)      # everybody jogs alike, only the sprint shows who is quick
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.15, min(speed, m / 4.0)))
+        speed = max(0.15, min(speed, m / 4.0))
+        return keep_in(dx / m, dy / m, speed) if player_state["has_ball"] and kicker is None else Move(dx=dx / m, dy=dy / m, speed=speed)
 
     def stroll(t):
         """Walk or jog there in good time for a kick that is still some seconds away."""
@@ -1080,7 +1104,8 @@ def decide(game_state, player_state, history):
                 if s > bs:
                     way, bs = ((wx + 0.0001) / (most * speed), wy / (most * speed), speed), s
             MEM[20], MEM[21] = tick + 4, way
-        return Move(dx=way[0], dy=way[1], speed=max(0.05, way[2]))
+        m = (way[0] * way[0] + way[1] * way[1]) ** 0.5 + 0.001
+        return keep_in(way[0] / m, way[1] / m, max(0.05, way[2]))
 
     # ---------- on the ball ----------
     if player_state["has_ball"]:

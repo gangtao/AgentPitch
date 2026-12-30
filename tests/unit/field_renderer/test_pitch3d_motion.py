@@ -529,3 +529,13 @@ def test_a_team_file_can_say_how_he_looks():
     assert look('{build: "slim"}')["heavy"] < look('{build: "normal"}')["heavy"] < look('{build: "strong"}')["heavy"]
     assert look('{beard: true}')["beard"] > 0.5 and look('{hair: "none"}')["long"] != chance["long"]
     assert {k: v for k, v in given.items() if k in ("step", "phase", "tall")} == {k: chance[k] for k in ("step", "phase", "tall")}, "he moves as before"
+
+
+def test_the_ball_at_his_feet_is_not_drawn_beyond_a_line_it_has_not_crossed():
+    ticks = [_tick(n, 80.0 + 0.6 * n, ball=(80.0 + 0.6 * n, 30.0)) for n in range(34)]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8, fieldOf: () => [100, 60]});")
+    ahead = json.loads(context.eval("""(() => { const ticks = %s, out = [];
+        for (let n = 5; n < 34; n++) out.push(motion.frame(ticks, n, 0, [...ticks[n].ball_position, 0], "team_a_9").ball[0]);
+        return JSON.stringify(out); })()""" % json.dumps(ticks)))
+    assert 100.0 < max(ahead) <= 100.1 and ahead[10] > ticks[15]["ball_position"][0] + 0.3
