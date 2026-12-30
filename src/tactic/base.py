@@ -858,7 +858,7 @@ def decide(game_state, player_state, history):
         coming = sorted([(-air(o) - (6.0 if adv(o["position"]) < 0.06 else 0.0), q, o) for q, o in theirs if q != kicker and (q in tall or adv(o["position"]) < 0.18 and abs(o["position"][1] - gy) < 20.0)])
         zonal, few = T["corner_zonal"], len(men) < 8
         # He can have it short: somebody has to be there, or they come into the box with the ball at their feet.
-        close = sorted([(dist(o["position"], spot), q, o) for q, o in theirs if q != kicker and dist(o["position"], spot) < 16.0], key=lambda x: x[:2])
+        close = sorted([(dist(o["position"], spot), q, o) for q, o in theirs if q != kicker and dist(o["position"], spot) < 21.0], key=lambda x: x[:2])
         for far, q, o in close[:1]:
             give("short", lambda k, p: near_him(k, p, o, 0.8) - 0.6 * air(p), q)
         # Somebody waits for the counter if the coach wants to counter, or if we need a goal and there is little time. Otherwise all help.
@@ -872,13 +872,17 @@ def decide(game_state, player_state, history):
             if job == "post":
                 give(job, lambda q, p: air(p) + (5.0 if p["role"] == "FWD" else 0.0))
             else:
-                give(job, lambda q, p: air(p) * (1.0 if zonal > 0.3 else 0.3) - 0.05 * dist(p["position"], at(0.05, gy)))
+                give(job, lambda q, p: air(p) * (1.0 if zonal > 0.3 else -0.3) - 0.05 * dist(p["position"], at(0.05, gy)))      # man to man the best headers are needed elsewhere
         # One waits in front of the box: the second ball is his, and he stops the shot from there. He need not be tall.
         if len(men) > 5:
             give("edge", lambda q, p: 0.4 * p["positioning"] + 0.4 * p["passing"] - 0.7 * air(p))
         # Everybody else takes a man, the best header the most dangerous one. In a zone they stand in the way of the runners.
+        # Whoever waits outside for the second ball is watched as well, as long as there is somebody left for it.
+        outside = sorted([(dist(o["position"], (own_x, gy)), q, o) for q, o in theirs if q != kicker and q not in [x[1] for x in coming + close] and adv(o["position"]) < 0.27], key=lambda x: x[:2])
         for _, q, o in coming:
             give("man", lambda k, p: 0.8 * min(air(p), air(o) + 2.0) + near_him(k, p, o, 0.35), q)
+        for _, q, o in outside[1:]:
+            give("watch", lambda k, p: near_him(k, p, o, 0.5) - 0.4 * air(p), q)
         n = 0
         while len(out) < len(men):
             give("spare" + str(n), lambda q, p: air(p))
@@ -933,7 +937,7 @@ def decide(game_state, player_state, history):
             end = ends[which] if ends else start
             if job == "short" and (T["corner"] == "short" or scatter(CORNER["since"] * 104729 + 3) < 0.15):
                 # He comes to the taker: nobody goes with him, and they have two against one; somebody does, and there is one less in the box.
-                return (spot[0] - d * 8.0, spot[1] + (gy - spot[1]) * 0.27)
+                return (spot[0] - d * 6.0, spot[1] + (gy - spot[1]) * 0.22)
             place = end if ends_ or runs and gone >= when else start
             return there(place[0], place[1])
         if job in ("man", "short") and whom in P:
@@ -942,13 +946,19 @@ def decide(game_state, player_state, history):
             if job == "short":
                 # between him and the goal, as near as the Laws allow
                 m = dist(t, (own_x, gy)) + 0.1
-                return (t[0] + (own_x - t[0]) / m * 3.0, t[1] + (gy - t[1]) / m * 3.0) if dist(t, spot) < 16.0 else there(12.0, 17.0)
+                return (t[0] + (own_x - t[0]) / m * 3.0, t[1] + (gy - t[1]) / m * 3.0) if dist(t, spot) < 22.0 else there(12.0, 17.0)
             if adv(t) > 0.24:
                 return there(9.0, 1.0 - 0.25 * (gy - t[1]) * side_)      # he is not here yet: wait for him where he will come
             # He touches him nearly, between him and the goal, and sees the ball as well: half a step to its side.
             m = dist(t, (own_x, gy)) + 0.1
             gap = min(0.9, 0.5 * m)
             return (t[0] + 3.0 * v[0] + (own_x - t[0]) / m * gap, t[1] + 3.0 * v[1] + (gy - t[1]) / m * gap + side_ * 0.4)
+        if job in ("edge", "watch"):
+            # Near enough to be there when the ball comes to him, and in the way of the shot.
+            them = sorted([(dist(o["position"], (own_x, gy)), o["position"]) for o in opps if o["player_id"] == whom or whom is None and 0.155 < adv(o["position"]) < 0.27 and abs(o["position"][1] - gy) < 15.0])
+            if them and adv(them[0][1]) < 0.3:
+                m, t = them[0]
+                return (t[0] + (own_x - t[0]) / m * 2.6, t[1] + (gy - t[1]) / m * 2.6)
         places = {"post": (4.0, 5.2), "front": (5.0, 1.8), "back": (5.2, -2.2), "gate": (5.0, 3.4) if T["corner_zonal"] > 0.8 else (5.0, 0.0), "far": (5.6, -5.0), "edge": (17.0, 2.0),
                   "spare0": (9.0, 3.5), "spare1": (9.0, -1.0), "spare2": (9.5, -5.0), "up": (min(48.0, W * 0.45), -6.0), "short": (12.0, 17.0), "man": (8.5, 1.0)}
         place = places.get(job, (14.0, -3.0))
@@ -1050,7 +1060,28 @@ def decide(game_state, player_state, history):
                 if who[0] == me_id and dist(pos, o) < 20.0:
                     m = dist(o, (own_x, gy)) + 0.1
                     t = (o[0] + (own_x - o[0]) / m * 2.4, o[1] + (gy - o[1]) / m * 2.4)
-                    return t, 0.2 + 0.09 * dist(pos, t)
+                    return t, 0.3 + 0.09 * dist(pos, t)
+            if adv(spot) < 0.22:
+                # So near our goal a throw is half a corner. Whoever has nobody at the line looks in front of the goal: is one of them
+                # free there? If not, the way to the near post, the middle and the edge of the box need somebody, in this order.
+                near = 1.0 if spot[1] > gy else -1.0
+                men = [x for x in left if S[int(x[0].split("_")[-1])][0] != "ST"]
+                for o in sorted([o["position"] for o in opps if o["role"] != "GK" and dist(o["position"], spot) >= 23.0 and adv(o["position"]) < 0.2], key=lambda o: dist(o, (own_x, gy))):
+                    m = dist(o, (own_x, gy)) + 0.1
+                    if men:
+                        who = min(men, key=lambda x: (dist(x[1], o), x[0]))
+                        men = [x for x in men if x is not who]
+                        if who[0] == me_id:
+                            t = (o[0] + (own_x - o[0]) / m * 1.3, o[1] + (gy - o[1]) / m * 1.3)
+                            return t, 0.3 + 0.09 * dist(pos, t)
+                # No deeper than they have to be, or they play the others onside; the back line in front of the goal, the midfield at the edge.
+                row = max(0.065, 0.65 * adv(spot))
+                for n, t in enumerate((at(row, gy + near * 5.0), at(row + 0.01, gy - near * 1.0), at(row + 0.08, gy + near * 6.0), at(row + 0.015, gy - near * 7.0))):
+                    if men:
+                        who = min(men, key=lambda x: (dist(x[1], t) + (8.0 if (P[x[0]]["role"] == "DEF") == (n == 2) else 0.0), x[0]))
+                        men = [x for x in men if x is not who]
+                        if who[0] == me_id:
+                            return t, 0.3 + 0.07 * dist(pos, t)
             return None
         left = [(q, p["position"], S[int(q.split("_")[-1])][0]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK" and q != kicker and int(q.split("_")[-1]) < len(S)]
         for k, (ahead_, inside) in enumerate(AROUND_THROW[0 if ba < 0.35 else 1 if ba < 0.68 else 2]):
@@ -1071,7 +1102,7 @@ def decide(game_state, player_state, history):
                     t = (0.5 * (t[0] + pos[0]) + step * (ux - turn * uy), 0.5 * (t[1] + pos[1]) + step * (uy + turn * ux))
                     t = (max(1.0, min(W - 1.0, t[0])), max(2.0, min(H - 2.0, t[1])))
                     return t, 0.75 if step else 0.3
-                return t, 0.3 + 0.05 * dist(pos, t)
+                return t, 0.35 + 0.07 * dist(pos, t)
         return None
 
     def throw():
@@ -1126,6 +1157,8 @@ def decide(game_state, player_state, history):
 
     # ---------- a restart of ours, or theirs near our goal ----------
     restart = game_state.get("restart")
+    if restart is not None and restart["type"] == "corner_kick" and idx:
+        corner_spot = at_corner(restart["spot"])      # also for the taker: he may still be relieved, and has to know what the others know
     if restart is not None and cid is None:
         if restart["team"] == team:
             if taker_of(restart) == me_id:
@@ -1139,8 +1172,7 @@ def decide(game_state, player_state, history):
                 return stroll(against_free_kick(restart["spot"]))
     if restart is not None and restart["type"] == "corner_kick" and kicker != me_id:
         if idx:
-            t = at_corner(restart["spot"])
-            job = CORNER["plan"][me_id][0]
+            t, job = corner_spot, CORNER["plan"][me_id][0]
             if CORNER["ours"]:
                 # he walks to where he starts, and goes when the taker is ready
                 return go(t, 1.0) if cid is not None and dist(pos, t) > 0.7 and job[:4] != "back" else in_time(t)
@@ -1216,13 +1248,12 @@ def decide(game_state, player_state, history):
         if restart is not None and restart["type"] == "throw_in":
             return throw()
         r = dist(pos, (opp_x, gy))
-        corner = ba > 0.96 and abs(bp[1] - cy) > H * 0.4
+        corner = restart is not None and restart["type"] == "corner_kick"
         if restart is not None and restart["type"] == "penalty":
             luck = scatter(tick * 7919 + int(player_state["stamina"] * 131) + idx + 2)
             return Shoot(angle=0.0 if luck < 0.1 else 13.0 if luck < 0.55 else -13.0, power=18)
         if corner:
             # He raises his arm, the others start, then he plays it to where one of ours will be first.
-            at_corner(restart["spot"] if restart is not None else bp)
             waited = tick - CORNER["placed"]
             if waited < 7:
                 return Hold()
@@ -1582,6 +1613,17 @@ def decide(game_state, player_state, history):
             spots = {"CB": 9.0, "ST": 0.0, "WG": 6.0, "AM": 3.0, "WM": 6.0}
             if line in spots:
                 return stroll(at(min(off - 0.01, 0.9), gy + (spots[line] if side * d > 0 else -spots[line]) + side * d * 4.0))
+        if restart is not None and restart["type"] == "goal_kick":
+            if attacking and told(me_id[:7] + "0", "launch") > 0:
+                # The keeper kicks it long: nobody waits for it in front of him. All go up to where it comes down, close together.
+                there_ = [p["position"] for q, p in mates if p["role"] == "FWD"]
+                y_ = there_[0][1] if there_ else cy
+                return shift(apart(at(a + 0.08, y + (y_ - y) * 0.2)), True)
+            if not attacking and line in ("CB", "FB", "WB"):
+                # There is no offside from a goal kick: somebody has to be behind their last man.
+                deep = min([adv(o["position"]) for o in opps if o["role"] != "GK"] or [1.0])
+                if line == "CB" and deep - 0.02 < a:
+                    return shift(apart(at(max(0.2, deep - 0.02), y)))
         return shift(apart(home))
 
     # ---------- loose ball ----------

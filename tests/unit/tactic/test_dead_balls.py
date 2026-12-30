@@ -1,0 +1,148 @@
+"""Where both teams are when a corner, a throw-in near the box or a goal kick is played: every place needs a reason (docs/thinking.md)."""
+import math
+
+import pytest
+
+from src.foundation.sandbox.namespace import make_restricted_globals
+from src.orchestration.cli.generate_strategy import _smoke_situations
+from src.tactic import compile_tactic
+
+ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
+
+
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0, up=()):
+    """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
+    line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball."""
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
+    P = state["players"] = {}
+    for team in ("team_a", "team_b"):
+        for i, role in enumerate(ROLES):
+            x = (3.0 if team == "team_a" else 103.0) if i == 0 else {"DEF": 72.0, "MID": 82.0, "FWD": 92.0}[role] if team == "team_a" else {"DEF": 90.0, "MID": 82.0, "FWD": 68.0}[role]
+            x -= 45.0 if kind == "goal_kick" and i else 0.0
+            air = HEADERS.get(i, 9)
+            P[f"{team}_{i}"] = {**man, "player_id": f"{team}_{i}", "team": team, "role": role, "has_ball": False, "velocity": (0.0, 0.0), "position": (x, 6.0 + 5.6 * i if i else 34.0),
+                                "heading": air, "jumping": air, "height_cm": 172 + air, "speed": 10 + i % 5}
+    for pid in up:
+        P[pid]["position"] = (56.0, 20.0 + 3.0 * int(pid[-1]))
+    state["ball"].update(position=spot, velocity=(0.0, 0.0), carrier_id=None, possession=None, path=[], height=0.0)
+    state["substitutions"] = None
+    state["score"] = {"team_a": score[0], "team_b": score[1]}
+    decide = {}
+    for pid in P:
+        scope = make_restricted_globals()
+        exec(compile(compile_tactic("formation: 4-3-3\n" + (ours if pid.startswith("team_a") else theirs)), "<tactic>", "exec"), scope)  # noqa: S102
+        decide[pid] = scope["decide"]
+    taker = "team_a_0" if kind == "goal_kick" else "team_a_7"
+    for tick in range(1000, 1000 + int(10 * seconds)):
+        moves = {}
+        for pid, one in P.items():
+            state.update(restart_kicker=taker, restart={"type": kind, "team": "team_a", "spot": spot, "taker": taker}, my_team=pid[:6], my_player_id=pid, tick=tick, ticks_remaining=left)
+            moves[pid] = decide[pid](state, {**player, **one}, [])
+            if type(moves[pid]).__name__ == "Take" and tick < 1010:
+                asked = pid
+        taker = asked if kind == "corner_kick" else taker
+        for pid, one in P.items():
+            action, (x, y) = moves[pid], one["position"]
+            if pid == taker:
+                step = (spot[0] - x, spot[1] - y)
+            elif type(action).__name__ != "Move" or pid in up:
+                step = (0.0, 0.0)
+            else:
+                step = (action.dx, action.dy)
+            long = math.hypot(*step)
+            pace = min(0.8 * (1.0 if pid == taker else getattr(action, "speed", 0.0)), long if pid == taker else 9.0)
+            one["velocity"] = (step[0] / long * pace, step[1] / long * pace) if long > 0.01 else (0.0, 0.0)
+            one["position"] = (x + one["velocity"][0], y + one["velocity"][1])
+    side = 1.0 if spot[1] > 34.0 else -1.0
+    return {pid: (105.0 - one["position"][0], (one["position"][1] - 34.0) * side) for pid, one in P.items() if pid != taker}
+
+
+def _team(places, team):
+    return {pid: p for pid, p in places.items() if pid.startswith(team) and not pid.endswith("_0")}
+
+
+def _in_box(p):
+    return p[0] < 16.5 and abs(p[1]) < 20.2
+
+
+def _in_goal_area(p):
+    return p[0] < 6.5 and abs(p[1]) < 9.2
+
+
+@pytest.mark.parametrize("corner", [(105.0, 0.0), (105.0, 68.0)])
+def test_everybody_helps_at_a_corner_whatever_his_role_in_the_squad(corner):
+    """Wingers are listed as forwards: they had no job and stood where they stand in open play."""
+    places = _wait("corner_kick", corner)
+    us = _team(places, "team_b")
+    assert sum(map(_in_box, us.values())) >= 8 and max(p[0] for p in us.values()) < 24
+    assert sum(map(_in_goal_area, us.values())) >= 3
+    assert any(p[0] < 6 and 3 < p[1] < 8 for p in us.values()), "the near post"
+    assert any(12 < p[0] < 21 and abs(p[1]) < 9 for p in us.values()), "the second ball"
+
+
+def test_nobody_in_the_box_is_without_a_marker():
+    places = _wait("corner_kick", (105.0, 0.0), theirs="team: {corner_defence: man_to_man}")
+    us = _team(places, "team_b")
+    for pid, p in _team(places, "team_a").items():
+        if _in_box(p):
+            assert min(math.dist(p, q) for q in us.values()) < 2.5, pid
+    # The best header takes one of their best.
+    tall = min(("team_a_2", "team_a_3", "team_a_9"), key=lambda pid: math.dist(places[pid], places["team_b_2"]))
+    assert math.dist(places[tall], places["team_b_2"]) < 2.5
+
+
+def test_the_coach_chooses_between_men_and_zones():
+    count = {how: sum(map(_in_goal_area, _team(_wait("corner_kick", (105.0, 0.0), theirs=f"team: {{corner_defence: {how}}}"), "team_b").values())) for how in ("man_to_man", "mixed", "zonal")}
+    assert count["man_to_man"] < count["mixed"] < count["zonal"] and count["zonal"] >= 5, count
+
+
+def test_somebody_stays_up_only_for_a_reason():
+    def upfield(**situation):
+        return sum(p[0] > 35 for p in _team(_wait("corner_kick", (105.0, 0.0), **situation), "team_b").values())
+
+    assert upfield() == 0
+    assert upfield(theirs="team: {after_winning_the_ball: counter}") == 1
+    assert upfield(score=(1, 0), left=100) == 1, "a goal behind and no time left"
+    assert upfield(theirs="team: {after_winning_the_ball: counter}", score=(0, 1), left=60) == 0, "a goal ahead at the end: all help"
+
+
+def test_the_attackers_come_from_different_places_and_some_stay_at_home():
+    us = _team(_wait("corner_kick", (105.0, 0.0)), "team_a")
+    assert sum(p[0] < 20 and abs(p[1]) < 12 for p in us.values()) >= 5
+    assert sum(p[0] < 4.5 and abs(p[1]) < 3.5 for p in us.values()) == 1, "one in front of the keeper"
+    assert sum(p[0] > 24 for p in us.values()) == 2
+    close = [(a, b) for a in us for b in us if a < b and math.dist(us[a], us[b]) < 1.0]
+    assert not close, close
+
+
+def test_one_man_more_at_home_than_they_leave_up():
+    places = _wait("corner_kick", (105.0, 0.0), up=("team_b_8", "team_b_10"))
+    us = _team(places, "team_a")
+    assert sum(p[0] > 40 for p in us.values()) == 3
+    for up in ("team_b_8", "team_b_10"):
+        assert min(math.dist(places[up], p) for p in us.values()) < 5.0
+
+
+def test_a_short_corner_needs_a_man_and_an_answer():
+    places = _wait("corner_kick", (105.0, 0.0), ours="team: {corners: short}", seconds=7.0)
+    flag = (0.0, 34.0)
+    near = [p for p in _team(places, "team_a").values() if math.dist(p, flag) < 11]
+    assert len(near) == 1
+    assert min(math.dist(near[0], p) for p in _team(places, "team_b").values()) < 5.0
+
+
+def test_a_throw_in_near_the_box_is_half_a_corner():
+    us = _team(_wait("throw_in", (93.0, 0.5)), "team_b")
+    assert sum(p[0] < 14 and abs(p[1]) < 11 for p in us.values()) >= 3, "in front of the goal"
+    assert sum(math.dist(p, (12.0, 33.5)) < 25 for p in us.values()) >= 3, "and at the line"
+
+
+def test_a_long_goal_kick_is_not_awaited_in_front_of_the_own_goal():
+    def ours(text):
+        return sorted(105.0 - p[0] for p in _team(_wait("goal_kick", (5.5, 34.0), ours=text, seconds=5.0), "team_a").values())      # metres from the own goal
+
+    long, short = ours("players: {goalkeeper: {distribution: long}}"), ours("")
+    assert sum(long[:4]) / 4 > sum(short[:4]) / 4 + 5
