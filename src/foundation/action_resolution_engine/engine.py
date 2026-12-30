@@ -914,6 +914,8 @@ class ActionResolutionEngine:
         if kind == "free_kick" and self._live_set_pieces():
             ticks += set_pieces.FREE_KICK_TICKS - set_pieces.QUICK_FREE_KICK_TICKS      # what he did not wait before he had the ball
         ticks += set_pieces.MAY_WAIT_TICKS.get(kind, 0)
+        if kind == "throw_in" and min(x := self._restart["spot"][0], self.gsm.state.field["width"] - x) > set_pieces.QUIET_THROW_FROM:
+            ticks += set_pieces.QUIET_THROW_TICKS
         return round(ticks * max(1.0, 1.0 / self._match_scale()))      # a longer match has more time, as in reality
 
     def _arm_kickoff_restart(self, snap: dict, tick: int) -> None:
