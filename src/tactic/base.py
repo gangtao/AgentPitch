@@ -1005,7 +1005,7 @@ def decide(game_state, player_state, history):
                 m, t = them[0]
                 if adv(t) > 0.18:
                     # He waits far out. Not so close to him: the second ball comes down between them, and the shot has to pass here.
-                    return at(0.15, gy + (t[1] - gy) * 0.6)
+                    return at(0.17, gy + (t[1] - gy) * 0.75)
                 return (t[0] + (own_x - t[0]) / m * 2.6, t[1] + (gy - t[1]) / m * 2.6)
         places = {"post": (4.0, 5.2), "front": (5.0, 1.8), "back": (5.2, -2.2), "gate": (5.0, 3.4) if T["corner_zonal"] > 0.8 else (5.0, 0.0), "far": (5.6, -5.0), "edge": (17.0, 2.0),
                   "spare0": (9.0, 3.5), "spare1": (9.0, -1.0), "spare2": (9.5, -5.0), "up": (min(48.0, W * 0.45), -6.0), "short": (12.0, 17.0), "man": (8.5, 1.0)}
@@ -1725,7 +1725,7 @@ def decide(game_state, player_state, history):
                 out_ = 1.0 if y > cy else -1.0
                 spread_ = {"CB": (0.1, 14.0 if abs(y - cy) > 3.0 else 0.0), "FB": (0.24, H * 0.42), "WB": (0.27, H * 0.43), "DM": (0.23, min(6.0, abs(y - cy)))}.get(line)
                 if spread_ is not None:
-                    return shift(at(spread_[0] + (0.08 if line == "CB" and spread_[1] == 0.0 else 0.0), cy + out_ * spread_[1]))
+                    return shift(at(spread_[0] + (0.08 if line == "CB" and spread_[1] == 0.0 else 0.0), cy + out_ * spread_[1]), True)      # there is little time: he jogs
                 return shift(apart(at(max(a, {"CM": 0.36, "AM": 0.46}.get(line, 0.52)), y)))
             if attacking:
                 # The keeper kicks it long: nobody waits for it in front of him. All go up to where it comes down, close together.
