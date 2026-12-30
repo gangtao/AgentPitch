@@ -104,6 +104,8 @@ FINISHING = 34.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
+# Shots from here (metres) get all of that help, and from there on hardly any.
+CLOSE_IN, FAR_OUT = 12.0, 26.0
 PASS_PRESSURE_RANGE = 3.0
 # Clearance flight distance (u) = base + per_power * power: 28 u to 50 u.
 CLEAR_BASE_DISTANCE = 20.0
@@ -1700,11 +1702,14 @@ class ActionResolutionEngine:
         wanted = math.atan2(centre_y - y, goal_x - x) + math.radians(action.angle)
         # A shot is hit through the run more often than a pass, so it suffers less.
         rush = self.physics.kick_error(pid, wanted, self._shooting_skill(shooter, snap))
-        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.35      # mostly the keeper: a poor shot stays one
+        # The help a short match gives goes to the good chances. From far out a shot goes wide as often as in a long one.
+        far = math.hypot(goal_x - x, centre_y - y)
+        close = max(0.15, min(1.0, (FAR_OUT - far) / (FAR_OUT - CLOSE_IN)))
+        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** (0.35 * close)      # mostly the keeper: a poor shot stays one
         draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
         angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
         return {"heading": wanted + (draw - 0.5) * 2.0 * spread * self._shot_max_angle(), "spread": spread,
-                "distance": math.hypot(goal_x - x, centre_y - y), "goal_angle": angle}
+                "distance": far, "goal_angle": angle}
 
     def _shot_record(self, aim: dict) -> dict:
         """Issue #30: chance quality for the event log and match reports."""

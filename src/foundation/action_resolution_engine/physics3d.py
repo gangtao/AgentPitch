@@ -105,6 +105,11 @@ FLAIR_DUEL = 1.3
 
 # Defending. Players stretch further to block a shot than to control a ball.
 BLOCK_RANGE = 1.5
+# ... if there is time: what his body covers (m), how long before the kick he
+# sees it coming (s), and how fast a leg is stretched out (m/s).
+BODY_WIDTH = 0.4
+SEES_IT_COMING = 0.1
+LUNGE_SPEED = 4.0
 # In front of his own goal, with an opponent this close, a defender puts the
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
@@ -888,6 +893,8 @@ class Physics3D:
         cross = not self._is_shot and self._against_cross(ball, player)
         if cross:
             effort = max(effort, CROSS_BLOCK_EFFORT)
+        if self._is_shot and distance > BODY_WIDTH + (self._flown(ball) / ball.speed + SEES_IT_COMING) * LUNGE_SPEED:
+            return None                          # too close to the shot: it is past him before his leg is there
         block = bulk / (bulk + (3.4 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
@@ -921,6 +928,11 @@ class Physics3D:
         self._redirect(ball, (math.cos(heading) * out, math.sin(heading) * out, lift), tick)
         self._ricochet = True
         return {"event": "deflected", "by": pid, "kick": kick}
+
+    def _flown(self, ball: BallState) -> float:
+        """How far the ball is from the man who kicked it."""
+        kicker = self.are.gsm.state.players.get(self.are._last_ball_action_pid)
+        return math.dist(kicker["position"], (ball.x, ball.y)) if kicker else 10.0
 
     def _in_danger(self, ball: BallState, player: dict, on_pitch: dict) -> bool:
         """A defender meets the ball in front of his own goal with a rival at his back."""
