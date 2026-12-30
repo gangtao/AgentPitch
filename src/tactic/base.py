@@ -1717,7 +1717,7 @@ def decide(game_state, player_state, history):
                     if dist(pos, t) > 1.0:
                         return go(t, 1.0 if k < 2 else 0.8)
                 elif dist(pos, wait) > 1.5:
-                    return go(wait, (0.9 if breaks or pace_ > 0.4 else 0.55) if dist(pos, wait) > 6.0 else 0.4)
+                    return go(wait, (0.9 if breaks or pace_ > 0.4 else 0.85 if ba > 0.79 else 0.6) if dist(pos, wait) > 6.0 else 0.4)
                 return Hold()
     if tick >= MEM[5] and not running:
         could = {}      # what he could do: its worth, and where
@@ -1758,9 +1758,9 @@ def decide(game_state, player_state, history):
                 # the far side; the one on the side of the ball helps there.
                 settled_, eager = ba > 0.42, 0.0
                 if line == "AM":
-                    eager, across = 6.0, gy + (bp[1] - gy) * 0.35 + d * H * side * 0.8
+                    eager, across = 10.0, gy + (bp[1] - gy) * 0.35 + d * H * side * 0.8
                 elif line == "CM" and not [1 for x in (shape or S) if x[0] == "AM"] and T["forward"] > -0.05 and (settled_ or side * d * (bp[1] - cy) < 0):
-                    eager, across = 5.0 * min(1.0, T["commit"] / 0.6), gy + d * H * side * (1.0 if settled_ else 0.6)
+                    eager, across = 6.0 * min(1.0, T["commit"] / 0.6), gy + d * H * side * (1.0 if settled_ else 0.6)
                 elif settled_ and line in ("WG", "WM") and (T["inside"] > 0 or T["wider"] < 0.95):
                     eager, across = 5.0, gy + d * H * side * 0.42       # he comes inside, the full-back has the wing
                 elif settled_ and line == "ST" and T["forward"] < -0.05:
@@ -1800,10 +1800,10 @@ def decide(game_state, player_state, history):
                     worth = stay - reins * dist(spot, home) - 0.1 * dist(spot, pos) + 7.0 * free_ * (1.0 - 0.5 * head_up)
                     if worth > could.get("cover", (-99.0, None))[0]:
                         could["cover"] = (worth, spot)
-            if line == "CB" and ba > 0.7 and adv(pos) > 0.84 and abs(pos[1] - gy) < 20.0:
+            if line == "CB" and ba > 0.7 and adv(pos) > 0.8 and abs(pos[1] - gy) < 20.0:
                 # Up for a corner or a free kick that is not over: he stays for the second ball if enough of them are back. Of
                 # two it is the one who is better in the air.
-                taller = len([1 for q, p in mates if p["role"] == "DEF" and adv(p["position"]) > 0.84 and (-p.get("heading", 10), q) < (-player_state.get("heading", 10), me_id)])
+                taller = len([1 for q, p in mates if p["role"] == "DEF" and adv(p["position"]) > 0.8 and (-p.get("heading", 10), q) < (-player_state.get("heading", 10), me_id)])
                 could["stay up"] = (offers(pos, pos, 0.0) - 2.5 * short_ - 4.0 * taller, pos)
             if T["runner"] > 0.0 and 0.25 < ba < 0.8 and off < 0.9 and off - ba < 0.36 and off - T["runner"] - 0.06 * T["direct"] - 0.03 < adv(pos) < off + 0.01:
                 # Run in behind, into the widest gap, when the man on the ball can play it. If the pass does not come he has at
@@ -1855,13 +1855,14 @@ def decide(game_state, player_state, history):
                 way = sorted([(-near_opp(at(ahead_x, pos[1] + k)) + 0.08 * abs(k) + 0.05 * abs(pos[1] + k - gy), k) for k in (-8.0, -4.0, 0.0, 4.0, 8.0)])[0][1]
                 could["on"] = (stay + 6.0 - tired - 1.5 * short_, at(ahead_x, pos[1] + way))
         # He does not see everything, and misjudges what he sees: the less, the better his eye without the ball.
-        best, bs, n = "place", stay + 0.8, 0
+        # He sticks to what he has begun, unless something is clearly better.
+        best, bs, n = "place", stay + (2.0 if MEM[26] == "place" else 0.0), 0
         for k in sorted(could):
             n += 1
-            draw = scatter((tick // 8) * 7919 + idx * 104729 + n * 1299709)
+            draw = scatter((tick // 30) * 7919 + idx * 104729 + n * 1299709)
             if k == "place" or draw < 0.7 * lapse:
                 continue
-            s = could[k][0] + (1.5 if k == MEM[26] else 0.0) + (3.0 + 8.0 * lapse) * (scatter(int(1e6 * draw)) - 0.5)
+            s = could[k][0] + (2.5 if k == MEM[26] else 0.0) + (2.0 + 6.0 * lapse) * (scatter(int(1e6 * draw)) - 0.5)
             if s > bs and not (asleep and k != MEM[26]):
                 best, bs = k, s
         MEM[26], MEM[28] = best, could[best][1]
@@ -1895,14 +1896,14 @@ def decide(game_state, player_state, history):
     if does in ("show", "come short") and m > 1.5:
         # there when the man on the ball can play it: at once if he is in trouble, or if his own marker must be shaken off
         HASTE[0] = max(HASTE[0], 0.8)
-        return go(spot, max(0.3, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 3.8) / top(player_state) + (0.12 if does == "come short" else 0.0))))
+        return run(spot, max(0.3, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 3.8) / top(player_state) + (0.12 if does == "come short" else 0.0))))
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):
             return go(spot, 1.0 if line in ("ST", "WG", "AM") else 0.9)
         if late > (0.04 if line in ("CB", "DM", "CM") else 0.05) and not quiet:
             # the attack must not leave him behind
             soon_ = ba > 0.8 or pace_ > 0.4
-            return go(spot, min((1.0 if T["runner"] > 0.0 else 0.9) if soon_ and near_goal and late > 0.08 else 0.47, 0.3 + 1.3 * late))
+            return run(spot, min((1.0 if T["runner"] > 0.0 else 0.9) if soon_ and near_goal and late > 0.08 else 0.47, 0.3 + 1.3 * late))
     if does == "arrive" and near_opp(pos) < 2.5 and m > 1.5:
         return go(spot, 0.7)     # a quick step away from his marker
     if m < 1.2 and near_opp(pos) > 2.5:
