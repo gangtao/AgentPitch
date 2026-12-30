@@ -1702,8 +1702,7 @@ def decide(game_state, player_state, history):
                 return value(p)
             crowd_ = len([1 for o in them if dist(o[0], p) < 8.0])
             use_ = min(1.0, 0.3 + 0.35 * arriving) * max(0.15, 1.0 - 0.4 * max(0, crowd_ - 1))
-            corner_ = (0.8 * T["wing"] + 0.045) * min(1.0, (a_ - 0.86) / 0.1) if w_ > 18.0 and a_ > 0.86 else 0.0       # what `value` takes off there: too much if they wait for the pull-back
-            return value(p) + 0.8 * use_ * corner_ - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - (1.0 - 0.75 * use_) * max(0.0, a_ - 0.89)
+            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - (1.0 - 0.75 * use_) * max(0.0, a_ - 0.89)
 
         here_ = worth(pos)
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
@@ -1877,12 +1876,8 @@ def decide(game_state, player_state, history):
                 late_ = len([1 for q, p in mates if 0.62 < adv(p["position"]) <= 0.82 and p["velocity"][0] * d > 0.3])
                 if arriving < 2 and late_ and press > 2.8 and tick - MEM[12] < 35 and not T["early"]:
                     bs *= 0.4
-                # With free grass to the goal line he goes there first: a ball pulled back from it finds its man twice as often as a high one.
-                line_free = not T["early"] and 0.8 < adv(pos) < 0.935 and best is not None and best[1] is not None and near_opp((pos[0] + d * 5.0, pos[1])) > 3.2 and press > 2.0 and tick - MEM[12] < 12
-                if line_free:
-                    bs *= 0.75
                 # They are there and he has room to kick: it gets no better by waiting.
-                if best is not None and not line_free and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > 0.045 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
+                if best is not None and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > 0.045 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
                 if best is not None and bs + (0.2 if best[1] else 0.4) * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.04 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
