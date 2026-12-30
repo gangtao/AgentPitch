@@ -1469,9 +1469,9 @@ def decide(game_state, player_state, history):
                     return go(spot, min(1.0, 0.25 + 0.12 * far)) if far > 1.0 else shift(spot)
         hunt = chase or T["press"] > 0.55 and adv(cp) > 0.45 and not quiet
         man_to_man = T["man"] > 0.0 and line != "ST" and not drop
-        if not asleep and (hunt or man_to_man or line in ("CB", "FB", "WB", "DM", "CM")):   # asleep: he loses his man
+        if not asleep and (hunt or man_to_man or line in ("CB", "FB", "WB", "DM", "CM") or line in ("WM", "AM", "WG") and T["mark"] > 0.8):   # asleep: he loses his man
             him = None
-            best, bs, whom = None, T["mark"] * 9.0 + 3.0 + 20.0 * T["man"], None
+            best, bs, whom = None, 7.95 + 13.0 * (T["mark"] - 0.55) + 20.0 * T["man"], None
             if hunt:
                 bs = max(bs, 16.0 * T["press"])
             for o in opps:
@@ -1497,13 +1497,13 @@ def decide(game_state, player_state, history):
                 spot = (best[0] - d * loose_, best[1] + (gy - best[1]) * 0.08)
                 # nobody leaves his line for a man who is dropping off: he is somebody else's
                 # (a side that marks tightly steps out a little further, a loose one less)
-                ahead = adv(spot) - a - max(0.0, (LEAVE if line in ("CB", "FB", "WB") else 0.06) + 0.16 * (T["mark"] - 0.55)) - 0.4 * T["man"]
+                ahead = adv(spot) - a - max(0.0, (LEAVE if line in ("CB", "FB", "WB") else 0.06) + 0.28 * (T["mark"] - 0.55)) - 0.4 * T["man"]
                 if ahead > 0.0 and (not hunt or line in ("CB", "FB", "WB")):
                     spot = (spot[0] - d * W * ahead, spot[1])
                 if line in ("CB", "FB", "WB") and T["man"] == 0.0:
                     # The four are one line and drop or step up together, so that nobody plays the striker onside.
                     # Sideways each goes towards his man, but the chain does not tear.
-                    aside = 5.0 + 5.0 * (T["mark"] - 0.55)
+                    aside = 5.0 + 9.0 * (T["mark"] - 0.55)
                     spot = (spot[0] + d * W * max(0.0, a - 0.012 - adv(spot)), home[1] + max(-aside, min(aside, spot[1] - home[1])))
                 late = (adv(pos) - adv(spot)) * W
                 if late > (1.5 if line in ("CB", "FB", "WB") else 3.0):
