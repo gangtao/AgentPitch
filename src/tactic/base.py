@@ -2262,14 +2262,19 @@ def decide(game_state, player_state, history):
                 # Between him and the goal, on the inside: outwards he may go. Without cover he keeps a metre more.
                 wing_ = min(1.0, abs(to_[1] - gy) / 20.0)
                 keep_ = 2.2 if in_box else 2.7 if ba < 0.33 else 3.4
-                keep_ += (0.0 if covered else 0.4 if ba < 0.17 else 0.9) - 2.4 * (T["press"] - 0.5) * (0.4 if in_box else 1.0)
-                keep_ += (0.1 if ba < 0.17 else 0.3) * max(0.0, -10.0 * P[cid]["velocity"][0] * d - 2.5) if their_ball else 0.0         # the faster he comes, the more room he needs to turn with him
+                # A colleague who runs after him helps as well: he cannot stop and turn. Two against one, so he need not wait.
+                chased_ = runs_at_us and [1 for q, p in mates if p["role"] != "GK" and dist(p["position"], cp) < 5.0 and adv(p["position"]) > adv(cp)]
+                keep_ += (0.0 if covered or chased_ else 0.4 if ba < 0.17 else 0.9) - (0.5 if chased_ else 0.0) - 2.4 * (T["press"] - 0.5) * (0.4 if in_box else 1.0)
+                keep_ += (0.1 if ba < 0.17 or chased_ else 0.3) * max(0.0, -10.0 * P[cid]["velocity"][0] * d - 2.5) if their_ball else 0.0         # the faster he comes, the more room he needs to turn with him
                 keep_ = 0.6 if mine < 3.8 and moment else 1.2 if chase or goal_ < 13.0 else max(1.3, keep_)
                 side_ = (1.0 if gy > to_[1] else -1.0) * wing_ * (0.6 if covered else 1.3) * min(1.0, keep_ / 2.0)
                 spot = (to_[0] + (own_x - to_[0]) / goal_ * keep_, to_[1] + (gy - to_[1]) / goal_ * keep_ + side_)
                 if mine < 8.0 and not moment and not chase and their_ball and adv(pos) < adv(cp) + 0.01:
                     # Near him he slows down and moves as he moves, instead of running past.
                     quick_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5
+                    if mine > keep_ + 1.5 and adv(pos) < adv(cp) - 0.02 and quick_ > 2.5:
+                        # Still too far off: the man comes to him by himself. He gives way more slowly than the other comes, and takes his speed from him.
+                        return go((pos[0] - d * 3.0, spot[1]), max(0.2, min(0.7, (0.55 * quick_) / top(player_state))))
                     return go(spot, max(0.2, min(1.0, (0.9 * quick_ + 1.2 + 0.9 * dist(pos, spot)) / top(player_state))))
                 return go(spot, 1.0 if chase and mine < hunting_from or mine < 9.0 or in_box or ba < 0.3 else 0.55 + 0.35 * T["press"])
             if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
@@ -2314,7 +2319,7 @@ def decide(game_state, player_state, history):
             # A side that is told to stand deep does not want the room behind it, and leaves him there.
             last_ = min([min(adv(o["position"]), adv(o["position"]) + 8.0 * o["velocity"][0] * d / W) for o in opps if o["role"] != "GK"] or [a])
             if not comes_fast and ba > 0.2:
-                a = max(a, min(last_ - 0.012, a + (0.0 if starts_ else 0.05 * (0.9 - 0.8 * (free_ + 0.5)) * max(0.0, min(1.5, 2.0 * T["line"] - 0.1))), ba - 0.075 - 0.05 * (free_ + 0.5)))
+                a = max(a, min(last_ - 0.012, a + (0.0 if starts_ else 0.05) * max(0.0, min(1.5, 2.0 * T["line"] - 0.1))), ba - 0.1 - 0.06 * (free_ + 0.5)))
             home = at(a, y)
         elif line != "ST" and ba > 0.17:
             # The midfield stays in front of them: behind the line there is nobody whom they do not see better.
