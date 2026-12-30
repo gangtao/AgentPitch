@@ -93,9 +93,9 @@ window.Scene3D = (function () {
     const P = { pelvis: 1 }, PS = { pelvis: 0.5, spine: 0.5 }, S = { spine: 1 }, SC = { spine: 0.5, chest: 0.5 }, C = { chest: 1 };
     tube([
       { at: [0.004, 0, 0.915], a: 0.118, b: 0.163, w: P, m: SHIRT, wave: 0.02, back: 0.08 },
-      { at: [0.006, 0, 0.900], a: 0.139, b: 0.184, w: P, m: SHIRT, wave: 0.03, back: 0.10 },
-      { at: [0.006, 0, 0.945], a: 0.134, b: 0.179, w: P, m: SHIRT, wave: 0.025, back: 0.08 },
-      { at: [0.004, 0, 1.02], a: 0.121, b: 0.163, w: PS, m: SHIRT, wave: 0.012 },
+      { at: [0.006, 0, 0.900], a: 0.147, b: 0.186, w: P, m: SHIRT, wave: 0.025, back: 0.08 },
+      { at: [0.006, 0, 0.945], a: 0.143, b: 0.181, w: P, m: SHIRT, wave: 0.02, back: 0.06 },
+      { at: [0.004, 0, 1.02], a: 0.125, b: 0.163, w: PS, m: SHIRT, wave: 0.012 },
       { at: [0.004, 0, 1.09], a: 0.114, b: 0.157, w: S, m: SHIRT, wave: 0.006 },
       { at: [0.006, 0, 1.18], a: 0.121, b: 0.173, w: SC, m: SHIRT },
       { at: [0.010, 0, 1.28], a: 0.134, b: 0.190, w: C, m: SHIRT },
@@ -152,12 +152,12 @@ window.Scene3D = (function () {
       { at: [0, 0, 0.785], a: 0.05, b: 0.05, w: P, m: SHORTS },
       { at: [-0.002, 0, 0.81], a: 0.098, b: 0.120, w: P, m: SHORTS, back: 0.06 },
       { at: [-0.002, 0, 0.86], a: 0.108, b: 0.156, w: P, m: SHORTS, back: 0.12 },
-      { at: [0, 0, 0.93], a: 0.104, b: 0.156, w: P, m: SHORTS, back: 0.08 },
-      { at: [0, 0, 1.02], a: 0.096, b: 0.148, w: P, m: SHORTS },
+      { at: [0, 0, 0.93], a: 0.098, b: 0.150, w: P, m: SHORTS, back: 0.08 },
+      { at: [0, 0, 0.99], a: 0.090, b: 0.138, w: P, m: SHORTS },
     ], 22, 2, { square: 2.3 });
 
     for (const [side, s] of [["L", -1], ["R", 1]]) {
-      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.6, pelvis: 0.4 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
+      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.45, pelvis: 0.55 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
       const T7 = { ["thigh" + side]: 0.82, ["shin" + side]: 0.18 }, L7 = { ["thigh" + side]: 0.15, ["shin" + side]: 0.85 };
       const L = { ["shin" + side]: 1 }, A = { ["shin" + side]: 0.5, ["foot" + side]: 0.5 }, F = { ["foot" + side]: 1 }, FT = { ["foot" + side]: 0.5, ["toe" + side]: 0.5 };
       const O = { ["toe" + side]: 1 }, y = s * HIP;
@@ -184,8 +184,8 @@ window.Scene3D = (function () {
       ], 14, 2, { caps: [false, false] });
       // Leg of the shorts, open at the bottom
       tube([
-        { at: [0.000, y * 0.90, 0.92], a: 0.080, b: 0.066, w: P, m: SHORTS },
-        { at: [0.000, y * 1.0, 0.85], a: 0.108, b: 0.088, w: TP, m: SHORTS, back: 0.06 },
+        { at: [0.000, y * 0.90, 0.90], a: 0.080, b: 0.066, w: P, m: SHORTS },
+        { at: [0.000, y * 1.0, 0.84], a: 0.102, b: 0.088, w: TP, m: SHORTS, back: 0.10 },
         { at: [0.004, y * 1.05, 0.78], a: 0.115, b: 0.100, w: T, m: SHORTS, back: 0.06, wave: 0.006 },
         { at: [0.008, y * 1.08, 0.70], a: 0.114, b: 0.105, w: T, m: SHORTS, wave: 0.018 },
         { at: [0.010, y * 1.10, 0.640], a: 0.116, b: 0.108, w: T, m: SHORTS, wave: 0.028 },
