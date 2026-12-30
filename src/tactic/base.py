@@ -470,7 +470,7 @@ def decide(game_state, player_state, history):
     composure = player_state.get("composure", (player_state["skill"] + player_state["discipline"]) / 2.0)
     vision = player_state.get("vision", player_state["passing"])
     flair = player_state.get("flair", player_state["dribbling"])
-    rush = 1.7 * max(0.0, 1.0 - press_me / 5.0) * max(0.0, 1.5 - composure / 13.0)       # with a man near only a calm player still sees it as it is
+    rush = 1.4 * max(0.0, 1.0 - press_me / 5.0) * max(0.0, 1.5 - composure / 13.0)       # with a man near only a calm player still sees it as it is
 
     def slip(k):
         """Error in the judgement of option `k`: mostly small, now and then large."""
@@ -767,7 +767,7 @@ def decide(game_state, player_state, history):
                 continue
             onward = 0.5 + 0.5 * ((t[0] - spot[0]) * bv[0] + (t[1] - spot[1]) * bv[1]) / (dist(t, spot) * pace / 10.0 + 0.01)
             harder = (1.5 - foot / 20.0) * (0.15 + 0.03 * pace + 0.4 * high + 0.35 * onward)
-            fails = min(0.6, (0.1 + 0.012 * max(0.0, 14.0 - composure) * max(0.0, 1.0 - room_ / 5.0)) * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
+            fails = min(0.6, (0.1 + 0.012 * (14.0 - composure) * max(0.0, 1.0 - room_ / 5.0)) * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
             if prob * (1.0 - fails) < 0.6:
                 continue
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
@@ -1891,7 +1891,7 @@ def decide(game_state, player_state, history):
             dribbler_ = player_state["dribbling"]
             # Somebody comes: he plays it before the other is there, unless he has chosen to go at him. Who only stands beside him or
             # at his back is kept off with the body: the stronger and the better on the ball, the longer.
-            hurried = min(1.0, comes(pos) + 0.06 * max(0.0, 13.0 - composure))      # and a nervous man thinks they all come at him
+            hurried = max(0.0, min(1.0, comes(pos) + 0.04 * (14.0 - composure)))      # and a nervous man thinks they all come at him
             hurried += (1.0 - hurried) * max(0.35, min(1.0, 1.4 - 0.03 * (player_state["strength"] + dribbler_) + 0.25 * max(0.0, 1.5 - press)))
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0) * hurried
             carry += 0.016 * max(0.0, min(1.0, (press - 3.5) / 4.0)) * min(1.0, T["look"] / 26.0) * (ba > 0.36)      # nobody near him: he has time, and they have to come out to him
