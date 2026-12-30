@@ -633,7 +633,7 @@ def _kick(metres, height=0.0, speed=1.2, action="Pass", aim=0.0, y=30.0, **detai
         t["ball_position"] = [40.35 + speed * gone * math.cos(way), y + speed * gone * math.sin(way)]
         t["ball_height"] = height * math.sin(min(math.pi, gone / 12 * math.pi))
     ticks[20]["actions"] = [_act("team_a_9", action, landing_pos=[40.0 + metres * math.cos(way), y + metres * math.sin(way)], **details)]
-    look = "(f) => { const p = f.players.team_a_9.pose; return { legs: p.legs.map((l) => ({ thigh: l.thigh, open: Math.abs(l.open || 0) })), lean: p.lean, nod: p.nod, arm: Math.max(...p.arms.map((a) => a.out)), look: p.look }; }"
+    look = "(f) => { const p = f.players.team_a_9.pose; return { legs: p.legs.map((l) => ({ thigh: l.thigh, open: Math.abs(l.open || 0) })), lean: p.lean, nod: p.nod, arm: Math.max(...p.arms.map((a) => a.out)), look: p.look, tip: p.tipAhead || 0 }; }"
     return _played(ticks, 5, 28, "(t) => { const g = Math.max(0, t - 20); return [40.35 + %f * g * %f, %f + %f * g * %f, 0]; }" % (speed, math.cos(way), y, speed, math.sin(way)), look)
 
 
@@ -681,3 +681,29 @@ def test_shoulder_to_shoulder_they_do_not_lean_into_each_other():
               "player_positions": {"team_a_9": [40.0 + 0.1 * n, 30.0], "team_b_4": [40.0 + 0.1 * n, 30.62]}} for n in range(50)]
     gaps = _played(ticks, 10, 45, "(t) => [40.4 + 0.1 * t, 30.1, 0]", """(f, bone) => { const [a, b] = ["team_a_9", "team_b_4"].map((id) => bone(id, "chest", [0, 0, 1.38])); return Math.hypot(a[0] - b[0], a[1] - b[1]); }""", carrier="team_a_9")
     assert min(gaps[20:]) > 0.40, "metres between the middles of their chests"
+
+
+def test_who_asks_for_the_throw_in_throws_it():
+    """The restart names one taker, another one comes and asks for the ball: his throw is no kick."""
+    ticks = [{**_tick(n, 40.0), "ball_position": [40.0, 30.0]} for n in range(40)]
+    ticks[10]["actions"] = [_act("system", "Hold", restart_type="throw_in", kicker_id="team_a_8")]
+    ticks[14]["actions"] = [_act("team_a_9", "Hold", restart_taker=True)]
+    ticks[28]["actions"] = [_act("team_a_9", "Pass", landing_pos=[50.0, 25.0])]
+    before = _frames(ticks, [20, 24, 27.5], ball=(40.0, 30.0, 0.0))[-1]
+    assert before["ball"][2] > 1.8, "over his head"
+
+
+def test_the_ball_goes_past_a_beaten_keeper_and_not_through_him():
+    ticks = _shot(1.0, 0.9, "failed")
+    for t in ticks[31:]:
+        t["ball_position"] = [105.5, t["ball_position"][1]]
+    ticks[31]["actions"][0]["details"].update(goal_scored="team_a", scored_by="team_a_9")
+    gaps = _played(ticks, 15, 31, "(t) => { const u = Math.max(0, t - 20); return [78 + 2.5 * u, 30 + u / 8, 0.9 * u / 8]; }", """(f, bone) => {
+        const a = bone("team_b_0", "pelvis", [0, 0, 0.95]), b = bone("team_b_0", "chest", [0, 0, 1.4]), p = [f.ball[0], f.ball[1], f.ball[2] + 0.11], e = b.map((v, k) => v - a[k]);
+        const u = Math.max(0, Math.min(1, p.reduce((s, v, k) => s + (v - a[k]) * e[k], 0) / e.reduce((s, v) => s + v * v, 0))); return Math.hypot(...p.map((v, k) => v - a[k] - u * e[k])); }""")
+    assert min(gaps) > 0.24, "metres from the middle of the ball to the middle of his trunk"
+
+
+def test_to_get_it_up_he_leans_back_with_his_whole_body():
+    lofted, flat = _kick(35.0, height=6.0, speed=1.8, loft=35), _kick(26.0, speed=2.2, action="Shoot")
+    assert lofted[60]["tip"] < -0.12 and abs(flat[60]["tip"]) < 0.02
