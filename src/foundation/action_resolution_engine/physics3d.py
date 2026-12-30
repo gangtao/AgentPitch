@@ -420,7 +420,6 @@ class Physics3D:
             if place < 0.0 or place > size:
                 speed[side] = math.copysign(max(1.0, abs(speed[side])), place - size / 2.0)
                 self._feet.vx, self._feet.vy = speed
-        self.let_go()
         self._touched(tick)
         return True
 

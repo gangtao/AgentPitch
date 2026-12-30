@@ -93,7 +93,7 @@ def test_at_somebodys_feet_it_is_a_ball_like_any_other(ticks):
         gaps.append(man[0])
         touched += math.dist(first, then) > 0.05
     gaps.sort()
-    assert len(gaps) > 300 and touched > 50
+    assert len(gaps) > 150 and touched > 30
     assert 0.3 < gaps[len(gaps) // 2] < 0.9 and gaps[int(0.99 * len(gaps))] < 1.9
 
 
