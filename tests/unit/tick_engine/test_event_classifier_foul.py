@@ -50,3 +50,8 @@ def test_foul_outranks_tackle():
             "system": {"foul": True, "restart_type": "free_kick_foul",
                        "card": None}}
     assert classify(recs) == "foul"
+
+
+def test_advantage_and_the_card_after_it():
+    assert classify({"team_b_1": {"action": "Tackle", "result": "foul", "advantage": "played"}}) == "advantage"
+    assert classify({"system": {"cards": [{"player": "team_b_1", "card": "yellow", "sent_off": True}]}}) == "yellow_card"

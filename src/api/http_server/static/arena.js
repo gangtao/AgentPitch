@@ -6,7 +6,7 @@
 
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { esc, listRow, notFound, loadingRows, strategyName } from './list-row.js';
-import { configHelp, configOptions, loadConfigs, loadLibrary, sidePickers, sideProblem } from './entrants.js';
+import { shirtOf, configHelp, configOptions, loadConfigs, loadLibrary, sidePickers, sideProblem } from './entrants.js';
 
 const FORM_KEY = 'ap_arena_lastForm';
 const $ = (id) => document.getElementById(id);
@@ -24,7 +24,7 @@ const matchesIn = (s) => (s.format === '5-match' ? 5 : 3);
 const totalScore = (s) => ({ team_a: 0, team_b: 0, ties: 0, ...s.score });
 
 /** Who played. Older series only know the strategy, or the model that wrote it. */
-const sideName = (s, side) => s.names?.[side] || s.strategies?.[side] || s.models?.[side] || 'unknown';
+const sideName = (s, side) => Lang.team(s.names?.[side]) || s.strategies?.[side] || s.models?.[side] || 'unknown';
 
 function show(view, subtitle, back) {
 
@@ -44,7 +44,7 @@ async function openList() {
   list.innerHTML = loadingRows(3);
   $('arena-count').textContent = tr('common.loading');
   try {
-    const response = await fetch('/api/arena');
+    const [response] = await Promise.all([fetch('/api/arena'), shirtsKnown()]);
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
     summaries = await response.json();
   } catch (error) {
@@ -63,12 +63,17 @@ async function openList() {
     </div>`;
 }
 
+const shirtsKnown = () => loadLibrary().catch((error) => console.error('[arena.js] shirts:', error));
+
+/** Both teams with their shirts and what stands between them. */
+const tieHtml = (s, score, won) => `<span class="tie"><span class="side a">${won === 'team_a' ? `<b>${esc(sideName(s, 'team_a'))}</b>` : esc(sideName(s, 'team_a'))}</span>${shirtOf(s.teams?.team_a)}<span class="score">${score.team_a}–${score.team_b}</span>${shirtOf(s.teams?.team_b)}<span class="side">${won === 'team_b' ? `<b>${esc(sideName(s, 'team_b'))}</b>` : esc(sideName(s, 'team_b'))}</span></span>`;
+
 function row(s) {
   const score = totalScore(s);
   const names = SIDES.map((side) => sideName(s, side));
   return listRow({
     id: s.series_id, tag: 'data-series-id',
-    title: `${esc(names[0])} <span class="score">${score.team_a}–${score.team_b}</span> ${esc(names[1])}`,
+    title: tieHtml(s, score),
     detail: [tr('count.match', { n: matchesIn(s) }), score.ties ? tr('count.drawn', { n: score.ties }) : '', esc(s.config_name || '—'),
       s.status === 'errored' && s.error ? esc(s.error) : ''].filter(Boolean).join(' · '),
     when: s.started_iso, status: s.status, label: tr('matches.against', { a: names[0], b: names[1] }),
@@ -117,9 +122,11 @@ async function loadSeries() {
   const id = seriesId;
   let problem = '';
   try {
-    const response = await fetch(`/api/arena/${encodeURIComponent(id)}`);
-    if (response.ok) series = await response.json();
-    else if (response.status === 404) problem = 'none';
+    const [response] = await Promise.all([fetch(`/api/arena/${encodeURIComponent(id)}`), shirtsKnown()]);
+    if (response.ok) {
+      series = await response.json();
+      window.shell?.updateSubtitle(`${tr('page.arena')} · ${tr('matches.versus', { a: sideName(series, 'team_a'), b: sideName(series, 'team_b') })}`);
+    } else if (response.status === 404) problem = 'none';
     else problem = tr('common.server_returned', { code: response.status });
   } catch {
     problem = tr('arena.failed');
@@ -138,18 +145,18 @@ function renderSeries() {
   const total = matchesIn(series);
   const score = totalScore(series);
   const played = (series.matches || []).filter((m) => m.final_score);
-  const names = SIDES.map((side) => `<span class="team-${side.at(-1)}-text">${esc(sideName(series, side))}</span>`);
+  const names = SIDES.map((side) => esc(sideName(series, side)));
 
   $('arena-series-header').innerHTML = `
     <div class="arena-series-header-inner">
-      <span class="arena-header-score">${names[0]} <b>${score.team_a} — ${score.team_b}</b> ${names[1]}</span>
+      <span class="arena-header-score">${tieHtml(series, score)}</span>
       <span class="arena-header-status dimer">${series.status === 'running' ? tr('arena.match_of', { n: Math.min(played.length + 1, total), total })
         : [tr('arena.played', { n: played.length }), score.ties ? tr('count.drawn', { n: score.ties }) : ''].filter(Boolean).join(', ')}</span>
     </div>`;
 
   const segments = Array.from({ length: total }, (_, i) => {
     const match = played[i];
-    if (match) return `<div class="arena-progress-seg" data-state="${esc(match.result)}">${match.final_score.team_a}–${match.final_score.team_b}</div>`;
+    if (match) return `<div class="arena-progress-seg" data-state="${esc(match.result)}">${match.result === 'tie' ? '' : shirtOf(series.teams?.[match.result])}${match.final_score.team_a}–${match.final_score.team_b}</div>`;
     if (series.status === 'running' && i === played.length) {
       return `<div class="arena-progress-seg" data-state="running"><span class="arena-running-dot">●</span> <span class="arena-elapsed">${tr('arena.playing')}</span></div>`;
     }
@@ -179,8 +186,8 @@ function renderSeries() {
 
   $('arena-matches-list').innerHTML = played.length ? played.map((m) => listRow({
     id: m.match_id,
-    title: `${tr('arena.match_n', { n: m.match_number })} <span class="score">${m.final_score.team_a}–${m.final_score.team_b}</span>`,
-    detail: m.result === 'tie' ? tr('arena.draw') : tr('arena.won', { team: esc(sideName(series, m.result)) }),
+    title: tieHtml(series, m.final_score, m.result),
+    detail: `${tr('arena.match_n', { n: m.match_number })} · ` + (m.result === 'tie' ? tr('arena.draw') : tr('arena.won', { team: esc(sideName(series, m.result)) })),
     label: tr('arena.match_n', { n: m.match_number }), open: `location.hash='#/matches/${m.match_id}'`,
     actions: [{ name: tr('arena.watch'), run: `location.hash='#/matches/${m.match_id}'` }],
   })).join('') : `<div class="dimer arena-no-matches">${tr('arena.no_matches')}</div>`;

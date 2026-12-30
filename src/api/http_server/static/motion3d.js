@@ -653,8 +653,13 @@ window.Motion3D = (function () {
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
           if (d.fouled_player && at[d.fouled_player]) {
             const by = at[pid] || at[d.fouled_player], me = at[d.fouled_player];
-            down(i, d.fouled_player, Math.atan2(me[1] - by[1], me[0] - by[0]));
+            const push = Math.atan2(me[1] - by[1], me[0] - by[0]);
+            if (d.kept_his_feet) add(d.fouled_player, { kind: "stumble", tick, to: 9, push, go: { way: push, far: [[0, 0], [3, 0.4]], from: 99, until: 0 } });
+            else down(i, d.fouled_player, push);
           }
+          if (d.advantage === "played" && at[OFFICIALS + 0]) add(OFFICIALS + 0, { kind: "play_on", tick: tick + 4, to: 16 });
+          // He has remembered the card.
+          if (d.cards && at[OFFICIALS + 0]) d.cards.forEach((c, n) => add(OFFICIALS + 0, { kind: "card", tick: tick + 20 + 22 * n, to: 18, card: c.card === "yellow" ? 1 : 2 }));
           if (d.knocked) {
             // Pushed off his feet, or nearly: away from the man who ran into him.
             const by = at[d.knocked_by], me = at[pid];
@@ -1348,6 +1353,7 @@ window.Motion3D = (function () {
         fall: () => curve([[0, 0], [1.5, 1], [(act.end || 57) - 3, 1], [act.end || 60, 0]], off),
         stumble: () => curve([[-0.5, 0], [1.8, 1], [5, 0.8], [9, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
+        play_on: () => curve([[-3, 0], [0.5, 1], [act.to - 5, 1], [act.to, 0]], off),
         signal: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         joy: () => curve([[0, 0], [4, 1], [act.to - 1, 1], [act.to, 0.8]], off),
@@ -1608,6 +1614,9 @@ window.Motion3D = (function () {
           for (const i of [0, 1]) limbs(arms, i, there, { up: 1.25, elbow: 0.55, out: 0.5, fore: 0.05 });
           blend(out, "lean", 0.22, there);
         }
+      } else if (act.kind === "play_on") {
+        // Both arms sweep up in front of him, the palms open: play on.
+        for (const i of [0, 1]) limbs(arms, i, w, { up: curve([[-3, 0.2], [1.5, 1.55], [act.to - 5, 1.35]], off), elbow: 0.10, out: 0.16, fore: 0.10, across: 0 });
       } else if (act.kind === "signal") {
         // The assistant has the flag in his right hand, the referee takes the arm on that side.
         const a = angle(st.heading, act.at ? Math.atan2(act.at[1] - m.y, act.at[0] - m.x) : act.way), i = pid !== OFFICIALS + 0 || a > 0 ? 1 : 0, arm = {}, flat = Math.cos(act.up);

@@ -48,7 +48,7 @@ def test_the_radar_can_be_switched_in_both_viewers(page, script):
     """The camera shows a part of the pitch, the radar all of it (issue #312)."""
     html, js = page.read_text(encoding="utf-8"), script.read_text(encoding="utf-8")
     assert 'id="radar-switch"' in html
-    assert "radar: { at: _radarAt, folded: !_radar }" in js and '"agentpitch.radar-at"' in js, "moved and folded, and it stays so"
+    assert "radar: { at: _radarPlace(), folded: !_radar }" in js and '"agentpitch.radar-at"' in js, "moved and folded, and it stays so"
     assert "radarSwitch.hidden = !is3D" in js and '"agentpitch.radar"' in js
 
 
