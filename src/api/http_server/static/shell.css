@@ -340,6 +340,7 @@
 .status-bar > span { white-space: nowrap; flex: none; }
 .status-bar > .sb-shrink { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+.app-shell:has(.match-waiting-overlay:not([hidden])) .sb-viewer { display: none; }      /* nothing to say yet */
 .sb-viewer b { font-weight: 600; color: var(--ink); }
 #sb-ball { display: inline-block; min-width: 130px; }
 #sb-ball.team_a { color: var(--a); }

@@ -279,7 +279,7 @@ function competition(id, name) {
 function renderRunningRow({ match_id: id, team_names: names, duration_minutes: minutes }) {
   const [a, b] = [Lang.team(names?.team_a) || tr('common.home'), Lang.team(names?.team_b) || tr('common.away')];
   return listRow({
-    id, tag: 'data-match-id', title: tr('matches.against', { a: esc(a), b: esc(b) }),
+    id, tag: 'data-match-id', title: `<span class="tie"><span class="side a">${esc(a)}</span><i></i><span class="score">–</span><i></i><span class="side">${esc(b)}</span></span>`,
     detail: [minutes ? tr('matches.minutes', { n: minutes }) : ''].filter(Boolean).join(' · '),
     status: 'running', label: tr('matches.being_played', { a, b }),
     open: `openMatchReplay('${id}')`,

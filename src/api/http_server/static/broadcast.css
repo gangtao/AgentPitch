@@ -232,6 +232,9 @@
 .lineup-foot .lineup-play:hover { background: #fff; }
 @keyframes manIn { from { opacity: 0; } to { opacity: 1; } }
 
+/* A large screen stands farther away: the graphics grow with it. */
+@media (min-width: 1700px) and (min-height: 900px) { :is(.score-bug, .captions, .replay-mark, .break-notice, .keys-help) { zoom: 1.25; } }
+
 /* ── A narrow picture ──────────────────────────────────────── */
 @media (max-width: 760px) {
   :root { --edge: 10px; --arc: 10px; }

@@ -151,7 +151,7 @@
   }
 
   // Where a line stands in its own half: 0 is the goal line, 1 the halfway line.
-  const DEPTH = { GK: 0.1, CB: 0.27, FB: 0.31, WB: 0.4, DM: 0.47, CM: 0.55, WM: 0.62, AM: 0.7, WG: 0.8, ST: 0.91,
+  const DEPTH = { GK: 0.1, CB: 0.27, FB: 0.31, WB: 0.4, DM: 0.47, CM: 0.55, WM: 0.62, AM: 0.7, WG: 0.78, ST: 0.87,
     DEF: 0.3, MID: 0.58, FWD: 0.86 };
 
   /** Formation and the place of every starter: `depth` as above, `side` from 0 (his left) to 1.

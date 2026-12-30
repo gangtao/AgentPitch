@@ -183,7 +183,7 @@ window.Pitch3D = (function () {
       const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
       const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
-      play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-past / 0.4)) };
+      play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
       // At a corner or a free kick near the goal, what counts is in front of it.

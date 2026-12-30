@@ -96,3 +96,20 @@ def test_teams_follow_the_config_and_come_back(run):
     assert run(SIDES % ("{ a: { team: 'otters' }, b: { team: 'gone' } }",
                         "sides.setPlayers(11); pick('b', 'badgers'); sides.setPlayers(5); seen.push(shown()); sides.setPlayers(11); seen.push(shown());")) == [
         ["", ""], ["otters", "badgers"]]
+
+
+def test_home_and_away_change_places(run):
+    assert run(SIDES % ("{ a: { team: 'otters' }, b: { team: 'badgers' } }", "sides.setPlayers(11); sides.swap(); seen.push(shown()); sides.setPlayers(5); sides.setPlayers(11); seen.push(shown());")) == [
+        ["badgers", "otters"], ["badgers", "otters"]]
+
+
+def test_two_copies_of_a_team_can_be_told_apart(run):
+    """After Duplicate both may have the same name: the strategy stands beside it, and a first match has two different teams."""
+    names = "(library.teams = ['press', 'low'].map((strategy, i) => ({ slug: `o${i}`, name: 'Otters', players: 11, pack: '', tactics: { strategy, source: 'team' } })).concat(library.teams[1]))"
+    assert "Otters, low" in run(f"{names} && teamOptions('', 11)")
+    assert run(SIDES % ("{}", "sides.setPlayers(11); seen.push(shown());")) == [["o0", "herons"]]
+
+
+def test_a_shirt_has_only_a_colour(run):
+    assert "#d62839" in run("shirt('#d62839')")
+    assert "script" not in run("""shirt('red" onclick="script')""") and "undefined" not in run("shirt(undefined)")

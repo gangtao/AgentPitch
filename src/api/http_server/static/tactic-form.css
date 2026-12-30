@@ -26,9 +26,9 @@
 .tactic-pitch .man:hover circle, .tactic-pitch .man:focus-visible circle { stroke: #fff; stroke-opacity: 1; }
 .tactic-pitch .man.chosen circle { fill: var(--a); stroke: var(--a); }
 .tactic-pitch text { text-anchor: middle; font-family: var(--font-disp); fill: #fff; }
-.tactic-pitch .place { font-size: 12px; font-weight: 700; }
+.tactic-pitch .place { font-size: 11px; font-weight: 700; }
 .tactic-pitch .chosen .place { fill: var(--a-ink); }
-.tactic-pitch .role { font-size: 12px; fill: #d5dae2; }
+.tactic-pitch .role { font-size: 10.5px; fill: #d5dae2; }
 
 .tactic-group { border: none; margin: 0 0 22px; padding: 0; min-width: 0; }
 .tactic-group legend { padding: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--a); }
