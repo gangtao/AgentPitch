@@ -1490,8 +1490,8 @@ def decide(game_state, player_state, history):
                 # Between him and the goal, on the inside: outwards he may go. Without cover he keeps a metre more.
                 wing_ = min(1.0, abs(to_[1] - gy) / 20.0)
                 keep_ = 2.2 if in_box else 2.7 if ba < 0.33 else 3.4
-                keep_ += (0.0 if covered else 0.9) - 2.4 * (T["press"] - 0.5) * (0.4 if in_box else 1.0)
-                keep_ += 0.3 * max(0.0, -10.0 * P[cid]["velocity"][0] * d - 2.5) if their_ball else 0.0         # the faster he comes, the more room he needs to turn with him
+                keep_ += (0.0 if covered else 0.4 if ba < 0.17 else 0.9) - 2.4 * (T["press"] - 0.5) * (0.4 if in_box else 1.0)
+                keep_ += (0.1 if ba < 0.17 else 0.3) * max(0.0, -10.0 * P[cid]["velocity"][0] * d - 2.5) if their_ball else 0.0         # the faster he comes, the more room he needs to turn with him
                 keep_ = 0.6 if mine < 3.8 and moment else 1.2 if chase or goal_ < 13.0 else max(1.3, keep_)
                 side_ = (1.0 if gy > to_[1] else -1.0) * wing_ * (0.6 if covered else 1.3) * min(1.0, keep_ / 2.0)
                 spot = (to_[0] + (own_x - to_[0]) / goal_ * keep_, to_[1] + (gy - to_[1]) / goal_ * keep_ + side_)
