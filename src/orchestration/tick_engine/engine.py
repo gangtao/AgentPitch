@@ -15,7 +15,7 @@ from pathlib import Path
 
 from src.core.physics.trace import BallTrace
 from src.foundation.player_attribute import ROLE_HEIGHT_CM
-from src.foundation.config_models import MatchConfig
+from src.foundation.config_models import MatchConfig, PlayerLook
 from src.core.game_state_manager import GameStateManager
 from src.core.match_log_system import MatchLog
 from src.foundation.sandbox import ExecutionStatus, MatchSandboxes
@@ -249,12 +249,15 @@ class TickEngine:
                 teams_meta: dict = {}
                 for team_id, team_cfg in (("team_a", config.team_a), ("team_b", config.team_b)):
                     def _entry(p, i, tid=team_id):
+                        look = getattr(p, "look", None)
+                        look = look.model_dump(exclude_none=True) if isinstance(look, PlayerLook) else None
                         return {
                             "player_id": f"{tid}_{i}",
                             "name": p.name,
                             "number": p.number if getattr(p, "number", 0) > 0 else (i + 1),
                             "role": p.role,
                             "height_cm": getattr(p, "height_cm", None) or ROLE_HEIGHT_CM[p.role],
+                            **({"look": look} if look else {}),
                         }
                     starters = list(team_cfg.players)
                     teams_meta[team_id] = {

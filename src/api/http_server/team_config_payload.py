@@ -10,6 +10,15 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from src.api.http_server.entrant_payload import STRATEGY
 
 
+class PlayerLookPayload(BaseModel):
+    """How a player is drawn in the 3D view; what is left out is up to chance."""
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    skin: Optional[int] = Field(default=None, ge=1, le=6)      # 1 the lightest, 6 the darkest
+    hair: Optional[Literal["black", "dark_brown", "brown", "blond", "red", "grey", "none"]] = None
+    beard: Optional[bool] = None
+    build: Optional[Literal["slim", "normal", "strong"]] = None
+
+
 class TeamPlayerPayload(BaseModel):
     model_config = ConfigDict(frozen=True, populate_by_name=True)
     name: Optional[str] = Field(default=None, max_length=64)
@@ -41,6 +50,7 @@ class TeamPlayerPayload(BaseModel):
     off_ball: Optional[int] = Field(default=None, ge=1, le=20)
     positioning: Optional[int] = Field(default=None, ge=1, le=20)
     flair: Optional[int] = Field(default=None, ge=1, le=20)
+    look: Optional[PlayerLookPayload] = None
 
 
 class TeamConfigPayload(BaseModel):

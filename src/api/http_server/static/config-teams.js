@@ -464,6 +464,7 @@ async function save() {
       for (const key of ATTRIBUTES) {
         if (p[key] !== undefined && p[key] !== null && (key !== 'save' || p.role === 'GK')) out[key] = +p[key];
       }
+      if (p.look && Object.keys(p.look).length) out.look = p.look;
       return out;
   };
   const body = {

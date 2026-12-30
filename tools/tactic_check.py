@@ -233,8 +233,9 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
         if won == n:
             running["won_at"] = ball[0]
         # Nobody chases a keeper who has the ball in his hands.
-        if lost > 0 and n == lost + 30 and owner != me and not str(holder).endswith("_0"):
-            add("chaser_after_loss", sorted(_far(p, ball) for p in mine.values())[1])
+        if (lost > 0 and n - lost in (15, 25, 35) and owner != me and not str(holder).endswith("_0") and ball[0] > 35.0
+                and _far(ball, turn(ticks[lost]["ball_position"])) < 15.0):      # it is still where they lost it, and not in front of their goal
+            add("chaser_after_loss", st.mean(sorted(_far(p, ball) for p in mine.values())[:4]))      # the four nearest
         if running.get("corner", 0) < 0 and n + running["corner"] == 60:
             box = [p for p in others.values() if p[0] < 17 and abs(p[1] - H / 2) < 20]
             if box:

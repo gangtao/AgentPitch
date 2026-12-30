@@ -103,6 +103,23 @@ class TestMatch:
         assert [p["player_id"] for p in meta["teams"]["team_a"]["bench"]] == [
             f"team_a_{i}" for i in range(5, 9)]
 
+    def test_how_a_player_looks_is_stored_and_changes_nothing(self, tmp_path):
+        looks = [{"skin": 4, "hair": "none"}, {"build": "strong", "beard": False}]
+        played = []
+        for name, (first, sub) in {"plain": (None, None), "looks": looks}.items():
+            folder = tmp_path / name
+            folder.mkdir()
+            cfg = _config(folder, minutes=1)
+            raw = yaml.safe_load(cfg.model_dump_json())
+            raw["output"]["log_dir"] = str(folder)
+            team = raw["team_a"]
+            team["players"][3]["look"], team["bench"][1]["look"] = first, sub
+            played.append(_play(MatchConfig.model_validate_json(json.dumps(raw))))
+        (plain, before), (same, after) = played
+        assert "look" not in before["teams"]["team_a"]["roster"][3]
+        assert after["teams"]["team_a"]["roster"][3]["look"] == looks[0] and after["teams"]["team_a"]["bench"][1]["look"] == looks[1]
+        assert [t["player_positions"] for t in plain] == [t["player_positions"] for t in same]
+
     def test_the_tactic_says_when(self, tmp_path):
         first = {}
         for when in ("early", "late"):

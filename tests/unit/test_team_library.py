@@ -107,3 +107,8 @@ def test_the_model_gets_the_squad(home):
     text = squad_text(home, "sharks")
     assert "0: GK Ann (save 17)" in text and "1: FWD Bo (shooting 18)" in text
     assert "- MID Cy" in text[text.index("Substitutes"):]   # they take over an id
+    path = home / "configs" / "teams" / "sharks.yaml"
+    team = yaml.safe_load(path.read_text())
+    team["players"][0]["look"] = {"hair": "red"}
+    path.write_text(yaml.safe_dump(team))
+    assert squad_text(home, "sharks") == text, "how he looks says nothing about how he plays"
