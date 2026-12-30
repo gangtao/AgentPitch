@@ -82,6 +82,9 @@ CALM_SHOT = 0.03
 DUEL_RANGE = 2.6
 # Who tackles throws himself into it: so much further (m) his foot gets than that of one who only pokes at the ball.
 LUNGE = 0.2
+# Who goes in from this near (m) and has the man between himself and the ball by this much (0 to 1), hits the man if he misses the ball.
+CONTACT = 1.2
+FROM_BEHIND = 0.7
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
@@ -1817,6 +1820,8 @@ class ActionResolutionEngine:
 
             if dist > TACKLE_RANGE:
                 tackle_records[tackler_id] = {"action": "Tackle", "result": "out_of_range"}
+                if self._only_the_man(action, players_by_id[tackler_id], players_by_id[target_id], math.dist(tackler_pos, target_pos), tick):
+                    self._resolve_foul(tackler_id, target_id, snap, tick, tackle_records)
                 continue
 
             # Re-read carrier_id (may have changed in Phase 4 dribble or Phase 5 pass)
@@ -1931,8 +1936,22 @@ class ActionResolutionEngine:
                     tackle_records[tackler_id] = {"action": "Tackle", "result": "no_op_carrier_changed"}
             else:
                 tackle_records[tackler_id] = {"action": "Tackle", "result": "failed"}
+                if self._only_the_man(action, tackler, target, math.dist(tackler_pos, target_pos), tick):
+                    self._resolve_foul(tackler_id, target_id, snap, tick, tackle_records)
 
         return tackle_records
+
+    def _only_the_man(self, action: Tackle, tackler: dict, target: dict, apart: float, tick: int) -> bool:
+        """He went in from behind and did not get the ball: he has hit the man, unless he pulled out in time (Law 12)."""
+        if (not self._fouls_enabled() or self.gsm.state.ball["carrier_id"] != target["player_id"] or self.gsm.state.ball.get("in_hands") is True
+                or self._pending_kick is not None or apart > CONTACT or self.physics.cover(target, tackler) < FROM_BEHIND):
+            return False
+        discipline = self.gsm.build_player_state(tackler["player_id"]).get("discipline", ORDINARY_DISCIPLINE)
+        discipline = discipline if isinstance(discipline, (int, float)) else ORDINARY_DISCIPLINE
+        (ax, ay), (bx, by) = tackler.get("velocity") or (0.0, 0.0), target.get("velocity") or (0.0, 0.0)
+        faster = min(9.0, math.hypot(ax - bx, ay - by) * self._ticks_per_second())        # who arrives at speed cannot pull out
+        pulls_out = max(0.1, min(0.95, 1.0 - _force(action) ** 2 * 0.1 * faster * (1.0 + 0.08 * (ORDINARY_DISCIPLINE - discipline))))
+        return hash_01(self.gsm.seed, tick, tackler["player_id"], "only_the_man") >= pulls_out
 
     def _foul_probability(self, base: float, pid: str, force: float) -> float:
         """Chance that this player's challenge is a foul: his own aggression and
