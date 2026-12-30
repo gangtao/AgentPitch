@@ -38,6 +38,7 @@ WAYS = ((1.0, 0.0, 0.15, "hold"), (1.0, 0.0, 0.42, "on"), (0.7, 0.7, 0.42, "on")
         (0.0, 1.0, 0.65, "across"), (0.0, -1.0, 0.65, "across"), (1.0, 0.0, 1.0, "on"), (0.75, 0.66, 1.0, "on"), (0.75, -0.66, 1.0, "on"))
 OUT = 0.1     # what it is worth to bring the ball out of the own third, over its whole length
 TAKES_ON = {"WG": 1.0, "WM": 1.0, "AM": 1.0, "ST": 0.8, "FB": 0.6, "WB": 0.7, "CM": 0.5}      # whose job it is to beat a man
+HASTY = 0.012  # what it is worth to play a ball on at once instead of taking it first
 RISKY = 0.45    # how likely he loses it within a moment with a man right on him
 RUN = 24   # ticks of one run in behind
 GAP = 2.4   # how open the way and the gap must be for it, in metres
@@ -490,6 +491,7 @@ def decide(game_state, player_state, history):
         found = []
         press = min(8.0, press_me)
         calm_ = 1.0 - 0.6 * near
+        giver = MEM[10] if player_state["has_ball"] else MEM[9]        # who has just played it to me
         ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
         rivals = [(o["position"], o["velocity"], 0.9 * top(o)) for o in opps if o["role"] != "GK"]
         goalie = [o["position"] for o in opps if o["role"] == "GK"]
@@ -575,9 +577,9 @@ def decide(game_state, player_state, history):
                 u += 0.004 * (1.8 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
                 # Unpressed he does not go back without need, and a set defence is moved from side to side, not to and fro.
                 u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0))
-                if q == MEM[10] and a1 < ba + 0.06:
+                if q == giver and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
-                elif q == MEM[10] and a1 > ba and v[0] * d > 0.35 and tick - MEM[12] < 15:
+                elif q == giver and a1 > ba and v[0] * d > 0.35 and (cid is None or tick - MEM[12] < 15):
                     u += 0.02 * prob      # he gave it to me and runs on: the one-two
                 place = int(q.split("_")[-1])
                 if a < 0.42 and S[place][0] in ("FB", "WB"):
@@ -690,6 +692,45 @@ def decide(game_state, player_state, history):
         """Is a high ball coming down where an opponent can get to it as well?"""
         return ball["height"] > 1.5 and near_opp(path[-1][:2] if len(path) < 6 else path[5][:2]) < 4.0
 
+    def play_on(spot, high):
+        """A low ball comes to him: does he play it on at once? He has looked before it arrives, or he has not.
+
+        First time it goes astray more easily, but nobody can close him down, and who runs now is not offside a second later.
+        With somebody coming, or a man who has given it to him and runs, that is worth it; with room and time he takes the ball.
+        """
+        if not attacking or dist(pos, spot) > 2.5 or adv(spot) > 0.985:
+            return None
+        if tick > MOMENT[0] + 1:
+            MOMENT[1], MOMENT[2] = tick + 12, int(pos[0] * 9973) + int(pos[1] * 7919) * 1013 + tick * 31 + idx
+        MOMENT[0] = tick
+        if dice(960) > 0.04 * (vision + decisions) - 0.1:
+            return None         # he has only watched the ball
+        pace = 10.0 * (bv[0] * bv[0] + bv[1] * bv[1]) ** 0.5
+        foot = (2.0 * player_state["passing"] + player_state["skill"]) / 3.0
+        room_ = min(9.0, min([dist((o["position"][0] + 5.0 * o["velocity"][0], o["position"][1] + 5.0 * o["velocity"][1]), spot) for o in opps] or [9.0]))
+        best, bs, seen_ = None, 0.0, options()[:5]
+        top_ = seen_[0][0] if seen_ else 0.0       # what he could do with it after taking it
+        for x in seen_:
+            score, true_, t, D, loft, prob, power, out = x
+            if D > 30.0 or loft is not None and D < 18.0:
+                continue
+            onward = 0.5 + 0.5 * ((t[0] - spot[0]) * bv[0] + (t[1] - spot[1]) * bv[1]) / (dist(t, spot) * pace / 10.0 + 0.01)
+            harder = (1.5 - foot / 20.0) * (0.15 + 0.03 * pace + 0.4 * high + 0.35 * onward)
+            fails = min(0.6, 0.25 * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
+            if prob * (1.0 - fails) < 0.6:
+                continue
+            # What he would do with the ball at his feet is worth less the sooner somebody is there.
+            haste = HASTY * (0.35 + 2.4 * max(0.0, 1.0 - room_ / 5.0) - 0.6 * max(0.0, room_ - 6.0) / 3.0) * (0.55 + 0.45 * 26.0 / T["look"])
+            who = min([(dist(p["position"], t), q, p) for q, p in mates])
+            if who[2]["velocity"][0] * d > 0.35 and adv(t) > ba:
+                haste += 0.6 * HASTY * (2.0 if who[1] == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
+            gain = haste + score - prob * fails * (hold + cost(t))
+            if gain - top_ > bs:
+                best, bs = x, gain - top_
+        if best is None:
+            return None
+        return Pass(target_pos=best[2], power=18 if best[4] is not None else best[6] or max(9.0, min(18.0, 8.0 + 0.45 * best[3])), loft=best[4] if best[4] is not None else 0.0)
+
     def first_touch(spot, high):
         """What to do with a high ball: at goal, across to a better placed man, or on to one who is free. A low one he shoots or controls."""
         r, aside = dist(spot, (opp_x, gy)), abs(spot[1] - gy)
@@ -697,7 +738,7 @@ def decide(game_state, player_state, history):
             # First time it is harder to place, but nobody has time to get in the way. Who is good at it does it with more room
             # around him; who is alone takes the ball first.
             if r > 20.0 or adv(spot) > 0.99:
-                return None
+                return play_on(spot, high)
             men = 0
             for o in opps:
                 away = (adv(o["position"]) - adv(spot)) * W
@@ -708,7 +749,7 @@ def decide(game_state, player_state, history):
             if q > T["shoot"] * CHOOSY and sure > 1.0 - 0.5 * max(0.0, 1.0 - near_opp(spot) / 9.0):
                 aim = 57.3 * (2.1 if near_side() else -2.1) / max(6.0, abs(opp_x - spot[0]))
                 return Shoot(angle=max(-20.0, min(20.0, aim)), power=16 if r > 11.0 else 14, height=0.4)
-            return None
+            return play_on(spot, high)
         free = [(near_opp(ahead_of(p)), p) for q, p in mates if p["role"] != "GK" and 3.0 < dist(p["position"], spot) < 16.0]
         if r < 13.0 and adv(spot) < 0.995:
             if aside > 6.0:
