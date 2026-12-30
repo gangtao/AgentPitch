@@ -27,6 +27,7 @@ CALM = [0.0, 0.0, -99]      # the ball as the block follows it: not every touch,
 PLACE = [0.0, 0.0, -99]      # his place in the block as it was a moment ago: how high, how far aside, when
 ASIDE = [0.0, 0.0, None]      # how far he stands from his place in the block, and for whom
 SHARE = {"due": -9, "cid": None, "who": {}}      # who takes whom without the ball: when we look again, who had the ball then, {id: opponent, "cover" or None}
+TAKER = {"seen": -99, "since": 0}      # how long he has been standing over a dead ball
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
 AUTO = []      # SLOTS, or the line-up found in the squad
 SEEN = []      # the man on the ball as this player saw him in the last ticks: (who, tick, position, velocity)
@@ -870,6 +871,13 @@ def decide(game_state, player_state, history):
         """So long a taker waits for his men to show. A short match has less time for that, a long one takes it as in reality."""
         return ticks * max(1.0, min(5.0, (tick + game_state["ticks_remaining"]) / 10800.0)) * no_hurry()
 
+    def waiting():
+        """Ticks since he could have played the dead ball."""
+        if tick - TAKER["seen"] > 2:
+            TAKER["since"] = tick
+        TAKER["seen"] = tick
+        return tick - TAKER["since"]
+
     def no_hurry():
         """The score and the clock: who leads takes his time, who is behind gets on with it, both the more the nearer the end is."""
         lead = game_state["score"].get(team, 0) - game_state["score"].get(opp_team, 0)
@@ -883,16 +891,12 @@ def decide(game_state, player_state, history):
 
     def free_kick_waits():
         """An ordinary free kick: quick when somebody is free behind several of them, for they are not ordered yet; else he waits until his men have shown."""
-        if MEM[24] is None:
-            MEM[24] = tick
-        held, found = tick - MEM[24], options()
+        held, found = waiting(), options()
         shown = len([1 for q, p in mates if p["role"] != "GK" and 5.0 < dist(p["position"], pos) < 24.0 and near_opp(p["position"]) > 4.0])
-        if found and (found[0][5] > 0.88 and found[0][7] >= 3 or held >= patience(8.0) and shown >= 3 and found[0][5] > 0.8 and settled(26.0) > 0.6 or held >= patience(26.0)):
-            MEM[24] = None
+        if found and (found[0][5] > 0.9 and found[0][7] >= 4 or held >= patience(8.0) and shown >= 3 and found[0][5] > 0.8 and settled(26.0) > 0.6 or held >= patience(26.0)):
             return play(found[0])
         if held < patience(26.0) + 4:
             return Hold()
-        MEM[24] = None
         return Clear(angle=0.0, power=18)
 
     def goes_long():
@@ -1370,9 +1374,7 @@ def decide(game_state, player_state, history):
 
     def throw():
         """The throw-in: he waits a moment until somebody is free, then throws to him; near the goal a strong man throws it into the box."""
-        if MEM[24] is None:
-            MEM[24] = tick
-        held = tick - MEM[24]
+        held = waiting()
         found, inside = [], []
         for q, p in mates:
             t = ahead_of(p)
@@ -1393,18 +1395,18 @@ def decide(game_state, player_state, history):
             best = max(inside)[1]
             if held < 12:
                 return Hold()       # the others are still on their way
-            MEM[24], MEM[25] = None, tick + 25
+            MEM[25] = tick + 25
             far = dist(pos, best)
             t = best if far < 29.0 else (pos[0] + (best[0] - pos[0]) * 29.0 / far, pos[1] + (best[1] - pos[1]) * 29.0 / far)
             return Pass(target_pos=t, power=18, loft=36.0)
         # At once if somebody is quite free. Else he waits until they are there and one of them has got away from his marker, and he
         # asks for less every moment.
-        if found and (max(found)[0] > 9.8 and held > 3 or max(found)[0] > 8.6 - 3.0 * held / patience(30.0) and settled(22.0) > 0.6 or held >= patience(33.0)):
-            MEM[24], MEM[25] = None, tick + 25
+        if found and (max(found)[0] > 11.0 and held > 3 or max(found)[0] > 8.6 - 3.0 * held / patience(30.0) and settled(22.0) > 0.7 or held >= patience(33.0)):
+            MEM[25] = tick + 25
             return Pass(target_pos=max(found)[1], power=18, loft=14.0)
         if held < patience(34.0):
             return Hold()
-        MEM[24], MEM[25] = None, tick + 25
+        MEM[25] = tick + 25
         far = [o for o in options() if o[3] < 26.0]
         return Pass(target_pos=far[0][2] if far else at(ba + 0.15, pos[1] + (cy - pos[1]) * 0.3), power=18, loft=25.0)
 
@@ -1473,9 +1475,7 @@ def decide(game_state, player_state, history):
                     return go(out, 0.3) if dist(pos, out) > 1.5 else Hold()
             if restart is not None and restart["type"] == "goal_kick" and kicker == me_id:
                 # He puts the ball down and lets them get into place, unless one of ours is free behind several of them.
-                if MEM[24] is None or tick - MEM[24] > 60:
-                    MEM[24] = tick
-                held, found = tick - MEM[24], options()
+                held, found = waiting(), options()
                 if held < patience(30.0) and settled(60.0) < 0.7 and not (found and found[0][5] > 0.9 and found[0][7] >= 3):
                     return Hold()
             if T["launch"] > 0:
@@ -2127,7 +2127,7 @@ def decide(game_state, player_state, history):
             return False
         # A break: they come fast, and there are hardly more of us behind the ball than of them.
         breaks_ = beaten_ and fast > 3.5 and len(back_) <= max(3, len(came_) + 1)
-        want = (0.55 if breaks_ else 0.16) + (0.12 if lost_it else 0.0)
+        want = (0.32 if breaks_ else 0.07 if beaten_ else 0.0) + (0.2 if lost_it else 0.0) + (0.06 if ba > 0.66 else 0.0)       # up there a free kick costs nothing
         want *= 0.5 if goal_ < 32.0 else 1.0
         # His temper, and how hard the coach wants them to go in.
         want *= player_state["offensive"] / 11.0 * (1.0 + 0.08 * (13 - player_state["discipline"])) * T["tackle"] * T["force"]

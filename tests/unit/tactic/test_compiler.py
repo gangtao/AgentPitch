@@ -625,6 +625,45 @@ def test_the_side_goes_up_once_the_ball_is_sure():
     assert _way(2, ours, calm, (48.0, 34.0), "team_a_6", ticks=80)[0] > _way(2, ours, pressed, (48.0, 34.0), "team_a_6", ticks=80)[0] + 1.0
 
 
+# A man of team_b runs at our goal (x = 0) past our midfielder 5, who is a step behind him.
+def _stops_him(ball: tuple, behind: list, more: str = "", **about_me) -> int:
+    """In how many of 40 such moments he pulls him back. `behind`: our men between the ball and the goal."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    rest = [(85.0, 8.0 + 6.0 * i) for i in range(9 - len(behind))]
+    ours = [(4, 34), *behind, *rest]
+    ours.insert(5, (ball[0] + 1.2, ball[1] + 0.4))
+    theirs = [(100, 34), (90, 20), (90, 40), (90, 50), (88, 30), (ball[0], ball[1]), (ball[0] + 2, 50), (ball[0] + 3, 20), (80, 30), (82, 40), (84, 50)]
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == "team_b_5", "velocity": (-0.6, 0.0) if t == "team_b" else (-0.4, 0.0),
+                                     "yellow_cards": 0, "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    state["players"]["team_a_5"].update(offensive=12, discipline=12, **about_me)
+    state["ball"].update(position=ball, velocity=(-0.6, 0.0), carrier_id="team_b_5", possession="team_b", path=[], height=0.0)
+    source, pulled = compile_tactic(f"formation: 4-3-3\n{more}"), 0
+    for start in range(200, 4200, 100):
+        sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+        sandbox.compile("team_a_5", source)
+        for tick in range(start, start + 2):
+            state.update(my_team="team_a", my_player_id="team_a_5", tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
+            result = sandbox.execute("team_a_5", state, {**player, **state["players"]["team_a_5"], "cooldown_remaining": 0}, [])
+            assert result.status.name == "SUCCESS", result.error_message
+        pulled += type(result.action).__name__ == "Tackle" and result.action.force >= 1.0
+    return pulled
+
+
+def test_a_beaten_man_stops_a_break_in_midfield_but_not_everywhere():
+    """With hardly anybody behind him he often pulls him back; with the others in place, near our goal or with a card he lets him go."""
+    two, six = [(25, 28), (25, 40)], [(30, 10), (28, 22), (28, 34), (28, 46), (30, 58), (38, 34)]
+    often = _stops_him((52.0, 34.0), two)
+    assert 8 <= often <= 36
+    assert _stops_him((52.0, 34.0), six) < 0.7 * often
+    assert _stops_him((52.0, 34.0), two, yellow_cards=1) == 0
+    assert _stops_him((14.0, 34.0), [(8, 28), (8, 40)]) == 0, "it would be a penalty"
+    assert _stops_him((52.0, 34.0), two, more="team: {tackling: stay_on_feet}") < 0.8 * often
+
+
 def test_nobody_runs_in_behind_while_the_ball_cannot_come():
     """The striker starts when the man on the ball has time to look up, not when a defender is on top of him."""
     ours, more = [*OURS[:9], (76, 30), OURS[10]], "players: {ST: {runs_in_behind: often}}"

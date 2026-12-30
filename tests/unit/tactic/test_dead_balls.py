@@ -250,3 +250,15 @@ def test_nobody_stands_in_front_of_a_keeper_with_the_ball():
         long = math.hypot(move.dx, move.dy) or 1.0
         P["team_a_9"]["position"] = (x + 0.8 * move.speed * move.dx / long, y + 0.8 * move.speed * move.dy / long)
     assert math.dist(P["team_a_9"]["position"], (97.0, 34.0)) > 9.0
+
+
+def test_the_score_and_the_clock_decide_how_long_a_throw_in_takes():
+    """Near the end the side that leads waits longer for a free man than the side that is behind."""
+    def seconds(score):
+        for tenth in range(2, 60, 3):
+            played = []
+            _wait("throw_in", (58.0, 0.5), seconds=2.0 + tenth / 10.0, score=score, left=400, played=played)
+            if played:
+                return tenth
+        return 60
+    assert seconds((0, 1)) <= seconds((1, 0))
