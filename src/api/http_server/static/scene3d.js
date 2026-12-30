@@ -300,7 +300,7 @@ window.Scene3D = (function () {
       return place[name].map((x, k) => x + d[k]);
     };
     const lean = pose.lean || 0, twist = pose.twist || 0;
-    set("pelvis", [0, 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
+    set("pelvis", [0, pose.shift || 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
     set("spine", from("pelvis", REST.spine), mul(yaw((pose.pelvis || 0) * 0.4 + twist * 0.4), mul(forward(lean * 0.8), sideways(-(pose.tilt || 0) * 0.5))));
     set("chest", from("spine", REST.chest), mul(yaw(twist), mul(forward(lean * 1.12), sideways(-(pose.tilt || 0) * 0.7))));
     // The head stays level.
@@ -310,16 +310,18 @@ window.Scene3D = (function () {
       const thigh = hanging(leg.thigh, leg.out || 0), shin = hanging(leg.thigh - leg.knee, leg.out || 0);
       set("thigh" + side, from("pelvis", REST["thigh" + side]), thigh);
       set("shin" + side, from("thigh" + side, REST["shin" + side]), shin);
-      const foot = mul(yaw(s * 0.12), forward(leg.foot || 0));
+      // On the ground the foot stays where it is while the body turns and leans over it.
+      const flat = mul(sideways(-(leg.flat || 0) * (pose.sway || 0)), yaw(s * 0.12 + (leg.turn || 0)));
+      const foot = mul(flat, forward(leg.foot || 0));
       set("foot" + side, from("shin" + side, REST["foot" + side]), foot);
       // The toes stay flat while the heel is already up.
       const bent = clamp(leg.foot || 0, 0, 0.55) * clamp(1.6 - Math.abs(leg.knee), 0, 1);
-      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(yaw(s * 0.12), forward((leg.foot || 0) - bent)));
+      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(flat, forward((leg.foot || 0) - bent)));
 
       const arm = pose.arms[i], round = yaw(twist), out_ = arm.out || 0, bend = 0.5 * lean;
       const fore = arm.fore !== undefined ? arm.fore : arm.inward ? -arm.inward : out_ * 0.6;
       set("arm" + side, from("chest", REST["arm" + side]), mul(round, hanging(arm.up - bend * 0.3, out_ * s)));
-      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, hanging(arm.up + arm.elbow - bend * 0.3, fore * s)));
+      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, mul(yaw(-s * (arm.across || 0)), hanging(arm.up + arm.elbow - bend * 0.3, fore * s))));
       set("hand" + side, from("fore" + side, REST["hand" + side]), mul(turn["fore" + side], forward(-0.12)));
     });
     BONES.forEach((name, i) => {
