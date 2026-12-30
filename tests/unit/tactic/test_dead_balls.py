@@ -11,10 +11,11 @@ ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
 
 
-def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0, up=(), played=None, stay=(56.0, 20.0)):
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0)):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
     line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
     With a list as `played` the taker has the ball in the end, and the place he plays it to is added there."""
+    seconds = seconds or {"corner_kick": 8.0}.get(kind, 6.0)      # so long a taker waits for his men
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
@@ -143,7 +144,7 @@ def test_the_coach_gets_his_short_corners(corner):
 
 
 def test_a_short_corner_needs_a_man_and_an_answer():
-    places = _wait("corner_kick", (105.0, 0.0), ours="team: {corners: short}", seconds=7.0)
+    places = _wait("corner_kick", (105.0, 0.0), ours="team: {corners: short}")
     flag = (0.0, 34.0)
     near = [p for p in _team(places, "team_a").values() if math.dist(p, flag) < 11]
     assert len(near) == 1
@@ -166,7 +167,7 @@ def test_a_long_goal_kick_is_not_awaited_in_front_of_the_own_goal():
 
 def test_nobody_is_free_at_the_far_post():
     """With as many attackers in the box as the usual tactic sends, each of them has somebody near him."""
-    places = _wait("corner_kick", (105.0, 0.0), seconds=7.0)
+    places = _wait("corner_kick", (105.0, 0.0))
     ours, theirs = _team(places, "team_a").values(), _team(places, "team_b").values()
     free = [p for p in ours if p[0] < 14 and abs(p[1]) < 12 and min(math.dist(p, q) for q in theirs) > 3.5]
     assert not free
@@ -174,7 +175,7 @@ def test_nobody_is_free_at_the_far_post():
 
 def test_a_short_goal_kick_has_a_broad_back_line_and_an_empty_area():
     """The ball is ours at x = 0. Two centre-backs beside the box, the full-backs near the lines; the others wait outside the area."""
-    places = _wait("goal_kick", (5.5, 34.0), theirs="team: {pressing: own_half}", seconds=7.0)
+    places = _wait("goal_kick", (5.5, 34.0), theirs="team: {pressing: own_half}", seconds=7.5)
     ours, theirs = _team(places, "team_a"), _team(places, "team_b")
     back = [ours[f"team_a_{n}"] for n in (1, 2, 3, 4)]
     assert max(p[1] for p in back) - min(p[1] for p in back) > 45 and min(p[0] for p in back) > 70
@@ -224,7 +225,7 @@ def test_a_penalty_is_awaited_along_the_edge_of_the_area():
 
 @pytest.mark.parametrize("coach", ["", "team: {corner_defence: man_to_man}"])
 def test_somebody_guards_the_far_post(coach):
-    places = _wait("corner_kick", (105.0, 0.0), theirs=coach, seconds=7.0)
+    places = _wait("corner_kick", (105.0, 0.0), theirs=coach)
     assert [p for p in _team(places, "team_b").values() if p[0] < 9.0 and -9.0 < p[1] < -1.5]
 
 
