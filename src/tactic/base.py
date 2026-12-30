@@ -1180,6 +1180,9 @@ def decide(game_state, player_state, history):
                 return go((pos[0] + d * 1.0, pos[1] + (cy - pos[1]) * 0.1), 0.2)     # nobody attacks the ball: no hurry
             # Take the ball, look up, then play it: with room around him a man does not pass at the first touch.
             settled = T["look"] * (0.5 + MEM[6]) * (0.7 + 0.8 * block) * min(1.0, max(0.0, press - 1.5) / 3.0)
+            # A free man often brings the ball forward himself, until somebody has to leave his place to meet him.
+            if press > 7.0 and ahead > 7.0 and adv(pos) < 0.72 and tick - MEM[12] < 55 and luck_of(MEM[12]) < 0.42 + 0.3 * (T["dribble"] - 1.0) and u < carry + 0.12:
+                return go(step, 0.45 + 0.02 * min(10.0, ahead - 7.0))
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
@@ -1190,7 +1193,7 @@ def decide(game_state, player_state, history):
                         if [1 for r in runners if 1.0 < (x[2][0] - r[0]) * d < 22.0 and abs(x[2][1] - r[1]) < 9.0]:
                             return play(x)
             if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + 0.07 + 0.03 * max(0.0, min(5.0, press - 3.0)):
-                return go(step, 0.35)
+                return go(step, 0.32 + 0.03 * min(8.0, press))
             # a man who is no dribbler lays the ball off when somebody is on his back
             if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5):
                 return play(o)
@@ -1201,7 +1204,7 @@ def decide(game_state, player_state, history):
                 return go((pos[0], pos[1] + (cy - pos[1]) * 0.1), 0.25)
             if adv(pos) < 0.72 and press > 4.0:
                 # nobody attacks the ball: a possession side takes its time
-                pace *= (1.0 - 0.4 * block) * max(0.3 + 0.25 * free, 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
+                pace *= (1.0 - 0.4 * block) * max(0.5 + 0.2 * free, 1.0 - 0.6 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
             return past(step, pace)
         # not allowed to kick yet: protect the ball and turn towards space
         if press > 6.0:
