@@ -120,6 +120,7 @@ class GameConfig(BaseModel):
     )
     # Source: SimulationConfig.fouls_enabled … foul_red_share (issue #145)
     fouls_enabled: bool = Field(default=True, description="Challenges can be fouls, with free kicks, penalties and cards")
+    advantage_enabled: bool = Field(default=True, description="After a foul the referee lets play go on when the fouled team is better off")
     tackle_foul_base: float = Field(default=0.13, ge=0.0, le=1.0, description="Chance that a tackle is a foul, for a player with offensive 10")
     beaten_foul_base: float = Field(default=0.14, ge=0.0, le=1.0, description="Chance that a defender who was dribbled past fouls the carrier")
     foul_yellow_share: float = Field(default=0.18, ge=0.0, le=1.0, description="Share of fouls punished with a yellow card")

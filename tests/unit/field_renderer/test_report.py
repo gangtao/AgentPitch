@@ -74,3 +74,19 @@ def test_the_best_man_scored_or_saved():
     men = _js("menOf", ticks, 999)
     assert _js("bestOf", men, score) == "team_b_0"
     assert _js("deedsOf", men["team_b_0"]) == [["report.deed.saves", {"n": 8}]]
+
+
+def test_a_card_after_an_advantage_counts():
+    ticks = [_tick(1, [70, 30], _act("team_b_4", "Tackle", "foul", fouled_player="team_a_9", advantage="played", card_due="yellow")),
+             _tick(90, [60, 0], _act("system", "Hold", cards=[{"player": "team_b_4", "card": "yellow", "sent_off": True}]))]
+    man = _js("menOf", ticks, 100)["team_b_4"]
+    assert (man["yellow"], man["red"], man["off"]) == (1, 1, 90)
+
+
+@pytest.mark.parametrize("page, where", [("src/api/http_server/static/app.js", "function _indexTicks("), ("tools/match-viewer.html", "function startFromData(")])
+def test_a_match_decided_on_penalties_says_so(page, where):
+    """The end of a cup match read 0-0, and nobody learned who had won."""
+    js = Path(page).read_text(encoding="utf-8")
+    body = js[js.index(where):]
+    assert "_ending = meta;" in body[:body.index("\n}\n")]
+    assert js.count("_ending = meta;") == 1 and "MatchReport.shootout(kicks)" in js and "shootout: _whole ? _shootout() : null" in js

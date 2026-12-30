@@ -16,7 +16,7 @@ from tests.integration.action_resolution_engine.test_realism_issue_30 import (
     ScriptedSandbox, _team,
 )
 
-QUIET = dict(reference_minutes=0.0, injuries_enabled=False)
+QUIET = dict(reference_minutes=0.0, injuries_enabled=False, advantage_enabled=False)
 
 
 @pytest.fixture

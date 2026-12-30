@@ -681,3 +681,10 @@ def test_shoulder_to_shoulder_they_do_not_lean_into_each_other():
               "player_positions": {"team_a_9": [40.0 + 0.1 * n, 30.0], "team_b_4": [40.0 + 0.1 * n, 30.62]}} for n in range(50)]
     gaps = _played(ticks, 10, 45, "(t) => [40.4 + 0.1 * t, 30.1, 0]", """(f, bone) => { const [a, b] = ["team_a_9", "team_b_4"].map((id) => bone(id, "chest", [0, 0, 1.38])); return Math.hypot(a[0] - b[0], a[1] - b[1]); }""", carrier="team_a_9")
     assert min(gaps[20:]) > 0.40, "metres between the middles of their chests"
+
+
+def test_the_referee_shows_advantage_with_both_arms_and_the_fouled_man_may_stay_on_his_feet():
+    ticks = [{**_tick(n, 40.0), "player_positions": {"team_a_9": [40.0, 30.0], "team_b_4": [39.0, 30.0], "official_0": [50.0, 38.0]}} for n in range(60)]
+    ticks[20]["actions"] = [{**_act("team_b_4", "Tackle", fouled_player="team_a_9", advantage="played", kept_his_feet=True), "result": "foul"}]
+    seen = _played(ticks, 10, 40, "() => [41, 30, 0]", "(f) => [Math.min(...f.players.official_0.pose.arms.map((a) => a.up)), f.players.team_a_9.pose.low || 0]")
+    assert max(s[0] for s in seen) > 1.2 and max(s[1] for s in seen) < 0.5

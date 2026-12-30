@@ -16,20 +16,11 @@ Changes take effect on the next match unless otherwise noted. Forms have **Disca
 
 ![Game config](imgs/config/config_game.png)
 
-The Game rules page controls simulation physics and rules for every match. These values are loaded from `data/global-defaults.yaml` and saved back there on **Save**.
+The Game rules page holds what is the same in every match. **What is played** and **How it feels** are for everybody: offside, fouls and cards, headers, substitutions, injuries, how easy it is to score, how much the better man wins. The numbers behind the game are folded under **Fine tuning**, in groups. Every rule says in a sentence what it does and which value is usual; one click goes back to it, and a small square marks what you have changed. Shares are also shown in percent.
 
-### Match defaults
+The values are loaded from `data/global-defaults.yaml` and saved back there on **Save**. The tables below list all of them with their effect, by topic.
 
-> These values do not change matches. Tick rate, duration, field size, and seed come from the match configuration ([Match configs](#match-configs)), and the goal is always 7.32 units wide unless its YAML sets `goal_height`. The other sections apply to every match.
-
-| Field | Default | Unit | Description |
-|-------|---------|------|-------------|
-| Tick Rate | `10` | ticks/sec | How many simulation steps run per real second. Higher values increase physics fidelity at the cost of CPU. |
-| Duration | `18` | minutes | Simulated length of a match. The match clock always shows 90 minutes; see [Match length](#match-length). |
-| Pitch Length | `100` | m | Horizontal span of the pitch. |
-| Pitch Width | `60` | m | Vertical span of the pitch. |
-| Goal Width | `7.32` | m | Distance between the posts. Stored as `goal_height` in config files for historical reasons. |
-| Default Seed | `42` | integer | Random seed used when a match config does not specify one, ensuring reproducible results. |
+Tick rate, length, pitch and seed are not here: they belong to the [match configs](#match-configs). The goal is 7.32 m wide unless a config sets `goal_height`.
 
 ### Match length
 
@@ -60,8 +51,6 @@ These knobs govern how player actions resolve during each tick.
 | Tackle Clean Share | `0.55` | fraction | Probability that a successful tackle cleanly wins the ball (vs. a loose deflection). |
 | Tackle Blocked Floor | `0.15` | fraction | Minimum deflection probability even on a failed tackle. |
 | Tackle Block Speed Min | `1` | u/tick | Minimum speed of a deflected ball after a blocked tackle. |
-
-The page also exposes additional sections (C–I) for goalkeeper physics, stamina, match-flow timing, match rules, realism, substitutions and injuries — all scrollable below the visible area.
 
 ### Goalkeeper / ball physics
 
