@@ -145,7 +145,6 @@ const tickDisplay = document.getElementById("tick-display");
 const playPauseBtn = document.getElementById("play-pause");
 const speedPill = document.getElementById("speed-pill");
 const eventList = document.getElementById("event-log-list");
-const eventsCount = document.getElementById("events-count");
 const filterPills = document.getElementById("filter-pills");
 const sbMatch = document.getElementById("sb-match");
 
@@ -1205,23 +1204,64 @@ window.addEventListener("keydown", (e) => {
     playPauseBtn.click();
   } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
     e.preventDefault();
-    _goTo(currentTick + (e.shiftKey ? 500 : 1) * (e.code === "ArrowLeft" ? -1 : 1));
-  } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _setView(!_view3D);
-  } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _setRadar(!_radar);
-  } else if (e.code === "KeyN" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _nextNames();
-  } else if (e.code === "KeyR" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _setReplays(!_replaysOn);
-  } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _toggleFeed();
-  } else if (e.code === "KeyL" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    lineupButton.click();
+    _goTo(currentTick + (e.shiftKey ? 500 : 50) * (e.code === "ArrowLeft" ? -1 : 1));
+  } else if (e.key === "?") {
+    _toggleKeys();
   } else if (e.code === "Escape") {
-    _hideLineup();
+    if (keysHelp.hidden) _hideLineup();
+    else _toggleKeys();
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    KEYS[e.code]?.(e);
   }
 });
+
+// Every key with one meaning; those of the 3D view do nothing in the flat one.
+const _in3D = (action) => (e) => { if (_view3D) action(e); };
+const _nextEvent = (step) => {
+  const rows = _eventRows.filter((ev) => !ev.settled && ev.cls !== "ev-phase" && _inLevel(ev, "key"));
+  const lead = (ev) => Math.max(firstRealTick, ev.tick - 30);
+  const ev = step > 0 ? rows.find((r) => lead(r) > currentTick) : rows.findLast((r) => lead(r) < currentTick - 15);
+  if (ev) _goTo(lead(ev));
+};
+const _nextSpeed = (step) => {
+  const speeds = [...speedPill.querySelectorAll("button")], at = speeds.findIndex((b) => b.classList.contains("active"));
+  speeds[Math.max(0, Math.min(speeds.length - 1, at + step))].click();
+};
+const _camera = (n) => _in3D(() => cameraSwitch.querySelectorAll("button")[n].click());
+const KEYS = {
+  Comma: () => _goTo(currentTick - 1), Period: () => _goTo(currentTick + 1),
+  BracketLeft: () => _nextEvent(-1), BracketRight: () => _nextEvent(1),
+  Minus: () => _nextSpeed(-1), Equal: () => _nextSpeed(1),
+  Digit1: _camera(0), Digit2: _camera(1), Digit3: _camera(2), Digit4: _camera(3),
+  KeyV: () => _setView(!_view3D), KeyM: _in3D(() => _setRadar(!_radar)), KeyN: _in3D(_nextNames), KeyR: _in3D(() => _setReplays(!_replaysOn)),
+  KeyE: _toggleFeed, KeyL: () => lineupButton.click(), KeyS: () => document.getElementById("stats-toggle").click(),
+  KeyF: () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else canvas.closest(".pitch-wrap").requestFullscreen?.().catch(() => { /* not allowed here */ });
+  },
+};
+
+// A small list of the keys, over the picture.
+const keysHelp = document.getElementById("keys-help"), keysButton = document.getElementById("keys-toggle");
+const KEY_LIST = [["Space", "play"], ["← →", "five"], [", .", "tick"], ["[ ]", "event"], ["− +", "speed"], ["1 2 3 4", "camera"], ["V", "view"], ["F", "full"],
+  ["S", "stats"], ["L", "lineup"], ["E", "feed"], ["M", "map"], ["N", "names"], ["R", "replays"], ["?", "help"]];
+function _toggleKeys() {
+  if (keysHelp.hidden) {
+    const title = document.createElement("h2"), list = document.createElement("dl");
+    title.textContent = tr("keys.title");
+    for (const [keys, what] of KEY_LIST) {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      for (const key of keys.split(" ")) { const k = document.createElement("kbd"); k.textContent = key; dt.append(k); }
+      dd.textContent = tr(`keys.${what}`);
+      list.append(dt, dd);
+    }
+    keysHelp.replaceChildren(title, list);
+  }
+  keysHelp.hidden = !keysHelp.hidden;
+  keysButton.setAttribute("aria-pressed", String(!keysHelp.hidden));
+}
+keysButton.addEventListener("click", _toggleKeys);
+keysHelp.addEventListener("click", _toggleKeys);
 
 // ============================================================================
 // Event Log (ticker)
@@ -1611,7 +1651,7 @@ function extractEventRows(allTicksData) {
         // These are roster ids (people), not slots — don't resolve occupants.
         const men = { on: _playerLabels[details.player_on] || details.player_on, off: _playerLabels[details.player_off] || details.player_off };
         rows.push({ tick: t.tick, team: details.team, icon: "🔄", kind: "sub",
-          label: details.reason ? tr("event.sub_why", { ...men, reason: Lang.or(`event.sub_reason.${details.reason}`, details.reason) }) : tr("event.sub", men),
+          label: details.reason && details.reason !== "tactical" ? tr("event.sub_why", { ...men, reason: Lang.or(`event.sub_reason.${details.reason}`, details.reason) }) : tr("event.sub", men),
           cls: "ev-pickup" });
         continue;
       }
@@ -1624,7 +1664,7 @@ function extractEventRows(allTicksData) {
         const card = details.card;
         const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
         const what = victim ? tr("event.foul_on", { who: _label(offender), on: _label(victim) }) : tr("event.foul", { who: _label(offender) });
-        const foul = _joined(card === "red" ? `${what} 🟥 ${tr("event.red_card")}` : card === "yellow" ? `${what} 🟨 ${tr("event.yellow_card")}` : what,
+        const foul = _joined(card ? _joined(what, tr(`event.${card}_card`)) : what,
           details.sent_off && tr("event.sent_off"));
         if (details.restart_type === "penalty_kick") {
           const who = _label(details.kicker_id);
@@ -1856,19 +1896,39 @@ function extractPhaseTransitionRows(transitions) {
   return rows;
 }
 
+// What the list shows: the events that decide a match, or every touch of the ball.
+let _feed = "key";
+try { if (localStorage.getItem("agentpitch.feed") === "all") _feed = "all"; } catch { /* private mode */ }
+
 function _filterRow(ev) {
   if (!_inLevel(ev, _level)) return false;
+  // A shot that somebody saved or that went in has its row there.
+  if (_feed === "key" && (!_inLevel(ev, "key") || ev.settled || ev.cls === "ev-phase")) return false;
   if (teamFilter === "all") return true;
   // Always show team-agnostic phase / OOB rows so users keep their bearings.
   if (!ev.team) return ev.cls && (ev.cls.startsWith("ev-phase") || ev.cls === "ev-oob");
   return ev.team === teamFilter;
 }
 
+/** Marks the shots whose end is an event of its own. */
+function _settleShots(rows) {
+  let shot = null;
+  for (const ev of rows) {
+    if (ev.cls === "ev-shot") shot = ev;
+    else if (["ev-goal", "ev-save", "ev-save-blocked"].includes(ev.cls)) {
+      if (shot && ev.tick - shot.tick < 60) shot.settled = true;
+      shot = null;
+    }
+  }
+  return rows;
+}
+
+const _feedRows = [];        // { tick, el } of what is in the list, in order
 function renderEventRows() {
-  eventList.innerHTML = "";
+  eventList.replaceChildren();
+  _feedRows.length = 0;
   _nearRow = null;
   const visible = _eventRows.filter(_filterRow);
-  eventsCount.textContent = `${visible.length}/${_eventRows.length}`;
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
@@ -1876,24 +1936,31 @@ function renderEventRows() {
     eventList.appendChild(placeholder);
     return;
   }
+  const score = { team_a: 0, team_b: 0 }, after = new Map();
+  for (const g of _goals) { score[g.team]++; after.set(g.tick, { ...g, score: `${score.team_a}–${score.team_b}` }); }
   for (const ev of visible) {
     const row = document.createElement("div");
-    row.className = `evt ${ev.cls || ""}`;
+    row.className = `evt ${ev.cls || ""} ${ev.kind || ""}`;
     row.dataset.tick = ev.tick;
     row.dataset.team = ev.team || "";
 
     const tEl = document.createElement("span"); tEl.className = "t";
-    tEl.textContent = _matchMinute(ev.tick);
+    // The whistle at half-time is no event of the 46th minute.
+    tEl.textContent = ev.cls === "ev-phase-major" ? "" : _matchMinute(ev.tick);
     tEl.title = tr("match.tick", { n: ev.tick });
     const iEl = document.createElement("span"); iEl.className = "ico";
-    iEl.textContent = ev.icon || "•";
+    iEl.innerHTML = ev.card ? `<i class="card-mark ${ev.card}"></i>` : ev.cls === "ev-goal" ? BALL_ICON : EVENT_ICONS[ev.kind || ev.cls] || "";
     const txtEl = document.createElement("span"); txtEl.className = "txt";
-    if (ev.team) {
-      const tag = document.createElement("span");
-      tag.className = `team-tag ${ev.team}`;
-      txtEl.appendChild(tag);
-    }
-    txtEl.appendChild(document.createTextNode(ev.label));
+    const goal = ev.cls === "ev-goal" && after.get(ev.tick);
+    if (goal) {
+      const name = document.createElement("b"), more = document.createElement("span"), now = document.createElement("span");
+      name.textContent = _playerNames[goal.scorer] || _playerLabels[goal.scorer] || _teamName(goal.team);
+      more.className = "more"; now.className = "score";
+      more.textContent = goal.own ? tr("report.own") : goal.penalty ? tr("report.penalty")
+        : goal.assist ? tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }) : _teamName(goal.team);
+      now.textContent = goal.score;
+      txtEl.append(name, now, more);
+    } else txtEl.textContent = ev.label;
 
     row.append(tEl, iEl, txtEl);
     row.addEventListener("click", () => {
@@ -1905,6 +1972,7 @@ function renderEventRows() {
       }));
     });
     eventList.appendChild(row);
+    _feedRows.push({ tick: ev.tick, el: row });
   }
 }
 
@@ -1927,17 +1995,33 @@ filterPills.addEventListener("click", (e) => {
   renderEventRows();
 });
 
+const feedPills = document.getElementById("feed-pills");
+function _setFeed(which) {
+  _feed = which;
+  feedPills.querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.feed === which);
+    b.setAttribute("aria-pressed", String(b.dataset.feed === which));
+  });
+  try { localStorage.setItem("agentpitch.feed", which); } catch { /* private mode */ }
+}
+feedPills.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-feed]");
+  if (!btn) return;
+  _setFeed(btn.dataset.feed);
+  renderEventRows();
+  seekToTick(currentTick);
+});
+_setFeed(_feed);
+
 let _nearRow = null;
 window.addEventListener("renderer:tickChanged", (e) => {
   const t = e.detail.tick;
-  const items = [...eventList.querySelectorAll(".evt[data-tick]")];
-  if (items.length === 0) return;
-  let closest = items[0];
-  let closestDist = Math.abs(parseInt(items[0].dataset.tick) - t);
-  for (const item of items.slice(1)) {
-    const d = Math.abs(parseInt(item.dataset.tick) - t);
-    if (d < closestDist) { closest = item; closestDist = d; }
-  }
+  if (_feedRows.length === 0) return;
+  // The list is in order: halve it until the nearest is left.
+  let from = 0, to = _feedRows.length - 1;
+  while (from < to) { const mid = (from + to) >> 1; if (_feedRows[mid].tick < t) from = mid + 1; else to = mid; }
+  if (from > 0 && t - _feedRows[from - 1].tick < _feedRows[from].tick - t) from--;
+  const closest = _feedRows[from].el;
   if (closest === _nearRow) return;
   _nearRow?.classList.remove("proximity");
   _nearRow = closest;
@@ -2299,6 +2383,18 @@ for (const kind of ["pointermove", "pointerdown", "focusin"]) pitchWrap.addEvent
 // Goals and cards of the home team above the bar, of the away team below it, and half-time.
 const BALL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#fff" stroke="#000" stroke-width="1.2"/>'
   + '<path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7ZM8 .9 6 2.2 8 3.6 10 2.2ZM15 7 13.2 5.6 12.4 8 14 9.9ZM1 7 2.8 5.6 3.6 8 2 9.9ZM4.2 14 4 11.9 6.5 11.9 7 14.6ZM11.8 14 12 11.9 9.5 11.9 9 14.6Z" fill="#000"/></svg>';
+// Small drawings for the list of events, by the class or kind of a row; cards and goals have the marks of the broadcast.
+const _icon = (path) => `<svg viewBox="0 0 16 16" aria-hidden="true">${path}</svg>`;
+const EVENT_ICONS = {
+  "ev-shot": _icon('<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.6" class="full"/>'),
+  "ev-save": _icon('<path d="M3.5 9V5.2M6.2 8V3M9 8V3M11.8 8.5V4.5M3.5 9q.5 5 4.5 5t4.6-4L14 7.5"/>'),
+  "ev-foul": _icon('<circle cx="6" cy="9.5" r="3.8"/><path d="M6 5.7H14V8.5H9.7"/>'),
+  "ev-offside": _icon('<path d="M4 14V2M4 2.5H13V8.5H4M8.5 2.5V8.5"/>'),
+  corner: _icon('<path d="M4 14V2L12 5.2 4 8.5M1.500 14H9"/>'),
+  sub: _icon('<path d="M5 13V3M2 6 5 3 8 6" class="on"/><path d="M11 3V13M8 10 11 13 14 10" class="off"/>'),
+  "ev-pass": _icon('<path d="M2 8H13M9.5 4.5 13 8 9.5 11.5"/>'),
+};
+EVENT_ICONS["ev-save-blocked"] = EVENT_ICONS["ev-save"];
 const LEAD_IN = { goal: 50, yellow: 30, red: 30 };      // ticks: a click on a mark starts a little before it
 
 function renderScrubMarkers() {
@@ -2488,6 +2584,7 @@ function _indexTicks(recording, meta) {
     ...extractPhaseTransitionRows(_phaseTransitions),
     ...extractEventRows(allTicks),
   ].sort((a, b) => a.tick - b.tick);
+  _settleShots(_eventRows);
   _setStage();
   if (_eventRows.length === 0) {
     // A very old recording without actions: at least say when something happened.
@@ -2696,8 +2793,6 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   if (eventLogList) {
     eventLogList.innerHTML = `<div class="evt placeholder">${tr("match.no_events")}</div>`;
   }
-  const eventsCount = document.getElementById("events-count");
-  if (eventsCount) eventsCount.textContent = "0/0";
 
   // Wipe the canvas — without this the new match's first delayed paint
   // sits on top of the previous match's last frame.

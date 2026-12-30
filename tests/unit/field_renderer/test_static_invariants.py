@@ -173,3 +173,12 @@ def test_a_match_of_a_competition_has_a_readable_title():
 def test_phones_show_the_layout_for_narrow_windows(page):
     """A fixed width of 1440 made phones shrink the desktop page until nobody could read it."""
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("source", [STATIC / "app.js", VIEWER], ids=lambda p: p.name)
+def test_the_list_of_keys_names_every_key(source):
+    """What the "?" list says and what the keys do are two lists in the script."""
+    js = source.read_text(encoding="utf-8")
+    named = set("".join(re.findall(r'\["([^"]+)", "\w+"\]', js[js.index("const KEY_LIST"):js.index("function _toggleKeys")])).replace(" ", ""))
+    keys = js[js.index("const KEYS = {"):js.index("// A small list of the keys")]
+    assert set(re.findall(r"\bKey([A-Z]):", keys)) | set(re.findall(r"\bDigit(\d):", keys)) <= named

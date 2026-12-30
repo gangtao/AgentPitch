@@ -184,6 +184,7 @@
                   <div class="report-actions"></div>
                 </div>
                 <section id="lineup" class="lineup" aria-label="Line-ups" data-t-aria-label="lineup.title" hidden></section>
+                <section id="keys-help" class="keys-help" aria-label="Keys" data-t-aria-label="keys.title" hidden></section>
                 <div id="match-waiting-overlay" class="match-waiting-overlay" hidden>
                   <div class="waiting-spinner">▶</div>
                   <div class="waiting-title" data-t="match.looking">Looking for the match</div>
@@ -216,6 +217,9 @@
                   <button type="button" id="lineup-toggle" title="Show or hide the line-ups (L)" data-t-title="lineup.help" aria-pressed="false" hidden data-t="lineup.title">Line-ups</button>
                   <button type="button" id="stats-toggle" title="Show the statistics of the match" data-t-title="match.stats_help" hidden data-t="match.stats">Statistics</button>
                 </div>
+                <div class="speed-pill keys-pill">
+                  <button type="button" id="keys-toggle" title="Keys (?)" data-t-title="keys.open" aria-label="Keys (?)" data-t-aria-label="keys.open" aria-pressed="false">?</button>
+                </div>
               </div>
               <div class="scrub">
                 <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" data-t-title="match.play_help" aria-label="Play or pause (Space)" data-t-aria-label="match.play_help">▶</button>
@@ -241,10 +245,14 @@
 
             <div class="events" id="event-log-sidebar">
               <div class="events-head">
-                <div class="events-head-label"><span data-t="match.feed">Event feed</span> · <span id="events-count">0/0</span></div>
-                <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">Event feed</span></button>
+                <div class="events-head-label" data-t="match.feed">Match events</div>
+                <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">Match events</span></button>
+                <div class="seg filter-pills" id="feed-pills" role="group" aria-label="What the list shows" data-t-aria-label="match.feed_what">
+                  <button data-feed="key" class="active" aria-pressed="true" title="Goals, shots, saves, cards, fouls, corners and substitutions" data-t-title="match.feed_key_help" data-t="match.feed_key">Key events</button>
+                  <button data-feed="all" aria-pressed="false" title="Every pass and every tackle as well" data-t-title="match.feed_all_help" data-t="match.feed_all">Every touch</button>
+                </div>
                 <div class="seg filter-pills" id="filter-pills">
-                  <button data-filter="all" class="active" data-t="match.level.all">All</button>
+                  <button data-filter="all" class="active" data-t="match.both">Both</button>
                   <button data-filter="team_a" data-t="common.home">Home</button>
                   <button data-filter="team_b" data-t="common.away">Away</button>
                 </div>

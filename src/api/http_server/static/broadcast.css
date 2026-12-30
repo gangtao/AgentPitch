@@ -170,6 +170,20 @@
 @keyframes rowIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @keyframes breakIn { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 -30px -30px -30px); } }
 
+/* ── The keys ──────────────────────────────────────────────── */
+.keys-help {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8;
+  width: min(560px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: auto; padding: 18px 24px 20px;
+  background: var(--chalk); color: var(--paint); border-bottom-right-radius: 24px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-disp); font-feature-settings: normal; cursor: pointer;
+}
+.keys-help h2 { margin: 0 0 10px; font-size: 20px; line-height: 1.3; }
+.keys-help dl { display: grid; grid-template-columns: repeat(2, auto minmax(0, 1fr)); align-items: center; gap: 7px 12px; margin: 0; font-size: 14px; line-height: 1.3; }
+.keys-help dt { display: flex; gap: 3px; }
+.keys-help dd { margin: 0; }
+.keys-help kbd { min-width: 24px; padding: 3px 6px 4px; background: var(--paint); color: #fff; font: 600 13px/1.2 var(--font-disp); text-align: center; }
+@media (hover: none) { .keys-pill { display: none; } }
+
 /* ── Line-ups before the kick-off ──────────────────────────── */
 .lineup {
   position: absolute; inset: 0; z-index: 6;
