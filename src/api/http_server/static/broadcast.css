@@ -264,7 +264,7 @@
   .caption.goal .more { font-size: 14px; }
 
   .pitch-stage:has(.break-notice:not([hidden])) .score-bug { visibility: hidden; }     /* it is on the panel */
-  .break-notice :is(.figure:nth-child(n + 5), .sums:not(:has(~ .report-actions:empty)) .figure:nth-child(n + 4)) { display: none; }      /* what there is room for */
+  .break-notice :is(.figure:nth-child(n + 5), .sums:not(:has(~ .report-actions:empty)) .figure:nth-child(n + 3)) { display: none; }      /* what there is room for */
   .break-notice .headline { padding: 4px 14px 5px; font-size: 14px; }
   .break-notice .result { padding: 10px 14px 0; gap: 0 10px; }
   .break-notice .team { font-size: 16px; }
@@ -277,7 +277,7 @@
   .break-notice .figure { padding: 1px 0; gap: 1px 8px; font-size: 13px; }
   .break-notice .figure b { font-size: 14px; }
   .break-notice .share { height: 4px; }
-  .break-notice .report-actions { padding: 8px 10px; gap: 6px; }
+  .break-notice .report-actions { position: sticky; bottom: 0; padding: 8px 10px; gap: 6px; }
   .break-notice .report-actions button { height: 32px; padding: 0 10px; font-size: 13px; }
 
   /* The pitch stands upright: home at the top, away at the bottom, each name on its side. */
