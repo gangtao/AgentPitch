@@ -668,11 +668,11 @@ def test_a_man_running_at_a_line_does_not_take_the_ball_over_it(spot, velocity, 
 
 
 # ---- the man on the ball: he looks at what is in front of him, not only at the goal
-OURS = [(5, 34), (38, 8), (30, 26), (30, 42), (38, 60), (40, 34), (52, 20), (52, 48), (66, 8), (70, 34), (66, 60)]
+ELEVEN = [(5, 34), (38, 8), (30, 26), (30, 42), (38, 60), (40, 34), (52, 20), (52, 48), (66, 8), (70, 34), (66, 60)]
 BLOCK = [(100, 34), (78, 56), (78, 42), (78, 28), (78, 12), (68, 48), (68, 36), (68, 22), (62, 10), (58, 32), (62, 56)]      # all behind the ball
 
 
-def _takes_it(me: int, spot: tuple, theirs: list, ours: list = OURS, start: int = 100, **more) -> tuple[float, float]:
+def _takes_it(me: int, spot: tuple, theirs: list, ours: list = ELEVEN, start: int = 100, **more) -> tuple[float, float]:
     """Where he takes the ball while he may not kick yet, many times: metres forward and to the side per metre he runs."""
     ours = [spot if i == me else xy for i, xy in enumerate(ours)]
     moves = [a for a in _one_man(me, ours, theirs, spot, f"team_a_{me}", ticks=150, start=start, cooldown_remaining=3, **more) if type(a).__name__ == "Move"]
@@ -702,7 +702,7 @@ def test_he_takes_the_ball_away_from_the_man_beside_him():
 def test_against_few_defenders_he_goes_at_the_goal():
     """Three of us against three: every second counts. Against ten the same man looks for another way."""
     few = [(100, 34), (72, 26), (72, 42), (74, 34), (48, 10), (46, 30), (44, 40), (45, 55), (40, 20), (42, 48), (38, 34)]
-    ours = [*OURS[:9], (62, 46), (62, 22)]
+    ours = [*ELEVEN[:9], (62, 46), (62, 22)]
     many, _ = _takes_it(8, (56.0, 34.0), BLOCK, ours)
     break_, _ = _takes_it(8, (56.0, 34.0), few, ours)
     assert break_ > 0.5 and break_ > many + 0.3
@@ -712,7 +712,7 @@ def test_a_winger_alone_on_the_wing_waits_for_the_others():
     """Nobody is in the box yet: he does not run down to the goal line for its own sake."""
     theirs = [(103, 34), (92, 14), (90, 28), (91, 40), (88, 50), (78, 38), (77, 28), (76, 46), (70, 14), (62, 30), (62, 44)]
     alone, _ = _takes_it(8, (88.0, 8.0), theirs)
-    company = [*OURS[:6], (80, 26), (90, 32), (66, 8), (94, 36), (92, 44)]
+    company = [*ELEVEN[:6], (80, 26), (90, 32), (66, 8), (94, 36), (92, 44)]
     joined, _ = _takes_it(8, (88.0, 8.0), theirs, company)
     assert alone < 0.5 and joined > alone + 0.2
 
@@ -726,7 +726,7 @@ def test_the_score_near_the_end_changes_what_he_does():
 
 def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
     def goes_at_him(theirs):
-        moves = [a for a in _one_man(8, OURS, theirs, (75.0, 12.0), "team_a_8", ticks=150, cooldown_remaining=3, dribbling=18, more="players: {LW: {dribbling: more}}")
+        moves = [a for a in _one_man(8, ELEVEN, theirs, (75.0, 12.0), "team_a_8", ticks=150, cooldown_remaining=3, dribbling=18, more="players: {LW: {dribbling: more}}")
                  if type(a).__name__ == "Move"]
         return sum(a.speed > 0.55 for a in moves) / len(moves)
     others = [(104, 34), (84, 40), (84, 50), (82, 60), (70, 40), (70, 50), (66, 36), (64, 44), (60, 34)]
