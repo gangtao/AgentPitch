@@ -1401,7 +1401,7 @@ def decide(game_state, player_state, history):
             return Pass(target_pos=t, power=18, loft=36.0)
         # At once if somebody is quite free. Else he waits until they are there and one of them has got away from his marker, and he
         # asks for less every moment.
-        if found and (max(found)[0] > 10.5 and held > 3 or max(found)[0] > 8.8 - 3.0 * held / patience(30.0) and settled(22.0) > 0.7 or held >= patience(33.0)):
+        if found and (max(found)[0] > 12.0 and held > 3 or max(found)[0] > 8.8 - 3.0 * held / patience(30.0) and settled(22.0) > 0.7 or held >= patience(33.0)):
             MEM[25] = tick + 25
             return Pass(target_pos=max(found)[1], power=18, loft=14.0)
         if held < patience(34.0):
