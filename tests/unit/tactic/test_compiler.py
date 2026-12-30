@@ -526,10 +526,10 @@ def test_one_man_comes_short_now_and_then():
     ours = [(10, 34), (45, 8), (32, 26), (32, 42), (45, 60), (62, 38), (44, 34), (58, 50), (72, 10), (76, 36), (72, 58)]
     theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (66, 52), (66, 42), (67, 32), (66, 14), (52, 28), (52, 44)]
     came = 0
-    for start in range(100, 1300, 60):
+    for start in range(100, 2500, 60):
         moves = [a for a in _one_man(5, ours, theirs, (44.0, 34.0), "team_a_6", ticks=3, start=start) if type(a).__name__ == "Move"]
         came += any(a.dx < -0.8 and a.speed > 0.6 for a in moves)
-    assert 3 <= came <= 14
+    assert 3 <= came <= 20
 
 
 def test_two_men_attack_the_posts_when_the_ball_is_wide():
