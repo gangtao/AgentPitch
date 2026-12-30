@@ -12,7 +12,10 @@ from typing import Any
 # nine or ten defenders are back; a match here is five times as short. Whether to build a wall is up to the defenders.
 SET_PIECE_RANGE = 42.0
 SET_PIECE_TICKS = 75
-QUICK_FREE_KICK_TICKS = 10
+# Any other free kick, also after an offside, takes 22 to 25 s in reality, a goal kick about 25 s. That is when
+# everybody walks back to his side of the ball: without this time the forwards still stand behind the defenders.
+FREE_KICK_TICKS = 45
+GOAL_KICK_TICKS = 50
 
 PENALTY_TICKS = 45               # everyone leaves the area, the taker walks up
 CORNER_TICKS = 55                # before a corner: time for everybody to take up a place
