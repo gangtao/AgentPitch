@@ -866,3 +866,44 @@ def test_he_stops_with_several_short_steps():
     on = _played(_alone(speeds), 25, 42, FAR, "(f) => f.players.team_a_9.pose.on", step=1 / 6)
     lands = [n for n, (a, b) in enumerate(zip(on, on[1:])) for k in (0, 1) if b[k] and not a[k] and n >= 27]
     assert 4 <= len(lands) <= 6
+
+
+def test_a_first_time_pass_is_a_short_stab():
+    """`first_time` in the recording: hardly any backswing, and the body stays open. Any other value changes nothing."""
+    def played(**details):
+        ticks = _alone([0.25] * 45)
+        x = ticks[24]["player_positions"]["team_a_9"][0] + 0.4
+        for n, t in enumerate(ticks):
+            t["ball_position"] = [x + 0.8 * max(0, 24 - n), 30.0 + 0.9 * max(0, n - 24)]
+        ticks[24]["actions"] = [_act("team_a_9", "Pass", landing_pos=[x, 42.0], **details)]
+        ball = "(t) => [%f + 0.8 * Math.max(0, 24 - t), 30 + 0.9 * Math.max(0, t - 24), 0]" % x
+        return _played(ticks, 12, 32, ball, "(f) => { const p = f.players.team_a_9.pose; return [p.heading, ...p.legs.map((l) => l.thigh - l.knee)]; }")
+    usual, first = played(), played(first_time=True, contact_height=0.0)
+    assert played(first_time=False) == usual
+    # The shin goes back less before the ball is there, and he turns less towards where he plays it.
+    back = [min(min(f[1:]) for f in kick[36:46]) for kick in (usual, first)]
+    assert back[1] > back[0] + 0.1
+    assert abs(first[48][0]) < abs(usual[48][0]) + 0.05
+
+
+def test_a_few_tired_men_rest_their_hands_on_their_knees():
+    """When the ball lies dead far away: never more than two of a team, and they are up again for the restart."""
+    men, ticks = [f"team_a_{k}" for k in range(1, 9)], []
+    for n in range(400):
+        run = min(n, 300) % 50 * 0.78
+        x = 20.0 + (run if min(n, 300) // 50 % 2 == 0 else 39.0 - run)
+        ticks.append(_tick(n, 0.0, ball=(104.0, 67.0) if n >= 296 else (90.0 + 0.05 * n, 60.0)))
+        ticks[-1]["player_positions"] = {pid: [x + k, 6.0 + 4 * k] for k, pid in enumerate(men)}
+        ticks[-1]["ball_possession"] = "team_b" if n < 296 else None
+    frames = _played(ticks, 280, 390, "() => [104, 67, 0]", "(f) => Object.values(f.players).map((p) => p.pose.lean)", step=0.5)
+    bent = [sum(lean > 0.7 for lean in f) for f in frames]
+    assert 1 <= max(bent) <= 2 and bent[0] == 0 and bent[-1] == 0
+
+
+def test_nobody_crosses_his_legs_when_he_turns_back():
+    """The foot in the air comes down on the outside: while his feet are side by side the right one is on the right."""
+    speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - 29)) for n in range(70)]
+    feet = _played(_alone(speeds), 25, 55, FAR, """(f, bone) => { const h = f.players.team_a_9.pose.heading, c = Math.cos(h), s = Math.sin(h),
+        [l, r] = ["footL", "footR"].map((b, i) => bone("team_a_9", b, [0, i ? 0.095 : -0.095, 0.08])), x = r[0] - l[0], y = r[1] - l[1];
+        return [x * c + y * s, y * c - x * s]; }""", step=1 / 6)
+    assert min(beside for ahead, beside in feet if abs(ahead) < 0.35) > -0.06
