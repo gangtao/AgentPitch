@@ -264,7 +264,7 @@
   .caption.goal .more { font-size: 14px; }
 
   .pitch-stage:has(.break-notice:not([hidden])) .score-bug { visibility: hidden; }     /* it is on the panel */
-  .break-notice:has(.report-actions button) .figure:nth-child(n + 4) { display: none; }
+  .break-notice :is(.figure:nth-child(n + 5), .sums:not(:has(~ .report-actions:empty)) .figure:nth-child(n + 4)) { display: none; }      /* what there is room for */
   .break-notice .headline { padding: 4px 14px 5px; font-size: 14px; }
   .break-notice .result { padding: 10px 14px 0; gap: 0 10px; }
   .break-notice .team { font-size: 16px; }
