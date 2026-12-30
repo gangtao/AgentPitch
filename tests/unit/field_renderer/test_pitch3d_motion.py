@@ -714,3 +714,36 @@ def test_the_referee_shows_advantage_with_both_arms_and_the_fouled_man_may_stay_
     ticks[20]["actions"] = [{**_act("team_b_4", "Tackle", fouled_player="team_a_9", advantage="played", kept_his_feet=True), "result": "foul"}]
     seen = _played(ticks, 10, 40, "() => [41, 30, 0]", "(f) => [Math.min(...f.players.official_0.pose.arms.map((a) => a.up)), f.players.team_a_9.pose.low || 0]")
     assert max(s[0] for s in seen) > 1.2 and max(s[1] for s in seen) < 0.5
+
+
+def _jerk(track):
+    """The largest change of speed, in m/s², of a point given at every quarter of a tick."""
+    return max(math.dist([2 * v for v in b], [u + w for u, w in zip(a, c)]) * 1600 for a, b, c in zip(track, track[1:], track[2:]))
+
+
+@pytest.mark.parametrize("high", [2.2, 2.5])
+def test_a_jump_has_one_path_from_the_crouch_to_the_landing(high):
+    """He leaves the ground as fast as the jump needs and flies straight on: his hips are never thrown."""
+    ticks = [_tick(n, 40.0 + 0.4 * n, ball=(40.0 + 0.4 * 22 + 0.3, 30.2)) for n in range(45)]
+    for t in ticks:
+        t["player_positions"] = {"team_a_9": t["player_positions"]["team_a_9"]}
+        t["ball_height"] = high
+    ticks[22]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=high)]
+    hips = _played(ticks, 8, 40, "() => [49.1, 30.2, %f]" % high, "(f, bone) => bone('team_a_9', 'pelvis', [0, 0, 0.96])")
+    assert _jerk(hips) < 60
+    # In the air his way over the grass is straight and even.
+    air = hips[52:61]
+    assert max(math.hypot(a[0] - 2 * b[0] + c[0], a[1] - 2 * b[1] + c[1]) for a, b, c in zip(air, air[1:], air[2:])) < 0.02
+
+
+def test_winning_the_ball_and_playing_it_at_once_is_one_swing():
+    """What the recording writes down as two things within a moment is one movement of the leg."""
+    ticks = [_tick(n, 40.0, ball=(40.6, 30.1)) for n in range(40)]
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [40.0, 30.0], "team_b_4": [41.4, 30.0]}
+        t["ball_position"] = [40.6 + 1.2 * max(0, n - 20), 30.1]
+        t["ball_possession"] = "team_b" if n < 19 else "team_a"
+    ticks[19]["actions"] = [{**_act("team_a_9", "Tackle"), "result": "controlled"}]
+    ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=[55.0, 30.0])]
+    legs = _played(ticks, 10, 28, "(t) => [40.6 + 1.2 * Math.max(0, t - 20), 30.1, 0]", "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)")
+    assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 300
