@@ -4239,6 +4239,31 @@ window.Scene3D = (function () {
              index: new Uint16Array(index) };
   }
 
+  // What throws the shadows: the same man out of a few six-sided pieces, one for each bone. Shadows
+  // are soft and there are four of each, so nobody sees the difference, and drawing takes less time.
+  function castMesh() {
+    const pos = [], normal = [], bone = [], index = [];
+    const piece = (name, low, high, y, a1, b1, a2, b2, x = 0) => {
+      const start = pos.length / 3;
+      for (const [z, a, b] of [[low, a1, b1], [high, a2, b2]]) for (let k = 0; k < 6; k++) {
+        const t = k * Math.PI / 3;
+        pos.push(x + a * Math.cos(t), y + b * Math.sin(t), z); normal.push(0, 0, 1); bone.push(B[name], B[name]);
+      }
+      for (let k = 0; k < 6; k++) { const n = (k + 1) % 6; index.push(start + k, start + n, start + 6 + k, start + n, start + 6 + n, start + 6 + k); }
+      for (let k = 1; k < 5; k++) index.push(start, start + k, start + k + 1, start + 6, start + 6 + k, start + 7 + k);
+    };
+    piece("pelvis", 0.78, 1.04, 0, 0.11, 0.17, 0.11, 0.17); piece("spine", 1.0, 1.22, 0, 0.11, 0.17, 0.12, 0.18);
+    piece("chest", 1.18, 1.50, 0, 0.12, 0.18, 0.09, 0.16); piece("head", 1.50, 1.80, 0, 0.07, 0.06, 0.08, 0.07);
+    for (const [side, s] of [["L", -1], ["R", 1]]) {
+      const y = s * HIP, x = s * SHOULDER, elbow = 1.45 - UPPER, wrist = elbow - FORE;
+      piece("thigh" + side, 0.50, 0.93, y, 0.06, 0.06, 0.10, 0.09); piece("shin" + side, 0.07, 0.54, y, 0.04, 0.04, 0.06, 0.06);
+      piece("foot" + side, 0.0, 0.10, y, 0.11, 0.045, 0.06, 0.04, 0.03); piece("toe" + side, 0.0, 0.05, y, 0.08, 0.05, 0.06, 0.04, 0.12);
+      piece("arm" + side, elbow - 0.02, 1.48, x, 0.045, 0.045, 0.06, 0.06); piece("fore" + side, wrist, elbow + 0.02, x, 0.028, 0.025, 0.042, 0.04);
+      piece("hand" + side, wrist - 0.16, wrist, x, 0.03, 0.015, 0.03, 0.02);
+    }
+    return { pos: new Float32Array(pos), normal: new Float32Array(normal), bone: new Uint8Array(bone), index: new Uint16Array(index) };
+  }
+
   // ── Pose → bones ─────────────────────────────────────────────────
   // Rotations are 3 columns: where the body's ahead, right and up point to.
   const mul = (m, n) => {                 // m after n
@@ -4314,15 +4339,25 @@ window.Scene3D = (function () {
       return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
     float fbm(vec2 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.1 + 7.0) + 0.2 * noise(p * 4.3 + 19.0); }`;
   // An evening match: white floodlights (uSun is the strongest of them), a dark sky, a little green from below.
+  // Masts around the ground: where the light comes from, and its part of all light. The first is the strongest.
+  const LAMPS = [[-0.55, 0.62, 0.80, 0.34], [0.78, 0.46, 0.86, 0.28], [-0.66, -0.62, 0.88, 0.20], [0.52, -0.76, 0.84, 0.18]]
+    .map(([x, y, z, much]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l, much]; });
   const LIGHT = `
-    uniform vec3 uSun; uniform vec3 uEye; uniform mat4 uShade; uniform highp sampler2DShadow uShadow;
+    uniform vec3 uSun; uniform vec3 uEye; uniform vec4 uLamp[4]; uniform mat4 uShade[4]; uniform highp sampler2DShadow uShadow; uniform float uSoft;
     const vec3 SUN = vec3(1.92, 1.94, 1.90), SKY = vec3(0.47, 0.50, 0.55), GRASS = vec3(0.13, 0.16, 0.09);
-    float lit(vec3 p, float bias) {
-      vec4 q = uShade * vec4(p, 1.0); vec3 s = q.xyz * 0.5 + 0.5;
-      if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
-      float sum = 0.0; vec2 one = 1.0 / vec2(textureSize(uShadow, 0));
-      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sum += texture(uShadow, vec3(s.xy + vec2(i, j) * one, s.z - bias));
-      return sum / 9.0;
+    // How much of lamp i arrives. The shadow map holds the view of each lamp in a quarter of its own.
+    float lit(int i, vec3 p, float bias) {
+      vec3 q = (uShade[i] * vec4(p, 1.0)).xyz;
+      if (max(abs(q.x), abs(q.y)) > 0.97) return 1.0;
+      vec3 at = vec3((q.xy * 0.5 + 0.5 + vec2(i & 1, i >> 1)) * 0.5, q.z * 0.5 + 0.5 - bias); float a = uSoft, b = 0.4 * uSoft;
+      return 0.25 * (texture(uShadow, at + vec3(a, b, 0.0)) + texture(uShadow, at + vec3(-b, a, 0.0)) + texture(uShadow, at + vec3(-a, -b, 0.0)) + texture(uShadow, at + vec3(b, -a, 0.0)));
+    }
+    float lit(vec3 p, float bias) { return lit(0, p, bias); }
+    // All lamps on a surface; day is what arrives of the strongest one.
+    float lamps(vec3 n, float soft, float day) {
+      float sum = 0.0;
+      for (int i = 0; i < 4; i++) sum += uLamp[i].w * max(0.0, (dot(n, uLamp[i].xyz) + soft) / (1.0 + soft)) * (i == 0 ? day : 1.0);
+      return 1.25 * sum;
     }
     vec3 paint(vec3 c) { return pow(c, vec3(2.2)); }
     vec3 show(vec3 c) { c *= 0.80; c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -4409,8 +4444,7 @@ window.Scene3D = (function () {
       if (vRest.z < 0.86 && vRest.z > 0.45) shade *= 0.80 + 0.20 * smoothstep(0.0, 0.06, abs(vRest.y));
       if (vKind == ${SKIN}u && vRest.z > 1.47) shade *= 1.0 - 0.28 * smoothstep(1.47, 1.55, vRest.z) * (1.0 - smoothstep(1.575, 1.615, vRest.z));
       if (vKind == ${SKIN}u && vRest.z > 0.60 && vRest.z < 0.82) shade *= 0.55;
-      float day = lit(vPos + n * 0.02, 0.0012), face = dot(n, uSun);
-      float direct = max(0.0, (face + soft) / (1.0 + soft)) * day;
+      float day = lit(vPos + n * 0.02, 0.0012), direct = lamps(n, soft, day);
       vec3 around = mix(GRASS, SKY, 0.5 + 0.5 * n.z) * (0.75 + 0.25 * clamp(vPos.z, 0.0, 1.0));
       vec3 half_ = normalize(uSun + look);
       float edge = pow(1.0 - max(0.0, dot(n, look)), 3.0);
@@ -4418,7 +4452,22 @@ window.Scene3D = (function () {
       c += SUN * day * gloss * pow(max(0.0, dot(n, half_)), rough) + SKY * edge * (0.10 + 0.12 * cloth) * shade;
       colour = vec4(show(haze(c, length(uEye - vPos))), 1.0);
     }`;
-  const DEPTH_F = `${COMMON} void main() {}`;
+  // Shadows: everything is drawn once for each lamp, into the quarter of the map that belongs to it.
+  const cast = (more, at) => `${COMMON} layout(location = 0) in vec3 aPos; ${more} uniform mat4 uShade[4]; out vec2 vIn;
+    void main() { vec4 q = uShade[gl_InstanceID] * vec4(${at}, 1.0); vIn = q.xy;
+      gl_Position = vec4(q.xy * 0.5 + vec2(gl_InstanceID & 1, gl_InstanceID >> 1) - 0.5, q.z, 1.0); }`;
+  const CAST_F = `${COMMON} in vec2 vIn; void main() { if (max(abs(vIn.x), abs(vIn.y)) > 0.995) discard; }`;
+  const BODY_CAST_V = cast(`layout(location = 2) in uvec2 aBone; uniform vec4 uBones[${BONES.length * 3}];
+    vec3 moved() { int a = int(aBone.x) * 3; vec4 h = vec4(aPos, 1.0); return vec3(dot(uBones[a], h), dot(uBones[a + 1], h), dot(uBones[a + 2], h)); }`, "moved()");
+  const THING_CAST_V = cast("", "aPos"), BALL_CAST_V = cast("uniform vec3 uAt; uniform float uSize;", "uAt + aPos * uSize");
+
+  // Where a boot or the ball is close to the grass no lamp reaches: [x, y, radius, how dark] for each spot.
+  const SPOTS = 96;
+  const SPOT_V = `${COMMON} uniform mat4 uView; uniform vec4 uSpot[${SPOTS}]; out vec2 vAt; flat out float vDark;
+    void main() { vec4 s = uSpot[gl_InstanceID]; vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; vDark = s.w;
+      gl_Position = uView * vec4(s.xy + vAt * s.z, 0.012, 1.0); }`;
+  const SPOT_F = `${COMMON} in vec2 vAt; flat in float vDark; out vec4 colour;
+    void main() { float a = max(0.0, 1.0 - dot(vAt, vAt)); colour = vec4(0.0, 0.0, 0.0, vDark * a * a); }`;
 
   // Flat and simple things: corners with a position, a normal, a place on the surface and a material.
   const THING_V = `${COMMON}
@@ -4471,8 +4520,9 @@ window.Scene3D = (function () {
         m = max(m, line(length(vec2(q.x, min(p.y, size.y - p.y))) - 1.0 * k, w));
         grass = mix(grass, vec3(0.70, 0.73, 0.69), 0.90 * m);
       }
-      float day = lit(vPos, 0.0006);
-      vec3 c = grass * (SUN * uSun.z * mix(0.12, 1.0, day) + SKY * 0.9);
+      float day = 0.0;
+      for (int i = 0; i < 4; i++) day += uLamp[i].w * lit(i, vPos, 0.0003);
+      vec3 c = grass * (SUN * 0.92 * day + SKY * 0.35);
       c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
@@ -4541,10 +4591,9 @@ window.Scene3D = (function () {
       float g = max(max(dot(s, vec3(0.0, 0.5257, 0.8507)), dot(s, vec3(0.8507, 0.0, 0.5257))), dot(s, vec3(0.5257, 0.8507, 0.0)));
       float f = max(fwidth(g), 1e-4), dark = clamp((g - 0.948) / f + 0.5, 0.0, 1.0);
       vec3 base = mix(vec3(0.88), vec3(0.03, 0.035, 0.05), dark);
-      vec3 c = base * (SUN * max(0.0, dot(n, uSun)) + mix(GRASS, SKY, 0.5 + 0.5 * n.z)) + SUN * 0.10 * pow(max(0.0, dot(n, normalize(uSun + look))), 40.0);
+      vec3 c = base * (SUN * lamps(n, 0.0, 1.0) + mix(GRASS, SKY, 0.5 + 0.5 * n.z)) + SUN * 0.10 * pow(max(0.0, dot(n, normalize(uSun + look))), 40.0);
       colour = vec4(show(haze(c, length(uEye - vPos))), 1.0);
     }`;
-  const BALL_DEPTH_V = BALL_V;
 
   // ── Drawing ──────────────────────────────────────────────────────
   function create() {
@@ -4607,7 +4656,7 @@ window.Scene3D = (function () {
     function start() {
       gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
       if (!gl || gl.isContextLost()) return null;
-      const mesh = bodyMesh();
+      const mesh = bodyMesh(), shape_ = castMesh();
       const ball = [], corner = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
       for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) {
         const [a, b, c, d] = [i / 10 * Math.PI, (i + 1) / 10 * Math.PI, (j / 12 - 0.5) * Math.PI, ((j + 1) / 12 - 0.5) * Math.PI];
@@ -4623,9 +4672,10 @@ window.Scene3D = (function () {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       printed = boarded = built = "";
       return {
-        body: program(BODY_V, BODY_F), bodyDepth: program(BODY_V, DEPTH_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
-        thingDepth: program(THING_V, DEPTH_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_DEPTH_V, DEPTH_F),
+        body: program(BODY_V, BODY_F), bodyDepth: program(BODY_CAST_V, CAST_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
+        thingDepth: program(THING_CAST_V, CAST_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_CAST_V, CAST_F), spot: program(SPOT_V, SPOT_F),
         man: shape([[mesh.pos, 3], [mesh.normal, 3], [mesh.bone, 2, true], [mesh.weight, 2], [mesh.kind, 1, true]], mesh.index),
+        caster: shape([[shape_.pos, 3], [shape_.normal, 3], [shape_.bone, 2, true]], shape_.index),
         sphere: shape([[new Float32Array(ball), 3]]), empty: gl.createVertexArray(), shadow, frame, size,
         print: picture(1, 2048, 1024), boards: picture(2, 2048, 128), things: null, net: null, grass: null,
       };
@@ -4774,15 +4824,16 @@ window.Scene3D = (function () {
       const dr = against(right), du = against(up), df = against(f), view = new Float32Array(16);
       for (let i = 0; i < 3; i++) { view[i * 4] = sx * right[i]; view[i * 4 + 1] = sy * up[i] + mid * f[i]; view[i * 4 + 2] = A * f[i]; view[i * 4 + 3] = f[i]; }
       view[12] = sx * dr; view[13] = sy * du + mid * df; view[14] = A * df + Z; view[15] = df;
-      const sunRaw = [-0.42, 0.50, 0.76], sl = Math.hypot(...sunRaw), sun = sunRaw.map((v) => v / sl);
-      const focus = cam.focus || [field.width / 2, field.height / 2], reach = clamp(cam.reach || 45, 14, 75);
-      const s1 = [sun[1], -sun[0], 0], l1 = Math.hypot(...s1), a1 = s1.map((v) => v / l1);
-      const a2 = [sun[1] * a1[2] - sun[2] * a1[1], sun[2] * a1[0] - sun[0] * a1[2], sun[0] * a1[1] - sun[1] * a1[0]];
-      const shade = new Float32Array(16), dot = (v) => v[0] * focus[0] + v[1] * focus[1];
-      // Snapped to the points of the shadow map, or edges would shimmer when the camera moves.
-      const point = 2 * reach / ready.size, snap = (v) => Math.round(v / point) * point;
-      for (let i = 0; i < 3; i++) { shade[i * 4] = a1[i] / reach; shade[i * 4 + 1] = a2[i] / reach; shade[i * 4 + 2] = -sun[i] / 90; }
-      shade[12] = -snap(dot(a1)) / reach; shade[13] = -snap(dot(a2)) / reach; shade[14] = dot(sun) / 90; shade[15] = 1;
+      const focus = cam.focus || [field.width / 2, field.height / 2], reach = clamp(cam.reach || 45, 14, 75), sun = LAMPS[0].slice(0, 3);
+      const shades = new Float32Array(64), point = 4 * reach / ready.size;
+      LAMPS.forEach((lamp, n) => {
+        const l1 = Math.hypot(lamp[0], lamp[1]), a1 = [lamp[1] / l1, -lamp[0] / l1, 0];
+        const a2 = [lamp[1] * a1[2] - lamp[2] * a1[1], lamp[2] * a1[0] - lamp[0] * a1[2], lamp[0] * a1[1] - lamp[1] * a1[0]];
+        // Snapped to the points of the shadow map, or edges would shimmer when the camera moves.
+        const shade = shades.subarray(n * 16), dot = (v) => v[0] * focus[0] + v[1] * focus[1], snap = (v) => Math.round(v / point) * point;
+        for (let i = 0; i < 3; i++) { shade[i * 4] = a1[i] / reach; shade[i * 4 + 1] = a2[i] / reach; shade[i * 4 + 2] = -lamp[i] / 90; }
+        shade[12] = -snap(dot(a1)) / reach; shade[13] = -snap(dot(a2)) / reach; shade[14] = dot(lamp) / 90; shade[15] = 1;
+      });
 
       // The ball rolls as far as it moves.
       const here = [ball.x, ball.y];
@@ -4798,7 +4849,9 @@ window.Scene3D = (function () {
 
       const use = (p, matrix) => { gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uView, false, matrix); };
       const light = (p) => {
-        gl.uniform3fv(p.at.uSun, sun); gl.uniform3fv(p.at.uEye, eye); gl.uniformMatrix4fv(p.at.uShade, false, shade); gl.uniform1i(p.at.uShadow, 0);
+        gl.uniform3fv(p.at.uSun, sun); gl.uniform3fv(p.at.uEye, eye); gl.uniformMatrix4fv(p.at.uShade, false, shades); gl.uniform1i(p.at.uShadow, 0);
+        // The edge of a shadow is some 7 cm wide, and never finer than the map.
+        gl.uniform4fv(p.at.uLamp, LAMPS.flat()); gl.uniform1f(p.at.uSoft, Math.max(1.1 / ready.size, 0.07 / (4 * reach)));
       };
       const things = (what, how) => { gl.bindVertexArray(what.vao); gl.drawArrays(gl.TRIANGLES, 0, what.count); void how; };
       const skeletons = players.map((p) => skeleton(p, new Float32Array(bones.length)));
@@ -4821,7 +4874,11 @@ window.Scene3D = (function () {
       const football = (p) => {
         gl.uniform3f(p.at.uAt, ball.x, ball.y, ball.z + 0.11); gl.uniform1f(p.at.uSize, 0.112);
         gl.uniformMatrix3fv(p.at.uTurn, false, roll.turn);
-        things(ready.sphere);
+      };
+      const shadows = (p, what) => {
+        gl.bindVertexArray(what.vao);
+        if (what === ready.caster) for (const s of skeletons) { gl.uniform4fv(p.at.uBones, s); gl.drawElementsInstanced(gl.TRIANGLES, what.count, gl.UNSIGNED_SHORT, 0, LAMPS.length); }
+        else gl.drawArraysInstanced(gl.TRIANGLES, 0, what.count, LAMPS.length);
       };
 
       // Shadows
@@ -4830,9 +4887,11 @@ window.Scene3D = (function () {
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      use(ready.bodyDepth, shade); men(ready.bodyDepth, false);
-      use(ready.ballDepth, shade); football(ready.ballDepth);
-      use(ready.thingDepth, shade); things(ready.things);
+      for (const [p, what] of [[ready.bodyDepth, ready.caster], [ready.ballDepth, ready.sphere], [ready.thingDepth, ready.things]]) {
+        gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uShade, false, shades);
+        if (what === ready.sphere) football(p);
+        shadows(p, what);
+      }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, width, height);
@@ -4844,7 +4903,7 @@ window.Scene3D = (function () {
       gl.bindVertexArray(ready.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(true);
       use(ready.body, view); light(ready.body); gl.uniform1i(ready.body.at.uPrint, 1); men(ready.body, true);
-      use(ready.ball, view); light(ready.ball); football(ready.ball);
+      use(ready.ball, view); light(ready.ball); football(ready.ball); things(ready.sphere);
       use(ready.thing, view); light(ready.thing);
       gl.uniform1f(ready.thing.at.uTime, time); gl.uniform1f(ready.thing.at.uJoy, joy); gl.uniform1i(ready.thing.at.uBoards, 2);
       gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
@@ -4857,8 +4916,23 @@ window.Scene3D = (function () {
       use(ready.pitch, view); light(ready.pitch);
       gl.uniform4f(ready.pitch.at.uField, field.width, field.height, field.goalWidth, Math.min(1, field.width / 90));
       things(ready.grass);
-      use(ready.thing, view);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      const spots = [[ball.x, ball.y, 0.17, 0.55 * Math.exp(-6 * Math.max(0, ball.z))]];
+      for (const s of skeletons) {
+        const at = (name) => [0, 1, 2].map((r) => s[B[name] * 12 + r * 4 + 3] + REST[name].reduce((n, v, c) => n + v * s[B[name] * 12 + r * 4 + c], 0));
+        const hip = at("pelvis");
+        spots.push([hip[0], hip[1], 0.60, 0.36 * clamp(1.6 - hip[2] * 0.7, 0, 1)]);
+        for (const [foot, toe] of [["footL", "toeL"], ["footR", "toeR"]]) {
+          const [a, b] = [at(foot), at(toe)];
+          spots.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.24, 0.62 * Math.exp(-7 * Math.max(0, Math.min(a[2] - 0.08, b[2] - 0.03)))]);
+        }
+      }
+      use(ready.spot, view); gl.bindVertexArray(ready.empty);
+      for (let i = 0; i < spots.length; i += SPOTS) {
+        const some = spots.slice(i, i + SPOTS);
+        gl.uniform4fv(ready.spot.at.uSpot, some.flat()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, some.length);
+      }
+      use(ready.thing, view);
       things(ready.net);
       gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
       return canvas;
