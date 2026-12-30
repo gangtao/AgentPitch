@@ -273,7 +273,10 @@ def test_a_tackle_reaches_the_ball(gap):
 
 
 def test_the_ball_rolls_from_one_foot_to_the_other():
-    ticks, last = _tackle(1.4), None
+    """In an older recording, which has it in the middle of the man who has it."""
+    ticks = _tackle(1.4)
+    for n, t in enumerate(ticks):
+        t["ball_position"] = t["player_positions"]["team_a_9" if n < 30 else "team_b_4"]
     context = quickjs.Context()
     context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
     where = json.loads(context.eval("""(() => { const ticks = %s, out = [];
@@ -287,7 +290,7 @@ def test_a_dribbler_swerves_and_takes_the_ball_past_on_the_other_side(side):
     ticks = []
     for n in range(50):
         x = 40.0 + 0.45 * n
-        t = _tick(n, x, ball=(x + 0.3, 30.0))
+        t = _tick(n, x, ball=(x, 30.0))              # an older recording: how the ball goes past him is made up here
         t["player_positions"]["team_b_4"] = [54.6, 30.0 + 0.7 * side]
         t["ball_possession"] = "team_a"
         ticks.append(t)
@@ -658,7 +661,7 @@ def test_one_sees_a_pass_coming():
 
 @pytest.mark.parametrize("height, thigh, lean", [(0.0, (0.1, 0.9), None), (0.8, (1.1, 1.6), None), (1.3, (0.0, 0.7), -0.15)])
 def test_a_first_touch_with_the_part_of_the_body_the_ball_comes_to(height, thigh, lean):
-    ticks = [{**_tick(n, 40.0), "ball_position": [40.4 + 1.1 * max(0, 20 - n), 30.0], "ball_height": height if n < 20 else 0.0, "ball_possession": None if n < 20 else "team_a",
+    ticks = [{**_tick(n, 40.0), "ball_position": [40.4 + 1.1 * (20 - n) if n < 20 else 40.0, 30.0], "ball_height": height if n < 20 else 0.0, "ball_possession": None if n < 20 else "team_a",
               "player_positions": {"team_a_9": [40.0, 30.0]}} for n in range(40)]
     seen = _played(ticks, 10, 24, f"(t) => [40.4 + 1.1 * Math.max(0, 20 - t), 30, t < 20 ? {height} : 0]", "(f) => { const p = f.players.team_a_9.pose; return [Math.max(p.legs[0].thigh, p.legs[1].thigh), p.lean]; }")
     assert thigh[0] < max(s[0] for s in seen[36:44]) < thigh[1]
@@ -1011,3 +1014,94 @@ def test_a_man_tackled_and_pushed_at_once_is_still_drawn():
     ticks[26]["actions"] = [_act("team_a_9", "Move", knocked="stumble", knocked_by="team_b_4")]
     seen = _played(ticks, 15, 45, "(t) => [40.4 + 0.45 * Math.min(t, 25), 30, 0]", "(f) => [...f.ball, f.players.team_a_9.x, f.players.team_a_9.pose.arms[0].up]")
     assert all(v is not None for f in seen for v in f)
+
+
+def _dribble(speed, every=4, beside=0.15, n=70):
+    """A real ball: he runs at `speed` metres a second and plays it on every few ticks, it rolls in between."""
+    ticks, ball, pace = [], 40.45, speed
+    for k in range(n):
+        x = 40.0 + speed / 10 * k
+        if k % every == 0:
+            pace = speed + (0.35 + 0.05 * speed - (ball - x)) / (every / 10) + 0.4
+        ticks.append(_tick(k, 0.0, ball=(ball, 30.0 + beside)))
+        ticks[-1]["player_positions"] = {"team_a_9": [x, 30.0], "team_b_4": [90.0, 30.0]}
+        ticks[-1]["ball_possession"] = "team_a"
+        ball += pace / 10
+        pace -= 0.08
+    return ticks
+
+
+BOOTS = """(f, bone) => ["L", "R"].map((s, i) => { const y = i ? 0.095 : -0.095; return Math.min(...[0, 0.05, 0.1, 0.15].map((x) => { const at = bone("team_a_9", x < 0.1 ? "foot" + s : "toe" + s, [x, y, 0.05]);
+    return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1], at[2] - f.ball[2] - 0.11); })); })"""
+
+
+@pytest.mark.parametrize("speed", [1.5, 3.5, 6.0])
+def test_a_real_ball_is_drawn_where_it_is_and_his_foot_comes_to_it(speed):
+    ticks = _dribble(speed)
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [T[i] + (T[i + 1] - T[i]) * u, 30.15, 0]; }" % json.dumps([t["ball_position"][0] for t in ticks])
+    seen = _played(ticks, 4, 60, ball, "(f, bone) => [...f.ball, ...(%s)(f, bone)]" % BOOTS, step=1 / 6)
+    for n, (x, y, z, left, right) in enumerate(seen):
+        t = 4 + n / 6
+        i = int(t + 1e-9)
+        there = ticks[i]["ball_position"][0] + (ticks[i + 1]["ball_position"][0] - ticks[i]["ball_position"][0]) * (t - i)
+        assert abs(x - there) < 1e-4 and y == 30.15 and z == 0
+    touches = [min(min(f[3:]) for f in seen[n - 1:n + 2]) for n in range(6 * 12, len(seen) - 1, 6 * 4)]
+    assert max(touches) < 0.30, "metres from the middle of the ball, which has a radius of 0.11, to the middle of the boot"
+
+
+def test_which_recordings_have_a_real_ball():
+    ticks = _dribble(3.0)
+    old = [{**t, "ball_position": t["player_positions"]["team_a_9"]} for t in ticks]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    assert [context.eval(f"motion.real({json.dumps(part)})") for part in (ticks, old, ticks[:3], [{**t, "ball_possession": None} for t in ticks])] == [True, False, True, False]
+
+
+def test_a_real_ball_bounces_off_the_grass():
+    """Between two ticks it comes down to the ground and up again, and does not turn round in the air."""
+    height, up, ticks = 1.0, 0.0, _alone([0.0] * 30)
+    for t in ticks:
+        t["ball_position"], t["ball_height"] = [70.0, 30.0], round(height, 4)
+        for _ in range(100):
+            up -= 9.8 / 1000
+            height += up / 1000
+            if height < 0:
+                height, up = -height, -0.8 * up
+    for n, t in enumerate(ticks):
+        t["player_positions"]["team_b_4"], t["ball_possession"] = [70.5, 30.0], "team_b" if n > 26 else None
+    drawn = _played(ticks, 2, 14, "(t) => [70, 30, 9]", "(f) => f.ball[2]", step=1 / 12)
+    assert min(drawn) < 0.06 and max(drawn) < 1.0
+    # It turns round on the ground, and only there.
+    turns = [b for a, b, c in zip(drawn, drawn[1:], drawn[2:]) if b < a and b < c]
+    assert turns and max(turns) < 0.12
+
+
+def test_the_thrower_has_the_ball_in_his_hands_until_he_throws():
+    """He is given possession a moment before: that is no touch with the foot, and his arms stay up."""
+    ticks = _alone([0.0] * 60)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [60.0, 0.0], "team_b_4": [66.0, 8.0]}
+        t["ball_position"] = [61.0, -1.0] if n < 36 else [60.0, 0.0] if n <= 40 else [60.0 + 0.6 * (n - 40), 0.9 * (n - 40)]
+        t["ball_height"] = max(0.0, 2.0 + 0.1 * (n - 40) - 0.05 * (n - 40) ** 2) if n >= 40 else 0.0
+        t["ball_possession"] = "team_a" if 36 <= n <= 40 else None
+    ticks[12]["actions"] = [_act("system", "Hold", restart_type="throw_in", kicker_id="team_a_9", restart_spot=[60.0, 0.0], restart_team="team_a")]
+    ticks[40]["actions"] = [_act("team_a_9", "Pass", landing_pos=[66.0, 9.0])]
+    rest = [{**t, "tick": 60 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=30))]
+    hands = _played(ticks + rest, 30, 39.9, "() => [60, 0, 0]", "(f, bone) => Math.max(...['handL', 'handR'].map((b, i) => { const h = bone('team_a_9', b, [0.02, i ? 0.185 : -0.185, 0.82]); return Math.hypot(h[0] - f.ball[0], h[1] - f.ball[1], h[2] - f.ball[2] - 0.11); }))")
+    assert max(hands[4 * 6:]) < 0.35
+
+
+def test_who_waits_over_a_placed_ball_stands_behind_it_and_runs_up():
+    ticks = _alone([0.0] * 80)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [min(50.0, 44.0 + 0.3 * n), 30.0], "team_b_4": [80.0, 30.0]}
+        t["ball_position"] = [50.0 + 2.0 * max(0, n - 60), 30.0]
+        t["ball_possession"] = "team_a" if 20 <= n <= 60 else None
+    ticks[60]["actions"] = [_act("team_a_9", "Pass", landing_pos=[78.0, 30.0])]
+    # Elsewhere in the match he has the ball in front of him: that tells what kind of recording it is.
+    rest = [{**t, "tick": 80 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => [50 + 2 * Math.max(0, t - 60), 30, 0]"
+    seen = _played(ticks + rest, 24, 62, ball, "(f) => [f.players.team_a_9.x, f.players.team_a_9.y, f.ball[0]]")
+    at = lambda t: math.dist(seen[4 * (t - 24)][:2], (50.0, 30.0))
+    assert 0.3 < at(34) < 0.55 and at(50) > 1.5 and at(60) < 0.6
+    assert seen[4 * (34 - 24)][2] == 50.0
