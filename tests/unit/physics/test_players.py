@@ -76,7 +76,7 @@ def test_a_line_is_no_wall_but_the_boards_are_near():
     assert b.x > 100.5 and b.vx == 9.0
     for _ in range(5):
         _advance({"a": b})
-    assert b.x == 102.0 and b.vx == 0.0
+    assert b.x == 103.0 and b.vx == 0.0
 
 
 def test_reach_grows_with_height_and_jump():

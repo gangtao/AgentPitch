@@ -1055,3 +1055,27 @@ def test_a_calm_man_chooses_better_with_somebody_on_him():
     assert gives_away(close, 8) > 1.4 * gives_away(close, 18)
     alone = [(30.0, 60.0) if math.dist(xy, (49, 23)) < 7 else xy for xy in AGAINST]
     assert gives_away(alone, 8) < 1.2 * gives_away(alone, 18) + 1e-6
+
+
+FRONT = [(5, 34), (55, 8), (45, 26), (45, 42), (55, 60), (52, 34), (62, 24), (62, 44), (74, 10), (90, 34), (74, 58)]
+AWAY = [(80, 10), (66, 30), (66, 40), (64, 20), (62, 50), (58, 28), (58, 40), (60, 60), (56, 34)]
+
+
+def _in_front_of_goal(man, seeds=range(100, 9000, 700), **his):
+    """The striker 15 m from goal with one man at `man`: what he does in the first second, one list for each start."""
+    theirs = [(103, 34), man, *AWAY]
+    return [_one_man(9, FRONT, theirs, (90.0, 34.0), "team_a_9", ticks=14, start=start, **his) for start in seeds]
+
+
+def test_a_finisher_makes_room_before_he_shoots():
+    """A man right in the way: who has the calm and the feet takes it half a metre aside, others shoot into him."""
+    def aside(**his):
+        moves = [[a for a in tries if type(a).__name__ == "Move" and abs(a.dy) > 0.75] for tries in _in_front_of_goal((92.6, 34.0), shooting=16, **his)]
+        return sum(len(m) > 2 for m in moves) / len(moves)
+    good, poor = aside(composure=18, dribbling=17, decisions=17), aside(composure=7, dribbling=8, decisions=8)
+    assert good > 0.4 and good > poor + 0.2
+
+
+def test_with_the_way_open_he_shoots_at_once():
+    first = [type(tries[0]).__name__ for tries in _in_front_of_goal((86.0, 30.0), shooting=16, composure=17, decisions=16)]
+    assert first.count("Shoot") > 0.7 * len(first)

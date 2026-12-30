@@ -14,7 +14,8 @@ TOP_SPEED_PER_POINT = 0.225
 # Elite players reach roughly 5-7 m/s² off the mark and brake a little harder.
 BASE_ACCELERATION = 4.0
 ACCELERATION_PER_SPEED_POINT = 0.15
-OVERRUN = 2.0                    # m a man may run over a line before he turns
+OVERRUN = 3.0                    # m a man may run over a line: the boards are a metre further
+TURNS_AT = 2.8                   # m over a line where he wants to have stopped
 BRAKING = 8.5
 # Grass slows a man who has gone down.
 SLIDING = 5.0
@@ -163,6 +164,18 @@ def head_reach(height_cm: float, jumping_rating: float) -> float:
 def hand_reach(height_cm: float, jumping_rating: float) -> float:
     """Highest ball (m, its lowest point) a goalkeeper gets his hands to."""
     return 1.17 * height_cm / 100.0 + jump_height(jumping_rating)
+
+
+def stays_near(man: tuple[tuple[float, float], tuple[float, float]], wanted: tuple[float, float],
+               width: float, height: float) -> tuple[float, float]:
+    """Who runs over a line slows down in good time instead of running into the boards. `man`: his place and speed."""
+    slower = list(wanted)
+    for k, size in enumerate((width, height)):
+        side = 1.0 if man[0][k] > size / 2.0 else -1.0
+        over = (man[0][k] - (size if side > 0.0 else 0.0)) * side
+        if over > -3.0 and slower[k] * side > 0.0:
+            slower[k] = side * min(slower[k] * side, math.sqrt(max(0.0, 2.0 * 0.8 * BRAKING * (TURNS_AT - over))))
+    return slower[0], slower[1]
 
 
 def braking_speed(distance: float, top_speed: float) -> float:

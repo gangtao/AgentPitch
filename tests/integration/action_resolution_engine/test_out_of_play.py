@@ -93,7 +93,7 @@ def test_a_defender_next_to_the_crosser_blocks_crosses_behind(build):
         for seed in range(120):
             gsm, are, _ = build(seed=seed)
             _place(gsm, team_b_2=(x, 11.0))
-            _loose_ball(gsm, are, (x, 9.0), (0.0, 18.0), by="team_a_3")
+            _loose_ball(gsm, are, (x + 0.35, 9.0), (0.0, 18.0), by="team_a_3")        # not straight at his legs
             for tick in range(1, 4):
                 if are.resolve_tick(tick, []).get("team_b_2", {}).get("shot_deflection"):
                     blocks += 1
