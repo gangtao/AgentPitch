@@ -447,10 +447,11 @@ const cameraSwitch = document.getElementById("camera-switch");
 const radarSwitch = document.getElementById("radar-switch");
 const TRAIL_TICKS = 10;
 const BOOTS = ["#f4f6f8", "#16181b", "#e4572e", "#d7f205", "#16181b"];
-const HAIR = ["#2b1d14", "#4a3222", "#1a1a1a", "#6b4a2b", "#8a6a3a"];
 let _view3D = false;
 const _motion = window.Motion3D.create({
-  tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 1.8,
+  tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 0,
+  whoOf: (pid, tick) => { const who = _occupant(pid, tick); return _playerNames[who] || who; },
+  roleOf: (pid) => _slotRoles[pid.split("~")[0]] || "",
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };
@@ -626,8 +627,8 @@ function _paint3D(tickIdx, fraction, again = false) {
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
     if (pid.startsWith("official")) {
       const dark = crewShirt === "#16191d";
-      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: 1.8, ink: dark ? "#ffffff" : "#16191d", carrier: false,
-        shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", hair: HAIR[+pid.slice(-1) % HAIR.length], number: "", name: "" });
+      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: pose.man.tall, ink: dark ? "#ffffff" : "#16191d", carrier: false,
+        shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", number: "", name: "" });
       continue;
     }
     const team = pid.startsWith("team_a") ? "team_a" : "team_b";
@@ -639,10 +640,10 @@ function _paint3D(tickIdx, fraction, again = false) {
     const dark = _luminance(shirt) > 0.12;
     const shorts = dark ? "#1b2126" : "#e8edf1";
     players.push({
-      id: pid, x, y, pose, team, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
+      id: pid, x, y, pose, team, gk, shirt, tall: pose.man.tall, ink: _inkOn(shirt), carrier: pid === carrier,
       shorts, socks: shirt, boots: BOOTS[number % BOOTS.length],
       outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
-      hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
+      number: String(number), name: _playerNames[who] || "",
     });
   }
   [ball3[0], ball3[1], ball3[2]] = moved.ball;
