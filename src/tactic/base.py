@@ -170,6 +170,7 @@ def decide(game_state, player_state, history):
     if "place" in plan[0]:
         n = [i for i, entry in enumerate(plan) if entry["place"] == line][0]      # described by line, not by place
     T = derive(plan[n], line)
+    T["corner"] = "short" if player_state["team"] == "team_a" else "edge"
     HUB = T["hub"]      # who runs the game: place in the squad → how much the others look for him
 
     def adv(p):
@@ -822,6 +823,10 @@ def decide(game_state, player_state, history):
             return ([entry for entry in all_ if n < len(S) and entry["place"] == S[n][0]] or all_)[0][key]
         return all_[n if n < len(all_) else 0][key]
 
+    def brief():
+        """Is this corner to be played short? If the coach wants it, yes; else now and then, or nobody would guard against it."""
+        return T["corner"] == "short" or scatter(CORNER["since"] * 104729 + 3) < 0.15
+
     def corner_plan(spot, before):
         """Who does what at a corner: {id: (job, whom or None)}. Everybody works out the same, from what all of them can see.
 
@@ -851,7 +856,7 @@ def decide(game_state, player_state, history):
             home = max(1 if len(men) < 7 else 2, up + 1)
             total = 4 + (len(men) > 8) + (told(me_id, "commit") > 0.95) - (told(me_id, "commit") < 0.55)
             behind_ = game_state["score"].get(opp_team, 0) > game_state["score"].get(team, 0) and game_state["ticks_remaining"] < 0.12 * (tick + game_state["ticks_remaining"])
-            box = max(1, min(total + behind_, len(men) - home - (len(men) > 5)))
+            box = max(1, min(total + behind_ - (T["corner"] == "short"), len(men) - home - (len(men) > 5)))
 
             def stays(q, p):
                 return 0.5 * p["speed"] + 0.25 * p["positioning"] - 0.45 * air(p) + {"DM": 3.0, "FB": 3.0, "WB": 2.0, "CM": 1.0, "ST": -5.0, "CB": 1.0}.get(line_of(q), 0.0) - 40.0 * told(q, "forward")
@@ -873,6 +878,8 @@ def decide(game_state, player_state, history):
             # The rest wait where the ball comes out: a good shot in the middle, and one towards the taker, who can also have it short.
             give("edge", lambda q, p: p["shooting"] + 0.3 * p["skill"])
             give("short", lambda q, p: p["passing"] + 0.5 * p["dribbling"] - 0.1 * dist(p["position"], spot))
+            if T["corner"] == "short":
+                give("second", lambda q, p: p["passing"] + 0.5 * p["dribbling"] - 0.1 * dist(p["position"], spot))
             while len(out) < len(men):
                 give("wide", heads)
             return out
@@ -904,7 +911,7 @@ def decide(game_state, player_state, history):
             give("edge", lambda q, p: 0.4 * p["positioning"] + 0.4 * p["passing"] - 0.7 * air(p))
         # Everybody else takes a man, the best header the most dangerous one. In a zone they stand in the way of the runners.
         # Whoever waits outside for the second ball is watched as well, as long as there is somebody left for it.
-        outside = sorted([(dist(o["position"], (own_x, gy)), q, o) for q, o in theirs if q != kicker and q not in [x[1] for x in coming + close] and adv(o["position"]) < 0.27], key=lambda x: x[:2])
+        outside = sorted([(dist(o["position"], (own_x, gy)), q, o) for q, o in theirs if q != kicker and q not in [x[1] for x in coming + close[:1]] and adv(o["position"]) < 0.27], key=lambda x: x[:2])
         for _, q, o in coming:
             give("man", lambda k, p: 0.8 * min(air(p), air(o) + 2.0) + near_him(k, p, o, 1.0 if late else 0.35), q)
         # A ball over everybody comes down at the far post: that is worse than a shot from outside, so it comes first.
@@ -959,14 +966,16 @@ def decide(game_state, player_state, history):
                                   "late": (((15.5, 1.5), (15.0, -7.5), (14.5, 1.0)), ((11.0, 1.5), (10.5, 0.0), (10.0, -2.0)), 10),
                                   "middle": (((7.5, -3.5), (8.5, -1.5), (12.0, -4.0)), ((7.0, -2.0), (7.5, -1.5), (8.0, 0.0)), 5),
                                   "edge": (((20.0, -1.0), (19.0, 3.0), (21.0, -4.0)), None, 0), "short": (((19.0, 15.0), (21.0, 11.0), (17.0, 17.0)), None, 0),
+                                  "second": (((13.0, 23.0), (15.0, 21.0), (12.0, 25.0)), None, 0),
                                   "wide": (((23.0, -13.0), (22.0, -9.0), (25.0, -15.0)), None, 0)}[job]
             which = int(3.0 * scatter(CORNER["since"] * 7919 + 5))
             spread_ = [2.4 * scatter(CORNER["since"] * 31 + n * 7 + len(job)) - 1.2 for n in (1, 2)]      # and nobody stands on a cross in the grass
             start = (max(2.5, starts[which][0] + spread_[0] * (job != "keeper")), starts[which][1] + spread_[1])
             end = ends[which] if ends else start
-            if job == "short" and (T["corner"] == "short" or scatter(CORNER["since"] * 104729 + 3) < 0.15):
-                # He comes to the taker: nobody goes with him, and they have two against one; somebody does, and there is one less in the box.
-                return (spot[0] - d * 6.0, spot[1] + (gy - spot[1]) * 0.22)
+            if job == "short" and brief():
+                # He comes close to the taker: they have to stay 9 m from the ball, so he has room whoever comes with him, and they
+                # are two against one. The second one waits behind them: there he can cross, and if two come out he is alone.
+                return (spot[0] - d * 5.0, spot[1] + (gy - spot[1]) * 0.09)
             place = end if ends_ or runs and gone >= when else start
             return there(place[0], place[1])
         if job in ("man", "short") and whom in P:
@@ -1011,9 +1020,14 @@ def decide(game_state, player_state, history):
                 if own_ball and cid != me_id and ba > 0.84 and abs(bp[1] - gy) > 13.0 and job in ("near", "spot", "far", "late", "middle", "keeper"):
                     t = corner_place(CORNER["spot"], False)
                     return shift(at(min(adv(t), off - 0.005), t[1]))
+                if own_ball and cid != me_id and job == "second" and gone < 25:
+                    return stroll(corner_place(CORNER["spot"], False))      # behind the two at the flag, for whoever has it there
                 return None
+            if job == "short" and ball["height"] < 0.6 and dist(pos, bp) < 9.0:
+                # It is for him. He lets it come: a step towards it is a step towards the line.
+                return Hold() if [1 for x, y, z in path if dist(pos, (x, y)) < 1.0] else None
             t = corner_place(CORNER["spot"], True)
-            if job in ("edge", "short", "wide") or job[:4] == "back":
+            if job in ("edge", "short", "second", "wide") or job[:4] == "back":
                 return stroll(t)
             # Where does it come down to his head? If that is near where he is going anyway, there he goes.
             falls = [(x, y) for n, (x, y, z) in enumerate(path) if n > 1 and z < 2.3 and path[n - 1][2] > z]
@@ -1292,8 +1306,13 @@ def decide(game_state, player_state, history):
             best, bs = None, -99.0
             if "short" in jobs:
                 mate = P[jobs["short"]]
-                if dist(mate["position"], pos) < 14.0 and near_opp(mate["position"]) > (3.0 if T["corner"] == "short" else 5.0):
-                    return Pass(target_pos=ahead_of(mate), power=9)
+                there = dist(mate["position"], pos) < 8.0
+                if brief() and not there and dist(mate["position"], pos) < 22.0 and waited < 16:
+                    return Hold()       # he is still coming
+                # One man against the two of them, or three at most when the coach wants it: they can play. Else they have fewer in the box.
+                come = len([1 for o in opps if o["role"] != "GK" and dist(o["position"], mate["position"]) < 9.0])
+                if there and near_opp(mate["position"]) > 2.5 and come < (3 if T["corner"] == "short" else 2):
+                    return Pass(target_pos=mate["position"], power=10)
             wanted = {"near": ("near",), "middle": ("spot", "middle"), "far": ("far",), "edge": ("late",)}.get(T["corner"], ("near", "spot", "far", "late", "middle"))
             for job in [x for x in wanted if x in jobs]:
                 t, man = corner_place(restart["spot"], True, job), P[jobs[job]]
