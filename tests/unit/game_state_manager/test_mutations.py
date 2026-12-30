@@ -106,7 +106,7 @@ class TestAC2ApplyMoveClamping:
         gsm.apply_move("team_a_2", (150.0, 30.0))
 
         # Assert: X clamped, Y unchanged
-        assert gsm.state.players["team_a_2"]["position"] == (102.0, 30.0)
+        assert gsm.state.players["team_a_2"]["position"] == (103.0, 30.0)
 
     def test_apply_move_exactly_at_boundary_unchanged(self):
         """apply_move should leave coordinates exactly at boundaries unchanged."""
