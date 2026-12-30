@@ -19,6 +19,14 @@ def _plans(text: str) -> list[dict]:
     return eval(found[1])  # noqa: S307 — numbers we have just written
 
 
+def _intent(text: str) -> str:
+    """The tactic without at_ease(): what a man means to do, not how gently he starts."""
+    whole = "return at_ease(think(game_state, player_state, history), game_state, player_state)"
+    source = compile_tactic(text)
+    assert whole in source
+    return source.replace(whole, "return think(game_state, player_state, history)")
+
+
 def _player(text: str, place: str, formation: str = "4-3-3", plan: int = 0) -> dict:
     return _plans(f"formation: {formation}\n{text}")[plan]["players"][1 + list(FORMATIONS[formation]).index(place)]
 
@@ -287,7 +295,7 @@ def _at_a_restart(kind: str, spot: tuple[float, float], ours: bool, text: str = 
                         for t in ("team_a", "team_b") for i in range(11)}
     state["ball"].update(position=spot, velocity=(0.0, 0.0), carrier_id=None, possession=None, path=[], height=0.0)
     team = "team_a" if ours else "team_b"
-    source, out = compile_tactic(text), {}
+    source, out = _intent(text), {}
     for i in range(11):
         pid = f"team_a_{i}"
         sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
@@ -372,7 +380,7 @@ def _dribble(rushing: bool, dribbling: int, ticks: int = 60):
     state["players"][me].update(position=(80.0, 10.0), velocity=(0.45, 0.0), has_ball=True, dribbling=dribbling, speed=16)
     state["players"]["team_b_4"].update(position=(84.8, 10.0), velocity=(-0.6, 0.0) if rushing else (0.0, 0.0))
     state["ball"].update(position=(80.0, 10.0), velocity=(0.45, 0.0), carrier_id=me, possession="team_a", path=[], height=0.0)
-    source, out = compile_tactic("formation: 4-3-3\nteam: {dribbling: more}"), []
+    source, out = _intent("formation: 4-3-3\nteam: {dribbling: more}"), []
     for tick in range(100, 100 + ticks):
         sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
         sandbox.compile(me, source)
@@ -398,7 +406,7 @@ def test_nobody_shoots_from_his_own_half():
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
-    source = compile_tactic("formation: 4-3-3\nteam: {long_shots: often, shooting: shoot_early}\nplayers: {LB: {shooting: more}, LCM: {shooting: more}}")
+    source = _intent("formation: 4-3-3\nteam: {long_shots: often, shooting: shoot_early}\nplayers: {LB: {shooting: more}, LCM: {shooting: more}}")
     for me, x, y in (("team_a_1", 35.0, 5.0), ("team_a_1", 50.0, 5.0), ("team_a_5", 55.0, 45.0), ("team_a_5", 66.0, 34.0)):
         state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
                                          "position": (1.0 if t == "team_a" else 104.0, 34.0) if i == 0 else (30.0 if t == "team_a" else 80.0, 4.0 + 6.0 * i)}
@@ -428,7 +436,7 @@ def _shape_after_a_loss(right_back_x: float, who=(5, 6, 7), team="", centre_back
     state["players"]["team_b_6"]["has_ball"] = True
     state["players"]["team_b_6"]["position"] = (ball_x, 34.0)
     state["ball"].update(position=(ball_x, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_6", possession="team_b", path=[], height=0.0)
-    out, source = {}, compile_tactic(f"formation: 4-3-3\nformation_without_ball: 4-3-3\n{team}")
+    out, source = {}, _intent(f"formation: 4-3-3\nformation_without_ball: 4-3-3\n{team}")
     for i in who:
         sandbox, me = RestrictedPythonSandbox(timeout_ms=500.0), f"team_a_{i}"
         sandbox.compile(me, source)
@@ -469,7 +477,7 @@ def test_the_number_ten_waits_between_the_lines():
     state["players"]["team_a_7"]["has_ball"] = True
     state["ball"].update(position=(58.0, 40.0), velocity=(0.0, 0.0), carrier_id="team_a_7", possession="team_a", path=[], height=0.0)
     sandbox, x, y = RestrictedPythonSandbox(timeout_ms=500.0), 81.0, 36.0
-    sandbox.compile("team_a_6", compile_tactic("formation: 4-2-3-1"))
+    sandbox.compile("team_a_6", _intent("formation: 4-2-3-1"))
     for tick in range(100, 300):
         state["players"]["team_a_6"]["position"] = (x, y)
         state.update(my_team="team_a", my_player_id="team_a_6", tick=tick, ticks_remaining=10700, restart_kicker=None, restart=None, substitutions=None)
@@ -491,7 +499,7 @@ def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, forma
                                      "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
     state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession=carrier[:6], path=[], height=0.0)
     pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
-    sandbox.compile(pid, compile_tactic(f"formation: {formation}\n{more}"))
+    sandbox.compile(pid, _intent(f"formation: {formation}\n{more}"))
     for tick in range(start, start + ticks):
         state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
         result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
@@ -562,7 +570,7 @@ def test_a_hurt_player_asks_for_his_change():
                                      "injury_severity": "none", "position": (10.0 + 8.0 * i, 34.0)} for t in ("team_a", "team_b") for i in range(11)}
     state["players"]["team_a_1"]["injury_severity"] = "minor"
     bench = {"left": 5, "used": 0, "windows": 3, "bench": [{**{k: v for k, v in man.items() if isinstance(v, (int, float))}, "id": "team_a_12", "role": "DEF"}]}
-    source, me = compile_tactic("formation: 4-3-3"), "team_a_1"
+    source, me = _intent("formation: 4-3-3"), "team_a_1"
     state.update(my_team="team_a", my_player_id=me, tick=3000, ticks_remaining=7800, restart_kicker="team_b_3", substitutions=bench,
                  restart={"type": "throw_in", "team": "team_b", "spot": (50.0, 0.0)})
     sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
@@ -620,7 +628,7 @@ def _carrier_near_a_line(spot, velocity, dribbling=12):
     state["ball"].update(position=spot, velocity=velocity, carrier_id=pid, possession="team_a", path=[], height=0.0)
     state.update(restart_kicker=None, restart=None, my_team="team_a", my_player_id=pid, tick=300, ticks_remaining=10500)
     sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
-    sandbox.compile(pid, compile_tactic("formation: 4-3-3"))
+    sandbox.compile(pid, _intent("formation: 4-3-3"))
     result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
     assert result.status.name == "SUCCESS", result.error_message
     return result.action
@@ -630,3 +638,18 @@ def _carrier_near_a_line(spot, velocity, dribbling=12):
 def test_a_man_running_at_a_line_does_not_take_the_ball_over_it(spot, velocity, axis):
     action = _carrier_near_a_line(spot, velocity)
     assert type(action).__name__ != "Move" or getattr(action, axis) <= 0.05
+
+
+@pytest.mark.parametrize("ball, has_ball, most", [((60.0, 10.0), False, 0.05), ((30.5, 34.0), True, 1.0)])
+def test_nobody_starts_or_stops_with_all_he_has_unless_it_matters(ball, has_ball, most):
+    scope: dict = {}
+    text = BASE.read_text(encoding="utf-8")
+    from src.foundation.action import Hold, Move
+    exec("from src.foundation.action import Hold, Move\n" + text[text.index("def at_ease("):text.index("def think(")], scope)
+    me = {"has_ball": has_ball, "position": (30.0, 34.0), "velocity": (0.0, 0.0), "speed": 14}
+    state = {"ball": {"position": ball}}
+    start = scope["at_ease"](Move(dx=1.0, dy=0.0, speed=0.5), state, me)
+    assert start.dx == 1.0 and (start.speed <= most and start.speed < 0.5 if not has_ball else start.speed == 0.5)
+    assert scope["at_ease"](Move(dx=1.0, dy=0.0, speed=1.0), state, me).speed == 1.0, "a sprint is a sprint"
+    stop = scope["at_ease"](Hold(), state, {**me, "velocity": (0.3, 0.0)})
+    assert has_ball or type(stop) is Move and 0.2 < stop.speed * 0.865 < 0.3

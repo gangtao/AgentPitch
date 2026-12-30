@@ -131,6 +131,36 @@ def plan_now(game_state, team):
 
 
 def decide(game_state, player_state, history):
+    return at_ease(think(game_state, player_state, history), game_state, player_state)
+
+
+def at_ease(action, game_state, player_state):
+    """Nobody who is not in a hurry starts, stops or turns with all he has: he lets his legs run on into the new way.
+
+    In tracked matches one change of pace in a hundred is harder than 2.6 metres per second and second. A sprint, the ball
+    at his feet or close to him, or a man he must not lose: then he does it as hard as he can.
+    """
+    if player_state["has_ball"] or not isinstance(action, (Move, Hold)) or isinstance(action, Move) and (action.touch or action.speed > 0.8):
+        return action
+    ball, pos, v = game_state["ball"]["position"], player_state["position"], player_state["velocity"]
+    near = ((ball[0] - pos[0]) ** 2 + (ball[1] - pos[1]) ** 2) ** 0.5
+    most = 0.55 + 0.0225 * player_state["speed"]       # his top speed, metres in a tick
+    wish = (0.0, 0.0)
+    if isinstance(action, Move):
+        m = (action.dx ** 2 + action.dy ** 2) ** 0.5 + 0.0001
+        wish = (action.dx / m * action.speed * most, action.dy / m * action.speed * most)
+    x, y = wish[0] - v[0], wish[1] - v[1]
+    change = (x * x + y * y) ** 0.5
+    pace = action.speed if isinstance(action, Move) else 0.0
+    push = 0.02 + 0.08 * max(0.0, pace - 0.4) + 0.05 * max(0.0, 1.0 - near / 8.0)
+    if change <= push:
+        return action
+    x, y = v[0] + x * push / change, v[1] + y * push / change
+    m = (x * x + y * y) ** 0.5
+    return Move(dx=x / m, dy=y / m, speed=min(1.0, m / most)) if m > 0.02 else Hold()
+
+
+def think(game_state, player_state, history):
     f = game_state["field"]
     W, H = f["width"], f["height"]
     team, me_id = game_state["my_team"], game_state["my_player_id"]
