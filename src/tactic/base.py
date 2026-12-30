@@ -892,7 +892,9 @@ def decide(game_state, player_state, history):
             give("up", lambda q, p: p["speed"] - 0.3 * air(p) + {"ST": 6.0, "WG": 4.0}.get(line_of(q), 0.0) if p["role"] == "FWD" else -99.0)
         # The goal area belongs to the men who guard it: the near post, where most corners come in low, first. A forward who can head
         # stands there, he is the least used to marking.
-        for job in (("post", "front") if zonal < 0.3 else ("post", "front", "back") if zonal < 0.8 else ("post", "front", "back", "gate", "far"))[:2 if few else 9]:
+        # Do they come with so many that one would be free? Then the third of these takes a man: better than to guard a place next to him.
+        enough = len(men) - len(out) - 3 - (len(men) > 5) >= len(coming)
+        for job in (("post", "front") if zonal < 0.3 or zonal < 0.8 and not enough else ("post", "front", "back") if zonal < 0.8 else ("post", "front", "back", "gate", "far"))[:2 if few else 9]:
             if job == "post":
                 give(job, lambda q, p: air(p) + (5.0 if p["role"] == "FWD" else 0.0))
             else:
@@ -905,6 +907,9 @@ def decide(game_state, player_state, history):
         outside = sorted([(dist(o["position"], (own_x, gy)), q, o) for q, o in theirs if q != kicker and q not in [x[1] for x in coming + close] and adv(o["position"]) < 0.27], key=lambda x: x[:2])
         for _, q, o in coming:
             give("man", lambda k, p: 0.8 * min(air(p), air(o) + 2.0) + near_him(k, p, o, 0.35), q)
+        # A ball over everybody comes down at the far post: that is worse than a shot from outside, so it comes first.
+        if len(out) < len(men) and 0.3 <= zonal < 0.8 and not few:
+            give("far", lambda q, p: air(p) - 0.1 * dist(p["position"], at(0.05, gy)))
         for _, q, o in outside[1:]:
             give("watch", lambda k, p: near_him(k, p, o, 0.5) - 0.4 * air(p), q)
         n = 0
@@ -947,12 +952,12 @@ def decide(game_state, player_state, history):
                 return there(30.0 + 7.0 * (n % 2) if not ups else W * (1.0 - ups[-1][0]) + 9.0, 8.0 - 14.0 * (n % 2) if not ups else 0.0)
             # They start away from where they want the ball, not all at once, and not all in the same direction: the near post first, he
             # has the shortest ball; the far post round the back; the late one when the others have made room. They have three such plans.
-            starts, ends, when = {"near": (((11.0, 0.0), (13.5, 1.0), (10.0, -3.0)), ((5.0, 5.5), (5.5, 4.5), (5.0, 4.0)), 3),
-                                  "spot": (((13.0, -4.0), (14.5, 0.0), (11.0, 3.0)), ((8.5, 0.5), (8.0, 1.0), (7.0, 2.5)), 7),
-                                  "far": (((11.5, -2.0), (15.0, -1.5), (9.0, -6.5)), ((8.0, -6.5), (8.5, -6.0), (8.5, -3.5)), 6),
+            starts, ends, when = {"near": (((10.0, 1.0), (12.5, 3.0), (9.0, -1.5)), ((5.0, 5.5), (5.5, 4.5), (5.0, 4.0)), 3),
+                                  "spot": (((11.5, -3.5), (13.0, 0.0), (9.5, 4.0)), ((8.5, 0.5), (8.0, 1.0), (7.0, 2.5)), 7),
+                                  "far": (((9.5, -7.5), (12.0, -5.0), (8.0, -8.0)), ((8.0, -6.5), (8.5, -6.0), (8.5, -3.5)), 6),
                                   "keeper": (((3.2, 1.0), (3.0, 0.0), (3.4, 2.0)), ((2.6, 0.3), (2.6, -0.5), (3.0, 1.0)), 0),
-                                  "late": (((17.5, 1.0), (16.5, -3.0), (16.0, 3.5)), ((11.0, 1.5), (10.5, 0.0), (10.0, -2.0)), 10),
-                                  "middle": (((12.0, -6.5), (16.0, 1.5), (13.0, 0.0)), ((7.0, -2.0), (7.5, -1.5), (8.0, 0.0)), 5),
+                                  "late": (((15.5, 1.5), (15.0, -7.5), (14.5, 1.0)), ((11.0, 1.5), (10.5, 0.0), (10.0, -2.0)), 10),
+                                  "middle": (((7.5, -3.5), (8.5, -1.5), (12.0, -4.0)), ((7.0, -2.0), (7.5, -1.5), (8.0, 0.0)), 5),
                                   "edge": (((20.0, -1.0), (19.0, 3.0), (21.0, -4.0)), None, 0), "short": (((19.0, 15.0), (21.0, 11.0), (17.0, 17.0)), None, 0),
                                   "wide": (((23.0, -13.0), (22.0, -9.0), (25.0, -15.0)), None, 0)}[job]
             which = int(3.0 * scatter(CORNER["since"] * 7919 + 5))
@@ -1012,7 +1017,8 @@ def decide(game_state, player_state, history):
                 return stroll(t)
             # Where does it come down to his head? If that is near where he is going anyway, there he goes.
             falls = [(x, y) for n, (x, y, z) in enumerate(path) if n > 1 and z < 2.3 and path[n - 1][2] > z]
-            if falls and dist(t, falls[0]) < 5.0 and job != "keeper":
+            # Two go for it. The others would only be in their way: they end their run, and one of them has the ball that is flicked on.
+            if falls and dist(t, falls[0]) < 5.0 and job != "keeper" and len([1 for q, p in mates if dist(p["position"], falls[0]) < dist(pos, falls[0])]) < 2:
                 t = falls[0]
             return go(t, 1.0) if dist(pos, t) > 0.8 else Hold()
         if attacking or gone > 60:

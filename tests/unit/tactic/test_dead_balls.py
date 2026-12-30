@@ -146,3 +146,11 @@ def test_a_long_goal_kick_is_not_awaited_in_front_of_the_own_goal():
 
     long, short = ours("players: {goalkeeper: {distribution: long}}"), ours("")
     assert sum(long[:4]) / 4 > sum(short[:4]) / 4 + 5
+
+
+def test_nobody_is_free_at_the_far_post():
+    """With as many attackers in the box as the usual tactic sends, each of them has somebody near him."""
+    places = _wait("corner_kick", (105.0, 0.0), seconds=7.0)
+    ours, theirs = _team(places, "team_a").values(), _team(places, "team_b").values()
+    free = [p for p in ours if p[0] < 14 and abs(p[1]) < 12 and min(math.dist(p, q) for q in theirs) > 3.5]
+    assert not free
