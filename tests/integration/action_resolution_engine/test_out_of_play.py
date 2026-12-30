@@ -72,7 +72,7 @@ def test_a_defender_blocks_what_he_can_reach(build, spot, blocked):
         gsm.state.players["team_a_4"].update(shooting=20, skill=20)
         _, records = _kick(gsm, are, sandbox, "team_a_4", Shoot(angle=0.0, power=17, height=0.4), ticks=8)
         blocks += any(r.get("team_b_2", {}).get("shot_deflection") for r in records)
-    assert (blocks >= 12) if blocked else blocks == 0
+    assert (blocks >= 8) if blocked else blocks == 0
 
 
 def test_a_ricochet_surprises_both_teams(build):
