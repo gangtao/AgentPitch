@@ -821,10 +821,10 @@ class ActionResolutionEngine:
         return self._sim_float("tackle_blocked_floor", 0.15)
 
     def _tackle_block_speed_min(self) -> float:
-        return self._sim_float("tackle_block_speed_min", 1.0)
+        return self._sim_float("tackle_block_speed_min", 0.4)
 
     def _tackle_block_speed_max(self) -> float:
-        return self._sim_float("tackle_block_speed_max", 3.0)
+        return self._sim_float("tackle_block_speed_max", 1.2)
 
     def _gk_block_speed_factor(self) -> float:
         return self._sim_float("gk_block_speed_factor", 0.4)
@@ -1838,7 +1838,7 @@ class ActionResolutionEngine:
                 else:
                     tackle_records[tackler_id] = {"action": "Tackle", "result": "no_op_carrier_changed"}
             elif draw < controlled_prob + blocked_prob:
-                # BLOCKED: ball squirts loose with random velocity. Skip if
+                # BLOCKED: he gets a foot to it and it rolls away, at 4 to 12 m/s. Skip if
                 # the target no longer has the ball.
                 if self.gsm.state.ball["carrier_id"] == target_id:
                     self.gsm.transfer_possession(target_id, None)
@@ -1847,10 +1847,13 @@ class ActionResolutionEngine:
                     speed_draw = hash_01(self.gsm.seed, tick, tackler_id, "tackle_block_speed")
                     angle_draw = hash_01(self.gsm.seed, tick, tackler_id, "tackle_block_angle")
                     speed = speed_min + speed_draw * (speed_max - speed_min)
-                    angle = angle_draw * 2.0 * 3.14159265358979
-                    import math as _m
+                    # The ball goes where the foot was going, more or less, not back through the man.
+                    way = tackler.get("velocity") or (0.0, 0.0)
+                    if math.hypot(*way) < 0.1:
+                        way = (target_pos[0] - tackler["position"][0], target_pos[1] - tackler["position"][1])
+                    angle = math.atan2(way[1], way[0]) + math.radians(160.0) * (angle_draw - 0.5)
                     angle = self.physics.deflection(target_pos, angle, tackler_id, tick)
-                    self.gsm.update_ball_velocity((_m.cos(angle) * speed, _m.sin(angle) * speed))
+                    self.gsm.update_ball_velocity((math.cos(angle) * speed, math.sin(angle) * speed))
                     # Tackler deflected the ball — they're the last toucher
                     # for OOB-restart attribution.
                     self._last_touching_team = tackler["team"]
