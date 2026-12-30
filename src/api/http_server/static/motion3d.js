@@ -179,6 +179,9 @@ window.Motion3D = (function () {
       return corners[corners.length - 1][1];
     }
 
+    // The referee and his assistants, see _addCrew() in app.js.
+    const OFFICIALS = "official_", official = (pid) => String(pid).startsWith(OFFICIALS);
+
     function index(ticks) {
       if (ticks === source && ticks.length === count) return;
       if (ticks !== source) state = {};
@@ -190,6 +193,13 @@ window.Motion3D = (function () {
         const t = ticks[i], at = t.player_positions || {};
         for (const a of t.actions || []) {
           const d = a.details || {}, pid = a.player_id, tick = t.tick;
+          if (d.restart_type && (d.foul || d.offside) && at[OFFICIALS + 0]) {
+            // The whistle: he points to where the free kick goes, or holds up the card; the assistant has seen the offside.
+            const spot_ = d.restart_spot || d.position || t.ball_position, right_ = spot_[0] > at[OFFICIALS + 0][0] ? 1 : -1;
+            add(OFFICIALS + 0, d.card ? { kind: "card", tick: tick + 26, to: 18, card: d.card === "yellow" ? 1 : 2 } : { kind: "point", tick: tick + 5, to: 14, right: right_ });
+            const flag = [1, 2].map((k) => OFFICIALS + k).filter((id) => at[id]).sort((a, b) => Math.abs(at[a][0] - spot_[0]) - Math.abs(at[b][0] - spot_[0]))[0];
+            if (d.offside && flag) add(flag, { kind: "card", tick: tick + 2, to: 24 });
+          }
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
           if (d.fouled_player) add(d.fouled_player, { kind: "fall", tick, to: 26 });
           if (d.knocked) {
@@ -202,6 +212,7 @@ window.Motion3D = (function () {
           if (d.goal_scored) {
             // Arms up for the scorer, his team-mates a little later, hanging heads for the others.
             for (const other of Object.keys(at)) {
+              if (official(other)) continue;
               add(other, side(other) !== d.goal_scored ? { kind: "gloom", tick: tick + (other === pid ? 17 : 4), to: other === pid ? 29 : 42 }
                 : { kind: "joy", tick: tick + (other === d.scored_by ? 1 : 3 + (other.charCodeAt(other.length - 1) % 5)), to: 42,
                     scorer: other === d.scored_by });
@@ -320,7 +331,7 @@ window.Motion3D = (function () {
       const me = spots[pid], team = String(pid).slice(0, 6);
       let near = 1.05, other = null;
       for (const id in spots) {
-        if (id.slice(0, 6) === team) continue;
+        if (id.slice(0, 6) === team || official(id) || official(pid)) continue;
         const d = Math.hypot(spots[id].x - me.x, spots[id].y - me.y);
         if (d < near) { near = d; other = spots[id]; }
       }
@@ -345,7 +356,7 @@ window.Motion3D = (function () {
       const side = String(pid).slice(0, 6), theirs = owner && owner !== side;
       // Who stands in the way of a man with the ball never takes his eyes off it: he goes sideways and backwards.
       // A keeper does so whenever the ball can come at his goal.
-      const goalie = keeper(pid), watches = goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
+      const goalie = keeper(pid), watches = official(pid) ? speed < 4.5 : goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
       let want = looking + angle(looking, moving) * clamp((speed - (watches ? 3 : 1.6)) / 1.8, 0, 1);
       if (act && act.aim && off > -6 && off < 3 && (act.kind === "kick" || act.kind === "throw")) {
         want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
@@ -503,6 +514,8 @@ window.Motion3D = (function () {
         tumble: () => curve([[0, 0], [3.5, 1], [11, 1], [18, 0]], off),
         stumble: () => curve([[-0.5, 0], [1.8, 1], [4, 0.8], [8, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
+        point: () => curve([[-3, 0], [0, 1], [9, 1], [14, 0]], off),
+        card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         joy: () => curve([[0, 0], [4, 1], [36, 1], [42, 0]], off),
         gloom: () => curve([[0, 0], [8, 1], [act.to - 6, 1], [act.to, 0]], off),
       }[act.kind]();
@@ -628,6 +641,11 @@ window.Motion3D = (function () {
         for (const i of [0, 1]) limbs(legs, i, w * (1 - hop), { thigh: 0.3, knee: 0.6 });
         out.lift = (act.scorer ? 0.3 : 0.16) * hop * w * (1 - walk);
         blend(out, "lean", -0.08, w);
+      } else if (act.kind === "point") {
+        limbs(arms, act.right * Math.cos(st.heading) > 0 ? 0 : 1, w, { up: 1.35, elbow: 0.05, out: 0.55 });
+      } else if (act.kind === "card") {
+        limbs(arms, 1, w, { up: 3.0, elbow: 0.05, out: 0 });
+        if (w > 0.2) out.card = act.card;
       } else if (act.kind === "gloom") {
         for (const i of [0, 1]) limbs(arms, i, w * (1 - run), { up: -0.35, elbow: 1.5, out: 0.55 });      // hands on his hips
         out.nod = 0.8 * w;
