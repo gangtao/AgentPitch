@@ -11,6 +11,7 @@ from src.core.game_state_manager import GameStateManager
 from src.foundation.action import Clear, Hold, Shoot
 from src.foundation.action_resolution_engine import ActionResolutionEngine
 from src.foundation.action_resolution_engine.engine import expected_goals
+from src.foundation.action_resolution_engine.set_pieces import way_out
 from src.foundation.config_models import (
     MatchConfig, MatchParams, OutputConfig, PlayerConfig, SimulationConfig, TeamConfig,
 )
@@ -100,7 +101,20 @@ class TestWalkInRestart:
         gsm.state.players["team_a_1"]["position"] = (sx + 0.5, sy)
         out = are.resolve_tick(2, [])
         assert out["team_a_1"]["engine_move"] == "restart_retreat"
-        assert gsm.state.players["team_a_1"]["position"][0] > sx + 0.5
+        assert gsm.state.players["team_a_1"]["position"][0] < sx + 0.5      # towards his own goal, not on past the ball
+
+    @pytest.mark.parametrize("dx, dy", [(0.0, 0.0), (6.0, 0.0), (6.0, -3.0), (0.0, 7.0), (-5.0, 2.0)])
+    @pytest.mark.parametrize("home", [1.0, -1.0])
+    def test_the_way_out_leads_out_and_home(self, dx, dy, home):
+        """Nobody keeps his distance by running on towards the other goal (free kick after an offside)."""
+        x, y = dx, dy
+        for _ in range(200):
+            if math.hypot(x, y) >= 9.15:
+                break
+            step = way_out(x, y, home)
+            x, y = x + 0.5 * step[0], y + 0.5 * step[1]
+        assert math.hypot(x, y) >= 9.15
+        assert x * home >= min(dx * home, 0.0) - 3.0
 
     def test_time_limit_places_the_taker(self, build):
         gsm, are, _ = build(restart_walk_max_ticks=3)
