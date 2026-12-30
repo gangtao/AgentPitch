@@ -1,6 +1,7 @@
 """The 3D view turns a recording into poses (issue: players that move like players)."""
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -714,3 +715,116 @@ def test_the_referee_shows_advantage_with_both_arms_and_the_fouled_man_may_stay_
     ticks[20]["actions"] = [{**_act("team_b_4", "Tackle", fouled_player="team_a_9", advantage="played", kept_his_feet=True), "result": "foul"}]
     seen = _played(ticks, 10, 40, "() => [41, 30, 0]", "(f) => [Math.min(...f.players.official_0.pose.arms.map((a) => a.up)), f.players.team_a_9.pose.low || 0]")
     assert max(s[0] for s in seen) > 1.2 and max(s[1] for s in seen) < 0.5
+
+
+def _jerk(track):
+    """The largest change of speed, in m/s², of a point given at every quarter of a tick."""
+    return max(math.dist([2 * v for v in b], [u + w for u, w in zip(a, c)]) * 1600 for a, b, c in zip(track, track[1:], track[2:]))
+
+
+@pytest.mark.parametrize("high", [2.2, 2.5])
+def test_a_jump_has_one_path_from_the_crouch_to_the_landing(high):
+    """He leaves the ground as fast as the jump needs and flies straight on: his hips are never thrown."""
+    ticks = [_tick(n, 40.0 + 0.4 * n, ball=(40.0 + 0.4 * 22 + 0.3, 30.2)) for n in range(45)]
+    for t in ticks:
+        t["player_positions"] = {"team_a_9": t["player_positions"]["team_a_9"]}
+        t["ball_height"] = high
+    ticks[22]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=high)]
+    hips = _played(ticks, 8, 40, "() => [49.1, 30.2, %f]" % high, "(f, bone) => bone('team_a_9', 'pelvis', [0, 0, 0.96])")
+    assert _jerk(hips) < 60
+    # In the air his way over the grass is straight and even.
+    air = hips[52:61]
+    assert max(math.hypot(a[0] - 2 * b[0] + c[0], a[1] - 2 * b[1] + c[1]) for a, b, c in zip(air, air[1:], air[2:])) < 0.02
+
+
+def test_winning_the_ball_and_playing_it_at_once_is_one_swing():
+    """What the recording writes down as two things within a moment is one movement of the leg."""
+    ticks = [_tick(n, 40.0, ball=(40.6, 30.1)) for n in range(40)]
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [40.0, 30.0], "team_b_4": [41.4, 30.0]}
+        t["ball_position"] = [40.6 + 1.2 * max(0, n - 20), 30.1]
+        t["ball_possession"] = "team_b" if n < 19 else "team_a"
+    ticks[19]["actions"] = [{**_act("team_a_9", "Tackle"), "result": "controlled"}]
+    ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=[55.0, 30.0])]
+    legs = _played(ticks, 10, 28, "(t) => [40.6 + 1.2 * Math.max(0, t - 20), 30.1, 0]", "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)")
+    assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 300
+
+
+def _alone(speeds):
+    """team_a_9 alone, `speeds` in metres a tick along the pitch; the ball lies far away."""
+    x, ticks = 40.0, []
+    for n, speed in enumerate(speeds):
+        x += speed
+        ticks.append(_tick(n, x, ball=(95.0, 34.0)))
+        ticks[-1]["player_positions"] = {"team_a_9": [x, 30.0]}
+        ticks[-1]["ball_possession"] = None
+    return ticks
+
+
+FAR = "() => [95, 34, 0]"
+BODY = """(f, bone) => { const p = f.players.team_a_9, feet = ['footL', 'footR'].map((b, i) => bone('team_a_9', b, [0, i ? 0.095 : -0.095, 0.08]));
+    const hip = bone('team_a_9', 'pelvis', [0, 0, 0.96]), head = bone('team_a_9', 'head', [0, 0, 1.7]);
+    return { hip: hip[2], foot: (feet[0][2] < feet[1][2] ? feet[0] : feet[1])[0] - hip[0], leans: head[0] - hip[0], heading: p.pose.heading }; }"""
+
+
+def _mean(frames, key):
+    return sum(f[key] for f in frames) / len(frames)
+
+
+def test_he_brakes_with_his_feet_in_front_of_him_and_his_hips_down():
+    even, stop = [0.7] * 60, [0.7 - 0.065 * max(0, min(10.7, n - 29)) for n in range(60)]
+    runs, brakes = (_played(_alone(v), 20, 38, FAR, BODY)[44:64] for v in (even, stop))
+    assert _mean(brakes, "foot") > 0.2, "the lower foot is in front of his hips"
+    assert _mean(brakes, "hip") < _mean(runs, "hip") - 0.06
+    assert min(f["leans"] for f in brakes) > -0.1, "the trunk stays up"
+
+
+def test_the_trunk_leads_when_he_sets_off():
+    frames = _played(_alone([min(0.8, 0.055 * max(0, n - 29)) for n in range(60)]), 20, 40, FAR, BODY)
+    assert frames[40]["leans"] > 0.15, "before the feet have gone anywhere"
+    assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.18, "the foot that pushes stays behind"
+
+
+def test_who_goes_back_the_way_he_came_turns_while_he_still_brakes():
+    speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - 29)) for n in range(70)]
+    frames = _played(_alone(speeds), 20, 50, FAR, BODY)
+    stands = 4 * (39 - 20) + 2          # about here he has stopped
+    assert abs(frames[stands]["heading"] - frames[0]["heading"]) > 0.9, "side-on by then"
+    assert abs(abs(frames[-1]["heading"] - frames[0]["heading"]) - math.pi) < 0.45, "and round soon after"
+
+
+def test_eleven_men_who_jog_side_by_side_do_not_look_like_one():
+    """How a man carries his arms and takes his steps is his own, and stays so."""
+    men, ticks = [f"team_a_{k}" for k in range(1, 11)], []
+    for n in range(80):
+        ticks.append(_tick(n, 0.0, ball=(95.0, 34.0)))
+        ticks[-1]["player_positions"] = {pid: [20.0 + 0.34 * n, 10.0 + 4 * k] for k, pid in enumerate(men)}
+        ticks[-1]["ball_possession"] = None
+    look = "(f) => Object.values(f.players).map((p) => p.pose.arms.map((a) => [a.elbow, a.out]))"
+    frames = _played(ticks, 10, 70, FAR, look)
+    mean = lambda part, k, j: sum(f[k][i][j] for f in part for i in (0, 1)) / len(part) / 2
+    for j, least in ((0, 0.35), (1, 0.12)):
+        early, late = ([mean(part, k, j) for k in range(10)] for part in (frames[:120], frames[120:]))
+        assert max(early) - min(early) > least
+        assert all(abs(a - b) < 0.35 * least for a, b in zip(early, late)), "not by chance from one moment to the next"
+
+
+def test_who_has_run_hard_is_out_of_breath():
+    """The same walk after half a minute of sprints, and after half a minute of walking."""
+    def walk(sprints):
+        x, ticks = 10.0, []
+        for n in range(360):
+            x += 0.12 if n >= 300 or not sprints else 0.75 if n % 60 < 45 else 0.2
+            ticks.append(_tick(n, x % 200, ball=(95.0, 34.0)))
+            ticks[-1]["player_positions"] = {"team_a_9": [x, 30.0]}
+            ticks[-1]["ball_possession"] = None
+        return _played(ticks, 330, 350, FAR, "(f) => { const p = f.players.team_a_9.pose; return { lean: p.lean, nod: p.nod }; }")
+    fresh, tired = walk(False), walk(True)
+    assert _mean(tired, "lean") > _mean(fresh, "lean") + 0.05 and _mean(tired, "nod") > _mean(fresh, "nod") + 0.03
+
+
+def test_no_function_is_too_long_for_the_browser_to_compile():
+    """V8 never makes fast code of a function above 60 KB of bytecode: that is some 45,000 characters here."""
+    source = re.sub(r"//.*", "", SOURCE)
+    long = {m[1]: len(m[0]) for m in re.finditer(r"^    function (\w+)\(.*?^    }$", source, re.S | re.M)}
+    assert "pose" in long and max(long.values()) < 38000, max(long, key=long.get)
