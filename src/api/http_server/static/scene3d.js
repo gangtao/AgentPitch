@@ -330,13 +330,16 @@ window.Scene3D = (function () {
   const BODY_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec2 aBone;
     layout(location = 3) in vec2 aWeight; layout(location = 4) in uint aKind;
-    uniform mat4 uView; uniform vec4 uBones[${BONES.length * 3}]; uniform float uHair; uniform float uTime; uniform float uSpeed;
+    uniform mat4 uView; uniform vec4 uBones[${BONES.length * 3}]; uniform float uHair; uniform float uTime; uniform float uSpeed; uniform vec2 uBuild;
     uniform float uHairline;
     out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind;
     ${HAIRLINE}
     void main() {
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
       if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
+      // Slender or strong: limbs and trunk are thinner or thicker, the shoulders further apart.
+      if (aKind != ${HAIR}u && aKind != ${BOOTS}u && aKind != ${SOLE}u && aKind != ${GLOVES}u) p += n * uBuild.x * smoothstep(1.50, 1.40, aPos.z) * (abs(aPos.y) < 0.165 && aPos.z > 0.88 ? 1.7 : 1.0);
+      if (aPos.z > 1.1 && aPos.z < 1.5 && (aBone.x == 2u || aBone.y == 2u)) p.y *= 1.0 + 5.4 * uBuild.y * smoothstep(1.1, 1.35, aPos.z);
       // Loose cloth moves with the speed.
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
@@ -928,15 +931,16 @@ window.Scene3D = (function () {
       const men = (p, looks) => {
         gl.bindVertexArray(ready.man.vao);
         players.forEach((one, i) => {
-          gl.uniform4fv(p.at.uBones, skeletons[i]);
+          const man = one.pose.man || { long: i % 5, beard: 0, heavy: 0, hair: one.hair, skin: one.skin };
+          gl.uniform4fv(p.at.uBones, skeletons[i]); gl.uniform2f(p.at.uBuild, 0.002 + 0.007 * man.heavy, one.pose.broad || 0);
           gl.uniform1f(p.at.uTime, time + i * 1.7); gl.uniform1f(p.at.uSpeed, one.pose.speed || 0);
-          gl.uniform1f(p.at.uHair, [0.006, 0.009, 0.015, 0.022, 0.011][(+one.number || i) % 5]);
-          gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.690, 1.706][(+one.number || i) % 5]);
+          gl.uniform1f(p.at.uHair, [0.006, 0.009, 0.015, 0.022, 0.011][man.long]);
+          gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.690, 1.706][man.long]);
           if (looks) {
-            const skin = rgb(one.skin || "#c08a68"), shirt = rgb(one.shirt), ink = rgb(one.ink), glove = one.gk ? [0.93, 0.95, 0.96] : skin;
-            const colours = [skin, shirt, rgb(one.shorts), rgb(one.socks), rgb(one.boots), rgb(one.hair), glove, ink, [0.12, 0.13, 0.14], one.gk ? shirt : skin];
+            const skin = rgb(man.skin || "#c08a68"), shirt = rgb(one.shirt), ink = rgb(one.ink), glove = one.gk ? [0.93, 0.95, 0.96] : skin;
+            const colours = [skin, shirt, rgb(one.shorts), rgb(one.socks), rgb(one.boots), rgb(man.hair), glove, ink, [0.12, 0.13, 0.14], one.gk ? shirt : skin];
             gl.uniform3fv(p.at.uColour, colours.flat()); gl.uniform3fv(p.at.uInk, ink);
-            gl.uniform1f(p.at.uBeard, [0, 0.45, 0.12, 0, 0.65, 0.22, 0][(+one.number || i) % 7]);
+            gl.uniform1f(p.at.uBeard, man.beard);
             gl.uniform4f(p.at.uCell, (i % 4) / 4, Math.floor(i / 4) / 8, 1 / 4, 1 / 8);
           }
           gl.drawElements(gl.TRIANGLES, ready.man.count, gl.UNSIGNED_SHORT, 0);

@@ -411,3 +411,26 @@ def test_the_foot_is_at_the_ball_when_a_dribbler_touches_it():
     gaps = _played(ticks, 10, 50, "(t) => [40 + 0.45 * t, 30, 0]", """(f, bone) => Math.min(...["L", "R"].map((s) => {
         const at = bone("team_a_9", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1]); }))""", carrier="team_a_9")
     assert min(gaps) < 0.2 and max(gaps) > 0.5, "he touches it, it runs ahead, he catches it up"
+
+
+def test_every_man_is_himself_and_stays_so():
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE)
+    men = json.loads(context.eval("""JSON.stringify([0, 1].map(() => Array.from({ length: 22 }, (_, i) => window.Motion3D.man("Red Lion " + i, i ? "MID" : "GK", 0))))"""))
+    assert men[0] == men[1]
+    for key in ("tall", "heavy", "step", "arms", "phase"):
+        assert len({m[key] for m in men[0]}) == 22, key
+    assert len({(m["skin"], m["hair"], m["long"], m["beard"]) for m in men[0]}) > 15
+    assert all(1.7 < m["tall"] < 1.95 and 0.9 <= m["step"] <= 1.1 for m in men[0])
+
+
+def test_nothing_shakes_when_a_man_changes_his_pace():
+    """The recording has ten places a second: what is worked out from them must not come in ten steps a second."""
+    x, ticks = 40.0, []
+    for n in range(80):
+        x += 0.35 + 0.15 * ((n // 7) % 3)
+        ticks.append(_tick(n, x, ball=(90.0, 30.0)))
+        del ticks[-1]["player_positions"]["team_b_4"]
+    head = _played(ticks, 10, 70, "() => [90, 30, 0]", '(f, bone) => bone("team_a_9", "head", [0, 0, 1.7])')
+    change = sorted(abs(a[0] - 2 * b[0] + c[0]) * 1600 for a, b, c in zip(head, head[1:], head[2:]))
+    assert change[-1] < 45, "m/s2"
