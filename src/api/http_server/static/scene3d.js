@@ -8,7 +8,7 @@
 window.Scene3D = (function () {
   "use strict";
 
-  const BODY = 1.8, THIGH = 0.44, SHIN = 0.44, HIP = 0.095, SHOULDER = 0.185;
+  const HIP = 0.095, SHOULDER = 0.185;
   const UPPER = 0.29, FORE = 0.26;
   const GOAL_DEPTH = 2.0, NEAR = 0.5, FAR = 700;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -20,18 +20,8 @@ window.Scene3D = (function () {
   // ── The body ─────────────────────────────────────────────────────
   // One man of 1.80 m, standing with his arms down: [ahead, right, up] from the ground
   // between his feet. Bones and the point each one turns around.
-  const BONES = ["pelvis", "spine", "chest", "head", "thighL", "shinL", "footL", "toeL", "thighR", "shinR", "footR", "toeR",
-                 "armL", "foreL", "handL", "armR", "foreR", "handR"];
+  const { BONES, REST, mul, skeleton } = window.Motion3D;
   const B = Object.fromEntries(BONES.map((name, i) => [name, i]));
-  const REST = {
-    pelvis: [0, 0, 0.96], spine: [0, 0, 1.05], chest: [0, 0, 1.2], head: [0, 0, 1.54],
-  };
-  for (const [side, s] of [["L", -1], ["R", 1]]) {
-    REST["thigh" + side] = [0, s * HIP, 0.96]; REST["shin" + side] = [0, s * HIP, 0.52];
-    REST["foot" + side] = [0, s * HIP, 0.08]; REST["toe" + side] = [0.12, s * HIP, 0.03];
-    REST["arm" + side] = [0, s * SHOULDER, 1.45]; REST["fore" + side] = [0, s * SHOULDER, 1.45 - UPPER];
-    REST["hand" + side] = [0, s * SHOULDER, 1.45 - UPPER - FORE];
-  }
 
   function bodyMesh() {
     const pos = [], bone = [], weight = [], kind = [], index = [];
@@ -297,74 +287,6 @@ window.Scene3D = (function () {
     return { pos: new Float32Array(pos), normal: new Float32Array(normal), bone: new Uint8Array(bone), index: new Uint16Array(index) };
   }
 
-  // ── Pose → bones ─────────────────────────────────────────────────
-  // Rotations are 3 columns: where the body's ahead, right and up point to.
-  const mul = (m, n) => {                 // m after n
-    const out = new Array(9);
-    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) out[c * 3 + r] = m[r] * n[c * 3] + m[3 + r] * n[c * 3 + 1] + m[6 + r] * n[c * 3 + 2];
-    return out;
-  };
-  const turned = (m, v) => [0, 1, 2].map((r) => m[r] * v[0] + m[3 + r] * v[1] + m[6 + r] * v[2]);
-  const yaw = (a) => [Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 1];          // to the right
-  const forward = (a) => [Math.cos(a), 0, -Math.sin(a), 0, 1, 0, Math.sin(a), 0, Math.cos(a)];      // bending forward
-  const sideways = (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];     // tipping to the right
-  // A limb that hangs down at rest, swung forward by `a` and out to the right by `o`.
-  const hanging = (a, o) => {
-    const down = [Math.sin(a), Math.cos(a) * Math.sin(o), -Math.cos(a) * Math.cos(o)];
-    const ahead = [Math.cos(a), -Math.sin(a) * Math.sin(o), Math.sin(a) * Math.cos(o)];
-    const right = [0, Math.cos(o), Math.sin(o)];
-    return [...ahead, ...right, -down[0], -down[1], -down[2]];
-  };
-
-  // The 3×4 matrices of all bones, row by row, for a man at p.x, p.y.
-  function skeleton(p, out) {
-    const pose = p.pose, size = (p.tall || BODY) / BODY;
-    const fallen = Math.min(1, Math.abs(pose.tipSide || 0) + Math.abs(pose.tipAhead || 0));
-    // The whole body: heading, leaning into a curve, lying on the ground.
-    const all = mul(yaw(pose.heading), mul(forward(pose.tipAhead || 0), sideways((pose.tipSide || 0) + (pose.sway || 0))));
-    const ground = [p.x, p.y, (pose.lift || 0) + 0.13 * fallen + 0.1 * Math.abs(Math.sin(pose.sway || 0))];
-    const place = {}, turn = {};
-    const set = (name, at, m) => { place[name] = at; turn[name] = m; };
-    const from = (name, v) => {           // a point given at rest, moved with a bone
-      const d = turned(turn[name], v.map((x, k) => x - REST[name][k]));
-      return place[name].map((x, k) => x + d[k]);
-    };
-    const lean = pose.lean || 0, twist = pose.twist || 0;
-    set("pelvis", [0, pose.shift || 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
-    set("spine", from("pelvis", REST.spine), mul(yaw((pose.pelvis || 0) * 0.4 + twist * 0.4), mul(forward(lean * 0.8), sideways(-(pose.tilt || 0) * 0.5))));
-    set("chest", from("spine", REST.chest), mul(yaw(twist), mul(forward(lean * 1.12), sideways(-(pose.tilt || 0) * 0.7))));
-    // The head stays level.
-    set("head", from("chest", REST.head), mul(yaw((pose.look || 0) + twist * 0.2), forward(0.35 * lean + (pose.nod || 0))));
-    ["L", "R"].forEach((side, i) => {
-      const leg = pose.legs[i], s = i ? 1 : -1;
-      const thigh = hanging(leg.thigh, leg.out || 0), shin = hanging(leg.thigh - leg.knee, leg.out || 0);
-      set("thigh" + side, from("pelvis", REST["thigh" + side]), thigh);
-      set("shin" + side, from("thigh" + side, REST["shin" + side]), shin);
-      // On the ground the foot stays where it is while the body turns and leans over it.
-      const flat = mul(sideways(-(leg.flat || 0) * (pose.sway || 0)), yaw(s * 0.12 + (leg.turn || 0)));
-      const foot = mul(flat, forward(leg.foot || 0));
-      set("foot" + side, from("shin" + side, REST["foot" + side]), foot);
-      // The toes stay flat while the heel is already up.
-      const bent = clamp(leg.foot || 0, 0, 0.55) * clamp(1.6 - Math.abs(leg.knee), 0, 1);
-      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(flat, forward((leg.foot || 0) - bent)));
-
-      const arm = pose.arms[i], round = yaw(twist), out_ = arm.out || 0, bend = 0.5 * lean;
-      const fore = arm.fore !== undefined ? arm.fore : arm.inward ? -arm.inward : out_ * 0.6;
-      set("arm" + side, from("chest", REST["arm" + side]), mul(round, hanging(arm.up - bend * 0.3, out_ * s)));
-      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, mul(yaw(-s * (arm.across || 0)), hanging(arm.up + arm.elbow - bend * 0.3, fore * s))));
-      set("hand" + side, from("fore" + side, REST["hand" + side]), mul(turn["fore" + side], forward(-0.12)));
-    });
-    BONES.forEach((name, i) => {
-      const m = mul(all, turn[name]), at = turned(all, place[name]).map((v, k) => v * size + ground[k]);
-      const rest = turned(m, REST[name]);
-      for (let r = 0; r < 3; r++) {
-        const o = i * 12 + r * 4;
-        out[o] = m[r] * size; out[o + 1] = m[3 + r] * size; out[o + 2] = m[6 + r] * size; out[o + 3] = at[r] - rest[r] * size;
-      }
-    });
-    return out;
-  }
-
   // ── Shaders ──────────────────────────────────────────────────────
   const COMMON = `#version 300 es
     precision highp float; precision highp int;`;
@@ -416,6 +338,7 @@ window.Scene3D = (function () {
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
       if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
       // Loose cloth moves with the speed.
+      float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
         float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
         p += n * loose * (0.004 + 0.0022 * uSpeed) * sin(uTime * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
@@ -425,8 +348,9 @@ window.Scene3D = (function () {
       vec4 r0 = uBones[a] * aWeight.x + uBones[b] * aWeight.y, r1 = uBones[a + 1] * aWeight.x + uBones[b + 1] * aWeight.y;
       vec4 r2 = uBones[a + 2] * aWeight.x + uBones[b + 2] * aWeight.y, h = vec4(p, 1.0);
       vPos = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
-      vPos.z = max(vPos.z, 0.004);
       vNormal = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
+      // Under a lifted thigh the shorts hang away from it.
+      vPos.z = max(vPos.z - 0.055 * hangs * max(0.0, -normalize(vNormal).z), 0.004);
       vRest = aPos; vRestN = n; vKind = aKind;
       gl_Position = uView * vec4(vPos, 1.0);
     }`;
