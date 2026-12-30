@@ -483,3 +483,21 @@ def test_a_man_on_his_way_does_not_stop_and_start_again():
         track.append(x)
     assert min(_speeds(track, (90.0, 30.0))) > 0.5, "far from the ball he walks on"
     assert min(_speeds(track, (47.0, 31.0))) < 0.3, "near it he is seen to do what was recorded"
+
+
+def test_who_runs_close_behind_another_leaves_room_for_the_legs():
+    ends = _pair(0.6, run=0.45)[-1]
+    front, behind = ends["team_a_9"], ends["team_b_4"]
+    assert front["x"] - behind["x"] > 0.68, "metres, 0.6 in the recording"
+    slow = _pair(0.6, run=0.1)[-1]
+    assert slow["team_a_9"]["x"] - slow["team_b_4"]["x"] < 0.64, "walking he may stand close"
+
+
+def test_a_runner_jumps_over_a_man_on_the_ground():
+    ticks = [_tick(n, 40.0, ball=(60.0, 30.0)) for n in range(70)]
+    for n, t in enumerate(ticks):
+        t["player_positions"].update({"team_b_4": [41.0, 30.0], "team_b_5": [40.0 + 0.5 * (n - 32), 30.0], "team_b_6": [40.0 + 0.5 * (n - 32), 34.0]})
+    ticks[20]["actions"] = [{**_act("team_b_4", "Tackle", fouled_player="team_a_9"), "result": "foul"}]
+    lifts = _played(ticks, 22, 50, "() => [60, 30, 0]", '(f) => ["team_b_5", "team_b_6"].map((id) => f.players[id].pose.lift)')
+    assert max(a for a, _ in lifts) > 0.2 and max(b for _, b in lifts) < 0.12
+    assert lifts[-1][0] < 0.12, "and he is down again"
