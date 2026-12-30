@@ -3219,9 +3219,11 @@ window.Motion3D = (function () {
     return clear(out, hip, above);
   }
 
+  const SHORT = 0.22;
+
   // The whole body at phase `p` of the left foot. `far` shortens the steps: 0 for a man who treads on the spot.
-  // `own` is what his steps have of their own, see man().
-  function gait(p, speed, way, crouch, far = 1, own = { step: 1, arms: 0, bounce: 1, lean: 0 }) {
+  // `own` is what his steps have of their own, see man(). `low`, 0 to 1: a defender's short steps, with bent knees.
+  function gait(p, speed, way, crouch, far = 1, own = { step: 1, arms: 0, bounce: 1, lean: 0 }, low = 0) {
     const ground = table(GROUND, speed), keys = table(SWING, speed), [share, , height, bounce] = ground;
     const [mid, much, elbow, close, wide, across] = table(ARMS, speed);
     const frac = (v) => v - Math.floor(v);
@@ -3229,11 +3231,13 @@ window.Motion3D = (function () {
     const aside = Math.abs(Math.sin(way));
     // Highest over the standing leg at a walk, between the steps at a run.
     const hip = height - crouch + bounce * own.bounce * mix(0.5, 1, far) * Math.cos(2 * TURN * (p - share / 2));
-    const legs = [], arms = [], on = [], over = [], width = mix(0.02, -0.035, run) + 0.07 * aside * (1 - fast);
+    const steps = own.step * (1 - SHORT * low), legs = [], arms = [], on = [], over = [];
+    // Stepping sideways he does not cross his legs: one foot goes, the other follows, and they are never closer than a boot.
+    const width = mix(mix(0.02, -0.035, run) + 0.07 * aside * (1 - fast), 0.09 + 0.26 * stride(speed, way) * steps * share * far * aside, low);
     for (const i of [0, 1]) {
       const q = frac(p + (i ? 0.5 : 0));
       on.push(q < share); over.push(q < share ? 0 : swung((q - share) / (1 - share), speed, 0.4) * mix(0.5, 1, far));
-      legs.push(gaitLeg(q, speed, way, i ? 1 : -1, hip, width, ground, keys, far, own.step));
+      legs.push(gaitLeg(q, speed, way, i ? 1 : -1, hip, width, ground, keys, far, steps));
     }
     // An arm swings with the opposite leg, a little later than it; the elbow opens behind the body and closes in front.
     const swings = (0.4 + 0.6 * Math.max(0, Math.cos(way))) * mix(0.35, 1, far) * (1 + 0.25 * own.arms);
@@ -3511,6 +3515,7 @@ window.Motion3D = (function () {
   // When the right foot plays the ball, in the phase of the stride: just before it comes down.
   const TOUCH = 0.44;
   // The hands on the hips.
+  const SIDE_ON = 0.8;
   const ON_HIPS = { up: -0.35, out: 0.72, elbow: 0.95, fore: -0.80, across: 0 };
 
   // How hard a man can get into a turn, in rad/s².
@@ -3559,10 +3564,11 @@ window.Motion3D = (function () {
 
   // ── Recording → poses ────────────────────────────────────────────
   // `ticks` are the recorded ticks in order; times are in ticks, `rate` ticks to a second.
-  function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "", lookOf = () => null } = {}) {
+  function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "", fieldOf = () => null, lookOf = () => null } = {}) {
     let source = null, count = 0, acts = {}, throws = [], holds = [], rests = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
     let shown = { now: -99, at: null, who: null }, slide = { now: -99, gap: [0, 0, 0] };    // where it was drawn last, and at whose feet
+    let men = {};                     // where everybody is recorded to be in this picture
     let downs = [];                   // who lay on the grass or was falling in the last picture, and where
     let state = {};                   // what has built up per player: heading, stride, speed
 
@@ -3960,6 +3966,26 @@ window.Motion3D = (function () {
                         x: other.x, y: other.y };
     }
 
+    // How much a man guards the one with the ball, 0 to 1: he is between him and the goal and does not rush at him. So
+    // does the whole back line when it drops. Also finds the side to which he opens his hips, `st.opens`.
+    function jockeys(pid, m, ball, away, looking, speed, st) {
+      const home = men[pid.slice(0, 6) + "_0"], [long, wide] = fieldOf() || [105, 68];
+      if (!st || !home || (ball[2] || 0) > 1.6) return 0;
+      const goal = [home.x < long / 2 ? 0 : long, wide / 2], back = Math.atan2(goal[1] - m.y, goal[0] - m.x);
+      const comes = m.vx * Math.cos(looking) + m.vy * Math.sin(looking), aside = m.vy * Math.cos(looking) - m.vx * Math.sin(looking);
+      const guards = clamp((-Math.cos(angle(looking, back)) + 0.1) / 0.4, 0, 1) * clamp((3 - comes) / 1.2, 0, 1) * clamp((away - 1.2) / 0.5, 0, 1);
+      const line = away < 9 ? 1 : clamp((34 - away) / 6, 0, 1) * clamp((-comes - 0.7) / 0.6, 0, 1);
+      if (guards * line < 0.05) return 0;
+      // The side he shows: he stands a little off the line to his goal and leaves the other side open, as a rule the one to
+      // the touchline. But who goes sideways opens to where he goes.
+      const to = Math.atan2(goal[1] - ball[1], goal[0] - ball[0]), off = (m.y - ball[1]) * Math.cos(to) - (m.x - ball[0]) * Math.sin(to);      // to the right of that line, for one who looks at the goal
+      const touch = Math.sign(Math.sin(angle(looking, ball[1] < wide / 2 ? -Math.PI / 2 : Math.PI / 2))) || 1, shown = clamp(off / 0.8, -1, 1);
+      const side = 0.9 * clamp(aside / 1.5, -1, 1) * clamp(speed / 1.5, 0, 1) + 0.7 * shown + 0.3 * touch * clamp(Math.abs(ball[1] - wide / 2) / 8, 0, 1);
+      if (!st.opens) st.opens = side < 0 ? -1 : 1;
+      else if (side * st.opens < -0.55) { if (st.now - st.opened > 9) { st.opens = -st.opens; st.opened = st.now; } }
+      return guards * line;
+    }
+
     function pose(pid, now, m, ball, close, owner) {
       const speed = Math.hypot(m.vx, m.vy);
       const mine = acts[pid] || [], self = man(whoOf(pid, now), roleOf(pid), tallOf(pid, now), lookOf(pid, now)), own = self.own;
@@ -3983,8 +4009,14 @@ window.Motion3D = (function () {
       // Not to and fro: what he has begun he keeps up for a moment.
       if (st && back !== st.back && speed < 3.6) { if (now > st.backs && now < st.backs + 8) back = st.back; else st.backs = now; }
       let want = back ? moving + Math.PI + clamp(angle(moving + Math.PI, looking), -0.6, 0.6) : moving + clamp(gap, -free, free);
+      const faces = goalie || official(pid) || !theirs ? 0 : jockeys(pid, m, ball, away, looking, speed, st);
+      // Side-on to the ball: he can go back, to the side and round with the other man without turning his feet first.
+      // Too fast for that he turns his hips the way they are open, and looks over his shoulder.
+      const drops = Math.abs(gap) > 1.1, quicker = faces > 0.4 && drops && speed > (st && st.runs ? 3.7 : 4.4);
+      if (faces > 0.4 && !quicker && (drops || speed < 2.4)) want = looking + st.opens * (away < 9 ? SIDE_ON : 1.15 * SIDE_ON);
+      if (quicker) want = moving + clamp(gap, -0.35, 0.35);
       // Standing he looks round before he turns his feet.
-      if (speed < 0.35) want = st && Math.abs(angle(st.heading, looking)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : looking;
+      if (speed < 0.35 && faces <= 0.4) want = st && Math.abs(angle(st.heading, looking)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : looking;
       if (act && act.aim && off > -6 && off < 3 && (act.kind === "kick" || act.kind === "throw")) {
         want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
       }
@@ -3996,9 +4028,9 @@ window.Motion3D = (function () {
       if (act && act.kind === "header" && off < 1 && away > 0.6) want = looking;
       if (act && (act.kind === "lunge" || act.kind === "slide") && act.ball && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
       const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [rested(), rested()], phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
-                             ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], aim: want, backs: -99,  speed });
+                             ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], aim: want, backs: -99, speed, opens: st ? st.opens : 0, opened: -99, low: 0 });
       st = st || (state[pid] = fresh());
-      st.back = back;
+      st.back = back; st.runs = quicker;
       // With the ball at his feet there is no direction to look for it: he faces the way he
       // goes, and when he stands he stays as he is.
       if (atFeet && !(act && (act.aim || act.kind === "joy"))) want = speed > 0.8 ? moving : st.heading;
@@ -4018,6 +4050,7 @@ window.Motion3D = (function () {
         st.ax += (m.ax - st.ax) * soft(2); st.ay += (m.ay - st.ay) * soft(2);
         st.speed += (speed - st.speed) * soft(1.2);
         st.touch += (touching - st.touch) * soft(1.5);
+        st.low += (faces * clamp((4.4 - speed) / 1, 0, 1) * clamp((11 - away) / 4, 0.35, 1) - st.low) * soft(2.5);
         st.set += ((goalie && watches ? clamp((30 - away) / 9, 0, 1) * clamp((4 - speed) / 2, 0, 1) : 0) - st.set) * soft(2.5);
         // Standing, half a turn takes him 0.6 s, with the ball nearly a second; at a run he needs a curve.
         // With the ball he turns with small quick steps, and the ball goes round before his shoulders do.
@@ -4038,14 +4071,14 @@ window.Motion3D = (function () {
         st.turning += (Math.abs(st.turn) - st.turning) * soft(2);
         const step = Math.min(2, Math.hypot(m.x - st.x, m.y - st.y));
         // Whoever turns on the spot takes small steps.
-        st.phase += (step + 0.30 * Math.max(0, st.turning - 0.4) * clamp(1 - speed / 1.5, 0, 1) * passed / rate) / (self.step * stride(st.speed, speed > 0.3 ? angle(st.heading, moving) : 0));
+        st.phase += (step + 0.30 * Math.max(0, st.turning - 0.4) * clamp(1 - speed / 1.5, 0, 1) * passed / rate) / (self.step * (1 - SHORT * st.low) * stride(st.speed, speed > 0.3 ? angle(st.heading, moving) : 0));
         st.phase -= Math.floor(st.phase);
         // The head follows the ball, as far as a neck turns, and the shoulders help. Far from it he looks round now and then.
         const to = angle(st.heading, looking), glance = now / rate / 5.5 + own;
         const round = away > 14 && speed < 5 && glance - Math.floor(glance) < 0.13 ? (to > 0 ? -0.8 : 0.8) : to;
         const eyes = clamp(round, -1.35, 1.35) * (away > 0.6 ? 1 : 0);
         st.look += (eyes - st.look) * soft(away < 6 ? 2.2 : 3.4);
-        const chest = away > 1 ? clamp(to, -1.5, 1.5) * (Math.abs(to) > 2.4 ? 0.1 : 0.36) * clamp(1.25 - speed / 7, 0.2, 1) : 0;
+        const chest = away > 1 ? clamp(to, -1.5, 1.5) * (Math.abs(to) > 2.4 ? (quicker ? 0.4 : 0.1) : 0.36) * clamp(1.25 - speed / 7, 0.2, 1) : 0;
         st.chest += (chest - st.chest) * soft(3);
         st.x = m.x; st.y = m.y;
       }
@@ -4064,9 +4097,9 @@ window.Motion3D = (function () {
       if (st.plant < 0.05 && plants > 0.05) st.foot = Math.abs(beside) > 0.35 * pull ? (beside < 0 ? 1 : 0) : (st.phase < 0.5 ? 0 : 1);
       if (!jumped && passed > 0) st.plant += (plants - st.plant) * (1 - Math.exp(-passed / 1.3));
       // Low when he is ready, brakes, turns hard or has the ball at his feet.
-      const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * Math.hypot(ahead, beside) * walk, 0, 0.09);
+      const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * Math.hypot(ahead, beside) * walk, 0, 0.09) + 0.11 * st.low;
       const way = v > 0.3 ? angle(st.heading, moving) : 0, far = clamp(1.25 * v / Math.max(0.2, stepping) - 0.1, 0, 1);
-      const moved = gait(st.phase, stepping, way, crouch, far, self);
+      const moved = gait(st.phase, stepping, way, crouch, far, self, st.low);
       const { legs, arms } = moved;
       // Standing: the weight on one leg for a few seconds, then on the other, breathing.
       const still = 1 - clamp((stepping - 0.1) / 0.7, 0, 1), turns = Math.sin(now / rate * 0.45 + own);
@@ -4075,13 +4108,13 @@ window.Motion3D = (function () {
       for (const i of [0, 1]) {
         // The leg without weight stands a little in front, its knee bent.
         const side = i ? 1 : -1, free = clamp(-side * weight, 0, 1);
-        const stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side, side * (0.035 + 0.035 * free + 0.6 * near) - 0.045 * weight, hip - ANKLE - 0.002);
+        const broad = Math.max(near, 0.2 * st.low), stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side, side * (0.035 + 0.035 * free + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], still);
         legs[i].foot *= 1 - still;
         moved.on[i] = moved.on[i] || still > 0.95;
         // Ready: the hands a little in front of the body, away from it.
-        const ready = near / 0.12 * (1 - run) * (0.35 + 0.65 * still);
-        for (const [key, value] of [["up", 0.05], ["elbow", 0.72], ["out", 0.24], ["across", 0.25]]) arms[i][key] = mix(arms[i][key], value + (key === "up" ? 0.02 * breath : 0), ready);
+        const ready = Math.max(near / 0.12 * (1 - run) * (0.35 + 0.65 * still), 0.8 * st.low);
+        for (const [key, value] of [["up", 0.05], ["elbow", 0.72 + 0.3 * st.low], ["out", 0.24 + 0.2 * st.low], ["across", 0.25]]) arms[i][key] = mix(arms[i][key], value + (key === "up" ? 0.02 * breath : 0), ready);
         arms[i].up += 0.015 * breath * still;
         // Sideways and braking he balances with them.
         arms[i].out += clamp(0.035 * Math.abs(beside) + 0.03 * Math.max(0, -ahead), 0, 0.45) * walk;
@@ -4107,7 +4140,7 @@ window.Motion3D = (function () {
         far(foot, 0.38, 0.95 * w); far(1 - foot, -0.10, 0.75 * w);
         for (const i of [0, 1]) { arms[i].out += 0.45 * w; arms[i].elbow = mix(arms[i].elbow, 0.9, 0.6 * w); }
       }
-      const lean = moved.lean + 0.9 * near * (1 - run);
+      const lean = moved.lean + Math.max(0.9 * near * (1 - run), 0.27 * st.low);
       // He looks at the ball: down at one that is near, and with it at his feet up again now and then.
       const down = Math.atan2(1.6 - ball[2], Math.max(0.5, away));
       const nod = atFeet ? 0.32 + 0.14 * Math.sin(now / rate * 1.3 + own) : clamp(0.62 * down, -0.7, 0.42);
@@ -4689,6 +4722,7 @@ window.Motion3D = (function () {
       const by = weights(fraction);
       for (const pid of Object.keys(ticks[idx].player_positions || {})) spots[pid] = spot(ticks, idx, by, pid);
       for (const pid in spots) drift(pid, now, spots[pid], pid === carrier);
+      men = spots;
       for (const pid in spots) {
         const m = spots[pid], pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
         // Not into the other man: his leg goes past him, his body does not.
@@ -7396,6 +7430,7 @@ const _motion = window.Motion3D.create({
   lookOf: (pid, tick) => _looks[_occupant(pid, tick)],
   whoOf: (pid, tick) => { const who = _occupant(pid, tick); return _playerNames[who] || who; },
   roleOf: (pid) => _slotRoles[pid.split("~")[0]] || "",
+  fieldOf: () => [FIELD_W, FIELD_H],
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };

@@ -453,6 +453,7 @@ const _motion = window.Motion3D.create({
   lookOf: (pid, tick) => _looks[_occupant(pid, tick)],
   whoOf: (pid, tick) => { const who = _occupant(pid, tick); return _playerNames[who] || who; },
   roleOf: (pid) => _slotRoles[pid.split("~")[0]] || "",
+  fieldOf: () => [FIELD_W, FIELD_H],
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };

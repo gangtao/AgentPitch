@@ -529,3 +529,21 @@ def test_a_team_file_can_say_how_he_looks():
     assert look('{build: "slim"}')["heavy"] < look('{build: "normal"}')["heavy"] < look('{build: "strong"}')["heavy"]
     assert look('{beard: true}')["beard"] > 0.5 and look('{hair: "none"}')["long"] != chance["long"]
     assert {k: v for k, v in given.items() if k in ("step", "phase", "tall")} == {k: chance[k] for k in ("step", "phase", "tall")}, "he moves as before"
+
+
+@pytest.mark.parametrize("pace, turned", [(0.28, False), (0.6, True)])
+def test_a_defender_drops_side_on_and_turns_his_hips_when_it_gets_too_fast(pace, turned):
+    ticks = []
+    for n in range(60):
+        x = 40.0 + pace * n
+        ticks.append({**_tick(n, x, ball=(x + 0.3, 20.0)), "ball_possession": "team_a",
+                      "player_positions": {"team_a_0": [5.0, 34.0], "team_b_0": [100.0, 34.0], "team_a_9": [x, 20.0], "team_b_4": [x + 3.0, 20.6]}})
+    turns = _played(ticks, 25, 50, f"(t) => [40.3 + {pace} * t, 20, 0]", """(f) => { const p = f.players.team_b_4, ball = Math.atan2(f.ball[1] - p.y, f.ball[0] - p.x);
+        const off = (a) => Math.abs(Math.atan2(Math.sin(a - ball), Math.cos(a - ball))); return [off(p.pose.heading), off(p.pose.heading + p.pose.twist + p.pose.look), p.pose.hip]; }""", carrier="team_a_9")
+    hips, eyes, height = (sorted(v)[len(turns) // 2] for v in zip(*turns))
+    if turned:
+        assert hips > 1.9, "he runs"
+        assert eyes < hips - 0.9, "and looks over his shoulder"
+    else:
+        assert 0.4 < hips < 1.2 and eyes < 0.5, "neither square to the ball nor with his back to it"
+        assert height < 0.84, "with bent knees"
