@@ -489,7 +489,7 @@ window.Motion3D = (function () {
 
   // ── Recording → poses ────────────────────────────────────────────
   // `ticks` are the recorded ticks in order; times are in ticks, `rate` ticks to a second.
-  function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "" } = {}) {
+  function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "", fieldOf = () => null } = {}) {
     let source = null, count = 0, acts = {}, throws = [], holds = [], rests = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
     let shown = { now: -99, at: null, who: null }, slide = { now: -99, gap: [0, 0, 0] };    // where it was drawn last, and at whose feet
@@ -1554,6 +1554,9 @@ window.Motion3D = (function () {
         }
         const act = (acts[carrier] || []).find((a) => a.kind === "header" && Math.abs(now - a.tick) < 1);
         if (act) at = ball;
+        // The rules say whether he has taken it over the line. As long as they do not, part of it is still on the paint.
+        const pitch = at !== ball && fieldOf();        // its length and width
+        if (pitch) at = [clamp(at[0], -0.1, pitch[0] + 0.1), clamp(at[1], -0.1, pitch[1] + 0.1), at[2]];
       }
       // Drawn at his foot and recorded under his body: once he has kicked it, it comes back to its path in a moment.
       const passed = now - aside.now, still = passed >= 0 && passed < 4;

@@ -444,3 +444,13 @@ def test_no_knee_snaps_when_a_leg_is_at_its_full_length():
     frames = _frames(ticks, [10 + k / 6 for k in range(360)], ball=(90.0, 30.0, 0.0))
     thigh = [f["players"]["team_a_9"]["pose"]["legs"][0]["thigh"] for f in frames]
     assert max(abs(a - 2 * b + c) * 3600 for a, b, c in zip(thigh, thigh[1:], thigh[2:])) < 600, "rad/s2"
+
+
+def test_the_ball_at_his_feet_is_not_drawn_beyond_a_line_it_has_not_crossed():
+    ticks = [_tick(n, 80.0 + 0.6 * n, ball=(80.0 + 0.6 * n, 30.0)) for n in range(34)]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8, fieldOf: () => [100, 60]});")
+    ahead = json.loads(context.eval("""(() => { const ticks = %s, out = [];
+        for (let n = 5; n < 34; n++) out.push(motion.frame(ticks, n, 0, [...ticks[n].ball_position, 0], "team_a_9").ball[0]);
+        return JSON.stringify(out); })()""" % json.dumps(ticks)))
+    assert 100.0 < max(ahead) <= 100.1 and ahead[10] > ticks[15]["ball_position"][0] + 0.3
