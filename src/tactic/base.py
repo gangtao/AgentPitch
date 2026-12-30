@@ -1428,8 +1428,8 @@ def decide(game_state, player_state, history):
             # Can he still do something about this attack? He sprints only if the ball runs at a thin defence and he is near
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
             back_line, comes = line in ("CB", "FB", "WB"), ba * W - ball_next
-            thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 5
-            if comes > 2.4 and thin and mine < (18.0 if back_line else 12.0):
+            thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
+            if comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
                 rush = 0.95 if player_state["sprint_energy"] > 20 else 0.72
             else:
                 rush = 0.5 if comes > 1.8 or back_line else 0.38
