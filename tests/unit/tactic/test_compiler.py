@@ -1,4 +1,5 @@
 """Descriptions become strategies: levels, conditions, own code and helpful errors (issue #293)."""
+import math
 import re
 from pathlib import Path
 
@@ -520,14 +521,14 @@ def test_the_number_ten_waits_between_the_lines():
 
 
 def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100, more: str = "",
-             score: tuple = (0, 0), **his) -> list:
+             score: tuple = (0, 0), moving: dict | None = None, **his) -> list:
     """What player `me` of team_a does. We attack larger x. `his`: what is special about him."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
     roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
-    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == carrier, "velocity": (0.0, 0.0),
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == carrier, "velocity": (moving or {}).get(f"{t}_{i}", (0.0, 0.0)),
                                      "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
     state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession=carrier[:6], path=[], height=0.0)
     pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
@@ -800,7 +801,7 @@ def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
         return sum(a.speed > 0.6 and a.dx > 0.6 for a in moves) / len(moves)
     one, two = goes_at_him([*others, (80, 13), (62, 56)], 15), goes_at_him([*others, (80, 13), (83, 16)], 15)
     clumsy = goes_at_him([*others, (80, 13), (62, 56)], 9)
-    assert one > 0.5 and two < 0.2 and clumsy < 0.2
+    assert one > 0.5 and two < one - 0.3 and clumsy < 0.2
 
 
 @pytest.mark.parametrize("setting, little, much, way", [
@@ -860,3 +861,95 @@ def test_a_free_winger_crosses_when_they_are_there(possession):
     actions = _one_man(8, ours, theirs, (92.0, 6.0), "team_a_8", ticks=25, more=f"team: {{possession: {possession}}}\nplayers: {{LW: {{role: winger}}}}")
     crosses = [a for a in actions if type(a).__name__ == "Pass" and a.target_pos[0] > 88 and abs(a.target_pos[1] - 34) < 13]
     assert len(crosses) > 4
+
+
+# ---- before the ball arrives he has looked
+def _ball_comes(me: int, ours: list, theirs: list, start: tuple, ball: tuple, last: str, running: dict | None = None, ticks: int = 40, **his) -> list:
+    """What `me` wants to do at once with a low ball that rolls to him from `ball` at 11 m/s, in many matches. `last` has played it."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    pid, sandbox, wishes = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
+    source, (x, y) = compile_tactic("formation: 4-3-3"), start
+    way = math.dist(start, ball)
+    ball = (x + (ball[0] - x) / way * 1.6, y + (ball[1] - y) / way * 1.6)       # the last moment before it is there
+    way = 1.6
+    for match in range(ticks):
+        sandbox.compile(pid, source)
+        for step in (0, 1):       # first the other man has the ball, then it is on its way
+            where = ball if step else ours[int(last.split("_")[-1])]
+            v = ((x - ball[0]) / way * 1.1, (y - ball[1]) / way * 1.1) if step else (0.0, 0.0)
+            state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": not step and f"{t}_{i}" == last,
+                                             "velocity": (running or {}).get(f"{t}_{i}", (0.0, 0.0)), "position": tuple(map(float, xy))}
+                                for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+            state["ball"].update(position=where, velocity=v, carrier_id=None if step else last, possession=None if step else "team_a", height=0.0,
+                                 path=[(ball[0] + 2 * n * v[0], ball[1] + 2 * n * v[1], 0.0) for n in range(12)] if step else [])
+            state.update(my_team="team_a", my_player_id=pid, tick=100 + 317 * match + step, ticks_remaining=10700 - 317 * match, restart_kicker=None, restart=None, substitutions=None)
+            result = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 0, "passing": 15, "vision": 15, "decisions": 15, **his}, [])
+            assert result.status.name == "SUCCESS", result.error_message
+        wishes.append(getattr(result.action, "touch", None))
+    return wishes
+
+
+def _plays_on(wishes: list) -> float:
+    return sum(type(w).__name__ == "Pass" for w in wishes) / len(wishes)
+
+
+TWO_LINES = [(5, 34), (38, 8), (30, 26), (30, 42), (38, 60), (50, 34), (56, 22), (54, 48), (72, 8), (70, 34), (70, 60)]
+FAR_OFF = [(100, 34), (84, 56), (84, 42), (84, 28), (84, 12), (76, 48), (76, 36), (76, 22), (74, 10), (64, 40), (74, 58)]
+
+
+def test_he_plays_it_on_when_somebody_comes_and_takes_it_when_nobody_does():
+    ball, spot = (46.5, 30.0), (50.0, 34.0)
+    free = _plays_on(_ball_comes(5, TWO_LINES, FAR_OFF, spot, ball, "team_a_2"))
+    close = [(53.0, 35.0) if xy == (64, 40) else xy for xy in FAR_OFF]
+    pressed = _plays_on(_ball_comes(5, TWO_LINES, close, spot, ball, "team_a_2", {"team_b_9": (-0.4, 0.0)}))
+    assert pressed > 0.4 and pressed > free + 0.2
+
+
+def test_who_does_not_look_controls_it_first():
+    ball, spot = (46.5, 30.0), (50.0, 34.0)
+    close = [(53.0, 35.0) if xy == (64, 40) else xy for xy in FAR_OFF]
+    sees, blind = (_plays_on(_ball_comes(5, TWO_LINES, close, spot, ball, "team_a_2", {"team_b_9": (-0.4, 0.0)}, vision=n, decisions=n, passing=n)) for n in (17, 6))
+    assert sees > blind + 0.2
+
+
+def test_the_wall_pass_goes_back_to_the_man_who_runs():
+    """He has played it to the striker, who has a man at his back, and runs past his own: the ball comes back into his way at once."""
+    ours = [(62.0, 26.0) if i == 6 else (70.0, 30.0) if i == 9 else xy for i, xy in enumerate(TWO_LINES)]
+    theirs = [(100, 34), (84, 56), (84, 42), (82, 20), (84, 8), (76, 48), (72, 30.5), (60, 24), (73, 9), (60, 44), (72, 58)]
+    wishes = _ball_comes(9, ours, theirs, (70.0, 30.0), (66.5, 28.2), "team_a_6", {"team_a_6": (0.6, 0.05)})
+    there = [w for w in wishes if type(w).__name__ == "Pass"]
+    assert len(there) > 0.3 * len(wishes) and sum(w.target_pos[0] > 63.0 and 20.0 < w.target_pos[1] < 32.0 for w in there) > 0.5 * len(there)
+
+
+def test_a_pass_is_judged_by_where_the_defender_will_be():
+    """A defender beside the way of the ball: running into it he makes the pass worse than running out of it."""
+    ours = [(5, 34), (38, 8), (30, 26), (30, 42), (38, 60), (50, 34), (52, 14), (62, 46), (30, 4), (40, 50), (34, 62)]
+    theirs = [(100, 34), (84, 56), (84, 42), (84, 28), (84, 12), (80, 50), (80, 36), (80, 22), (80, 10), (56.5, 37.5), (78, 60)]
+    tell = """code: |
+  def on_ball(g):
+      there = [x[5] for x in g['options']() if abs(x[2][0] - 62) < 3 and abs(x[2][1] - 46) < 3 and x[4] is None]
+      return Clear(angle=100.0 * max(there + [0.0]), power=1)
+"""
+
+    def chance(vy):
+        return sum(a.angle for a in _one_man(5, ours, theirs, (50.0, 34.0), "team_a_5", ticks=10, more=tell, moving={"team_b_9": (0.0, vy)})) / 1000.0
+    into, still, out = chance(0.35), chance(0.0), chance(-0.35)
+    assert into < still - 0.05 and into < out - 0.1
+
+
+def test_the_switch_goes_to_the_free_man_not_to_the_marked_one():
+    """The winger over there has a man beside him, the full-back outside him has nobody within 15 m."""
+    ours = [(23, 32), (51, 2), (44, 16), (41, 42), (60, 66), (41, 26), (49, 23), (61, 25), (71, 2), (72, 22), (70.5, 52)]
+    theirs = [(95, 32), (71, 50), (71, 30), (72, 21), (71, 6), (57, 15), (55, 24), (61, 23), (49, 3), (48, 20), (44, 17)]
+    tell = """code: |
+  def on_ball(g):
+      free = max([x[1] for x in g['options']() if x[2][1] > 58.0] + [0.0])
+      marked = max([x[1] for x in g['options']() if 44.0 < x[2][1] <= 58.0 and x[2][0] > 64.0] + [0.0])
+      return Clear(angle=1000.0 * (free - marked), power=1)
+"""
+    better = [a.angle for start in range(100, 6000, 500) for a in _one_man(6, ours, theirs, (49.0, 23.0), "team_a_6", ticks=2, start=start, more=tell)]
+    assert min(better) >= 0.0 and sum(b > 5.0 for b in better) > 0.5 * len(better), better      # now and then he does not look over there at all

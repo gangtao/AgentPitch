@@ -229,6 +229,8 @@
  "event.dribble_lost": "Dribble by {who} stolen by {by}",
  "event.dribble_past": "Dribble by {who} past {by} ✓",
  "event.dropped_ball": "Dropped ball — play stopped for {who}",
+ "event.first_time_pass": "First-time pass by {who}",
+ "event.first_time_pass_to": "First-time pass by {who} to {to}",
  "event.foul": "Foul by {who}",
  "event.foul_on": "Foul by {who} on {on}",
  "event.free_kick_by": "free kick by {who}",
