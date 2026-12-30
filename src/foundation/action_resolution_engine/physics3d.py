@@ -310,6 +310,13 @@ class Physics3D:
         self._touched(tick)
         self._ricochet = True
 
+    def unsettle(self, pid: str) -> None:
+        """He was fouled and has kept his feet: he stumbles."""
+        self._shaken[pid] = [round(STUMBLE_SECONDS / self._dt), False]
+
+    def bring_down(self, pid: str) -> None:
+        self._shaken[pid] = [round(FALL_SECONDS / self._dt), True]
+
     def is_down(self, pid: str) -> bool:
         """Is he on the ground after a hit?"""
         return pid in self._shaken and self._shaken[pid][1]

@@ -120,7 +120,7 @@ def _slot_default(slot: str) -> str:
 # Detail fields that hold a slot id and must be attributed to a person.
 _SLOT_ID_FIELDS = (
     "scored_by", "saved_from", "offender_id", "kicker_id", "dribble_target",
-    "fouled_player", "injured_by", "injured_player", "deflected_from", "last_touched_by",
+    "fouled_player", "injured_by", "injured_player", "deflected_from", "last_touched_by", "victim",
 )
 
 
@@ -132,6 +132,8 @@ def _resolve_slots(rec: dict, occupants: dict[str, str]) -> dict:
     changed = {f: occupants[details[f]] for f in _SLOT_ID_FIELDS
                if isinstance(details.get(f), str) and details[f] in occupants}
     pid = rec.get("player_id", "")
+    if details.get("cards"):
+        changed["cards"] = [{**c, "player": occupants.get(c["player"], c["player"])} for c in details["cards"]]
     return {**rec, "player_id": occupants.get(pid, pid), "details": {**details, **changed}}
 
 
@@ -311,7 +313,8 @@ def _update_assist_state(
         assist_state["open_pass"] = None
         assist_state["armed"] = None
     elif action == "tackle":
-        if result not in _TACKLE_NO_OP_RESULTS:
+        # After a foul with advantage the attack goes on, and so may the pass before it.
+        if result not in _TACKLE_NO_OP_RESULTS and not details.get("advantage"):
             assist_state["open_pass"] = None
             assist_state["armed"] = None
     elif action == "move":
@@ -341,6 +344,12 @@ def _process_action(
 
     ts = team_stats.get(team)
     ps = player_stats.get(pid)
+
+    # Cards for fouls after which play had gone on (Law 5), shown at the next stoppage.
+    for shown in details.get("cards") or []:
+        for counts in (team_stats.get(roster.get(shown["player"], {}).get("team", "")), player_stats.get(shown["player"])):
+            if counts is not None:
+                counts[f"{shown['card']}_cards"] += 1
 
     # Offside (issue #31) — keyed to the OFFENDING team/player (the
     # restart_team is the opposing side that takes the free kick).

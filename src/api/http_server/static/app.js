@@ -1435,6 +1435,7 @@ function _addCrew(from) {
     const t = _scene[i], men = t.player_positions;       // unpacked once, not at every use
     if (!t.ball_position || !men) continue;
     for (const { details: d } of t.actions || []) {
+      if (d && d.cards) _crew.call = { tick: t.tick, card: true, offside: false, spot: men[d.cards[0].player] || t.ball_position };
       if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
     const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 });
@@ -1616,15 +1617,20 @@ function extractEventRows(allTicksData) {
         continue;
       }
 
+      // Cards for fouls after which play had gone on, shown now that it has stopped.
+      for (const c of details.cards || []) {
+        rows.push({ tick: t.tick, team: c.player.slice(0, 6), card: c.card, cardTeam: c.player.slice(0, 6), icon: c.card === "red" ? "🟥" : "🟨",
+          label: _joined(tr("event.late_card", { who: _label(c.player) }), c.sent_off && tr("event.sent_off")), cls: "ev-foul" });
+      }
       if (details.foul) {
         // Issue #38 (IFAB Law 12): foul → free kick or penalty; cards.
         // Must precede the goal_scored branch so a converted penalty
         // renders with its penalty context instead of as a plain goal.
         const offender = details.offender_id;
         const card = details.card;
-        const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player;
+        const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player || details.victim;
         const what = victim ? tr("event.foul_on", { who: _label(offender), on: _label(victim) }) : tr("event.foul", { who: _label(offender) });
-        const foul = _joined(card === "red" ? `${what} 🟥 ${tr("event.red_card")}` : card === "yellow" ? `${what} 🟨 ${tr("event.yellow_card")}` : what,
+        const foul = _joined(details.advantage === "called_back" && tr("event.called_back"), card === "red" ? `${what} 🟥 ${tr("event.red_card")}` : card === "yellow" ? `${what} 🟨 ${tr("event.yellow_card")}` : what,
           details.sent_off && tr("event.sent_off"));
         if (details.restart_type === "penalty_kick") {
           const who = _label(details.kicker_id);
@@ -1821,6 +1827,12 @@ function extractEventRows(allTicksData) {
           label: tr("event.pickup_failed", { who: _label(pid), reason }), cls: "ev-pickup-bad" });
         continue;
       }
+      // The referee has seen it and lets play go on.
+      if (details.advantage === "played") {
+        rows.push({ tick: t.tick, team: details.fouled_player.slice(0, 6), icon: "👐",
+          label: tr("event.advantage", { who: _label(pid), on: _label(details.fouled_player) }), cls: "ev-foul" });
+        continue;
+      }
       // A foul has its own row, from the restart that follows it.
       if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
       if (action === "Tackle") {
@@ -2001,6 +2013,15 @@ function _indexStops(ticks) {
     const actions = t.actions || [];
     for (const a of actions) {
       const d = a.details || {};
+      if (d.advantage === "played") {
+        const team = d.fouled_player.slice(0, 6);
+        _stops.push({ tick: t.tick, team, next: "stop.play_on", what: tr("stop.advantage"), more: tr("stop.foul_on", { on: _playerNames[_occupant(d.fouled_player, t.tick)] || _label(d.fouled_player) }),
+          slot: a.player_id, who: _occupant(a.player_id, t.tick), cards: [], whistle: false, spot: t.ball_position });
+      }
+      for (const c of d.cards || []) {
+        _stops.push({ tick: t.tick, team: c.player.slice(0, 6), next: null, what: tr("stop.earlier_foul"), more: c.sent_off ? tr("stop.sent_off") : "",
+          slot: c.player, who: _occupant(c.player, t.tick), cards: [c.card === "yellow" && "yellow", c.sent_off && "red"].filter(Boolean), sentOff: c.sent_off, whistle: true, spot: t.ball_position });
+      }
       const next = RESTART_NAMES[d.restart_type];
       if (!next || !d.restart_team) continue;
       const stop = { tick: t.tick, team: d.restart_team, next, what: "", more: "", who: null, cards: [], whistle: true,
@@ -2010,7 +2031,9 @@ function _indexStops(ticks) {
       if (d.foul) {
         about(d.offender_id);
         const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
-        stop.what = offence ? tr("stop.foul_on", { on: _playerNames[_occupant(offence.details.fouled_player, t.tick)] || _label(offence.details.fouled_player) }) : tr("stop.foul");
+        const on = offence ? offence.details.fouled_player : d.victim;
+        stop.what = on ? tr("stop.foul_on", { on: _playerNames[_occupant(on, t.tick)] || _label(on) }) : tr("stop.foul");
+        if (d.advantage === "called_back") stop.more = tr("stop.no_advantage");
         stop.sentOff = !!d.sent_off || d.card === "red";
         // Sent off with a yellow card: it was his second.
         if (d.card === "yellow") stop.cards.push("yellow");
@@ -2059,7 +2082,7 @@ function _showStop(stop) {
     man: stop.who && _kits[team] ? _man(stop.who, team, stop.slot) : null,
     what: stop.what, more: stop.more,
     cards: stop.cards.map((color) => ({ color, text: tr(`stop.card.${color}`) })),
-    next: { text: tr(stop.next), team: _teamName(stop.team), kit: _kits[stop.team] },
+    next: stop.next && { text: tr(stop.next), team: _teamName(stop.team), kit: _kits[stop.team] },
   }, STOP_SHOW_MS, stop.spot);
 }
 
