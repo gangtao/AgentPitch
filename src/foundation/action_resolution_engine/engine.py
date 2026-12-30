@@ -40,6 +40,8 @@ PENALTY_MARK_DIST = 11.0
 OFFENSIVE_TACKLE_WEIGHT = 0.15
 # A duel this soon after a player got the ball is a challenge at his first touch, not a take-on.
 FIRST_TOUCH_SECONDS = 0.5
+# Even the best do not place a ball they hit without controlling it to the centimetre.
+FIRST_TIME_LEAST = 0.06
 
 # Issue #30 — opponents' minimum distance at restarts that had no exclusion
 # zone before walk-in restarts (Law 17 corners, Law 15 throw-ins).
@@ -638,17 +640,10 @@ class ActionResolutionEngine:
                     player_state = self.gsm.build_player_state(pid)
                     player_strength = player_state["strength"]
 
-                    # Floor power to 1, then cap by strength
-                    floored_power = max(1, action.power)
-                    effective_power = min(floored_power, kick_power(player_strength))
-
-                    validated[pid] = Shoot(
-                        angle=action.angle, power=effective_power,
-                        height=action.height if _is_finite_number(action.height) else None,
-                        curve=action.curve if _is_finite_number(action.curve) else 0.0)
+                    validated[pid] = self._possible_shot(action, player_strength)
 
                     # Track reason if power was capped
-                    if effective_power < action.power:
+                    if validated[pid].power < action.power:
                         reasons[pid] = "power_capped"
 
             elif isinstance(action, Clear):
@@ -1523,23 +1518,19 @@ class ActionResolutionEngine:
         # Specialised attributes (added 2026-04-23). Falls back to skill
         # when not set so old fixtures behave identically.
         passing_attr = passer.get("passing", skill)
-        shooting_attr = passer.get("shooting", skill)
         # Effective skill = (2 * specialised + skill) / 3. Specialist
         # dominates the result while skill still cushions a poor specialist
         # / lifts a good generalist by ~33%.
         pass_eff_skill = (2.0 * passing_attr + skill) / 3.0
-        shot_eff_skill = (2.0 * shooting_attr + skill) / 3.0
         # Health multiplier (added 2026-04-23): a tired passer/shooter
         # gets a wider spread. Compounds with the specialised blend so
         # a fresh specialist still beats an exhausted specialist by a
         # lot, but a tired specialist still beats a fresh generalist.
         h_factor = self._health_factor(passer)
         pass_eff_skill *= h_factor
-        shot_eff_skill *= h_factor
         # Issue #216: with an opponent close, a calm player loses less of it.
         calm = self._composure_factor(passer, snap)
         pass_eff_skill = min(20.0, pass_eff_skill * calm)
-        shot_eff_skill = min(20.0, shot_eff_skill * calm)
 
         # Per ADR-0018 (2026-04-22): continuous skill-based deviation. The
         # spread_factor exponent (0.7) flattens the high-skill tail so a
@@ -1547,7 +1538,7 @@ class ActionResolutionEngine:
         # deviation. Pass and Shoot use their specialised effective skill;
         # fall back is identical to the prior behaviour.
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
-        shot_spread = kick_spread(shot_eff_skill)
+        shot_spread = kick_spread(self._shooting_skill(passer, snap))
 
         if isinstance(action, (Pass, Clear)):
             self._last_shot_distance = None
@@ -1605,28 +1596,7 @@ class ActionResolutionEngine:
             return {current_carrier: record}
 
         else:  # Shoot
-            # ADR-0018: base direction toward goal MOUTH CENTER (not just
-            # ±x-axis as before). Strategy can offset via action.angle (still
-            # in degrees, still relative to base). Skill adds random spread.
-            opp_goal_x = snap["field"]["team_b_goal_x"] if passer["team"] == "team_a" else snap["field"]["team_a_goal_x"]
-            goal_top = snap["field"].get("goal_top", 35.0)
-            goal_bottom = snap["field"].get("goal_bottom", 25.0)
-            goal_center_y = (goal_top + goal_bottom) / 2.0
-            passer_pos = (passer["position"][0], passer["position"][1])
-
-            base_angle = math.atan2(goal_center_y - passer_pos[1], opp_goal_x - passer_pos[0])
-            strategy_intent = math.radians(action.angle)  # contract: degrees relative to base
-
-            # Skill-based symmetric angular spread driven by effective
-            # shooting skill (added 2026-04-23). eff_skill=20 → no spread.
-            shot_dev_draw = hash_01(seed, tick, current_carrier, "shot_dev_angle")
-            # A shot is hit through the run more often than a pass, so it suffers less.
-            rush = self.physics.kick_error(current_carrier, base_angle + strategy_intent, shot_eff_skill)
-            shot_spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.25      # mostly the keeper: a poor shot stays one
-            angular_spread = shot_spread * self._shot_max_angle()
-            skill_deviation = (shot_dev_draw - 0.5) * 2.0 * angular_spread
-
-            final_angle = base_angle + strategy_intent + skill_deviation
+            aim = self._aim_shot(passer, snap, action, shot_spread, tick)
             self.gsm.transfer_possession(current_carrier, None)
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
@@ -1642,16 +1612,7 @@ class ActionResolutionEngine:
             self._offside_pids_at_pass.clear()
             self._restart_kick_pid = None
 
-            # Issue #30: chance quality for the event log and match reports.
-            shot_distance = math.hypot(opp_goal_x - passer_pos[0], goal_center_y - passer_pos[1])
-            to_top = math.atan2(goal_top - passer_pos[1], abs(opp_goal_x - passer_pos[0]))
-            to_bottom = math.atan2(goal_bottom - passer_pos[1], abs(opp_goal_x - passer_pos[0]))
-            self._last_shot_distance = shot_distance
-            record = {
-                "action": "Shoot", "result": "ok",
-                "shot_distance": round(shot_distance, 2),
-                "xg": round(expected_goals(shot_distance, abs(to_top - to_bottom)), 3),
-            }
+            record = self._shot_record(aim)
             if self._penalty is not None and self._penalty["taker"] == current_carrier:
                 launch = self.physics.penalty_velocity(passer, self._penalty, tick)
                 self.physics.launch(current_carrier, launch, tick)
@@ -1660,10 +1621,39 @@ class ActionResolutionEngine:
                 record["xg"] = set_pieces.PENALTY_XG
                 self._penalty = None
             else:
-                launch = self.physics.shot_velocity(passer, final_angle, action, shot_spread, tick)
+                launch = self.physics.shot_velocity(passer, aim["heading"], action, aim["spread"], tick)
                 self.physics.launch(current_carrier, launch, tick)
                 self._kick_off_ground(record, launch)
             return {current_carrier: record}
+
+    def _aim_shot(self, shooter: dict, snap: dict, action: Shoot, spread: float, tick: int) -> dict:
+        """Where a shot goes: what he wants, plus his error. `spread` is the error of his ability alone.
+
+        ADR-0018: the base direction is the middle of the goal, `action.angle` is relative to it.
+        """
+        pid, (x, y) = shooter["player_id"], shooter["position"]
+        goal_x = snap["field"]["team_b_goal_x"] if shooter["team"] == "team_a" else snap["field"]["team_a_goal_x"]
+        goal_top, goal_bottom = snap["field"].get("goal_top", 35.0), snap["field"].get("goal_bottom", 25.0)
+        centre_y = (goal_top + goal_bottom) / 2.0
+        wanted = math.atan2(centre_y - y, goal_x - x) + math.radians(action.angle)
+        # A shot is hit through the run more often than a pass, so it suffers less.
+        rush = self.physics.kick_error(pid, wanted, self._shooting_skill(shooter, snap))
+        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.25      # mostly the keeper: a poor shot stays one
+        draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
+        angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
+        return {"heading": wanted + (draw - 0.5) * 2.0 * spread * self._shot_max_angle(), "spread": spread,
+                "distance": math.hypot(goal_x - x, centre_y - y), "goal_angle": angle}
+
+    def _shot_record(self, aim: dict) -> dict:
+        """Issue #30: chance quality for the event log and match reports."""
+        self._last_shot_distance = aim["distance"]
+        return {"action": "Shoot", "result": "ok", "shot_distance": round(aim["distance"], 2),
+                "xg": round(expected_goals(aim["distance"], aim["goal_angle"]), 3)}
+
+    def _shooting_skill(self, player: dict, snap: dict) -> float:
+        """What counts when he shoots: `shooting` twice, `skill` once, less when he is tired or an opponent is close."""
+        rating = (2.0 * player.get("shooting", player["skill"]) + player["skill"]) / 3.0 * self._health_factor(player)
+        return min(20.0, rating * self._composure_factor(player, snap))
 
     def _release_ball(self, passer: dict, snap: dict) -> None:
         """Shared bookkeeping for a played (not shot) ball: Pass and Clear."""
@@ -2093,9 +2083,16 @@ class ActionResolutionEngine:
         return self._penalty is not None or self.physics.penalty_in_flight
 
     @staticmethod
+    def _possible_shot(action: Shoot, strength: float) -> Shoot:
+        """The shot as this man can hit it: no harder than his strength allows, without nonsense in the fine points."""
+        return Shoot(angle=action.angle, power=min(max(1, action.power), kick_power(strength)),
+                     height=action.height if _is_finite_number(action.height) else None,
+                     curve=action.curve if _is_finite_number(action.curve) else 0.0)
+
+    @staticmethod
     def _valid_touch(touch: Any) -> bool:
         if isinstance(touch, (Shoot, Clear)):
-            return _is_finite_number(touch.angle)
+            return _is_finite_number(touch.angle) and _is_finite_number(touch.power)
         return (isinstance(touch, Pass) and isinstance(touch.target_pos, (tuple, list))
                 and len(touch.target_pos) == 2 and all(map(_is_finite_number, touch.target_pos)))
 
@@ -2461,12 +2458,14 @@ class ActionResolutionEngine:
         if outcome.get("frame_hit"):
             records["system"] = {"goal_frame": outcome["frame_hit"], "shot_by": shooter}
 
-        if event in ("controlled", "header") and by in self._offside_pids_at_pass:
+        if event in ("controlled", "header", "struck") and by in self._offside_pids_at_pass:
             self._commit_pickup(by, snap, tick, records)
         elif event == "controlled":
             self._commit_pickup(by, snap, tick, records)
         elif event == "header":
             records[by] = self._commit_header(by, outcome, snap, tick)
+        elif event == "struck":
+            records[by] = self._commit_first_time(by, outcome, snap, tick)
         elif event == "deflected":
             self._last_touching_team = snap["players"][by]["team"]
             self.gsm.record_action_cooldown(by, tick)
@@ -2543,6 +2542,21 @@ class ActionResolutionEngine:
             if "target" in outcome:
                 record["landing_pos"] = outcome["target"]
         return record
+
+    def _commit_first_time(self, pid: str, outcome: dict, snap: dict, tick: int) -> dict:
+        """A low ball hit at goal without controlling it: a shot like any other, only harder to place."""
+        player = {**snap["players"][pid], "position": outcome["spot"]}
+        shot = self._possible_shot(outcome["wish"], player["strength"])
+        self._last_touching_team = player["team"]
+        self._last_ball_action_pid = pid
+        self._offside_pids_at_pass.clear()
+        self.gsm.record_action_cooldown(pid, tick)
+        spread = max(FIRST_TIME_LEAST, kick_spread(self._shooting_skill(player, snap))) * outcome["harder"]
+        aim = self._aim_shot(player, snap, shot, spread, tick)
+        launch = self.physics.shot_velocity(player, aim["heading"], shot, aim["spread"], tick)
+        self.physics.launch(pid, self.physics.from_height(launch, outcome["contact"], aim["distance"]), tick)
+        return {**self._shot_record(aim), "effective_power": shot.power, "aim_height": launch["aim_height"],
+                "first_time": True, "contact_height": round(outcome["contact"], 2)}
 
     def _snap_ball_to_carrier(self, carrier_id: str) -> None:
         """Snap ball position to the named carrier's LIVE position. No-op if

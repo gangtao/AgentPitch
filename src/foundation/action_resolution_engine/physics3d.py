@@ -510,6 +510,13 @@ class Physics3D:
                                                 action.power * POWER_TO_SPEED, spin),
                 "height": 0.0, "spin": (0.0, 0.0, spin), "aim_height": round(height, 2)}
 
+    @staticmethod
+    def from_height(launch: dict, height: float, distance: float) -> dict:
+        """The same shot, hit while the ball is `height` above the grass."""
+        vx, vy, vz = launch["velocity"]
+        vz -= height * math.hypot(vx, vy) / max(1.0, distance)
+        return {**launch, "velocity": (vx, vy, vz), "height": height}
+
     @property
     def penalty_in_flight(self) -> bool:
         return self._penalty is not None
@@ -779,6 +786,14 @@ class Physics3D:
         if fast_shot:
             control *= SHOT_TRAP_SHARE
         wish = self.are._touches.get(pid)
+        if isinstance(wish, Shoot) and player["role"] != "GK":
+            # He hits it as it comes. The faster it is and the higher it bounces, the easier he misses it.
+            timing = skill / (skill + (1.0 + ratio) * (1.2 * speed * speed + 2.0 * ball.z * speed))
+            if self._draw(tick, pid, "first_time") >= timing * alert:
+                return None
+            self._store_ball(ball)
+            harder = 1.0 + (0.3 + 0.3 * speed + 0.4 * ball.z) * (1.5 - skill / 20.0)
+            return {"event": "struck", "by": pid, "wish": wish, "spot": (ball.x, ball.y), "contact": ball.z, "harder": harder}
         away = isinstance(wish, Clear) and not self._is_shot
         danger = away or wish is None and not self._is_shot and self._in_danger(ball, player, on_pitch)
         if danger:

@@ -84,9 +84,10 @@ class Move(Action):
         speed: Speed ratio in [0.0, 1.0]. Clamped at resolution time.
                 ARE computes move_dist = clamp(speed, 0, 1) * player.speed.
         touch: What to do if a loose ball reaches him on the way (issue #288):
-                Shoot heads it at goal, Pass heads it to a place, Clear knocks
-                it away at once. A ball at his feet he controls first unless
-                he wants to Clear. None leaves it to his instinct.
+                Shoot heads it at goal or hits a low ball first time, Pass
+                heads it to a place, Clear knocks it away at once. A ball at
+                his feet he controls first unless he wants to Shoot or Clear.
+                None leaves it to his instinct.
     """
     dx: float
     dy: float

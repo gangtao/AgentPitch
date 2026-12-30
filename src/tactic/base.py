@@ -611,7 +611,7 @@ def decide(game_state, player_state, history):
                 break       # nobody else gets there: no need to sprint
         dx, dy = spot[0] - pos[0], spot[1] - pos[1]
         m = (dx * dx + dy * dy) ** 0.5
-        touch = first_touch(spot) if t < 0.7 else None
+        touch = first_touch(spot, z) if t < 0.7 else None
         if m < 0.3:
             return Move(dx=d, dy=0.0, speed=0.01, touch=touch) if touch else Hold()
         return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / most)), touch=touch)
@@ -620,9 +620,25 @@ def decide(game_state, player_state, history):
         """Is a high ball coming down where an opponent can get to it as well?"""
         return ball["height"] > 1.5 and near_opp(path[-1][:2] if len(path) < 6 else path[5][:2]) < 4.0
 
-    def first_touch(spot):
-        """What to do with a high ball: at goal, across to a better placed man, or on to one who is free."""
+    def first_touch(spot, high):
+        """What to do with a high ball: at goal, across to a better placed man, or on to one who is free. A low one he shoots or controls."""
         r, aside = dist(spot, (opp_x, gy)), abs(spot[1] - gy)
+        if high < 1.25:
+            # First time it is harder to place, but nobody has time to get in the way. Who is good at it does it with more room
+            # around him; who is alone takes the ball first.
+            if r > 20.0 or adv(spot) > 0.99:
+                return None
+            men = 0
+            for o in opps:
+                away = (adv(o["position"]) - adv(spot)) * W
+                if o["role"] != "GK" and 0.0 < away < 9.0 and abs(o["position"][1] - spot[1] - (gy - spot[1]) * away / max(1.0, abs(opp_x - spot[0]))) < 0.8:
+                    men += 1
+            sure = 0.5 + 0.02 * (player_state["shooting"] + player_state["skill"] + composure) / 3.0
+            q = xg(spot) * (0.55 + player_state["shooting"] / 30.0) * (0.85 ** men) * sure
+            if q > T["shoot"] * CHOOSY and sure > 1.0 - 0.5 * max(0.0, 1.0 - near_opp(spot) / 5.0):
+                aim = 57.3 * (2.1 if near_side() else -2.1) / max(6.0, abs(opp_x - spot[0]))
+                return Shoot(angle=max(-20.0, min(20.0, aim)), power=16 if r > 11.0 else 14, height=0.4)
+            return None
         free = [(near_opp(ahead_of(p)), p) for q, p in mates if p["role"] != "GK" and 3.0 < dist(p["position"], spot) < 16.0]
         if r < 13.0 and adv(spot) < 0.995:
             if aside > 6.0:
