@@ -1510,7 +1510,7 @@ window.Motion3D = (function () {
       if (act && act.kind === "header" && off < 1 && away > 0.6) want = looking;
       if (act && (act.kind === "lunge" || act.kind === "slide") && act.ball && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
       const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [rested(), rested()], phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
-                             ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], own, aim: want, backs: -99, speed, free: 8, opens: st ? st.opens : 0, opened: -99, low: 0, brake: 0, stands: 0, bends: false, round: 1, rounds: -99, breath: self.own, gait: Object.assign({}, self) });
+                             ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], past: [0, 0], own, aim: want, backs: -99, speed, free: 8, opens: st ? st.opens : 0, opened: -99, low: 0, brake: 0, stands: 0, bends: false, round: 1, rounds: -99, breath: self.own, gait: Object.assign({}, self) });
       st = st || (state[pid] = fresh());
       st.back = back; st.runs = quicker;
       // With the ball at his feet there is no direction to look for it: he faces the way he
@@ -2239,10 +2239,20 @@ window.Motion3D = (function () {
           return [hx + THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(shin), hy + long * Math.sin(o), hz - long * Math.cos(o)];
         };
         const height = ([, ay, az]) => az * cs - ay * ss + base;
+        // A foot that has just played the ball comes down where that has brought it, and there it stands: it is not drawn over
+        // the grass back to where it would have been.
+        const by = real && !st.jumped ? st.swings[i] : null, played = by && STRUCK.map((key, n) => by.last[n] + by.late[n]);
+        if (by) STRUCK.forEach((key, n) => { leg[key] = (leg[key] || 0) + played[n]; });
         // A foot he can no longer reach he takes with him, until the next step.
         if (!out.on[i]) g.lost = false;
         else if (g.on && (g.far > 0.95 || g.across > 0.14)) g.lost = true;
         const on = out.on[i] && !g.lost && !tip && (out.lift || 0) < 0.02 && height(ankle()) < ankleOver(0, leg.foot || 0)[1] + 0.12;
+        if (by && !on) STRUCK.forEach((key, n) => { leg[key] -= played[n]; });
+        if (by && on !== g.on && g.runs) {
+          const way = on ? 1 : -1, fast = STRUCK.map((key, n) => by.speed[n] + by.lag[n]), { last, speed } = g.runs;
+          last[0] += way * played[0]; last[1] += way * (played[0] - played[1]); last[3] += way * played[2];
+          speed[0] += way * fast[0]; speed[1] += way * (fast[0] - fast[1]); speed[3] += way * fast[2];
+        }
         const posed = LEG.map((key) => leg[key] || 0);
         if (!on) {
           const e = Math.exp(-14 * seconds);
@@ -2267,7 +2277,7 @@ window.Motion3D = (function () {
         if (on) {
           // A foot that is still above the grass comes down to it, it does not drop.
           if (!g.on) {
-            g.at = [now[0], now[1], yaw + g.turn]; g.above = [Math.max(0, wz - high), 0];
+            g.at = [now[0], now[1], yaw + g.turn]; g.above = [Math.max(0, wz + (real ? g.up || 0 : 0) - high), 0];
           }
           const e = Math.exp(-40 * seconds), c = g.above[1] + 40 * g.above[0];
           g.above = [(g.above[0] + c * seconds) * e, (g.above[1] - 40 * c * seconds) * e];
@@ -2308,7 +2318,7 @@ window.Motion3D = (function () {
             g.more[k] = more;
           });
         }
-        g.on = on;
+        g.on = on; g.up = on ? 0 : up;
         settles(leg, g, seconds);
       });
     }
@@ -2358,6 +2368,23 @@ window.Motion3D = (function () {
       bring(p, act.foot, go);
     }
 
+    // Between two touches he runs after the ball: a boot on its way past it goes beside it, not through it.
+    function passes(p, st, ball, list, now) {
+      if (ball[2] > 0.25 || hypot(ball[0] - p.x, ball[1] - p.y) > 1.1) return;
+      const frame = joints(p), c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading);
+      for (const i of [0, 1]) {
+        const plays = list.some((a) => a.foot === i && now > a.tick - 1.5 && now < a.tick + 0.8);
+        const side = i ? 1 : -1, key = i ? "R" : "L", [heel, toe] = [point(frame, "foot" + key, [-0.05, side * HIP, 0.05]), point(frame, "toe" + key, [0.15, side * HIP, 0.05])];
+        const seen = (v) => [(v[0] - ball[0]) * c + (v[1] - ball[1]) * d, (v[1] - ball[1]) * c - (v[0] - ball[0]) * d, v[2] - ball[2] - 0.11], a = seen(heel), b = seen(toe);
+        const u = clamp(-a[0] / Math.max(0.05, b[0] - a[0]), 0, 1), [long, beside, high] = a.map((v, n) => mix(v, b[n], u)), room = 0.19 ** 2 - long * long - high * high;
+        if (plays || room <= 0) { st.past[i] = 0; continue; }
+        const by = st.past[i] || (st.past[i] = beside * side > -0.09 ? side : -side), miss = Math.sqrt(room) - beside * by;
+        if (miss <= 0) continue;
+        const hits = p.pose.hits || (p.pose.hits = [null, null]), go = hits[i] || [0, 0, 0];
+        hits[i] = [go[0], go[1], go[2] + by * Math.min(miss, 0.24) / 0.85];
+      }
+    }
+
     // The legs that play the ball leave their way and come back to it without a jerk.
     function swings(p, st) {
       p.pose.legs.forEach((leg, i) => {
@@ -2365,7 +2392,7 @@ window.Motion3D = (function () {
         if (!to && !f) { st.swings[i] = null; return; }
         const by = f || (st.swings[i] = Object.assign(follower(3), { fresh: st.jumped }));
         const go = STRUCK.map((key, n) => follow(by, n, to ? to[n] : 0, st.passed / rate, (n === 1 ? 900 : 400) * (p.pose.soft ? 0.7 : 1), p.pose.soft ? 23 : 28, false));
-        STRUCK.forEach((key, n) => { leg[key] += go[n]; });
+        if (!real || !st.feet[i].on) STRUCK.forEach((key, n) => { leg[key] += go[n]; });
         by.fresh = false;
         if (!to && go.every((v, n) => Math.abs(v) < 0.004 && Math.abs(by.lag[n]) < 0.1)) st.swings[i] = null;
       });
@@ -2551,6 +2578,9 @@ window.Motion3D = (function () {
         // Nobody goes down faster than he falls, and the ground stops him softly.
         p.pose.lift = follow(st.height, 0, p.pose.lift || 0, st.passed / rate, HEAVY, 16, false);
         st.height.fresh = false;
+        // The foot that is about to play the ball leaves the ground for that.
+        const tap = real && around.taps[pid] && around.taps[pid].find((a) => now > a.tick - 1.3 && now < a.tick + 0.05);
+        if (tap && tap.foot !== undefined) p.pose.on[tap.foot] = false;
         plant(st, p.pose, p.x, p.y, p.tall / BODY);
       }
       const put = (pid, ahead, z, right = 0) => {
@@ -2720,6 +2750,7 @@ window.Motion3D = (function () {
           if (w > 0 && act.meets) swing(p, state[pid], act, off, to, w, inside, !!act.sole);
           else if (w > 0) strike(p, p.pose.legs[act.foot], act.foot, act.hit, to, w, inside);
         }
+        if (rolls_ && at === ball) passes(players[pid], state[pid], at, rolls_, now);
       }
       for (const pid in players) {
         const p = players[pid], st = state[pid];
