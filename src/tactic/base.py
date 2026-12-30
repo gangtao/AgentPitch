@@ -52,7 +52,7 @@ CROSSED = 0.65     # a high ball into the box: how often it finds a head, and a 
 LEAVE = 0.012      # how far a defender leaves his line to stay with a man
 HURRY = 0.34       # how fast they get back into their lines
 GOALSIDE = {"CB": 3.0, "FB": 3.0, "WB": 3.0, "DM": 2.0, "CM": 1.0, "WM": 1.0, "AM": -4.0, "WG": -4.0, "ST": -30.0}   # how far behind the ball they get when we do not have it, in metres
-DEPTH = (0.093, 0.129, 0.177, 0.234, 0.297, 0.359, 0.423, 0.483, 0.522, 0.525)   # the back line by where the ball is, own goal to theirs
+DEPTH = (0.093, 0.127, 0.17, 0.222, 0.278, 0.336, 0.402, 0.483, 0.522, 0.525)   # the back line by where the ball is, own goal to theirs
 TUCKED = 11.0      # metres to either side of its middle that the back line covers in front of its own goal
 LINES = {"DM": 0.055, "CM": 0.075, "WM": 0.075, "WG": 0.10, "AM": 0.12}   # how far in front of the back line they defend
 RING = ((1.0, 0.0), (0.7, 0.7), (0.7, -0.7), (0.0, 1.0), (0.0, -1.0), (-0.7, 0.7), (-0.7, -0.7), (-1.0, 0.0))
@@ -1821,7 +1821,8 @@ def decide(game_state, player_state, history):
         if line in ("CB", "FB", "WB"):
             a = back - 0.02 * max(0.0, 1.0 - abs(ba - 0.5) * 4.0)
         elif line in LINES:
-            a = back + LINES[line] + ba * (0.07 + 0.2 * (T["press"] - 0.5))
+            # The midfield stands 7 m in front of them while the ball is far in our half, 8 m at the halfway line, 11 m beyond.
+            a = back + LINES[line] - 0.028 * max(0.0, 1.0 - abs(ba - 0.47) * 3.6) + ba * (0.07 + 0.2 * (T["press"] - 0.5))
     # How far ahead of the ball a forward still helps: further up nobody finds him when it is won, and the side falls apart.
     within_reach = max(2.5, 6.0 + 8.0 * (T["behind"] - 0.55) + 0.55 * (50.0 - ba * W))
     # One forward waits near their last defenders. Of two it is the one who is the striker when they attack, not the
@@ -2152,6 +2153,7 @@ def decide(game_state, player_state, history):
                 comes = max(comes, (0.8 if MEM[31] == o["player_id"] else 0.5) * T["man"])         # told to follow a man: he stays his, wherever the ball is
             runs = -v[0] * d > 0.4 and dist(o["position"], pos) < 6.0        # he starts, and I am with him: I go along
             worth = comes * hurts(t) * (1.0 if not runs else 1.8 if back_line else 1.3) * (1.0 + 0.2 * star(o)) * ((2.6 if chase else 1.6) if hunt and way < 22.0 else 1.0)
+            worth *= 1.0 + 1.6 * (T["mark"] - 0.55)      # the coach wants them tight, or off their men
             worth *= 1.0 + (scatter(idx * 104729 + int(o["player_id"].split("_")[-1]) * 7919 + (tick + 3 * idx) // 40) - 0.5) * max(0.0, 1.2 - 0.055 * wise)      # he may misjudge it
             # Close to him in front of the goal; further out near enough to be there when the ball comes, and to see it.
             gap = T["gap"] * (1.0 - 0.35 * T["man"]) * (0.7 if adv(t) < 0.17 else 1.0 if hunt else 1.0 + 1.4 * max(0.0, 1.0 - 1.5 * (T["mark"] - 0.55)) * max(0.0, min(1.0, (adv(t) - 0.2) * 6.0)))
