@@ -97,6 +97,27 @@ def test_at_somebodys_feet_it_is_a_ball_like_any_other(ticks):
     assert 0.3 < gaps[len(gaps) // 2] < 0.9 and gaps[int(0.99 * len(gaps))] < 1.9
 
 
+def test_nobody_plays_a_ball_he_does_not_reach(ticks):
+    """Whoever changes its way is at the ball in that tick: with his foot, less far with his chest, least with his head."""
+    seen = 0
+    for a, b in zip(ticks, ticks[1:]):
+        if b["tick"] - a["tick"] != 1:
+            continue
+        for action in b["actions"]:
+            details, pid = action["details"], action["player_id"]
+            touched = details.get("ball_pickup") == "success" or details.get("header") or details.get("first_time")
+            if not touched or pid not in a["player_positions"] or pid.endswith("_0"):
+                continue
+            near = min(math.dist(*[[before[k] + part / 20 * (after[k] - before[k]) for k in (0, 1)]
+                                   for before, after in ((a["player_positions"][pid], b["player_positions"][pid]),
+                                                         (a["ball_position"], b["ball_position"]))]) for part in range(21))
+            high = details.get("contact_height") or 0.0
+            # The ball is recorded where it is after the touch: a few centimetres are lost with that.
+            assert near < (0.95 if high > 1.4 else 1.15), (b["tick"], pid, high)
+            seen += 1
+    assert seen > 40
+
+
 def test_nobody_sees_it_fly_faster_than_a_shot(ticks):
     """The same for the drawn ball, six pictures to a tick."""
     part = [{k: t[k] for k in ("tick", "ball_position", "ball_height", "ball_possession", "player_positions", "actions")} for t in ticks[:900]]
@@ -151,7 +172,8 @@ def test_the_drawn_ball_is_the_recorded_one(short):
         if near_hands & {n, n + 1, n + 2}:
             continue
         checked += 1
-        assert math.dist(b[:2], b[3:5]) < 0.1 and abs(b[2] - b[5]) < 0.35, f"tick {(n + 1) / 6:.1f}: away from the recorded ball"
+        # Between two ticks it flies in an arc, and may bounce: then it is lower than half way between the two heights.
+        assert math.dist(b[:2], b[3:5]) < 0.1 and -0.8 < b[2] - b[5] < 0.4 and b[2] > -0.01, f"tick {(n + 1) / 6:.1f}: away from the recorded ball"
         change = 60 * math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1])
         assert change < 2.0 or turns((n + 1) // 6) > 0.6 * change, f"tick {(n + 1) / 6:.1f}: {change:.1f} m/s out of nothing"
     assert checked > 0.7 * len(seen)
