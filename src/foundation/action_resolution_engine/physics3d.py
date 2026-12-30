@@ -67,6 +67,9 @@ STUMBLE_SECONDS = 0.6
 STUMBLE_PUSH = 0.4
 STUMBLE_DUEL = 0.6
 FALL_SECONDS = 1.5
+# A keeper dives for a ball this far beside him (m), and lies on the ground for this long.
+DIVE_DISTANCE = 1.2
+DIVE_SECONDS = 1.8
 # How far the body of a man in the way spoils a jump for the ball behind him, against his equal.
 BOXED_OUT = 0.45
 
@@ -1207,6 +1210,8 @@ class Physics3D:
         draw = self._draw(tick, keeper, "goalkeeper_save")
         if draw >= chance:
             return None
+        if math.hypot(ball.x - kx, ball.y - ky) > DIVE_DISTANCE:
+            self._shaken[keeper] = [round(DIVE_SECONDS / self._dt), True]      # he has to get up again, with the ball or without
         hold = self.are._gk_caught_share() * max(0.2, min(1.4, 1.35 - 0.35 * pace + 0.2 * margin))
         if self._penalty == "saved":
             hold = set_pieces.PENALTY_HELD_SHARE

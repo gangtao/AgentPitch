@@ -1516,7 +1516,7 @@ class ActionResolutionEngine:
     def _lose_ball_in_fall(self, players: dict, tick: int) -> None:
         """A carrier who is knocked down leaves the ball: it rolls on the way he was going (issue #329)."""
         pid = self.gsm.state.ball["carrier_id"]
-        if pid is None or self._pending_kick is not None or not self.physics.is_down(pid):
+        if pid is None or self._pending_kick is not None or not self.physics.is_down(pid) or self.gsm.state.ball.get("in_hands") is True:
             return
         self.gsm.transfer_possession(pid, None)
         self.gsm.record_action_cooldown(pid, tick)
