@@ -210,6 +210,10 @@ window.Motion3D = (function () {
           // Where the ball was when he went for it: his foot has to get there.
           const was = (ticks[Math.max(0, i - 1)] || t).ball_position || t.ball_position;
           if (d.dribble_target) add(d.dribble_target, { kind: "lunge", tick, to: 7, ball: was });
+          // He goes past him: a body swerve to the one side first, then the ball and the man on the other.
+          if (d.dribble_result === "success" && !d.first_touch && at[pid] && at[d.dribble_target]) {
+            add(pid, { kind: "swerve", tick, to: 5, man: at[d.dribble_target] });
+          }
           if (d.goalkeeper_save && at[pid]) {
             // He faces where the shot comes from until he is up again.
             const before = ticks[Math.max(0, i - 6)].ball_position || t.ball_position;
@@ -491,6 +495,7 @@ window.Motion3D = (function () {
         header: () => curve([[-6, 0], [-3.5, 1], [3, 1], [6, 0]], off),
         throw: () => curve([[-9, 0], [-7, 1], [2, 1], [5, 0]], off),
         lunge: () => curve([[-3, 0], [-0.3, 1], [1.5, 1], [7, 0]], off),
+        swerve: () => curve([[-6, 0], [-4, 1], [2, 1], [5, 0]], off),
         slide: () => curve([[-3, 0], [0, 1], [4, 1], [7, 0]], off),
         block: () => curve([[-4, 0], [-1, 1], [3, 1], [8, 0]], off),
         dive: () => curve([[-3.5, 0], [-0.4, 1], [10, 1], [19, 0]], off),
@@ -551,6 +556,16 @@ window.Motion3D = (function () {
         blend(out, "lean", 0.34, w); blend(out, "twist", -0.3 * side, w);
         out.nod = mix(out.nod, 0.35, w);
         out.step = [step * w * dx / Math.max(0.01, Math.hypot(dx, dy)), step * w * dy / Math.max(0.01, Math.hypot(dx, dy))];
+      } else if (act.kind === "swerve") {
+        // `side` is where the other man is: he shifts his weight towards him, then away, one leg stepping wide.
+        if (act.side === undefined) act.side = angle(st.heading, Math.atan2(act.man[1] - m.y, act.man[0] - m.x)) > 0 ? 1 : -1;
+        const shift = act.side * curve([[-6, 0], [-3.4, 1], [-1.4, 0], [0.4, -1.1], [5, 0]], off), wide = act.side > 0 ? 1 : 0;
+        out.sway = clamp(out.sway + 0.26 * shift, -0.42, 0.42);
+        blend(out, "twist", 0.4 * shift, w); out.hip -= 0.05 * w;
+        for (const i of [0, 1]) blend(arms[i], "out", 0.7, 0.8 * w);
+        legs[wide].out += 0.25 * act.side * Math.max(0, shift * act.side) * w;
+        legs[1 - wide].out -= 0.25 * act.side * Math.max(0, -shift * act.side) * w;
+        out.aside = -act.side * 0.34 * curve([[-2, 0], [0, 1], [3, 0.7], [5, 0]], off);
       } else if (act.kind === "slide") {
         const low = true;
         // Sliding he sits on the folded leg, stretches the other one and props himself up with a hand.
@@ -670,7 +685,7 @@ window.Motion3D = (function () {
         const far = 0.38 + 0.12 * quick + 0.5 * quick * (0.5 - 0.5 * Math.cos(TURN * state[carrier].phase));
         const round = angle(p.pose.heading, state[carrier].ball);
         at = put(carrier, far * Math.cos(round), 0,
-                 far * Math.sin(round) - 0.24 * p.pose.shield);         // on the foot away from the opponent
+                 far * Math.sin(round) - 0.24 * p.pose.shield + (p.pose.aside || 0));         // on the foot away from the opponent
         const act = (acts[carrier] || []).find((a) => a.kind === "header" && Math.abs(now - a.tick) < 1);
         if (act) at = ball;
       }

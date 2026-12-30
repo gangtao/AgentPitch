@@ -282,3 +282,19 @@ def test_the_ball_rolls_from_one_foot_to_the_other():
         for (let t = 20; t < 40; t += 0.25) out.push(motion.frame(ticks, Math.floor(t), t %% 1, [...ticks[Math.floor(t)].ball_position, 0], t < 30 ? "team_a_9" : "team_b_4").ball[0]);
         return JSON.stringify(out); })()""" % json.dumps(ticks)))
     assert max(abs(b - a) for a, b in zip(where, where[1:])) < 0.45
+
+
+@pytest.mark.parametrize("side", [1, -1])
+def test_a_dribbler_swerves_and_takes_the_ball_past_on_the_other_side(side):
+    ticks = []
+    for n in range(50):
+        x = 40.0 + 0.45 * n
+        t = _tick(n, x, ball=(x + 0.3, 30.0))
+        t["player_positions"]["team_b_4"] = [54.6, 30.0 + 0.7 * side]
+        t["ball_possession"] = "team_a"
+        ticks.append(t)
+    ticks[30]["actions"] = [_act("team_a_9", "Move", dribble_result="success", dribble_target="team_b_4")]
+    before, past = (_frames(ticks, [m - 3 + k / 4 for k in range(13)], ball=(ticks[int(m)]["ball_position"][0], 30.0, 0.0), carrier="team_a_9")[-1] for m in (26.6, 30.5))
+    assert before["players"]["team_a_9"]["pose"]["sway"] * side > 0.1, "towards the man first"
+    assert past["players"]["team_a_9"]["pose"]["sway"] * side < -0.1
+    assert (past["ball"][1] - 30.0) * side < -0.2
