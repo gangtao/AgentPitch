@@ -99,6 +99,8 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 **Replays.** When a goal has been celebrated, playback rests and shows it once more in slow motion from another place: from behind the goal, or low from the side. The same happens after a save or a shot against the frame, but only if play stops, and not one after the other. Any key, a click on the picture, the play button or a jump along the timeline ends it at once. The clock stands still meanwhile. There are none at **4×**, in the 2D view, or in a match that is still being played.
 
+![A goal once more](imgs/match/match_replay.png)
+
 In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 
 ### Captions
