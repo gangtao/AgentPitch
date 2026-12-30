@@ -1188,12 +1188,12 @@ def decide(game_state, player_state, history):
                 gain += 0.006 * T["inside"] * (abs(pos[1] - gy) - wide_)
             best = max([chance(0.9 + 0.35 * min(5.0, lane(t, z)) - 0.02 * dist(t, z)) * (g + l) - l for g, z, l in men] or [0.0])      # whom he can play from there
             edge_ = min(t[1], H - t[1])
-            u = (1.0 - risk) * (here_ + gain + 0.85 * hold) - risk * cost(t) * alone_ - 0.4 * peril(t)
+            u = (1.0 - risk) * (here_ * (1.0 - 0.7 * block) + gain + 0.85 * hold) - risk * cost(t) * alone_ - 0.4 * peril(t)
             u += 0.3 * max(-0.04, min(0.04, best - now)) - 0.006 * max(0.0, 1.0 - edge_ / 5.0) - 0.004 * max(0, len([1 for o in them if dist(o[0], t) < 7.0]) - 1)
             turn = ((run_ * x - v[0]) ** 2 + (run_ * y - v[1]) ** 2) ** 0.5
             u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0018 * turn * (1.5 - 0.035 * touch_)
             # He runs when it brings something: away from few defenders or past a man. Otherwise he jogs, with the ball under control.
-            u -= (0.036 if beat is None else 0.012) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
+            u -= (0.036 if beat is None else 0.026) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
             u += slip(950 + k) * 0.7 + (0.005 if FEET[2] and FEET[2][2] == k else 0.0)
             out.append((u, (x, y), pace, name, k, room_))
         return sorted(out, key=lambda z: -z[0])
