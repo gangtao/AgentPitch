@@ -1,0 +1,173 @@
+/* The page of a match: result, pressure, shots, figures and the best man (built by report.js), and the players below.
+
+   It belongs to the graphics over the picture (broadcast.css): the dark green of the line-ups, chalk lines between
+   the parts like the markings of a pitch, the two shirts as the only colours.
+   tools/match-viewer.html holds an exact copy of this file. */
+
+#match-stats-panel { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; background: #15291f; color: var(--chalk); font-family: var(--font-disp); font-size: 14px; font-feature-settings: normal; }
+.stats-panel-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: #15291f; font-size: 15px; font-weight: 600; }
+.report-body { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; }
+.stats-back, .report-actions button {
+  height: 36px; padding: 0 16px; border: 1px solid rgba(244, 246, 241, 0.45); background: none; color: var(--chalk);
+  font: 600 14px/1 var(--font-disp); cursor: pointer;
+}
+:is(.stats-back, .report-actions button):hover { background: rgba(244, 246, 241, 0.12); }
+.report-actions .first { border-color: var(--chalk); background: var(--chalk); color: var(--paint); border-bottom-right-radius: var(--arc); }
+.report-actions .first:hover { background: #fff; }
+
+.report { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.report > * { grid-column: 1 / -1; }
+
+/* ── The result ────────────────────────────────────────────── */
+.report-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); align-items: center; gap: 0 18px; padding: 8px 0 0; }
+.report-head .team { display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+.report-head .team span { min-width: 0; overflow-wrap: anywhere; }
+.report-head .team.a { grid-column: 1; flex-direction: row-reverse; text-align: right; }
+.report-head .team.b { grid-column: 4; grid-row: 1; }
+.report-head .kit { width: 12px; height: 34px; background: var(--shirt); }
+.report-head .team.a { --shirt: var(--a-shirt); }
+.report-head .team.b { --shirt: var(--b-shirt); }
+.report-head .goals { min-width: 64px; padding: 8px 10px 11px; background: var(--chalk); color: var(--paint); font-size: 56px; line-height: 1; text-align: center; }
+.report-head .goals.a { grid-column: 2; margin-right: -16px; }
+.report-head .goals.b { grid-column: 3; grid-row: 1; border-bottom-right-radius: var(--arc); }
+.report-head .how { grid-column: 1 / -1; margin-top: 10px; color: var(--on-paint); text-align: center; }
+
+.report-goals { list-style: none; width: min(640px, 100%); margin: 14px auto 0; padding: 0; }
+.report-goals li + li { border-top: 1px solid rgba(244, 246, 241, 0.14); }
+.report-goals button {
+  display: grid; grid-template-columns: 44px auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; width: 100%; padding: 8px 6px 8px 12px;
+  border: 0; border-left: 8px solid var(--shirt); background: none; color: inherit; font: 400 15px/1.35 var(--font-disp); text-align: left; cursor: pointer;
+}
+.report-goals .a { --shirt: var(--a-shirt); }
+.report-goals .b { --shirt: var(--b-shirt); }
+.report-goals button:hover { background: rgba(244, 246, 241, 0.08); }
+.report-goals .minute { color: var(--on-paint); font-variant-numeric: tabular-nums; }
+.report-goals .more { color: var(--on-paint); }
+.report-goals .score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.report-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 18px 0 26px; }
+
+/* ── The parts ─────────────────────────────────────────────── */
+.report section { padding: 18px 0 24px; border-top: 1.5px solid rgba(244, 246, 241, 0.3); }
+.report h3, .stats-all summary { margin: 0 0 4px; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.report .note { margin: 0 0 10px; color: var(--on-paint); line-height: 1.45; }
+.report .map { grid-column: 1 / 5; padding-right: 28px; }
+.report .sums { grid-column: 5 / 7; grid-row: span 2; }
+.report .star { grid-column: 1 / 5; margin-right: 28px; }
+
+.report-tip {
+  position: absolute; z-index: 4; transform: translate(-50%, -100%); max-width: 280px; width: max-content; padding: 6px 10px;
+  background: #0a1510; color: #fff; font-size: 13px; line-height: 1.35; pointer-events: none;
+}
+.shot-map, .pressure { position: relative; }
+.pressure { margin-top: 14px; padding: 20px 0 40px; }
+.pressure > svg { display: block; width: 100%; height: 150px; }
+.pressure :is(.middle, .half) { pointer-events: none; stroke: rgba(244, 246, 241, 0.45); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pressure .half { stroke-dasharray: 3 4; }
+.pressure .a { fill: var(--a); }
+.pressure .b { fill: var(--b); }
+:is(.shot, .part) .reach { fill: transparent; }
+.pressure .part { cursor: pointer; }
+.pressure .part:is(:hover, :focus-visible) .reach { fill: rgba(244, 246, 241, 0.1); }
+.report svg [tabindex]:focus-visible { outline: none; }
+.pressure-mark { position: absolute; width: 22px; height: 22px; margin-left: -11px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pressure-mark.a { top: 0; }
+.pressure-mark.b { bottom: 38px; }
+.pressure-mark::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #15291f, 0 0 0 4px var(--mark); }
+.pressure-mark.red::before { inset: 3px 6px; border-radius: 1px; background: var(--red); box-shadow: none; }
+.pressure-mark.a { --mark: var(--a); }
+.pressure-mark.b { --mark: var(--b); }
+.pressure-axis { position: absolute; left: 0; right: 0; bottom: 14px; height: 18px; color: var(--on-paint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pressure-axis span { position: absolute; transform: translateX(-50%); }
+.pressure-axis span:first-child { transform: none; }
+.pressure-axis span:last-child { transform: translateX(-100%); }
+
+.shot-map svg { display: block; width: 100%; height: auto; margin-top: 8px; }
+.shot-map .lines { fill: none; stroke: rgba(244, 246, 241, 0.32); stroke-width: 0.25; }
+.shot { --team: var(--chalk); }
+.shot.a { --team: var(--a); }
+.shot.b { --team: var(--b); }
+.shot .dot { fill: var(--team); stroke: #15291f; stroke-width: 0.35; }
+.shot.off .dot, .shot.frame .dot { fill: #15291f; stroke: var(--team); stroke-width: 0.5; }
+.shot.blocked .dot { fill: #15291f; stroke: var(--team); stroke-width: 0.5; stroke-dasharray: 0.9 0.7; }
+.shot .ring { fill: none; stroke: #fff; stroke-width: 0.5; }
+.shot-map .shot { cursor: pointer; }
+.shot-map .shot:is(:hover, :focus-visible) .dot { stroke: #fff; }
+.shot-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; color: var(--on-paint); font-size: 13px; }
+.shot-key span { display: inline-flex; align-items: center; gap: 6px; }
+.shot-key svg { width: 18px; height: 18px; }
+
+/* ── Figures shared out between two teams, also at half-time ── */
+.figure { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 5px 10px; padding: 7px 0; }
+.figure b { white-space: nowrap; text-align: left; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.figure b.more { font-weight: 700; }
+.figure b:nth-of-type(2) { text-align: right; }
+.figure span { color: var(--quiet, var(--on-paint)); text-align: center; }
+.share { grid-column: 1 / -1; display: flex; gap: 2px; height: 6px; }
+.share i { min-width: 2px; }
+.share .a { background: var(--a-shirt); }
+.share .b { background: var(--b-shirt); }
+.share .none { background: rgba(128, 140, 133, 0.4); }
+#match-stats-panel .share .a { background: var(--a); }
+#match-stats-panel .share .b { background: var(--b); }
+
+/* ── Player of the match ───────────────────────────────────── */
+.best { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 20px; align-items: center; margin-top: 8px; }
+.best-shirt { position: relative; display: grid; place-items: center; grid-row: span 3; }
+.best-shirt svg { width: 92px; height: 84px; fill: var(--shirt); stroke: rgba(255, 255, 255, 0.7); stroke-width: 0.8; stroke-linejoin: round; }
+.best-shirt b { position: absolute; top: 24px; color: var(--number); font-size: 32px; font-weight: 700; line-height: 1.2; }
+.best .name { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+.best .team { color: var(--on-paint); }
+.best ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 15px; }
+
+/* ── The players, and every figure there is ────────────────── */
+.stats-panel-body { padding: 18px 0 0; border-top: 1.5px solid rgba(244, 246, 241, 0.3); }
+.stats-players-section, .stats-team-section { overflow-x: auto; }
+.stats-section-label { margin-bottom: 8px; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.stats-all { margin-top: 20px; padding-top: 16px; border-top: 1.5px solid rgba(244, 246, 241, 0.3); }
+.stats-all summary { cursor: pointer; }
+.stats-team-table { width: min(560px, 100%); border-collapse: collapse; table-layout: fixed; }
+.stats-team-table th:first-child { width: 46%; }
+.stats-team-table :is(th, td) { padding: 5px 10px 5px 0; border-bottom: 1px solid rgba(244, 246, 241, 0.12); font-variant-numeric: tabular-nums; text-align: right; }
+.stats-team-table thead th { font-weight: 600; overflow-wrap: anywhere; vertical-align: bottom; }
+.stats-team-table :is(th, td):first-child { color: var(--on-paint); text-align: left; }
+#match-stats-panel .val-error { color: #ff8f8f; }
+
+details.stats-team-detail { margin-bottom: 18px; }
+details.stats-team-detail > summary { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; }
+details.stats-team-detail > summary::before { content: ""; width: 8px; height: 18px; background: var(--shirt); }
+details.stats-team-detail:nth-of-type(1) > summary { --shirt: var(--a-shirt); }
+details.stats-team-detail:nth-of-type(2) > summary { --shirt: var(--b-shirt); }
+.stats-player-table { width: 100%; min-width: 720px; border-collapse: collapse; table-layout: fixed; }
+.stats-player-table .player-col { width: 24%; }
+.stats-player-table .role-col { width: 56px; }
+.stats-player-table th:last-child { width: 66px; }
+.stats-player-table :is(th, td) { padding: 5px 8px 5px 0; border-bottom: 1px solid rgba(244, 246, 241, 0.12); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.stats-player-table thead th { color: var(--on-paint); font-size: 13px; font-weight: 500; }
+.stats-player-table :is(thead th:first-child, thead th:nth-child(2), tbody th, .role-cell) { padding-left: 0; text-align: left; }
+.stats-player-table tbody th { overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+.stats-player-table tbody tr:hover { background: rgba(244, 246, 241, 0.06); }
+.stats-player-table .role-cell { color: var(--on-paint); }
+.stats-player-table .val-none { color: rgba(185, 200, 191, 0.55); }
+
+.stats-loading, .stats-error { padding: 24px 20px; color: var(--on-paint); }
+.stats-error { color: #ff8f8f; }
+
+@media (max-width: 760px) {
+  .stats-panel-header { padding: 8px 12px; }
+  .report-body { padding: 0 12px 32px; }
+  .report section:is(.map, .sums, .star) { grid-column: 1 / -1; grid-row: auto; margin: 0; padding-right: 0; }
+  .report-head { gap: 0 10px; }
+  .report-head .team { flex-direction: column; align-items: flex-end; gap: 6px; font-size: 18px; }
+  .report-head .team.a { flex-direction: column; }
+  .report-head .team.b { align-items: flex-start; }
+  .report-head .kit { width: 44px; height: 6px; }
+  .report-head .goals { min-width: 44px; padding: 5px 6px 8px; font-size: 38px; }
+  .report-head .goals.a { margin-right: -8px; }
+  .report-goals button { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 7px 4px 7px 8px; font-size: 14px; }
+  .report-goals .more { grid-column: 2; grid-row: 2; font-size: 13px; }
+  .report-goals .score { grid-column: 3; grid-row: 1; }
+  .pressure > svg { height: 110px; }
+  .best .name { font-size: 21px; }
+  .best-shirt svg { width: 68px; height: 62px; }
+  .best-shirt b { top: 17px; font-size: 24px; }
+}

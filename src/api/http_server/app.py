@@ -1496,6 +1496,8 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
                             "team_a": team_a_name,
                             "team_b": team_b_name,
                         },
+                        "team_colors": {slot: teams[slot].get("color") if isinstance(teams.get(slot), dict) else None
+                                        for slot in ("team_a", "team_b")},
                         # The cup or league and who met in it, None for other matches.
                         "contest": met.get(match_id),
                     }
