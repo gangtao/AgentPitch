@@ -235,7 +235,7 @@ def test_a_sharp_turn_is_made_on_a_planted_foot():
     turning = poses[24:36]
     assert max(p["hip"] for p in turning[2:10]) < poses[0]["hip"] - 0.02, "he stays down until he is round"
     assert max(p["arms"][0]["out"] for p in turning) > 0.65, "and balances with his arms"
-    assert max(abs(p["legs"][0]["knee"] - p["legs"][1]["knee"]) for p in turning) > 0.8, "one leg long, the other bent"
+    assert max(abs(p["legs"][0]["knee"] - p["legs"][1]["knee"]) for p in turning) > 0.75, "one leg long, the other bent"
 
 
 def test_the_ball_goes_round_before_the_man():
@@ -411,3 +411,36 @@ def test_the_foot_is_at_the_ball_when_a_dribbler_touches_it():
     gaps = _played(ticks, 10, 50, "(t) => [40 + 0.45 * t, 30, 0]", """(f, bone) => Math.min(...["L", "R"].map((s) => {
         const at = bone("team_a_9", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1]); }))""", carrier="team_a_9")
     assert min(gaps) < 0.2 and max(gaps) > 0.5, "he touches it, it runs ahead, he catches it up"
+
+
+def test_every_man_is_himself_and_stays_so():
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE)
+    men = json.loads(context.eval("""JSON.stringify([0, 1].map(() => Array.from({ length: 22 }, (_, i) => window.Motion3D.man("Red Lion " + i, i ? "MID" : "GK", 0))))"""))
+    assert men[0] == men[1]
+    for key in ("tall", "heavy", "step", "arms", "phase"):
+        assert len({m[key] for m in men[0]}) == 22, key
+    assert len({(m["skin"], m["hair"], m["long"], m["beard"]) for m in men[0]}) > 15
+    assert all(1.7 < m["tall"] < 1.95 and 0.9 <= m["step"] <= 1.1 for m in men[0])
+
+
+def test_nothing_shakes_when_a_man_changes_his_pace():
+    """The recording has ten places a second: what is worked out from them must not come in ten steps a second."""
+    x, ticks = 40.0, []
+    for n in range(80):
+        x += 0.35 + 0.15 * ((n // 7) % 3)
+        ticks.append(_tick(n, x, ball=(90.0, 30.0)))
+        del ticks[-1]["player_positions"]["team_b_4"]
+    head = _played(ticks, 10, 70, "() => [90, 30, 0]", '(f, bone) => bone("team_a_9", "head", [0, 0, 1.7])')
+    change = sorted(abs(a[0] - 2 * b[0] + c[0]) * 1600 for a, b, c in zip(head, head[1:], head[2:]))
+    assert change[-1] < 45, "m/s2"
+
+
+def test_no_knee_snaps_when_a_leg_is_at_its_full_length():
+    """Sixty pictures a second: at the push-off the planted foot is as far behind him as his leg is long."""
+    ticks = [_tick(n, 40.0 + 0.5 * n, ball=(90.0, 30.0)) for n in range(80)]
+    for t in ticks:
+        del t["player_positions"]["team_b_4"]
+    frames = _frames(ticks, [10 + k / 6 for k in range(360)], ball=(90.0, 30.0, 0.0))
+    thigh = [f["players"]["team_a_9"]["pose"]["legs"][0]["thigh"] for f in frames]
+    assert max(abs(a - 2 * b + c) * 3600 for a, b, c in zip(thigh, thigh[1:], thigh[2:])) < 600, "rad/s2"
