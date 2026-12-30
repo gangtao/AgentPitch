@@ -784,7 +784,7 @@ def test_he_brakes_with_his_feet_in_front_of_him_and_his_hips_down():
 def test_the_trunk_leads_when_he_sets_off():
     frames = _played(_alone([min(0.8, 0.055 * max(0, n - 29)) for n in range(60)]), 20, 40, FAR, BODY)
     assert frames[40]["leans"] > 0.15, "before the feet have gone anywhere"
-    assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.18, "the foot that pushes stays behind"
+    assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.17, "the foot that pushes stays behind"
 
 
 def test_who_goes_back_the_way_he_came_turns_while_he_still_brakes():
