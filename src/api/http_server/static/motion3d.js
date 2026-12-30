@@ -1891,6 +1891,9 @@ window.Motion3D = (function () {
         }
         const act = (acts[carrier] || []).find((a) => a.kind === "header" && Math.abs(now - a.tick) < 1);
         if (act) at = ball;
+        // The rules say whether he has taken it over the line. As long as they do not, part of it is still on the paint.
+        const pitch = at !== ball && fieldOf();        // its length and width
+        if (pitch) at = [clamp(at[0], -0.1, pitch[0] + 0.1), clamp(at[1], -0.1, pitch[1] + 0.1), at[2]];
       }
       // Drawn at his foot and recorded under his body: once he has kicked it, it comes back to its path in a moment.
       const passed = now - aside.now, still = passed >= 0 && passed < 4;

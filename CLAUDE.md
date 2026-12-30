@@ -82,6 +82,10 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/api/http_server/app.py` | FastAPI app; spawns CLI subprocesses for strategy generation, cup-run, league-run |
 | `data/global-defaults.yaml` | Default simulation constants (field size, tick rate, physics knobs) |
 
+### How players decide
+
+Before you change how anybody plays, read `docs/thinking.md`. Stand in the shoes of the player: what is his purpose, what does he see, what could he do, what does it cost, what does the coach want? Rules name purposes, not places; settings of a tactic are weights in a choice, not coordinates. Every change has to pass the pause test: stop a match anywhere, and one sentence says why each man is where he is. A senseless position is fixed in the way he decides, not with one more rule for that place.
+
 ### Two match viewers
 
 `src/api/http_server/static/app.js` and `tools/match-viewer.html` are separate copies of the viewer: change both. The 3D view (`static/motion3d.js`: poses, `static/scene3d.js`: WebGL, `static/pitch3d.js`: camera and overlay) and the reader of recordings `static/recording.js` are embedded verbatim in `match-viewer.html`; `tests/unit/field_renderer/test_pitch3d.py` and `tests/unit/test_match_recording.py` fail when they differ.

@@ -482,6 +482,7 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Ball flight | Gravity, quadratic drag (Cd 0.22), Magnus force from spin; 10 ms steps, 2.5 ms near the goal |
 | Ground contact | Restitution 0.62 and rolling deceleration 0.9 m/s² (both configurable), both inside FIFA's test ranges; friction turns skidding into rolling |
 | Goal | Posts and crossbar (2.44 m) are solid; goals and balls out of play are judged at the exact crossing point |
+| Over the line | The ball is out when all of it is over the line. A ball at a man's feet is up to 90 cm ahead of him, the faster he runs the further, so he puts it out before he gets there himself. The lines are no walls: a man may run up to 2 m over them |
 | Kicks | A solver finds the launch speed and angle that reach the target with the real flight model, capped by the player's power |
 | Players | Top speed 5.5 + 0.225 × speed rating (m/s), acceleration 4–7 m/s² by speed rating, braking 8.5 m/s² |
 | Tiredness | Work grows with the square of the speed. It costs condition according to `stamina`; the break at half-time gives 8% back. Tired players are less accurate, sprint for a shorter time and are up to 15% slower |
@@ -508,6 +509,8 @@ The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_b
 **Units.** Snapshots and logs keep positions as 2-tuples and velocities in units per tick; height is a separate field (`ball.height`, `ball_height` in a recorded tick). `physics3d.py` converts.
 
 **The engine does not play.** It applies the Laws, the physics and the ratings. Where a player runs, when he slows down, and where a pass goes are decided by his strategy alone. The engine only tells every player what he could see: positions, velocities, and the path of a loose ball (`ball.path`). It moves players itself only at a dead ball: the taker walks to the spot, opponents who are not leaving by themselves retreat 9.15 m, towards their own side of the ball, and everybody leaves the area for a penalty. Who takes the restart, whether there is a wall, and the sides at a penalty are up to the strategies.
+
+**Players think.** How the built-in tactic decides, and how a change to it is judged, is in [How a player thinks](thinking.md).
 
 **3D view.** Three files without a library or any image or model file, so that a bundled replay stays a single file; `tools/match-viewer.html` contains exact copies, checked by a test.
 

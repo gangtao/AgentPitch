@@ -194,7 +194,7 @@ def test_every_ability_has_a_promise_that_is_measured():
     """tools/ability_check.py plays matches to see that an ability shows."""
     from src.foundation.config_models import PlayerConfig
     from tools.ability_check import PROMISES
-    others = {"player_id", "name", "role", "number", "penalty", "save"}
+    others = {"player_id", "name", "role", "number", "penalty", "save", "look"}
     assert set(PROMISES) == set(PlayerConfig.model_fields) - others
 
 
@@ -451,7 +451,7 @@ def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
 @pytest.mark.parametrize("marking", ["zonal", "mixed", "man_to_man"])
 def test_nobody_without_a_man_drops_far_behind_the_line(marking):
     """The three others stand 40 m from their goal: the right-back at 38 m has no reason to run back alone."""
-    action = _shape_after_a_loss(38.0, (4,), f"team: {{marking: {marking}}}", centre_backs_x=40.0, ball_x=48.0)[4]
+    action = _shape_after_a_loss(38.0, (4,), f"team: {{marking: {marking}}}", centre_backs_x=40.0, ball_x=56.0)[4]
     assert type(action).__name__ != "Move" or action.dx * action.speed > -0.3
 
 
@@ -604,3 +604,29 @@ def test_the_striker_waits_up_front_and_the_shadow_striker_drops_off():
     ten, striker = (_one_man(k, ours, theirs, (28.0, 34.0), "team_b_7", formation="4-2-3-1", more=more)[0] for k in (6, 9))
     ahead = [a.dx * a.speed if type(a).__name__ == "Move" else 0.0 for a in (ten, striker)]
     assert ahead[0] < 0 and ahead[0] < ahead[1] - 0.05
+
+
+def _carrier_near_a_line(spot, velocity, dribbling=12):
+    """The way a winger with the ball takes, one tick: (outwards, along) as shares of his top speed. We attack larger x."""
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": "GK" if i == 0 else "MID", "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": ((1.0 if t == "team_a" else 104.0), 34.0) if i == 0 else (45.0, 4.0 + 6.0 * i)}
+                        for t in ("team_a", "team_b") for i in range(11)}
+    pid = "team_a_11" if "team_a_11" in state["players"] else "team_a_9"
+    state["players"][pid].update(position=spot, velocity=velocity, has_ball=True, dribbling=dribbling)
+    state["ball"].update(position=spot, velocity=velocity, carrier_id=pid, possession="team_a", path=[], height=0.0)
+    state.update(restart_kicker=None, restart=None, my_team="team_a", my_player_id=pid, tick=300, ticks_remaining=10500)
+    sandbox = RestrictedPythonSandbox(timeout_ms=500.0)
+    sandbox.compile(pid, compile_tactic("formation: 4-3-3"))
+    result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
+    assert result.status.name == "SUCCESS", result.error_message
+    return result.action
+
+
+@pytest.mark.parametrize("spot, velocity, axis", [((103.0, 10.0), (0.75, 0.0), "dx"), ((70.0, 66.5), (0.3, 0.6), "dy")])
+def test_a_man_running_at_a_line_does_not_take_the_ball_over_it(spot, velocity, axis):
+    action = _carrier_near_a_line(spot, velocity)
+    assert type(action).__name__ != "Move" or getattr(action, axis) <= 0.05

@@ -610,3 +610,13 @@ def test_the_keeper_hops_and_lands_low_as_the_shot_is_struck():
     lift = [f["lift"] for f in frames]
     assert 0.03 < max(lift[24:40]) < 0.15 and max(lift[:20]) < 0.02
     assert frames[42]["hip"] < frames[10]["hip"] - 0.03
+
+
+def test_the_ball_at_his_feet_is_not_drawn_beyond_a_line_it_has_not_crossed():
+    ticks = [_tick(n, 80.0 + 0.6 * n, ball=(80.0 + 0.6 * n, 30.0)) for n in range(34)]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8, fieldOf: () => [100, 60]});")
+    ahead = json.loads(context.eval("""(() => { const ticks = %s, out = [];
+        for (let n = 5; n < 34; n++) out.push(motion.frame(ticks, n, 0, [...ticks[n].ball_position, 0], "team_a_9").ball[0]);
+        return JSON.stringify(out); })()""" % json.dumps(ticks)))
+    assert 100.0 < max(ahead) <= 100.1 and ahead[10] > ticks[15]["ball_position"][0] + 0.3
