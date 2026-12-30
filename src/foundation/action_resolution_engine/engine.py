@@ -54,6 +54,9 @@ THROW_IN_EXCLUSION_RADIUS = 2.0
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
+KICK_REACH = 1.2              # metres from the middle of his body to the ball he kicks
+NOT_HIS = 3.8                 # further away than that he was given the ball without having played it
+PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not come by himself and is put there
 RESTART_STUCK_TICKS = 10
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
@@ -601,6 +604,14 @@ class ActionResolutionEngine:
                     validated[pid] = Hold()
                     reasons[pid] = "cooldown_blocked"
                     self._cooldown_blocked[pid] = action_type
+                    continue
+
+            # Nobody kicks a ball that is two metres away: he has to get to it first.
+            if isinstance(action, (Pass, Shoot, Clear)) and pid == carrier_id and self._at_his_feet(pid):
+                (x, y), (bx, by) = self.gsm.state.players[pid]["position"], self.gsm.state.ball["position"]
+                if KICK_REACH < math.hypot(bx - x, by - y) < NOT_HIS:
+                    validated[pid] = Move(dx=bx - x, dy=by - y, speed=0.8)
+                    reasons[pid] = "ball_out_of_reach"
                     continue
 
             if isinstance(action, Substitute):
@@ -1313,9 +1324,11 @@ class ActionResolutionEngine:
 
     def _complete_restart(self, kicker_id: str, spot: tuple[float, float],
                           tick: int, offside_exempt: bool) -> None:
-        self.gsm.apply_move(kicker_id, spot)
-        self.gsm.stop_player(kicker_id)
+        if math.dist(self.gsm.state.players[kicker_id]["position"], spot) > PUT_AT_THE_BALL:
+            self.gsm.apply_move(kicker_id, spot)
+            self.gsm.stop_player(kicker_id)
         self.gsm.transfer_possession(None, kicker_id)
+        self.gsm.update_ball_position(spot)
         self.physics.clear_dead_ball()
         # Don't trigger cooldown for the restart — the taker hasn't ACTED yet.
         # Law 11: no offside directly from a goal kick, throw-in, or corner.
@@ -1579,6 +1592,8 @@ class ActionResolutionEngine:
         if self._at_his_feet(current_carrier):
             # The kick starts where the ball is, not where he is.
             passer = {**passer, "position": self.physics.before_the_kick(current_carrier)}
+        elif self._pending_kick is not None and self._pending_kick[0] == current_carrier and isinstance(self.gsm.state.ball, dict):
+            passer = {**passer, "position": self.gsm.state.ball["position"]}
         seed = self.gsm.seed
         skill = passer["skill"]
         # Specialised attributes (added 2026-04-23). Falls back to skill
@@ -2190,6 +2205,7 @@ class ActionResolutionEngine:
             max(0.5, min(fh - 0.5, float(foul_spot[1]))),
         )
 
+        self.physics.whistle()
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
@@ -2484,7 +2500,9 @@ class ActionResolutionEngine:
                 if "field" in snap:         # his body may be over the line while the ball at his feet is not
                     carrier_pos = (max(0.0, min(snap["field"]["width"], carrier_pos[0])),
                                    max(0.0, min(snap["field"]["height"], carrier_pos[1])))
-                if not self._at_his_feet(live_carrier_id):
+                if self._pending_kick is not None and self._pending_kick[0] == live_carrier_id:
+                    carrier_pos = self.gsm.state.ball["position"]           # it lies on its spot, whoever stands next to it
+                elif not self._at_his_feet(live_carrier_id):
                     self.gsm.update_ball_position(carrier_pos)
                 # Bugfix #22: a ball *carried* over the goal line within the
                 # goal mouth is a goal. The shot/pass physics path below has
@@ -3041,6 +3059,7 @@ class ActionResolutionEngine:
             max(0.5, min(fh - 0.5, float(offender_pos[1]))),
         )
 
+        self.physics.whistle()
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
