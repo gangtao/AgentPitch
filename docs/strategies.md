@@ -120,7 +120,7 @@ A dict with the following structure:
 | `half` | `int` | Current half (`1` or `2`). |
 | `ticks_remaining` | `int` | Ticks left in the match. |
 | `score` | `{"team_a": int, "team_b": int}` | Current score. |
-| `ball.position` | `(float, float)` | Ball coordinates on the field. |
+| `ball.position` | `(float, float)` | Ball coordinates on the field. At a player's feet the ball is a real one: it rolls 0.3 to 1 m from him, and his touches keep it there. |
 | `ball.velocity` | `(float, float)` | Ball motion per tick. |
 | `ball.height` | `float` | Metres above the grass, `0.0` = on the ground. |
 | `ball.vertical_velocity` | `float` | Climb per tick; negative = coming down. |

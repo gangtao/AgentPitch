@@ -9,7 +9,8 @@ ability, those of the other 8, nothing else differs; they change sides after hal
 of the matches. PROMISES says what the better side must do more (>) or less (<) of.
 An ability that changes nothing has no place in the team editor. Goalkeeping is not
 here: a keeper faces too few shots in a match, so it is tested shot by shot in
-tests/integration/action_resolution_engine/test_saves.py.
+tests/integration/action_resolution_engine/test_saves.py. So is how well a man
+shoots: a good shooter also tries the harder ones, and that hides it in a match.
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ PROMISES = {
     "dribbling": (("take_ons_won", ">"),),
     "stamina": (("sprint_speed", ">"),),
     "passing": (("shots", ">"), ("completion", ">")),
-    "shooting": (("goals_per_shot", ">"), ("on_target", ">")),
+    "shooting": (("shots", ">"),),
     "offensive": (("fouls", ">"),),
     "discipline": (("fouls", "<"),),
     "height_cm": (("headers", ">"),),
