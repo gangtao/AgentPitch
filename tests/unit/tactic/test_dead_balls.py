@@ -11,7 +11,7 @@ ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
 
 
-def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0, up=(), played=None):
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0, up=(), played=None, stay=(56.0, 20.0)):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
     line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
     With a list as `played` the taker has the ball in the end, and the place he plays it to is added there."""
@@ -22,12 +22,12 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0,
     for team in ("team_a", "team_b"):
         for i, role in enumerate(ROLES):
             x = (3.0 if team == "team_a" else 103.0) if i == 0 else {"DEF": 72.0, "MID": 82.0, "FWD": 92.0}[role] if team == "team_a" else {"DEF": 90.0, "MID": 82.0, "FWD": 68.0}[role]
-            x -= 45.0 if kind == "goal_kick" and i else 0.0
+            x -= 45.0 if kind == "goal_kick" and i else max(0.0, 82.0 - spot[0]) if kind == "throw_in" and i else 0.0
             air = HEADERS.get(i, 9)
             P[f"{team}_{i}"] = {**man, "player_id": f"{team}_{i}", "team": team, "role": role, "has_ball": False, "velocity": (0.0, 0.0), "position": (x, 6.0 + 5.6 * i if i else 34.0),
                                 "heading": air, "jumping": air, "height_cm": 172 + air, "speed": 10 + i % 5}
     for pid in up:
-        P[pid]["position"] = (56.0, 20.0 + 3.0 * int(pid[-1]))
+        P[pid]["position"] = (stay[0], stay[1] + 3.0 * (int(pid[-1]) - (6 if stay[0] < 50.0 else 0)))
     state["ball"].update(position=spot, velocity=(0.0, 0.0), carrier_id=None, possession=None, path=[], height=0.0)
     state["substitutions"] = None
     state["score"] = {"team_a": score[0], "team_b": score[1]}
@@ -170,3 +170,82 @@ def test_nobody_is_free_at_the_far_post():
     ours, theirs = _team(places, "team_a").values(), _team(places, "team_b").values()
     free = [p for p in ours if p[0] < 14 and abs(p[1]) < 12 and min(math.dist(p, q) for q in theirs) > 3.5]
     assert not free
+
+
+def test_a_short_goal_kick_has_a_broad_back_line_and_an_empty_area():
+    """The ball is ours at x = 0. Two centre-backs beside the box, the full-backs near the lines; the others wait outside the area."""
+    places = _wait("goal_kick", (5.5, 34.0), theirs="team: {pressing: own_half}", seconds=7.0)
+    ours, theirs = _team(places, "team_a"), _team(places, "team_b")
+    back = [ours[f"team_a_{n}"] for n in (1, 2, 3, 4)]
+    assert max(p[1] for p in back) - min(p[1] for p in back) > 45 and min(p[0] for p in back) > 70
+    assert not [p for p in theirs.values() if p[0] > 88.0 and abs(p[1]) < 20.0]
+
+
+def test_a_goal_kick_goes_long_when_they_all_stay_up():
+    """Four forwards and midfielders stay in front of the area: nobody short is free, so our men go up to where it comes down."""
+    short = _team(_wait("goal_kick", (5.5, 34.0), seconds=6.0), "team_a")
+    long = _team(_wait("goal_kick", (5.5, 34.0), seconds=6.0, up=("team_b_6", "team_b_7", "team_b_8", "team_b_9"), stay=(24.0, 20.0)), "team_a")
+    line = lambda men: sorted(p[0] for p in men.values())[-2]  # noqa: E731
+    assert line(long) < line(short) - 8.0
+
+
+@pytest.mark.parametrize("where, near", [((40.0, 0.0), 11.0), ((75.0, 68.0), 11.0)])
+def test_somebody_shows_for_every_throw_in(where, near):
+    """All over the pitch: a man close by, one behind the ball, and the others are there as well, one more than ours."""
+    places = _wait("throw_in", where, seconds=5.0)
+    ball = (105.0 - where[0], 34.0)
+    ours, theirs = _team(places, "team_a").values(), _team(places, "team_b").values()
+    assert min(math.dist(p, ball) for p in ours) < near
+    assert [p for p in ours if p[0] > ball[0] + 3.0 and math.dist(p, ball) < 20.0], "somebody behind the ball"
+    assert sum(math.dist(p, ball) < 21.0 for p in theirs) >= sum(math.dist(p, ball) < 18.0 for p in ours)
+
+
+def test_five_go_into_the_box_for_a_free_kick_from_the_side():
+    places = _wait("free_kick", (75.0, 14.0), seconds=7.0)
+    assert sum(p[0] < 20.0 and abs(p[1]) < 20.2 for p in _team(places, "team_a").values()) >= 5
+
+
+def test_somebody_is_behind_the_last_man_at_their_throw_in():
+    """Nobody is offside from a throw-in: the back line does not leave a man behind it."""
+    places = _wait("throw_in", (58.0, 0.5), seconds=3.0)
+    attack, defence = _team(places, "team_a").values(), sorted(_team(places, "team_b").values())
+    waiting = [p for p in attack if math.dist(p, (58.0, 0.5)) < 30]
+    assert waiting and min(p[0] for p in defence) < min(p[0] for p in waiting) + 1.0
+
+
+def test_a_penalty_is_awaited_along_the_edge_of_the_area():
+    """Both sides by turns at the area and the arc, ready for the rebound; some stay behind. Nobody waits on the wing."""
+    places = _wait("penalty", (94.0, 34.0), seconds=8.0)
+    ours, theirs = _team(places, "team_a"), _team(places, "team_b")
+    for men, least in ((ours, 5), (theirs, 6)):
+        assert sum(17.0 <= p[0] < 25.0 and abs(p[1]) < 19.0 for p in men.values()) >= least
+        assert min(p[0] for p in men.values()) >= 16.5 and max(p[0] for p in men.values()) > 35.0
+
+
+@pytest.mark.parametrize("coach", ["", "team: {corner_defence: man_to_man}"])
+def test_somebody_guards_the_far_post(coach):
+    places = _wait("corner_kick", (105.0, 0.0), theirs=coach, seconds=7.0)
+    assert [p for p in _team(places, "team_b").values() if p[0] < 9.0 and -9.0 < p[1] < -1.5]
+
+
+def test_nobody_stands_in_front_of_a_keeper_with_the_ball():
+    """He cannot be tackled. A forward who is next to him goes back to where he is needed, at a walk or a jog."""
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": role, "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": (3.0 if t == "team_a" else 97.0, 34.0) if i == 0 else (40.0 + 5 * i if t == "team_a" else 60.0, 6.0 * i)}
+                        for t in ("team_a", "team_b") for i, role in enumerate(ROLES)}
+    P = state["players"]
+    P["team_a_9"]["position"], P["team_b_0"]["has_ball"] = (95.5, 34.0), True
+    state["ball"].update(position=(97.0, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_0", possession="team_b", path=[], height=0.0, in_hands=True)
+    scope = make_restricted_globals()
+    exec(compile(compile_tactic("formation: 4-3-3\nteam: {pressing: everywhere}"), "<tactic>", "exec"), scope)  # noqa: S102
+    for tick in range(1000, 1030):
+        state.update(my_team="team_a", my_player_id="team_a_9", tick=tick, ticks_remaining=9000, restart_kicker=None, restart=None, substitutions=None)
+        move = scope["decide"](state, {**player, **P["team_a_9"]}, [])
+        assert move.speed < 0.75
+        x, y = P["team_a_9"]["position"]
+        long = math.hypot(move.dx, move.dy) or 1.0
+        P["team_a_9"]["position"] = (x + 0.8 * move.speed * move.dx / long, y + 0.8 * move.speed * move.dy / long)
+    assert math.dist(P["team_a_9"]["position"], (97.0, 34.0)) > 9.0
