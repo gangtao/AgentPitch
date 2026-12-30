@@ -1982,11 +1982,13 @@ def decide(game_state, player_state, history):
                 late_ = len([1 for q, p in mates if 0.62 < adv(p["position"]) <= 0.82 and p["velocity"][0] * d > 0.3])
                 if arriving < 2 and late_ and press > 2.8 and tick - MEM[12] < 35 and not T["early"]:
                     bs *= 0.4
-                bs *= 0.6       # only every fourth one that comes high gets to one of ours: most of the time there is something better than to throw it in
+                few_ = arriving < (3 if ba < 0.84 else 2)
+                if few_:
+                    bs *= 0.6       # every fourth one that comes high gets to one of ours: with hardly anybody in there he looks for something better
                 # They are there and he has room to kick: it gets no better by waiting.
-                if best is not None and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > max(0.9 * u, 0.085 * (1.6 - T["cross"])) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
+                if best is not None and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > max(0.9 * u if few_ else 0.0, (0.085 if few_ else 0.045) * (1.6 - T["cross"])) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
-                if best is not None and bs + (0.2 if best[1] else 0.4) * hold > u + 0.012 * (1.5 - T["cross"]) - 0.01 * (press < 2.5) - 0.08 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
+                if best is not None and bs + (0.2 if best[1] else 0.4) * hold > u + (0.012 if few_ else 0.004) * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.08 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
             if launch > 0.25 and dice(907) < 0.2 + 0.5 * launch and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):
