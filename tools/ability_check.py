@@ -48,7 +48,7 @@ PROMISES = {
     "decisions": (("shots", ">"),),
     "composure": (("completion_pressed", ">"),),
     "anticipation": (("intercepted", ">"),),
-    "off_ball": (("free", ">"), ("behind_midfield", ">")),       # not the number of runs: a man who is free has no need to run
+    "off_ball": (("free", ">"), ("behind_line", ">")),       # not the number of runs: a man who is free has no need to run
     "positioning": (("take_ons_won", ">"),),
     "flair": (("take_ons_won", ">"),),
 }

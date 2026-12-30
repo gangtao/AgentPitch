@@ -1386,7 +1386,7 @@ def decide(game_state, player_state, history):
             if far < 21.0:
                 # forward counts near the own goal; further up what counts is to keep the ball, and a man at the line is soon trapped
                 gain = adv(t) - ba
-                s = 1.4 * min(5.0, near_opp(t)) + 0.5 * max(0.0, min(3.0, near_opp(t) - 5.0)) + 0.6 * min(3.0, lane(pos, t)) - 0.12 * abs(far - 8.0) - 0.15 * max(0.0, far - 12.0) + (12.0 + 16.0 * T["direct"]) * max(0.0, 1.0 - 1.8 * ba) * max(-0.12, min(0.12, gain))
+                s = 1.4 * min(5.0, near_opp(t)) + 0.8 * max(0.0, min(3.0, near_opp(t) - 5.0)) + 0.6 * min(3.0, lane(pos, t)) - 0.12 * abs(far - 8.0) - 0.15 * max(0.0, far - 12.0) + (6.0 + 12.0 * T["direct"]) * max(0.0, 1.0 - 1.8 * ba) * max(-0.12, min(0.12, gain))
                 s -= 0.35 * max(0.0, 8.0 - min(t[1], H - t[1])) * min(1.0, 2.0 * ba)
                 if ba < 0.3 and gain < -0.02:
                     s -= 1.5       # not towards his own goal
@@ -1401,7 +1401,7 @@ def decide(game_state, player_state, history):
             return Pass(target_pos=t, power=18, loft=36.0)
         # At once if somebody is quite free. Else he waits until they are there and one of them has got away from his marker, and he
         # asks for less every moment.
-        if found and (max(found)[0] > 11.0 and held > 3 or max(found)[0] > 8.6 - 3.0 * held / patience(30.0) and settled(22.0) > 0.7 or held >= patience(33.0)):
+        if found and (max(found)[0] > 10.5 and held > 3 or max(found)[0] > 8.8 - 3.0 * held / patience(30.0) and settled(22.0) > 0.7 or held >= patience(33.0)):
             MEM[25] = tick + 25
             return Pass(target_pos=max(found)[1], power=18, loft=14.0)
         if held < patience(34.0):
@@ -2550,6 +2550,7 @@ def decide(game_state, player_state, history):
 
     foes = [soon(o) for o in opps]
     eye = max(0.0, min(1.0, (player_state["off_ball"] - 7.0) / 11.0))       # how well he moves without the ball: 0.55 for an ordinary player
+    sees_it = 0.2 + 1.45 * eye      # does he choose his place by his marker and the way to him? Who has no eye for it only looks at the ball
     men = [(q, soon(p)) for q, p in mates if q != man and p["role"] != "GK"]
     later = [(p["position"][0] + 20.0 * p["velocity"][0], p["position"][1] + 20.0 * p["velocity"][1]) for q, p in mates if q != man and p["role"] != "GK"]       # where they are going
     asked = sorted([(dist(p["position"], hub) - 7.0 * HUB.get(int(q.split("_")[-1]), 0.0), q) for q, p in mates + [(me_id, player_state)] if q != man and p["role"] != "GK"])
@@ -2604,8 +2605,8 @@ def decide(game_state, player_state, history):
         """What it is worth to stand at `t`: can he be played there, what could he do then, does nobody else do the same?
         `spot`: where this job is done best, and `reins`: what each metre away from it costs."""
         room, away = min(9.0, min([dist(t, o) for o in foes] or [9.0])), dist(t, hub)
-        s = 0.4 * room + (80.0 if T["runner"] > 0.0 else 50.0) * value(t, player_state) - reins * dist(t, spot) / T["roam"] - 0.2 * dist(t, pos)
-        s += (10.0 if asked is not None else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
+        s = 0.4 * sees_it * room + (80.0 if T["runner"] > 0.0 else 50.0) * value(t, player_state) - reins * dist(t, spot) / T["roam"] - 0.2 * dist(t, pos)
+        s += sees_it * (10.0 if asked is not None else 5.0) * chance(1.28 + 0.168 * lane(hub, t) - 0.059 * away + 0.079 * room) - 0.8 * max(0.0, 7.0 - away)
         ahead, aside = (t[0] - hub[0]) * d, abs(t[1] - hub[1])
         if 0.0 < ahead < 13.0 and aside < 5.0 and room < 4.0:
             s -= 2.0 * head_up      # he would bring his marker into the way of a man who can run
