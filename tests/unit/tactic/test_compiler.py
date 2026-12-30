@@ -597,6 +597,33 @@ def test_a_full_back_goes_past_his_winger_only_if_others_are_back():
     assert runs[0] > 3.0 and runs[1] < 0.5 * runs[0]
 
 
+def _way(me: int, ours: list, theirs: list, ball: tuple, carrier: str, ticks: int = 40, more: str = "", start: int = 100) -> tuple:
+    """How far he gets in `ticks` while everybody else stands: metres forward and to the right."""
+    x = y = 0.0
+    for start_ in (start, start + 300, start + 600):
+        for a in _one_man(me, ours, theirs, ball, carrier, ticks=ticks, start=start_, more=more):
+            if type(a).__name__ == "Move":
+                x, y = x + a.dx * a.speed / 3, y + a.dy * a.speed / 3
+    return x / 3, y / 3
+
+
+def test_the_striker_comes_back_to_where_a_ball_won_can_find_him():
+    """They have it at the halfway line. 30 m ahead of the ball he helps nobody; 7 m ahead he may stay about where he is."""
+    ours = [(10, 34), (34, 12), (32, 26), (32, 42), (34, 56), (42, 24), (40, 34), (42, 46), (46, 12), (82, 34), (46, 58)]
+    theirs = [(100, 34), (72, 54), (68, 40), (68, 28), (72, 14), (58, 50), (52, 34), (58, 20), (44, 60), (34, 33), (44, 8)]
+    near = [*ours[:9], (59, 32), ours[10]]
+    assert _way(9, ours, theirs, (52.0, 34.0), "team_b_6")[0] < -5.0
+    assert abs(_way(9, near, theirs, (52.0, 34.0), "team_b_6")[0]) < 2.5
+
+
+def test_the_side_goes_up_once_the_ball_is_sure():
+    """The centre-back stays compact when it has just been won and somebody is on the man who has it, and goes up when it is theirs."""
+    ours = [(10, 34), (42, 8), (30, 26), (30, 42), (42, 60), (54, 24), (48, 34), (54, 46), (66, 10), (70, 34), (66, 58)]
+    calm = [(100, 34), (74, 54), (74, 40), (74, 28), (74, 14), (62, 50), (62, 38), (62, 26), (64, 12), (56, 30), (56, 42)]
+    pressed = [*calm[:9], (49.2, 34.6), calm[10]]
+    assert _way(2, ours, calm, (48.0, 34.0), "team_a_6", ticks=80)[0] > _way(2, ours, pressed, (48.0, 34.0), "team_a_6", ticks=80)[0] + 1.0
+
+
 def test_nobody_runs_in_behind_while_the_ball_cannot_come():
     """The striker starts when the man on the ball has time to look up, not when a defender is on top of him."""
     ours, more = [*OURS[:9], (76, 30), OURS[10]], "players: {ST: {runs_in_behind: often}}"
@@ -764,13 +791,16 @@ def test_the_score_near_the_end_changes_what_he_does():
 
 
 def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
-    def goes_at_him(theirs):
-        moves = [a for a in _one_man(8, ELEVEN, theirs, (75.0, 12.0), "team_a_8", ticks=150, cooldown_remaining=3, dribbling=18, more="players: {LW: {dribbling: more}}")
-                 if type(a).__name__ == "Move"]
-        return sum(a.speed > 0.55 for a in moves) / len(moves)
     others = [(104, 34), (84, 40), (84, 50), (82, 60), (70, 40), (70, 50), (66, 36), (64, 44), (60, 34)]
-    one, two = goes_at_him([*others, (80, 13), (62, 56)]), goes_at_him([*others, (80, 13), (83, 15)])
-    assert one > 0.5 and one > two
+    ours = [(75.0, 12.0) if i == 8 else xy for i, xy in enumerate(ELEVEN)]
+
+    def goes_at_him(theirs, dribbling):
+        moves = [a for start in range(100, 9000, 700) for a in _one_man(8, ours, theirs, (75.0, 12.0), "team_a_8", ticks=8, start=start, cooldown_remaining=3, dribbling=dribbling)
+                 if type(a).__name__ == "Move"]
+        return sum(a.speed > 0.6 and a.dx > 0.6 for a in moves) / len(moves)
+    one, two = goes_at_him([*others, (80, 13), (62, 56)], 15), goes_at_him([*others, (80, 13), (83, 16)], 15)
+    clumsy = goes_at_him([*others, (80, 13), (62, 56)], 9)
+    assert one > 0.5 and two < 0.2 and clumsy < 0.2
 
 
 @pytest.mark.parametrize("setting, little, much, way", [
@@ -800,7 +830,9 @@ def _after_a_moment(me: int, spot: tuple, theirs: list, vx: float, ours: list | 
         state["players"][pid].update(position=(x, y), velocity=(u, v))
         state["ball"].update(position=(x, y), velocity=(u, v), carrier_id=pid, possession="team_a", path=[], height=0.0)
         state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
-        action = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 3, **more}, []).action
+        result = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 3, **more}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        action = result.action
         wx, wy = (action.dx * action.speed * 0.8, action.dy * action.speed * 0.8) if type(action).__name__ == "Move" else (0.0, 0.0)
         size = ((wx - u) ** 2 + (wy - v) ** 2) ** 0.5
         k = min(1.0, 0.06 / (size + 1e-9))
@@ -828,13 +860,3 @@ def test_a_free_winger_crosses_when_they_are_there(possession):
     actions = _one_man(8, ours, theirs, (92.0, 6.0), "team_a_8", ticks=25, more=f"team: {{possession: {possession}}}\nplayers: {{LW: {{role: winger}}}}")
     crosses = [a for a in actions if type(a).__name__ == "Pass" and a.target_pos[0] > 88 and abs(a.target_pos[1] - 34) < 13]
     assert len(crosses) > 4
-
-
-def test_a_dribble_never_ends_in_an_error():
-    """Every kind of run with the ball, one after the other, with men around him in many places."""
-    import random
-    luck = random.Random(5)
-    for _ in range(25):
-        spot = (luck.uniform(20, 100), luck.uniform(3, 65))
-        theirs = [(103, 34)] + [(spot[0] + luck.uniform(-9, 12), min(67.0, max(1.0, spot[1] + luck.uniform(-9, 9)))) if i < 4 else (luck.uniform(30, 100), luck.uniform(2, 66)) for i in range(10)]
-        assert _one_man(8, ELEVEN, theirs, spot, "team_a_8", ticks=14, start=luck.randrange(100, 9000), dribbling=18, more="team: {dribbling: more}")

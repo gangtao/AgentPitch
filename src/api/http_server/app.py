@@ -695,7 +695,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
     async def language_packs():
         """The texts of every language and the translated names of installed packs, as the script that the page loads first."""
         data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
-        parts = {"AP_LANGUAGES": languages(), "AP_NAMES": tactics_pack.names(data_home)}
+        parts = {"AP_LANGUAGES": languages(), "AP_NAMES": tactics_pack.names(data_home), "AP_TITLES": team_library.strategy_titles(data_home)}
         script = "".join(f"var {name} = {json.dumps(value, ensure_ascii=False)};\n" for name, value in parts.items())
         return Response(script, media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-store"})
 
@@ -1671,6 +1671,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except OSError:
             return JSONResponse([])
 
+        titles = team_library.strategy_titles(data_home)
         strategies = []
         for name, meta in entries:
             try:
@@ -1689,6 +1690,7 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
 
             strategies.append({
                 "name":         name,
+                "title":        titles.get(name, ""),
                 "size_bytes":   size_bytes,
                 "line_count":   line_count,
                 "modified_iso": modified_iso,

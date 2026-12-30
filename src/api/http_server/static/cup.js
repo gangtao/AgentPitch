@@ -2,7 +2,7 @@
 // Implements 3 sub-views: List, Detail, New
 // Route pattern: #/cup | #/cup/new | #/cup/<cup_id>
 
-import { configHelp, configOptions, findTeam, fits, keptTeams, loadConfigs, loadLibrary, playsHtml, problemOf, teamGroups, teamOptions } from './entrants.js';
+import { configHelp, configOptions, findTeam, fits, keptTeams, loadConfigs, loadLibrary, playsHtml, problemOf, shirtOf, suggestTeams, datedName, teamGroups, teamOptions } from './entrants.js';
 import { showDeleteConfirmModal, dismissOpenDeleteConfirmModal } from './modals.js';
 import { esc, listRow, notFound, loadingRows, statusPill } from './list-row.js';
 
@@ -231,6 +231,7 @@ async function loadCupDetail(cupId) {
     }
 
     currentCupData = await response.json();
+    await loadLibrary().catch((error) => console.error('[cup.js] shirts:', error));
     updateSubtitle(`${tr('page.cup')} · ${Lang.text(currentCupData.name) || tr('page.detail')}`);
     renderDetailPanels(currentCupData);
 
@@ -366,12 +367,12 @@ function renderCupBracket(cup) {
   }
 
   // Who plays from which slot
-  const slotNames = {};
-  (cup.teams || []).forEach(t => { slotNames[t.slot] = Lang.team(t.name) || t.strategy_name || tr('cup.slot', { n: t.slot }); });
+  const slotNames = {}, shirts = {};
+  (cup.teams || []).forEach(t => { shirts[t.slot] = shirtOf(t.team); slotNames[t.slot] = Lang.team(t.name) || t.strategy_name || tr('cup.slot', { n: t.slot }); });
 
   const roundsHtml = rounds.map((round, roundIdx) => {
     const roundLabel = getRoundLabel(round.round_number, rounds.length);
-    const matchesHtml = renderBracketRound(round, roundIdx, slotNames);
+    const matchesHtml = renderBracketRound(round, roundIdx, slotNames, shirts);
 
     return `
       <div class="bracket-round" data-round="${round.round_number}">
@@ -398,21 +399,18 @@ function getRoundLabel(roundNumber, totalRounds) {
   return tr('cup.round', { n: roundNumber });
 }
 
-function renderBracketRound(round, roundIdx, slotNames) {
+function renderBracketRound(round, roundIdx, slotNames, shirts) {
   const matches = round.matches || [];
   if (matches.length === 0) {
     return `<div class="bracket-match" data-status="pending"><div class="bracket-team dimer">${tr('cup.open')}</div><div class="bracket-team dimer">${tr('cup.open')}</div></div>`;
   }
 
-  const matchesHtml = matches.map((match, matchIdx) => {
-    const slotKey = `R${round.round_number}M${matchIdx + 1}`;
-    return renderBracketMatch(match, slotKey, slotNames);
-  }).join('<div class="bracket-spacer"></div>');
-
-  return matchesHtml;
+  // Two and two: the winners of a pair meet in the next round, and lines lead there (cup.css).
+  const cells = matches.map((match, i) => `<div class="bracket-cell">${renderBracketMatch(match, `R${round.round_number}M${i + 1}`, slotNames, shirts)}</div>`);
+  return cells.map((cell, i) => (i % 2 ? '' : `<div class="bracket-pair${cells[i + 1] ? '' : ' is-last'}">${cell}${cells[i + 1] || ''}</div>`)).join('');
 }
 
-function renderBracketMatch(match, slotKey, slotNames) {
+function renderBracketMatch(match, slotKey, slotNames, shirts) {
   slotNames = slotNames || {};
   const status = match.status || 'pending';
 
@@ -445,9 +443,7 @@ function renderBracketMatch(match, slotKey, slotNames) {
   let matchInfoHtml = '';
   if (matchId && (status === 'running' || status === 'complete')) {
     const linkLabel = status === 'running' ? tr('arena.watch') : tr('cup.replay');
-    const statusLabel = status === 'running'
-      ? `<span class="cup-match-status running">${tr('run.running')}</span>`
-      : `<span class="cup-match-status complete">${tr('run.complete')}</span>`;
+    const statusLabel = status === 'running' ? `<span class="cup-match-status running">${tr('run.running')}</span>` : '';      // a result needs no word
     const startTs = _cupMatchStartTimes[matchId];
     const elapsedHtml = (status === 'running' && startTs)
       ? `<span class="cup-elapsed" data-match-start="${startTs}">0:00</span>`
@@ -462,8 +458,8 @@ function renderBracketMatch(match, slotKey, slotNames) {
 
   return `
     <div class="bracket-match" data-slot="${slotKey}" data-status="${status}">
-      <div class="${team1Class}">${team1Name}${score1Html}</div>
-      <div class="${team2Class}">${team2Name}${score2Html}</div>
+      <div class="${team1Class}">${shirts[slotA] || shirtOf()}<span class="bracket-name">${team1Name}</span>${score1Html}</div>
+      <div class="${team2Class}">${shirts[slotB] || shirtOf()}<span class="bracket-name">${team2Name}</span>${score2Html}</div>
       ${decided}
       ${matchInfoHtml}
     </div>
@@ -496,10 +492,10 @@ function renderResultBanner(cup) {
 
   bannerEl.removeAttribute('hidden');
 
-  const winner = cup.winner ? escapeHtml(Lang.team(cup.winner)) : '—';
+  const winner = cup.winner ? escapeHtml(Lang.team(cup.winner)) : '—', champion = (cup.teams || []).find((t) => t.name === cup.winner);
   bannerEl.innerHTML = `
     <div class="cup-result-banner-inner">
-      ${tr('cup.winner', { team: `<strong>${winner}</strong>` })}
+      ${shirtOf(champion?.team)}<span>${tr('cup.winner', { team: winner })}</span>
     </div>
   `;
 }
@@ -555,11 +551,12 @@ function renderTeamSlots(count) {
   if (!container) return;
   const config = cupConfigs.find(({ name }) => name === document.getElementById('cup-config-select').value);
   const players = config?.summary.players;
+  const shown = suggestTeams(count, players, wantedTeams);       // so that one can start at once
   document.getElementById('cup-config-help').textContent = configHelp(config);
   container.innerHTML = Array.from({ length: count }, (_, i) => `
     <div class="cup-team-slot">
       <label class="cup-team-slot-label" for="cup-team-slot-${i}">${i + 1}</label>
-      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${teamOptions(wantedTeams[i], players)}</select>
+      <select id="cup-team-slot-${i}" class="sel cup-team-select" data-slot="${i}">${teamOptions(shown[i], players)}</select>
       <div class="cup-team-plays"></div>
     </div>`).join('');
   const showPlays = () => container.querySelectorAll('.cup-team-slot').forEach((slot) => {
@@ -596,7 +593,7 @@ function restoreCupNewForm() {
     const saved = JSON.parse(localStorage.getItem('ap_cup_lastForm') || '{}');
 
     const nameEl = document.getElementById('cup-name-input');
-    if (nameEl && saved.name) nameEl.value = saved.name;
+    if (nameEl && !nameEl.value) nameEl.value = saved.name || datedName(tr('nav.cup'));
 
     const bracketEl = document.getElementById('cup-bracket-size');
     if (bracketEl && saved.bracket_size) {

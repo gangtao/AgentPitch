@@ -15,6 +15,7 @@ from src.foundation.config_models import SimulationConfig
 FIELDS = [(SimulationConfig, "crossbar_height"),
           (SimulationConfig, "ball_bounce"), (SimulationConfig, "ball_rolling_resistance"),
           (SimulationConfig, "headers_enabled"), (SimulationConfig, "fouls_enabled"),
+          (SimulationConfig, "advantage_enabled"),
           (SimulationConfig, "tackle_foul_base"), (SimulationConfig, "beaten_foul_base"),
           (SimulationConfig, "foul_yellow_share"),
           (SimulationConfig, "foul_red_share"), (SimulationConfig, "carry_slowdown"),
