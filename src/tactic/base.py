@@ -514,17 +514,19 @@ def decide(game_state, player_state, history):
         It hangs in the air for more than a second. With nobody of ours within a stride or two it is theirs, however good it looks.
         """
         late = 6.0 + 0.3 * dist(pos, t)       # ticks until it is there
-        ours_, best_ = 0.0, 10.0
+        ours_, best_, first_ = 0.0, 10.0, 9.0
         for q, p in mates:
             if p["role"] == "GK":
                 continue
             (x, y), v = p["position"], p["velocity"]
             m = max(0.0, dist((x + late * v[0], y + late * v[1]), t) - 1.5)        # he adjusts his run a little
+            first_ = min(first_, m)
             if m < 3.5:
                 ours_ += 1.0 - m / 3.5
                 best_ = max(best_, p.get("heading", 10) - 1.5 * m)
-        theirs_ = len([1 for o in opps if o["role"] != "GK" and dist((o["position"][0] + late * o["velocity"][0], o["position"][1] + late * o["velocity"][1]), t) < 3.0])
-        return min(0.55, 0.08 + 0.17 * min(2.0, ours_) - 0.02 * max(0.0, theirs_ - ours_) + 0.015 * (best_ - 10.0))
+        them_ = [dist((o["position"][0] + late * o["velocity"][0], o["position"][1] + late * o["velocity"][1]), t) for o in opps if o["role"] != "GK"] or [9.0]
+        ahead_ = max(-2.0, min(2.0, max(0.0, min(them_) - 1.0) - first_))       # who is there first
+        return max(0.03, min(0.55, 0.08 + 0.15 * min(2.0, ours_) + 0.06 * ahead_ - 0.02 * max(0.0, len([1 for m in them_ if m < 3.0]) - ours_) + 0.015 * (best_ - 10.0)))
 
     calm = max(0.0, min(1.0, (0.65 - ba) / 0.25))      # the build-up from the back ends once the ball is well in their half
 
@@ -1696,7 +1698,7 @@ def decide(game_state, player_state, history):
                 return value(p)
             crowd_ = len([1 for o in them if dist(o[0], p) < 8.0])
             use_ = min(1.0, 0.3 + 0.35 * arriving) * max(0.15, 1.0 - 0.4 * max(0, crowd_ - 1))
-            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - 0.9 * max(0.0, a_ - 0.89) * (1.5 - use_)
+            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - (1.0 - 0.75 * use_) * max(0.0, a_ - 0.89)
 
         here_ = worth(pos)
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
@@ -1854,6 +1856,8 @@ def decide(game_state, player_state, history):
                     if run_in and (fly[0] - t[0]) * d < 2.0:
                         fly = (t[0] + d * (2.0 + 5.0 * T["early"]), fly[1])
                     fly = (opp_x - d * max(5.5, abs(opp_x - fly[0])), fly[1])
+                    # In front of him, over his marker, or to the side: where he gets there before the other.
+                    fly = max([(in_the_air(z) * xg(z), z) for z in [(min(max(1.0, fly[0] + d * x), W - 1.0), fly[1] + y) for x, y in ((0.0, 0.0), (-3.0, 0.0), (0.0, 2.5), (0.0, -2.5))] if abs(opp_x - z[0]) > 5.0] or [(0.0, fly)])[1]
                     high = in_the_air(fly) * (0.7 + 0.6 * T["cross"])
                     # Along the ground it has to come to where he really is by then: a step in front of him, or back from the goal line.
                     flat = ahead_of(p)
@@ -1861,7 +1865,7 @@ def decide(game_state, player_state, history):
                     m = lane(pos, flat)
                     low = chance(0.7 + 0.25 * min(5.0, m) - 0.05 * dist(pos, flat) + 0.079 * near_opp(flat) + 0.05 * press) if m > 0.3 else 0.0
                     for s, t, loft in ((0.8 * high, fly, 26.0), (low, flat, None)):      # a header is worth less than a shot
-                        s = s * xg(t) * T["serve"] * (1.0 - 0.8 * smothered(t))
+                        s = s * xg(t) * T["serve"] * (1.0 - 0.8 * smothered(t)) * (1.0 if ba > 0.8 or T["early"] else 0.75)      # from far out they have time to turn and see it
                         if s > bs:
                             best, bs = (t, loft), s
                 # One man among many of them, while others are on their way: he keeps it until they are there, if he has the time.
