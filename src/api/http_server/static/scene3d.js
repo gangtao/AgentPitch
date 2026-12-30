@@ -344,7 +344,7 @@ window.Scene3D = (function () {
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
         float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
-        p += n * loose * (0.004 + 0.0022 * uSpeed) * sin(uTime * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
+        p += n * loose * (0.004 + 0.0022 * uSpeed) * max(-0.25, sin(uTime * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0));   // never into the leg
         p.x -= loose * 0.0022 * uSpeed;
       }
       int a = int(aBone.x) * 3, b = int(aBone.y) * 3;

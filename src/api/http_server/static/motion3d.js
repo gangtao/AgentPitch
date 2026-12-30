@@ -456,7 +456,7 @@ window.Motion3D = (function () {
   // should be, in 1/s, and whether it may take the shorter way round.
   const FLOW = [["lean", 45, 11], ["twist", 60, 11], ["sway", 35, 10], ["nod", 40, 11], ["look", 32, 9], ["pelvis", 60, 11], ["tilt", 40, 11], ["shift", 10, 10],
                 ["hip", 18, 11], ["lift", 40, 14], ["tipSide", 90, 12], ["tipAhead", 90, 12], ["spin", 90, 12, true], ["low", 60, 14], ["lies", 60, 14]];
-  const LEG_FLOW = [["thigh", 260, 14], ["knee", 420, 15], ["foot", 500, 16], ["out", 160, 13, true]];
+  const LEG_FLOW = [["thigh", 280, 14], ["knee", 650, 15], ["foot", 900, 16], ["out", 160, 13, true]];
   const ARM_FLOW = [["up", 170, 12], ["elbow", 170, 12], ["out", 140, 12, true], ["fore", 150, 12, true], ["across", 120, 12]];
   const STRUCK = ["thigh", "knee", "out"];
   const SPINS = FLOW.findIndex((f) => f[0] === "spin"), JOINTS = FLOW.length + 2 * (LEG_FLOW.length + ARM_FLOW.length);
@@ -1323,18 +1323,17 @@ window.Motion3D = (function () {
         const high = ankleOver(0, foot)[1];
         const on = out.on[i] && !tip && (out.lift || 0) < 0.02 && wz < high + 0.12;
         if (tip || st.jumped) { g.on = false; g.gap = [0, 0, 0, 0]; g.lag = [0, 0, 0, 0]; }
-        const was = g.gap;
         if (seconds > 0 && !(on && g.on)) {
-          // In the air the foot comes back to its own path, at first as fast as it was held back.
+          // In the air the foot comes back to its own path, slowly at first.
           const e = Math.exp(-15 * seconds);
-          g.gap = was.map((v, k) => { const c = g.lag[k] + 15 * v; g.lag[k] = (g.lag[k] - 15 * c * seconds) * e; return (v + c * seconds) * e; });
+          g.gap = g.gap.map((v, k) => { const c = g.lag[k] + 15 * v; g.lag[k] = (g.lag[k] - 15 * c * seconds) * e; return (v + c * seconds) * e; });
         }
         if (on) {
           if (!g.on) { g.at = now.map((v, k) => v + g.gap[k]); g.on = true; }
           const dx = g.at[0] - now[0], dy = g.at[1] - now[1], far = Math.hypot(dx, dy), keep = far > 0.30 ? 0.30 / far : 1;
           g.gap = [dx * keep, dy * keep, clamp(angle(yaw, g.at[2]), -0.55, 0.55), high - wz];
           g.at = [now[0] + g.gap[0], now[1] + g.gap[1], yaw + g.gap[2]];
-          if (seconds > 0) g.lag = g.gap.map((v, k) => clamp((v - was[k]) / seconds, -6, 6));
+          g.lag = [0, 0, 0, 0];
         } else g.on = false;
         if (tip) return;
         // Never through the grass, not even with the toes of a boot that points down.
