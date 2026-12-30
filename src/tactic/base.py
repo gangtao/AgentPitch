@@ -1330,7 +1330,8 @@ def decide(game_state, player_state, history):
             if not gone or dist(p["position"], bp) < 4.0 and not attacking:
                 continue
             gap_y = cy - d * H * places_[n][1] * (0.72 if not attacking else 0.6) + (bp[1] - cy) * slide
-            gap_ = at(depth_ if not attacking else min(0.55, ba - 0.18), gap_y)
+            # level with the last two in attack: behind them he would guard nothing
+            gap_ = at(depth_ if not attacking else max(min(0.55, ba - 0.18), sum(sorted([adv(m["position"]) for k, m in mates if m["role"] != "GK"])[:2]) / 2.0), gap_y)
             who = min(free_, key=lambda x: (dist(x[1]["position"], gap_), x[0]))[0]
             free_ = [x for x in free_ if x[0] != who]
             if who == me_id and dist(pos, gap_) < 35.0:
@@ -1688,7 +1689,12 @@ def decide(game_state, player_state, history):
     two_lines = tick - MEM[22] > 50 and last_ - mid_ > 0.035 and mid_ > ba - 0.12 and not quiet
     # They are not back yet and a team-mate runs at them: whoever can still get there goes with him.
     breaks = pace_ > 0.42 and ba > 0.4 and not quiet and not stands_in and len([1 for x in rows if x > ba]) < 6
-    nobody_up = ba > 0.3 and not [1 for q, t in men if adv(t) > off - 0.045]
+
+    def pins(t):
+        """How far a man at `t` keeps their last line busy: 1 on its shoulder, 0 ten metres in front of it."""
+        return max(0.0, min(1.0, 1.35 - (off - adv(t)) * W / 7.5))
+
+    busy = sum([pins(t) for q, t in men])
     wide_ball = abs(bp[1] - gy) > 13.0
     far = 1.0 if bp[1] < gy else -1.0
     near_goal = ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25) and T["forward"] > -0.09
@@ -1732,8 +1738,9 @@ def decide(game_state, player_state, history):
                 s -= 2.0        # not the same way as somebody who is nearer
         if alone and ba > 0.3:
             s += 1.5            # nobody else keeps their line stretched on this side
-        if nobody_up and T["runner"] > 0.0 and adv(t) > off - 0.045:
-            s += 4.0            # nor busy: without a man on their shoulder the last defenders come out and close everything
+        # A man on their shoulder keeps two of the last defenders busy; without him they come out and close everything. The first
+        # one matters most, the second less, a fourth hardly.
+        s += (7.0 if T["runner"] > 0.0 else 2.0) * pins(t) * 0.55 ** busy
         if adv(t) > ba - 0.02 > adv(pos):
             s -= 2.5 * short_   # and who is back if we lose it?
         return s
@@ -1797,6 +1804,10 @@ def decide(game_state, player_state, history):
             spots.append(pos)       # or where he is: he does not walk about for nothing
         stay, place = best_of(spots, home, reins, 12.0)
         could["place"] = (stay, place)
+        if short_ > 0.0 and adv(home) > ba - 0.03 and T["runner"] == 0.0 and adv(pos) < ba + 0.05:
+            # His place is up with the attack, but too few of them are back: he may stay behind the ball.
+            spot = at(max(ba - 0.25, min(adv(pos), ba - 0.07)), home[1] + 0.3 * (gy - home[1]))
+            could["stay back"] = (offers(spot, spot, 0.0) + 1.5 * short_, spot)
         tired = 0.0 if player_state["sprint_energy"] > 60 else (60.0 - player_state["sprint_energy"]) / 10.0
         fresh = max(0.0, min(1.0, 1.0 - (MEM[2] - tick) / max(1.0, T["rest"])))       # how far he has got over his last run
         if (stands_in or quiet) and asked is None:
@@ -1966,7 +1977,9 @@ def decide(game_state, player_state, history):
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):
             return go(spot, 1.0 if line in ("ST", "WG", "AM") else 0.9)
-        if late > (0.04 if line in ("CB", "DM", "CM") else 0.05) and not quiet:
+        if line == "CB" and late > 0.025:
+            return run(spot, min(0.5, 0.34 + 1.6 * late))      # the last men keep the team short: they come up when the ball goes forward
+        if late > (0.04 if line in ("DM", "CM") else 0.05) and not quiet:
             # the attack must not leave him behind
             soon_ = ba > 0.8 or pace_ > 0.4
             return run(spot, min((1.0 if T["runner"] > 0.0 else 0.9) if soon_ and near_goal and late > 0.08 else 0.47, 0.3 + 1.3 * late))

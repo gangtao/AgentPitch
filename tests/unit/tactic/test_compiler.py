@@ -521,15 +521,48 @@ def test_the_full_back_takes_the_throw_in_and_others_come():
     assert towards >= 3
 
 
-def test_one_man_comes_short_now_and_then():
-    """The nearest man in front of the ball comes towards it when a team-mate has just got it: now and then, not every time."""
-    ours = [(10, 34), (45, 8), (32, 26), (32, 42), (45, 60), (62, 38), (44, 34), (58, 50), (72, 10), (76, 36), (72, 58)]
-    theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (66, 52), (66, 42), (67, 32), (66, 14), (52, 28), (52, 44)]
-    came = 0
-    for start in range(100, 2500, 60):
-        moves = [a for a in _one_man(5, ours, theirs, (44.0, 34.0), "team_a_6", ticks=3, start=start) if type(a).__name__ == "Move"]
-        came += any(a.dx < -0.8 and a.speed > 0.6 for a in moves)
-    assert 3 <= came <= 20
+def _share(actions: list, way) -> float:
+    """How often he moves the way `way(dx, dy)` asks for, faster than a walk."""
+    return sum(type(a).__name__ == "Move" and a.speed > 0.35 and way(a.dx, a.dy) for a in actions) / len(actions)
+
+
+# Settled play in the middle of the pitch: team_a (4-3-3) attacks to the right, everybody in his place.
+OURS = [(10, 34), (48, 8), (36, 26), (36, 42), (48, 60), (60, 24), (46, 34), (58, 46), (70, 10), (75, 34), (70, 58)]
+THEIRS = [(100, 34), (78, 54), (78, 40), (78, 28), (78, 14), (64, 50), (62, 38), (62, 26), (64, 12), (50, 28), (50, 42)]
+
+
+def test_a_marked_man_comes_short_now_and_then():
+    """With a marker at his back he comes towards the ball when a team-mate has just got it, so that somebody can be played: not every time."""
+    theirs = [*THEIRS[:7], (62.5, 24.5), *THEIRS[8:]]
+    came = [_share(_one_man(5, OURS, theirs, (46.0, 34.0), "team_a_6", ticks=12, start=start), lambda dx, dy: dx < -0.4) > 0.3 for start in range(100, 2500, 100)]
+    assert 2 <= sum(came) <= 20
+
+
+def test_somebody_keeps_their_last_line_busy():
+    """The wingers have come back to the ball: the striker stays on the shoulder of the last defenders. Without him all four could step out."""
+    ours = [*OURS[:8], (56, 14), (74, 34), (56, 54)]
+    away = [_share(_one_man(9, ours, THEIRS, (46.0, 34.0), "team_a_6", ticks=30, start=start), lambda dx, dy: dx < -0.5) for start in range(100, 1300, 100)]
+    assert sum(away) / len(away) < 0.15
+
+
+def test_a_full_back_goes_past_his_winger_only_if_others_are_back():
+    """The winger has the ball inside on the left. With both centre-backs and the holding man behind the ball the left-back goes past him;
+    when they are all in front of it he is the one who stays."""
+    ball, theirs = (64.0, 14.0), [(100, 34), (82, 54), (82, 40), (82, 28), (70, 16), (74, 50), (72, 38), (72, 26), (84, 10), (46, 28), (46, 42)]
+    behind = [(10, 34), (58, 7), (44, 26), (44, 42), (56, 60), (68, 28), (54, 32), (66, 44), ball, (80, 34), (76, 58)]
+    gone = [(10, 34), (58, 7), (76, 22), (76, 42), (74, 60), (68, 28), (72, 32), (72, 48), ball, (80, 34), (76, 58)]
+    runs = [sum(_share(_one_man(1, ours, theirs, ball, "team_a_8", ticks=30, start=start, more="team: {full_backs: overlap}"), lambda dx, dy: dx > 0.6)
+                for start in range(400, 1600, 100)) for ours in (behind, gone)]
+    assert runs[0] > 3.0 and runs[1] < 0.5 * runs[0]
+
+
+def test_nobody_runs_in_behind_while_the_ball_cannot_come():
+    """The striker starts when the man on the ball has time to look up, not when a defender is on top of him."""
+    ours, more = [*OURS[:9], (76, 30), OURS[10]], "players: {ST: {runs_in_behind: often}}"
+    free, pressed = ([*THEIRS[:9], one, THEIRS[10]] for one in ((40.0, 20.0), (59.0, 45.2)))
+    runs = [sum(_share(_one_man(9, ours, theirs, (58.0, 46.0), "team_a_7", ticks=20, start=start, more=more), lambda dx, dy: dx > 0.6 or abs(dy) > 0.9)
+                for start in range(400, 1600, 100)) for theirs in (free, pressed)]
+    assert runs[0] > 2.0 * runs[1] and runs[0] > 1.0
 
 
 def test_two_men_attack_the_posts_when_the_ball_is_wide():
