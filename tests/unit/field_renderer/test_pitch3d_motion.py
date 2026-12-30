@@ -945,3 +945,58 @@ def test_a_low_ball_is_stopped_in_front_of_the_keeper():
     after = seen[6 * 15 + 2:]
     assert min(ahead for ahead, _ in after) > 0.2
     assert max(hand for _, hand in after[6:]) < 0.3, "and his hands are at it"
+
+
+def test_a_ball_at_chest_height_is_taken_there_and_drops():
+    """In the recording it is his at once and falls through him."""
+    ticks = []
+    for n in range(50):
+        t = _tick(n, 0.0, ball=(40.05 + 0.7 * max(0, 22 - n), 30.0))
+        t["player_positions"] = {"team_a_9": [40.0, 30.0], "team_b_4": [60.0, 30.0]}
+        t["ball_height"] = max(0.0, 1.3 + 0.25 * (22 - n)) if n < 22 else max(0.0, 1.3 - 0.05 * (n - 22) ** 2)
+        t["ball_possession"] = "team_a" if n >= 22 else "team_b"
+        ticks.append(t)
+    ticks[22]["actions"] = [_act("team_a_9", "Move", first_touch=True)]
+    ball = "(t) => [40.05 + 0.7 * Math.max(0, 22 - t), 30, t < 22 ? 1.3 + 0.25 * (22 - t) : Math.max(0, 1.3 - 0.05 * (t - 22) ** 2)]"
+    look = "(f, bone) => { const c = bone('team_a_9', 'chest', [0, 0, 1.3]); return [f.ball[0] - c[0], f.ball[2]]; }"
+    seen = _played(ticks, 12, 34, ball, look, carrier="team_a_9", step=1 / 6)
+    before, after = seen[6 * 8:6 * 10], seen[6 * 10:]
+    assert all(b[1] <= a[1] + 0.02 for a, b in zip(before, before[1:])), "it comes down to him without a detour to his feet"
+    assert min(ahead for ahead, high in after if high > 0.9) > 0.12, "in front of his chest, not in it"
+    assert after[-1][1] < 0.05
+
+
+def test_a_slide_goes_on_over_the_grass():
+    def hips(speed):
+        ticks = [_tick(n, 0.0, ball=(47.4, 30.0)) for n in range(60)]
+        for n, t in enumerate(ticks):
+            t["player_positions"] = {"team_a_9": [46.0 - speed / 10 * max(0, 25 - n), 30.0], "team_b_4": [47.7 + 0.05 * n, 30.3]}
+        ticks[25]["actions"] = [{**_act("team_a_9", "Tackle"), "result": "ok"}]
+        return _played(ticks, 24, 34, "() => [47.4, 30, 0]", "(f) => f.players.team_a_9.x")
+    fast = hips(6.0)
+    assert fast[-4] - fast[4] > 0.9
+
+
+def test_who_loses_the_ball_at_a_run_stumbles():
+    def tips(result):
+        ticks = [_tick(n, 0.0, ball=(40.4 + 0.45 * min(n, 25), 30.0)) for n in range(60)]
+        for n, t in enumerate(ticks):
+            t["player_positions"] = {"team_a_9": [40.0 + 0.45 * min(n, 25), 30.0], "team_b_4": [52.6, 30.4]}
+            t["ball_possession"] = "team_a" if n < 25 else "team_b"
+        ticks[25]["actions"] = [{**_act("team_b_4", "Tackle"), "result": result}]
+        return max(abs(v) for v in _played(ticks, 20, 40, "(t) => [40.4 + 0.45 * Math.min(t, 25), 30, 0]", "(f) => f.players.team_a_9.pose.tipAhead || 0"))
+    assert tips("controlled") > 0.1 and tips("failed") == 0
+
+
+def test_men_in_a_duel_do_not_jump_as_one():
+    tops = set()
+    for tick in range(20, 26):
+        ticks = [_tick(n, 40.0, ball=(40.2, 30.0)) for n in range(45)]
+        for t in ticks:
+            t["player_positions"] = {"team_a_9": [40.0, 30.0], "team_b_4": [40.9, 30.0]}
+        ticks[tick]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.4)]
+        lifts = _played(ticks, 8, 40, "() => [40.2, 30, 2.3]", "(f) => [f.players.team_a_9.pose.lift, f.players.team_b_4.pose.lift]")
+        first, second = (max(range(len(lifts)), key=lambda n: lifts[n][k]) for k in (0, 1))
+        assert max(f[1] for f in lifts) < max(f[0] for f in lifts)
+        tops.add(second - first)
+    assert len(tops) > 2
