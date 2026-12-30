@@ -468,3 +468,18 @@ def test_the_forehead_meets_the_ball():
     gaps = _played(ticks, 10, 22.2, "(t) => [40.5 + 0.9 * (22 - t), 30.2, 2.2]", """(f, bone) => {
         const at = bone("team_a_9", "head", [0.09, 0, 1.72]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1], at[2] - f.ball[2] - 0.11); }""")
     assert gaps[-1] < 0.18, "metres from his forehead to the middle of the ball, which has a radius of 0.11"
+
+
+def _speeds(track, ball):
+    """How fast team_a_9 is drawn to walk along these places."""
+    ticks = [{**_tick(n, x, ball=ball), "player_positions": {"team_a_9": [x, 30.0], "team_b_0": [98.0, 30.0]}} for n, x in enumerate(track)]
+    return [f["players"]["team_a_9"]["pose"]["speed"] for f in _frames(ticks, [20 + k / 2 for k in range(80)], ball=(*ball, 0.0))]
+
+
+def test_a_man_on_his_way_does_not_stop_and_start_again():
+    track, x = [], 40.0
+    for n in range(90):
+        x += 0.0 if n % 14 in (5, 6, 7) else 0.15
+        track.append(x)
+    assert min(_speeds(track, (90.0, 30.0))) > 0.5, "far from the ball he walks on"
+    assert min(_speeds(track, (47.0, 31.0))) < 0.3, "near it he is seen to do what was recorded"

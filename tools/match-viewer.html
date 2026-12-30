@@ -3584,7 +3584,7 @@ window.Motion3D = (function () {
     function index(ticks) {
       if (ticks === source && ticks.length === count) return;
       if (ticks !== source) state = {};
-      source = ticks; count = ticks.length; acts = {}; throws = []; holds = []; rests = [];
+      source = ticks; count = ticks.length; acts = {}; throws = []; holds = []; rests = []; calm = {};
       const add = (pid, act) => { (acts[pid] = acts[pid] || []).push(act); };
       const side = (pid) => String(pid).slice(0, 6);
       const place = (i, pid) => { const t = ticks[clamp(i, 0, ticks.length - 1)]; return (t.player_positions || {})[pid]; };
@@ -3829,9 +3829,45 @@ window.Motion3D = (function () {
       });
     }
 
+    // Where a man is drawn at a tick. Who walks far from the ball is recorded with a stop or a turn every few steps: he is
+    // drawn on the calm path between them, at most half a metre away. At a run and near the ball he is where he was recorded.
+    const AROUND = 10, BELL = Array.from({ length: 2 * AROUND + 1 }, (_, k) => Math.exp(-(((k - AROUND) / 4.5) ** 2) / 2));
+    let calm = {};
+    const put_ = (ticks, i, pid) => { const t = ticks[i]; return t && t.player_positions && t.player_positions[pid]; };
+    // How calm he may be drawn at tick `i`, 0 to 1, from how fast he goes around it and how near the ball is.
+    function ease_(ticks, i, pid, of) {
+      if (of.may[i] !== undefined) return of.may[i];
+      const here = put_(ticks, i, pid), ball = ticks[i] && ticks[i].ball_position;
+      let fast = 0, near = 99;
+      if (!here || !ball) return 0;
+      for (let k = i - AROUND - 4; k < i + AROUND + 4; k++) {
+        const a = put_(ticks, k, pid), b = put_(ticks, k + 1, pid), at = ticks[k] && ticks[k].ball_position;
+        if (!a || !b) return (of.may[i] = 0);
+        const far = Math.hypot(a[0] - b[0], a[1] - b[1]) * rate;
+        if (far > 14) return (of.may[i] = 0);
+        if (Math.abs(k - i) < 7) fast = Math.max(fast, far);
+        if (at && Math.abs(k - i) < 7) near = Math.min(near, Math.hypot(a[0] - at[0], a[1] - at[1]));
+      }
+      return (of.may[i] = clamp((4 - fast) / 1.6, 0, 1) * clamp((near - (keeper(pid) ? 14 : 3)) / 4, 0, 1));
+    }
+    function place_(ticks, i, pid) {
+      const here = put_(ticks, i, pid);
+      if (!here) return here;
+      const of = calm[pid] || (calm[pid] = { may: {}, at: {} });
+      if (of.at[i]) return of.at[i];
+      let much = 0, all = 0, x = 0, y = 0;
+      for (let k = -AROUND; k <= AROUND; k++) {
+        const w = BELL[k + AROUND], p = put_(ticks, i + k, pid);
+        all += w; much += w * (p ? ease_(ticks, i + k, pid, of) : 0); x += w * (p || here)[0]; y += w * (p || here)[1];
+      }
+      much *= 1 / all * (ease_(ticks, i, pid, of) > 0 ? 1 : 0);
+      const dx = x / all - here[0], dy = y / all - here[1], far = Math.hypot(dx, dy), most = much / (1 + (far / 0.6) ** 2) ** 0.5;
+      return (of.at[i] = much > 0 ? [here[0] + dx * most, here[1] + dy * most] : here);
+    }
+
     // Position, speed and acceleration of a man between ticks[idx] and the next one.
     function spot(ticks, idx, by, pid) {
-      const at = (i) => { const t = ticks[i]; return t && t.player_positions && t.player_positions[pid]; };
+      const at = (i) => place_(ticks, i, pid);
       const near = (a, b) => a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.4;
       const path = new Array(8), here = at(idx);
       path[3] = here;
@@ -3839,7 +3875,7 @@ window.Motion3D = (function () {
       for (let k = 4; k < 8; k++) { const p = at(idx + k - 3); path[k] = near(p, path[k - 1]) ? p : path[k - 1]; }
       for (let k = 2; k >= 0; k--) { const p = at(idx + k - 3); path[k] = near(p, path[k + 1]) ? p : path[k + 1]; }
       const sum = (w, axis) => { let v = 0; for (let k = 0; k < 8; k++) v += w[k] * path[k][axis]; return v; };
-      return { x: sum(by[0], 0), y: sum(by[0], 1), vx: sum(by[1], 0) * rate, vy: sum(by[1], 1) * rate, ax: sum(by[2], 0) * rate * rate, ay: sum(by[2], 1) * rate * rate };
+      return { idx, x: sum(by[0], 0), y: sum(by[0], 1), vx: sum(by[1], 0) * rate, vy: sum(by[1], 1) * rate, ax: sum(by[2], 0) * rate * rate, ay: sum(by[2], 1) * rate * rate };
     }
 
     // A man who slides or lies on the grass is drawn where he lies, and one who celebrates where he runs to, though the recording
@@ -3856,22 +3892,26 @@ window.Motion3D = (function () {
         off = [off[0] + more * Math.cos(go.way), off[1] + more * Math.sin(go.way)];
       }
       if (!fresh && passed > 0 && !(go && (go.path || (at > go.far[0][0] && at < Math.max(go.until, go.far[go.far.length - 1][0]))))) {
-        const long = Math.hypot(...off), less = Math.min(long, passed / rate * Math.min(clamp(8 - Math.hypot(m.vx, m.vy), 1, 2.6), 0.4 + 3 * long));
+        const long = Math.hypot(...off), going = Math.hypot(m.vx, m.vy);
+        // What he stood away from his place he makes up for on his way, not with a hop.
+        const less = Math.min(long, passed / rate * (st.stood ? 0.05 + 0.7 * going : Math.min(clamp(8 - going, 1, 2.6), 0.4 + 3 * long)));
         if (long > 0) off = off.map((v) => v * (1 - less / long));
       }
       // Who stands does not shuffle after every hand's breadth that he is recorded to move.
       const slow = Math.hypot(m.vx, m.vy);
       let pin = st && !fresh && !go && !hasBall ? st.pin : null;
-      if (pin && (slow > 0.9 || Math.hypot(rec[0] - pin[0], rec[1] - pin[1]) > 0.45)) pin = null;
-      else if (!pin && st && !fresh && !go && !hasBall && slow < 0.3 && st.speed < 0.4 && Math.hypot(...old) < 0.12) pin = [rec[0] + old[0], rec[1] + old[1]];
+      // He sets off when the next moments take him away, not when he is half a metre behind already.
+      const leaves = (from) => [2, 4].some((k) => { const p = place_(source, m.idx + k, pid); return p && Math.hypot(p[0] - from[0], p[1] - from[1]) > 0.45; });
+      if (pin && (slow > 0.9 || Math.hypot(rec[0] - pin[0], rec[1] - pin[1]) > 0.45 || leaves(pin))) pin = null;
+      else if (!pin && st && !fresh && !go && !hasBall && slow < 0.3 && st.speed < 0.4 && Math.hypot(...old) < 0.12 && !leaves(rec)) pin = [rec[0] + old[0], rec[1] + old[1]];
       if (pin) off = [pin[0] - rec[0], pin[1] - rec[1]];
-      m.pin = pin;
+      m.pin = pin; m.stood = !!pin || (!!st && !fresh && !go && st.stood && Math.hypot(...off) > 0.02);
       const long = Math.hypot(...off);
       if (long > 5 && !(go && go.path)) off = off.map((v) => v * 5 / long);
       m.pull = [0, 0];
       if (!fresh && passed > 0) {
         m.pull = off.map((v, k) => (v - old[k]) / passed * rate);
-        for (const [k, a, v] of [[0, "ax", "vx"], [1, "ay", "vy"]]) { m[a] += clamp((m.pull[k] - st.pull[k]) / passed * rate, -8, 8); m[v] += m.pull[k]; }
+        for (const [k, a, v] of [[0, "ax", "vx"], [1, "ay", "vy"]]) { m[a] += clamp((m.pull[k] - st.pull[k]) / passed * rate, -3, 3) + (go ? clamp((m.pull[k] - st.pull[k]) / passed * rate, -5, 5) : 0); m[v] += m.pull[k]; }
       } else if (st && !fresh) { m.pull = st.pull; m.vx += m.pull[0]; m.vy += m.pull[1]; }
       m.x += off[0]; m.y += off[1]; m.off = off; m.rec = rec; m.cut = fresh && !!st;
     }
@@ -3978,7 +4018,7 @@ window.Motion3D = (function () {
         st.chest += (chest - st.chest) * soft(3);
         st.x = m.x; st.y = m.y;
       }
-      st.now = now; st.off = m.off; st.rec = m.rec; st.pin = m.pin;
+      st.now = now; st.off = m.off; st.rec = m.rec; st.pin = m.pin; st.stood = m.stood;
       // In a header, a tackle or a dive he throws himself into it.
       st.force = act && ["header", "lunge", "slide", "bar", "dive"].includes(act.kind) && off > -5 && off < 2.5 ? (act.kind === "header" || act.kind === "dive" ? 2.4 : 1.7) : 1; st.pull = m.pull;
 
