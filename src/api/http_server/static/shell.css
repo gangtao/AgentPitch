@@ -350,6 +350,11 @@
 .status-bar > span { white-space: nowrap; flex: none; }
 .status-bar > .sb-shrink { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+.sb-viewer b { font-weight: 600; color: var(--ink); }
+#sb-ball { display: inline-block; min-width: 130px; }
+#sb-ball.team_a { color: var(--a); }
+#sb-ball.team_b { color: var(--b); }
+
 .status-bar > .spacer {
   flex: 1;
 }

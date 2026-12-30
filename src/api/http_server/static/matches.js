@@ -71,8 +71,6 @@ function hideAllLiveViewerDOM() {
   // Hide the live viewer components that are normally visible
   const liveViewerElements = [
     'field-canvas',
-    'goal-flash',
-    'goal-chyron',
     'play-pause',
     'scrub-track',
     'tick-display',
@@ -89,21 +87,20 @@ function hideAllLiveViewerDOM() {
     }
   });
 
-  document.getElementById('sb-match').textContent = '';
-  // Also hide the chyron and body containers
-  const chyron = document.querySelector('#section-matches .chyron');
+  showStatusOfViewer(false);
   const body = document.querySelector('#section-matches .body');
-
-  if (chyron) chyron.style.display = 'none';
   if (body) body.style.display = 'none';
+}
+
+// What the status bar says about the match on the screen: its name, who has the ball, the tick.
+function showStatusOfViewer(on) {
+  document.querySelectorAll('.sb-viewer').forEach((el) => { el.hidden = !on; });
 }
 
 function showAllLiveViewerDOM() {
   // Show the live viewer components
   const liveViewerElements = [
     'field-canvas',
-    'goal-flash',
-    'goal-chyron',
     'play-pause',
     'scrub-track',
     'tick-display',
@@ -118,11 +115,8 @@ function showAllLiveViewerDOM() {
     }
   });
 
-  // Show the chyron and body containers
-  const chyron = document.querySelector('#section-matches .chyron');
+  showStatusOfViewer(true);
   const body = document.querySelector('#section-matches .body');
-
-  if (chyron) chyron.style.display = '';
   if (body) body.style.display = '';
 }
 
@@ -336,8 +330,8 @@ function renderReplaySubView(matchId) {
   if (window.matchStats) window.matchStats.load(matchId);
 
   // Update subtitle with match ID
-  // Subtitle stays "MATCHES" on replay — the per-match identity (match_id +
-  // seed) lives in the chyron's brand block, no need to duplicate up top.
+  // Subtitle stays "MATCHES" on replay — the name of the match and its seed
+  // are in the status bar, no need to duplicate up top.
   updateSubtitle(tr('page.matches'));
 
   // Add back button to right cap (if live viewer allows)
@@ -488,7 +482,7 @@ function deactivate() {
   // Clean up any modals
   dismissOpenDeleteConfirmModal();
   removeReplayBackButton();
-
+  showStatusOfViewer(false);
 }
 
 // ── Export Section Object ───────────────────────────────────────
