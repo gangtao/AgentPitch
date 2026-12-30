@@ -1092,16 +1092,17 @@ def decide(game_state, player_state, history):
                     return play(bold[0])   # unorthodox
                 return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # unorthodox
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
+            told = max(0.0, min(0.6, 1.0 - T["shoot"] / 0.014))        # to shoot at once rather than wait
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
-                far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
+                far = 2.9 - T["long"] - 1.4 * told      # his place is in the box, others shoot from distance
             far = max(0.45, far)
-            need = 1.3 * T["shoot"] * far * (2.0 if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and men == 0 else 1.5) if outside else T["shoot"]
+            need = 1.3 * T["shoot"] * far * (2.0 - 1.2 * told if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and men == 0 else 1.5) if outside else T["shoot"]
             if outside:
                 need *= max(0.4, min(1.4, T["shoot"] / 0.014)) ** 0.8       # who is told to shoot tries it from there as well
             need *= CHOOSY * (1.0 + (0.5 if outside else 0.2) * block)      # with all of them in the way there will be a better chance
             need = max(need, 0.029 - 0.013 * T["long"])     # however fond of it he is: nobody shoots from the halfway line
-            tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
+            tight = not outside and here < (0.09 if T["shoot"] < 0.02 else 0.15)       # in the box but far out on the side, or told to wait: is somebody better placed?
             if tight and line == "ST":
                 need *= 2.0
             if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > (1.25 if line == "ST" else 1.0) * (max(0.3, 1.7 - 0.9 * T["long"]) if outside else 1.0) * T["patience"] * (u - hold * o[5])):
@@ -1445,7 +1446,7 @@ def decide(game_state, player_state, history):
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
             back_line, comes = line in ("CB", "FB", "WB"), ba * W - ball_next
             thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
-            if comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
+            if chase and mine < 16.0 or comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
                 rush = 0.95 if player_state["sprint_energy"] > 20 else 0.72
             else:
                 rush = 0.5 if comes > 1.8 or back_line else 0.38
