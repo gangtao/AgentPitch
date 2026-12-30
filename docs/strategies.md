@@ -183,7 +183,7 @@ The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball
 
 ### Restarts
 
-When `restart_kicker` is your own ID and you have the ball, play it with `Pass`, `Shoot`, or `Clear`. `Move` is refused. After about 2 seconds the engine passes to the nearest team-mate for you.
+When `restart_kicker` is your own ID and you have the ball, play it with `Pass`, `Shoot`, or `Clear`. `Move` is refused. After 2 seconds or more (see "Dead balls take time") the engine passes to the nearest team-mate for you.
 
 `restart["type"]` is `kick_off`, `free_kick`, `corner_kick`, `throw_in`, `goal_kick`, `penalty` or `dropped_ball`.
 
