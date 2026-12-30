@@ -444,3 +444,27 @@ def test_no_knee_snaps_when_a_leg_is_at_its_full_length():
     frames = _frames(ticks, [10 + k / 6 for k in range(360)], ball=(90.0, 30.0, 0.0))
     thigh = [f["players"]["team_a_9"]["pose"]["legs"][0]["thigh"] for f in frames]
     assert max(abs(a - 2 * b + c) * 3600 for a, b, c in zip(thigh, thigh[1:], thigh[2:])) < 600, "rad/s2"
+
+
+def test_a_swinging_foot_does_not_skim_the_grass():
+    """He runs and cuts to and fro: whatever touches the grass stands on it, and the other foot is clear of it."""
+    ticks = []
+    for n in range(100):
+        t = _tick(n, 30.5 + 0.5 * n, ball=(90.0, 30.0))
+        t["player_positions"] = {"team_a_9": [30.5 + 0.5 * n, 30.0 + 0.6 * abs(n % 16 - 8)], "team_b_0": [98.0, 30.0]}
+        ticks.append(t)
+    feet = _played(ticks, 11, 90, "() => [90, 30, 0]",
+                   '(f, bone) => ["L", "R"].map((s) => bone("team_a_9", "toe" + s, [0.02, s === "L" ? -0.095 : 0.095, 0.01]))')
+    slides = sorted(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 * 40
+                    for one, two in zip(feet, feet[1:]) for a, b in zip(one, two) if a[2] < 0.03 and b[2] < 0.03)
+    assert slides[int(0.9 * len(slides))] < 1.5, "metres per second over the grass, the worst tenth"
+
+
+def test_the_forehead_meets_the_ball():
+    ticks = [_tick(n, 40.0, ball=(40.0 + 0.9 * (22 - n) + 0.5, 30.2)) for n in range(40)]
+    for t in ticks:
+        t["ball_height"] = 2.2
+    ticks[22]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.2)]
+    gaps = _played(ticks, 10, 22.2, "(t) => [40.5 + 0.9 * (22 - t), 30.2, 2.2]", """(f, bone) => {
+        const at = bone("team_a_9", "head", [0.09, 0, 1.72]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1], at[2] - f.ball[2] - 0.11); }""")
+    assert gaps[-1] < 0.18, "metres from his forehead to the middle of the ball, which has a radius of 0.11"

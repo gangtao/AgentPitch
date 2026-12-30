@@ -50,9 +50,9 @@ window.Motion3D = (function () {
                   [1.4, 0.62, 0.48, 0.928, 0.016, -0.28, 0.80],
                   [2.2, 0.47, 0.44, 0.918, -0.010, -0.14, 0.85],
                   [3.0, 0.37, 0.41, 0.910, -0.026, -0.06, 0.95],
-                  [5.0, 0.29, 0.38, 0.902, -0.032, 0.02, 1.10],
-                  [7.0, 0.24, 0.36, 0.898, -0.032, 0.12, 1.20],
-                  [9.0, 0.21, 0.35, 0.898, -0.030, 0.18, 1.20]];
+                  [5.0, 0.29, 0.37, 0.900, -0.032, 0.02, 1.10],
+                  [7.0, 0.24, 0.33, 0.888, -0.032, 0.12, 1.20],
+                  [9.0, 0.21, 0.30, 0.882, -0.030, 0.18, 1.20]];
   // Thigh and knee at 0.28, 0.52, 0.74 and 0.9 of the swing.
   const SWING = [[0.0, 0.05, 0.35, 0.18, 0.45, 0.20, 0.25, 0.14, 0.12],
                  [1.4, -0.02, 0.85, 0.28, 0.98, 0.42, 0.48, 0.40, 0.15],
@@ -111,12 +111,17 @@ window.Motion3D = (function () {
   function clear(leg, hip, above) {
     for (let i = 0; i < 6; i++) {
       const missing = above - sole(leg, hip);
-      if (missing < 0.003) break;
+      if (missing <= 0) break;
       leg.knee += missing * 2.2; leg.thigh += missing * 1.1;
-      if (leg.foot > 0) leg.foot *= 0.85;
+      if (leg.foot > 0) leg.foot *= 1 - 0.15 * Math.min(1, missing / 0.01);
     }
     return leg;
   }
+
+  // How high the sole of a swinging foot is at least, at `u` of the swing.
+  const swung = (u, speed, soon = 0.6) => (0.03 + 0.012 * Math.min(speed, 5)) * Math.sin(Math.PI * u) ** soon * clamp(speed, 0, 1);
+
+  const BACK = 0.6;
 
   // One leg at `p` of its stride (0 = touches the ground). `way` is the direction of
   // the movement against the heading, `side` -1 for the left leg, `hip` the hip height,
@@ -137,15 +142,20 @@ window.Motion3D = (function () {
     const bent = (key) => {
       // The slopes with which the leg leaves the ground and comes back to it.
       const k = (1 - share) / share / near;
-      const off = clamp((from[key] - stand(1 - near)[key]) * k, -5, 5), on = clamp((stand(near)[key] - to[key]) * k, -4, 4);
+      const off = clamp((from[key] - stand(1 - near)[key]) * k, -5, 5), on = clamp((stand(near)[key] - to[key]) * k, -8, 8);
       return [off, on];
     };
     const at = [0.28, 0.52, 0.74, 0.9];
-    const curve = (key, n) => spline([[0, from[key]], ...at.map((x, i) => [x, keys[2 * i + n]]), [1, to[key]]], ...bent(key), u);
+    // Just before it lands he pulls the foot back, or it would hit the grass at full speed: the last point lies on the way
+    // that the leg goes on the ground.
+    const curve = (key, n) => {
+      const slopes = bent(key), last = mix(keys[6 + n], to[key] - BACK * (1 - at[3]) * slopes[1], clamp(speed / 2, 0, 1));
+      return spline([[0, from[key]], ...at.map((x, i) => [x, i < 3 ? keys[2 * i + n] : last]), [1, to[key]]], ...slopes, u);
+    };
     const forward = { thigh: curve("thigh", 0), knee: Math.max(0.03, curve("knee", 1)), out: mix(from.out, to.out, ease(u)),
                       foot: spline([[0, from.foot], [0.25, 0.95], [0.6, 0.35], [0.85, -0.1], [1, land]], 0.5, 0.3, u) };
     const ahead = ease((cos - 0.35) / 0.5) * ease(far * 1.6 - 0.6);
-    const above = (0.03 + 0.012 * Math.min(speed, 5)) * Math.sin(Math.PI * u) ** 0.6 * clamp(speed, 0, 1);
+    const above = swung(u, speed);
     if (ahead > 0.999) return clear(forward, hip, above);
     // Sideways, backwards or on the spot: the foot is lifted a little and put down again.
     const place = travel * mix(front - 1, front, ease(u)), up = ANKLE + (0.05 + 0.025 * Math.min(speed, 4)) * Math.sin(Math.PI * u) ** 0.8;
@@ -165,10 +175,10 @@ window.Motion3D = (function () {
     const aside = Math.abs(Math.sin(way));
     // Highest over the standing leg at a walk, between the steps at a run.
     const hip = height - crouch + bounce * own.bounce * mix(0.5, 1, far) * Math.cos(2 * TURN * (p - share / 2));
-    const legs = [], arms = [], on = [], width = mix(0.02, -0.035, run) + 0.07 * aside * (1 - fast);
+    const legs = [], arms = [], on = [], over = [], width = mix(0.02, -0.035, run) + 0.07 * aside * (1 - fast);
     for (const i of [0, 1]) {
       const q = frac(p + (i ? 0.5 : 0));
-      on.push(q < share);
+      on.push(q < share); over.push(q < share ? 0 : swung((q - share) / (1 - share), speed, 0.4) * mix(0.5, 1, far));
       legs.push(gaitLeg(q, speed, way, i ? 1 : -1, hip, width, ground, keys, far, own.step));
     }
     // An arm swings with the opposite leg, a little later than it; the elbow opens behind the body and closes in front.
@@ -179,7 +189,7 @@ window.Motion3D = (function () {
                   fore: mix(0.02, -0.05, run), across: across * (1 + 0.45 * swing) });
     }
     const turn = Math.cos(TURN * (p - 0.84)) * far * Math.cos(way);             // the left leg is in front at 1
-    return { hip, legs, arms, on, pelvis: move * mix(0.08, 0.15, run) * turn, twist: -move * mix(0.07, mix(0.15, 0.22, fast), run) * turn,
+    return { hip, legs, arms, on, over, pelvis: move * mix(0.08, 0.15, run) * turn, twist: -move * mix(0.07, mix(0.15, 0.22, fast), run) * turn,
              tilt: move * mix(0.05, 0.06, run) * mix(0.4, 1, far) * Math.sin(TURN * (p - share / 2 + 0.25)), lean: mix(0.025, 0.07, run) + 0.11 * fast + own.lean,
              // Over the foot he stands on.
              shift: move * mix(0.022, 0.012, run) * -Math.cos(TURN * (p - share / 2)) };
@@ -458,6 +468,7 @@ window.Motion3D = (function () {
   const LEG_FLOW = [["thigh", 280, 14], ["knee", 650, 15], ["foot", 900, 16], ["out", 160, 13, true]];
   const ARM_FLOW = [["up", 170, 12], ["elbow", 170, 12], ["out", 140, 12, true], ["fore", 150, 12, true], ["across", 120, 12]];
   const STRUCK = ["thigh", "knee", "out"];
+  const LEG = ["thigh", "knee", "out", "foot"];
   const SPINS = FLOW.findIndex((f) => f[0] === "spin"), JOINTS = FLOW.length + 2 * (LEG_FLOW.length + ARM_FLOW.length);
 
   // ── Who he is ────────────────────────────────────────────────────
@@ -594,6 +605,7 @@ window.Motion3D = (function () {
           }
           // Where the ball was when he went for it: his foot has to get there.
           const was = (ticks[Math.max(0, i - 1)] || t).ball_position || t.ball_position;
+          if (d.first_touch && at[pid] && !(acts[pid] || []).some((b) => b.kind === "touch" && b.tick > tick - 3)) add(pid, { kind: "touch", tick, to: 4, high: t.ball_height || 0 });
           if (d.dribble_target) add(d.dribble_target, { kind: "lunge", tick, to: 7, ball: was });
           // He goes past him: a body swerve to the one side first, then the ball and the man on the other.
           if (d.dribble_result === "success" && !d.first_touch && at[pid] && at[d.dribble_target]) {
@@ -631,7 +643,7 @@ window.Motion3D = (function () {
               && Math.hypot(at[other][0] - at[pid][0], at[other][1] - at[pid][1]) < metres;
             const fight = high > 1.7 && at[pid] && Object.keys(at).some((other) => near(other, 3));
             const jump = (who) => Math.max(fight ? 0.3 : 0, high - man(whoOf(who, tick), roleOf(who), tallOf(who, tick)).tall + 0.12);
-            add(pid, { kind: "header", tick, to: 6, jump: jump(pid), ball: t.ball_position });
+            add(pid, { kind: "header", tick, to: 6, jump: jump(pid), ball: t.ball_position, high });
             // Whoever challenges for it goes up as well.
             if (fight) {
               for (const other of Object.keys(at)) {
@@ -858,7 +870,7 @@ window.Motion3D = (function () {
       if (act && act.kind === "joy" && act.scorer) want = speed > 0.8 ? moving : st ? st.heading : moving;
       if (act && act.kind === "header" && off < 1 && away > 0.6) want = looking;
       if (act && (act.kind === "lunge" || act.kind === "slide") && act.ball && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
-      const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [0, 1].map(() => ({ on: false, gap: [0, 0, 0, 0], lag: [0, 0, 0, 0], above: [0, 0] })), phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
+      const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [rested(), rested()], phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
                              ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], aim: want, backs: -99,  speed });
       st = st || (state[pid] = fresh());
       st.back = back;
@@ -974,7 +986,7 @@ window.Motion3D = (function () {
       // He looks at the ball: down at one that is near, and with it at his feet up again now and then.
       const down = Math.atan2(1.6 - ball[2], Math.max(0.5, away));
       const nod = atFeet ? 0.32 + 0.14 * Math.sin(now / rate * 1.3 + own) : clamp(0.62 * down, -0.7, 0.42);
-      const out = { heading: st.heading, speed, legs, arms, on: moved.on, hip: low, lift: 0, lean, twist: moved.twist + st.chest, pelvis: moved.pelvis + 0.3 * st.chest,
+      const out = { heading: st.heading, speed, legs, arms, on: moved.on, over: moved.over, hip: low, lift: 0, lean, twist: moved.twist + st.chest, pelvis: moved.pelvis + 0.3 * st.chest,
                     tilt: moved.tilt * (1 - still) - 0.055 * weight * still, shift: moved.shift * (1 - still) + 0.045 * weight * still,
                     look: st.look - 0.2 * st.chest, nod: nod - 0.35 * lean + self.nod, broad: self.broad, man: self };
       if (st.set > 0.02) {
@@ -1313,58 +1325,104 @@ window.Motion3D = (function () {
       return at;
     }
 
-    // Feet on the ground stay where they came down, however the body above them moves, turns or leans: the leg is
-    // worked out again for the place on the grass. When it is lifted the foot comes back to its own path.
-    const NEARLY = 0.83;
+    // Feet on the ground stay where they came down, however the body above them moves, turns or leans: the leg is worked
+    // out again for the place on the grass. Once lifted, the joints go back to their own way as fast as they were moving.
+    // Metres at which a leg begins to give way, and at which the heel comes up and by how much; how softly a foot keeps off the grass.
+    const NEARLY = 0.83, HEEL = 0.82, HEELS = 4, SOFT = 0.03, LANDS = 130;
+    // `at` is where the foot is held; `more` what the joints of the leg and the heel are away from the pose, and how fast that changes.
+    const rested = () => ({ on: false, at: null, turn: 0, above: [0, 0], more: [0, 0, 0, 0], fast: [0, 0, 0, 0], lands: [0, 0, 0], sinks: [0, 0, 0], drawn: null, went: [0, 0, 0], far: 0, lost: false });
     function plant(st, out, x, y, size) {
       const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate;
       const sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
       const bend = 0.45 * (out.lean || 0), tilt = out.tilt || 0, turn = out.pelvis || 0, base = (out.lift || 0) / size + 0.1 / size * Math.abs(ss);
       out.legs.forEach((leg, i) => {
-        const side = i ? 1 : -1, g = st.feet[i], y0 = side * HIP;
+        const side = i ? 1 : -1, y0 = side * HIP;
+        if (tip || st.jumped) st.feet[i] = rested();
+        const g = st.feet[i];
         // The hip joint and the ankle, in the frame of the leaning body
         const px = -y0 * Math.sin(tilt) * Math.sin(bend), py = y0 * Math.cos(tilt), hx = px * Math.cos(turn) - py * Math.sin(turn);
         const hy = px * Math.sin(turn) + py * Math.cos(turn) + (out.shift || 0), hz = out.hip - y0 * Math.sin(tilt) * Math.cos(bend);
-        const o = leg.out || 0, shin = leg.thigh - leg.knee, long = THIGH * Math.cos(leg.thigh) + SHIN * Math.cos(shin);
-        const ax = hx + THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(shin), ay = hy + long * Math.sin(o), az = hz - long * Math.cos(o);
-        // On the pitch, in metres of a man of BODY height from the place between his feet
-        const wy = ay * cs + az * ss, wz = az * cs - ay * ss + base;
-        const foot = leg.foot || 0, toes = side * (out.man ? out.man.toes : 0), yaw = out.heading + side * 0.12 + toes + (leg.open || 0), ball = 0.12 * Math.cos(foot) - 0.07 * Math.max(0, Math.sin(foot));
-        const now = [x / size + ax * ch - wy * sh + ball * Math.cos(yaw), y / size + ax * sh + wy * ch + ball * Math.sin(yaw), yaw];
-        const high = ankleOver(0, foot)[1];
-        const on = out.on[i] && !tip && (out.lift || 0) < 0.02 && wz < high + 0.12;
-        if (tip || st.jumped) { g.on = false; g.gap = [0, 0, 0, 0]; g.lag = [0, 0, 0, 0]; }
-        if (seconds > 0 && !(on && g.on)) {
-          // In the air the foot comes back to its own path, slowly at first.
-          const e = Math.exp(-15 * seconds);
-          g.gap = g.gap.map((v, k) => { const c = g.lag[k] + 15 * v; g.lag[k] = (g.lag[k] - 15 * c * seconds) * e; return (v + c * seconds) * e; });
+        const ankle = () => {
+          const o = leg.out || 0, shin = leg.thigh - leg.knee, long = THIGH * Math.cos(leg.thigh) + SHIN * Math.cos(shin);
+          return [hx + THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(shin), hy + long * Math.sin(o), hz - long * Math.cos(o)];
+        };
+        const height = ([, ay, az]) => az * cs - ay * ss + base;
+        // A foot he can no longer reach he takes with him, until the next step.
+        if (!out.on[i]) g.lost = false;
+        else if (g.far > 0.95 && g.on) g.lost = true;
+        const on = out.on[i] && !g.lost && !tip && (out.lift || 0) < 0.02 && height(ankle()) < ankleOver(0, leg.foot || 0)[1] + 0.12;
+        const posed = LEG.map((key) => leg[key] || 0);
+        if (!on) {
+          const e = Math.exp(-14 * seconds);
+          LEG.forEach((key, k) => {
+            const c = g.fast[k] + 14 * g.more[k];
+            g.more[k] = (g.more[k] + c * seconds) * e; g.fast[k] = (g.fast[k] - 14 * c * seconds) * e;
+            leg[key] = posed[k] + g.more[k];
+          });
+          g.turn *= Math.exp(-15 * seconds);
         }
+        if (tip) return;
+        // On the pitch, in metres of a man of BODY height
+        const [ax, ay, az] = ankle(), wy = ay * cs + az * ss, wz = height([ax, ay, az]);
+        const foot = leg.foot || 0, toes = side * (out.man ? out.man.toes : 0), yaw = out.heading + side * 0.12 + toes + (leg.open || 0), dip = Math.sin(foot);
+        const ball = 0.12 * Math.cos(foot) - 0.07 * Math.max(0, dip), high = ankleOver(0, foot)[1];
+        const now = [x / size + ax * ch - wy * sh + ball * Math.cos(yaw), y / size + ax * sh + wy * ch + ball * Math.sin(yaw)];
+        // Never through the grass, not even with the toes of a boot that points down, and a foot that swings does not skim it.
+        const clears = ANKLE * Math.cos(foot) + 0.02 + 0.9 * out.over[i] - Math.min(0.07 * dip, -0.13 * dip, -0.19 * dip + 0.09 * Math.max(0, dip));
+        const short = clears - wz, up = short > SOFT ? short : short > -SOFT ? (short + SOFT) ** 2 / (4 * SOFT) : 0;
+        let gx = 0, gy = 0, gz = up;
         if (on) {
           // A foot that is still above the grass comes down to it, it does not drop.
-          if (!g.on) { g.at = now.map((v, k) => v + g.gap[k]); g.above = [Math.max(0, wz + g.gap[3] - high), 0]; g.on = true; }
+          if (!g.on) {
+            g.at = [now[0], now[1], yaw + g.turn]; g.above = [Math.max(0, wz - high), 0];
+          }
           const e = Math.exp(-40 * seconds), c = g.above[1] + 40 * g.above[0];
           g.above = [(g.above[0] + c * seconds) * e, (g.above[1] - 40 * c * seconds) * e];
-          const dx = g.at[0] - now[0], dy = g.at[1] - now[1], far = Math.hypot(dx, dy), keep = far > 0.30 ? 0.30 / far : 1;
-          g.gap = [dx * keep, dy * keep, clamp(angle(yaw, g.at[2]), -0.55, 0.55), high + g.above[0] - wz];
-          g.at = [now[0] + g.gap[0], now[1] + g.gap[1], yaw + g.gap[2]];
-          g.lag = [0, 0, 0, 0];
-        } else g.on = false;
-        if (tip) return;
-        // Never through the grass, not even with the toes of a boot that points down.
-        const dip = Math.sin(foot), clears = on ? 0 : ANKLE * Math.cos(foot) + 0.012 - Math.min(0.07 * dip, -0.13 * dip, -0.19 * dip + 0.09 * Math.max(0, dip));
-        const dips = !on && wz + g.gap[3] < clears;
-        if (dips) g.gap[3] = clears - wz;
-        // A leg that swings high goes its own way.
-        const [gx, gy, round, gz] = on ? g.gap : g.gap.map((v, k) => (k === 3 && dips ? v : v * clamp((hz - az - 0.35) / 0.4, 0, 1)));
-        leg.turn = round + toes + (leg.open || 0); leg.flat = on ? 1 : 0;
-        if (hz - az < 0.35 && !on && !dips) return;
-        // Turning the foot round its ball moves the ankle.
-        const tx = now[0] + gx - ball * Math.cos(yaw + round) - x / size, ty = now[1] + gy - ball * Math.sin(yaw + round) - y / size, tz = wz + gz - base;
-        const bx = tx * ch + ty * sh, by = -tx * sh + ty * ch;
-        // A leg that is nearly straight gives way little by little: at its full length the knee would snap.
-        const to = [bx - hx, by * cs - tz * ss - hy, hz - (by * ss + tz * cs)], far = Math.hypot(...to), rest = THIGH + SHIN - 0.004 - NEARLY;
-        const less = far > NEARLY ? (NEARLY + rest * (1 - Math.exp((NEARLY - far) / rest))) / far : 1;
-        Object.assign(leg, reach(to[0] * less, to[1] * less, to[2] * less));
+          const dx = g.at[0] - now[0], dy = g.at[1] - now[1], keep = Math.min(1, 0.30 / Math.max(0.01, Math.hypot(dx, dy)));
+          [gx, gy, gz] = [dx * keep, dy * keep, high + g.above[0] - wz]; g.turn = clamp(angle(yaw, g.at[2]), -0.55, 0.55);
+          g.at = [now[0] + gx, now[1] + gy, yaw + g.turn];
+        }
+        leg.turn = g.turn + toes + (leg.open || 0); leg.flat = on ? 1 : 0;
+        if (on || up) {
+          // Turning the foot round its ball moves the ankle, and so does a heel that comes up.
+          const aims = (pitch) => {
+            const long = 0.12 * Math.cos(pitch) - 0.07 * Math.max(0, Math.sin(pitch));
+            const tx = now[0] + gx - long * Math.cos(yaw + g.turn) - x / size, ty = now[1] + gy - long * Math.sin(yaw + g.turn) - y / size;
+            const tz = wz + gz - base + ankleOver(0, pitch)[1] - high, bx = tx * ch + ty * sh, by = -tx * sh + ty * ch;
+            return [bx - hx, by * cs - tz * ss - hy, hz - (by * ss + tz * cs)];
+          };
+          // A leg that is nearly straight gives way little by little: at its full length the knee would snap.
+          const bends = (to) => {
+            const far = Math.hypot(...to), rest = THIGH + SHIN - 0.004 - NEARLY, less = far > NEARLY ? (NEARLY + rest * (1 - Math.exp((NEARLY - far) / rest))) / far : 1;
+            return reach(to[0] * less, to[1] * less, to[2] * less);
+          };
+          let to = aims(foot);
+          if (on) {
+            const wants = HEELS * (Math.hypot(...to) - HEEL), room = 1.35 - foot;
+            if (wants > 0 && to[0] < 0 && room > 0.01) { leg.foot = foot + room * (1 - Math.exp(-wants / room)); to = aims(leg.foot); }
+            g.far = Math.hypot(...to); Object.assign(leg, bends(to));
+            // It lands in a few hundredths of a second, not between two pictures.
+            const e = Math.exp(-LANDS * seconds);
+            STRUCK.forEach((key, k) => {
+              if (!g.on) { g.lands[k] = g.drawn ? g.drawn[k] + g.went[k] * seconds - leg[key] : 0; g.sinks[k] = 0; }
+              const c = g.sinks[k] + LANDS * g.lands[k];
+              g.lands[k] = (g.lands[k] + c * seconds) * e; g.sinks[k] = (g.sinks[k] - LANDS * c * seconds) * e; leg[key] += g.lands[k];
+            });
+          } else {
+            const from = bends([to[0], to[1] + up * ss, to[2] + up * cs]), there = bends(to);         // without and with it
+            for (const key of STRUCK) leg[key] += there[key] - from[key];
+          }
+        }
+        if (on) {
+          LEG.forEach((key, k) => {
+            const more = leg[key] - posed[k];
+            if (seconds > 0) g.fast[k] = g.on ? clamp((more - g.more[k]) / seconds, -12, 12) : 0;
+            g.more[k] = more;
+          });
+        }
+        g.on = on;
+        if (seconds > 0) g.went = STRUCK.map((key, k) => (g.drawn ? (leg[key] - g.drawn[k]) / seconds : 0));
+        g.drawn = STRUCK.map((key) => leg[key]);
       });
     }
 
@@ -1484,6 +1542,20 @@ window.Motion3D = (function () {
         [p.x, p.y] = glide(st, p.x + st.apart[0], p.y + st.apart[1]);
         p.tall = p.pose.man.tall;
         flow(st, p.pose);
+        // At a header his forehead is at the ball: whatever is still missing the whole man makes up for.
+        const header = (acts[pid] || []).find((a) => a.kind === "header" && a.high && Math.abs(now - a.tick) < 6);
+        if (header || st.brow) {
+          let to = [0, 0, 0];
+          if (header) {
+            const w = curve([[-6, 0], [0, 1], [6, 0]], now - header.tick), brow = point(joints(p), "head", [0.19, 0, 1.74]);
+            const off = [header.ball[0] - brow[0], header.ball[1] - brow[1]], most = w * Math.min(1, 0.4 / Math.max(0.01, Math.hypot(...off)));
+            to = [off[0] * most, off[1] * most, clamp(header.high - brow[2], -0.15, 0.25) * w];
+          }
+          if (!st.brow || st.jumped) st.brow = follower(3);
+          to = to.map((v, n) => follow(st.brow, n, v, st.passed / rate, 30, 14, false)); st.brow.fresh = false;
+          p.x += to[0]; p.y += to[1]; p.pose.lift = Math.max(0, p.pose.lift + to[2]);
+          if (!header && Math.hypot(...to) < 0.003) st.brow = null;
+        }
         // Fallen, sliding or in a dive he lies on whatever is lowest.
         const lies = clamp(p.pose.lies || 0, 0, 1), above = p.pose.lift || 0;
         st.lies = lies;
@@ -1599,7 +1671,7 @@ window.Motion3D = (function () {
         const run = clamp((p.pose.speed - 2) / 3, 0, 1);
         const tackle = ["lunge", "bar", "slide"].includes(act.kind);
         if (tackle && off < 0 && act.kind === "bar") act.hit = [...act.ball, act.high];
-        const w = tackle ? 0.9 * curve([[-2.2, 0], [-0.3, 1], [0.6, 1], [2.4, 0]], off) : kick ? curve([[-1.6, 0], [-0.2, 1], [0.15, 1], [1.5, 0]], off) : (1 - 0.6 * run) * curve([[-2.2, 0], [-0.3, 1], [0.5, 1], [2.4, 0]], off);
+        const w = tackle ? 0.9 * curve([[-2.2, 0], [-0.3, 1], [0.6, 1], [2.4, 0]], off) : kick ? curve([[-1.6, 0], [-0.2, 1], [0.15, 1], [1.5, 0]], off) : (1 - 0.2 * run) * curve([[-2.2, 0], [-0.3, 1], [0.5, 1], [2.4, 0]], off);
         const to = kick && act.aim ? Math.atan2(act.aim[1] - act.hit[1], act.aim[0] - act.hit[0]) : tackle ? Math.atan2(act.hit[1] - p.y, act.hit[0] - p.x) : p.pose.heading;
         if (w > 0) strike(p, p.pose.legs[act.foot], act.foot, act.hit, to, w, kick ? (act.goal ? 0 : clamp((0.75 - act.power) / 0.15, 0, 1)) : 1);
       }
