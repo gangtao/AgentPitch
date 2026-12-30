@@ -318,3 +318,13 @@ def test_nobody_is_pushed_who_already_makes_way_at_a_free_kick(build):
     are._apply_foul_free_kick("team_b", "team_a", (70.0, 30.0), "team_b_3", gsm.build_tick_snapshot(), 0, {})
     moves = are._restart_moves(gsm.build_tick_snapshot(), {"team_b_3": Move(dx=1.0, dy=0.2, speed=1.0), "team_b_2": Move(dx=-1.0, dy=0.0, speed=1.0)}, 1)
     assert "team_b_3" not in moves and "team_b_2" in moves
+
+
+def test_opponents_leave_the_area_at_a_goal_kick(build):
+    """Law 16, whatever their strategy says: they go the shortest way, and our own men may stay."""
+    gsm, are, _ = build()
+    _place(gsm, team_b_3=(8.0, 30.0), team_b_2=(4.0, 46.0), team_b_1=(30.0, 30.0), team_a_3=(8.0, 34.0))
+    are._restart = {"type": "goal_kick", "team": "team_a", "spot": (5.5, 30.0)}
+    moves = {pid: move for pid, (move, _) in are._restart_moves(gsm.build_tick_snapshot(), {}, 1).items()}
+    assert (moves["team_b_3"].dx, moves["team_b_3"].dy) == (1.0, 0.0) and moves["team_b_2"].dy == 1.0
+    assert "team_b_1" not in moves and "team_a_3" not in moves
