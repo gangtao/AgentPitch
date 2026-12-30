@@ -81,7 +81,7 @@ def test_app_js_has_deltams_clamp():
 @pytest.mark.parametrize("script", sorted(p.name for p in STATIC.glob("*.js")))
 def test_scripts_parse(script, tmp_path):
     """Issue #217: one stray bracket keeps a whole page from loading."""
-    kind = "js" if script in ("highlight.min.js", "pitch3d.js", "broadcast.js") else "mjs"  # the others are modules
+    kind = "js" if script in ("highlight.min.js", "pitch3d.js", "broadcast.js", "report.js") else "mjs"  # the others are modules
     copy = tmp_path / f"{Path(script).stem}.{kind}"
     copy.write_text((STATIC / script).read_text())
     run = subprocess.run(["node", "--check", str(copy)], capture_output=True, text=True)
@@ -173,3 +173,12 @@ def test_a_match_of_a_competition_has_a_readable_title():
 def test_phones_show_the_layout_for_narrow_windows(page):
     """A fixed width of 1440 made phones shrink the desktop page until nobody could read it."""
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("source", [STATIC / "app.js", VIEWER], ids=lambda p: p.name)
+def test_the_list_of_keys_names_every_key(source):
+    """What the "?" list says and what the keys do are two lists in the script."""
+    js = source.read_text(encoding="utf-8")
+    named = set("".join(re.findall(r'\["([^"]+)", "\w+"\]', js[js.index("const KEY_LIST"):js.index("function _toggleKeys")])).replace(" ", ""))
+    keys = js[js.index("const KEYS = {"):js.index("// A small list of the keys")]
+    assert set(re.findall(r"\bKey([A-Z]):", keys)) | set(re.findall(r"\bDigit(\d):", keys)) <= named

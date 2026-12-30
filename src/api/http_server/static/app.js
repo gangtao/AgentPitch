@@ -145,7 +145,6 @@ const tickDisplay = document.getElementById("tick-display");
 const playPauseBtn = document.getElementById("play-pause");
 const speedPill = document.getElementById("speed-pill");
 const eventList = document.getElementById("event-log-list");
-const eventsCount = document.getElementById("events-count");
 const filterPills = document.getElementById("filter-pills");
 const sbMatch = document.getElementById("sb-match");
 
@@ -1205,23 +1204,64 @@ window.addEventListener("keydown", (e) => {
     playPauseBtn.click();
   } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
     e.preventDefault();
-    _goTo(currentTick + (e.shiftKey ? 500 : 1) * (e.code === "ArrowLeft" ? -1 : 1));
-  } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _setView(!_view3D);
-  } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _setRadar(!_radar);
-  } else if (e.code === "KeyN" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _nextNames();
-  } else if (e.code === "KeyR" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _setReplays(!_replaysOn);
-  } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    _toggleFeed();
-  } else if (e.code === "KeyL" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    lineupButton.click();
+    _goTo(currentTick + (e.shiftKey ? 500 : 50) * (e.code === "ArrowLeft" ? -1 : 1));
+  } else if (e.key === "?") {
+    _toggleKeys();
   } else if (e.code === "Escape") {
-    _hideLineup();
+    if (keysHelp.hidden) _hideLineup();
+    else _toggleKeys();
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    KEYS[e.code]?.(e);
   }
 });
+
+// Every key with one meaning; those of the 3D view do nothing in the flat one.
+const _in3D = (action) => (e) => { if (_view3D) action(e); };
+const _nextEvent = (step) => {
+  const rows = _eventRows.filter((ev) => !ev.settled && ev.cls !== "ev-phase" && _inLevel(ev, "key"));
+  const lead = (ev) => Math.max(firstRealTick, ev.tick - 30);
+  const ev = step > 0 ? rows.find((r) => lead(r) > currentTick) : rows.findLast((r) => lead(r) < currentTick - 15);
+  if (ev) _goTo(lead(ev));
+};
+const _nextSpeed = (step) => {
+  const speeds = [...speedPill.querySelectorAll("button")], at = speeds.findIndex((b) => b.classList.contains("active"));
+  speeds[Math.max(0, Math.min(speeds.length - 1, at + step))].click();
+};
+const _camera = (n) => _in3D(() => cameraSwitch.querySelectorAll("button")[n].click());
+const KEYS = {
+  Comma: () => _goTo(currentTick - 1), Period: () => _goTo(currentTick + 1),
+  BracketLeft: () => _nextEvent(-1), BracketRight: () => _nextEvent(1),
+  Minus: () => _nextSpeed(-1), Equal: () => _nextSpeed(1),
+  Digit1: _camera(0), Digit2: _camera(1), Digit3: _camera(2), Digit4: _camera(3),
+  KeyV: () => _setView(!_view3D), KeyM: _in3D(() => _setRadar(!_radar)), KeyN: _in3D(_nextNames), KeyR: _in3D(() => _setReplays(!_replaysOn)),
+  KeyE: _toggleFeed, KeyL: () => lineupButton.click(), KeyS: () => document.getElementById("stats-toggle").click(),
+  KeyF: () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else canvas.closest(".pitch-wrap").requestFullscreen?.().catch(() => { /* not allowed here */ });
+  },
+};
+
+// A small list of the keys, over the picture.
+const keysHelp = document.getElementById("keys-help"), keysButton = document.getElementById("keys-toggle");
+const KEY_LIST = [["Space", "play"], ["← →", "five"], [", .", "tick"], ["[ ]", "event"], ["− +", "speed"], ["1 2 3 4", "camera"], ["V", "view"], ["F", "full"],
+  ["S", "stats"], ["L", "lineup"], ["E", "feed"], ["M", "map"], ["N", "names"], ["R", "replays"], ["?", "help"]];
+function _toggleKeys() {
+  if (keysHelp.hidden) {
+    const title = document.createElement("h2"), list = document.createElement("dl");
+    title.textContent = tr("keys.title");
+    for (const [keys, what] of KEY_LIST) {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      for (const key of keys.split(" ")) { const k = document.createElement("kbd"); k.textContent = key; dt.append(k); }
+      dd.textContent = tr(`keys.${what}`);
+      list.append(dt, dd);
+    }
+    keysHelp.replaceChildren(title, list);
+  }
+  keysHelp.hidden = !keysHelp.hidden;
+  keysButton.setAttribute("aria-pressed", String(!keysHelp.hidden));
+}
+keysButton.addEventListener("click", _toggleKeys);
+keysHelp.addEventListener("click", _toggleKeys);
 
 // ============================================================================
 // Event Log (ticker)
@@ -1385,12 +1425,46 @@ let _sceneOf = null;
 
 // ── The officials ───────────────────────────────────────────────────
 // A referee and two assistants, drawn in the 3D view only: the engine knows no such men. The referee runs
-// after play on his diagonal and keeps out of the way; each assistant keeps level with the last defender
+// after play on his diagonal and keeps out of the way and of the penalty area; each assistant keeps level with the last defender
 // but one, or with the ball, in his half.
 let _crew = [];                 // where the three are after the last tick of the scene
 const CREW = ["official_0", "official_1", "official_2"];
 
-function _crewTargets(t, men, before) {
+// How deep he is in a penalty area: metres from its edge, or 0. `long` and `half` are 16.5 and 20.16, or those of the goal area.
+function _inBox(x, y, long, half) {
+  return Math.max(0, Math.min(long - Math.min(x, FIELD_W - x), half - Math.abs(y - FIELD_H / 2)));
+}
+
+// The best place for the referee: 10 to 20 m from the ball, behind it, with the ball between him and the assistant of
+// that half, out of the way of a pass and of everybody, and outside the penalty area.
+function _refereePlace(ball, men, owner, attacks, from) {
+  const other = ball[0] > FIELD_W / 2 ? 1 : -1;            // on which side of the ball the other touchline is
+  const at = Object.keys(men).map((pid) => [men[pid][0], men[pid][1], pid.startsWith(owner || "-")]).filter((p) => Math.abs(p[0] - ball[0]) < 32);
+  let best = null, least = Infinity;
+  const look = (x, y) => {
+    if (x < 2 || x > FIELD_W - 2 || y < 3 || y > FIELD_H - 3) return;
+    const dx = x - ball[0], dy = y - ball[1], far = Math.hypot(dx, dy);
+    let cost = 0.9 * Math.max(0, 11 - far) + 0.5 * Math.max(0, far - 17) + 0.25 * Math.max(0, attacks * dx + 4) + 0.3 * Math.max(0, 5 - other * dy);
+    const deep = _inBox(x, y, 17.5, 21.2);
+    if (deep) cost += 8 + 2 * deep;
+    if (from) cost += 0.10 * Math.hypot(x - from[0], y - from[1]);
+    if (cost >= least) return;
+    for (const [px, py, mate] of at) {
+      const ex = x - px, ey = y - py, gap = ex * ex + ey * ey;
+      if (gap < 12) cost += 1.4 * (3.5 - Math.sqrt(gap));
+      if (!mate) continue;
+      // Between the man on the ball and somebody he can play to.
+      const lx = px - ball[0], ly = py - ball[1], long = Math.hypot(lx, ly), along = (dx * lx + dy * ly) / Math.max(1, long);
+      if (long > 4 && long < 30 && along > 1 && along < long) cost += 1.6 * Math.max(0, 1 - Math.abs(dx * ly - dy * lx) / long / 2.5);
+    }
+    if (cost < least) { least = cost; best = [x, y]; }
+  };
+  for (const far of [11, 14.5, 19]) for (let k = 0; k < 12; k++) look(ball[0] + far * Math.cos(k * Math.PI / 6), ball[1] + far * Math.sin(k * Math.PI / 6));
+  if (from) look(from[0], from[1]);
+  return best || [FIELD_W / 2, FIELD_H / 2];
+}
+
+function _crewTargets(t, men, before, soon) {
   const ball = t.ball_position;
   // One look at everybody: where the keeper of the first team is, and of each team the two farthest to either side.
   let keeper = null;
@@ -1403,21 +1477,15 @@ function _crewTargets(t, men, before) {
   }
   const right = (keeper ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
   const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
-  let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
+  const near_ = before.length ? before[0].at : null;
+  // Where he wants to be is a choice he makes twice a second, not with every step of the ball.
+  if (!before.place || t.tick - before.place.tick >= 6 || t.tick < before.place.tick) before.place = { tick: t.tick, at: _refereePlace(soon || ball, men, t.ball_possession, attacks, near_) };
+  let [x, y] = before.place.at;
   // At a foul he goes there, and nearer still when he has a card to show.
   const call = before.call;
   if (call && t.tick - call.tick < (call.card ? 45 : 25)) {
     const from = _crew.length ? _crew[0].at : [x, y], off = Math.hypot(from[0] - call.spot[0], from[1] - call.spot[1]) || 1, stop = call.card ? 3.5 : 9;
     x = call.spot[0] + (from[0] - call.spot[0]) / off * Math.min(off, stop); y = call.spot[1] + (from[1] - call.spot[1]) / off * Math.min(off, stop);
-  }
-  // Never on top of the ball, and not in anybody's way.
-  const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
-  if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
-  for (const pid in men) {
-    const p = men[pid];
-    if (Math.abs(x - p[0]) > 2.5 || Math.abs(y - p[1]) > 2.5) continue;
-    const d = Math.hypot(x - p[0], y - p[1]);
-    if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
   }
   const line = (side) => {
     const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
@@ -1438,15 +1506,18 @@ function _addCrew(from) {
       if (d && d.cards) _crew.call = { tick: t.tick, card: true, offside: false, spot: men[d.cards[0].player] || t.ball_position };
       if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
-    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 });
-    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, ahead = _scene[i + 12], goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 }, ahead && ahead.tick < t.tick + 20 && ahead.ball_position);      // he reads play a second ahead
+    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call, place: _crew.place });
     _crew.way = goal.way;
+    // Even on his way somewhere else he goes round the goal area.
+    const inside = _inBox(_crew[0].at[0], _crew[0].at[1], 6.5, 10.2);
+    if (inside) _crew[0].at[0] += (_crew[0].at[0] < FIELD_W / 2 ? 1 : -1) * Math.min(0.5, inside);
     const places = {};
     _crew.forEach((man, k) => {
       const to = goal.at[k], dx = to[0] - man.at[0], dy = to[1] - man.at[1], far = Math.hypot(dx, dy);
       if (k && _crew.call && _crew.call.offside && t.tick - _crew.call.tick < 26) man.goes = false;      // he stands with his flag up
-      else if (far > (k ? 1.2 : 5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
-      const pace = man.goes ? Math.min(k ? 7 : 6.2, 1.2 + far * (k ? 0.9 : 0.35)) / 10 : 0;
+      else if (far > (k ? 1.2 : 3.5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
+      const pace = man.goes ? Math.min(k ? 7 : 6.8, 1.2 + far * (k ? 0.9 : 0.42)) / 10 : 0;
       for (const j of [0, 1]) {
         const want = far > 0.01 ? [dx, dy][j] / far * pace : 0;
         man.v[j] += Math.max(-0.045, Math.min(0.045, want - man.v[j]));
@@ -1612,7 +1683,7 @@ function extractEventRows(allTicksData) {
         // These are roster ids (people), not slots — don't resolve occupants.
         const men = { on: _playerLabels[details.player_on] || details.player_on, off: _playerLabels[details.player_off] || details.player_off };
         rows.push({ tick: t.tick, team: details.team, icon: "🔄", kind: "sub",
-          label: details.reason ? tr("event.sub_why", { ...men, reason: Lang.or(`event.sub_reason.${details.reason}`, details.reason) }) : tr("event.sub", men),
+          label: details.reason && details.reason !== "tactical" ? tr("event.sub_why", { ...men, reason: Lang.or(`event.sub_reason.${details.reason}`, details.reason) }) : tr("event.sub", men),
           cls: "ev-pickup" });
         continue;
       }
@@ -1630,7 +1701,7 @@ function extractEventRows(allTicksData) {
         const card = details.card;
         const victim = (t.actions.find((o) => o.player_id === offender && o.details?.fouled_player) || {}).details?.fouled_player || details.victim;
         const what = victim ? tr("event.foul_on", { who: _label(offender), on: _label(victim) }) : tr("event.foul", { who: _label(offender) });
-        const foul = _joined(details.advantage === "called_back" && tr("event.called_back"), card === "red" ? `${what} 🟥 ${tr("event.red_card")}` : card === "yellow" ? `${what} 🟨 ${tr("event.yellow_card")}` : what,
+        const foul = _joined(details.advantage === "called_back" && tr("event.called_back"), card ? _joined(what, tr(`event.${card}_card`)) : what,
           details.sent_off && tr("event.sent_off"));
         if (details.restart_type === "penalty_kick") {
           const who = _label(details.kicker_id);
@@ -1683,7 +1754,7 @@ function extractEventRows(allTicksData) {
         const offender = details.offender_id;
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
-        rows.push({ tick: t.tick, team: restartTeam, icon: "🚫",
+        rows.push({ tick: t.tick, team: restartTeam, cardTeam: String(offender).slice(0, 6), icon: "🚫",
           label: _joined(tr("event.offside", { who: _label(offender) }),
             kicker ? tr("event.free_kick_by", { who: _label(kicker) }) : tr("event.free_kick_to", { team: _teamName(restartTeam) })), cls: "ev-offside" });
         continue;
@@ -1868,19 +1939,39 @@ function extractPhaseTransitionRows(transitions) {
   return rows;
 }
 
+// What the list shows: the events that decide a match, or every touch of the ball.
+let _feed = "key";
+try { if (localStorage.getItem("agentpitch.feed") === "all") _feed = "all"; } catch { /* private mode */ }
+
 function _filterRow(ev) {
   if (!_inLevel(ev, _level)) return false;
+  // A shot that somebody saved or that went in has its row there.
+  if (_feed === "key" && (!_inLevel(ev, "key") || ev.settled || ev.cls === "ev-phase")) return false;
   if (teamFilter === "all") return true;
   // Always show team-agnostic phase / OOB rows so users keep their bearings.
   if (!ev.team) return ev.cls && (ev.cls.startsWith("ev-phase") || ev.cls === "ev-oob");
-  return ev.team === teamFilter;
+  return (ev.cardTeam || ev.team) === teamFilter;
 }
 
+/** Marks the shots whose end is an event of its own. */
+function _settleShots(rows) {
+  let shot = null;
+  for (const ev of rows) {
+    if (ev.cls === "ev-shot") shot = ev;
+    else if (["ev-goal", "ev-save", "ev-save-blocked"].includes(ev.cls)) {
+      if (shot && ev.tick - shot.tick < 60) shot.settled = true;
+      shot = null;
+    }
+  }
+  return rows;
+}
+
+const _feedRows = [];        // { tick, el } of what is in the list, in order
 function renderEventRows() {
-  eventList.innerHTML = "";
+  eventList.replaceChildren();
+  _feedRows.length = 0;
   _nearRow = null;
   const visible = _eventRows.filter(_filterRow);
-  eventsCount.textContent = `${visible.length}/${_eventRows.length}`;
   if (visible.length === 0) {
     const placeholder = document.createElement("div");
     placeholder.className = "evt placeholder";
@@ -1888,24 +1979,31 @@ function renderEventRows() {
     eventList.appendChild(placeholder);
     return;
   }
+  const score = { team_a: 0, team_b: 0 }, after = new Map();
+  for (const g of _goals) { score[g.team]++; after.set(g.tick, { ...g, score: `${score.team_a}–${score.team_b}` }); }
   for (const ev of visible) {
     const row = document.createElement("div");
-    row.className = `evt ${ev.cls || ""}`;
+    row.className = `evt ${ev.cls || ""} ${ev.kind || ""}`;
     row.dataset.tick = ev.tick;
-    row.dataset.team = ev.team || "";
+    row.dataset.team = ev.cardTeam || ev.team || "";       // a foul belongs to him who made it
 
     const tEl = document.createElement("span"); tEl.className = "t";
-    tEl.textContent = _matchMinute(ev.tick);
+    // The whistle at half-time is no event of the 46th minute.
+    tEl.textContent = ev.cls === "ev-phase-major" ? "" : _matchMinute(ev.tick);
     tEl.title = tr("match.tick", { n: ev.tick });
     const iEl = document.createElement("span"); iEl.className = "ico";
-    iEl.textContent = ev.icon || "•";
+    iEl.innerHTML = ev.card ? `<i class="card-mark ${ev.card}"></i>` : ev.cls === "ev-goal" ? BALL_ICON : EVENT_ICONS[ev.kind || ev.cls] || "";
     const txtEl = document.createElement("span"); txtEl.className = "txt";
-    if (ev.team) {
-      const tag = document.createElement("span");
-      tag.className = `team-tag ${ev.team}`;
-      txtEl.appendChild(tag);
-    }
-    txtEl.appendChild(document.createTextNode(ev.label));
+    const goal = ev.cls === "ev-goal" && after.get(ev.tick);
+    if (goal) {
+      const name = document.createElement("b"), more = document.createElement("span"), now = document.createElement("span");
+      name.textContent = _playerNames[goal.scorer] || _playerLabels[goal.scorer] || _teamName(goal.team);
+      more.className = "more"; now.className = "score";
+      more.textContent = goal.own ? tr("report.own") : goal.penalty ? tr("report.penalty")
+        : goal.assist ? tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }) : _teamName(goal.team);
+      now.textContent = goal.score;
+      txtEl.append(name, now, more);
+    } else txtEl.textContent = ev.label;
 
     row.append(tEl, iEl, txtEl);
     row.addEventListener("click", () => {
@@ -1917,6 +2015,7 @@ function renderEventRows() {
       }));
     });
     eventList.appendChild(row);
+    _feedRows.push({ tick: ev.tick, el: row });
   }
 }
 
@@ -1939,17 +2038,33 @@ filterPills.addEventListener("click", (e) => {
   renderEventRows();
 });
 
+const feedPills = document.getElementById("feed-pills");
+function _setFeed(which) {
+  _feed = which;
+  feedPills.querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.feed === which);
+    b.setAttribute("aria-pressed", String(b.dataset.feed === which));
+  });
+  try { localStorage.setItem("agentpitch.feed", which); } catch { /* private mode */ }
+}
+feedPills.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-feed]");
+  if (!btn) return;
+  _setFeed(btn.dataset.feed);
+  renderEventRows();
+  seekToTick(currentTick);
+});
+_setFeed(_feed);
+
 let _nearRow = null;
 window.addEventListener("renderer:tickChanged", (e) => {
   const t = e.detail.tick;
-  const items = [...eventList.querySelectorAll(".evt[data-tick]")];
-  if (items.length === 0) return;
-  let closest = items[0];
-  let closestDist = Math.abs(parseInt(items[0].dataset.tick) - t);
-  for (const item of items.slice(1)) {
-    const d = Math.abs(parseInt(item.dataset.tick) - t);
-    if (d < closestDist) { closest = item; closestDist = d; }
-  }
+  if (_feedRows.length === 0) return;
+  // The list is in order: halve it until the nearest is left.
+  let from = 0, to = _feedRows.length - 1;
+  while (from < to) { const mid = (from + to) >> 1; if (_feedRows[mid].tick < t) from = mid + 1; else to = mid; }
+  if (from > 0 && t - _feedRows[from - 1].tick < _feedRows[from].tick - t) from--;
+  const closest = _feedRows[from].el;
   if (closest === _nearRow) return;
   _nearRow?.classList.remove("proximity");
   _nearRow = closest;
@@ -1988,7 +2103,15 @@ function _showGoal(goal) {
     kind: "goal", man: _man(goal.scorer, his, goal.slot),
     what: tr(goal.own ? "goal.own" : goal.penalty ? "goal.penalty" : "goal.scored", { minute: _matchMinute(goal.tick) }),
     more: goal.assist && tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }),
+    facts: goal.own ? "" : _hisMatch(goal.scorer, goal.tick, (man) => man.goals > 1 || man.shots > 1 || man.passes > 3),
   }, GOAL_SHOW_MS);
+}
+
+/** What a man has done until a tick, in words; nothing when `worth` says that there is nothing to tell. */
+function _hisMatch(who, tick, worth = () => true, most = 3) {
+  const man = MatchReport.menOf(allTicks, tick, _occupant)[who];
+  if (!man || !worth(man)) return "";
+  return MatchReport.deedsOf(man, most).map(([key, values]) => tr(key, values)).join(tr("list.comma"));
 }
 
 // ── Stoppage notices (issue #246) ───────────────────────────────────
@@ -2082,6 +2205,7 @@ function _showStop(stop) {
     man: stop.who && _kits[team] ? _man(stop.who, team, stop.slot) : null,
     what: stop.what, more: stop.more,
     cards: stop.cards.map((color) => ({ color, text: tr(`stop.card.${color}`) })),
+    facts: stop.cards.length ? tr("stop.fouls_so_far", { n: Math.max(1, MatchReport.menOf(allTicks, stop.tick, _occupant)[stop.who]?.fouls || 0) }) : "",
     next: stop.next && { text: tr(stop.next), team: _teamName(stop.team), kit: _kits[stop.team] },
   }, STOP_SHOW_MS, stop.spot);
 }
@@ -2118,7 +2242,8 @@ function _showSubs(made) {
   captions.classList.toggle("beside-map", _radar);
   Broadcast.changes(subNotice, ["team_a", "team_b"].map((team) => ({
     title: tr("stop.substitution"), team: _teamName(team), kit: _kits[team],
-    men: made.filter((s) => s.team === team).map((s) => ({ on: _man(s.on, team), off: _man(s.off, team) })),
+    men: made.filter((s) => s.team === team).map((s) => ({ on: _man(s.on, team),
+      off: { ..._man(s.off, team), did: _hisMatch(s.off, s.tick, (man) => man.goals || man.assists || man.saves > 2, 1) } })),
   })).filter(({ men }) => men.length));
   _subTimer = setTimeout(() => { subNotice.hidden = true; }, SUB_SHOW_MS);
 }
@@ -2136,31 +2261,25 @@ function _halfBetween(from, to) {
   return half && from < half.tick && to >= half.tick ? half.tick : null;
 }
 
-// Possession, shots, shots on target, corners and fouls up to a tick, counted as in the match statistics.
-function _figuresUntil(tick) {
-  const zero = () => ({ possession: 0, shots: 0, on_target: 0, corners: 0, fouls: 0 });
-  const sum = { team_a: zero(), team_b: zero() };
-  const add = (id, key) => { const team = String(id || "").slice(0, 6); if (sum[team]) sum[team][key]++; };
-  for (const t of allTicks) {
-    if (t.tick > tick) break;
-    add(t.ball_possession, "possession");
-    for (const a of t.actions || []) {
-      const d = a.details || {};
-      if (d.foul) {
-        add(d.offender_id, "fouls");
-        if (d.penalty_outcome === "goal") add(d.restart_team, "on_target");
-        continue;
-      }
-      if (d.restart_type === "corner_kick") add(d.restart_team, "corners");
-      if (d.goal_scored) add(d.goal_scored, "on_target");
-      if (d.goalkeeper_save === "success" || d.goalkeeper_save === "blocked") add(d.saved_from, "on_target");
-      if (a.action === "Shoot") add(a.player_id, "shots");
-    }
-  }
-  const all = sum.team_a.possession + sum.team_b.possession;
-  const share = all ? Math.round(100 * sum.team_a.possession / all) : 50;
-  sum.team_a.possession = `${share}%`; sum.team_b.possession = `${100 - share}%`;
-  return sum;
+/** The figures of both teams until a tick, as rows for MatchReport.figures(): [what, is it worth a row at half-time]. */
+function _figureRows(tick, short) {
+  const { team_a: a, team_b: b } = MatchReport.teamsOf(allTicks, tick);
+  const share = (n) => `${n}%`, cards = (team) => team.yellow + team.red;
+  const passes = { a: a.passes, b: b.passes, said: [a, b].map((team) => (team.passes ? tr("report.passes", { n: team.passes, share: share(Math.round(100 * team.completed / team.passes)) }) : "0")) };
+  return [
+    ["possession", { a: a.possession, b: b.possession, text: share }, true], ["shots", { a: a.shots, b: b.shots }, true],
+    ["on_target", { a: a.on_target, b: b.on_target }, true], ["xg", { a: a.xg, b: b.xg, text: (n) => (Math.round(n * 1000) / 1000).toFixed(2) }, true], ["passes_arrived", passes],
+    ["corners", { a: a.corners, b: b.corners }, true], ["fouls", { a: a.fouls, b: b.fouls }, true], ["offsides", { a: a.offsides, b: b.offsides }],
+    ["saves", { a: a.saves, b: b.saves }], ["cards", { a: cards(a), b: cards(b) }],
+  ].filter(([, , always]) => always || !short).map(([key, row]) => ({ label: tr(`stats.${key}`), ...row }));
+}
+
+/** Every shot until a tick, with what to say about it. */
+function _shotsUntil(tick) {
+  return MatchReport.shotsOf(allTicks, FIELD_W, FIELD_H).filter((s) => s.tick <= tick).map((s) => {
+    const who = _playerNames[_occupant(s.by, s.tick)] || _teamName(s.team), xg = s.xg === null ? "" : tr("report.chance", { n: Math.round(100 * s.xg) });
+    return { ...s, text: [`${_matchMinute(s.tick)} ${who}`, tr(`report.shot.${s.end}`), xg].filter(Boolean).join(tr("list.comma")), go: () => _watchFrom(s.tick - 50) };
+  });
 }
 
 /** "Rex 23', 61'; Leo 80'", with a mark behind an own goal */
@@ -2177,22 +2296,23 @@ function _scorers(team, tick) {
 
 function _showBreak(kind, tick) {
   const at = realTickToIdx.get(tick) ?? allTicks.findLastIndex((t) => t.tick <= tick);
-  const score = allTicks[at]?.score || { team_a: 0, team_b: 0 }, sum = _figuresUntil(tick);
+  const score = allTicks[at]?.score || { team_a: 0, team_b: 0 };
   breakNotice.querySelector(".headline").textContent = tr(`bug.${kind}`);
   for (const [side, team, name] of [["a", "team_a", teamAName], ["b", "team_b", teamBName]]) {
     breakNotice.querySelector(`.team.${side}`).textContent = name.textContent;
     breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
     breakNotice.querySelector(`.scorers.${side}`).textContent = _scorers(team, tick);
   }
-  const rows = breakNotice.querySelector(".figures");
-  rows.replaceChildren();
-  for (const key of ["possession", "shots", "on_target", "corners", "fouls"]) {
-    const row = document.createElement("tr");
-    for (const [tag, text] of [["td", sum.team_a[key]], ["th", tr(`stats.${key}`)], ["td", sum.team_b[key]]]) {
-      const cell = document.createElement(tag); cell.textContent = text; row.appendChild(cell);
-    }
-    rows.appendChild(row);
-  }
+  breakNotice.querySelector(".sums").replaceChildren(MatchReport.figures(_figureRows(tick, true)));
+  breakNotice.querySelector(".map").replaceChildren(MatchReport.shotMap(_shotsUntil(tick), [FIELD_W, FIELD_H]));
+  breakNotice.querySelector(".report-actions").replaceChildren(...(kind !== "full_time" ? [] : [
+    ["report.open", () => document.getElementById("stats-toggle").click(), true], ["report.goals_again", _watchGoals], ["report.from_start", () => _watchFrom(firstRealTick)],
+  ]).filter(([, go]) => go !== _watchGoals || _goals.length).map(([key, go, first]) => {
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = tr(key); button.className = first ? "first" : "";
+    button.addEventListener("click", go);
+    return button;
+  }));
   breakNotice.hidden = false;
   _breakAt = Math.floor(currentTick);
 }
@@ -2200,6 +2320,52 @@ function _showBreak(kind, tick) {
 window.addEventListener("renderer:tickChanged", () => {
   if (Math.floor(currentTick) !== _breakAt) { breakNotice.hidden = true; _breakAt = -1; }
 });
+
+// ── The page of the match ───────────────────────────────────────────
+// What the Statistics button opens, and the first thing to look at after the final whistle.
+function _watchFrom(tick) {
+  const stats = document.getElementById("stats-toggle");
+  if (stats.classList.contains("active")) stats.click();
+  _goTo(Math.max(firstRealTick, tick));
+  if (!playing) playPauseBtn.click();
+}
+
+function _watchGoals() {
+  _setLevel("goals");
+  _watchFrom(_clips.length ? _clips[0][0] : firstRealTick);
+}
+
+/** Fills the page: result, goals, pressure, shots, figures and the best man. match-stats.js puts the players below. */
+window.matchReport = function matchReport(host) {
+  if (!allTicks.length) return;
+  const total = Math.max(_totalTicks || 0, lastRealTick + 1), last = allTicks[allTicks.length - 1], score = last.score || { team_a: 0, team_b: 0 };
+  const men = MatchReport.menOf(allTicks, last.tick, _occupant), best = MatchReport.bestOf(men, score);
+  const half = _phaseTransitions.find((t) => t.new_phase === "half_time"), minutes = _totalTicks ? Math.round(total / _totalTicks * 90) : 90;
+  const count = { team_a: 0, team_b: 0 };
+  const goals = _goals.map((g) => {
+    count[g.team]++;
+    const minute = _matchMinute(g.tick), name = _playerNames[g.scorer] || _playerLabels[g.scorer] || _teamName(g.team);
+    const more = g.own ? tr("report.own") : g.penalty ? tr("report.penalty") : g.assist ? tr("goal.assist", { who: _playerNames[g.assist] || _playerLabels[g.assist] }) : "";
+    return { ...g, minute, name, more, score: `${count.team_a}–${count.team_b}`, go: () => _watchFrom(g.tick - LEAD_IN.goal) };
+  });
+  const reds = _stops.filter((s) => s.sentOff).map((s) => ({ kind: "red", tick: s.tick, team: String(s.slot).slice(0, 6), name: _man(s.who, String(s.slot).slice(0, 6)).name }));
+  const share = (n) => `${Math.round(100 * n)}%`;
+  MatchReport.page(host, {
+    title: [tr("bug.full_time"), _matchTitle(_matchId) === _matchId ? "" : _matchTitle(_matchId)].filter(Boolean).join(tr("list.comma")),
+    teams: ["team_a", "team_b"].map((team) => ({ name: _teamName(team), goals: score[team] })), goals,
+    pressure: MatchReport.pressure(MatchReport.pressureOf(allTicks, _phaseTransitions, FIELD_W, total, 45), {
+      half: half ? half.tick / total : null, go: _watchFrom,
+      axis: Array.from({ length: Math.floor(minutes / 15) + 1 }, (_, i) => ({ at: i * 15 / minutes, text: `${i * 15}'` })),
+      text: (p) => tr("report.pressure_at", { from: _matchMinute(p.from), to: _matchMinute(p.to - 1), a: _teamName("team_a"), b: _teamName("team_b"), n: share(p.team_a), m: share(p.team_b) }),
+      marks: [...goals.map((g) => ({ ...g, kind: "goal" })), ...reds].map((m) => ({ at: m.tick / total, team: m.team, kind: m.kind,
+        text: `${_matchMinute(m.tick)} ${m.name}${m.score ? ` ${m.score}` : ""}`, go: () => _watchFrom(m.tick - LEAD_IN[m.kind]) })),
+    }),
+    shots: _shotsUntil(last.tick), field: [FIELD_W, FIELD_H], rows: _figureRows(last.tick),
+    best: best && { man: _man(best, men[best].team), team: _teamName(men[best].team), deeds: MatchReport.deedsOf(men[best]).map(([key, values]) => tr(key, values)) },
+    words: Object.fromEntries(["watch", "pressure", "pressure_note", "shots", "goal", "saved", "off", "blocked", "size", "figures", "best"].map((key) => [key, tr(`report.${key}`)])),
+    actions: [...(goals.length ? [{ text: tr("report.goals_again"), go: _watchGoals, first: true }] : []), { text: tr("report.from_start"), go: () => _watchFrom(firstRealTick) }],
+  });
+};
 
 // ── Line-ups before the kick-off ────────────────────────────────────
 // Shown when a match opens. They go away with a click, as soon as the match is played or somebody
@@ -2233,7 +2399,9 @@ function _showLineup(byItself) {
     teams: ["team_a", "team_b"].map((side, i) => {
       const players = rosters[i].map((p) => ({ name: _playerNames[p.player_id] || "", no: p.number, role: p.role }));
       const { name: formation, places } = Broadcast.formationOf(players, _strategies?.[side]?.tactic);
+      const bench = (_teams?.[side]?.bench || []).map((p) => _playerNames[p.player_id]).filter(Boolean);
       return { name: _teamName(side), formation, note: _howTheyPlay(_strategies?.[side]), places, players,
+        bench: bench.length ? tr("lineup.bench", { men: bench.join(tr("list.comma")) }) : "",
         kit: _kits[side], keeper: { shirt: _kits[side].gk, ink: _inkOn(_kits[side].gk) } };
     }),
   });
@@ -2281,7 +2449,53 @@ for (const kind of ["pointermove", "pointerdown", "focusin"]) pitchWrap.addEvent
 // Goals and cards of the home team above the bar, of the away team below it, and half-time.
 const BALL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#fff" stroke="#000" stroke-width="1.2"/>'
   + '<path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7ZM8 .9 6 2.2 8 3.6 10 2.2ZM15 7 13.2 5.6 12.4 8 14 9.9ZM1 7 2.8 5.6 3.6 8 2 9.9ZM4.2 14 4 11.9 6.5 11.9 7 14.6ZM11.8 14 12 11.9 9.5 11.9 9 14.6Z" fill="#000"/></svg>';
+// Small drawings for the list of events, by the class or kind of a row; cards and goals have the marks of the broadcast.
+const _icon = (path) => `<svg viewBox="0 0 16 16" aria-hidden="true">${path}</svg>`;
+const EVENT_ICONS = {
+  "ev-shot": _icon('<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.6" class="full"/>'),
+  "ev-save": _icon('<path d="M3.5 9V5.2M6.2 8V3M9 8V3M11.8 8.5V4.5M3.5 9q.5 5 4.5 5t4.6-4L14 7.5"/>'),
+  "ev-foul": _icon('<circle cx="6" cy="9.5" r="3.8"/><path d="M6 5.7H14V8.5H9.7"/>'),
+  "ev-offside": _icon('<path d="M4 14V2M4 2.5H13V8.5H4M8.5 2.5V8.5"/>'),
+  corner: _icon('<path d="M4 14V2L12 5.2 4 8.5M1.500 14H9"/>'),
+  sub: _icon('<path d="M5 13V3M2 6 5 3 8 6" class="on"/><path d="M11 3V13M8 10 11 13 14 10" class="off"/>'),
+  "ev-pass": _icon('<path d="M2 8H13M9.5 4.5 13 8 9.5 11.5"/>'),
+};
+EVENT_ICONS["ev-save-blocked"] = EVENT_ICONS["ev-save"];
 const LEAD_IN = { goal: 50, yellow: 30, red: 30 };      // ticks: a click on a mark starts a little before it
+
+/** Behind the timeline: who was near the other goal, minute by minute, the home team above it. */
+let _pressure = { ticks: 0, parts: [] };
+function _pressureStrip() {
+  const NS = "http://www.w3.org/2000/svg", total = Math.max(_totalTicks || 0, lastRealTick + 1);
+  if (_pressure.ticks !== allTicks.length) _pressure = { ticks: allTicks.length, parts: MatchReport.pressureOf(allTicks, _phaseTransitions, FIELD_W, total, 90) };
+  const pic = document.createElementNS(NS, "svg");
+  pic.setAttribute("class", "scrub-pressure");
+  pic.setAttribute("viewBox", "0 0 90 40");
+  pic.setAttribute("preserveAspectRatio", "none");
+  pic.setAttribute("aria-hidden", "true");
+  _pressure.parts.forEach((part, i) => {
+    for (const [team, cls] of [["team_a", "a"], ["team_b", "b"]]) {
+      if (part[team] < 0.05) continue;
+      const bar = document.createElementNS(NS, "rect"), h = 14 * Math.min(1, part[team] * 1.2);
+      for (const [key, value] of Object.entries({ class: cls, x: i + 0.1, width: 0.8, y: team === "team_a" ? 18 - h : 22, height: h })) bar.setAttribute(key, value);
+      pic.append(bar);
+    }
+  });
+  return pic;
+}
+
+// The minute under the pointer
+const scrubTime = document.createElement("div");
+scrubTime.className = "scrub-time";
+scrubTime.hidden = true;
+scrub.after(scrubTime);
+scrub.addEventListener("pointermove", (e) => {
+  const box = scrub.getBoundingClientRect(), at = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+  scrubTime.hidden = !allTicks.length || e.pointerType === "touch";
+  scrubTime.style.left = `${at * 100}%`;
+  scrubTime.textContent = _matchMinute(Math.round(firstRealTick + at * (lastRealTick - firstRealTick)));
+});
+scrub.addEventListener("pointerleave", () => { scrubTime.hidden = true; });
 
 function renderScrubMarkers() {
   scrubMarkers.innerHTML = "";
@@ -2293,6 +2507,7 @@ function renderScrubMarkers() {
     scrubMarkers.appendChild(el);
     return el;
   };
+  scrubMarkers.append(_pressureStrip());
   for (const [from, to] of _clips) {
     put(document.createElement("div"), "part", from).style.width = `max(2px, ${((to - from) / span) * 100}%)`;
   }
@@ -2470,6 +2685,7 @@ function _indexTicks(recording, meta) {
     ...extractPhaseTransitionRows(_phaseTransitions),
     ...extractEventRows(allTicks),
   ].sort((a, b) => a.tick - b.tick);
+  _settleShots(_eventRows);
   _setStage();
   if (_eventRows.length === 0) {
     // A very old recording without actions: at least say when something happened.
@@ -2542,6 +2758,7 @@ async function bootstrap() {
       canvas.style.visibility = "visible";
       _showConditions();
       [_teams, _strategies] = [meta.teams, meta.strategies];
+      window.shell?.updateSubtitle(tr("matches.versus", { a: _teamADisplay, b: _teamBDisplay }));
     } else {
       _showWaiting(tr("match.load_failed"), _activeMatchIdFromHash());
     }
@@ -2678,8 +2895,6 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   if (eventLogList) {
     eventLogList.innerHTML = `<div class="evt placeholder">${tr("match.no_events")}</div>`;
   }
-  const eventsCount = document.getElementById("events-count");
-  if (eventsCount) eventsCount.textContent = "0/0";
 
   // Wipe the canvas — without this the new match's first delayed paint
   // sits on top of the previous match's last frame.

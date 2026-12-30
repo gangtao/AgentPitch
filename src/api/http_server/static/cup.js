@@ -231,6 +231,7 @@ async function loadCupDetail(cupId) {
     }
 
     currentCupData = await response.json();
+    updateSubtitle(`${tr('page.cup')} · ${Lang.text(currentCupData.name) || tr('page.detail')}`);
     renderDetailPanels(currentCupData);
 
     // Open SSE for active cups only if not already connected

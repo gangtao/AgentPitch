@@ -23,14 +23,36 @@ window.Scene3D = (function () {
   const { BONES, REST, mul, skeleton } = window.Motion3D;
   const B = Object.fromEntries(BONES.map((name, i) => [name, i]));
 
-  // `coarse`: about a quarter of the corners, for men who are small in the picture.
-  function bodyMesh(coarse = false) {
+  // The face of a man who is near: how much further out than the plain egg of a head a point at `z` and `s` metres from the
+  // middle lies. An invented average face, nobody's portrait.
+  const bump = (v, at, wide) => Math.exp(-(((v - at) / wide) ** 2));
+  const step = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  function face_(p) {
+    const [x, y, z] = p, s = Math.abs(y), front = step(0.012, 0.058, x);
+    if (z < 1.53 || z > 1.78) return p;
+    // The nose: from between the eyes down to its tip, with wings beside it
+    const down = clamp((1.700 - z) / 0.050, 0, 1), under = step(1.6345, 1.6450, z);
+    let out = front * under * (z < 1.702 ? 1 : 0) * (0.004 + 0.0185 * down ** 1.3) * bump(s, 0, mix(0.0068, 0.0092, down)) + front * 0.0062 * bump(z, 1.6460, 0.0058) * bump(s, 0.0120, 0.0046);
+    // Brows, eyes that lie deep with a lid over them, cheekbones, a hollow under them, lips and a chin
+    out += front * (0.0042 * bump(z, 1.7060, 0.0075) * bump(s, 0.028, 0.024) - 0.0085 * bump(z, 1.6890, 0.0100) * bump(s, 0.0300, 0.0135) + 0.0042 * bump(z, 1.6880, 0.0068) * bump(s, 0.0310, 0.0105)
+      + 0.0016 * bump(z, 1.6945, 0.0022) * bump(s, 0.0310, 0.0115)
+      + 0.0040 * bump(z, 1.6630, 0.0110) * bump(s, 0.0470, 0.0150) - 0.0034 * bump(z, 1.6340, 0.0130) * bump(s, 0.0460, 0.0130)
+      + 0.0046 * bump(z, 1.6240, 0.0036) * bump(s, 0, 0.0170) + 0.0052 * bump(z, 1.6140, 0.0040) * bump(s, 0, 0.0145) - 0.0020 * bump(z, 1.6193, 0.0013) * bump(s, 0, 0.0200)
+      - 0.0034 * bump(z, 1.6030, 0.0050) * bump(s, 0, 0.0200) + 0.0058 * bump(z, 1.5830, 0.0110) * bump(s, 0, 0.0180) - 0.0012 * bump(z, 1.6310, 0.0040) * bump(s, 0, 0.0030));
+    const wide = 0.0022 * bump(z, 1.6640, 0.0130) * step(0.0, 0.05, x) - 0.0030 * bump(z, 1.7150, 0.0140) * step(0.015, 0.05, x) + 0.0028 * bump(z, 1.6000, 0.0130) * step(-0.02, 0.02, x) * step(0.030, 0.045, s);
+    return [x + out, y + Math.sign(y) * wide, z];
+  }
+
+  // `coarse`: about a quarter of the corners, for men who are small in the picture. `close`: a face, fingers and studs, for those
+  // who fill it.
+  function bodyMesh(coarse = false, close = false) {
     const pos = [], bone = [], weight = [], kind = [], index = [];
     // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back,
     // slope: how much lower the front is, wave: folds of loose cloth }.
     // `axis` "z": rings lie flat; "x": they stand upright, as along a shoe. Between two rings
     // `fine` more are put in on a smooth curve.
-    function tube(rings, around, fine, { axis = "z", square = 2, caps = [true, true], hard = false } = {}) {
+    function tube(rings, around, fine, { axis = "z", square = 2, caps = [true, true], hard = false, shape = null, crowd = 0 } = {}) {
+      if (close && !shape && around > 8) { around = Math.round(around * 0.7) * 2; fine += 1; }
       if (coarse) { around = Math.max(6, Math.round(around * 0.3) * 2); fine = 1; }
       const list = [];
       const cat = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3);
@@ -57,11 +79,12 @@ window.Scene3D = (function () {
       };
       for (const r of list) {
         for (let k = 0; k < around; k++) {
-          const t = 2 * Math.PI * k / around, c = Math.cos(t), s = Math.sin(t);
+          // `crowd`: more corners in front than at the back.
+          const u = 2 * Math.PI * k / around, t = u - crowd * Math.sin(u), c = Math.cos(t), s = Math.sin(t);
           const pc = Math.sign(c) * Math.abs(c) ** (2 / square), ps = Math.sign(s) * Math.abs(s) ** (2 / square);
           // `back` makes the rear half deeper than the front, like a calf.
           const fold = 1 + (r.wave || 0) * (Math.sin(5 * t + 1) + 0.6 * Math.sin(8 * t + 4 * r.at[2] * 9)), depth = r.a * (c < 0 ? 1 + r.back : 1) * fold;
-          put(axis === "z" ? [r.at[0] + pc * depth, r.at[1] + ps * r.b * fold, r.at[2] - (r.slope || 0) * pc * depth] : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
+          put(axis === "z" ? (shape || ((p) => p))([r.at[0] + pc * depth, r.at[1] + ps * r.b * fold, r.at[2] - (r.slope || 0) * pc * depth]) : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
         }
       }
       // Which way round the corners go so that every face looks outwards
@@ -102,16 +125,16 @@ window.Scene3D = (function () {
     // Neck and head: jaw, cheeks, brow, crown.
     const H = { head: 1 }, N = { chest: 0.5, head: 0.5 };
     tube([
-      { at: [-0.016, 0, 1.462], a: 0.070, b: 0.094, w: C, m: SKIN },
-      { at: [-0.014, 0, 1.495], a: 0.063, b: 0.073, w: C, m: SKIN },
-      { at: [-0.010, 0, 1.535], a: 0.060, b: 0.063, w: N, m: SKIN },
-      { at: [-0.008, 0, 1.61], a: 0.064, b: 0.061, w: H, m: SKIN },
+      { at: [-0.016, 0, 1.462], a: 0.070, b: 0.098, w: C, m: SKIN },
+      { at: [-0.015, 0, 1.495], a: 0.061, b: 0.072, w: C, m: SKIN },
+      { at: [-0.013, 0, 1.535], a: 0.055, b: 0.0565, w: N, m: SKIN },
+      { at: [-0.014, 0, 1.61], a: 0.060, b: 0.0555, w: H, m: SKIN },
     ], 14, 2, { caps: [false, false] });
     tube([
       { at: [0.054, 0, 1.566], a: 0.014, b: 0.016, w: H, m: SKIN },
-      { at: [0.044, 0, 1.574], a: 0.041, b: 0.038, w: H, m: SKIN },
-      { at: [0.026, 0, 1.600], a: 0.069, b: 0.058, w: H, m: SKIN },
-      { at: [0.012, 0, 1.634], a: 0.085, b: 0.0685, w: H, m: SKIN },
+      { at: [0.044, 0, 1.574], a: 0.041, b: 0.034, w: H, m: SKIN },
+      { at: [0.026, 0, 1.600], a: 0.069, b: 0.0535, w: H, m: SKIN },
+      { at: [0.012, 0, 1.634], a: 0.085, b: 0.0660, w: H, m: SKIN },
       { at: [0.006, 0, 1.668], a: 0.091, b: 0.0735, w: H, m: SKIN },
       { at: [0.000, 0, 1.690], a: 0.0935, b: 0.0735, w: H, m: SKIN },
       { at: [0.000, 0, 1.722], a: 0.096, b: 0.0755, w: H, m: SKIN },
@@ -119,9 +142,9 @@ window.Scene3D = (function () {
       { at: [-0.006, 0, 1.783], a: 0.074, b: 0.060, w: H, m: SKIN },
       { at: [-0.006, 0, 1.798], a: 0.040, b: 0.034, w: H, m: SKIN },
       { at: [-0.006, 0, 1.802], a: 0.004, b: 0.004, w: H, m: SKIN },
-    ], 22, 2, { square: 2.15 });
+    ], close ? 64 : 22, close ? 7 : 2, { square: close ? 2.04 : 2.15, ...(close ? { shape: face_, crowd: 0.58 } : {}) });
     // Nose
-    tube([
+    if (!close) tube([
       { at: [0.090, 0, 1.640], a: 0.004, b: 0.007, w: H, m: SKIN },
       { at: [0.093, 0, 1.647], a: 0.016, b: 0.0145, w: H, m: SKIN },
       { at: [0.092, 0, 1.660], a: 0.013, b: 0.0095, w: H, m: SKIN },
@@ -138,7 +161,7 @@ window.Scene3D = (function () {
       { at: [-0.006, 0, 1.787], a: 0.079, b: 0.0635, w: H, m: HAIR },
       { at: [-0.006, 0, 1.803], a: 0.043, b: 0.036, w: H, m: HAIR },
       { at: [-0.006, 0, 1.808], a: 0.004, b: 0.004, w: H, m: HAIR },
-    ], 20, 2, { square: 2.15, caps: [false, true] });
+    ], 20, close ? 4 : 2, { square: 2.15, caps: [false, true] });
     // Shorts: the seat
     tube([
       { at: [0, 0, 0.785], a: 0.05, b: 0.05, w: P, m: SHORTS },
@@ -228,6 +251,33 @@ window.Scene3D = (function () {
         { at: [0.002, x * 1.03, 1.208], a: 0.069, b: 0.062, w: U, m: TRIM, wave: 0.03 },
         { at: [0.002, x * 1.02, 1.232], a: 0.057, b: 0.050, w: U, m: SHIRT },
       ], 16, 2, { caps: [true, false] });
+      if (close) {
+        // Palm, four fingers a little bent, each in three parts, and the thumb
+        tube([
+          { at: [0, x, wrist + 0.014], a: 0.025, b: 0.018, w: WH, m: GLOVES },
+          { at: [0.002, x, wrist - 0.012], a: 0.031, b: 0.0165, w: D, m: GLOVES },
+          { at: [0.004, x - s * 0.001, wrist - 0.045], a: 0.040, b: 0.0155, w: D, m: GLOVES },
+          { at: [0.003, x - s * 0.003, wrist - 0.078], a: 0.040, b: 0.0130, w: D, m: GLOVES },
+          { at: [0.002, x - s * 0.006, wrist - 0.090], a: 0.034, b: 0.0080, w: D, m: GLOVES },
+        ], 12, 2, { square: 2.6 });
+        [[0.0305, 0.062, 0.0085], [0.0110, 0.070, 0.0088], [-0.0085, 0.066, 0.0084], [-0.0270, 0.052, 0.0074]].forEach(([fx, long, thick], n) => {
+          // How far each part goes down and in: they close more towards the little finger.
+          const bend = 0.30 + 0.09 * n, at = [fx, x - s * 0.004, wrist - 0.080], rings_ = [{ at: [...at], a: thick, b: thick, w: D, m: GLOVES }];
+          for (let part = 0, a = bend * 0.7; part < 3; part++, a += bend) {
+            const go = long * [0.44, 0.31, 0.25][part];
+            for (const half of [0.55, 1]) rings_.push({ at: [at[0] - 0.02 * fx * half, at[1] - s * Math.sin(a) * go * half, at[2] - Math.cos(a) * go * half], a: thick * [0.98, 0.90, half < 1 ? 0.84 : 0.55][part], b: thick * [0.98, 0.90, half < 1 ? 0.84 : 0.50][part], w: D, m: GLOVES });
+            at[1] -= s * Math.sin(a) * go; at[2] -= Math.cos(a) * go;
+          }
+          tube(rings_, 8, 1);
+        });
+        tube([
+          { at: [0.022, x, wrist - 0.014], a: 0.013, b: 0.012, w: D, m: GLOVES },
+          { at: [0.041, x - s * 0.006, wrist - 0.036], a: 0.0125, b: 0.0115, w: D, m: GLOVES },
+          { at: [0.050, x - s * 0.013, wrist - 0.060], a: 0.0100, b: 0.0095, w: D, m: GLOVES },
+          { at: [0.050, x - s * 0.021, wrist - 0.080], a: 0.0090, b: 0.0080, w: D, m: GLOVES },
+          { at: [0.048, x - s * 0.025, wrist - 0.089], a: 0.0045, b: 0.0040, w: D, m: GLOVES },
+        ], 8, 2);
+      } else {
       // Hand, the fingers a little bent, and the thumb
       tube([
         { at: [0, x, wrist + 0.012], a: 0.025, b: 0.018, w: WH, m: GLOVES },
@@ -243,13 +293,26 @@ window.Scene3D = (function () {
         { at: [0.045, x - s * 0.010, wrist - 0.053], a: 0.011, b: 0.011, w: D, m: GLOVES },
         { at: [0.043, x - s * 0.026, wrist - 0.080], a: 0.009, b: 0.008, w: D, m: GLOVES },
       ], 6, 2);
+      }
       // Ear
       tube([
         { at: [-0.006, s * 0.074, 1.650], a: 0.006, b: 0.004, w: H, m: SKIN },
         { at: [-0.008, s * 0.080, 1.668], a: 0.014, b: 0.007, w: H, m: SKIN },
         { at: [-0.010, s * 0.082, 1.692], a: 0.016, b: 0.008, w: H, m: SKIN },
         { at: [-0.008, s * 0.077, 1.706], a: 0.006, b: 0.004, w: H, m: SKIN },
-      ], 8, 1);
+      ], close ? 14 : 8, close ? 3 : 1, close ? { shape: ([ex, ey, ez]) => [ex, ey - s * 0.0045 * bump(ez, 1.6830, 0.0100) * bump(ex, -0.004, 0.0065) * (Math.abs(ey) > 0.081 ? 1 : 0), ez] } : {});
+      if (close) {
+        // The collar of the boot round the ankle, its tongue, and studs under the sole
+        tube([
+          { at: [-0.012, y, 0.074], a: 0.050, b: 0.038, w: F, m: BOOTS },
+          { at: [-0.012, y, 0.092], a: 0.047, b: 0.0385, w: F, m: BOOTS },
+          { at: [-0.012, y, 0.099], a: 0.044, b: 0.0375, w: F, m: BOOTS },
+          { at: [-0.012, y, 0.094], a: 0.040, b: 0.0340, w: F, m: BOOTS },
+        ], 12, 2, { caps: [false, false] });
+        for (const [sx, sy] of [[-0.058, 0.017], [-0.058, -0.017], [0.075, 0.028], [0.075, -0.028], [0.125, 0.026], [0.125, -0.024], [0.160, 0.0]]) {
+          tube([{ at: [sx, y + sy, 0.010], a: 0.0065, b: 0.0065, w: sx > 0.1 ? O : F, m: SOLE }, { at: [sx, y + sy, 0.000], a: 0.0045, b: 0.0045, w: sx > 0.1 ? O : F, m: SOLE }], 6, 1);
+        }
+      }
     }
 
     // Normals from the surface, pointing outwards.
@@ -332,7 +395,8 @@ window.Scene3D = (function () {
   const HAIRLINE = `
     float hairline(vec3 p, float line) {
       float front = smoothstep(0.018, 0.062, p.x), back = smoothstep(-0.012, -0.038, p.x);
-      return line + 0.040 * front - 0.030 * (1.0 - front) - 0.043 * back + 0.10 * front * max(0.0, abs(p.y) - 0.045);
+      float s = abs(p.y);
+      return line + 0.044 * front - 0.030 * (1.0 - front) - 0.043 * back + front * (0.012 * smoothstep(0.018, 0.044, s) - 0.05 * max(0.0, s - 0.054));
     }`;
 
   const BODY_V = `${COMMON}
@@ -350,14 +414,24 @@ window.Scene3D = (function () {
       vColour = his(${COLOURS} + int(aKind)).rgb; vHair = hair.rgb; vSkin = skin.rgb; vInk = ink.rgb;
       vOwn = vec4(skin.w, his(${COLOURS} + ${SHORTS}).w, floor(mod(ink.w, 4.0)) / 4.0, floor(ink.w / 4.0) / 8.0);
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
-      if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
+if (aKind == ${HAIR}u) {
+        // Five cuts: cropped, brushed up in front, parted at the side, full and curly, short at the sides.
+        float cut = his(${COLOURS} + ${GLOVES}).w, high = smoothstep(1.735, 1.785, p.z), over = p.z - hairline(p, uHairline), root = smoothstep(-0.004, 0.030, over);
+        float much = uHair * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0));
+        vec3 more = vec3(0.0);
+        if (cut == 1.0) { much *= mix(0.55, 1.0, high); more.z = 0.020 * smoothstep(0.0, 0.075, p.x) * smoothstep(1.735, 1.765, p.z); more.x = 0.006 * smoothstep(0.04, 0.09, p.x) * high; }
+        else if (cut == 2.0) { much *= mix(0.7, 1.15, high) * (1.0 - 0.75 * exp(-(p.y + 0.034) * (p.y + 0.034) * 27800.0) * high * smoothstep(-0.05, 0.02, p.x)); more.z = 0.011 * high * smoothstep(-0.034, 0.0, p.y); }
+        else if (cut == 3.0) much *= 0.75 + 0.55 * smoothstep(1.69, 1.75, p.z) + 0.30 * sin(p.x * 210.0 + p.z * 60.0) * sin(p.y * 230.0) * sin(p.z * 190.0 + p.y * 40.0);
+        else if (cut == 4.0) { much *= mix(0.25, 1.5, high); more.z = 0.006 * high * smoothstep(-0.06, 0.06, p.x); }
+        p += (n * (0.0015 + much) + more) * root + n * 0.0008;
+      }
       // Slender or strong: limbs and trunk are thinner or thicker, the shoulders further apart.
       if (aKind != ${HAIR}u && aKind != ${BOOTS}u && aKind != ${SOLE}u && aKind != ${GLOVES}u) p += n * uBuild.x * smoothstep(1.50, 1.40, aPos.z) * (abs(aPos.y) < 0.165 && aPos.z > 0.88 ? 1.7 : 1.0);
       if (aPos.z > 1.1 && aPos.z < 1.5 && (aBone.x == 2u || aBone.y == 2u)) p.y *= 1.0 + 5.4 * uBuild.y * smoothstep(1.1, 1.35, aPos.z);
       // Loose cloth moves with the speed.
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
-        float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
+        float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : abs(aPos.y) > 0.155 && aPos.z > 1.19 ? 0.9 * smoothstep(1.34, 1.21, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
         p += n * loose * (0.004 + 0.0022 * uSpeed) * max(-0.25, sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0));   // never into the leg
         p.x -= loose * 0.0022 * uSpeed;
       }
@@ -373,7 +447,7 @@ window.Scene3D = (function () {
     }`;
   const BODY_F = `${COMMON}
     in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind;
-    flat in vec3 vColour; flat in vec3 vHair; flat in vec3 vSkin; flat in vec3 vInk; flat in vec4 vOwn; uniform sampler2D uPrint;
+    flat in vec3 vColour; flat in vec3 vHair; flat in vec3 vSkin; flat in vec3 vInk; flat in vec4 vOwn; uniform sampler2D uPrint; uniform float uClose;
     out vec4 colour;
     ${NOISE}${LIGHT}${HAIRLINE}
     void main() {
@@ -390,6 +464,18 @@ window.Scene3D = (function () {
         float close = clamp(1.4 - length(uEye - vPos) / 90.0, 0.25, 1.0);
         n = normalize(n + close * (side * fx + cross(side, n) * fz) * 3.2);
         base *= 0.90 + 0.2 * f0;
+        if (uClose > 0.5) {
+          // Longer folds: from the armpits down to the hips, round the hem, and out from between the legs. Seams at the sides and the weave.
+          float s = abs(vRest.y), body_ = step(0.88, vRest.z) * step(s, 0.21);
+          float slant = vRest.z * 34.0 + s * 52.0 * sign(vRestN.x + 0.01) + 2.2 * noise(vRest.yz * 14.0), much = body_ * smoothstep(1.36, 1.22, vRest.z) * smoothstep(0.05, 0.13, s);
+          float hem = body_ * smoothstep(1.05, 0.93, vRest.z), leg = vKind == ${SHORTS}u ? smoothstep(0.88, 0.76, vRest.z) : 0.0;
+          float fold = 0.34 * much * sin(slant) + 0.26 * hem * sin(vRest.y * 74.0 + 2.0 * noise(vRest.yz * 20.0)) + 0.30 * leg * sin(vRest.z * 46.0 - s * 88.0 + 2.0 * noise(vRest.xz * 18.0));
+          n = normalize(n + fold * normalize(side + vec3(0.0, 0.0, 0.55)));
+          base *= 1.0 + 0.10 * fold;
+          base *= 1.0 - 0.20 * body_ * smoothstep(0.0022, 0.0006, abs(vRest.x - 0.004)) * smoothstep(1.34, 1.30, vRest.z);
+          base *= 0.975 + 0.05 * sin(vRest.z * 2600.0) * sin((vRest.y + vRest.x) * 2600.0);
+          if (vRest.z < 0.950 && vKind == ${SHIRT}u) base *= 1.0 - 0.16 * smoothstep(0.0016, 0.0005, abs(vRest.z - 0.9140));
+        }
       }
       if (vKind == ${SHIRT}u) {
         // Name and number on the back, the number small on the chest.
@@ -412,12 +498,29 @@ window.Scene3D = (function () {
           vec3 ball = mix(vec3(0.50, 0.48, 0.46), vec3(0.030, 0.020, 0.016), smoothstep(0.64, 0.46, length(vec2((s - 0.0305) / 0.0105, (z - 1.6880) / 0.0085))));
           // Eyes lie deep, under the brows and beside the nose.
           base *= 1.0 - 0.34 * smoothstep(1.0, 0.2, length(vec2((s - 0.029) / 0.024, (z - 1.6930) / 0.0145)));
+          if (uClose > 0.5) {
+            // White with a little shade under the lid, a brown ring, the pupil, a light in it, and the pink corner.
+            float round_ = length(vec2(s - 0.0308, (z - 1.6880) * 1.08));
+            ball = vec3(0.62, 0.59, 0.56) * (0.62 + 0.38 * smoothstep(1.6930, 1.6870, z));
+            ball = mix(ball, vec3(0.42, 0.20, 0.16), smoothstep(0.0215, 0.0192, s));
+            ball = mix(ball, mix(vec3(0.085, 0.045, 0.022), vec3(0.030, 0.018, 0.012), smoothstep(0.0040, 0.0054, round_)), smoothstep(0.0060, 0.0053, round_));
+            ball = mix(ball, vec3(0.006), smoothstep(0.0027, 0.0021, round_));
+            ball += 0.75 * smoothstep(0.0013, 0.0007, length(vec2(vRest.y - sign(vRest.y) * 0.0308 - 0.0016, z - 1.6900)));
+          }
           base = mix(base, ball, open);
           base = mix(base, base * 0.22, smoothstep(0.0024, 0.0008, abs(z - 1.6920 + 22.0 * (s - 0.031) * (s - 0.031))) * step(abs(s - 0.031), 0.0135));
           base = mix(base, base * vec3(0.70, 0.44, 0.42), smoothstep(0.0062, 0.002, abs(z - 1.6190 - 2.0 * s * s)) * smoothstep(0.026, 0.018, s));
           base = mix(base, base * 0.45, smoothstep(0.0016, 0.0005, abs(z - 1.6195 - 1.5 * s * s)) * step(s, 0.022));
           base *= 1.0 - 0.16 * smoothstep(0.012, 0.0, abs(z - 1.6085)) * smoothstep(0.022, 0.008, s);
+          if (uClose > 0.5) {
+            // Nostrils, the crease beside the nose, a little red on cheeks, nose and ears, and skin that is not all one colour
+            base *= 1.0 - 0.60 * smoothstep(0.0036, 0.0014, length(vec2(s - 0.0066, (z - 1.6405) * 1.3)));
+            base *= 1.0 - 0.16 * smoothstep(0.0040, 0.0, abs(s - 0.0185 - 0.55 * (1.6440 - z))) * smoothstep(1.6460, 1.6400, z) * smoothstep(1.6220, 1.6300, z);
+            base *= mix(vec3(1.0), vec3(1.05, 0.93, 0.91), 0.7 * smoothstep(0.022, 0.006, length(vec2(s - 0.044, z - 1.655))) + 0.6 * smoothstep(0.012, 0.004, length(vec2(s, z - 1.650))));
+            base *= 0.955 + 0.09 * noise(vRest.yz * 330.0);
+          }
         }
+        if (uClose > 0.5 && abs(vRest.y) > 0.0755 && vRest.z > 1.648 && vRest.z < 1.708) base *= vec3(1.0, 0.90, 0.88) * (1.0 - 0.5 * smoothstep(0.0095, 0.004, length(vec2(vRest.x + 0.004, (vRest.z - 1.682) * 0.75))));
         // Beard: along the jaw, round the mouth and up to the ears.
         if (vRest.z < 1.665 && vRest.z > 1.555 && vRest.x > -0.015 && length(vRest.xy + vec2(0.008, 0.0)) > 0.0655) {
           float s = abs(vRest.y), jaw = smoothstep(0.012, -0.016, vRest.z - 1.612 - 0.85 * max(0.0, s - 0.022)), lip = smoothstep(0.0055, 0.003, abs(vRest.z - 1.6310)) * smoothstep(0.030, 0.022, s);
@@ -429,14 +532,40 @@ window.Scene3D = (function () {
       }
       if (vKind == ${HAIR}u) {
         float over = vRest.z - hairline(vRest, uHairline);
-        if (over < 0.006 * noise(vRest.xy * 260.0)) discard;
+        // It ends in strands, not in a line.
+        if (over < 0.006 * noise(vRest.xy * 260.0) + uClose * 0.010 * noise(vec2(atan(vRest.y, vRest.x) * 46.0, 3.0)) * smoothstep(0.0, 0.05, vRest.x)) discard;
         // Shorn at the sides, so that the skin shows through
         base = mix(vSkin, base, clamp(0.55 + over / 0.035, 0.0, 1.0));
-        n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(vRest.xz * 420.0), noise(vRest.xy * 420.0)) - 0.5));
-        gloss = 0.05; rough = 10.0;
+        if (uClose > 0.5) {
+          // Strands run from the crown down, and forward on top of the head.
+          float crown = smoothstep(1.745, 1.79, vRest.z), across = mix(atan(vRest.y, vRest.x + 0.03) * 0.09, vRest.y, crown), along = mix(vRest.z, vRest.x, crown);
+          float fine = noise(vec2(across * 900.0, along * 45.0)) + 0.6 * noise(vec2(across * 2100.0, along * 80.0)) - 0.8, lock = noise(vec2(across * 210.0, along * 26.0)) - 0.5;
+          n = normalize(n + 0.55 * fine * normalize(cross(n, vec3(0.05, 0.02, 1.0)) + 1e-3) + 0.5 * lock * normalize(cross(n, vec3(0.0, 0.1, 1.0)) + 1e-3));
+          base *= 0.74 + 0.40 * (fine + 0.8) * 0.62 + 0.25 * lock; gloss = 0.030; rough = 9.0;
+        } else n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(vRest.xz * 420.0), noise(vRest.xy * 420.0)) - 0.5));
+        if (uClose < 0.5) { gloss = 0.05; rough = 10.0; }
       }
       if (vKind == ${SOCKS}u) base *= 0.93 + 0.07 * sin(vRest.z * 900.0) * clamp(1.0 - length(uEye - vPos) / 30.0, 0.0, 1.0);
-      if (vKind == ${BOOTS}u) { gloss = 0.5; rough = 60.0; }
+      if (uClose > 0.5 && vKind == ${SOCKS}u) {
+        // Knitted: ribs down the leg, wrinkles above the boot, and the edge of the pad under it.
+        float round_ = atan(vRest.y - sign(vRest.y) * 0.095, vRest.x);
+        base *= 0.93 + 0.10 * sin(round_ * 34.0);
+        float low = smoothstep(0.17, 0.10, vRest.z);
+        n = normalize(n + vec3(0.0, 0.0, 0.45 * low * sin(vRest.z * 330.0 + 1.6 * sin(round_ * 2.0))) + vec3(0.0, 0.0, -0.35 * smoothstep(0.007, 0.0, abs(vRest.z - 0.385)) * step(0.0, vRest.x)));
+      }
+      if (vKind == ${BOOTS}u) {
+        gloss = 0.5; rough = 60.0;
+        if (uClose > 0.5) {
+          // Laces over the tongue, a seam round the toe, a darker heel, and leather instead of glass.
+          float side = abs(vRest.y) - 0.095, top = smoothstep(0.050, 0.060, vRest.z);
+          float row = abs(fract((vRest.x - 0.012 + 0.25 * abs(side)) * 78.0) - 0.5);
+          float lace = smoothstep(0.30, 0.18, row) * smoothstep(0.0185, 0.0155, abs(side)) * step(0.008, vRest.x) * step(vRest.x, 0.084) * step(0.030, vRestN.z * 0.1 + vRest.z * 0.6);
+          base = mix(base, mix(base * 0.35 + 0.02, vec3(0.62), step(dot(base, vec3(0.333)), 0.2)), lace);
+          base *= 1.0 - 0.45 * smoothstep(0.0022, 0.0008, abs(vRest.x - 0.128 + 9.0 * side * side));
+          base *= 1.0 - 0.35 * smoothstep(-0.046, -0.050, vRest.x) - 0.25 * top;
+          gloss = 0.26; rough = 34.0;
+        }
+      }
       // Darker where body parts meet: under the arms, between the legs, under the chin.
       float shade = 1.0;
       if (vKind == ${SHIRT}u) shade *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(vRest.y) - 0.175)) * smoothstep(1.43, 1.36, vRest.z) * smoothstep(1.05, 1.2, vRest.z);
@@ -799,7 +928,7 @@ window.Scene3D = (function () {
       if (!building || gl.isContextLost()) return null;
       const programs = Object.fromEntries(building.map((one) => [one.name, program(one)]));
       building = null;
-      const mesh = bodyMesh(), small = bodyMesh(true), shape_ = castMesh();
+      const mesh = bodyMesh(), small = bodyMesh(true), fine_ = bodyMesh(false, true), shape_ = castMesh();
       const ball = [], corner = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
       for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) {
         const [a, b, c, d] = [i / 10 * Math.PI, (i + 1) / 10 * Math.PI, (j / 12 - 0.5) * Math.PI, ((j + 1) / 12 - 0.5) * Math.PI];
@@ -822,7 +951,7 @@ window.Scene3D = (function () {
       return {
         noise, ...programs,
         his: table(UNITS.uMen, gl.RGBA32F, ROW, MEN, 0), seats: [UNITS.uSeats, UNITS.uWear, UNITS.uFar].map((unit) => table(unit, gl.RGBA8, SEATS, 256, 0)),
-        man: wears(mesh), smallMan: wears(small),
+        man: wears(mesh), smallMan: wears(small), nearMan: wears(fine_),
         caster: shape([[shape_.pos, 3], [shape_.normal, 3], [shape_.bone, 2, true]], shape_.index),
         sphere: shape([[new Float32Array(ball), 3]]), empty: gl.createVertexArray(), shadow, frame, size,
         print: picture(1, 2048, 1024), boards: picture(2, 2048, 128), things: null, net: null, grass: null, ground: null, marks: null,
@@ -1037,7 +1166,7 @@ window.Scene3D = (function () {
       const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(man.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin];
       for (let k = 0; k < 10; k++) for (let c = 0; c < 3; c++) rows_[at + k * 4 + c] = colours[k][c];
       rows_[at + SKIN * 4 + 3] = HAIR_LOW[man.long]; rows_[at + SHIRT * 4 + 3] = one.pose.speed || 0; rows_[at + SHORTS * 4 + 3] = man.beard;
-      rows_[at + HAIR * 4 + 3] = HAIR_LONG[man.long]; rows_[at + TRIM * 4 + 3] = i % 32; rows_[at + SOCKS * 4 + 3] = i * 1.7;
+      rows_[at + HAIR * 4 + 3] = HAIR_LONG[man.long]; rows_[at + TRIM * 4 + 3] = i % 32; rows_[at + SOCKS * 4 + 3] = i * 1.7; rows_[at + GLOVES * 4 + 3] = man.long;
       rows_[at + BOOTS * 4 + 3] = 0.002 + 0.007 * man.heavy; rows_[at + SLEEVE * 4 + 3] = one.pose.broad || 0;
     }
 
@@ -1097,7 +1226,7 @@ window.Scene3D = (function () {
     }
 
     // Men who are fewer points high than this get the simpler figure.
-    const SMALL = 170;
+    const SMALL = 170, LARGE = 340;
 
     function draw(cam, scene, width, height, plain = false) {
       ready = ready || start();
@@ -1160,12 +1289,12 @@ window.Scene3D = (function () {
         return d > -r && Math.abs(a) - d < r * (1 + sx) && Math.abs(b) - d < r * (1.1 + sy);
       };
       // First the men who are near, then those who are small in the picture, then those outside it: only their shadows can be seen.
-      const small = 0.5 * sy * height * 1.8 / SMALL, row = [], order = [[], [], []];
+      const small = 0.5 * sy * height * 1.8 / SMALL, large = 0.5 * sy * height * 1.8 / LARGE, row = [], order = [[], [], [], []];
       players.slice(0, MEN).forEach((p, i) => {
         const d = (p.x - eye[0]) * f[0] + (p.y - eye[1]) * f[1] + (1 - eye[2]) * f[2];
-        order[!seen(p.x, p.y, 1, 1.7) ? 2 : d < small ? 0 : 1].push(i);
+        order[!seen(p.x, p.y, 1, 1.7) ? 3 : d < large ? 0 : d < small ? 1 : 2].push(i);
       });
-      const [near, far_] = [order[0].length, order[1].length], skeletons = [];
+      const [close, near, far_] = order.map((l) => l.length), skeletons = [];
       order.flat().forEach((i, n) => { row[i] = n; skeletons[i] = skeleton(players[i], bones[n]); dress(players[i], i, n); });
       gl.activeTexture(gl.TEXTURE0 + UNITS.uMen);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, row.length, gl.RGBA, gl.FLOAT, rows_);
@@ -1195,9 +1324,9 @@ window.Scene3D = (function () {
         ready.flags.count = cloth.length / 9;
       }
       const men = (p) => {
-        for (const [what, from, count] of [[ready.man, 0, near], [ready.smallMan, near, far_]]) {
+        for (const [what, from, count] of [[ready.nearMan, 0, close], [ready.man, close, near], [ready.smallMan, close + near, far_]]) {
           if (!count) continue;
-          gl.bindVertexArray(what.vao); gl.uniform1i(p.at.uFirst, from);
+          gl.bindVertexArray(what.vao); gl.uniform1i(p.at.uFirst, from); gl.uniform1f(p.at.uClose, what === ready.nearMan ? 1 : 0);
           gl.drawElementsInstanced(gl.TRIANGLES, what.count, gl.UNSIGNED_SHORT, 0, count);
         }
       };
@@ -1270,7 +1399,7 @@ window.Scene3D = (function () {
       let count = 0;
       const spot = (x, y, size, dark) => { if (count < SPOTS && dark > 0.004) { spots.set([x, y, size, dark], 4 * count); count++; } };
       spot(ball.x, ball.y, 0.17, 0.55 * Math.exp(-6 * Math.max(0, ball.z)));
-      for (const i of order[0].concat(order[1])) {
+      for (const i of order.slice(0, 3).flat()) {
         const s = skeletons[i], [hx, hy, hz] = joint(s, "pelvis");
         spot(hx, hy, 0.60, 0.36 * clamp(1.6 - hz * 0.7, 0, 1));
         for (const [foot, toe] of FEET) {

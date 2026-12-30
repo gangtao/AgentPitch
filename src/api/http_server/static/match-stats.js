@@ -100,7 +100,9 @@
       }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       _statsCache = await resp.json();
+      const at = panel.scrollTop;            // somebody has begun to read
       _renderStats(panel, _statsCache);
+      panel.scrollTop = at;
     } catch (err) {
       console.error('[match-stats.js] fetch failed:', err);
       _renderError(panel, tr('stats.failed'));
@@ -132,29 +134,32 @@
   });
 
   function _renderLoading(panel) {
-    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-loading">${tr('stats.computing')}</div>`;
+    _renderStats(panel, null);
   }
 
   function _renderError(panel, msg) {
     panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-error">${_esc(msg)}</div>`;
   }
 
+  /** The page; `stats` is null while the server still counts: what the picture knows is there at once. */
   function _renderStats(panel, stats) {
-    const teams = stats.teams || {};
-    const players = stats.players || {};
+    const teams = stats?.teams || {};
+    const players = stats?.players || {};
     const ta = teams.team_a || {};
     const tb = teams.team_b || {};
 
     panel.innerHTML = `
       <div class="stats-panel-header">
-        <span>${tr('stats.title')}</span>
         ${_back()}
       </div>
-      <div class="stats-panel-body">
-        ${_teamSummaryHtml(ta, tb)}
-        ${_playerSectionHtml(players, { team_a: ta.name, team_b: tb.name })}
+      <div class="report-body">
+        <div class="report"></div>
+        ${stats ? `<div class="stats-panel-body">${_playerSectionHtml(players, { team_a: ta.name, team_b: tb.name })}</div>
+        <details class="stats-all"><summary>${tr('stats.all')}</summary>${_teamSummaryHtml(ta, tb)}</details>`
+    : `<div class="stats-loading">${tr('stats.computing')}</div>`}
       </div>
     `;
+    window.matchReport?.(panel.querySelector('.report'));     // app.js: the result, the shots and who was on top
   }
 
   function _teamSummaryHtml(ta, tb) {
@@ -202,7 +207,6 @@
 
     return `
       <div class="stats-team-section">
-        <div class="stats-section-label">${tr('nav.teams')}</div>
         <table class="stats-team-table" aria-label="${tr('stats.team_table')}">
           <thead>
             <tr>

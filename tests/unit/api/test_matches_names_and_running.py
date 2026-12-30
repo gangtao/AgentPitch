@@ -18,7 +18,7 @@ def _play(home, match_id):
     folder.mkdir(parents=True)
     (folder / "meta.json").write_text(json.dumps({
         "match_id": match_id, "final_score": {"team_a": 1, "team_b": 0}, "tick_count": 600, "seed": 3,
-        "teams": {"team_a": {"name": "Red Lions"}, "team_b": {"name": "Blue Sharks"}}}))
+        "teams": {"team_a": {"name": "Red Lions", "color": "#d62839"}, "team_b": {"name": "Blue Sharks"}}}))
 
 
 def _cup(home, teams):
@@ -41,6 +41,11 @@ def test_other_matches_have_no_contest(client, tmp_path):
     _play(tmp_path, "m1")
     _play(tmp_path, "cup-gone-R1M1")     # its cup was deleted
     assert [row["contest"] for row in client.get("/api/matches").json()] == [None, None]
+
+
+def test_a_result_shows_the_shirts(client, tmp_path):
+    _play(tmp_path, "m1")
+    assert client.get("/api/matches").json()[0]["team_colors"] == {"team_a": "#d62839", "team_b": None}      # old matches have none
 
 
 def test_a_broken_cup_file_does_not_break_the_list(client, tmp_path):

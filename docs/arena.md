@@ -1,8 +1,8 @@
-# Arena
+# Series
 
-In the **Arena** two teams play a **series** of 3 or 5 matches. One football match depends a lot on luck; a series shows better which team, or which tactics, are stronger.
+In a **series** two teams play each other 3 or 5 times. One football match depends a lot on luck; a series shows better which team, or which tactics, are stronger.
 
-A series compares two **teams**: players and strategy together. It only plays. The strategies of both teams stay the same from the first match to the last, and no LLM is called. Find it under **Play → Arena**. Build the [teams](config.md#teams) and their [strategies](strategies.md) first.
+A series compares two **teams**: players and strategy together. It only plays. The strategies of both teams stay the same from the first match to the last, and no LLM is called. Find it under **Play → Series**. Build the [teams](config.md#teams) and their [strategies](strategies.md) first.
 
 ---
 
