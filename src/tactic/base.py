@@ -1168,6 +1168,10 @@ def decide(game_state, player_state, history):
             carry += (0.006 + 0.012 * stale) * free      # nobody attacks him: he brings it forward until somebody has to leave his man
             carry += slip(1) - 0.012 * max(0, crowded - 1) - 0.4 * peril(pos)
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
+            # Near their goal nobody runs on alone against three men or more while a team-mate can be played.
+            if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0:
+                in_way = len([1 for x in opps if x["role"] != "GK" and adv(x["position"]) > adv(pos) and abs(x["position"][1] - (pos[1] + gy) / 2.0) < 14.0])
+                carry -= (0.012 + 0.0012 * min(30.0, tick - MEM[12])) * max(0.0, min(1.0, (in_way - 1.0) / 2.0)) * (1.4 - 0.04 * player_state["dribbling"])
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
                 away = clearance()
                 if away[0] > max(u, carry):
@@ -1176,6 +1180,15 @@ def decide(game_state, player_state, history):
                 return go((pos[0] + d * 1.0, pos[1] + (cy - pos[1]) * 0.1), 0.2)     # nobody attacks the ball: no hurry
             # Take the ball, look up, then play it: with room around him a man does not pass at the first touch.
             settled = T["look"] * (0.5 + MEM[6]) * (0.7 + 0.8 * block) * min(1.0, max(0.0, press - 1.5) / 3.0)
+            # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
+            # eye for it plays it although something else looks as good.
+            if found and not quiet:
+                eye = 0.01 + 0.003 * player_state.get("vision", player_state["skill"])
+                runners = [p["position"] for q, p in mates if p["role"] != "GK" and p["velocity"][0] * d > 0.4]
+                for x in found[:8]:
+                    if x[5] > 0.45 and adv(x[2]) > off - 0.02 and x[0] > max(u, carry) - eye:
+                        if [1 for r in runners if 1.0 < (x[2][0] - r[0]) * d < 22.0 and abs(x[2][1] - r[1]) < 9.0]:
+                            return play(x)
             if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + 0.07 + 0.03 * max(0.0, min(5.0, press - 3.0)):
                 return go(step, 0.35)
             # a man who is no dribbler lays the ball off when somebody is on his back
