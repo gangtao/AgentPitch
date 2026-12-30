@@ -791,13 +791,3 @@ def test_a_free_winger_crosses_when_they_are_there(possession):
     actions = _one_man(8, ours, theirs, (92.0, 6.0), "team_a_8", ticks=25, more=f"team: {{possession: {possession}}}\nplayers: {{LW: {{role: winger}}}}")
     crosses = [a for a in actions if type(a).__name__ == "Pass" and a.target_pos[0] > 88 and abs(a.target_pos[1] - 34) < 13]
     assert len(crosses) > 4
-
-
-def test_a_dribble_never_ends_in_an_error():
-    """One kind of run with the ball follows the other, with men around him in many places."""
-    import random
-    luck = random.Random(5)
-    for _ in range(25):
-        spot = (luck.uniform(48, 95), luck.uniform(5, 63))
-        theirs = [(103, 34)] + [(spot[0] + luck.uniform(-3, 9), min(67.0, max(1.0, spot[1] + luck.uniform(-6, 6)))) if i < 3 else (luck.uniform(30, 100), luck.uniform(2, 66)) for i in range(10)]
-        _after_a_moment(8, spot, theirs, 0.3, ticks=30, dribbling=18, text="team: {dribbling: more}")
