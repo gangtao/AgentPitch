@@ -463,7 +463,7 @@ window.Motion3D = (function () {
   const LANDED_LEFT = mirrored(LANDED);
   // Beaten he gets onto his knees, sits there on his heels for a moment and looks at the grass.
   const BEATEN = rows([[0, [0, 1.46, 0, -0.08], [0.75, 0.9, 0.1, 0.8], [0.0, 0.25, 0, 0.9], [2.7, 0.25, 0.0, 0.0], [2.8, 0.2, 0.0, 0.0]],
-                       [2.5, [0, 1.46, 0, 0.18, 0, 0.1], [0.9, 1.2, 0.12, 0.7], [0.3, 0.7, 0, 0.9], [2.0, 0.6, 0.1, 0.0], [2.2, 0.5, 0.0, 0.0]],
+                       [1.8, [0.05, 1.44, 0, 0.22, 0, 0.35], [1.0, 1.35, 0.12, 0.7], [0.35, 0.8, 0, 0.9], [1.6, 0.95, 0.1, 0.0], [1.9, 0.75, 0.0, 0.0]],
                        [5.5, [0.35, 0.95, 0, 0.45, 0, 0.1], [1.3, 1.9, 0.05, 1.1], [0.9, 1.7, 0, 1.2], [0.9, 0.6, 0.2, 0.0], [1.0, 0.4, 0.3, 0.1]],
                        [8.5, [0.10, 0.12, 0, 0.40, 0, 0.3], [0.95, 2.45, -0.10, 1.4], [0.90, 2.40, 0.10, 1.4], [0.45, 0.5, 0.15, 0.05], [0.45, 0.5, 0.15, 0.05]],
                        [13.5, [0.06, 0, 0, 0.42, 0, 0.4], [0.95, 2.50, -0.12, 1.4], [0.95, 2.50, 0.12, 1.4], [0.40, 0.45, 0.12, 0.05], [0.40, 0.45, 0.12, 0.05]],
@@ -524,7 +524,7 @@ window.Motion3D = (function () {
   // ── Recording → poses ────────────────────────────────────────────
   // `ticks` are the recorded ticks in order; times are in ticks, `rate` ticks to a second.
   function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "", fieldOf = () => null, lookOf = () => null } = {}) {
-    let source = null, count = 0, acts = {}, throws = [], holds = [], rests = [];
+    let source = null, count = 0, acts = {}, throws = [], holds = [], rests = [], shots = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
     let shown = { now: -99, at: null, who: null }, slide = { now: -99, gap: [0, 0, 0] };    // where it was drawn last, and at whose feet
     let men = {};                     // where everybody is recorded to be in this picture
@@ -555,7 +555,7 @@ window.Motion3D = (function () {
     function index(ticks) {
       if (ticks === source && ticks.length === count) return;
       if (ticks !== source) state = {};
-      source = ticks; count = ticks.length; acts = {}; throws = []; holds = []; rests = []; calm = {};
+      source = ticks; count = ticks.length; acts = {}; throws = []; holds = []; rests = []; shots = []; calm = {};
       const add = (pid, act) => { (acts[pid] = acts[pid] || []).push(act); };
       const side = (pid) => String(pid).slice(0, 6);
       const place = (i, pid) => { const t = ticks[clamp(i, 0, ticks.length - 1)]; return (t.player_positions || {})[pid]; };
@@ -694,7 +694,7 @@ window.Motion3D = (function () {
               throws.push({ pid, from: Math.max(thrower.tick + 1, tick - 9), tick });
               thrower = null;
             } else if (held && held.pid === pid && far < 30) {
-              add(pid, { kind: "hurl", tick, to: 6, aim });                  // the keeper throws it out
+              add(pid, { kind: "hurl", tick, to: 6, aim, rolls: ((ticks[Math.min(ticks.length - 1, i + 2)] || t).ball_height || 0) < 0.7 });      // the keeper throws or rolls it out
               held.until = tick; held.hurl = tick;
             } else {
               const kick = { kind: "kick", tick, to: 6, aim, goal: a.action === "Shoot", power: a.action === "Pass" ? clamp(far / 28, 0.35, 1) : 1 };
@@ -706,7 +706,7 @@ window.Motion3D = (function () {
               add(pid, kick);
               if (held && held.pid === pid) { held.until = tick; held.punt = tick; }
             }
-            if (a.action === "Shoot") struck = tick;
+            if (a.action === "Shoot") { struck = tick; shots.push({ tick, side: side(pid) }); }
           } else if (a.action === "Tackle") {
             const me = at[pid], far = me ? Math.hypot(was[0] - me[0], was[1] - me[1]) : 0, { fast } = pace(i, pid);
             // A ball that bounces off him was met a moment before it is written down.
@@ -1244,7 +1244,17 @@ window.Motion3D = (function () {
         const high = Math.max(0, 1 - (u / FLIGHT) ** 2);
         hopped = 0.30 * high * w; flies = clamp(high / 0.35, 0, 1);
       }
-      if (st.set > 0.3 && !act) bounces(out, legs, now, own, st.set * still);
+      const shot = goalie && !(act && off > -2.5) && away < 45 ? shots.find((s_) => s_.side !== side && now > s_.tick - 4 && now < s_.tick + 5) : null;
+      if (shot) {
+        // He sees him swing his leg: a small hop, and he lands low and broad as the ball is struck, ready for either side.
+        const u = now - shot.tick, w_ = ease((u + 4) / 1.5) * ease((5 - u) / 2) * clamp((3.5 - speed) / 1.5, 0, 1), air = Math.max(0, 1 - ((u + 1.3) / 1.1) ** 2), down = curve([[-4, 0.10], [-2.4, 0.13], [-1.6, 0.05], [-0.2, 0.12], [0.8, 0.22], [5, 0.17]], u);
+        for (const i of [0, 1]) {
+          const sign = i ? 1 : -1, stand = reach(0.08, sign * curve([[-3, 0.16], [0, 0.27]], u), HIP_STANDING - down - ANKLE);
+          limbs(legs, i, w_, { thigh: stand.thigh, knee: stand.knee, out: stand.out, foot: 0.12 + 0.5 * air });
+          limbs(arms, i, w_, { up: 0.42, elbow: 0.85, out: curve([[-3, 0.35], [0.5, 0.62]], u), fore: 0.25 });
+        }
+        blend(out, "lean", 0.46, w_); hopped = 0.07 * air * w_; flies = clamp(air / 0.4, 0, 1) * w_;
+      } else if (st.set > 0.3 && !act) bounces(out, legs, now, own, st.set * still);
       signs(pid, now, m, st, ball, owner, away, speed, act, arms, limbs);
       if (!act) return settle();
       if (["dive", "stumble", "throw", "header", "joy", "bar"].includes(act.kind)) out.sway *= 0.3;
@@ -1406,6 +1416,14 @@ window.Motion3D = (function () {
         blend(out, "lean", high ? 0.05 : 0.22, w); out.nod = mix(out.nod, high ? 0.3 : 0.35, w);
         const step = clamp(metres - far, 0, 1.1) * w;
         out.step = [step * dx / Math.max(0.01, metres), step * dy / Math.max(0.01, metres)];
+      } else if (act.kind === "hurl" && act.rolls) {
+        // He rolls it out: the left foot steps forward, he gets down on it, the arm swings back and goes low past the knee.
+        limbs(arms, 1, w, { up: curve([[-5, 0.4], [-3.2, -0.75], [-1.8, -0.7], [0, 0.95], [1.6, 1.7], [4, 0.6]], off), elbow: curve([[-5, 0.8], [-3, 0.25], [0, 0.05], [2, 0.3]], off), out: 0.14, fore: 0.05 });
+        limbs(arms, 0, w, { up: curve([[-4, 0.5], [-1.8, 0.7], [1, -0.2]], off), elbow: 0.6, out: curve([[-4, 0.3], [-1, 0.75], [3, 0.4]], off) });
+        limbs(legs, 0, w, { thigh: curve([[-5, 0.2], [-2.6, 0.95], [-1.4, 1.15], [1, 1.25], [4, 0.4]], off), knee: curve([[-5, 0.4], [-2.6, 0.95], [-1.4, 1.2], [1, 1.45], [4, 0.6]], off), foot: curve([[-3, -0.2], [-1.4, 0]], off) });
+        limbs(legs, 1, w, { thigh: curve([[-3.5, 0], [-1.2, -0.42], [1, -0.35], [4, 0.2]], off), knee: curve([[-3.5, 0.4], [-1.2, 0.85], [1, 1.15], [4, 0.6]], off), foot: curve([[-3, 0.1], [-1, 1.0], [2, 0.9], [4, 0.2]], off) });
+        blend(out, "twist", curve([[-4.5, 0], [-2.4, 0.4], [0.4, -0.15], [3, 0]], off), w); blend(out, "lean", curve([[-4.5, 0.1], [-2, 0.55], [0, 0.95], [1.5, 0.9], [4.5, 0.15]], off), w);
+        out.nod = mix(out.nod, curve([[-3, 0.1], [0, -0.55], [3, -0.2]], off), w);
       } else if (act.kind === "hurl") {
         // The keeper throws it out: the right arm goes back, over the top and down across him; the left foot steps forward.
         limbs(arms, 1, w, { up: curve([[-4, -0.6], [-2.2, -1.1], [-0.8, 1.9], [0, 2.5], [2, 0.9]], off) + 0, elbow: curve([[-4, 0.9], [-1.5, 0.45], [0, 0.15], [2, 0.3]], off), out: curve([[-4, 0.4], [-1.6, 1.15], [0, 0.35], [2, 0]], off), fore: curve([[-4, 0.3], [-1.6, 1.2], [0, 0.3], [2, -0.3]], off) });
@@ -1434,9 +1452,11 @@ window.Motion3D = (function () {
         for (const key of ["look", "tilt", "shift", "pelvis", "sway"]) out[key] *= 1 - w;
         out.nod = mix(out.nod, 0, w);
         // Both hands to the ball. He pushes off with the near leg, which stays long; the other knee comes up.
-        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.75, elbow: 0.2, out: 0 });
-        limbs(legs, near, w, { thigh: curve([[-3, 0.55], [-0.5, -0.12], [3.5, 0]], off), knee: curve([[-3, 1.0], [-0.5, 0.14], [3.5, 0.25]], off), foot: 0.9 });
-        limbs(legs, 1 - near, w, { thigh: curve([[-3, 0.4], [0, 0.95], [3.5, 0.75]], off), knee: curve([[-3, 0.7], [0, 1.35], [3.5, 0.9]], off), foot: 0.8 });
+        for (const i of [0, 1]) limbs(arms, i, w, { up: curve([[-3.5, 0.45], [-1.7, 1.25], [-0.2, 2.75]], off), elbow: curve([[-3.5, 1.0], [-1.7, 0.9], [-0.2, 0.15]], off), out: curve([[-3.5, 0.4], [-0.5, 0]], off) });
+        // For a ball along the ground there is no time to jump: the near leg folds under him and he falls on his side.
+        const flat = clamp((0.75 - act.high) / 0.45, 0, 1) * (act.wide < 2.3 ? 1 : 0.4);
+        limbs(legs, near, w, { thigh: curve([[-3, 0.65], [-1.7, 0.75], [-0.4, mix(-0.12, 1.05, flat)], [3.5, mix(0, 0.8, flat)]], off), knee: curve([[-3, 1.1], [-1.7, 1.3], [-0.4, mix(0.14, 1.75, flat)], [3.5, mix(0.25, 1.1, flat)]], off), foot: 0.9 });
+        limbs(legs, 1 - near, w, { thigh: curve([[-3, 0.5], [0, mix(0.95, 0.1, flat)], [3.5, 0.75]], off), knee: curve([[-3, 0.9], [0, mix(1.35, 0.3, flat)], [3.5, 0.9]], off), foot: 0.8 });
         blend(out, "lean", -0.08, w);
       } else if (act.kind === "fall") {
         if (!act.list) { fallen(act, angle(st.heading, act.push), pid); act.down = st.lies > 0.5; }

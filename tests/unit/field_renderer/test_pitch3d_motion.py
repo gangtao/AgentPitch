@@ -593,3 +593,20 @@ def test_men_look_round_and_seldom_raise_a_hand():
     assert all(5 < n < 20 for n in away), "times a minute"
     hands = sum(s[k][1] for s in seen for k in range(7)) / len(seen) / 7
     assert 0 < hands < 0.06, "share of the time"
+
+
+def test_a_ball_along_the_ground_is_rolled_out_from_low_down():
+    ticks = _shot(0.0, 1.0)
+    ticks[80]["actions"] = [_act("team_b_0", "Pass", landing_pos=[80.0, 24.0])]
+    frames = _frames(ticks, [60 + n / 4 for n in range(81)], ball=(98.0, 30.0, 0.0))
+    assert frames[0]["ball"][2] > 1.0, "at his chest"
+    assert max(f["ball"][2] for f in frames) < 1.5 and frames[79]["ball"][2] < 0.6, "never over his shoulder"
+    assert min(_keeper(f)["hip"] for f in frames[70:]) < 0.78, "he gets down for it"
+
+
+def test_the_keeper_hops_and_lands_low_as_the_shot_is_struck():
+    ticks = _shot(2.0, 1.0)
+    frames = [_keeper(f) for f in _frames(ticks, [10 + n / 4 for n in range(45)], ball=(78.0, 30.0, 0.0))]
+    lift = [f["lift"] for f in frames]
+    assert 0.03 < max(lift[24:40]) < 0.15 and max(lift[:20]) < 0.02
+    assert frames[42]["hip"] < frames[10]["hip"] - 0.03
