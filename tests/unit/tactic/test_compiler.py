@@ -990,5 +990,68 @@ def test_the_switch_goes_to_the_free_man_not_to_the_marked_one():
       marked = max([x[1] for x in g['options']() if 44.0 < x[2][1] <= 58.0 and x[2][0] > 64.0] + [0.0])
       return Clear(angle=1000.0 * (free - marked), power=1)
 """
-    better = [a.angle for start in range(100, 6000, 500) for a in _one_man(6, ours, theirs, (49.0, 23.0), "team_a_6", ticks=2, start=start, more=tell)]
+    better = [a.angle for start in range(100, 6000, 500) for a in _one_man(6, ours, theirs, (49.0, 23.0), "team_a_6", ticks=2, start=start, more=tell, vision=19)]
     assert min(better) >= 0.0 and sum(b > 5.0 for b in better) > 0.5 * len(better), better      # now and then he does not look over there at all
+
+
+def test_he_keeps_a_man_off_who_only_stands_there_and_plays_it_when_he_comes():
+    """The striker with his back to goal: with a man standing behind him he shields the ball, with one running at him he lays it off."""
+    ours = [(5, 34), (55, 8), (45, 26), (45, 42), (55, 60), (52, 34), (62, 24), (62, 44), (74, 10), (78, 34), (74, 58)]
+
+    def lays_it_off(there, velocity, **his):
+        theirs = [(103, 34), (84, 54), (84, 24), there, (84, 12), (72, 50), (70, 28), (72, 18), (66, 8), (60, 34), (66, 58)]
+        actions = [a for start in range(100, 9000, 700) for a in _one_man(9, ours, theirs, (78.0, 34.0), "team_a_9", ticks=20, start=start, moving={"team_b_3": velocity}, **his)[14:]]
+        return sum(type(a).__name__ == "Pass" for a in actions) / len(actions)
+    stands, runs = lays_it_off((80.2, 34.5), (0.0, 0.0), strength=13, dribbling=13), lays_it_off((80.2, 34.5), (-0.45, 0.0), strength=13, dribbling=13)
+    weak = lays_it_off((80.2, 34.5), (0.0, 0.0), strength=7, dribbling=8)
+    assert runs > stands + 0.1 and weak > stands
+
+
+def test_a_winger_crosses_to_somebody_not_into_the_box():
+    """High over them only if one of his own can be there; with nobody near the goal he keeps it or plays it back."""
+    theirs = [(103, 34), (95, 27), (95, 34), (94, 41), (90, 14), (86, 30), (86, 38), (84, 46), (74, 34), (84, 18), (66, 30)]
+    before = [(40, 34), (50, 58), (47, 26), (47, 42), (74, 8), (56, 34), (76, 24), (76, 40), (88, 6), (78, 33), (76, 56)]
+    there = [(40, 34), (50, 58), (47, 26), (47, 42), (74, 8), (56, 34), (91, 28), (76, 40), (88, 6), (94, 33), (93, 41)]
+
+    def high(ours):
+        actions = [a for start in range(100, 9000, 700) for a in _one_man(8, ours, theirs, (88.0, 6.0), "team_a_8", ticks=24, start=start, more="players: {LW: {role: winger}}")[18:]]
+        return sum(type(a).__name__ == "Pass" and (a.loft or 0) > 10 and a.target_pos[0] > 86 and abs(a.target_pos[1] - 34) < 15 for a in actions) / len(actions)
+    assert high(there) > 0.2 and high(before) < 0.1
+
+
+TELL = """code: |
+  def on_ball(g):
+      found = g['options']()
+      far = [x for x in found if abs(x[2][1] - g['position'][1]) > 28.0]
+      return Pass(target_pos=(1000.0 * (max([x[1] for x in found]) - found[0][1]), float(len(far) > 0)), power=1)
+"""
+PLAYED = [(23, 32), (51, 2), (44, 16), (41, 42), (60, 66), (41, 26), (49, 23), (61, 25), (71, 2), (72, 22), (70.5, 52)]
+AGAINST = [(95, 32), (71, 50), (71, 30), (72, 21), (71, 6), (57, 15), (55, 24), (61, 23), (49, 3), (48, 20), (44, 17)]
+
+
+def _head(**his) -> tuple[float, float]:
+    """What his choice gives away against the best pass he sees, and how often he sees the far side."""
+    told = [a.target_pos for start in range(100, 9000, 150) for a in _one_man(6, PLAYED, AGAINST, (49.0, 23.0), "team_a_6", start=start, more=TELL, **his)]
+    return sum(t[0] for t in told) / len(told), sum(t[1] for t in told) / len(told)
+
+
+def test_vision_finds_the_far_side():
+    seen = [_head(vision=n)[1] for n in (9, 14, 19)]
+    assert seen[0] < seen[1] - 0.1 < seen[2] - 0.2
+
+
+def test_poor_decisions_are_worse_choices():
+    given_away = [_head(decisions=n)[0] for n in (9, 14, 19)]
+    assert given_away[0] > 1.5 * given_away[1] > 3.0 * given_away[2]
+
+
+def test_a_calm_man_chooses_better_with_somebody_on_him():
+    """The same moment, a man 1.5 m away: without nerves he finds the better pass, a nervous one often does not. Alone they are equal."""
+    close = [(50.3, 24.0) if xy == (55, 24) else xy for xy in AGAINST]
+
+    def gives_away(theirs, composure):
+        told = [a.target_pos[0] for start in range(100, 9000, 150) for a in _one_man(6, PLAYED, theirs, (49.0, 23.0), "team_a_6", start=start, more=TELL, composure=composure)]
+        return sum(told) / len(told)
+    assert gives_away(close, 8) > 1.4 * gives_away(close, 18)
+    alone = [(30.0, 60.0) if math.dist(xy, (49, 23)) < 7 else xy for xy in AGAINST]
+    assert gives_away(alone, 8) < 1.2 * gives_away(alone, 18) + 1e-6
