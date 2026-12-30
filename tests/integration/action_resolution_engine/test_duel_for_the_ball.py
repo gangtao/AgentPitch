@@ -83,3 +83,21 @@ def test_a_nervous_man_passes_worse_with_somebody_on_him(build):
         return total
     assert miss(8, True) > 1.25 * miss(18, True)
     assert miss(8, False) == pytest.approx(miss(18, False))
+
+
+def test_from_behind_through_the_man_is_a_foul_unless_he_pulls_out(build):
+    def fouls(spot, force=1.0, **his):
+        n = 0
+        for seed in range(300):
+            gsm, are, sandbox = build(seed=seed, heavy_touch_rate=0.0, tackle_foul_base=0.0, beaten_foul_base=0.0, tackle_blocked_floor=0.0)
+            _place(gsm, team_a_4=(50.0, 30.0), team_b_2=spot)
+            gsm.state.players["team_b_2"].update(strength=8, skill=8, **his)
+            gsm.transfer_possession(None, "team_a_4")
+            gsm.update_ball_position((50.7, 30.0))
+            are.physics._feet = dribble.Feet("team_a_4", 0.0, 0.0)
+            sandbox.actions["team_b_2"] = Tackle("team_a_4", force=force)
+            n += are.resolve_tick(50, [])["team_b_2"].get("result") == "foul"
+        return n / 300
+    behind = fouls((49.1, 30.0))
+    assert behind > 0.15 and fouls((51.8, 30.0)) == 0.0 and fouls((47.5, 30.0)) == 0.0       # in front of him, or too far off to touch him
+    assert fouls((49.1, 30.0), force=0.4) < 0.5 * behind < behind < fouls((49.1, 30.0), discipline=6)
