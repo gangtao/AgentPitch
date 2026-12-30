@@ -2113,31 +2113,25 @@ function _halfBetween(from, to) {
   return half && from < half.tick && to >= half.tick ? half.tick : null;
 }
 
-// Possession, shots, shots on target, corners and fouls up to a tick, counted as in the match statistics.
-function _figuresUntil(tick) {
-  const zero = () => ({ possession: 0, shots: 0, on_target: 0, corners: 0, fouls: 0 });
-  const sum = { team_a: zero(), team_b: zero() };
-  const add = (id, key) => { const team = String(id || "").slice(0, 6); if (sum[team]) sum[team][key]++; };
-  for (const t of allTicks) {
-    if (t.tick > tick) break;
-    add(t.ball_possession, "possession");
-    for (const a of t.actions || []) {
-      const d = a.details || {};
-      if (d.foul) {
-        add(d.offender_id, "fouls");
-        if (d.penalty_outcome === "goal") add(d.restart_team, "on_target");
-        continue;
-      }
-      if (d.restart_type === "corner_kick") add(d.restart_team, "corners");
-      if (d.goal_scored) add(d.goal_scored, "on_target");
-      if (d.goalkeeper_save === "success" || d.goalkeeper_save === "blocked") add(d.saved_from, "on_target");
-      if (a.action === "Shoot") add(a.player_id, "shots");
-    }
-  }
-  const all = sum.team_a.possession + sum.team_b.possession;
-  const share = all ? Math.round(100 * sum.team_a.possession / all) : 50;
-  sum.team_a.possession = `${share}%`; sum.team_b.possession = `${100 - share}%`;
-  return sum;
+/** The figures of both teams until a tick, as rows for MatchReport.figures(): [what, is it worth a row at half-time]. */
+function _figureRows(tick, short) {
+  const { team_a: a, team_b: b } = MatchReport.teamsOf(allTicks, tick);
+  const share = (n) => `${n}%`, cards = (team) => team.yellow + team.red;
+  const passes = { a: a.passes, b: b.passes, said: [a, b].map((team) => (team.passes ? tr("report.passes", { n: team.passes, share: share(Math.round(100 * team.completed / team.passes)) }) : "0")) };
+  return [
+    ["possession", { a: a.possession, b: b.possession, text: share }, true], ["shots", { a: a.shots, b: b.shots }, true],
+    ["on_target", { a: a.on_target, b: b.on_target }, true], ["xg", { a: a.xg, b: b.xg, text: (n) => (Math.round(n * 1000) / 1000).toFixed(2) }, true], ["passes_arrived", passes],
+    ["corners", { a: a.corners, b: b.corners }, true], ["fouls", { a: a.fouls, b: b.fouls }, true], ["offsides", { a: a.offsides, b: b.offsides }],
+    ["saves", { a: a.saves, b: b.saves }], ["cards", { a: cards(a), b: cards(b) }],
+  ].filter(([, , always]) => always || !short).map(([key, row]) => ({ label: tr(`stats.${key}`), ...row }));
+}
+
+/** Every shot until a tick, with what to say about it. */
+function _shotsUntil(tick) {
+  return MatchReport.shotsOf(allTicks, FIELD_W, FIELD_H).filter((s) => s.tick <= tick).map((s) => {
+    const who = _playerNames[_occupant(s.by, s.tick)] || _teamName(s.team), xg = s.xg === null ? "" : tr("report.chance", { n: Math.round(100 * s.xg) });
+    return { ...s, text: [`${_matchMinute(s.tick)} ${who}`, tr(`report.shot.${s.end}`), xg].filter(Boolean).join(tr("list.comma")), go: () => _watchFrom(s.tick - 50) };
+  });
 }
 
 /** "Rex 23', 61'; Leo 80'", with a mark behind an own goal */
@@ -2154,22 +2148,23 @@ function _scorers(team, tick) {
 
 function _showBreak(kind, tick) {
   const at = realTickToIdx.get(tick) ?? allTicks.findLastIndex((t) => t.tick <= tick);
-  const score = allTicks[at]?.score || { team_a: 0, team_b: 0 }, sum = _figuresUntil(tick);
+  const score = allTicks[at]?.score || { team_a: 0, team_b: 0 };
   breakNotice.querySelector(".headline").textContent = tr(`bug.${kind}`);
   for (const [side, team, name] of [["a", "team_a", teamAName], ["b", "team_b", teamBName]]) {
     breakNotice.querySelector(`.team.${side}`).textContent = name.textContent;
     breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
     breakNotice.querySelector(`.scorers.${side}`).textContent = _scorers(team, tick);
   }
-  const rows = breakNotice.querySelector(".figures");
-  rows.replaceChildren();
-  for (const key of ["possession", "shots", "on_target", "corners", "fouls"]) {
-    const row = document.createElement("tr");
-    for (const [tag, text] of [["td", sum.team_a[key]], ["th", tr(`stats.${key}`)], ["td", sum.team_b[key]]]) {
-      const cell = document.createElement(tag); cell.textContent = text; row.appendChild(cell);
-    }
-    rows.appendChild(row);
-  }
+  breakNotice.querySelector(".sums").replaceChildren(MatchReport.figures(_figureRows(tick, true)));
+  breakNotice.querySelector(".map").replaceChildren(MatchReport.shotMap(_shotsUntil(tick), [FIELD_W, FIELD_H]));
+  breakNotice.querySelector(".report-actions").replaceChildren(...(kind !== "full_time" ? [] : [
+    ["report.open", () => document.getElementById("stats-toggle").click(), true], ["report.goals_again", _watchGoals], ["report.from_start", () => _watchFrom(firstRealTick)],
+  ]).filter(([, go]) => go !== _watchGoals || _goals.length).map(([key, go, first]) => {
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = tr(key); button.className = first ? "first" : "";
+    button.addEventListener("click", go);
+    return button;
+  }));
   breakNotice.hidden = false;
   _breakAt = Math.floor(currentTick);
 }
@@ -2177,6 +2172,52 @@ function _showBreak(kind, tick) {
 window.addEventListener("renderer:tickChanged", () => {
   if (Math.floor(currentTick) !== _breakAt) { breakNotice.hidden = true; _breakAt = -1; }
 });
+
+// ── The page of the match ───────────────────────────────────────────
+// What the Statistics button opens, and the first thing to look at after the final whistle.
+function _watchFrom(tick) {
+  const stats = document.getElementById("stats-toggle");
+  if (stats.classList.contains("active")) stats.click();
+  _goTo(Math.max(firstRealTick, tick));
+  if (!playing) playPauseBtn.click();
+}
+
+function _watchGoals() {
+  _setLevel("goals");
+  _watchFrom(_clips.length ? _clips[0][0] : firstRealTick);
+}
+
+/** Fills the page: result, goals, pressure, shots, figures and the best man. match-stats.js puts the players below. */
+window.matchReport = function matchReport(host) {
+  if (!allTicks.length) return;
+  const total = Math.max(_totalTicks || 0, lastRealTick + 1), last = allTicks[allTicks.length - 1], score = last.score || { team_a: 0, team_b: 0 };
+  const men = MatchReport.menOf(allTicks, last.tick, _occupant), best = MatchReport.bestOf(men, score);
+  const half = _phaseTransitions.find((t) => t.new_phase === "half_time"), minutes = _totalTicks ? Math.round(total / _totalTicks * 90) : 90;
+  const count = { team_a: 0, team_b: 0 };
+  const goals = _goals.map((g) => {
+    count[g.team]++;
+    const minute = _matchMinute(g.tick), name = _playerNames[g.scorer] || _playerLabels[g.scorer] || _teamName(g.team);
+    const more = g.own ? tr("report.own") : g.penalty ? tr("report.penalty") : g.assist ? tr("goal.assist", { who: _playerNames[g.assist] || _playerLabels[g.assist] }) : "";
+    return { ...g, minute, name, more, score: `${count.team_a}–${count.team_b}`, go: () => _watchFrom(g.tick - LEAD_IN.goal) };
+  });
+  const reds = _stops.filter((s) => s.sentOff).map((s) => ({ kind: "red", tick: s.tick, team: String(s.slot).slice(0, 6), name: _man(s.who, String(s.slot).slice(0, 6)).name }));
+  const share = (n) => `${Math.round(100 * n)}%`;
+  MatchReport.page(host, {
+    title: [tr("bug.full_time"), _matchTitle(_matchId) === _matchId ? "" : _matchTitle(_matchId)].filter(Boolean).join(tr("list.comma")),
+    teams: ["team_a", "team_b"].map((team) => ({ name: _teamName(team), goals: score[team] })), goals,
+    pressure: MatchReport.pressure(MatchReport.pressureOf(allTicks, _phaseTransitions, FIELD_W, total, 45), {
+      half: half ? half.tick / total : null, go: _watchFrom,
+      axis: Array.from({ length: Math.floor(minutes / 15) + 1 }, (_, i) => ({ at: i * 15 / minutes, text: `${i * 15}'` })),
+      text: (p) => tr("report.pressure_at", { from: _matchMinute(p.from), to: _matchMinute(p.to - 1), a: _teamName("team_a"), b: _teamName("team_b"), n: share(p.team_a), m: share(p.team_b) }),
+      marks: [...goals.map((g) => ({ ...g, kind: "goal" })), ...reds].map((m) => ({ at: m.tick / total, team: m.team, kind: m.kind,
+        text: `${_matchMinute(m.tick)} ${m.name}${m.score ? ` ${m.score}` : ""}`, go: () => _watchFrom(m.tick - LEAD_IN[m.kind]) })),
+    }),
+    shots: _shotsUntil(last.tick), field: [FIELD_W, FIELD_H], rows: _figureRows(last.tick),
+    best: best && { man: _man(best, men[best].team), team: _teamName(men[best].team), deeds: MatchReport.deedsOf(men[best]).map(([key, values]) => tr(key, values)) },
+    words: Object.fromEntries(["watch", "pressure", "pressure_note", "shots", "goal", "saved", "off", "blocked", "size", "figures", "best"].map((key) => [key, tr(`report.${key}`)])),
+    actions: [...(goals.length ? [{ text: tr("report.goals_again"), go: _watchGoals, first: true }] : []), { text: tr("report.from_start"), go: () => _watchFrom(firstRealTick) }],
+  });
+};
 
 // ── Line-ups before the kick-off ────────────────────────────────────
 // Shown when a match opens. They go away with a click, as soon as the match is played or somebody

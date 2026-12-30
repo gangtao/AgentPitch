@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/design-system.css">
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/broadcast.css">
+  <link rel="stylesheet" href="/static/report.css">
   <link rel="stylesheet" href="/static/shell.css">
   <link rel="stylesheet" href="/static/config-shell.css">
   <link rel="stylesheet" href="/static/matches-list.css">
@@ -19,7 +20,6 @@
   <link rel="stylesheet" href="/static/arena.css">
   <link rel="stylesheet" href="/static/cup.css">
   <link rel="stylesheet" href="/static/league.css">
-  <link rel="stylesheet" href="/static/match-stats.css">
   <link rel="stylesheet" href="/static/highlight.theme.css">
 </head>
 <body>
@@ -179,7 +179,9 @@
                 <div id="break-notice" class="break-notice" role="status" hidden>
                   <div class="headline"></div>
                   <div class="result"><span class="team a"></span><span class="goals a"></span><span class="goals b"></span><span class="team b"></span><span class="scorers a"></span><span class="scorers b"></span></div>
-                  <table class="figures"></table>
+                  <div class="sums"></div>
+                  <div class="map"></div>
+                  <div class="report-actions"></div>
                 </div>
                 <section id="lineup" class="lineup" aria-label="Line-ups" data-t-aria-label="lineup.title" hidden></section>
                 <div id="match-waiting-overlay" class="match-waiting-overlay" hidden>
@@ -527,6 +529,7 @@
   <script src="/static/scene3d.js"></script>
   <script src="/static/pitch3d.js"></script>
   <script src="/static/broadcast.js"></script>
+  <script src="/static/report.js"></script>
   <script type="module" src="/static/app.js"></script>
   <script type="module" src="/static/matches-start.js"></script>
   <script type="module" src="/static/matches.js"></script>

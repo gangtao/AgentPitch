@@ -81,7 +81,7 @@ def test_app_js_has_deltams_clamp():
 @pytest.mark.parametrize("script", sorted(p.name for p in STATIC.glob("*.js")))
 def test_scripts_parse(script, tmp_path):
     """Issue #217: one stray bracket keeps a whole page from loading."""
-    kind = "js" if script in ("highlight.min.js", "pitch3d.js", "broadcast.js") else "mjs"  # the others are modules
+    kind = "js" if script in ("highlight.min.js", "pitch3d.js", "broadcast.js", "report.js") else "mjs"  # the others are modules
     copy = tmp_path / f"{Path(script).stem}.{kind}"
     copy.write_text((STATIC / script).read_text())
     run = subprocess.run(["node", "--check", str(copy)], capture_output=True, text=True)
