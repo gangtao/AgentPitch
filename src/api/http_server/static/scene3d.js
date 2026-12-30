@@ -555,7 +555,7 @@ window.Scene3D = (function () {
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
-  // Stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6)
+  // Stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7)
   const THING_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform float uJoy; uniform sampler2D uBoards;
@@ -563,26 +563,31 @@ window.Scene3D = (function () {
     void main() {
       vec3 n = normalize(vNormal), c = vec3(0.3); float away = length(uEye - vPos), day = 1.0, alpha = 1.0; int kind = int(vAt.z + 0.5);
       if (kind == 0) {
-        // Seats of half a metre in rows of 0.8 m, most of them taken.
-        vec2 q = vec2(vAt.x / 0.52, vAt.y / 0.80), cell = floor(q), at = fract(q); float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1);
-        float blur = clamp(fwidth(q.x) * 1.1 - 0.25, 0.0, 1.0), stairs = step(0.955, fract(vAt.x / 14.0 + 0.02));
-        float block = hash(vec2(floor(vAt.x / 14.0), 3.0));
-        vec3 fans = block > 0.86 ? paint(uAway) : paint(uHome), wear = id < 0.40 ? fans : id < 0.58 ? vec3(0.030, 0.035, 0.05) : id < 0.72 ? vec3(0.55, 0.56, 0.58)
-          : 0.5 * vec3(id2, id3, hash(cell + 9.0)) * vec3(0.8, 0.6, 0.7);
-        float hop = uJoy * 0.22 * abs(sin(uTime * 7.0 + id * 6.0)) + 0.03 * sin(uTime * (1.0 + id2) + id * 20.0);
-        vec2 r = at - vec2(0.5 + 0.12 * (id2 - 0.5), 0.30 + hop);
-        float body = smoothstep(0.04, 0.0, length(max(abs(r) - vec2(0.27, 0.24), 0.0)) - 0.08), head = smoothstep(0.16, 0.11, length((r - vec2(0.0, 0.45)) * vec2(1.0, 0.95)));
-        vec3 seat = mix(paint(uHome) * 0.35, vec3(0.05), 0.4), one = mix(seat * (0.6 + 0.4 * at.y), wear, body);
-        one = mix(one, mix(vec3(0.42, 0.25, 0.17), vec3(0.03, 0.02, 0.02), step(0.52, r.y + 0.05 * id)), head);
-        if (id3 > 0.93) one = seat;
-        vec3 mean = mix(seat, 0.40 * fans + vec3(0.075, 0.075, 0.085), 0.72) * (0.92 + 0.16 * id);
+        // Seats of half a metre in rows of 0.8 m, most of them taken. People do not sit in a grid: each is a little
+        // aside, taller or smaller. On a cold evening most wear something dark, the colours of a club come in groups.
+        float row = floor(vAt.y / 0.80); vec2 q = vec2(vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)), vAt.y / 0.80), cell = floor(q), at = fract(q);
+        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0);
+        float blur = clamp(max(fwidth(q.x), fwidth(q.y)) * 1.1 - 0.25, 0.0, 1.0), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
+        float block = hash(vec2(floor(vAt.x / 14.0), 3.0)), group = noise(cell * vec2(0.10, 0.22)), share = block > 0.86 ? 0.34 : 0.06 + 0.36 * group * group;
+        vec3 fans = block > 0.86 ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.34 / (1.0 + 0.9 * much);
+        vec3 dark = mix(vec3(0.016, 0.018, 0.024), vec3(0.060, 0.058, 0.062), id2 * id2) * mix(vec3(1.15, 1.0, 0.85), vec3(0.85, 1.0, 1.35), id3);
+        float pick = hash(cell + 53.3);
+        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.20 * vec3(id2, id3, id4);
+        float hop = uJoy * 0.22 * abs(sin(uTime * 7.0 + id * 6.0)) + 0.03 * sin(uTime * (1.0 + id2) + id * 20.0), tall = 0.85 + 0.3 * id3;
+        vec2 r = (at - vec2(0.5 + 0.26 * (id2 - 0.5), 0.26 + 0.12 * (id4 - 0.5) + hop)) / tall;
+        float body = smoothstep(0.06, 0.0, length(max(abs(r + vec2(0.0, 0.02)) - vec2(0.24 - 0.10 * max(0.0, r.y), 0.22), 0.0)) - 0.09), head = smoothstep(0.15, 0.10, length((r - vec2(0.05 * (id - 0.5), 0.45)) * vec2(1.05, 0.90)));
+        vec3 seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5), one = mix(seat * (0.5 + 0.5 * at.y), wear * (0.65 + 0.7 * at.y), body);
+        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4));
+        one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(0.50 + 0.10 * id, r.y)), head);
+        if (id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(cell.y / 7.0)))) one = seat;
+        // From far away single people melt into a restless dark surface.
+        vec3 mean = (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31));
         c = mix(one, mean, blur);
-        c = mix(c, vec3(0.20, 0.20, 0.21), stairs);
-        // The roof keeps the sun from the upper rows.
-        day = smoothstep(13.0, 9.0, vAt.y) * 0.75 + 0.05;
-        c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8); c *= SUN * 0.42 * day + SKY * 0.55;
+        c = mix(c, vec3(0.055, 0.056, 0.060), stairs);
+        // The lamps are meant for the pitch: the first rows get some of it, the upper ones hardly any.
+        c *= SUN * (0.10 + 0.40 * smoothstep(16.0, 1.0, vAt.y)) + SKY * 0.45;
       } else if (kind == 1 || kind == 2) {
-        c = (kind == 1 ? vec3(0.17, 0.18, 0.20) : vec3(0.30, 0.32, 0.35)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
+        c = (kind == 1 ? vec3(0.055, 0.060, 0.070) : vec3(0.10, 0.11, 0.12)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
         c *= SUN * 0.5 * max(0.0, dot(n, uSun)) + SKY * (0.45 + 0.35 * n.z);
       } else if (kind == 3) {
         vec3 text = texture(uBoards, vec2(fract(vAt.x / 24.0 + uTime * 0.012), vAt.y)).rgb;
@@ -593,6 +598,11 @@ window.Scene3D = (function () {
         vec2 q = vAt.xy / 0.13, f = fwidth(q), d = abs(fract(q) - 0.5);
         vec2 thread = clamp((d - 0.5 + 0.075) / f + 0.5, 0.0, 1.0) * min(vec2(1.0), 0.16 / f + 0.12);
         alpha = max(thread.x, thread.y) * 0.85; c = vec3(1.25);
+      } else if (kind == 7) {
+        // One colour for each piece: red, green and blue in 64 steps each, or a team's when negative
+        int whole = int(vAt.x + 0.5); vec3 own = vec3(whole >> 12, (whole >> 6) & 63, whole & 63) / 63.0;
+        c = vAt.x < -1.5 ? paint(uAway) * 0.45 : vAt.x < -0.5 ? paint(uHome) * 0.45 : own * own;
+        c *= SUN * 0.75 * lamps(n, 0.3, 1.0) + SKY * (0.35 + 0.25 * n.z);
       } else {
         c = mix(vec3(0.75, 0.55, 0.02), vec3(0.75, 0.05, 0.03), step(0.5, vAt.x)) * (SUN * 0.5 + SKY * 0.7);
       }
@@ -768,6 +778,31 @@ window.Scene3D = (function () {
       const far = 320, ground = [];
       quad(ground, [[-far, -far, 0], [W + far, -far, 0], [W + far, H + far, 0], [-far, H + far, 0]], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], 0);
 
+      // People and dugouts beside the pitch: tapered pieces with six sides, [low, high] from the ground. They stand still.
+      const dye = (r_, g, b) => (Math.round(r_ * 63) << 12) + (Math.round(g * 63) << 6) + Math.round(b * 63);
+      const LEGS = dye(0.13, 0.13, 0.17), GREY = dye(0.42, 0.44, 0.47), VEST = dye(0.74, 0.48, 0.14), LENS = dye(0.10, 0.10, 0.11), HOME = -1, AWAY = -2;
+      const SKINS = [dye(0.62, 0.46, 0.38), dye(0.55, 0.39, 0.31), dye(0.32, 0.23, 0.19)], HAIRS = [dye(0.12, 0.09, 0.08), dye(0.26, 0.18, 0.13), dye(0.40, 0.40, 0.40)];
+      const lump = (list, put, a, o, low, high, [a1, o1], [a2, o2], colour, shift = 0) => {
+        const ring = (z, ra, ro, by) => [0, 1, 2, 3, 4, 5].map((n) => { const t = n * Math.PI / 3; return put(a + ra * Math.cos(t), o + by + ro * Math.sin(t), z); });
+        const l = ring(low, a1, o1, 0), h = ring(high, a2, o2, shift), mid = put(a, o + shift / 2, (low + high) / 2), at = [[colour, 0], [colour, 0], [colour, 0], [colour, 0]];
+        for (let n = 0; n < 6; n++) {
+          const p = [l[n], l[(n + 1) % 6], h[(n + 1) % 6], h[n]], way = [0, 1].map((c) => (p[0][c] + p[1][c] + p[2][c] + p[3][c]) / 4 - mid[c]), len = Math.hypot(...way) || 1;
+          quad(list, p, [way[0] / len, way[1] / len, 0], at, 7);
+        }
+        quad(list, [h[0], h[1], h[2], h[3]], [0, 0, 1], at, 7); quad(list, [h[0], h[3], h[4], h[5]], [0, 0, 1], at, 7);
+      };
+      // Somebody `a` metres along the side and `o` metres outside the line, looking at the pitch (`way` -1) or at the crowd (1).
+      const somebody = (list, put, a, o, { way = -1, sits = false, wear = GREY, legs = LEGS, lens = false, one = 0 }) => {
+        const hip = sits ? 0.42 : 0.86, big = 0.94 + 0.09 * ((one * 7) % 10) / 10, neck = hip + 0.56 * big, lean = sits ? 0.10 * way : 0.02 * way;
+        if (sits) { lump(list, put, a, o + 0.30 * way, 0, 0.50, [0.13, 0.09], [0.17, 0.09], legs); lump(list, put, a, o + 0.12 * way, 0.30, 0.54, [0.18, 0.24], [0.18, 0.22], legs); }
+        else for (const s of [-0.09, 0.09]) lump(list, put, a + s, o, 0, hip, [0.07, 0.08], [0.10, 0.11], legs);
+        lump(list, put, a, o, hip - 0.04, neck, [0.17, 0.12], [0.22, 0.11], wear, lean);
+        for (const s of [-0.24, 0.24]) lump(list, put, a + s, o + lean + 0.03 * way, hip + 0.08, neck - 0.02, [0.04, 0.05], [0.06, 0.06], wear);
+        lump(list, put, a, o + lean, neck, neck + 0.14, [0.07, 0.08], [0.08, 0.10], SKINS[one % 3]); lump(list, put, a, o + lean, neck + 0.13, neck + 0.25, [0.085, 0.10], [0.05, 0.06], HAIRS[(one >> 1) % 3]);
+        if (lens) lump(list, put, a + 0.03, o + lean + 0.34 * way, neck - 0.05, neck + 0.09, [0.06, 0.18], [0.06, 0.18], LENS);
+      };
+      const chance = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+
       // One stand per side: [along, outwards, up]. Each side is its own piece, because the one the camera stands in is left out.
       const sides = [
         { from: [0, 0], along: [1, 0], out: [0, -1], long: W }, { from: [0, H], along: [1, 0], out: [0, 1], long: W },
@@ -781,10 +816,33 @@ window.Scene3D = (function () {
                [[-e1, rows], [side.long + e1, rows], [side.long + e2, rows + len], [-e2, rows + len]], kind);
         };
         const m = 5.2 * Math.max(0.6, k);
-        // Boards along the pitch, printed on the inner face
-        quad(list, [put(-m, m, 0.03), put(side.long + m, m, 0.03), put(side.long + m, m + 0.12, 0.95), put(-m, m + 0.12, 0.95)], [-side.out[0], -side.out[1], 0],
-             side.along[0] * side.out[1] - side.along[1] * side.out[0] < 0 ? [[0, 1], [side.long + 2 * m, 1], [side.long + 2 * m, 0], [0, 0]]
-               : [[side.long + 2 * m, 1], [0, 1], [0, 0], [side.long + 2 * m, 0]], 3);
+        // Boards along the pitch, printed on the inner face. The far side has a gap for each of the two dugouts.
+        const far_ = side.out[1] < 0, bench = 4.6 * Math.max(0.6, k), spot = [side.long / 2 - 0.14 * W, side.long / 2 + 0.14 * W];
+        const gaps = far_ ? spot.flatMap((a) => [a - bench, a + bench]) : [], ends = [-m, ...gaps, side.long + m];
+        const mirrored = side.along[0] * side.out[1] - side.along[1] * side.out[0] >= 0, read = (a) => (mirrored ? side.long + m - a : a + m);
+        for (let n = 0; n < ends.length; n += 2) {
+          const [a1, a2] = [ends[n], ends[n + 1]];
+          quad(list, [put(a1, m, 0.03), put(a2, m, 0.03), put(a2, m + 0.12, 0.95), put(a1, m + 0.12, 0.95)], [-side.out[0], -side.out[1], 0],
+               [[read(a1), 1], [read(a2), 1], [read(a2), 0], [read(a1), 0]], 3);
+        }
+        // Stewards behind the boards look at the crowd
+        const which = sides.indexOf(side) * 100;
+        for (let a = 3, n = which; a < side.long; a += 8 + 7 * chance(n), n++) {
+          if (!far_ || spot.every((c) => Math.abs(a - c) > bench + 1)) somebody(list, put, a, m + 1.6 + 0.8 * chance(n + 0.5), { way: chance(n + 0.2) < 0.75 ? 1 : -1, wear: VEST, one: n });
+        }
+        // Photographers sit in front of the boards beside each goal, in small groups
+        if (side.out[0]) for (const s of [-1, 1]) for (let n = 0, a = 6.5; a < side.long / 2 - 5; n++, a += chance(n * s + which) < 0.72 ? 0.95 + 0.3 * chance(n + 3 * s) : 3.2) {
+          somebody(list, put, side.long / 2 + s * a, m - 0.62, { sits: true, lens: chance(n * 3 + s + which) < 0.8, wear: chance(n + s * 5 + which) < 0.5 ? dye(0.20, 0.30, 0.40) : dye(0.17, 0.17, 0.19), one: n + 3 * s + 9 });
+        }
+        if (far_) spot.forEach((c, n) => {
+          const team = n ? AWAY : HOME, shell = dye(0.20, 0.22, 0.25), flat = [[shell, 0], [shell, 0], [shell, 0], [shell, 0]], o1 = m + 0.35, o2 = m + 2.35;
+          quad(list, [put(c - bench, o1, 2.12), put(c + bench, o1, 2.12), put(c + bench, o2, 1.95), put(c - bench, o2, 1.95)], [0, 0, 1], flat, 7);
+          quad(list, [put(c - bench, o2, 0), put(c + bench, o2, 0), put(c + bench, o2, 1.95), put(c - bench, o2, 1.95)], [0, 1, 0], flat, 7);
+          for (const a of [c - bench, c + bench]) quad(list, [put(a, o1 + 0.5, 0), put(a, o2, 0), put(a, o2, 1.95), put(a, o1, 2.12)], [Math.sign(a - c), 0, 0], flat, 7);
+          for (let p = 0; p < Math.floor(2 * bench / 0.92) - 1; p++) somebody(list, put, c - bench + 0.92 * (p + 1) + 0.1 * chance(p + n), m + 1.55, { sits: true, wear: p < 7 ? team : GREY, one: p + n * 4 });
+          // The coach in front of it
+          somebody(list, put, c + (n ? -3.1 : 2.6) * k, 3.1 * k, { wear: LENS, one: 3 + n * 2 });
+        });
         const b = m + 3.0;
         strip(b, 0, b, 1.3, 1, b, b, 0);
         strip(b, 1.3, b + 17, 10.0, 0, b, b + 17, 0);
