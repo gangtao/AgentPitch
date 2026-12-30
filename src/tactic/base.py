@@ -2615,7 +2615,7 @@ def decide(game_state, player_state, history):
         return run(spot, max(0.3, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 3.8) / top(player_state) + (0.12 if does == "come short" else 0.0))))
     if does == "last line" and not (breaks and late > 0.0) and abs(late) > 0.02 and not quiet:
         # He moves with their line, and hurries when nobody else is there: they step out if he is late.
-        HASTE[0] = 0.52 if forwards or busy > 0.5 else 0.7
+        HASTE[0] = 0.7 if not forwards and busy <= 0.5 else 0.58 if late > 0.08 else 0.52
         return run(spot, min(HASTE[0], 0.38 + 2.0 * abs(late)))
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):

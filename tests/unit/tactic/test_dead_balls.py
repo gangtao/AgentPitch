@@ -203,3 +203,11 @@ def test_somebody_shows_for_every_throw_in(where, near):
 def test_five_go_into_the_box_for_a_free_kick_from_the_side():
     places = _wait("free_kick", (75.0, 14.0), seconds=7.0)
     assert sum(p[0] < 20.0 and abs(p[1]) < 20.2 for p in _team(places, "team_a").values()) >= 5
+
+
+def test_somebody_is_behind_the_last_man_at_their_throw_in():
+    """Nobody is offside from a throw-in: the back line does not leave a man behind it."""
+    places = _wait("throw_in", (58.0, 0.5), seconds=3.0)
+    attack, defence = _team(places, "team_a").values(), sorted(_team(places, "team_b").values())
+    waiting = [p for p in attack if math.dist(p, (58.0, 0.5)) < 30]
+    assert waiting and min(p[0] for p in defence) < min(p[0] for p in waiting) + 1.0

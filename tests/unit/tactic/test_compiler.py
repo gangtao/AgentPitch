@@ -597,6 +597,33 @@ def test_a_full_back_goes_past_his_winger_only_if_others_are_back():
     assert runs[0] > 3.0 and runs[1] < 0.5 * runs[0]
 
 
+def _way(me: int, ours: list, theirs: list, ball: tuple, carrier: str, ticks: int = 40, more: str = "", start: int = 100) -> tuple:
+    """How far he gets in `ticks` while everybody else stands: metres forward and to the right."""
+    x = y = 0.0
+    for start_ in (start, start + 300, start + 600):
+        for a in _one_man(me, ours, theirs, ball, carrier, ticks=ticks, start=start_, more=more):
+            if type(a).__name__ == "Move":
+                x, y = x + a.dx * a.speed / 3, y + a.dy * a.speed / 3
+    return x / 3, y / 3
+
+
+def test_the_striker_comes_back_to_where_a_ball_won_can_find_him():
+    """They have it at the halfway line. 30 m ahead of the ball he helps nobody; 7 m ahead he may stay about where he is."""
+    ours = [(10, 34), (34, 12), (32, 26), (32, 42), (34, 56), (42, 24), (40, 34), (42, 46), (46, 12), (82, 34), (46, 58)]
+    theirs = [(100, 34), (72, 54), (68, 40), (68, 28), (72, 14), (58, 50), (52, 34), (58, 20), (44, 60), (34, 33), (44, 8)]
+    near = [*ours[:9], (59, 32), ours[10]]
+    assert _way(9, ours, theirs, (52.0, 34.0), "team_b_6")[0] < -5.0
+    assert abs(_way(9, near, theirs, (52.0, 34.0), "team_b_6")[0]) < 2.5
+
+
+def test_the_side_goes_up_once_the_ball_is_sure():
+    """The centre-back stays compact when it has just been won and somebody is on the man who has it, and goes up when it is theirs."""
+    ours = [(10, 34), (42, 8), (30, 26), (30, 42), (42, 60), (54, 24), (48, 34), (54, 46), (66, 10), (70, 34), (66, 58)]
+    calm = [(100, 34), (74, 54), (74, 40), (74, 28), (74, 14), (62, 50), (62, 38), (62, 26), (64, 12), (56, 30), (56, 42)]
+    pressed = [*calm[:9], (49.2, 34.6), calm[10]]
+    assert _way(2, ours, calm, (48.0, 34.0), "team_a_6", ticks=80)[0] > _way(2, ours, pressed, (48.0, 34.0), "team_a_6", ticks=80)[0] + 1.0
+
+
 def test_nobody_runs_in_behind_while_the_ball_cannot_come():
     """The striker starts when the man on the ball has time to look up, not when a defender is on top of him."""
     ours, more = [*OURS[:9], (76, 30), OURS[10]], "players: {ST: {runs_in_behind: often}}"
