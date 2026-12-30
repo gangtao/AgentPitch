@@ -747,3 +747,46 @@ def test_winning_the_ball_and_playing_it_at_once_is_one_swing():
     ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=[55.0, 30.0])]
     legs = _played(ticks, 10, 28, "(t) => [40.6 + 1.2 * Math.max(0, t - 20), 30.1, 0]", "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)")
     assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 300
+
+
+def _alone(speeds):
+    """team_a_9 alone, `speeds` in metres a tick along the pitch; the ball lies far away."""
+    x, ticks = 40.0, []
+    for n, speed in enumerate(speeds):
+        x += speed
+        ticks.append(_tick(n, x, ball=(95.0, 34.0)))
+        ticks[-1]["player_positions"] = {"team_a_9": [x, 30.0]}
+        ticks[-1]["ball_possession"] = None
+    return ticks
+
+
+FAR = "() => [95, 34, 0]"
+BODY = """(f, bone) => { const p = f.players.team_a_9, feet = ['footL', 'footR'].map((b, i) => bone('team_a_9', b, [0, i ? 0.095 : -0.095, 0.08]));
+    const hip = bone('team_a_9', 'pelvis', [0, 0, 0.96]), head = bone('team_a_9', 'head', [0, 0, 1.7]);
+    return { hip: hip[2], foot: (feet[0][2] < feet[1][2] ? feet[0] : feet[1])[0] - hip[0], leans: head[0] - hip[0], heading: p.pose.heading }; }"""
+
+
+def _mean(frames, key):
+    return sum(f[key] for f in frames) / len(frames)
+
+
+def test_he_brakes_with_his_feet_in_front_of_him_and_his_hips_down():
+    even, stop = [0.7] * 60, [0.7 - 0.065 * max(0, min(10.7, n - 29)) for n in range(60)]
+    runs, brakes = (_played(_alone(v), 20, 38, FAR, BODY)[44:64] for v in (even, stop))
+    assert _mean(brakes, "foot") > 0.2, "the lower foot is in front of his hips"
+    assert _mean(brakes, "hip") < _mean(runs, "hip") - 0.06
+    assert min(f["leans"] for f in brakes) > -0.1, "the trunk stays up"
+
+
+def test_the_trunk_leads_when_he_sets_off():
+    frames = _played(_alone([min(0.8, 0.055 * max(0, n - 29)) for n in range(60)]), 20, 40, FAR, BODY)
+    assert frames[40]["leans"] > 0.15, "before the feet have gone anywhere"
+    assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.18, "the foot that pushes stays behind"
+
+
+def test_who_goes_back_the_way_he_came_turns_while_he_still_brakes():
+    speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - 29)) for n in range(70)]
+    frames = _played(_alone(speeds), 20, 50, FAR, BODY)
+    stands = 4 * (39 - 20) + 2          # about here he has stopped
+    assert abs(frames[stands]["heading"] - frames[0]["heading"]) > 0.9, "side-on by then"
+    assert abs(abs(frames[-1]["heading"] - frames[0]["heading"]) - math.pi) < 0.45, "and round soon after"
