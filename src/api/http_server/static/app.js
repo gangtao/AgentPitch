@@ -716,7 +716,7 @@ function seekToTick(realTick) {
   currentTick = resolvedTick;
   _syncFxQueue(currentTick);
   paintTick(idx);
-  tickDisplay.textContent = `T${String(currentTick).padStart(4, "0")} / ${String(lastRealTick).padStart(4, "0")}`;
+  _showTick();
   scrub.value = currentTick;
   const span = lastRealTick - firstRealTick || 1;
   const pct = ((currentTick - firstRealTick) / span) * 100;
@@ -729,6 +729,18 @@ function seekToTick(realTick) {
   bugAdded.hidden = !added;
   tickDisplay.title = tr("match.simulated", { time: _formatMMSS(Math.max(_totalTicks, lastRealTick + 1)) });
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
+}
+
+// How many pictures this computer draws in a second, beside the tick: a low number explains a picture that jerks.
+let _pictures = { from: 0, n: 0, rate: 0 };
+function _countPicture(ts) {
+  _pictures.n++;
+  if (ts - _pictures.from < 1000) return;
+  _pictures = { from: ts, n: 0, rate: Math.round(_pictures.n * 1000 / (ts - _pictures.from)) };
+}
+function _showTick() {
+  const at = `T${String(currentTick).padStart(4, "0")} / ${String(lastRealTick).padStart(4, "0")}`;
+  tickDisplay.textContent = playing && _pictures.rate ? `${at} · ${tr("match.pictures", { n: _pictures.rate })}` : at;
 }
 
 function _matchClock(tick) {
@@ -1007,10 +1019,28 @@ function _goTo(tick) {
   _roaming = _clips.length > 0 && !_inClip(currentTick);
 }
 
+// A computer that draws fewer pictures than there are ticks still shows one second of play in one second: ticks at which
+// nothing has to happen are passed over, four at most, so that nobody seems to jump. Returns how many of `most`.
+function _passOver(from, most) {
+  let n = 0;
+  while (n < Math.min(4, most)) {
+    const at = from + n, to = at + 1;
+    if (to >= lastRealTick || !realTickToIdx.has(to) || _nextTick(_clips, at, _roaming) !== to) break;
+    if (_goalTicks.has(at) || _goalTicks.has(to) || _halfBetween(at, to) !== null || _stops.some((s) => s.whistle && s.tick === to)) break;
+    if (!_following && _replayDue(at, to + 1)) break;
+    n++;
+  }
+  return n;
+}
+
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
+<<<<<<< HEAD
   _flow = _pictureAt ? ts - _pictureAt : 0;
   _pictureAt = playing || _replay ? ts : 0;
+=======
+  _countPicture(ts);
+>>>>>>> origin/main
   if (_replay) {
     _runReplay(ts);
     lastTimestamp = ts;
@@ -1020,11 +1050,13 @@ function loop(ts) {
     _drawConfetti(ts);
     lastTimestamp = ts;
   } else if (playing && allTicks.length > 0) {
-    const deltaMs = Math.min(200, ts - lastTimestamp);
+    const deltaMs = Math.min(600, ts - lastTimestamp);
     // 10 ticks/sec base × playSpeed → tick interval = 100 / playSpeed ms
     const interval = 100 / playSpeed;
     if (deltaMs >= interval) {
       if (_roaming && _inClip(currentTick + 1)) _roaming = false;
+      const skipped = _passOver(currentTick, Math.floor(deltaMs / interval) - 1);
+      currentTick += skipped;
       let next = _nextTick(_clips, currentTick, _roaming);
       const over = next === null;       // the last part is over: on to the final whistle
       if (over) next = lastRealTick;
@@ -1046,7 +1078,7 @@ function loop(ts) {
         _holdAfterAdvance(from, next, ts);
       }
       // Keep the rest of the time, so that the match runs at an even pace.
-      lastTimestamp = ts - Math.min(interval, deltaMs - interval);
+      lastTimestamp = ts - Math.min(interval, deltaMs - (skipped + 1) * interval);
     } else {
       const idx = realTickToIdx.get(currentTick);
       if (idx !== undefined) (_view3D ? _paint3D : paintTick)(idx, deltaMs / interval);
