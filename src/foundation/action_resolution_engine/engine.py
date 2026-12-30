@@ -1661,7 +1661,7 @@ class ActionResolutionEngine:
         wanted = math.atan2(centre_y - y, goal_x - x) + math.radians(action.angle)
         # A shot is hit through the run more often than a pass, so it suffers less.
         rush = self.physics.kick_error(pid, wanted, self._shooting_skill(shooter, snap))
-        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.25      # mostly the keeper: a poor shot stays one
+        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** 0.35      # mostly the keeper: a poor shot stays one
         draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
         angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
         return {"heading": wanted + (draw - 0.5) * 2.0 * spread * self._shot_max_angle(), "spread": spread,
