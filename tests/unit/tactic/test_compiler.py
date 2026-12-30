@@ -663,3 +663,24 @@ def test_the_score_near_the_end_changes_what_he_does():
     ahead, _ = _takes_it(5, (60.0, 34.0), BLOCK, start=late, score=(1, 0))
     behind, _ = _takes_it(5, (60.0, 34.0), BLOCK, start=late, score=(0, 1))
     assert behind > ahead
+
+
+def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
+    def goes_at_him(theirs):
+        moves = [a for a in _one_man(8, OURS, theirs, (75.0, 12.0), "team_a_8", ticks=150, cooldown_remaining=3, dribbling=18, more="players: {LW: {dribbling: more}}")
+                 if type(a).__name__ == "Move"]
+        return sum(a.speed > 0.55 for a in moves) / len(moves)
+    others = [(104, 34), (84, 40), (84, 50), (82, 60), (70, 40), (70, 50), (66, 36), (64, 44), (60, 34)]
+    one, two = goes_at_him([*others, (80, 13), (62, 56)]), goes_at_him([*others, (80, 13), (83, 15)])
+    assert one > 0.5 and one > two
+
+
+@pytest.mark.parametrize("setting, little, much, way", [
+    ("players: {{LW: {{run_with_ball: {}}}}}", "outside", "inside", 1), ("team: {{passing: {}}}", "much_shorter", "much_more_direct", 0),
+    ("team: {{possession: {}}}", "keep_it", "take_risks", 0)])
+def test_the_coach_changes_where_he_takes_it(setting, little, much, way):
+    """Inside or outside; to the side and out of trouble, or forward."""
+    wing = [(103, 34), (80, 13), (88, 28), (88, 40), (84, 50), (76, 38), (75, 28), (74, 46), (66, 14), (62, 30), (62, 44)]
+    where = (8, (75.0, 10.0), wing) if way else (5, (50.0, 34.0), BLOCK)
+    less, more = (_takes_it(*where, more=setting.format(option))[way] for option in (little, much))
+    assert more > less + 0.1

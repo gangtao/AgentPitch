@@ -1138,7 +1138,7 @@ def decide(game_state, player_state, history):
                 return value(p)
             crowd_ = len([1 for o in them if dist(o[0], p) < 8.0])
             use_ = min(1.0, 0.3 + 0.35 * arriving) * max(0.15, 1.0 - 0.4 * max(0, crowd_ - 1))
-            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - 0.4 * max(0.0, a_ - 0.87) * (1.5 - use_)
+            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - 0.9 * max(0.0, a_ - 0.89) * (1.5 - use_)
 
         here_ = worth(pos)
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
@@ -1173,13 +1173,13 @@ def decide(game_state, player_state, history):
                 him, mine = beat[1], ((dribbler + player_state["speed"]) / 2.0) ** 2.5
                 duel = mine / (mine + (0.4 * (him["strength"] + him["skill"] + him["positioning"])) ** 2.5)
                 spot = him["position"]
-                cover = [1 for o, w, m, comes, z in them if z is not him and dist(o, spot) < 9.0 and adv(o) > adv(spot) - 0.01]
+                cover = [1 for o, w, m, comes, z in them if z is not him and (dist(o, spot) < 9.0 and adv(o) > adv(spot) - 0.01 or m < 4.0)]      # the next man, or one at his back
                 # Past him there is room, or the next man. In their half a dribbler goes at a man who is alone.
                 risk = max(0.35 * risk, 0.2 * (1.0 - duel) * T["caution"] / 1.2)
                 beyond = (spot[0] + 5.0 * x, max(1.0, min(H - 1.0, spot[1] + 5.0 * y)))
                 free_ = (0.3 if cover else 1.0) * joined
                 gain = max(gain, duel * (worth(beyond) - here_ + 2.0 * T["out"]) * free_)
-                gain += ((0.04 * max(0.0, dribbler - 10.0) / 8.0 * (1.0 if line in ("WG", "WM", "AM", "ST") else 0.5) if ba > 0.45 else 0.0) + 0.03 * (T["dribble"] - 1.0)) * free_
+                gain += ((0.055 * max(0.0, dribbler - 10.0) / 8.0 * (1.0 if line in ("WG", "WM", "AM", "ST") else 0.5) if ba > 0.45 else 0.0) + 0.03 * (T["dribble"] - 1.0)) * free_
             elif x * d > 0.5 and pace > 0.3:
                 gain += 0.012 * (T["dribble"] - 1.0)
                 if line in ("CB", "FB", "WB", "DM", "CM") and room_ > 4.0 and ba < 0.62:
@@ -1188,14 +1188,14 @@ def decide(game_state, player_state, history):
                 gain += 0.006 * T["inside"] * (abs(pos[1] - gy) - wide_)
             best = max([chance(0.9 + 0.35 * min(5.0, lane(t, z)) - 0.02 * dist(t, z)) * (g + l) - l for g, z, l in men] or [0.0])      # whom he can play from there
             edge_ = min(t[1], H - t[1])
-            u = (1.0 - risk) * (here_ + gain + 0.85 * hold) - risk * cost(t) * alone_ - 0.4 * peril(t)
+            u = (1.0 - risk) * (here_ * (1.0 - 0.7 * block) + gain + 0.85 * hold) - risk * cost(t) * alone_ - 0.4 * peril(t)
             u += 0.3 * max(-0.04, min(0.04, best - now)) - 0.006 * max(0.0, 1.0 - edge_ / 5.0) - 0.004 * max(0, len([1 for o in them if dist(o[0], t) < 7.0]) - 1)
             turn = ((run_ * x - v[0]) ** 2 + (run_ * y - v[1]) ** 2) ** 0.5
             u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0018 * turn * (1.5 - 0.035 * touch_)
             # He runs when it brings something: away from few defenders or past a man. Otherwise he jogs, with the ball under control.
-            u -= (0.036 if beat is None else 0.012) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
+            u -= (0.036 if beat is None else 0.026) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
             u += slip(950 + k) * 0.7 + (0.005 if FEET[2] and FEET[2][2] == k else 0.0)
-            out.append((u, (x, y), pace, name, k, room_))
+            out.append((u, (x, y), pace, name if beat is None else "at him", k, room_))
         return sorted(out, key=lambda z: -z[0])
 
     if player_state["has_ball"]:
@@ -1234,7 +1234,7 @@ def decide(game_state, player_state, history):
             (x, y), pace, k, name = what
             t = (pos[0] + 8.0 * x, pos[1] + 8.0 * y)
             pace = min(pace, most)
-            return past(t, pace) if name == "on" and pace > 0.3 else go(t, pace)
+            return past(t, pace) if name in ("on", "at him") and pace > 0.3 else go(t, pace)
 
         if ready:
             men = 0
@@ -1302,7 +1302,8 @@ def decide(game_state, player_state, history):
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
                     return set_for(Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0), 2.0)
             carry, what = feet(u)
-            carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
+            # Somebody comes: he plays it before the other is there, unless he has chosen to go at him.
+            carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0)
             carry -= 0.0012 * max(0.0, 1.0 - ba / 0.36) * min(40, tick - MEM[12])      # and near his own goal he does not wait for that
             # Near their goal nobody runs on alone against three men or more while a team-mate can be played.
             if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0:
