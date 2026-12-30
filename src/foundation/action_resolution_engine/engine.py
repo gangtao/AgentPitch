@@ -2463,7 +2463,7 @@ class ActionResolutionEngine:
 
         # Who blocks an opponent's pass or clearance and sends it into that opponent's goal has scored.
         kicker, blocker = self._blocked_by
-        if event == "goal" and blocker is not None and kicker == shooter:
+        if event == "goal" and None not in (kicker, blocker) and kicker == shooter:
             defends = self._get_defending_team(outcome["position"], snap)
             if snap["players"][kicker]["team"] == defends != snap["players"][blocker]["team"]:
                 shooter = blocker
