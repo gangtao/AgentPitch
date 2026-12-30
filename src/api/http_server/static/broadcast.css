@@ -1,0 +1,251 @@
+/* The graphics over the match picture: score, captions, half-time, line-ups (built by app.js and broadcast.js).
+
+   They look painted, like the lines on the grass: chalk plates with dark ink, and the colours of the two
+   shirts as they are. The only curve is the corner arc at the lower right. Everything on the left hangs from one
+   edge, --edge. The controls around the picture belong to the page and keep its dark look (app.css).
+   tools/match-viewer.html holds an exact copy of this file. */
+
+:root {
+  --chalk: #f4f6f1;
+  --chalk-2: #dfe5dd;
+  --paint: #12241c;          /* ink on chalk, and the dark parts */
+  --paint-soft: #4c5d54;     /* less important words on chalk */
+  --on-paint: #b9c8bf;       /* … and on the dark parts */
+  --yellow: #ffd60a;
+  --red: #d91e2a;
+  --edge: 20px;
+  --arc: 14px;
+}
+
+/* The page writes 0 and 1 for code: with a stroke and a foot. */
+.score-bug, .captions, .break-notice, .lineup { font-feature-settings: normal; }
+
+.kit { flex: none; width: 10px; height: 10px; box-shadow: inset 0 0 0 1px rgba(128, 140, 133, 0.55); }
+
+/* ── Score: clock, teams, goals, red cards ─────────────────── */
+.score-bug {
+  position: absolute; left: var(--edge); top: 20px; z-index: 4;
+  display: grid; grid-template-columns: auto minmax(0, auto);
+  color: var(--paint); font-family: var(--font-disp);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28));
+}
+.bug-teams { border-bottom-right-radius: var(--arc); overflow: hidden; }
+.bug-time {
+  display: grid; align-content: center; justify-items: center; gap: 3px;
+  min-width: 84px; padding: 0 10px;
+  background: var(--paint); color: #fff; text-align: center;
+}
+.bug-time .clock { font-size: 21px; font-weight: 700; line-height: 1; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.bug-period { font-size: 12px; line-height: 1.1; color: var(--on-paint); white-space: nowrap; }
+.bug-added { margin-left: 5px; padding: 0 4px; background: var(--chalk); color: var(--paint); font-weight: 700; }
+.bug-row {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 10px minmax(92px, 1fr) auto 34px; align-items: center;
+  height: 28px; background: var(--chalk);
+}
+.bug-row.a { --shirt: var(--a-shirt); --number: var(--a-ink); }
+.bug-row.b { --shirt: var(--b-shirt); --number: var(--b-ink); }
+.bug-row + .bug-row { border-top: 1px solid var(--chalk-2); }
+.bug-row .kit { position: relative; z-index: 1; height: 100%; background: var(--shirt); }
+.bug-row .name {
+  position: relative; max-width: 168px; padding: 0 10px;
+  font-size: 16px; font-weight: 600; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bug-row .reds { position: relative; display: flex; gap: 3px; padding-right: 8px; }
+.bug-row .reds:empty { display: none; }
+.bug-row .goals {
+  position: relative; grid-column: 4; align-self: stretch; display: grid; place-items: center;
+  background: var(--paint); color: #fff;
+  font-size: 19px; font-weight: 700;
+}
+.bug-row + .bug-row .goals { box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.22); }
+/* A goal: the colour of the shirt runs across the name and goes back. */
+.bug-row::before { content: ""; position: absolute; inset: 0; background: var(--shirt); transform: scaleX(0); transform-origin: left; }
+.bug-row.scored::before { animation: bugFill 5s cubic-bezier(0.3, 0, 0.1, 1); }
+.bug-row.scored .name { animation: bugName 5s linear; }
+@keyframes bugFill { 0% { transform: scaleX(0); } 12%, 88% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes bugName { 0%, 100% { color: inherit; } 8%, 92% { color: var(--number); } }
+/* While a match is still being played: live, or cut off */
+.bug-state { padding: 3px 6px 4px; background: var(--red); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; }
+.bug-state:empty { display: none; }
+
+.card-mark { display: inline-block; flex: none; width: 10px; height: 14px; border-radius: 1px; vertical-align: -2px; }
+.card-mark.yellow { background: var(--yellow); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.card-mark.red { background: var(--red); }
+
+/* ── Captions in the lower third ───────────────────────────── */
+.captions {
+  position: absolute; left: var(--edge); bottom: 20px; z-index: 4;
+  display: grid; justify-items: start; gap: 8px;
+  max-width: min(480px, calc(100% - 2 * var(--edge)));
+  color: var(--paint); font-family: var(--font-disp); pointer-events: none;
+}
+/* The small map stands in the middle at the bottom. */
+.pitch-stage:has(.view-3d) .captions.beside-map { max-width: min(480px, calc(50% - 118px)); }
+.captions.right { left: auto; right: var(--edge); }
+.caption, .subs { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); border-bottom-right-radius: var(--arc); overflow: hidden; animation: captionIn 260ms cubic-bezier(0.2, 0, 0, 1); }
+.caption { max-width: 100%; }
+.caption .plate { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--chalk); }
+.shirt-no {
+  display: grid; place-items: center; min-width: 58px; padding: 0 6px;
+  font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.12);
+}
+.caption .words { min-width: 150px; padding: 8px 20px 9px 14px; }
+.caption .who { font-size: 22px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.caption .what { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.caption .more { font-weight: 400; color: var(--paint-soft); }
+.strip { display: flex; align-items: center; gap: 8px; padding: 5px 20px 6px 14px; background: var(--paint); color: #fff; font-size: 15px; line-height: 1.3; }
+.strip b { font-weight: 600; }
+.strip .team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip .kit { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.strip .cause { color: var(--on-paint); }
+.caption.goal .shirt-no { min-width: 78px; font-size: 42px; }
+.caption.goal .words { padding: 12px 26px 13px 18px; }
+.caption.goal .who { font-size: 29px; }
+.caption.goal .what { margin-top: 4px; font-size: 19px; }
+.caption.goal .more { font-size: 16px; }
+@keyframes captionIn { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 -12px -12px 0); } }
+
+.sub-notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.subs { background: var(--chalk); }
+.change { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); justify-content: start; gap: 0 18px; padding: 5px 20px 5px 14px; font-size: 15px; line-height: 1.3; }
+.change + .change { border-top: 1px solid var(--chalk-2); }
+.change > span { display: grid; grid-template-columns: 14px 24px minmax(0, 1fr); align-items: baseline; white-space: nowrap; }
+.change i { font-style: normal; font-size: 11px; }
+.change b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--paint-soft); }
+.change span span { overflow: hidden; text-overflow: ellipsis; }
+.change .on { font-weight: 600; }
+.change .on i { color: #0b7a3e; }
+.change .off i { color: var(--red); }
+.change .off { color: var(--paint-soft); }
+
+/* ── Half-time and full time: result, scorers and figures ──── */
+.break-notice {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: min(520px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: hidden;
+  background: var(--chalk); color: var(--paint); border-bottom-right-radius: 24px;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-disp); text-align: center; pointer-events: none;
+  animation: breakIn 260ms ease-out;
+}
+.break-notice .headline { padding: 7px 20px 8px; background: var(--paint); color: #fff; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.break-notice .result { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 16px 22px 0; }
+.break-notice .team { font-size: 20px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.break-notice .team::after { content: ""; display: block; height: 5px; margin-top: 7px; background: var(--shirt); box-shadow: inset 0 0 0 1px rgba(128, 140, 133, 0.55); }
+.break-notice .team.a { --shirt: var(--a-shirt); text-align: right; }
+.break-notice .team.b { --shirt: var(--b-shirt); text-align: left; }
+.break-notice .goals { min-width: 46px; padding: 6px 8px 8px; background: var(--paint); color: #fff; font-size: 42px; font-weight: 700; line-height: 1; }
+.break-notice .goals.a { margin-right: -12px; }
+.break-notice .scorers { align-self: start; min-height: 12px; padding: 10px 0 12px; font-size: 14px; line-height: 1.4; color: var(--paint-soft); }
+.break-notice .scorers.a { grid-column: 1; text-align: right; }
+.break-notice .scorers.b { grid-column: 4; text-align: left; }
+.break-notice .figures { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.break-notice .figures th { font-weight: 400; color: var(--paint-soft); }
+.break-notice .figures td { width: 28%; font-weight: 600; }
+.break-notice .figures :is(td, th) { padding: 5px 0; border-top: 1px solid var(--chalk-2); }
+@keyframes breakIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Line-ups before the kick-off ──────────────────────────── */
+.lineup {
+  position: absolute; inset: 0; z-index: 6;
+  display: grid; grid-template: "title title" auto "home away" auto "field field" minmax(0, 1fr) "foot foot" auto / 1fr 1fr;
+  gap: 0 24px; padding: 20px var(--edge);
+  background: #1c3b2b; color: #fff; font-family: var(--font-disp);
+  cursor: pointer;
+}
+.lineup-title { grid-area: title; display: flex; align-items: baseline; gap: 14px; min-height: 40px; }
+.lineup-title h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.lineup-title span { font-size: 14px; color: var(--on-paint); }
+.lineup-team { min-width: 0; padding: 4px 0 12px; }
+.lineup-team.home { grid-area: home; }
+.lineup-team.away { grid-area: away; text-align: right; }
+.lineup-team .name { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.lineup-team .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineup-team .name .kit { width: 14px; height: 20px; }
+.lineup-team.away .name { flex-direction: row-reverse; }
+.lineup-team .how { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--on-paint); }
+.lineup-team.away .how { justify-content: flex-end; }
+.lineup-team .how b { color: #fff; font-weight: 600; }
+.lineup-field { grid-area: field; position: relative; min-height: 0; }
+.lineup-field .lines-upright { display: none; }
+.lineup-field > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: rgba(244, 246, 241, 0.3); stroke-width: 1.5; }
+.lineup-field > svg * { vector-effect: non-scaling-stroke; }
+.lineup-field ol { list-style: none; margin: 0; padding: 0; }
+.lineup-field li {
+  position: absolute; left: calc(100% * var(--depth)); top: calc(100% * var(--across));
+  display: grid; justify-items: center; width: 104px; margin-left: -52px; margin-top: -26px;
+  animation: manIn 320ms ease-out both; animation-delay: calc(var(--order) * 500ms);
+}
+.lineup-field li svg { width: 40px; height: 36px; fill: var(--shirt); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.2; stroke-linejoin: round; }
+.lineup-field li b { position: absolute; top: 9px; color: var(--number); font-size: 16px; font-weight: 700; line-height: 20px; }
+.lineup-field li span { max-width: 100%; margin-top: 1px; font-size: 14px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineup-foot { grid-area: foot; display: flex; justify-content: center; gap: 10px; padding-top: 16px; }
+.lineup-foot button { height: 36px; padding: 0 20px; border: 1px solid rgba(244, 246, 241, 0.5); background: none; color: #fff; font: 600 15px/1 var(--font-disp); cursor: pointer; }
+.lineup-foot .lineup-play { border-color: var(--chalk); background: var(--chalk); color: var(--paint); border-bottom-right-radius: var(--arc); }
+.lineup-foot button:hover { background: rgba(244, 246, 241, 0.14); }
+.lineup-foot .lineup-play:hover { background: #fff; }
+@keyframes manIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* The controls take two rows here. */
+@media (min-width: 761px) and (max-width: 1240px) { .lineup-title { min-height: 80px; } }
+
+/* ── A narrow picture ──────────────────────────────────────── */
+@media (max-width: 760px) {
+  :root { --edge: 10px; --arc: 10px; }
+  .score-bug { top: 10px; }
+  .bug-time { min-width: 66px; padding: 0 8px; }
+  .bug-time .clock { font-size: 17px; }
+  .bug-period { font-size: 11px; }
+  .bug-row { height: 24px; grid-template-columns: 8px minmax(72px, 1fr) auto 28px; }
+  .bug-row .kit { width: 8px; }
+  .bug-row .name { max-width: 136px; padding: 0 8px; font-size: 14px; }
+  .bug-row .goals { font-size: 16px; }
+
+  /* Above the folded map */
+  .captions { bottom: 12px; }
+  .pitch-stage:has(.view-3d) :is(.captions, .captions.beside-map) { bottom: 46px; max-width: calc(100% - 2 * var(--edge)); }
+  .shirt-no { min-width: 44px; font-size: 24px; }
+  .caption .words { padding: 6px 14px 7px 10px; }
+  .caption .who { font-size: 18px; }
+  .caption .what, .strip, .change { font-size: 14px; }
+  .strip { padding: 4px 14px 5px 10px; }
+  .change { padding: 3px 14px 4px 10px; gap: 0 12px; }
+  .caption.goal .shirt-no { min-width: 58px; font-size: 32px; }
+  .caption.goal .words { padding: 8px 18px 9px 13px; }
+  .caption.goal .who { font-size: 22px; }
+  .caption.goal .what { font-size: 16px; }
+  .caption.goal .more { font-size: 14px; }
+
+  .break-notice { top: calc(50% + 20px); }           /* clear of the score */
+  .break-notice .headline { padding: 4px 14px 5px; font-size: 14px; }
+  .break-notice .result { padding: 10px 14px 0; gap: 0 10px; }
+  .break-notice .team { font-size: 16px; }
+  .break-notice .goals { min-width: 36px; padding: 4px 6px 6px; font-size: 30px; }
+  .break-notice .goals.a { margin-right: -8px; }
+  .break-notice .scorers { padding: 6px 0; font-size: 12px; }
+  .break-notice .figures { font-size: 13px; }
+  .break-notice .figures :is(td, th) { padding: 2px 0; }
+
+  /* The pitch stands upright: home at the top, away at the bottom, each name on its side. */
+  .lineup { grid-template: "home" auto "field" minmax(0, 1fr) "away" auto "foot" auto / minmax(0, 1fr); padding: 8px var(--edge); }
+  .lineup-title { display: none; }
+  .lineup-team:is(.home, .away) { display: flex; align-items: baseline; gap: 10px; padding: 0 0 7px; text-align: left; }
+  .lineup-team.away { padding: 7px 0 0; }
+  .lineup-team:is(.home, .away) .name { flex: none; flex-direction: row; gap: 7px; font-size: 15px; }
+  .lineup-team .name .kit { width: 8px; height: 14px; }
+  .lineup-team:is(.home, .away) .how { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; margin: 0; overflow: hidden; font-size: 12px; white-space: nowrap; }
+  .lineup-field .lines { display: none; }
+  .lineup-field .lines-upright { display: block; }
+  .lineup-field li { left: calc(100% * var(--across)); top: calc(100% * var(--depth)); width: 82px; margin-left: -41px; margin-top: -17px; }
+  .lineup-field li svg { width: 26px; height: 23px; }
+  .lineup-field li b { top: 4px; font-size: 11px; line-height: 14px; }
+  .lineup-field li span { margin-top: 0; font-size: 11px; }
+  .lineup-foot { padding-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caption, .subs, .break-notice, .lineup-field li { animation: none; }
+  .bug-row.scored::before { animation-timing-function: step-end; }
+}

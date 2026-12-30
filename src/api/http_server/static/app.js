@@ -3,9 +3,9 @@
 // no framework). Keeps all production data sources: /api/match,
 // /api/match/recording, /api/strategy/{team_id}.
 //
-// Field is rendered to <canvas> with the broadcast palette; chyron,
-// statbug, seasonbug, goal flash, scrubber, event ticker, code panel
-// and status bar are HTML overlays.
+// Field is rendered to <canvas> with the broadcast palette; score, captions,
+// line-ups (broadcast.js, broadcast.css), scrubber, event ticker and status bar
+// are HTML around and over it.
 
 // Field dimensions — start at the most-common 100×60 default, but get
 // overwritten from meta.field_width / meta.field_height on first
@@ -130,17 +130,13 @@ if (typeof ResizeObserver !== "undefined") {
 const matchTitle = document.getElementById("match-title");
 const teamAName = document.getElementById("team-a-name");
 const teamBName = document.getElementById("team-b-name");
-const teamAModel = document.getElementById("team-a-model");
-const teamBModel = document.getElementById("team-b-model");
 const scoreTeamA = document.getElementById("score-team-a");
 const scoreTeamB = document.getElementById("score-team-b");
 const clockCur = document.getElementById("clock-cur");
-const clockTot = document.getElementById("clock-tot");
-const bugSeed = document.getElementById("bug-seed");
-const bugPossession = document.getElementById("bug-possession");
-const bugCarrier = document.getElementById("bug-carrier");
-const goalFlash = document.getElementById("goal-flash");
-const goalChyron = document.getElementById("goal-chyron");
+const bugPeriod = document.getElementById("bug-period");
+const bugAdded = document.getElementById("bug-added");
+const onTheBall = document.getElementById("sb-ball");
+const captions = document.getElementById("captions");
 const stopNotice = document.getElementById("stop-notice");
 const scrub = document.getElementById("scrub-bar");
 const scrubFill = document.getElementById("scrub-fill");
@@ -435,15 +431,10 @@ function paintTick(tickIdx, fraction = 0) {
     scoreTeamB.textContent = sb;
   }
 
-  // Statbug — possession (team) + carrier (player, if anyone is on the ball)
-  const possText = possessingTeam
-    ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : tr("match.loose_ball");
-  bugPossession.textContent = possText;
-  bugPossession.style.color = possessingTeam
-    ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
-    : "var(--ink-dim)";
-  bugCarrier.textContent = carrier ? _playerLabels[_occupant(carrier, currentTick)] || "—" : "—";
+  // Who has the ball, in the status bar: the man, or the team while it is on its way
+  onTheBall.textContent = carrier && _playerLabels[_occupant(carrier, currentTick)]
+    || (possessingTeam ? _teamName(possessingTeam) : tr("match.loose_ball"));
+  onTheBall.className = possessingTeam || "";
   if (_view3D) _paint3D(tickIdx, 0);
 }
 
@@ -677,9 +668,11 @@ function seekToTick(realTick) {
   scrubFill.style.width = `${pct}%`;
   // Match clock: always 90 minutes, whatever the simulated length; extra time runs on from there.
   clockCur.textContent = _matchClock(currentTick);
-  const end = Math.max(_totalTicks, lastRealTick + 1);
-  clockTot.textContent = _matchClock(end);
-  clockTot.title = tr("match.simulated", { time: _formatMMSS(end) });
+  const { name, added } = Broadcast.periodAt(_phaseTransitions, currentTick, _totalTicks, lastRealTick);
+  bugPeriod.textContent = tr(`bug.${name}`);
+  bugAdded.textContent = added ? `+${added}` : "";
+  bugAdded.hidden = !added;
+  tickDisplay.title = tr("match.simulated", { time: _formatMMSS(Math.max(_totalTicks, lastRealTick + 1)) });
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
 }
 
@@ -1013,6 +1006,8 @@ playPauseBtn.addEventListener("click", () => {
   if (playing && currentTick >= lastRealTick && allTicks.length > 0) { _roaming = false; seekToTick(_clips.length ? _clips[0][0] : firstRealTick); }
   playPauseBtn.textContent = playing ? "❚❚" : "▶";
   if (playing) lastTimestamp = performance.now();
+  if (playing) _hideLineup();
+  _wakeControls();
 });
 
 scrub.addEventListener("input", () => _goTo(parseInt(scrub.value)));
@@ -1049,6 +1044,10 @@ window.addEventListener("keydown", (e) => {
     _setRadar(!_radar);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _toggleFeed();
+  } else if (e.code === "KeyL" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    lineupButton.click();
+  } else if (e.code === "Escape") {
+    _hideLineup();
   }
 });
 
@@ -1100,14 +1099,18 @@ function _applyKits(teams) {
       if (p.height_cm) _bodyHeights[p.player_id] = p.height_cm / 100;
     }
   }
+  for (const kit of Object.values(kits)) kit.ink = _inkOn(kit.shirt);
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice", "#sub-notice",
-                     "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
+  // --a and --b are light enough for text on the dark page, --a-shirt and --b-shirt the colours as they are.
+  for (const sel of ["#score-bug", "#event-log-list", "#sb-ball", "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
-    el.style.setProperty("--a", _readable(kits.team_a.shirt));
-    el.style.setProperty("--b", _readable(kits.team_b.shirt));
+    for (const [v, kit] of [["--a", kits.team_a], ["--b", kits.team_b]]) {
+      el.style.setProperty(v, _readable(kit.shirt));
+      el.style.setProperty(`${v}-shirt`, kit.shirt);
+      el.style.setProperty(`${v}-ink`, kit.ink);
+    }
   }
 }
 
@@ -1131,6 +1134,8 @@ function _indexGoals(ticks) {
     }
     if (s) prev = s;
   }
+  const who = (slot, tick) => slot && _occupant(slot, tick);
+  _goals = Broadcast.goalsOf(ticks).map((g) => ({ ...g, slot: g.scorer, scorer: who(g.scorer, g.tick), assist: who(g.assist, g.tick) }));
 }
 
 function _holdAfterAdvance(from, to, now) {
@@ -1224,6 +1229,13 @@ function _setStage() {
       _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [`${slot}~${who}`]: at } };
     }
   }
+}
+
+/** A man for a caption: name, number and shirt. `who` is his id in the squad. */
+function _man(who, team, slot = who) {
+  const role = _slotRoles[who] || _slotRoles[slot];
+  const kit = role === "GK" ? { shirt: _kits[team].gk, ink: _inkOn(_kits[team].gk) } : _kits[team];
+  return { name: _playerNames[who] || _teamName(team), no: _playerNumbers[who], kit };
 }
 
 function _label(pid) {
@@ -1665,36 +1677,38 @@ window.addEventListener("renderer:tickChanged", (e) => {
   closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "instant" });
 });
 
-// ── Goal flash overlay ──────────────────────────────────────────────
+// ── Goals ───────────────────────────────────────────────────────────
+// The team in the score takes the colour of its shirt for some seconds, and a caption names the scorer.
+const GOAL_SHOW_MS = 5500;
+let _goals = [];             // Broadcast.goalsOf(), with the men by their id in the squad
 let _lastGoalTick = -1;
 window.addEventListener("renderer:tickChanged", () => {
   const intTick = Math.floor(currentTick);
   // Goals that a jump along the timeline skips are not celebrated afterwards.
   const since = Math.max(_lastGoalTick, intTick - 20);
-  const goal = _eventRows.find((ev) => ev.cls === "ev-goal" && ev.tick <= intTick && ev.tick > since);
-  if (goal) _showGoalFx(goal);
+  const goal = _goals.find((g) => g.tick <= intTick && g.tick > since);
+  if (goal) _showGoal(goal);
+  else if (intTick < _lastGoalTick || intTick > _lastGoalTick + 20) _endGoal();
   _lastGoalTick = intTick;
 });
 
-function _showGoalFx(ev) {
-  const side = ev.team === "team_a" ? "a" : "b";
-  goalFlash.className = `goal-flash ${side}`;
-  goalFlash.style.setProperty("--fx", side === "a" ? "82%" : "18%");
-  goalFlash.hidden = false;
-  // Re-trigger the CSS animation by removing+adding the class.
-  goalFlash.style.animation = "none"; void goalFlash.offsetWidth;
-  goalFlash.style.animation = "";
-  goalChyron.hidden = false;
-  goalChyron.querySelector(".word").className = `word ${side}`;
-  goalChyron.querySelector(".word").textContent = tr("match.goal");
-  goalChyron.querySelector(".sub").textContent = ev.label;
-  goalChyron.style.animation = "none"; void goalChyron.offsetWidth;
-  goalChyron.style.animation = "";
-  setTimeout(() => { goalFlash.hidden = true; goalChyron.hidden = true; }, 1900);
+const _bugRow = (team) => document.querySelector(`#score-bug .bug-row.${team === "team_a" ? "a" : "b"}`);
+function _endGoal() { for (const team of ["team_a", "team_b"]) _bugRow(team).classList.remove("scored"); }
+
+function _showGoal(goal) {
+  _endGoal();
+  void _bugRow(goal.team).offsetWidth;      // start the change again
+  _bugRow(goal.team).classList.add("scored");
+  setTimeout(_endGoal, 5000);
+  _showCaption({
+    kind: "goal", man: _man(goal.scorer, goal.team, goal.slot),
+    what: tr(goal.penalty ? "goal.penalty" : "goal.scored", { minute: _matchMinute(goal.tick) }),
+    more: goal.assist && tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }),
+  }, GOAL_SHOW_MS);
 }
 
 // ── Stoppage notices (issue #246) ───────────────────────────────────
-// What stopped play, then what follows and for whom, on the pitch itself.
+// What stopped play, then what follows and for whom. Goals use the same place: one caption at a time.
 const STOP_SHOW_MS = 2600;
 const WHISTLE_HOLD_MS = 900;   // the taker is quick: hold so the notice is read
 const RESTART_NAMES = {
@@ -1704,6 +1718,7 @@ const RESTART_NAMES = {
 };
 let _stops = [];
 let _stopTimer = 0;
+let _captionUntil = 0;         // substitutions wait for the end of the caption before them
 let _lastStopTick = -1;
 
 function _indexStops(ticks) {
@@ -1714,27 +1729,31 @@ function _indexStops(ticks) {
       const d = a.details || {};
       const next = RESTART_NAMES[d.restart_type];
       if (!next || !d.restart_team) continue;
-      const stop = { tick: t.tick, team: d.restart_team, next, what: "", who: "", card: null, whistle: true,
+      const stop = { tick: t.tick, team: d.restart_team, next, what: "", more: "", who: null, cards: [], whistle: true,
         spot: d.restart_spot || d.position };
+      const about = (slot) => { stop.slot = slot; stop.who = slot && _occupant(slot, t.tick); };
       _labelTick = t.tick;
       if (d.foul) {
+        about(d.offender_id);
         const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
-        stop.what = tr("stop.foul");
-        stop.who = offence ? tr("stop.on", { who: _label(d.offender_id), on: _label(offence.details.fouled_player) }) : _label(d.offender_id);
-        stop.card = d.card || null;
-        if (d.sent_off) stop.who = tr("stop.sent_off", { who: stop.who });
+        stop.what = offence ? tr("stop.foul_on", { on: _playerNames[_occupant(offence.details.fouled_player, t.tick)] || _label(offence.details.fouled_player) }) : tr("stop.foul");
+        stop.sentOff = !!d.sent_off || d.card === "red";
+        // Sent off with a yellow card: it was his second.
+        if (d.card === "yellow") stop.cards.push("yellow");
+        if (stop.sentOff) stop.cards.push("red");
+        if (stop.sentOff) stop.more = tr("stop.sent_off");
       } else if (d.offside) {
         stop.what = tr("stop.offside");
-        stop.who = _label(d.offender_id);
+        about(d.offender_id);
       } else if (d.out_of_bounds) {
         stop.what = tr(d.over_bar ? "stop.over_bar" : "stop.out");
         stop.whistle = false;
       } else if (d.held_too_long) {
         stop.what = tr("stop.held_too_long");
-        stop.who = _label(d.held_too_long);
+        about(d.held_too_long);
       } else if (d.injury_stoppage) {
         stop.what = tr("stop.injury");
-        stop.who = _label(d.injured_player);
+        about(d.injured_player);
       } else continue;
       _stops.push(stop);
     }
@@ -1745,29 +1764,40 @@ window.addEventListener("renderer:tickChanged", () => {
   const now = Math.floor(currentTick);
   // As with goals, stoppages that a jump along the timeline skips stay silent.
   const since = Math.max(_lastStopTick, now - 20);
-  const stop = _stops.findLast((s) => s.tick <= now && s.tick > since);
+  const stop = _stops.findLast((s) => s.tick <= now && s.tick > since && !_goalTicks.has(s.tick));
   if (stop) _showStop(stop);
   else if (now < _lastStopTick || now > _lastStopTick + 20) stopNotice.hidden = true;
+  if (now !== _lastStopTick) _showReds(now);
   _lastStopTick = now;
 });
 
+/** A small red card beside a team for every man it has lost. */
+function _showReds(now) {
+  for (const team of ["team_a", "team_b"]) {
+    const off = _stops.filter((s) => s.sentOff && s.tick <= now && String(s.slot).startsWith(team)).length;
+    Broadcast.dismissals(_bugRow(team).querySelector(".reds"), off, tr("bug.sent_off", { n: off }));
+  }
+}
+
 function _showStop(stop) {
-  const side = stop.team === "team_a" ? "a" : "b";
-  stopNotice.querySelector(".what").textContent = stop.what;
-  stopNotice.querySelector(".who").textContent = stop.who;
-  const card = stopNotice.querySelector(".card");
-  card.hidden = !stop.card;
-  card.className = `card ${stop.card || ""}`;
-  card.setAttribute("aria-label", stop.card ? tr(stop.card === "red" ? "event.red_card" : "event.yellow_card") : "");
-  stopNotice.querySelector(".next").className = `next ${side}`;
-  stopNotice.querySelector(".restart").textContent = tr(stop.next);
-  stopNotice.querySelector(".team").textContent = (side === "a" ? teamAName : teamBName).textContent;
-  // Flat view: stay off the half of the pitch where play stopped.
-  stopNotice.classList.toggle("low", !_view3D && !!stop.spot && stop.spot[1] < FIELD_H / 2);
-  stopNotice.hidden = false;
-  stopNotice.getAnimations({ subtree: true }).forEach((an) => { an.cancel(); an.play(); });
+  const team = String(stop.slot).slice(0, 6);
+  _showCaption({
+    man: stop.who && _kits[team] ? _man(stop.who, team, stop.slot) : null,
+    what: stop.what, more: stop.more,
+    cards: stop.cards.map((color) => ({ color, text: tr(`stop.card.${color}`) })),
+    next: { text: tr(stop.next), team: _teamName(stop.team), kit: _kits[stop.team] },
+  }, STOP_SHOW_MS, stop.spot);
+}
+
+function _showCaption(content, ms, spot) {
+  // Flat view: stay off the corner of the pitch where play stopped.
+  captions.classList.toggle("right", !_view3D && !!spot && spot[1] > FIELD_H / 2 && spot[0] < FIELD_W / 2);
+  captions.classList.toggle("beside-map", _radar);
+  Broadcast.caption(stopNotice, content);
+  _captionUntil = performance.now() + ms;
+  stopNotice.getAnimations().forEach((an) => { an.cancel(); an.play(); });
   clearTimeout(_stopTimer);
-  _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, STOP_SHOW_MS);
+  _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, ms);
 }
 
 // ── Substitutions: who goes and who comes ───────────────────────────
@@ -1780,24 +1810,19 @@ window.addEventListener("renderer:tickChanged", () => {
   const now = Math.floor(currentTick), since = Math.max(_lastSubTick, now - 20);
   const made = _substitutions.filter((s) => s.tick <= now && s.tick > since);
   if (made.length) _showSubs(made);
-  else if (now < _lastSubTick || now > _lastSubTick + 20) subNotice.hidden = true;
+  else if (now < _lastSubTick || now > _lastSubTick + 20) { clearTimeout(_subTimer); subNotice.hidden = true; }
   _lastSubTick = now;
 });
 
 function _showSubs(made) {
-  subNotice.replaceChildren();
-  for (const team of ["team_a", "team_b"]) {
-    const his = made.filter((s) => s.team === team);
-    if (!his.length) continue;
-    const card = document.createElement("div");
-    card.className = `subs ${team === "team_a" ? "a" : "b"}`;
-    const add = (cls, text) => { const el = document.createElement("div"); el.className = cls; el.textContent = text; card.appendChild(el); };
-    add("team", `${tr("stop.substitution")} · ${(team === "team_a" ? teamAName : teamBName).textContent}`);
-    for (const s of his) { add("on", `▲ ${_playerLabels[s.on] || s.on}`); add("off", `▼ ${_playerLabels[s.off] || s.off}`); }
-    subNotice.appendChild(card);
-  }
-  subNotice.hidden = false;
   clearTimeout(_subTimer);
+  const wait = stopNotice.hidden ? 0 : _captionUntil - performance.now();
+  if (wait > 0) { _subTimer = setTimeout(() => _showSubs(made), wait + 50); return; }
+  captions.classList.toggle("beside-map", _radar);
+  Broadcast.changes(subNotice, ["team_a", "team_b"].map((team) => ({
+    title: tr("stop.substitution"), team: _teamName(team), kit: _kits[team],
+    men: made.filter((s) => s.team === team).map((s) => ({ on: _man(s.on, team), off: _man(s.off, team) })),
+  })).filter(({ men }) => men.length));
   _subTimer = setTimeout(() => { subNotice.hidden = true; }, SUB_SHOW_MS);
 }
 
@@ -1841,13 +1866,23 @@ function _figuresUntil(tick) {
   return sum;
 }
 
+/** "Rex 23', 61'; Leo 80'" */
+function _scorers(team, tick) {
+  const men = new Map();
+  for (const g of _goals) {
+    if (g.team === team && g.tick <= tick) men.set(g.scorer, [...(men.get(g.scorer) || []), _matchMinute(g.tick)]);
+  }
+  return [...men].map(([who, minutes]) => `${_playerNames[who] || _playerLabels[who] || ""} ${minutes.join(", ")}`).join("; ");
+}
+
 function _showBreak(kind, tick) {
   const at = realTickToIdx.get(tick) ?? allTicks.findLastIndex((t) => t.tick <= tick);
   const score = allTicks[at]?.score || { team_a: 0, team_b: 0 }, sum = _figuresUntil(tick);
-  breakNotice.querySelector(".what").textContent = tr(`event.${kind}`);
+  breakNotice.querySelector(".headline").textContent = tr(`bug.${kind}`);
   for (const [side, team, name] of [["a", "team_a", teamAName], ["b", "team_b", teamBName]]) {
     breakNotice.querySelector(`.team.${side}`).textContent = name.textContent;
     breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
+    breakNotice.querySelector(`.scorers.${side}`).textContent = _scorers(team, tick);
   }
   const rows = breakNotice.querySelector(".figures");
   rows.replaceChildren();
@@ -1865,6 +1900,82 @@ function _showBreak(kind, tick) {
 window.addEventListener("renderer:tickChanged", () => {
   if (Math.floor(currentTick) !== _breakAt) { breakNotice.hidden = true; _breakAt = -1; }
 });
+
+// ── Line-ups before the kick-off ────────────────────────────────────
+// Shown when a match opens. They go away with a click, as soon as the match is played or somebody
+// goes to another moment, and by themselves; the button brings them back at any time.
+const LINEUP_SHOW_MS = 15000;
+const lineup = document.getElementById("lineup");
+const lineupButton = document.getElementById("lineup-toggle");
+let _teams = null, _strategies = null;       // as in meta.json
+let _lineupTimer = 0;
+let _lineupAt = null;        // the tick it opened at by itself; null: somebody asked for it
+
+/** What the coach chose, where the recording says it: style of play and up to three settings. */
+function _howTheyPlay(strategy) {
+  const tactic = strategy?.tactic || {}, plain = (word) => String(word).replace(/_/g, " ");
+  return [
+    ...(tactic.style ? [Lang.or(`tactic.style.${tactic.style}`, plain(tactic.style))] : []),
+    ...Object.entries(tactic.settings || {}).map(([name, value]) => tr("lineup.setting", {
+      name: Lang.or(`tactic.team.${name}.label`, plain(name)), value: Lang.or(`tactic.team.${name}.option.${value}`, plain(value)) })),
+    _strategyText(strategy),
+  ].filter(Boolean);
+}
+
+function _showLineup(byItself) {
+  const rosters = ["team_a", "team_b"].map((side) => { const t = _teams?.[side]; return Array.isArray(t) ? t : t?.roster || []; });
+  lineupButton.hidden = !rosters.every((roster) => roster.length);
+  if (lineupButton.hidden || byItself && playing) return;
+  const title = _matchTitle(_matchId);
+  lineup.replaceChildren();
+  Broadcast.lineup(lineup, {
+    title: tr("lineup.title"), subtitle: title === _matchId ? "" : title, play: tr("lineup.play"), close: tr("lineup.close"),
+    teams: ["team_a", "team_b"].map((side, i) => {
+      const players = rosters[i].map((p) => ({ name: _playerNames[p.player_id] || "", no: p.number, role: p.role }));
+      const { name: formation, places } = Broadcast.formationOf(players, _strategies?.[side]?.tactic);
+      return { name: _teamName(side), formation, note: _howTheyPlay(_strategies?.[side]), places, players,
+        kit: _kits[side], keeper: { shirt: _kits[side].gk, ink: _inkOn(_kits[side].gk) } };
+    }),
+  });
+  lineup.hidden = false;
+  lineupButton.setAttribute("aria-pressed", "true");
+  _lineupAt = byItself ? currentTick : null;
+  clearTimeout(_lineupTimer);
+  if (byItself) _lineupTimer = setTimeout(_lineupOver, LINEUP_SHOW_MS);
+}
+
+// Somebody is still reading it: stay.
+function _lineupOver() {
+  if (lineup.matches(":hover, :focus-within")) _lineupTimer = setTimeout(_lineupOver, 3000);
+  else _hideLineup();
+}
+
+function _hideLineup() {
+  if (lineup.hidden) return;
+  clearTimeout(_lineupTimer);
+  const back = !!lineup.querySelector(":focus-visible");     // for the keyboard only
+  lineup.hidden = true;
+  lineupButton.setAttribute("aria-pressed", "false");
+  if (back) playPauseBtn.focus();
+}
+
+lineup.addEventListener("click", (e) => {
+  _hideLineup();
+  if (e.target.closest(".lineup-play") && !playing) playPauseBtn.click();
+});
+lineupButton.addEventListener("click", () => (lineup.hidden ? _showLineup(false) : _hideLineup()));
+window.addEventListener("renderer:tickChanged", () => { if (_lineupAt !== null && currentTick !== _lineupAt) _hideLineup(); });
+
+// ── The controls on the picture ─────────────────────────────────────
+// While the match plays and the pointer rests they fade, so that nothing covers the picture.
+const pitchWrap = document.querySelector(".pitch-wrap");
+let _controlsTimer = 0;
+function _wakeControls() {
+  pitchWrap.classList.remove("quiet");
+  clearTimeout(_controlsTimer);
+  _controlsTimer = setTimeout(() => { if (playing) pitchWrap.classList.add("quiet"); }, 3500);
+}
+for (const kind of ["pointermove", "pointerdown", "focusin"]) pitchWrap.addEventListener(kind, _wakeControls);
 
 // ── Marks on the timeline ───────────────────────────────────────────
 // Goals and cards of the home team above the bar, of the away team below it, and half-time.
@@ -1994,7 +2105,8 @@ async function _pollMatchStatus(matchId) {
       if (status.team_names) {
         _setTeamDisplayNames({ team_a: { name: status.team_names.team_a }, team_b: { name: status.team_names.team_b } });
       }
-      _showWaiting(tr("match.playing"), tr("match.so_far", { time: _elapsed(status.elapsed_sec) }),
+      const teams = status.team_names ? tr("matches.versus", { a: _teamADisplay, b: _teamBDisplay }) : "";
+      _showWaiting(tr("match.playing"), [teams, tr("match.so_far", { time: _elapsed(status.elapsed_sec) })].filter(Boolean).join(tr("list.comma")),
         tr("match.playing_hint"), true);
     } else if (status && ++unknown > 1) {
       // A match in progress ends with the server, so nothing more will come.
@@ -2004,6 +2116,9 @@ async function _pollMatchStatus(matchId) {
     await new Promise(r => setTimeout(r, POLL_MS));
   }
 }
+
+// A mark under the score as long as the match has no end.
+function _showState(key) { document.getElementById("match-state").textContent = key ? tr(key) : ""; }
 
 // The rest of a match that is being played. The viewer may be anywhere in it: playback,
 // place and feed stay as they are, only the end of the timeline moves.
@@ -2038,7 +2153,7 @@ async function _follow(matchId, recording, more) {
     silent = grown || state === "running" ? 0 : silent + 1;
   }
   _following = false;
-  document.getElementById("match-state").textContent = tr(document.getElementById("stats-toggle").disabled ? "match.cut_off" : "match.replay");
+  _showState(document.getElementById("stats-toggle").disabled ? "match.cut_off" : null);
 }
 
 // Timeline and events of the ticks read so far; `meta` is there when the match is over.
@@ -2089,8 +2204,7 @@ async function bootstrap() {
         : _deriveSeed(_matchId);
       matchTitle.textContent = _matchTitle(_matchId);
       matchTitle.title = _matchId;
-      bugSeed.textContent = _seed;
-      document.getElementById("match-state").textContent = tr(meta.final_score ? "match.replay" : "match.live");
+      _showState(meta.final_score ? null : "match.live");
       if (meta.final_score) {
         scoreTeamA.textContent = meta.final_score.team_a;
         scoreTeamB.textContent = meta.final_score.team_b;
@@ -2126,9 +2240,7 @@ async function bootstrap() {
       // match those matches' actual pitch.
       canvas.style.visibility = "visible";
       _showConditions();
-      for (const [el, side] of [[teamAModel, "team_a"], [teamBModel, "team_b"]]) {
-        el.textContent = el.title = _strategyText(meta.strategies?.[side]);
-      }
+      [_teams, _strategies] = [meta.teams, meta.strategies];
     } else {
       _showWaiting(tr("match.load_failed"), _activeMatchIdFromHash());
     }
@@ -2164,6 +2276,7 @@ async function bootstrap() {
   // Build event rows BEFORE first paint so goal markers appear.
   _setLevel("all");
   seekToTick(firstRealTick);
+  _showLineup(true);
   if (meta.in_progress) _follow(matchId, recording, more);
 }
 
@@ -2227,23 +2340,27 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _playerNames = {};
   _substitutions = [];
   _scene = [];
-  _lastSubTick = -1;
-  subNotice.hidden = true;
+  _lastSubTick = _lastStopTick = _lastGoalTick = -1;
+  _goals = [];
+  _stops = [];
+  _teams = _strategies = null;
+  subNotice.hidden = stopNotice.hidden = true;
+  _endGoal();
+  _showReds(-1);
+  _hideLineup();
+  lineupButton.hidden = true;
 
-  // Reset chyron + scoreboard text to the initial loading state.
+  // Reset the texts of the score to the initial loading state.
   matchTitle.textContent = tr("match.loading");
-  bugSeed.textContent = "—";
   scoreTeamA.textContent = "—";
   scoreTeamB.textContent = "—";
   _setTeamDisplayNames(null);
   teamAName.textContent = teamBName.textContent = "—";
   sbMatch.textContent = "";
-  document.getElementById("match-state").textContent = "";
-  teamAModel.textContent = teamBModel.textContent = "";
+  _showState(null);
   if (clockCur)    clockCur.textContent    = "00:00";
-  if (clockTot)    clockTot.textContent    = "00:00";
-  if (bugPossession) bugPossession.textContent = "—";
-  if (bugCarrier)    bugCarrier.textContent    = "—";
+  bugPeriod.textContent = bugAdded.textContent = onTheBall.textContent = "";
+  bugAdded.hidden = true;
 
   // Reset scrubber visual state.
   if (scrubFill)    scrubFill.style.width   = "0%";
