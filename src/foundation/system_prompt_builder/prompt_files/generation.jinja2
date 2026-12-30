@@ -1,4 +1,4 @@
-{# version: 2.31 #}
+{# version: 2.32 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Python function called decide(), which
@@ -187,7 +187,8 @@ WHAT WORKS (measured over hundreds of simulated matches):
     A header inside 9 scores one time in four.
   - FIRST TOUCH: Move(dx, dy, speed, touch=action)
     says what he does with a loose ball that reaches him: a Shoot heads a high
-    ball at the goal (angle and height choose the spot), a Pass heads it to a place, a Clear
+    ball at the goal and hits a low one first time (angle and height choose the spot; harder to
+    place than after control, but nobody gets in the way), a Pass heads it to a place, a Clear
     knocks it away at once, high or low. Without it he heads at goal when near
     it, away in front of his own, else to the nearest team-mate; a low ball in
     front of his own goal he puts behind when an opponent is close.

@@ -111,10 +111,20 @@ class TestWalkInRestart:
         for _ in range(200):
             if math.hypot(x, y) >= 9.15:
                 break
-            step = way_out(x, y, home)
+            step = way_out(x, y, (home * 50.0, 0.0))
             x, y = x + 0.5 * step[0], y + 0.5 * step[1]
         assert math.hypot(x, y) >= 9.15
         assert x * home >= min(dx * home, 0.0) - 3.0
+
+    def test_at_the_corner_flag_nobody_is_sent_into_the_corner(self):
+        """Free kick 7 m from the goal line and 1 m from the touchline: he leaves towards his goal, along the line."""
+        x, y = -2.0, -1.0                       # from the ball: between it and the corner flag
+        for _ in range(60):
+            step = way_out(x, y, (-7.0, 33.0))
+            x, y = max(-7.0, x + 0.4 * step[0]), max(-1.0, y + 0.4 * step[1])
+            if math.hypot(x, y) >= 9.15:
+                break
+        assert math.hypot(x, y) >= 9.15 and y > 5.0
 
     def test_time_limit_places_the_taker(self, build):
         gsm, are, _ = build(restart_walk_max_ticks=3)

@@ -521,6 +521,28 @@ def test_the_full_back_takes_the_throw_in_and_others_come():
     assert towards >= 3
 
 
+def test_one_man_comes_short_now_and_then():
+    """The nearest man in front of the ball comes towards it when a team-mate has just got it: now and then, not every time."""
+    ours = [(10, 34), (45, 8), (32, 26), (32, 42), (45, 60), (62, 38), (44, 34), (58, 50), (72, 10), (76, 36), (72, 58)]
+    theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (66, 52), (66, 42), (67, 32), (66, 14), (52, 28), (52, 44)]
+    came = 0
+    for start in range(100, 2500, 60):
+        moves = [a for a in _one_man(5, ours, theirs, (44.0, 34.0), "team_a_6", ticks=3, start=start) if type(a).__name__ == "Move"]
+        came += any(a.dx < -0.8 and a.speed > 0.6 for a in moves)
+    assert 3 <= came <= 20
+
+
+def test_two_men_attack_the_posts_when_the_ball_is_wide():
+    """One runs to the near post, the other to the far one, when the man out there is about to cross."""
+    ours = [(20, 34), (75, 12), (50, 26), (50, 42), (65, 58), (76, 40), (72, 30), (74, 26), (88, 8), (86, 31), (85, 48)]
+    theirs = [(103, 34), (94, 38), (94, 30), (94, 44), (90, 9), (84, 38), (82, 30), (82, 46), (80, 14), (60, 30), (60, 42)]
+    for me, post in ((9, 30.6), (10, 39.6)):
+        last = _one_man(me, ours, theirs, (88.0, 8.0), "team_a_8", ticks=25)[-1]
+        x, y = ours[me]
+        assert type(last).__name__ == "Move" and last.dx > 0.5 and last.speed > 0.6
+        assert last.dy * (post - y) > 0 or abs(post - y) < 1.0
+
+
 def test_a_wide_man_does_not_run_to_the_corner_flag():
     """Level with the box, with team-mates in it and room to kick, he crosses."""
     ours = [(20, 34), (75, 12), (55, 26), (55, 42), (65, 58), (86, 40), (75, 30), (78, 44), (90, 9), (95, 32), (94, 44)]
