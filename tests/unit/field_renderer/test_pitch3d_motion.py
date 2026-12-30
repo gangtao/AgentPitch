@@ -298,3 +298,53 @@ def test_a_dribbler_swerves_and_takes_the_ball_past_on_the_other_side(side):
     assert before["players"]["team_a_9"]["pose"]["sway"] * side > 0.1, "towards the man first"
     assert past["players"]["team_a_9"]["pose"]["sway"] * side < -0.1
     assert (past["ball"][1] - 30.0) * side < -0.2
+
+
+def _played(ticks, start, end, ball, look):
+    """`look(frame, bone)` at every quarter of a tick; `bone(pid, name, point)` is where a point of the figure is drawn."""
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + FIGURE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    return json.loads(context.eval("""(() => {
+        const ticks = %s, out = new Float32Array(window.Scene3D.BONES.length * 12), result = [], ball = %s, look = %s;
+        for (let t = %f; t < %f; t += 0.25) {
+          const i = Math.floor(t), f = motion.frame(ticks, i, t %% 1, ball(t), null);
+          result.push(look(f, (pid, name, point) => {
+            const p = f.players[pid], k = window.Scene3D.BONES.indexOf(name) * 12;
+            window.Scene3D.skeleton({ x: p.x, y: p.y, tall: 1.8, pose: p.pose }, out);
+            return [0, 1, 2].map((r) => out[k + r * 4] * point[0] + out[k + r * 4 + 1] * point[1] + out[k + r * 4 + 2] * point[2] + out[k + r * 4 + 3]);
+          }));
+        }
+        return JSON.stringify(result); })()""" % (json.dumps(ticks), ball, look, start, end)))
+
+
+def test_his_feet_stay_put_while_he_slows_down_and_turns():
+    """A real run is never even: the steps are worked out again for the place where the foot came down."""
+    x, speed, ticks = 40.0, 0.35, []
+    for n in range(80):
+        speed = 0.35 if n < 30 else max(0.1, speed - 0.02)
+        x += speed
+        ticks.append(_tick(n, x, ball=(50.0, 30.0 + 0.4 * (n - 40))))
+        del ticks[-1]["player_positions"]["team_b_4"]
+    feet = _played(ticks, 10, 70, "(t) => [50, 30 + 0.4 * (t - 40), 0]",
+                   '(f, bone) => ["L", "R"].map((s) => bone("team_a_9", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.01]))')
+    slides = sorted(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 * 40
+                    for one, two in zip(feet, feet[1:]) for a, b in zip(one, two) if a[2] < 0.02 and b[2] < 0.02)
+    assert slides[len(slides) // 2] < 0.15, "metres per second over the grass"
+
+
+def test_two_bodies_are_not_drawn_in_each_other():
+    ticks = [{**_tick(n, 40.0), "player_positions": {"team_a_9": [40.0, 30.0], "team_b_4": [40.1, 30.05]}} for n in range(40)]
+    apart = _played(ticks, 10, 30, "() => [45, 30, 0]", "(f) => Math.hypot(f.players.team_a_9.x - f.players.team_b_4.x, f.players.team_a_9.y - f.players.team_b_4.y)")
+    assert min(apart[8:]) > 0.22, "chest to back"
+
+
+@pytest.mark.parametrize("landing", [[48.0, 30.0], [80.0, 36.0]])
+def test_the_boot_is_at_the_ball_when_it_is_kicked(landing):
+    ticks = [_tick(n, 40.0, ball=(40.35, 30.0)) for n in range(40)]
+    ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=landing)]
+    boots = _played(ticks, 10, 20.2, "() => [40.35, 30, 0]", """(f, bone) => ["L", "R"].map((s) => Math.min(...[[0.02, 0.05], [0.10, 0.05]].map(([x, z], n) => {
+        const at = bone("team_a_9", n ? "toe" + s : "foot" + s, [x, s === "L" ? -0.095 : 0.095, z]);
+        return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1], at[2] - f.ball[2] - 0.11); })))""")
+    kicks = 0 if boots[-1][0] < boots[-1][1] else 1
+    assert boots[-1][kicks] < 0.22, "metres from the middle of the ball, which has a radius of 0.11"
+    assert max(b[kicks] for b in boots[-12:]) > 0.55, "after a backswing"

@@ -35,7 +35,8 @@ window.Scene3D = (function () {
 
   function bodyMesh() {
     const pos = [], bone = [], weight = [], kind = [], index = [];
-    // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back }.
+    // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back,
+    // slope: how much lower the front is, wave: folds of loose cloth }.
     // `axis` "z": rings lie flat; "x": they stand upright, as along a shoe. Between two rings
     // `fine` more are put in on a smooth curve.
     function tube(rings, around, fine, { axis = "z", square = 2, caps = [true, true], hard = false } = {}) {
@@ -49,7 +50,7 @@ window.Scene3D = (function () {
           for (const [name, much] of Object.entries(p1.w)) w[name] = (w[name] || 0) + much * (1 - t);
           for (const [name, much] of Object.entries(p2.w)) w[name] = (w[name] || 0) + much * t;
           list.push({ at: [0, 1, 2].map((n) => val((p) => p.at[n])), a: Math.max(0.001, val((p) => p.a)), b: Math.max(0.001, val((p) => p.b)),
-                      back: val((p) => p.back || 0), w, m: p1.m });
+                      back: val((p) => p.back || 0), slope: val((p) => p.slope || 0), wave: val((p) => p.wave || 0), w, m: p1.m });
         }
         // Where the material changes the ring is there twice, so that the border is a clean line.
         if (p2.m !== p1.m) list.push(Object.assign({ back: 0 }, p2, { m: p1.m }));
@@ -67,8 +68,8 @@ window.Scene3D = (function () {
           const t = 2 * Math.PI * k / around, c = Math.cos(t), s = Math.sin(t);
           const pc = Math.sign(c) * Math.abs(c) ** (2 / square), ps = Math.sign(s) * Math.abs(s) ** (2 / square);
           // `back` makes the rear half deeper than the front, like a calf.
-          const depth = r.a * (c < 0 ? 1 + r.back : 1);
-          put(axis === "z" ? [r.at[0] + pc * depth, r.at[1] + ps * r.b, r.at[2]] : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
+          const fold = 1 + (r.wave || 0) * (Math.sin(5 * t + 1) + 0.6 * Math.sin(8 * t + 4 * r.at[2] * 9)), depth = r.a * (c < 0 ? 1 + r.back : 1) * fold;
+          put(axis === "z" ? [r.at[0] + pc * depth, r.at[1] + ps * r.b * fold, r.at[2] - (r.slope || 0) * pc * depth] : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
         }
       }
       // Which way round the corners go so that every face looks outwards
@@ -91,52 +92,56 @@ window.Scene3D = (function () {
     // Shirt: broad at the shoulders, hanging loosely over the shorts.
     const P = { pelvis: 1 }, PS = { pelvis: 0.5, spine: 0.5 }, S = { spine: 1 }, SC = { spine: 0.5, chest: 0.5 }, C = { chest: 1 };
     tube([
-      { at: [0.004, 0, 0.925], a: 0.122, b: 0.172, w: P, m: SHIRT },
-      { at: [0.006, 0, 0.918], a: 0.136, b: 0.188, w: P, m: SHIRT },
-      { at: [0.006, 0, 0.955], a: 0.133, b: 0.184, w: P, m: SHIRT },
-      { at: [0.004, 0, 1.02], a: 0.123, b: 0.172, w: PS, m: SHIRT },
-      { at: [0.004, 0, 1.09], a: 0.116, b: 0.164, w: S, m: SHIRT },
-      { at: [0.006, 0, 1.18], a: 0.122, b: 0.175, w: SC, m: SHIRT },
-      { at: [0.008, 0, 1.28], a: 0.134, b: 0.193, w: C, m: SHIRT },
-      { at: [0.004, 0, 1.36], a: 0.135, b: 0.200, w: C, m: SHIRT },
-      { at: [-0.004, 0, 1.42], a: 0.122, b: 0.208, w: C, m: SHIRT },
-      { at: [-0.012, 0, 1.465], a: 0.098, b: 0.178, w: C, m: SHIRT },
-      { at: [-0.014, 0, 1.497], a: 0.078, b: 0.108, w: C, m: SHIRT },
-      { at: [-0.010, 0, 1.512], a: 0.070, b: 0.080, w: C, m: TRIM },
-      { at: [-0.006, 0, 1.532], a: 0.067, b: 0.072, w: C, m: TRIM },
-    ], 24, 2, { square: 2.35, caps: [false, false] });
+      { at: [0.004, 0, 0.915], a: 0.118, b: 0.163, w: P, m: SHIRT, wave: 0.02, back: 0.08 },
+      { at: [0.006, 0, 0.900], a: 0.147, b: 0.186, w: P, m: SHIRT, wave: 0.025, back: 0.08 },
+      { at: [0.006, 0, 0.945], a: 0.143, b: 0.181, w: P, m: SHIRT, wave: 0.02, back: 0.06 },
+      { at: [0.004, 0, 1.02], a: 0.125, b: 0.163, w: PS, m: SHIRT, wave: 0.012 },
+      { at: [0.004, 0, 1.09], a: 0.114, b: 0.157, w: S, m: SHIRT, wave: 0.006 },
+      { at: [0.006, 0, 1.18], a: 0.121, b: 0.173, w: SC, m: SHIRT },
+      { at: [0.010, 0, 1.28], a: 0.134, b: 0.190, w: C, m: SHIRT },
+      { at: [0.004, 0, 1.36], a: 0.133, b: 0.199, w: C, m: SHIRT },
+      { at: [-0.006, 0, 1.415], a: 0.119, b: 0.200, w: C, m: SHIRT },
+      { at: [-0.012, 0, 1.455], a: 0.098, b: 0.170, w: C, m: SHIRT, slope: 0.05 },
+      { at: [-0.014, 0, 1.483], a: 0.082, b: 0.118, w: C, m: SHIRT, slope: 0.15 },
+      { at: [-0.012, 0, 1.499], a: 0.075, b: 0.086, w: C, m: TRIM, slope: 0.28 },
+      { at: [-0.010, 0, 1.510], a: 0.070, b: 0.076, w: C, m: TRIM, slope: 0.32 },
+      { at: [-0.010, 0, 1.500], a: 0.060, b: 0.064, w: C, m: TRIM, slope: 0.32 },
+    ], 28, 2, { square: 2.3, caps: [false, false] });
     // Neck and head: jaw, cheeks, brow, crown.
     const H = { head: 1 }, N = { chest: 0.5, head: 0.5 };
     tube([
-      { at: [-0.014, 0, 1.47], a: 0.062, b: 0.072, w: C, m: SKIN },
-      { at: [-0.010, 0, 1.53], a: 0.058, b: 0.062, w: N, m: SKIN },
-      { at: [-0.004, 0, 1.60], a: 0.060, b: 0.059, w: H, m: SKIN },
+      { at: [-0.016, 0, 1.462], a: 0.070, b: 0.094, w: C, m: SKIN },
+      { at: [-0.014, 0, 1.495], a: 0.063, b: 0.073, w: C, m: SKIN },
+      { at: [-0.010, 0, 1.535], a: 0.060, b: 0.063, w: N, m: SKIN },
+      { at: [-0.008, 0, 1.61], a: 0.064, b: 0.061, w: H, m: SKIN },
     ], 14, 2, { caps: [false, false] });
     tube([
-      { at: [0.052, 0, 1.566], a: 0.016, b: 0.018, w: H, m: SKIN },
-      { at: [0.040, 0, 1.576], a: 0.048, b: 0.046, w: H, m: SKIN },
-      { at: [0.022, 0, 1.605], a: 0.075, b: 0.064, w: H, m: SKIN },
-      { at: [0.012, 0, 1.640], a: 0.087, b: 0.0715, w: H, m: SKIN },
-      { at: [0.006, 0, 1.680], a: 0.092, b: 0.074, w: H, m: SKIN },
-      { at: [0.000, 0, 1.720], a: 0.097, b: 0.0765, w: H, m: SKIN },
+      { at: [0.054, 0, 1.566], a: 0.014, b: 0.016, w: H, m: SKIN },
+      { at: [0.044, 0, 1.574], a: 0.041, b: 0.038, w: H, m: SKIN },
+      { at: [0.026, 0, 1.600], a: 0.069, b: 0.058, w: H, m: SKIN },
+      { at: [0.012, 0, 1.634], a: 0.085, b: 0.0685, w: H, m: SKIN },
+      { at: [0.006, 0, 1.668], a: 0.091, b: 0.0735, w: H, m: SKIN },
+      { at: [0.000, 0, 1.690], a: 0.0935, b: 0.0735, w: H, m: SKIN },
+      { at: [0.000, 0, 1.722], a: 0.096, b: 0.0755, w: H, m: SKIN },
       { at: [-0.004, 0, 1.755], a: 0.093, b: 0.074, w: H, m: SKIN },
       { at: [-0.006, 0, 1.783], a: 0.074, b: 0.060, w: H, m: SKIN },
       { at: [-0.006, 0, 1.798], a: 0.040, b: 0.034, w: H, m: SKIN },
       { at: [-0.006, 0, 1.802], a: 0.004, b: 0.004, w: H, m: SKIN },
-    ], 20, 2, { square: 2.15 });
+    ], 22, 2, { square: 2.15 });
     // Nose
     tube([
-      { at: [0.094, 0, 1.640], a: 0.004, b: 0.006, w: H, m: SKIN },
-      { at: [0.098, 0, 1.648], a: 0.017, b: 0.016, w: H, m: SKIN },
-      { at: [0.096, 0, 1.665], a: 0.012, b: 0.010, w: H, m: SKIN },
-      { at: [0.090, 0, 1.690], a: 0.007, b: 0.007, w: H, m: SKIN },
+      { at: [0.090, 0, 1.640], a: 0.004, b: 0.007, w: H, m: SKIN },
+      { at: [0.093, 0, 1.647], a: 0.016, b: 0.0145, w: H, m: SKIN },
+      { at: [0.092, 0, 1.660], a: 0.013, b: 0.0095, w: H, m: SKIN },
+      { at: [0.088, 0, 1.690], a: 0.007, b: 0.007, w: H, m: SKIN },
     ], 8, 2);
     // Hair lies over the skull; the shader lifts it by the length of the hair.
     tube([
-      { at: [-0.040, 0, 1.618], a: 0.030, b: 0.052, w: H, m: HAIR },
-      { at: [-0.034, 0, 1.650], a: 0.052, b: 0.0705, w: H, m: HAIR },
-      { at: [-0.028, 0, 1.690], a: 0.068, b: 0.0775, w: H, m: HAIR },
-      { at: [-0.008, 0, 1.728], a: 0.092, b: 0.0795, w: H, m: HAIR },
+      { at: [-0.030, 0, 1.612], a: 0.040, b: 0.050, w: H, m: HAIR },
+      { at: [-0.014, 0, 1.640], a: 0.063, b: 0.068, w: H, m: HAIR },
+      { at: [-0.006, 0, 1.670], a: 0.083, b: 0.0742, w: H, m: HAIR },
+      { at: [-0.002, 0, 1.700], a: 0.0935, b: 0.0755, w: H, m: HAIR },
+      { at: [-0.004, 0, 1.728], a: 0.0965, b: 0.0775, w: H, m: HAIR },
       { at: [-0.004, 0, 1.758], a: 0.0975, b: 0.0775, w: H, m: HAIR },
       { at: [-0.006, 0, 1.787], a: 0.079, b: 0.0635, w: H, m: HAIR },
       { at: [-0.006, 0, 1.803], a: 0.043, b: 0.036, w: H, m: HAIR },
@@ -144,50 +149,49 @@ window.Scene3D = (function () {
     ], 20, 2, { square: 2.15, caps: [false, true] });
     // Shorts: the seat
     tube([
-      { at: [0, 0, 0.80], a: 0.05, b: 0.05, w: P, m: SHORTS },
-      { at: [-0.004, 0, 0.83], a: 0.092, b: 0.130, w: P, m: SHORTS, back: 0.12 },
-      { at: [-0.004, 0, 0.88], a: 0.106, b: 0.160, w: P, m: SHORTS, back: 0.18 },
-      { at: [0, 0, 0.95], a: 0.104, b: 0.160, w: P, m: SHORTS, back: 0.08 },
-      { at: [0, 0, 1.02], a: 0.096, b: 0.148, w: P, m: SHORTS },
-    ], 20, 2, { square: 2.3 });
+      { at: [0, 0, 0.785], a: 0.05, b: 0.05, w: P, m: SHORTS },
+      { at: [-0.002, 0, 0.81], a: 0.098, b: 0.120, w: P, m: SHORTS, back: 0.06 },
+      { at: [-0.002, 0, 0.86], a: 0.108, b: 0.156, w: P, m: SHORTS, back: 0.12 },
+      { at: [0, 0, 0.93], a: 0.098, b: 0.150, w: P, m: SHORTS, back: 0.08 },
+      { at: [0, 0, 0.99], a: 0.090, b: 0.138, w: P, m: SHORTS },
+    ], 22, 2, { square: 2.3 });
 
     for (const [side, s] of [["L", -1], ["R", 1]]) {
-      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.6, pelvis: 0.4 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
+      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.45, pelvis: 0.55 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
       const T7 = { ["thigh" + side]: 0.82, ["shin" + side]: 0.18 }, L7 = { ["thigh" + side]: 0.15, ["shin" + side]: 0.85 };
       const L = { ["shin" + side]: 1 }, A = { ["shin" + side]: 0.5, ["foot" + side]: 0.5 }, F = { ["foot" + side]: 1 }, FT = { ["foot" + side]: 0.5, ["toe" + side]: 0.5 };
       const O = { ["toe" + side]: 1 }, y = s * HIP;
       // Leg: thigh, knee, calf. From the sock on it is a little thicker.
       tube([
-        { at: [0.008, y, 0.76], a: 0.080, b: 0.076, w: T, m: SKIN },
-        { at: [0.010, y, 0.70], a: 0.085, b: 0.080, w: T, m: SKIN, back: -0.05 },
-        { at: [0.010, y, 0.62], a: 0.073, b: 0.070, w: T, m: SKIN },
-        { at: [0.008, y, 0.565], a: 0.061, b: 0.060, w: T7, m: SKIN },
-        { at: [0.010, y, 0.52], a: 0.059, b: 0.057, w: K, m: SKIN, back: -0.12 },
-        { at: [0.004, y, 0.475], a: 0.050, b: 0.051, w: L7, m: SKIN },
-        { at: [0.000, y, 0.430], a: 0.049, b: 0.050, w: L, m: SKIN },
-      ], 14, 2, { caps: [false, false] });
+        { at: [0.008, y, 0.78], a: 0.088, b: 0.084, w: T, m: SKIN },
+        { at: [0.012, y, 0.70], a: 0.090, b: 0.086, w: T, m: SKIN, back: -0.08 },
+        { at: [0.012, y, 0.63], a: 0.079, b: 0.076, w: T, m: SKIN, back: -0.05 },
+        { at: [0.010, y, 0.575], a: 0.066, b: 0.064, w: T7, m: SKIN },
+        { at: [0.013, y, 0.525], a: 0.062, b: 0.059, w: K, m: SKIN, back: -0.12 },
+        { at: [0.006, y, 0.480], a: 0.054, b: 0.055, w: L7, m: SKIN },
+        { at: [0.002, y, 0.430], a: 0.050, b: 0.051, w: L, m: SKIN },
+      ], 16, 2, { caps: [false, false] });
       tube([
-        { at: [0.000, y, 0.452], a: 0.047, b: 0.048, w: L, m: TRIM },
-        { at: [0.000, y, 0.458], a: 0.054, b: 0.055, w: L, m: TRIM },
-        { at: [0.000, y, 0.440], a: 0.056, b: 0.057, w: L, m: TRIM },
-        { at: [0.000, y, 0.425], a: 0.056, b: 0.057, w: L, m: SOCKS, back: 0.12 },
-        { at: [-0.002, y, 0.375], a: 0.056, b: 0.060, w: L, m: SOCKS, back: 0.36 },
-        { at: [-0.002, y, 0.320], a: 0.053, b: 0.057, w: L, m: SOCKS, back: 0.36 },
-        { at: [-0.002, y, 0.250], a: 0.048, b: 0.048, w: L, m: SOCKS, back: 0.14 },
-        { at: [-0.004, y, 0.170], a: 0.041, b: 0.039, w: L, m: SOCKS },
-        { at: [-0.006, y, 0.115], a: 0.040, b: 0.037, w: A, m: SOCKS },
+        { at: [0.003, y, 0.452], a: 0.046, b: 0.047, w: L, m: TRIM },
+        { at: [0.003, y, 0.464], a: 0.0585, b: 0.0590, w: L, m: TRIM },
+        { at: [0.002, y, 0.440], a: 0.0565, b: 0.0580, w: L, m: SOCKS, back: 0.08 },
+        { at: [-0.001, y, 0.385], a: 0.054, b: 0.0595, w: L, m: SOCKS, back: 0.36 },
+        { at: [-0.002, y, 0.335], a: 0.052, b: 0.0575, w: L, m: SOCKS, back: 0.40 },
+        { at: [-0.002, y, 0.265], a: 0.046, b: 0.047, w: L, m: SOCKS, back: 0.20 },
+        { at: [-0.004, y, 0.180], a: 0.038, b: 0.036, w: L, m: SOCKS, back: 0.05 },
+        { at: [-0.006, y, 0.115], a: 0.038, b: 0.034, w: A, m: SOCKS },
         { at: [-0.006, y, 0.065], a: 0.042, b: 0.034, w: F, m: SOCKS },
       ], 14, 2, { caps: [false, false] });
       // Leg of the shorts, open at the bottom
       tube([
         { at: [0.000, y * 0.90, 0.90], a: 0.080, b: 0.066, w: P, m: SHORTS },
-        { at: [0.000, y * 1.0, 0.85], a: 0.106, b: 0.090, w: TP, m: SHORTS, back: 0.10 },
-        { at: [0.004, y * 1.05, 0.77], a: 0.111, b: 0.098, w: T, m: SHORTS, back: 0.04 },
-        { at: [0.008, y * 1.08, 0.70], a: 0.109, b: 0.101, w: T, m: SHORTS },
-        { at: [0.010, y * 1.09, 0.645], a: 0.110, b: 0.103, w: T, m: SHORTS },
-        { at: [0.010, y * 1.09, 0.632], a: 0.109, b: 0.102, w: T, m: SHORTS },
-        { at: [0.008, y * 1.06, 0.66], a: 0.090, b: 0.086, w: T, m: SHORTS },
-      ], 16, 2, { square: 2.2, caps: [false, false] });
+        { at: [0.000, y * 1.0, 0.84], a: 0.102, b: 0.088, w: TP, m: SHORTS, back: 0.10 },
+        { at: [0.004, y * 1.05, 0.78], a: 0.115, b: 0.100, w: T, m: SHORTS, back: 0.06, wave: 0.006 },
+        { at: [0.008, y * 1.08, 0.70], a: 0.114, b: 0.105, w: T, m: SHORTS, wave: 0.018 },
+        { at: [0.010, y * 1.10, 0.640], a: 0.116, b: 0.108, w: T, m: SHORTS, wave: 0.028 },
+        { at: [0.010, y * 1.10, 0.628], a: 0.114, b: 0.106, w: T, m: SHORTS, wave: 0.028 },
+        { at: [0.008, y * 1.06, 0.66], a: 0.096, b: 0.092, w: T, m: SHORTS },
+      ], 18, 2, { square: 2.2, caps: [false, false] });
       // Boot along the foot, and its sole
       tube([
         { at: [-0.078, y, 0.050], a: 0.010, b: 0.010, w: F, m: BOOTS },
@@ -212,39 +216,40 @@ window.Scene3D = (function () {
       const W = { ["fore" + side]: 1 }, WH = { ["fore" + side]: 0.5, ["hand" + side]: 0.5 }, D = { ["hand" + side]: 1 }, x = s * SHOULDER;
       const elbow = 1.45 - UPPER, wrist = elbow - FORE;
       tube([
-        { at: [0, x, 1.38], a: 0.050, b: 0.045, w: U, m: SLEEVE },
-        { at: [0.005, x, 1.30], a: 0.051, b: 0.044, w: U, m: SLEEVE },
-        { at: [0.003, x, 1.22], a: 0.044, b: 0.039, w: U, m: SLEEVE },
-        { at: [0, x, elbow], a: 0.038, b: 0.037, w: E, m: SLEEVE },
-        { at: [0.003, x, elbow - 0.06], a: 0.043, b: 0.039, w: W, m: SLEEVE },
-        { at: [0.002, x, elbow - 0.13], a: 0.036, b: 0.032, w: W, m: SLEEVE },
-        { at: [0, x, wrist + 0.03], a: 0.026, b: 0.021, w: W, m: SLEEVE },
-        { at: [0, x, wrist], a: 0.026, b: 0.020, w: WH, m: SLEEVE },
+        { at: [0, x, 1.38], a: 0.054, b: 0.047, w: U, m: SLEEVE },
+        { at: [0.007, x, 1.29], a: 0.054, b: 0.046, w: U, m: SLEEVE },
+        { at: [0.004, x, 1.215], a: 0.047, b: 0.041, w: U, m: SLEEVE },
+        { at: [0, x, elbow], a: 0.040, b: 0.039, w: E, m: SLEEVE },
+        { at: [0.005, x, elbow - 0.055], a: 0.046, b: 0.041, w: W, m: SLEEVE },
+        { at: [0.004, x, elbow - 0.12], a: 0.039, b: 0.034, w: W, m: SLEEVE },
+        { at: [0.001, x, wrist + 0.035], a: 0.028, b: 0.022, w: W, m: SLEEVE },
+        { at: [0, x, wrist], a: 0.027, b: 0.021, w: WH, m: SLEEVE },
       ], 12, 2, { caps: [false, false] });
       // Sleeve with the round of the shoulder
       tube([
-        { at: [-0.008, x * 0.80, 1.490], a: 0.012, b: 0.012, w: C, m: SHIRT },
-        { at: [-0.010, x * 0.84, 1.476], a: 0.050, b: 0.040, w: UC, m: SHIRT },
-        { at: [-0.006, x * 0.94, 1.448], a: 0.066, b: 0.058, w: UC, m: SHIRT },
-        { at: [0, x * 1.00, 1.40], a: 0.069, b: 0.060, w: U, m: SHIRT },
-        { at: [0, x * 1.02, 1.32], a: 0.065, b: 0.058, w: U, m: SHIRT },
-        { at: [0, x * 1.03, 1.245], a: 0.066, b: 0.060, w: U, m: TRIM },
-        { at: [0, x * 1.03, 1.228], a: 0.065, b: 0.059, w: U, m: TRIM },
-        { at: [0, x * 1.02, 1.250], a: 0.053, b: 0.047, w: U, m: SHIRT },
-      ], 14, 2, { caps: [true, false] });
+        { at: [-0.010, x * 0.74, 1.474], a: 0.012, b: 0.012, w: C, m: SHIRT },
+        { at: [-0.010, x * 0.82, 1.462], a: 0.050, b: 0.040, w: UC, m: SHIRT },
+        { at: [-0.006, x * 0.93, 1.436], a: 0.066, b: 0.058, w: UC, m: SHIRT },
+        { at: [0, x * 1.00, 1.39], a: 0.070, b: 0.062, w: U, m: SHIRT },
+        { at: [0.002, x * 1.02, 1.31], a: 0.068, b: 0.060, w: U, m: SHIRT, wave: 0.012 },
+        { at: [0.002, x * 1.03, 1.225], a: 0.070, b: 0.063, w: U, m: TRIM, wave: 0.03 },
+        { at: [0.002, x * 1.03, 1.208], a: 0.069, b: 0.062, w: U, m: TRIM, wave: 0.03 },
+        { at: [0.002, x * 1.02, 1.232], a: 0.057, b: 0.050, w: U, m: SHIRT },
+      ], 16, 2, { caps: [true, false] });
       // Hand, the fingers a little bent, and the thumb
       tube([
-        { at: [0, x, wrist + 0.012], a: 0.024, b: 0.017, w: WH, m: GLOVES },
-        { at: [0.002, x, wrist - 0.03], a: 0.038, b: 0.015, w: D, m: GLOVES },
-        { at: [0.004, x, wrist - 0.075], a: 0.041, b: 0.015, w: D, m: GLOVES },
-        { at: [0.004, x - s * 0.008, wrist - 0.115], a: 0.036, b: 0.013, w: D, m: GLOVES },
-        { at: [0.002, x - s * 0.026, wrist - 0.148], a: 0.028, b: 0.011, w: D, m: GLOVES },
-        { at: [0.000, x - s * 0.036, wrist - 0.160], a: 0.012, b: 0.006, w: D, m: GLOVES },
+        { at: [0, x, wrist + 0.012], a: 0.025, b: 0.018, w: WH, m: GLOVES },
+        { at: [0.002, x, wrist - 0.03], a: 0.038, b: 0.016, w: D, m: GLOVES },
+        { at: [0.004, x - s * 0.001, wrist - 0.075], a: 0.042, b: 0.016, w: D, m: GLOVES },
+        { at: [0.003, x - s * 0.009, wrist - 0.104], a: 0.039, b: 0.017, w: D, m: GLOVES },
+        { at: [0.001, x - s * 0.030, wrist - 0.124], a: 0.035, b: 0.018, w: D, m: GLOVES },
+        { at: [-0.001, x - s * 0.046, wrist - 0.116], a: 0.029, b: 0.012, w: D, m: GLOVES },
+        { at: [-0.001, x - s * 0.050, wrist - 0.104], a: 0.018, b: 0.006, w: D, m: GLOVES },
       ], 10, 2, { square: 2.5 });
       tube([
         { at: [0.026, x, wrist - 0.022], a: 0.012, b: 0.012, w: D, m: GLOVES },
-        { at: [0.046, x - s * 0.006, wrist - 0.055], a: 0.011, b: 0.011, w: D, m: GLOVES },
-        { at: [0.052, x - s * 0.012, wrist - 0.090], a: 0.007, b: 0.007, w: D, m: GLOVES },
+        { at: [0.045, x - s * 0.010, wrist - 0.053], a: 0.011, b: 0.011, w: D, m: GLOVES },
+        { at: [0.043, x - s * 0.026, wrist - 0.080], a: 0.009, b: 0.008, w: D, m: GLOVES },
       ], 6, 2);
       // Ear
       tube([
@@ -325,7 +330,7 @@ window.Scene3D = (function () {
       return place[name].map((x, k) => x + d[k]);
     };
     const lean = pose.lean || 0, twist = pose.twist || 0;
-    set("pelvis", [0, 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
+    set("pelvis", [0, pose.shift || 0, pose.hip], mul(yaw(pose.pelvis || 0), mul(forward(lean * 0.45), sideways(pose.tilt || 0))));
     set("spine", from("pelvis", REST.spine), mul(yaw((pose.pelvis || 0) * 0.4 + twist * 0.4), mul(forward(lean * 0.8), sideways(-(pose.tilt || 0) * 0.5))));
     set("chest", from("spine", REST.chest), mul(yaw(twist), mul(forward(lean * 1.12), sideways(-(pose.tilt || 0) * 0.7))));
     // The head stays level.
@@ -335,16 +340,18 @@ window.Scene3D = (function () {
       const thigh = hanging(leg.thigh, leg.out || 0), shin = hanging(leg.thigh - leg.knee, leg.out || 0);
       set("thigh" + side, from("pelvis", REST["thigh" + side]), thigh);
       set("shin" + side, from("thigh" + side, REST["shin" + side]), shin);
-      const foot = mul(yaw(s * 0.12), forward(leg.foot || 0));
+      // On the ground the foot stays where it is while the body turns and leans over it.
+      const flat = mul(sideways(-(leg.flat || 0) * (pose.sway || 0)), yaw(s * 0.12 + (leg.turn || 0)));
+      const foot = mul(flat, forward(leg.foot || 0));
       set("foot" + side, from("shin" + side, REST["foot" + side]), foot);
       // The toes stay flat while the heel is already up.
       const bent = clamp(leg.foot || 0, 0, 0.55) * clamp(1.6 - Math.abs(leg.knee), 0, 1);
-      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(yaw(s * 0.12), forward((leg.foot || 0) - bent)));
+      set("toe" + side, from("foot" + side, REST["toe" + side]), mul(flat, forward((leg.foot || 0) - bent)));
 
       const arm = pose.arms[i], round = yaw(twist), out_ = arm.out || 0, bend = 0.5 * lean;
       const fore = arm.fore !== undefined ? arm.fore : arm.inward ? -arm.inward : out_ * 0.6;
       set("arm" + side, from("chest", REST["arm" + side]), mul(round, hanging(arm.up - bend * 0.3, out_ * s)));
-      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, hanging(arm.up + arm.elbow - bend * 0.3, fore * s)));
+      set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, mul(yaw(-s * (arm.across || 0)), hanging(arm.up + arm.elbow - bend * 0.3, fore * s))));
       set("hand" + side, from("fore" + side, REST["hand" + side]), mul(turn["fore" + side], forward(-0.12)));
     });
     BONES.forEach((name, i) => {
@@ -391,17 +398,26 @@ window.Scene3D = (function () {
     vec3 show(vec3 c) { c *= 0.80; c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
     vec3 haze(vec3 c, float far) { return mix(c, vec3(0.13, 0.16, 0.19), 0.40 * (1.0 - exp(-max(0.0, far - 60.0) / 260.0))); }`;
 
+  // How high the hair begins: on the forehead, down to the ear, round it and down to the neck. `line` is that of the man.
+  const HAIRLINE = `
+    float hairline(vec3 p, float line) {
+      float front = smoothstep(0.018, 0.062, p.x), back = smoothstep(-0.012, -0.038, p.x);
+      return line + 0.040 * front - 0.030 * (1.0 - front) - 0.043 * back + 0.10 * front * max(0.0, abs(p.y) - 0.045);
+    }`;
+
   const BODY_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec2 aBone;
     layout(location = 3) in vec2 aWeight; layout(location = 4) in uint aKind;
     uniform mat4 uView; uniform vec4 uBones[${BONES.length * 3}]; uniform float uHair; uniform float uTime; uniform float uSpeed;
+    uniform float uHairline;
     out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind;
+    ${HAIRLINE}
     void main() {
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
-      if (aKind == ${HAIR}u) p += n * uHair * (0.8 + 0.5 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0));
+      if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
       // Loose cloth moves with the speed.
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
-        float loose = aKind == ${SHORTS}u || aPos.z < 0.7 ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
+        float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
         p += n * loose * (0.004 + 0.0022 * uSpeed) * sin(uTime * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
         p.x -= loose * 0.0022 * uSpeed;
       }
@@ -416,9 +432,9 @@ window.Scene3D = (function () {
     }`;
   const BODY_F = `${COMMON}
     in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind;
-    uniform vec3 uColour[10]; uniform sampler2D uPrint; uniform vec4 uCell; uniform vec3 uInk; uniform float uHairline;
+    uniform vec3 uColour[10]; uniform sampler2D uPrint; uniform vec4 uCell; uniform vec3 uInk; uniform float uHairline; uniform float uBeard;
     out vec4 colour;
-    ${NOISE}${LIGHT}
+    ${NOISE}${LIGHT}${HAIRLINE}
     void main() {
       vec3 base = paint(uColour[vKind]), n = normalize(vNormal), look = normalize(uEye - vPos);
       if (dot(n, look) < 0.0) n = -n;
@@ -443,24 +459,37 @@ window.Scene3D = (function () {
         }
       }
       if (vKind == ${SKIN}u) {
-        soft = 0.35; gloss = 0.10; rough = 26.0;
+        soft = 0.35; gloss = 0.07; rough = 22.0;
         if (vRest.z > 1.555 && vRestN.x > -0.2) {
           vec3 hair = paint(uColour[${HAIR}]);
           float s = abs(vRest.y), z = vRest.z;
           float brow = smoothstep(0.0045, 0.002, abs(z - 1.7055 + 6.0 * (s - 0.032) * (s - 0.032))) * step(0.014, s) * step(s, 0.050);
           base = mix(base, hair, 0.8 * brow);
-          vec2 eye = vec2((s - 0.032) / 0.0135, (z - 1.6885) / 0.0062);
+          vec2 eye = vec2((s - 0.031) / 0.0125, (z - 1.6875 - 0.05 * (s - 0.031)) / 0.0050);
           float open = smoothstep(1.15, 0.85, length(eye));
-          vec3 ball = mix(vec3(0.82), vec3(0.05, 0.035, 0.03), smoothstep(0.62, 0.45, length(vec2((s - 0.032) / 0.0105, (z - 1.6885) / 0.0085))));
+          vec3 ball = mix(vec3(0.50, 0.48, 0.46), vec3(0.030, 0.020, 0.016), smoothstep(0.64, 0.46, length(vec2((s - 0.0305) / 0.0105, (z - 1.6880) / 0.0085))));
+          // Eyes lie deep, under the brows and beside the nose.
+          base *= 1.0 - 0.34 * smoothstep(1.0, 0.2, length(vec2((s - 0.029) / 0.024, (z - 1.6930) / 0.0145)));
           base = mix(base, ball, open);
-          base = mix(base, base * vec3(0.62, 0.36, 0.34), smoothstep(0.0055, 0.002, abs(z - 1.6215 - 2.5 * s * s)) * step(s, 0.026));
-          base *= 1.0 - 0.18 * smoothstep(0.02, 0.0, abs(z - 1.698)) * step(s, 0.055);       // under the brow
+          base = mix(base, base * 0.22, smoothstep(0.0024, 0.0008, abs(z - 1.6920 + 22.0 * (s - 0.031) * (s - 0.031))) * step(abs(s - 0.031), 0.0135));
+          base = mix(base, base * vec3(0.70, 0.44, 0.42), smoothstep(0.0062, 0.002, abs(z - 1.6190 - 2.0 * s * s)) * smoothstep(0.026, 0.018, s));
+          base = mix(base, base * 0.45, smoothstep(0.0016, 0.0005, abs(z - 1.6195 - 1.5 * s * s)) * step(s, 0.022));
+          base *= 1.0 - 0.16 * smoothstep(0.012, 0.0, abs(z - 1.6085)) * smoothstep(0.022, 0.008, s);
+        }
+        // Beard: along the jaw, round the mouth and up to the ears.
+        if (vRest.z < 1.665 && vRest.z > 1.555 && vRest.x > -0.015 && length(vRest.xy + vec2(0.008, 0.0)) > 0.0655) {
+          float s = abs(vRest.y), jaw = smoothstep(0.012, -0.016, vRest.z - 1.612 - 0.85 * max(0.0, s - 0.022)), lip = smoothstep(0.0055, 0.003, abs(vRest.z - 1.6310)) * smoothstep(0.030, 0.022, s);
+          base = mix(base, paint(uColour[${HAIR}]), uBeard * max(jaw * smoothstep(0.0045, 0.0075, abs(vRest.z - 1.6195) + 0.35 * max(0.0, s - 0.018)), 0.8 * lip) * (0.75 + 0.5 * noise(vRest.yz * 700.0)));
         }
         // Short hair starts here, before the longer hair above it.
-        if (vRest.z > 1.62) base = mix(base, paint(uColour[${HAIR}]), smoothstep(uHairline - 0.006, uHairline + 0.006, vRest.z - 0.8 * max(0.0, vRest.x) + 0.7 * max(0.0, -vRest.x)));
+        float over = vRest.z - hairline(vRest, uHairline);
+        if (vRest.z > 1.60) base = mix(base, paint(uColour[${HAIR}]), 0.85 * smoothstep(-0.006, 0.010, over));
       }
       if (vKind == ${HAIR}u) {
-        if (vRest.z - 0.8 * max(0.0, vRest.x) + 0.7 * max(0.0, -vRest.x) < uHairline) discard;
+        float over = vRest.z - hairline(vRest, uHairline);
+        if (over < 0.006 * noise(vRest.xy * 260.0)) discard;
+        // Shorn at the sides, so that the skin shows through
+        base = mix(paint(uColour[${SKIN}]), base, clamp(0.55 + over / 0.035, 0.0, 1.0));
         n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(vRest.xz * 420.0), noise(vRest.xy * 420.0)) - 0.5));
         gloss = 0.05; rough = 10.0;
       }
@@ -468,10 +497,11 @@ window.Scene3D = (function () {
       if (vKind == ${BOOTS}u) { gloss = 0.5; rough = 60.0; }
       // Darker where body parts meet: under the arms, between the legs, under the chin.
       float shade = 1.0;
-      if (vKind == ${SHIRT}u && abs(vRest.y) > 0.13 && vRest.z < 1.42 && vRest.z > 1.1) shade *= 0.86;
+      if (vKind == ${SHIRT}u) shade *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(vRest.y) - 0.175)) * smoothstep(1.43, 1.36, vRest.z) * smoothstep(1.05, 1.2, vRest.z);
       if (vRest.z < 0.86 && vRest.z > 0.45) shade *= 0.80 + 0.20 * smoothstep(0.0, 0.06, abs(vRest.y));
+      if (vKind == ${SHORTS}u) shade *= 1.0 - 0.30 * smoothstep(0.88, 0.92, vRest.z);        // under the shirt
       if (vKind == ${SKIN}u && vRest.z > 1.47) shade *= 1.0 - 0.28 * smoothstep(1.47, 1.55, vRest.z) * (1.0 - smoothstep(1.575, 1.615, vRest.z));
-      if (vKind == ${SKIN}u && vRest.z > 0.60 && vRest.z < 0.82) shade *= 0.55;
+      if (vKind == ${SKIN}u && vRest.z > 0.55 && vRest.z < 0.82) shade *= 1.0 - 0.5 * smoothstep(0.605, 0.645, vRest.z);
       float day = lit(vPos + n * 0.02, 0.0012), direct = lamps(n, soft, day);
       vec3 around = mix(GRASS, SKY, 0.5 + 0.5 * n.z) * (0.75 + 0.25 * clamp(vPos.z, 0.0, 1.0));
       vec3 half_ = normalize(uSun + look);
@@ -976,12 +1006,13 @@ window.Scene3D = (function () {
         players.forEach((one, i) => {
           gl.uniform4fv(p.at.uBones, skeletons[i]);
           gl.uniform1f(p.at.uTime, time + i * 1.7); gl.uniform1f(p.at.uSpeed, one.pose.speed || 0);
-          gl.uniform1f(p.at.uHair, [0.005, 0.007, 0.012, 0.020, 0.009][(+one.number || i) % 5]);
+          gl.uniform1f(p.at.uHair, [0.006, 0.009, 0.015, 0.022, 0.011][(+one.number || i) % 5]);
+          gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.690, 1.706][(+one.number || i) % 5]);
           if (looks) {
             const skin = rgb(one.skin || "#c08a68"), shirt = rgb(one.shirt), ink = rgb(one.ink), glove = one.gk ? [0.93, 0.95, 0.96] : skin;
             const colours = [skin, shirt, rgb(one.shorts), rgb(one.socks), rgb(one.boots), rgb(one.hair), glove, ink, [0.12, 0.13, 0.14], one.gk ? shirt : skin];
             gl.uniform3fv(p.at.uColour, colours.flat()); gl.uniform3fv(p.at.uInk, ink);
-            gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.688, 1.706][(+one.number || i) % 5]);
+            gl.uniform1f(p.at.uBeard, [0, 0.45, 0.12, 0, 0.65, 0.22, 0][(+one.number || i) % 7]);
             gl.uniform4f(p.at.uCell, (i % 4) / 4, Math.floor(i / 4) / 8, 1 / 4, 1 / 8);
           }
           gl.drawElements(gl.TRIANGLES, ready.man.count, gl.UNSIGNED_SHORT, 0);
