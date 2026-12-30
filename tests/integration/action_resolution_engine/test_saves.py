@@ -46,3 +46,21 @@ def test_a_keeper_who_dived_has_to_get_up_first(build):  # noqa: F811
             are.resolve_tick(tick, [])
         assert gsm.state.ball["carrier_id"] != "team_b_0"
     assert seen >= 3
+
+
+def test_a_good_shooter_scores_more_from_the_same_place(build):  # noqa: F811
+    for distance in (16.0, 22.0):
+        goals = dict.fromkeys((6, 18), 0)
+        for rating in goals:
+            for seed in range(60):
+                gsm, are, sandbox = build(seed)
+                gsm.config = gsm.config.model_copy(update={"match": gsm.config.match.model_copy(update={"duration_minutes": 18})})
+                width, middle = gsm.state.field_width, gsm.state.field_height / 2.0
+                _place(gsm, team_a_4=(width - distance, middle), team_b_0=(width - 1.5, middle))
+                gsm.state.players["team_a_4"].update(shooting=rating, skill=rating)
+                # Aimed at the corner as far as his ability allows, as the tactic does it.
+                beside = 4.3 if rating > 10 else 3.4
+                angle = 57.3 * beside / distance * (1 if seed % 2 else -1)
+                _kick(gsm, are, sandbox, "team_a_4", Shoot(angle, 17, height=0.5), ticks=25)
+                goals[rating] += gsm.state.score["team_a"]
+        assert goals[18] > 1.2 * goals[6], (distance, goals)
