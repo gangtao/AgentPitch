@@ -321,7 +321,7 @@ function _getDefaultValue(key) {
     offside_enabled: true,
     fouls_enabled: true,
     advantage_enabled: true,
-    tackle_foul_base: 0.13,
+    tackle_foul_base: 0.18,
     beaten_foul_base: 0.14,
     foul_yellow_share: 0.18,
     foul_red_share: 0.006,

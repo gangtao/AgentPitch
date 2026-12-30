@@ -310,7 +310,7 @@ class SimulationConfig(BaseModel):
     # commits a foul, at offensive=10:
     # foul_prob = tackle_foul_base * offensive / 10 * force ** 2.
     # Per minute of play about as many fouls as in real matches, whatever the length.
-    tackle_foul_base: float = Field(default=0.13, ge=0.0, le=1.0)
+    tackle_foul_base: float = Field(default=0.18, ge=0.0, le=1.0)
     # Chance that a defender who tackled and has just been dribbled past fouls
     # the carrier, at offensive=10 and usual force.
     beaten_foul_base: float = Field(default=0.14, ge=0.0, le=1.0)

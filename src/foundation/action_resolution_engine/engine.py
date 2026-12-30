@@ -1848,7 +1848,8 @@ class ActionResolutionEngine:
             target_strength *= self.physics.running_control(target_id, target)
             # Who comes from behind has the man between himself and the ball: he has to go round him (issue #329).
             body_between = self.physics.shielding(target, tackler)
-            target_strength *= body_between * self.physics.hold(target, tackler, lunge=LUNGE)
+            holds = self.physics.hold(target, tackler, lunge=LUNGE)
+            target_strength *= body_between * holds
             # Issue #38: offensive rating weights tackle effectiveness —
             # the other half of the aggression trade-off (more fouls, but
             # stronger challenges).
@@ -1871,7 +1872,7 @@ class ActionResolutionEngine:
             # contact dislodging the ball without giving it cleanly.
             prob = self._duel(tackler_strength, target_strength * self.physics.balance(target_id))
             clean_share = self._tackle_clean_share()
-            blocked_floor = self._tackle_blocked_floor() / body_between
+            blocked_floor = self._tackle_blocked_floor() / (body_between * holds)
             controlled_prob = prob * clean_share
             blocked_prob = prob * (1.0 - clean_share) + blocked_floor
             # Clamp so we don't exceed 1.0 in extreme settings.
