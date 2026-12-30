@@ -502,7 +502,7 @@ def decide(game_state, player_state, history):
     calm = max(0.0, min(1.0, (0.65 - ba) / 0.25))      # the build-up from the back ends once the ball is well in their half
 
     def options():
-        """Every pass he sees, best first: (score as he judges it, true score, target, length, loft, chance, power, opponents taken out)."""
+        """Every pass he sees, best first: (score as he judges it, true score, target, length, loft, chance, power, opponents taken out, for whom)."""
         found = []
         press = min(8.0, press_me)
         calm_ = 1.0 - 0.6 * near
@@ -610,7 +610,7 @@ def decide(game_state, player_state, history):
                 if a > 0.4:
                     # look for the man who makes the difference; the forwards get the ball anyway
                     u += STARS * (0.4 if p["role"] == "FWD" else 1.5) * star(p) * prob
-                found.append((u + slip(key) + 0.4 * (slip(key + k) if k else 0.0), u, lead if k else ahead_of(p, loft), D, loft, prob, power, out))
+                found.append((u + slip(key) + 0.4 * (slip(key + k) if k else 0.0), u, lead if k else ahead_of(p, loft), D, loft, prob, power, out, q))
         return sorted(found, key=lambda x: -x[0])
 
     def play(o):
@@ -729,7 +729,7 @@ def decide(game_state, player_state, history):
         best, bs, seen_ = None, 0.0, options()[:5]
         top_ = seen_[0][0] if seen_ else 0.0       # what he could do with it after taking it
         for x in seen_:
-            score, true_, t, D, loft, prob, power, out = x
+            score, true_, t, D, loft, prob, power, out, q = x
             if D > 30.0 or loft is not None and D < 18.0:
                 continue
             onward = 0.5 + 0.5 * ((t[0] - spot[0]) * bv[0] + (t[1] - spot[1]) * bv[1]) / (dist(t, spot) * pace / 10.0 + 0.01)
@@ -739,9 +739,8 @@ def decide(game_state, player_state, history):
                 continue
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
             haste = HASTY * (0.35 + 2.4 * max(0.0, 1.0 - room_ / 5.0) - 0.6 * max(0.0, room_ - 6.0) / 3.0) * (0.55 + 0.45 * 26.0 / T["look"])
-            who = min([(dist(p["position"], t), q, p) for q, p in mates])
-            if who[2]["velocity"][0] * d > 0.35 and adv(t) > ba:
-                haste += HASTY * (2.0 if who[1] == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
+            if P[q]["velocity"][0] * d > 0.35 and adv(t) > ba - 0.03:
+                haste += HASTY * (2.5 if q == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
             gain = haste + score - prob * fails * (hold + cost(t))
             if gain - top_ > bs:
                 best, bs = x, gain - top_
