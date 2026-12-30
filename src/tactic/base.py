@@ -277,9 +277,9 @@ def decide(game_state, player_state, history):
         for q, p in mates:
             o = p["position"]
             m = dist(o, pos)
-            if m < (7.0 if attacking else 4.5) and p["role"] != "GK":
+            if m < (7.0 if attacking else 5.5) and p["role"] != "GK":
                 side_ = (pos[0] - o[0], pos[1] - o[1]) if m > 0.4 else (0.0, 1.0 if q < me_id else -1.0)
-                push = 2.2 * ((7.0 if attacking else 4.5) - m) / max(0.4, m)
+                push = 2.2 * ((7.0 if attacking else 5.5) - m) / max(0.4, m)
                 x, y = x + side_[0] * push, y + side_[1] * push
         return go((x, max(0.5, min(H - 0.5, y))), max(speed, 0.4) if (x, y) != t else speed)
 
@@ -1935,7 +1935,7 @@ def decide(game_state, player_state, history):
             n = int(q.split("_")[-1])
             if n >= len(places_) or places_[n][0] not in ("FB", "WB") or not free_:
                 continue
-            gone = adv(p["position"]) > (max(ba, 0.62) if attacking else depth_ + 0.14)
+            gone = adv(p["position"]) > (max(ba, 0.62) if attacking else depth_ + 0.10)       # once he is nearly back it is his again
             if not gone or dist(p["position"], bp) < 4.0 and not attacking:
                 continue
             gap_y = cy - d * H * places_[n][1] * (0.72 if not attacking else 0.6) + (bp[1] - cy) * slide
@@ -2168,7 +2168,7 @@ def decide(game_state, player_state, history):
             # There is nothing to guard behind their last man: the line goes up to him, and he can go no further without being offside.
             last_ = min([min(adv(o["position"]), adv(o["position"]) + 8.0 * o["velocity"][0] * d / W) for o in opps if o["role"] != "GK"] or [a])
             if not comes_fast and ba > 0.2:
-                a = max(a, min(last_ - 0.012, a + 0.045, ba - 0.075 - 0.05 * (free_ + 0.5)))
+                a = max(a, min(last_ - 0.012, a + 0.02, ba - 0.075 - 0.05 * (free_ + 0.5)))
             home = at(a, y)
         elif line != "ST" and ba > 0.17:
             # The midfield stays in front of them: behind the line there is nobody whom they do not see better.
@@ -2197,7 +2197,7 @@ def decide(game_state, player_state, history):
             # they walk, back they go at a jog, and they run only when the ball is played behind them or somebody comes at them with it.
             if tick - PLACE[2] < 4:
                 deep_ball = adv(path[-1]) * W < a * W + 8.0 if cid is None else (ba - a) * W < 18.0 and -P[cid]["velocity"][0] * d > 0.35
-                down_, up_ = (0.6 if deep_ball else 0.2) / W, (0.13 if back_line else 0.18) / W
+                down_, up_ = (0.6 if deep_ball else 0.2) / W, (0.13 if back_line else 0.4) / W
                 a = max(PLACE[0] - down_, min(PLACE[0] + up_, a))
                 y = max(PLACE[1] - 0.4, min(PLACE[1] + 0.4, y))
             PLACE[0], PLACE[1], PLACE[2] = a, y, tick
@@ -2367,6 +2367,8 @@ def decide(game_state, player_state, history):
             if ASIDE[2] != job or dist((spot[0] - home[0], spot[1] - home[1]), ASIDE[:2]) > slack_:
                 ASIDE[0], ASIDE[1], ASIDE[2] = spot[0] - home[0], spot[1] - home[1], job
             spot = (home[0] + ASIDE[0], home[1] + ASIDE[1])
+            if way > 9.0 and adv(spot) > 0.17:
+                spot = apart(spot, 5.0)
             m = dist(pos, spot)
             if m < 0.8:
                 return Hold()
