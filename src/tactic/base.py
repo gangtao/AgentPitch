@@ -472,7 +472,7 @@ def decide(game_state, player_state, history):
         nearer = len([1 for q, p in mates if p["role"] != "GK" and dist(p["position"], bp) < far_])
         rear_ = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba])
         coming = -10.0 * (P[cid]["velocity"][0] if cid is not None else bv[0]) * d
-        danger = not attacking and (ba < 0.22 or rear_ < 4 or coming > 4.5 and rear_ < 7)
+        danger = not attacking and (ba < 0.17 or rear_ < 4 or coming > 5.0 and rear_ < 7)
         if 0 <= since < 80 and not danger:
             # The ball has changed sides. In a real match one in three comes back within three seconds, so the two nearest act and the
             # others stop, look, and turn round at a walk; only then they run. How long they look is what the coach decides: who has been told
@@ -484,12 +484,12 @@ def decide(game_state, player_state, history):
             if attacking or nearer > 1 and not (all_hunt and far_ < hunting_from) or far_ > 13.0 and not all_hunt:
                 pause = slow_ * (7.0 + 0.3 * min(30.0, far_)) * (1.3 - 0.025 * player_state.get("anticipation", player_state["skill"]))
                 LOOK[0] = max(0.26, min(1.0, 0.26 + (since - pause) / (60.0 * slow_)))
-        if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and not all_hunt and adv(pos) < ba + 0.02 and dist(P[cid]["position"], bp) < 1.1:
+        if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and not all_hunt and adv(pos) < ba + 0.02 and dist(P[cid]["position"], bp) < 1.1 and not (nearer == 0 and P[cid]["velocity"][0] * d > 0.1):
             # The ball is at his feet and I am near: I stand ready, half turned, and take small steps as he does. I go when it is played,
-            # when it runs away from him, or when a man next to me starts.
+            # when it runs away from him, when a man next to me starts, or up to him when he turns his back.
             if not [1 for o in opps if o["role"] != "GK" and o["player_id"] != cid and -o["velocity"][0] * d > 0.35 and dist(o["position"], pos) < 7.0]:
                 his_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5
-                steps = 1.7 + 0.8 * his_ + 0.12 * far_ + 3.0 * (T["press"] - 0.5) + 0.7 * (T["hunters"] - 2) + (1.2 if nearer == 0 else 0.0)
+                steps = 1.3 + 0.6 * his_ + 0.08 * far_ + 3.0 * (T["press"] - 0.5) + 0.7 * (T["hunters"] - 2) + (0.9 if nearer == 0 else 0.0)
                 LOOK[0] = min(LOOK[0], max(0.22, min(1.0, steps / 7.0)))
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
@@ -1459,10 +1459,10 @@ def decide(game_state, player_state, history):
         if not attacking:
             left = [(q, p["position"]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK"]
             shut_, him_ = down_the_line(spot)
-            for o in sorted([p["position"] for q, p in P.items() if p["team"] != team and q != kicker and dist(p["position"], spot) < 23.0] + ([shut_] if shut_ is not None and him_ is None else []), key=lambda o: dist(o, spot))[:5]:
+            for o in ([shut_] if shut_ is not None and him_ is None else []) + sorted([p["position"] for q, p in P.items() if p["team"] != team and q != kicker and dist(p["position"], spot) < 23.0], key=lambda o: dist(o, spot))[:5]:
                 who = min(left, key=lambda x: (dist(x[1], o) + (8.0 if S[int(x[0].split("_")[-1])][0] == "CB" and adv(o) > 0.35 else 0.0), x[0]))
                 left = [x for x in left if x is not who]
-                if who[0] == me_id and dist(pos, o) < 20.0:
+                if who[0] == me_id and dist(pos, o) < 27.0:
                     if o == him_ or o == shut_:
                         return guards(shut_)
                     m = dist(o, (own_x, gy)) + 0.1

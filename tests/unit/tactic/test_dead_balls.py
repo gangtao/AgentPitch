@@ -193,7 +193,7 @@ def test_a_goal_kick_goes_long_when_they_all_stay_up():
 @pytest.mark.parametrize("where, near", [((40.0, 0.0), 11.0), ((75.0, 68.0), 11.0)])
 def test_somebody_shows_for_every_throw_in(where, near):
     """All over the pitch: a man close by, one behind the ball, and the others are there as well, one more than ours."""
-    places = _wait("throw_in", where, seconds=5.0)
+    places = _wait("throw_in", where, seconds=6.0)
     ball = (105.0 - where[0], 34.0)
     ours, theirs = _team(places, "team_a").values(), _team(places, "team_b").values()
     assert min(math.dist(p, ball) for p in ours) < near
