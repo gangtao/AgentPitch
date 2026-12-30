@@ -115,6 +115,7 @@ CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's
 # Whoever keeps his head commits a tenth of the fouls less for every point above this.
 ORDINARY_DISCIPLINE = 13
 CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
+IN_HIS_OWN_BOX = 0.15  # there a defender keeps his arms down, and the referee wants to be sure
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -1958,6 +1959,8 @@ class ActionResolutionEngine:
         if not self._fouls_enabled() or self._pending_kick is not None or self._restart_walk is not None:
             return
         for by, on, way in climbs:
+            if self._is_in_penalty_area(tuple(snap["players"][by]["position"]), snap["players"][by]["team"], snap):
+                way *= IN_HIS_OWN_BOX
             if self._pending_kick is None and self._restart_walk is None and hash_01(self.gsm.seed, tick, by, "foul_air") < self._foul_probability(CLIMBS, by, way):
                 self._resolve_foul(by, on, snap, tick, records)
                 records[by]["in_the_air"] = True
