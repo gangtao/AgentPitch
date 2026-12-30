@@ -94,6 +94,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 | Mouse wheel | Zoom. |
 | Map (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |
 
+| Names (or the `N` key) | Over whom his name stands: **Names** (the man on the ball and up to three near it), **All names** or **No names**. The choice is remembered. The High view names everybody unless you choose none. |
 | Replays (or the `R` key) | Turns the replays on or off; the choice is remembered. |
 
 **Replays.** When a goal has been celebrated, playback rests and shows it once more in slow motion from another place: from behind the goal, or low from the side. The same happens after a save or a shot against the frame, but only if play stops, and not one after the other. Any key, a click on the picture, the play button or a jump along the timeline ends it at once. The clock stands still meanwhile. There are none at **4×**, in the 2D view, or in a match that is still being played.

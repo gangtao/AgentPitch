@@ -455,8 +455,15 @@ const _motion = window.Motion3D.create({
 });
 let _last3D = { time: 0, tick: 0 };
 const replaySwitch = document.getElementById("replay-switch");
+const namesSwitch = document.getElementById("names-switch");
+const NAMES = ["few", "all", "none"];
+let _names = "few";                      // who is named in the 3D view, see Pitch3D.namesOver()
 let _replaysOn = true;
 let _replay = null;                      // the one that is running, see _startReplay()
+try {
+  const saved = localStorage.getItem("agentpitch.names");
+  if (NAMES.includes(saved)) _names = saved;
+} catch { /* private mode */ }
 try { _replaysOn = localStorage.getItem("agentpitch.replays") !== "off"; } catch { /* private mode */ }
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
 try {
@@ -487,6 +494,19 @@ function _setReplays(on) {
 }
 replaySwitch.addEventListener("click", () => _setReplays(!_replaysOn));
 
+// Names over the players: the few that matter, all, none.
+function _setNames(who) {
+  _names = who;
+  const btn = namesSwitch.querySelector("button");
+  btn.dataset.t = `names.${who}`;
+  btn.textContent = tr(btn.dataset.t);
+  btn.classList.toggle("active", who !== "none");
+  try { localStorage.setItem("agentpitch.names", who); } catch { /* private mode */ }
+  _repaint3D();
+}
+const _nextNames = () => _setNames(NAMES[(NAMES.indexOf(_names) + 1) % NAMES.length]);
+namesSwitch.addEventListener("click", _nextNames);
+
 function _setView(is3D) {
   _endReplay();
   _view3D = is3D;
@@ -495,6 +515,7 @@ function _setView(is3D) {
   cameraSwitch.hidden = !is3D;
   radarSwitch.hidden = !is3D;
   replaySwitch.hidden = !is3D;
+  namesSwitch.hidden = !is3D;
   canvas.classList.toggle("view-3d", is3D);
   _resizeCanvas();
   try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
@@ -613,7 +634,7 @@ function _paint3D(tickIdx, fraction, again = false) {
     const dark = _luminance(shirt) > 0.12;
     const shorts = dark ? "#1b2126" : "#e8edf1";
     players.push({
-      x, y, pose, team, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
+      id: pid, x, y, pose, team, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
       shorts, socks: shirt, boots: BOOTS[number % BOOTS.length],
       outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
       hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
@@ -636,7 +657,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
@@ -645,6 +666,7 @@ function _paint3D(tickIdx, fraction, again = false) {
 
 _setRadar(_radar);
 _setReplays(_replaysOn);
+_setNames(_names);
 try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
@@ -1145,6 +1167,8 @@ window.addEventListener("keydown", (e) => {
     _setView(!_view3D);
   } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setRadar(!_radar);
+  } else if (e.code === "KeyN" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _nextNames();
   } else if (e.code === "KeyR" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setReplays(!_replaysOn);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {

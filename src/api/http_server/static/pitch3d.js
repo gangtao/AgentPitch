@@ -22,6 +22,29 @@ window.Pitch3D = (function () {
   };
   const DEFAULT_PRESET = "tv";
 
+  // Who is named over his head: "all", "few" (the man on the ball and up to three near it) or "none". Names come and
+  // go softly: somebody keeps his for a moment, and one who has it already is preferred, so that they do not flicker.
+  function namesOver() {
+    const NEAR_BALL = 13, MOST = 4, STAYS = 0.9, FADE = 0.35;       // metres, men, seconds of the match
+    const known = new Map();                        // id → { asked: when he was last one of the few, seen: 0 to 1 }
+    let last = null, was = null;
+    return (players, ball, time, mode) => {
+      const past = last === null ? -1 : time - last, jump = past < 0 || past > 1 || mode !== was;
+      last = time; was = mode;
+      if (jump) known.clear();
+      const men = players.filter((p) => p.team !== "official");
+      const far = (p) => (p.carrier ? -99 : Math.hypot(p.x - ball.x, p.y - ball.y) - (known.get(p.id)?.asked === last - past ? 2.5 : 0));
+      const few = new Set(mode === "all" ? men : mode === "none" ? [] : men.filter((p) => far(p) < NEAR_BALL).sort((a, b) => far(a) - far(b)).slice(0, MOST));
+      for (const p of men) {
+        const one = known.get(p.id) || { asked: -99, seen: 0 }, on = few.has(p) || !jump && mode === "few" && time - one.asked < STAYS;
+        if (few.has(p)) one.asked = time;
+        one.seen = jump ? +on : Math.max(0, Math.min(1, one.seen + (on ? past : -past) / FADE));
+        known.set(p.id, one);
+      }
+      return new Map(men.map((p) => [p.id, known.get(p.id).seen]));
+    };
+  }
+
   // Where a replay is filmed from: { eye, side }, in metres. From behind the goal, over the net, on the side the shot
   // did not come from; or low from the near touchline, level with the edge of the box.
   function angleOf(replay, field) {
@@ -165,10 +188,12 @@ window.Pitch3D = (function () {
 
     // ── Over the picture ───────────────────────────────────────────
     let labels = [];
-    function labelOf(p) {
+    const named = namesOver();
+    function labelOf(p, seen) {
+      if (seen < 0.02) return;
       const lying = Math.max(Math.abs(p.pose.tipSide || 0), Math.abs(p.pose.tipAhead || 0));
       const top = project(p.x, p.y, (p.pose.lift || 0) + (p.tall || BODY) * Math.max(0.35, Math.cos(lying)) + 0.2);
-      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - (p.carrier ? 9 : 2), px: top[2], carrier: p.carrier, colour: p.shirt });
+      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - (p.carrier ? 9 : 2), px: top[2], carrier: p.carrier, seen, colour: p.shirt });
     }
 
     // The man on the ball: a mark over his head and a ring around his feet.
@@ -180,8 +205,8 @@ window.Pitch3D = (function () {
       ctx.fill(); ctx.stroke();
     }
 
-    // Everybody gets the same kind of label at every distance: the name, or
-    // the shirt number when the roster has no names. Near players come first;
+    // The same kind of label at every distance: the name, or the shirt number
+    // when the roster has no names. Near players come first;
     // a label that would cover another one moves up.
     function drawLabels(ctx) {
       ctx.textAlign = "center";
@@ -195,12 +220,14 @@ window.Pitch3D = (function () {
         const hit = () => placed.find((o) => Math.abs(o.x - label.x) < o.half + half && Math.abs(o.y - y) < size);
         for (let tries = 0, other; tries < 4 && (other = hit()); tries++) y = other.y - size;
         placed.push({ x: label.x, y, half });
+        ctx.globalAlpha = label.seen;
         ctx.lineWidth = 3;
         ctx.strokeStyle = label.carrier ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.45)";
         ctx.strokeText(label.text, label.x, y);
         ctx.fillStyle = label.carrier ? "#ffffff" : "rgba(255,255,255,0.72)";
         ctx.fillText(label.text, label.x, y);
       }
+      ctx.globalAlpha = 1;
     }
 
     function drawTrail(ctx, trail) {
@@ -341,10 +368,12 @@ window.Pitch3D = (function () {
       ctx.drawImage(picture, 0, 0, w, h);
       radarWindow = null;
       if (angle) { ctx.restore(); return; }        // nothing is written over a replay
+      // From high above, the names say more than the shirts.
+      const seen = named(scene.players, scene.ball, scene.time || 0, scene.names === "few" && preset === "high" ? "all" : scene.names || "all");
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        if (p.team !== "official") labelOf(p);
+        if (p.team !== "official") labelOf(p, seen.get(p.id));
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
@@ -368,5 +397,5 @@ window.Pitch3D = (function () {
   }
 
 
-  return { create, angleOf, PRESETS, DEFAULT_PRESET };
+  return { create, angleOf, namesOver, PRESETS, DEFAULT_PRESET };
 })();
