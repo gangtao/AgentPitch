@@ -7584,12 +7584,9 @@ function _passOver(from, most) {
 
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
-<<<<<<< HEAD
   _flow = _pictureAt ? ts - _pictureAt : 0;
   _pictureAt = playing || _replay ? ts : 0;
-=======
   _countPicture(ts);
->>>>>>> origin/main
   if (_replay) {
     _runReplay(ts);
     lastTimestamp = ts;
