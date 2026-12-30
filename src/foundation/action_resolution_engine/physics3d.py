@@ -895,7 +895,7 @@ class Physics3D:
             effort = max(effort, CROSS_BLOCK_EFFORT)
         if self._is_shot and distance > BODY_WIDTH + (self._flown(ball) / ball.speed + SEES_IT_COMING) * LUNGE_SPEED:
             return None                          # too close to the shot: it is past him before his leg is there
-        block = bulk / (bulk + (3.4 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
+        block = bulk / (bulk + (5.5 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
         if danger and not cross:
