@@ -1088,7 +1088,10 @@
       max-width: calc(100% - 330px);
       transition: opacity 240ms;
     }
-    @media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
+    /* Map, names and replays stand together; the last two mean nothing over the line-ups. */
+.view-controls :is(#names-switch, #replay-switch) { margin-left: -9px; }
+.pitch-wrap:has(.lineup:not([hidden])) :is(#names-switch, #replay-switch) { display: none; }
+@media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
     .pitch-stage:has(.view-3d) { padding: 0; }
     #field-canvas.view-3d { cursor: grab; touch-action: none; }
     #field-canvas.view-3d:active { cursor: grabbing; }
@@ -1824,6 +1827,21 @@
 .change .off i { color: var(--red); }
 .change .off { color: var(--paint-soft); }
 
+/* ── Replays: the mark, and the band that runs over the picture before and after ── */
+.replay-mark {
+  position: absolute; right: 20px; bottom: 20px; z-index: 4;
+  padding: 5px 16px 6px 12px; border-left: 10px solid var(--red); border-bottom-right-radius: var(--arc);
+  background: var(--paint); color: #fff; font-family: var(--font-disp); font-size: 17px; font-weight: 700; line-height: 1.2;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); pointer-events: none;
+}
+.replay-wipe { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.replay-wipe i {
+  position: absolute; top: 0; bottom: 0; left: -45%; width: 190%;
+  background: linear-gradient(90deg, var(--a-shirt) 5%, var(--chalk) 5% 7%, var(--paint) 7% 93%, var(--chalk) 93% 95%, var(--b-shirt) 95%);
+  transform: translateX(-100%) skewX(-14deg); animation: replayWipe 640ms cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+@keyframes replayWipe { from { transform: translateX(-100%) skewX(-14deg); } to { transform: translateX(100%) skewX(-14deg); } }
+
 /* ── Half-time and full time: result, scorers and figures ──── */
 .break-notice {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
@@ -1949,6 +1967,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .replay-wipe { display: none; }
   .caption, .subs, .break-notice, .lineup-field li { animation: none; }
   .bug-row.scored::before { animation-timing-function: step-end; }
 }
@@ -1990,6 +2009,8 @@
           <div id="stop-notice" class="caption" role="status" hidden></div>
           <div id="sub-notice" class="sub-notice" role="status" hidden></div>
         </div>
+        <div id="replay-mark" class="replay-mark" role="status" data-t="replay.mark" hidden>Replay</div>
+        <div id="replay-wipe" class="replay-wipe" aria-hidden="true" hidden><i></i></div>
         <div id="break-notice" class="break-notice" role="status" hidden>
           <div class="headline"></div>
           <div class="result"><span class="team a"></span><span class="goals a"></span><span class="goals b"></span><span class="team b"></span><span class="scorers a"></span><span class="scorers b"></span></div>
@@ -2007,6 +2028,12 @@
         </div>
         <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" data-t-title="match.map_help" hidden>
           <button type="button" class="active" aria-pressed="true" data-t="match.map">Map</button>
+        </div>
+        <div class="speed-pill" id="names-switch" title="Names over the players: near the ball, all, or none (N)" data-t-title="names.help" hidden>
+          <button type="button" class="active" data-t="names.few">Names</button>
+        </div>
+        <div class="speed-pill" id="replay-switch" title="Goals and big chances once more in slow motion (R)" data-t-title="replay.help" hidden>
+          <button type="button" class="active" aria-pressed="true" data-t="replay.switch">Replays</button>
         </div>
         <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)" data-t-title="match.view_help">
           <button data-view="2d" class="active">2D</button>
@@ -2067,7 +2094,7 @@
 
 <!-- languages: written by tools/languages.py -->
 <script>
-var AP_LANGUAGES = {"en":{"bug.extra_time":"Extra time","bug.first_half":"1st half","bug.full_time":"Full time","bug.half_time":"Half-time","bug.second_half":"2nd half","bug.sent_off":"Sent off: {n}","bug.shootout":"Penalties","common.away":"Away","common.home":"Home","event.action":"{action} by {who}","event.and":"{before} — {after}","event.block":"BLOCK by {who}","event.block_pass":"BLOCK by {who} from {from}’s pass","event.block_shot":"BLOCK by {who} from {from}’s shot","event.challenge_kept":"CHALLENGE by {by}: {who} keeps the ball","event.challenge_won":"CHALLENGE by {by} wins the ball from {who}","event.clearance":"CLEARANCE by {who}","event.corner_by":"CORNER by {who}","event.corner_to":"CORNER ({team})","event.crossbar":"OFF THE CROSSBAR","event.dribble_lost":"DRIBBLE by {who} stolen by {by}","event.dribble_past":"DRIBBLE by {who} past {by} ✓","event.dropped_ball":"DROPPED BALL — play stopped for {who}","event.foul":"FOUL by {who}","event.foul_on":"FOUL by {who} on {on}","event.free_kick_by":"free kick by {who}","event.free_kick_to":"free kick to {team}","event.from":"{what} from {place}","event.full_time":"FULL-TIME","event.goal":"GOAL by {who} ({team})","event.goal_kick_by":"GOAL KICK by {who}","event.goal_kick_to":"GOAL KICK ({team})","event.goal_penalty":"GOAL by {who} — penalty ({team})","event.half_time":"HALF-TIME","event.headed_clearance":"HEADED CLEARANCE by {who}","event.headed_pass":"HEADED PASS by {who}","event.headed_pass_to":"HEADED PASS by {who} to {to}","event.header":"HEADER by {who}","event.held_too_long":"{who} held the ball for more than eight seconds","event.how_far":"{what}, {metres} m","event.injury":"INJURY {who} — {how}","event.injury_by":"INJURY {who} — {how} in a challenge by {by}","event.injury_kind.knock":"knock","event.injury_kind.major":"major","event.injury_kind.minor":"minor","event.intercepted":"INTERCEPTION by {who} from {from}’s pass","event.kick_off":"KICK-OFF","event.last_touch":"last touched by {who}","event.lofted_pass":"LOFTED PASS by {who}","event.lofted_pass_to":"LOFTED PASS by {who} to {to}","event.not_ready":"{what} (not ready yet)","event.off_injured":"OFF INJURED {who} — no replacement","event.offside":"OFFSIDE on {who}","event.out":"OUT OF BOUNDS","event.out_end":"OUT OF BOUNDS (end line)","event.out_side":"OUT OF BOUNDS (side line)","event.over_bar":"{what} (over the bar)","event.parry":"PARRY by {who} from {from} (loose ball)","event.pass":"PASS by {who}","event.pass_to":"PASS by {who} to {to}","event.penalty":"PENALTY by {who}","event.penalty_goal":"PENALTY: ⚽ GOAL by {who}","event.penalty_saved":"PENALTY: saved ({who})","event.penalty_to_take":"PENALTY: {who} to take","event.pickup":"PICKUP by {who}","event.pickup_failed":"PICKUP failed by {who} ({reason})","event.post":"OFF THE POST","event.power":"power {power}","event.red_card":"RED CARD","event.restart_by":"RESTART ({what}) by {who}","event.restart_to":"RESTART ({what}) ({team})","event.save":"SAVE by {who} from {from}","event.sent_off":"SENT OFF","event.shot":"SHOT by {who}","event.shot_was_by":"shot by {who}","event.side.bottom":"bottom side","event.side.bottom_left":"bottom-left","event.side.bottom_right":"bottom-right","event.side.top":"top side","event.side.top_left":"top-left","event.side.top_right":"top-right","event.sub":"SUB {on} on for {off}","event.sub_reason.fatigue":"fatigue","event.sub_reason.injury":"injury","event.sub_reason.tactical":"tactical","event.sub_why":"SUB {on} on for {off} ({reason})","event.tackle":"TACKLE by {who}","event.tackle_foul":"TACKLE by {who}: foul","event.tackle_foul_on":"TACKLE by {who}: foul on {on}","event.tackle_late":"TACKLE by {who} (too late)","event.tackle_loose":"TACKLE by {who} (loose ball)","event.tackle_short":"TACKLE by {who} (out of range)","event.tackle_won":"TACKLE by {who} wins the ball","event.throw_in_by":"THROW-IN by {who}","event.throw_in_to":"THROW-IN ({team})","event.with":"{what} ({info})","event.xg":"xG {xg}, {metres} m","event.yellow_card":"YELLOW CARD","goal.assist":"Assist: {who}","goal.own":"Own goal, {minute}","goal.own_short":"{minute} (o.g.)","goal.penalty":"Goal from a penalty, {minute}","goal.scored":"Goal, {minute}","language.choose":"Language","language.locale":"en-GB","language.name":"English","lineup.close":"Close","lineup.help":"Show or hide the line-ups (L)","lineup.play":"Play match","lineup.setting":"{name}: {value}","lineup.title":"Line-ups","list.semicolon":"; ","match.away":"AWAY","match.camera.behind":"Behind goal","match.camera.close":"Close","match.camera.high":"High","match.camera.tv":"TV","match.camera_help":"Camera (drag to turn, wheel to zoom)","match.carrier":"On the ball:","match.conditions":"Seed {seed} · pitch {length} × {width} m · {rate} ticks per second","match.feed":"Event feed","match.feed_help":"Events of the match, up and down keys go through them","match.feed_hide":"Hide the event feed (E)","match.feed_show":"Show the event feed (E)","match.home":"HOME","match.level":"What to watch","match.level.all":"All","match.level.goals":"Goals","match.level.key":"Key moments","match.level_help.all":"The whole match","match.level_help.goals":"Goals with their build-up","match.level_help.key":"Shots, goals, fouls, cards, set pieces and offsides","match.level_length":"{help}, {time}","match.level_none":"Nothing to show in this match","match.loose_ball":"nobody","match.map":"Map","match.map_help":"The whole pitch from above in a small window (M)","match.no_3d":"The 3D view needs WebGL 2, which this browser does not offer.","match.no_events":"No events yet","match.nothing":"Nothing of this kind happened.","match.of_cup":"Cup, round {stage}, match {match}","match.of_league":"League, matchday {stage}, match {match}","match.of_series":"Series, match {match}","match.only_team":"Only {team}","match.play_help":"Play or pause (Space)","match.simulated":"{time} simulated","match.stats":"Statistics","match.stats_help":"Show the statistics of the match","match.tick":"Tick {n}","match.timeline":"Timeline","match.view_help":"Flat or 3D view (V)","nav.teams":"Teams","squad.role_short.DEF":"DEF","squad.role_short.FWD":"FWD","squad.role_short.GK":"GK","squad.role_short.MID":"MID","stats.assists":"Assists","stats.back":"Back to the match","stats.clearances":"Clearances","stats.column.assists":"A","stats.column.cards":"Cards","stats.column.distance":"Dist","stats.column.dribbles":"Drb","stats.column.errors":"Err","stats.column.fouls":"Fls","stats.column.goals":"G","stats.column.minutes":"Min","stats.column.on_target":"SoT","stats.column.passes":"Pass","stats.column.saves":"Sav","stats.column.shots":"Sh","stats.column.tackles":"Tkl","stats.computing":"Computing statistics…","stats.corners":"Corners","stats.dribbles":"Dribbles","stats.dribbles_won":"Dribbles won","stats.errors":"Errors in the strategy","stats.failed":"Could not load match statistics.","stats.fouls":"Fouls","stats.goal_kicks":"Goal kicks","stats.goals":"Goals","stats.in_progress":"Match still in progress — stats available after completion.","stats.injuries":"Injuries","stats.meaning.assists":"Assists","stats.meaning.cards":"Yellow and red cards","stats.meaning.distance":"Distance run","stats.meaning.dribbles":"Dribbles: won / all","stats.meaning.errors":"Errors in the strategy: the player stood still instead","stats.meaning.fouls":"Fouls","stats.meaning.goals":"Goals","stats.meaning.minutes":"Minutes played, for a match of 90 (↑ came on)","stats.meaning.on_target":"Shots on target","stats.meaning.passes":"Passes","stats.meaning.saves":"Saves: held / all","stats.meaning.shots":"Shots","stats.meaning.tackles":"Tackles: won / all","stats.metres":"{n} m","stats.offsides":"Offsides","stats.on_target":"Shots on target","stats.passes":"Passes","stats.penalties":"Penalties (scored)","stats.player":"Player","stats.players":"Players","stats.players_of":"Players of {team}","stats.possession":"Possession","stats.red_cards":"Red cards","stats.role":"Role","stats.saves_held":"Saves held","stats.saves_parried":"Saves parried","stats.shots":"Shots","stats.substitutions":"Substitutions","stats.tackles":"Tackles","stats.tackles_won":"Tackles won","stats.team_table":"Team statistics","stats.throw_ins":"Throw-ins","stats.title":"Match statistics","stats.xg":"Expected goals (xG)","stats.yellow_cards":"Yellow cards","stop.card.red":"Red card","stop.card.yellow":"Yellow card","stop.corner":"Corner","stop.dropped_ball":"Dropped ball","stop.foul":"Foul","stop.foul_on":"Foul on {on}","stop.free_kick":"Free kick","stop.goal_kick":"Goal kick","stop.held_too_long":"Ball held too long","stop.injury":"Injury","stop.offside":"Offside","stop.out":"Out of play","stop.over_bar":"Over the bar","stop.penalty":"Penalty","stop.sent_off":"Sent off","stop.substitution":"Substitution","stop.throw_in":"Throw-in","viewer.drop":"— or drag and drop the match folder here —","viewer.empty_folder":"No files found in dropped folder","viewer.file_failed":"Failed to read {file}","viewer.heading":"Match Viewer","viewer.load_error":"Error loading match: {error}","viewer.not_in_folder":"{file} not found in selected folder","viewer.old_browser":"This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.","viewer.pick":"▶ Select Match Folder","viewer.title":"Agent Pitch · Match Viewer","viewer.unreadable":"This replay could not be read: {error}"},"zh":{"bug.extra_time":"加时赛","bug.first_half":"上半场","bug.full_time":"全场结束","bug.half_time":"中场休息","bug.second_half":"下半场","bug.sent_off":"罚下 {n} 人","bug.shootout":"点球大战","common.away":"客队","common.home":"主队","event.action":"{who} {action}","event.and":"{before}，{after}","event.block":"{who} 封堵","event.block_pass":"{who} 挡下 {from} 的传球","event.block_shot":"{who} 封堵 {from} 的射门","event.challenge_kept":"{by} 上抢，{who} 护住了球","event.challenge_won":"{by} 上抢，从 {who} 脚下断球","event.clearance":"{who} 大脚解围","event.corner_by":"{who} 主罚角球","event.corner_to":"{team} 角球","event.crossbar":"击中横梁","event.dribble_lost":"{who} 过人被 {by} 断下","event.dribble_past":"{who} 过掉了 {by} ✓","event.dropped_ball":"坠球恢复比赛，此前因 {who} 受伤暂停","event.foul":"{who} 犯规","event.foul_on":"{who} 对 {on} 犯规","event.free_kick_by":"{who} 主罚任意球","event.free_kick_to":"{team} 获得任意球","event.from":"{what}（{place}）","event.full_time":"全场结束","event.goal":"{who} 进球！（{team}）","event.goal_kick_by":"{who} 开球门球","event.goal_kick_to":"{team} 球门球","event.goal_penalty":"{who} 点球破门！（{team}）","event.half_time":"中场休息","event.headed_clearance":"{who} 头球解围","event.headed_pass":"{who} 头球摆渡","event.headed_pass_to":"{who} 头球摆渡给 {to}","event.header":"{who} 头球攻门","event.held_too_long":"{who} 手持球超过 8 秒","event.how_far":"{what}，{metres} 米","event.injury":"{who} 受伤（{how}）","event.injury_by":"{who} 与 {by} 拼抢时受伤（{how}）","event.injury_kind.knock":"轻微磕碰","event.injury_kind.major":"重伤","event.injury_kind.minor":"轻伤","event.intercepted":"{who} 断下 {from} 的传球","event.kick_off":"开球","event.last_touch":"最后触球 {who}","event.lofted_pass":"{who} 挑传","event.lofted_pass_to":"{who} 挑传找 {to}","event.not_ready":"{what}（动作还没恢复）","event.off_injured":"{who} 伤退，已无换人名额","event.offside":"{who} 越位","event.out":"皮球出界","event.out_end":"皮球出底线","event.out_side":"皮球出边线","event.over_bar":"{what}（射门高出横梁）","event.parry":"{who} 扑出 {from} 的射门（球未控住）","event.pass":"{who} 传球","event.pass_to":"{who} 传给 {to}","event.penalty":"{who} 主罚点球","event.penalty_goal":"点球：⚽ {who} 罚进","event.penalty_saved":"点球：被扑出（{who} 主罚）","event.penalty_to_take":"点球：{who} 主罚","event.pickup":"{who} 拿到球","event.pickup_failed":"{who} 没停住球（{reason}）","event.post":"击中立柱","event.power":"力量 {power}","event.red_card":"红牌","event.restart_by":"{who} 恢复比赛（{what}）","event.restart_to":"{team} 恢复比赛（{what}）","event.save":"{who} 没收 {from} 的射门","event.sent_off":"被罚下场","event.shot":"{who} 射门","event.shot_was_by":"射门的是 {who}","event.side.bottom":"下方边线","event.side.bottom_left":"左下角","event.side.bottom_right":"右下角","event.side.top":"上方边线","event.side.top_left":"左上角","event.side.top_right":"右上角","event.sub":"换人：{on} 换下 {off}","event.sub_reason.fatigue":"体能不足","event.sub_reason.injury":"受伤","event.sub_reason.tactical":"战术调整","event.sub_why":"换人：{on} 换下 {off}（{reason}）","event.tackle":"{who} 抢断","event.tackle_foul":"{who} 抢断犯规","event.tackle_foul_on":"{who} 抢断时对 {on} 犯规","event.tackle_late":"{who} 抢断慢了一步","event.tackle_loose":"{who} 破坏掉了球","event.tackle_short":"{who} 抢断够不着球","event.tackle_won":"{who} 抢断成功","event.throw_in_by":"{who} 掷界外球","event.throw_in_to":"{team} 界外球","event.with":"{what}（{info}）","event.xg":"xG {xg}，{metres} 米","event.yellow_card":"黄牌","goal.assist":"助攻：{who}","goal.own":"乌龙球，{minute}","goal.own_short":"{minute}（乌龙）","goal.penalty":"点球破门，{minute}","goal.scored":"进球，{minute}","language.choose":"语言","language.locale":"zh-CN","language.name":"中文","lineup.close":"关闭","lineup.help":"显示或隐藏首发阵容（L）","lineup.play":"播放比赛","lineup.setting":"{name}：{value}","lineup.title":"首发阵容","list.semicolon":"；","match.away":"客队","match.camera.behind":"门后","match.camera.close":"近景","match.camera.high":"高空","match.camera.tv":"转播","match.camera_help":"镜头（拖动旋转，滚轮缩放）","match.carrier":"持球：","match.conditions":"种子 {seed} · 球场 {length} × {width} 米 · 每秒 {rate} 帧","match.feed":"比赛事件","match.feed_help":"比赛事件，用上下键逐条查看","match.feed_hide":"收起比赛事件（E）","match.feed_show":"展开比赛事件（E）","match.home":"主队","match.level":"看什么","match.level.all":"全部","match.level.goals":"进球","match.level.key":"关键时刻","match.level_help.all":"整场比赛","match.level_help.goals":"进球及其组织过程","match.level_help.key":"射门、进球、犯规、红黄牌、定位球和越位","match.level_length":"{help}，{time}","match.level_none":"这场比赛没有可看的","match.loose_ball":"无人","match.map":"地图","match.map_help":"小地图：俯视整个球场（M）","match.no_3d":"3D 视图需要 WebGL 2，当前浏览器不支持。","match.no_events":"还没有事件","match.nothing":"没有这类事件。","match.of_cup":"杯赛第 {stage} 轮第 {match} 场","match.of_league":"联赛第 {stage} 轮第 {match} 场","match.of_series":"系列赛第 {match} 场","match.only_team":"只看 {team}","match.play_help":"播放或暂停（空格）","match.simulated":"模拟时长 {time}","match.stats":"统计","match.stats_help":"显示比赛的技术统计","match.tick":"第 {n} 帧","match.timeline":"时间轴","match.view_help":"平面或 3D 视角（V）","nav.teams":"球队","squad.role_short.DEF":"后卫","squad.role_short.FWD":"前锋","squad.role_short.GK":"门将","squad.role_short.MID":"中场","stats.assists":"助攻","stats.back":"回到比赛","stats.clearances":"解围","stats.column.assists":"助攻","stats.column.cards":"牌","stats.column.distance":"跑动","stats.column.dribbles":"过人","stats.column.errors":"出错","stats.column.fouls":"犯规","stats.column.goals":"进球","stats.column.minutes":"时间","stats.column.on_target":"射正","stats.column.passes":"传球","stats.column.saves":"扑救","stats.column.shots":"射门","stats.column.tackles":"抢断","stats.computing":"正在统计…","stats.corners":"角球","stats.dribbles":"过人","stats.dribbles_won":"过人成功","stats.errors":"战术代码出错","stats.failed":"技术统计加载失败。","stats.fouls":"犯规","stats.goal_kicks":"球门球","stats.goals":"进球","stats.in_progress":"比赛还没结束，踢完后才有统计。","stats.injuries":"受伤","stats.meaning.assists":"助攻","stats.meaning.cards":"黄牌和红牌","stats.meaning.distance":"跑动距离","stats.meaning.dribbles":"过人：成功 / 总数","stats.meaning.errors":"战术代码出错，球员原地不动","stats.meaning.fouls":"犯规","stats.meaning.goals":"进球","stats.meaning.minutes":"上场时间，按 90 分钟计（↑ 替补上场）","stats.meaning.on_target":"射正","stats.meaning.passes":"传球","stats.meaning.saves":"扑救：没收 / 总数","stats.meaning.shots":"射门","stats.meaning.tackles":"抢断：成功 / 总数","stats.metres":"{n} 米","stats.offsides":"越位","stats.on_target":"射正","stats.passes":"传球","stats.penalties":"点球（罚进/总数）","stats.player":"球员","stats.players":"球员","stats.players_of":"{team} 球员","stats.possession":"控球率","stats.red_cards":"红牌","stats.role":"位置","stats.saves_held":"没收","stats.saves_parried":"扑出","stats.shots":"射门","stats.substitutions":"换人","stats.tackles":"抢断","stats.tackles_won":"抢断成功","stats.team_table":"球队统计","stats.throw_ins":"界外球","stats.title":"技术统计","stats.xg":"预期进球（xG）","stats.yellow_cards":"黄牌","stop.card.red":"红牌","stop.card.yellow":"黄牌","stop.corner":"角球","stop.dropped_ball":"坠球","stop.foul":"犯规","stop.foul_on":"对 {on} 犯规","stop.free_kick":"任意球","stop.goal_kick":"球门球","stop.held_too_long":"持球超时","stop.injury":"受伤","stop.offside":"越位","stop.out":"出界","stop.over_bar":"高出横梁","stop.penalty":"点球","stop.sent_off":"被罚下","stop.substitution":"换人","stop.throw_in":"界外球","tactic.style.balanced":"均衡","tactic.style.catenaccio":"链式防守","tactic.style.direct_play":"长传直接打法","tactic.style.high_press":"高位逼抢","tactic.style.low_block_counter":"防守反击","tactic.style.mid_block":"中位防守","tactic.style.positional_possession":"传控","tactic.style.relational_play":"自由换位","tactic.style.wing_play":"边路进攻","tactic.team.after_losing_the_ball.help":"立刻反抢，还是先回撤落位。","tactic.team.after_losing_the_ball.label":"丢球之后","tactic.team.after_losing_the_ball.option.counter_press":"就地反抢","tactic.team.after_losing_the_ball.option.normal":"正常","tactic.team.after_losing_the_ball.option.regroup":"回撤落位","tactic.team.after_winning_the_ball.help":"趁对方没落位向前打，还是先控住球再组织。","tactic.team.after_winning_the_ball.label":"夺回球权后","tactic.team.after_winning_the_ball.option.counter":"快速反击","tactic.team.after_winning_the_ball.option.keep_it":"先控住","tactic.team.after_winning_the_ball.option.normal":"正常","tactic.team.attack_down.help":"主要从哪里进攻。","tactic.team.attack_down.label":"进攻方向","tactic.team.attack_down.option.both_sides":"两侧","tactic.team.attack_down.option.left":"左路","tactic.team.attack_down.option.middle":"中路","tactic.team.attack_down.option.right":"右路","tactic.team.attack_down.option.wings":"边路","tactic.team.block_width.help":"收窄封中路，拉开封边路。","tactic.team.block_width.label":"防守宽度","tactic.team.block_width.option.narrow":"收窄","tactic.team.block_width.option.normal":"正常","tactic.team.block_width.option.wide":"拉开","tactic.team.corner_defence.help":"一人盯一个，还是一人守一片。","tactic.team.corner_defence.label":"防守角球","tactic.team.corner_defence.option.man_to_man":"人盯人","tactic.team.corner_defence.option.zonal":"区域","tactic.team.corners.help":"角球开到哪里。","tactic.team.corners.label":"角球落点","tactic.team.corners.option.far_post":"后点","tactic.team.corners.option.middle":"中路","tactic.team.corners.option.mixed":"变化","tactic.team.corners.option.near_post":"前点","tactic.team.corners.option.penalty_spot":"点球点","tactic.team.corners.option.short":"短角球","tactic.team.crossing.help":"从边路传中；提前传中不等下到底线。","tactic.team.crossing.label":"传中","tactic.team.crossing.option.early":"提前传中","tactic.team.crossing.option.normal":"正常","tactic.team.crossing.option.often":"多","tactic.team.crossing.option.rarely":"少","tactic.team.defensive_line.help":"后防线离本方球门多远。","tactic.team.defensive_line.label":"防线位置","tactic.team.defensive_line.option.deeper":"偏深","tactic.team.defensive_line.option.higher":"偏高","tactic.team.defensive_line.option.much_deeper":"极深","tactic.team.defensive_line.option.much_higher":"极高","tactic.team.defensive_line.option.normal":"正常","tactic.team.dribbling.help":"球员多愿意带球过人。","tactic.team.dribbling.label":"盘带","tactic.team.dribbling.option.less":"少","tactic.team.dribbling.option.more":"多","tactic.team.dribbling.option.normal":"正常","tactic.team.full_backs.help":"边后卫留守、跟进还是套边。","tactic.team.full_backs.label":"边后卫","tactic.team.full_backs.option.normal":"正常","tactic.team.full_backs.option.overlap":"套边插上","tactic.team.full_backs.option.stay_back":"留守","tactic.team.long_shots.help":"禁区外的射门。","tactic.team.long_shots.label":"远射","tactic.team.long_shots.option.normal":"正常","tactic.team.long_shots.option.often":"多","tactic.team.long_shots.option.rarely":"少","tactic.team.marking.help":"区域：各守一片，谁进来盯谁。人盯人：各自跟住自己的对手。","tactic.team.marking.label":"盯防方式","tactic.team.marking.option.man_to_man":"人盯人","tactic.team.marking.option.mixed":"混合","tactic.team.marking.option.zonal":"区域","tactic.team.men_forward.help":"多少人参与进攻，其余的人留在球的后方。","tactic.team.men_forward.label":"压上人数","tactic.team.men_forward.option.few":"少","tactic.team.men_forward.option.many":"多","tactic.team.men_forward.option.normal":"正常","tactic.team.mentality.help":"球队为了进球愿意冒多大风险。它会小幅带动许多其他设置，但你自己选的设置优先。","tactic.team.mentality.label":"心态","tactic.team.mentality.option.attacking":"进攻","tactic.team.mentality.option.balanced":"均衡","tactic.team.mentality.option.defensive":"防守","tactic.team.mentality.option.very_attacking":"极度进攻","tactic.team.mentality.option.very_defensive":"极度防守","tactic.team.passing.help":"稳妥的短传脚下球，还是尽早往前送。","tactic.team.passing.label":"传球方式","tactic.team.passing.option.mixed":"混合","tactic.team.passing.option.more_direct":"偏直接","tactic.team.passing.option.much_more_direct":"非常直接","tactic.team.passing.option.much_shorter":"极短","tactic.team.passing.option.shorter":"偏短","tactic.team.possession.help":"没有好机会时，球队有多看重球权。","tactic.team.possession.label":"控球意愿","tactic.team.possession.option.keep_it":"控住球","tactic.team.possession.option.normal":"正常","tactic.team.possession.option.take_risks":"敢于冒险","tactic.team.pressers.help":"几个人去逼持球人。","tactic.team.pressers.label":"逼抢强度","tactic.team.pressers.option.one":"一人","tactic.team.pressers.option.three":"三人","tactic.team.pressers.option.two":"两人","tactic.team.pressing.help":"球到什么位置开始上抢。","tactic.team.pressing.label":"逼抢起点","tactic.team.pressing.option.everywhere":"全场","tactic.team.pressing.option.midfield":"中场","tactic.team.pressing.option.own_box":"本方禁区","tactic.team.pressing.option.own_half":"本方半场","tactic.team.pressing.option.their_half":"对方半场","tactic.team.runs_in_behind.help":"前锋多久插一次对方防线身后。","tactic.team.runs_in_behind.label":"前插身后","tactic.team.runs_in_behind.option.normal":"正常","tactic.team.runs_in_behind.option.often":"多","tactic.team.runs_in_behind.option.rarely":"少","tactic.team.shooting.help":"把球做进禁区再打，还是有机会就射。","tactic.team.shooting.label":"门前耐心","tactic.team.shooting.option.normal":"正常","tactic.team.shooting.option.shoot_early":"早打门","tactic.team.shooting.option.work_it_in":"做进禁区","tactic.team.substitutions.help":"什么时候换人：60 分钟后换两个，70 分钟后再换两个，临近结束换一个，体力耗尽的随时换下。可以整体提前或推迟 15 分钟，也可以只换受伤的人。","tactic.team.substitutions.label":"换人时机","tactic.team.substitutions.option.early":"提前","tactic.team.substitutions.option.late":"推迟","tactic.team.substitutions.option.normal":"正常","tactic.team.substitutions.option.only_when_hurt":"只换伤员","tactic.team.tackling.help":"不轻易下脚，还是凶狠上抢：抢下更多球，犯规也更多。","tactic.team.tackling.label":"抢断力度","tactic.team.tackling.option.hard":"凶狠","tactic.team.tackling.option.normal":"正常","tactic.team.tackling.option.stay_on_feet":"不轻易下脚","tactic.team.tempo.help":"球员身边有空间时，拿球多久才出球。","tactic.team.tempo.label":"节奏","tactic.team.tempo.option.fast":"快","tactic.team.tempo.option.normal":"正常","tactic.team.tempo.option.slow":"慢","tactic.team.through_balls.help":"打对方最后一名后卫身后的传球。","tactic.team.through_balls.label":"直塞球","tactic.team.through_balls.option.normal":"正常","tactic.team.through_balls.option.often":"多用","tactic.team.through_balls.option.rarely":"少用","tactic.team.tightness.help":"防守人离对手多近，多远就开始盯。","tactic.team.tightness.label":"盯人松紧","tactic.team.tightness.option.loose":"放松","tactic.team.tightness.option.normal":"正常","tactic.team.tightness.option.tight":"贴身","tactic.team.width.help":"有球时全队拉开多宽。","tactic.team.width.label":"进攻宽度","tactic.team.width.option.narrow":"收窄","tactic.team.width.option.normal":"正常","tactic.team.width.option.wide":"拉开","viewer.drop":"— 或者把比赛文件夹拖到这里 —","viewer.empty_folder":"拖入的文件夹里没有文件","viewer.file_failed":"读取 {file} 失败","viewer.heading":"比赛回放","viewer.load_error":"加载比赛出错：{error}","viewer.not_in_folder":"所选文件夹里没有 {file}","viewer.old_browser":"浏览器版本太旧，无法播放。请使用新版 Chrome、Edge、Firefox 或 Safari。","viewer.pick":"▶ 选择比赛文件夹","viewer.title":"Agent Pitch · 比赛回放","viewer.unreadable":"无法读取这个回放：{error}"}};
+var AP_LANGUAGES = {"en":{"bug.extra_time":"Extra time","bug.first_half":"1st half","bug.full_time":"Full time","bug.half_time":"Half-time","bug.second_half":"2nd half","bug.sent_off":"Sent off: {n}","bug.shootout":"Penalties","common.away":"Away","common.home":"Home","event.action":"{action} by {who}","event.and":"{before} — {after}","event.block":"BLOCK by {who}","event.block_pass":"BLOCK by {who} from {from}’s pass","event.block_shot":"BLOCK by {who} from {from}’s shot","event.challenge_kept":"CHALLENGE by {by}: {who} keeps the ball","event.challenge_won":"CHALLENGE by {by} wins the ball from {who}","event.clearance":"CLEARANCE by {who}","event.corner_by":"CORNER by {who}","event.corner_to":"CORNER ({team})","event.crossbar":"OFF THE CROSSBAR","event.dribble_lost":"DRIBBLE by {who} stolen by {by}","event.dribble_past":"DRIBBLE by {who} past {by} ✓","event.dropped_ball":"DROPPED BALL — play stopped for {who}","event.foul":"FOUL by {who}","event.foul_on":"FOUL by {who} on {on}","event.free_kick_by":"free kick by {who}","event.free_kick_to":"free kick to {team}","event.from":"{what} from {place}","event.full_time":"FULL-TIME","event.goal":"GOAL by {who} ({team})","event.goal_kick_by":"GOAL KICK by {who}","event.goal_kick_to":"GOAL KICK ({team})","event.goal_penalty":"GOAL by {who} — penalty ({team})","event.half_time":"HALF-TIME","event.headed_clearance":"HEADED CLEARANCE by {who}","event.headed_pass":"HEADED PASS by {who}","event.headed_pass_to":"HEADED PASS by {who} to {to}","event.header":"HEADER by {who}","event.held_too_long":"{who} held the ball for more than eight seconds","event.how_far":"{what}, {metres} m","event.injury":"INJURY {who} — {how}","event.injury_by":"INJURY {who} — {how} in a challenge by {by}","event.injury_kind.knock":"knock","event.injury_kind.major":"major","event.injury_kind.minor":"minor","event.intercepted":"INTERCEPTION by {who} from {from}’s pass","event.kick_off":"KICK-OFF","event.last_touch":"last touched by {who}","event.lofted_pass":"LOFTED PASS by {who}","event.lofted_pass_to":"LOFTED PASS by {who} to {to}","event.not_ready":"{what} (not ready yet)","event.off_injured":"OFF INJURED {who} — no replacement","event.offside":"OFFSIDE on {who}","event.out":"OUT OF BOUNDS","event.out_end":"OUT OF BOUNDS (end line)","event.out_side":"OUT OF BOUNDS (side line)","event.over_bar":"{what} (over the bar)","event.parry":"PARRY by {who} from {from} (loose ball)","event.pass":"PASS by {who}","event.pass_to":"PASS by {who} to {to}","event.penalty":"PENALTY by {who}","event.penalty_goal":"PENALTY: ⚽ GOAL by {who}","event.penalty_saved":"PENALTY: saved ({who})","event.penalty_to_take":"PENALTY: {who} to take","event.pickup":"PICKUP by {who}","event.pickup_failed":"PICKUP failed by {who} ({reason})","event.post":"OFF THE POST","event.power":"power {power}","event.red_card":"RED CARD","event.restart_by":"RESTART ({what}) by {who}","event.restart_to":"RESTART ({what}) ({team})","event.save":"SAVE by {who} from {from}","event.sent_off":"SENT OFF","event.shot":"SHOT by {who}","event.shot_was_by":"shot by {who}","event.side.bottom":"bottom side","event.side.bottom_left":"bottom-left","event.side.bottom_right":"bottom-right","event.side.top":"top side","event.side.top_left":"top-left","event.side.top_right":"top-right","event.sub":"SUB {on} on for {off}","event.sub_reason.fatigue":"fatigue","event.sub_reason.injury":"injury","event.sub_reason.tactical":"tactical","event.sub_why":"SUB {on} on for {off} ({reason})","event.tackle":"TACKLE by {who}","event.tackle_foul":"TACKLE by {who}: foul","event.tackle_foul_on":"TACKLE by {who}: foul on {on}","event.tackle_late":"TACKLE by {who} (too late)","event.tackle_loose":"TACKLE by {who} (loose ball)","event.tackle_short":"TACKLE by {who} (out of range)","event.tackle_won":"TACKLE by {who} wins the ball","event.throw_in_by":"THROW-IN by {who}","event.throw_in_to":"THROW-IN ({team})","event.with":"{what} ({info})","event.xg":"xG {xg}, {metres} m","event.yellow_card":"YELLOW CARD","goal.assist":"Assist: {who}","goal.own":"Own goal, {minute}","goal.own_short":"{minute} (o.g.)","goal.penalty":"Goal from a penalty, {minute}","goal.scored":"Goal, {minute}","language.choose":"Language","language.locale":"en-GB","language.name":"English","lineup.close":"Close","lineup.help":"Show or hide the line-ups (L)","lineup.play":"Play match","lineup.setting":"{name}: {value}","lineup.title":"Line-ups","list.semicolon":"; ","match.away":"AWAY","match.camera.behind":"Behind goal","match.camera.close":"Close","match.camera.high":"High","match.camera.tv":"TV","match.camera_help":"Camera (drag to turn, wheel to zoom)","match.carrier":"On the ball:","match.conditions":"Seed {seed} · pitch {length} × {width} m · {rate} ticks per second","match.feed":"Event feed","match.feed_help":"Events of the match, up and down keys go through them","match.feed_hide":"Hide the event feed (E)","match.feed_show":"Show the event feed (E)","match.home":"HOME","match.level":"What to watch","match.level.all":"All","match.level.goals":"Goals","match.level.key":"Key moments","match.level_help.all":"The whole match","match.level_help.goals":"Goals with their build-up","match.level_help.key":"Shots, goals, fouls, cards, set pieces and offsides","match.level_length":"{help}, {time}","match.level_none":"Nothing to show in this match","match.loose_ball":"nobody","match.map":"Map","match.map_help":"The whole pitch from above in a small window (M)","match.no_3d":"The 3D view needs WebGL 2, which this browser does not offer.","match.no_events":"No events yet","match.nothing":"Nothing of this kind happened.","match.of_cup":"Cup, round {stage}, match {match}","match.of_league":"League, matchday {stage}, match {match}","match.of_series":"Series, match {match}","match.only_team":"Only {team}","match.play_help":"Play or pause (Space)","match.simulated":"{time} simulated","match.stats":"Statistics","match.stats_help":"Show the statistics of the match","match.tick":"Tick {n}","match.timeline":"Timeline","match.view_help":"Flat or 3D view (V)","names.all":"All names","names.few":"Names","names.help":"Names over the players: near the ball, all, or none (N)","names.none":"No names","nav.teams":"Teams","replay.help":"Goals and big chances once more in slow motion (R)","replay.mark":"Replay","replay.switch":"Replays","squad.role_short.DEF":"DEF","squad.role_short.FWD":"FWD","squad.role_short.GK":"GK","squad.role_short.MID":"MID","stats.assists":"Assists","stats.back":"Back to the match","stats.clearances":"Clearances","stats.column.assists":"A","stats.column.cards":"Cards","stats.column.distance":"Dist","stats.column.dribbles":"Drb","stats.column.errors":"Err","stats.column.fouls":"Fls","stats.column.goals":"G","stats.column.minutes":"Min","stats.column.on_target":"SoT","stats.column.passes":"Pass","stats.column.saves":"Sav","stats.column.shots":"Sh","stats.column.tackles":"Tkl","stats.computing":"Computing statistics…","stats.corners":"Corners","stats.dribbles":"Dribbles","stats.dribbles_won":"Dribbles won","stats.errors":"Errors in the strategy","stats.failed":"Could not load match statistics.","stats.fouls":"Fouls","stats.goal_kicks":"Goal kicks","stats.goals":"Goals","stats.in_progress":"Match still in progress — stats available after completion.","stats.injuries":"Injuries","stats.meaning.assists":"Assists","stats.meaning.cards":"Yellow and red cards","stats.meaning.distance":"Distance run","stats.meaning.dribbles":"Dribbles: won / all","stats.meaning.errors":"Errors in the strategy: the player stood still instead","stats.meaning.fouls":"Fouls","stats.meaning.goals":"Goals","stats.meaning.minutes":"Minutes played, for a match of 90 (↑ came on)","stats.meaning.on_target":"Shots on target","stats.meaning.passes":"Passes","stats.meaning.saves":"Saves: held / all","stats.meaning.shots":"Shots","stats.meaning.tackles":"Tackles: won / all","stats.metres":"{n} m","stats.offsides":"Offsides","stats.on_target":"Shots on target","stats.passes":"Passes","stats.penalties":"Penalties (scored)","stats.player":"Player","stats.players":"Players","stats.players_of":"Players of {team}","stats.possession":"Possession","stats.red_cards":"Red cards","stats.role":"Role","stats.saves_held":"Saves held","stats.saves_parried":"Saves parried","stats.shots":"Shots","stats.substitutions":"Substitutions","stats.tackles":"Tackles","stats.tackles_won":"Tackles won","stats.team_table":"Team statistics","stats.throw_ins":"Throw-ins","stats.title":"Match statistics","stats.xg":"Expected goals (xG)","stats.yellow_cards":"Yellow cards","stop.card.red":"Red card","stop.card.yellow":"Yellow card","stop.corner":"Corner","stop.dropped_ball":"Dropped ball","stop.foul":"Foul","stop.foul_on":"Foul on {on}","stop.free_kick":"Free kick","stop.goal_kick":"Goal kick","stop.held_too_long":"Ball held too long","stop.injury":"Injury","stop.offside":"Offside","stop.out":"Out of play","stop.over_bar":"Over the bar","stop.penalty":"Penalty","stop.sent_off":"Sent off","stop.substitution":"Substitution","stop.throw_in":"Throw-in","viewer.drop":"— or drag and drop the match folder here —","viewer.empty_folder":"No files found in dropped folder","viewer.file_failed":"Failed to read {file}","viewer.heading":"Match Viewer","viewer.load_error":"Error loading match: {error}","viewer.not_in_folder":"{file} not found in selected folder","viewer.old_browser":"This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.","viewer.pick":"▶ Select Match Folder","viewer.title":"Agent Pitch · Match Viewer","viewer.unreadable":"This replay could not be read: {error}"},"zh":{"bug.extra_time":"加时赛","bug.first_half":"上半场","bug.full_time":"全场结束","bug.half_time":"中场休息","bug.second_half":"下半场","bug.sent_off":"罚下 {n} 人","bug.shootout":"点球大战","common.away":"客队","common.home":"主队","event.action":"{who} {action}","event.and":"{before}，{after}","event.block":"{who} 封堵","event.block_pass":"{who} 挡下 {from} 的传球","event.block_shot":"{who} 封堵 {from} 的射门","event.challenge_kept":"{by} 上抢，{who} 护住了球","event.challenge_won":"{by} 上抢，从 {who} 脚下断球","event.clearance":"{who} 大脚解围","event.corner_by":"{who} 主罚角球","event.corner_to":"{team} 角球","event.crossbar":"击中横梁","event.dribble_lost":"{who} 过人被 {by} 断下","event.dribble_past":"{who} 过掉了 {by} ✓","event.dropped_ball":"坠球恢复比赛，此前因 {who} 受伤暂停","event.foul":"{who} 犯规","event.foul_on":"{who} 对 {on} 犯规","event.free_kick_by":"{who} 主罚任意球","event.free_kick_to":"{team} 获得任意球","event.from":"{what}（{place}）","event.full_time":"全场结束","event.goal":"{who} 进球！（{team}）","event.goal_kick_by":"{who} 开球门球","event.goal_kick_to":"{team} 球门球","event.goal_penalty":"{who} 点球破门！（{team}）","event.half_time":"中场休息","event.headed_clearance":"{who} 头球解围","event.headed_pass":"{who} 头球摆渡","event.headed_pass_to":"{who} 头球摆渡给 {to}","event.header":"{who} 头球攻门","event.held_too_long":"{who} 手持球超过 8 秒","event.how_far":"{what}，{metres} 米","event.injury":"{who} 受伤（{how}）","event.injury_by":"{who} 与 {by} 拼抢时受伤（{how}）","event.injury_kind.knock":"轻微磕碰","event.injury_kind.major":"重伤","event.injury_kind.minor":"轻伤","event.intercepted":"{who} 断下 {from} 的传球","event.kick_off":"开球","event.last_touch":"最后触球 {who}","event.lofted_pass":"{who} 挑传","event.lofted_pass_to":"{who} 挑传找 {to}","event.not_ready":"{what}（动作还没恢复）","event.off_injured":"{who} 伤退，已无换人名额","event.offside":"{who} 越位","event.out":"皮球出界","event.out_end":"皮球出底线","event.out_side":"皮球出边线","event.over_bar":"{what}（射门高出横梁）","event.parry":"{who} 扑出 {from} 的射门（球未控住）","event.pass":"{who} 传球","event.pass_to":"{who} 传给 {to}","event.penalty":"{who} 主罚点球","event.penalty_goal":"点球：⚽ {who} 罚进","event.penalty_saved":"点球：被扑出（{who} 主罚）","event.penalty_to_take":"点球：{who} 主罚","event.pickup":"{who} 拿到球","event.pickup_failed":"{who} 没停住球（{reason}）","event.post":"击中立柱","event.power":"力量 {power}","event.red_card":"红牌","event.restart_by":"{who} 恢复比赛（{what}）","event.restart_to":"{team} 恢复比赛（{what}）","event.save":"{who} 没收 {from} 的射门","event.sent_off":"被罚下场","event.shot":"{who} 射门","event.shot_was_by":"射门的是 {who}","event.side.bottom":"下方边线","event.side.bottom_left":"左下角","event.side.bottom_right":"右下角","event.side.top":"上方边线","event.side.top_left":"左上角","event.side.top_right":"右上角","event.sub":"换人：{on} 换下 {off}","event.sub_reason.fatigue":"体能不足","event.sub_reason.injury":"受伤","event.sub_reason.tactical":"战术调整","event.sub_why":"换人：{on} 换下 {off}（{reason}）","event.tackle":"{who} 抢断","event.tackle_foul":"{who} 抢断犯规","event.tackle_foul_on":"{who} 抢断时对 {on} 犯规","event.tackle_late":"{who} 抢断慢了一步","event.tackle_loose":"{who} 破坏掉了球","event.tackle_short":"{who} 抢断够不着球","event.tackle_won":"{who} 抢断成功","event.throw_in_by":"{who} 掷界外球","event.throw_in_to":"{team} 界外球","event.with":"{what}（{info}）","event.xg":"xG {xg}，{metres} 米","event.yellow_card":"黄牌","goal.assist":"助攻：{who}","goal.own":"乌龙球，{minute}","goal.own_short":"{minute}（乌龙）","goal.penalty":"点球破门，{minute}","goal.scored":"进球，{minute}","language.choose":"语言","language.locale":"zh-CN","language.name":"中文","lineup.close":"关闭","lineup.help":"显示或隐藏首发阵容（L）","lineup.play":"播放比赛","lineup.setting":"{name}：{value}","lineup.title":"首发阵容","list.semicolon":"；","match.away":"客队","match.camera.behind":"门后","match.camera.close":"近景","match.camera.high":"高空","match.camera.tv":"转播","match.camera_help":"镜头（拖动旋转，滚轮缩放）","match.carrier":"持球：","match.conditions":"种子 {seed} · 球场 {length} × {width} 米 · 每秒 {rate} 帧","match.feed":"比赛事件","match.feed_help":"比赛事件，用上下键逐条查看","match.feed_hide":"收起比赛事件（E）","match.feed_show":"展开比赛事件（E）","match.home":"主队","match.level":"看什么","match.level.all":"全部","match.level.goals":"进球","match.level.key":"关键时刻","match.level_help.all":"整场比赛","match.level_help.goals":"进球及其组织过程","match.level_help.key":"射门、进球、犯规、红黄牌、定位球和越位","match.level_length":"{help}，{time}","match.level_none":"这场比赛没有可看的","match.loose_ball":"无人","match.map":"地图","match.map_help":"小地图：俯视整个球场（M）","match.no_3d":"3D 视图需要 WebGL 2，当前浏览器不支持。","match.no_events":"还没有事件","match.nothing":"没有这类事件。","match.of_cup":"杯赛第 {stage} 轮第 {match} 场","match.of_league":"联赛第 {stage} 轮第 {match} 场","match.of_series":"系列赛第 {match} 场","match.only_team":"只看 {team}","match.play_help":"播放或暂停（空格）","match.simulated":"模拟时长 {time}","match.stats":"统计","match.stats_help":"显示比赛的技术统计","match.tick":"第 {n} 帧","match.timeline":"时间轴","match.view_help":"平面或 3D 视角（V）","names.all":"全部姓名","names.few":"姓名","names.help":"球员头上的姓名：只标球附近的、全部或不标（N）","names.none":"不标姓名","nav.teams":"球队","replay.help":"进球和精彩机会用慢动作再放一遍（R）","replay.mark":"回放","replay.switch":"回放","squad.role_short.DEF":"后卫","squad.role_short.FWD":"前锋","squad.role_short.GK":"门将","squad.role_short.MID":"中场","stats.assists":"助攻","stats.back":"回到比赛","stats.clearances":"解围","stats.column.assists":"助攻","stats.column.cards":"牌","stats.column.distance":"跑动","stats.column.dribbles":"过人","stats.column.errors":"出错","stats.column.fouls":"犯规","stats.column.goals":"进球","stats.column.minutes":"时间","stats.column.on_target":"射正","stats.column.passes":"传球","stats.column.saves":"扑救","stats.column.shots":"射门","stats.column.tackles":"抢断","stats.computing":"正在统计…","stats.corners":"角球","stats.dribbles":"过人","stats.dribbles_won":"过人成功","stats.errors":"战术代码出错","stats.failed":"技术统计加载失败。","stats.fouls":"犯规","stats.goal_kicks":"球门球","stats.goals":"进球","stats.in_progress":"比赛还没结束，踢完后才有统计。","stats.injuries":"受伤","stats.meaning.assists":"助攻","stats.meaning.cards":"黄牌和红牌","stats.meaning.distance":"跑动距离","stats.meaning.dribbles":"过人：成功 / 总数","stats.meaning.errors":"战术代码出错，球员原地不动","stats.meaning.fouls":"犯规","stats.meaning.goals":"进球","stats.meaning.minutes":"上场时间，按 90 分钟计（↑ 替补上场）","stats.meaning.on_target":"射正","stats.meaning.passes":"传球","stats.meaning.saves":"扑救：没收 / 总数","stats.meaning.shots":"射门","stats.meaning.tackles":"抢断：成功 / 总数","stats.metres":"{n} 米","stats.offsides":"越位","stats.on_target":"射正","stats.passes":"传球","stats.penalties":"点球（罚进/总数）","stats.player":"球员","stats.players":"球员","stats.players_of":"{team} 球员","stats.possession":"控球率","stats.red_cards":"红牌","stats.role":"位置","stats.saves_held":"没收","stats.saves_parried":"扑出","stats.shots":"射门","stats.substitutions":"换人","stats.tackles":"抢断","stats.tackles_won":"抢断成功","stats.team_table":"球队统计","stats.throw_ins":"界外球","stats.title":"技术统计","stats.xg":"预期进球（xG）","stats.yellow_cards":"黄牌","stop.card.red":"红牌","stop.card.yellow":"黄牌","stop.corner":"角球","stop.dropped_ball":"坠球","stop.foul":"犯规","stop.foul_on":"对 {on} 犯规","stop.free_kick":"任意球","stop.goal_kick":"球门球","stop.held_too_long":"持球超时","stop.injury":"受伤","stop.offside":"越位","stop.out":"出界","stop.over_bar":"高出横梁","stop.penalty":"点球","stop.sent_off":"被罚下","stop.substitution":"换人","stop.throw_in":"界外球","tactic.style.balanced":"均衡","tactic.style.catenaccio":"链式防守","tactic.style.direct_play":"长传直接打法","tactic.style.high_press":"高位逼抢","tactic.style.low_block_counter":"防守反击","tactic.style.mid_block":"中位防守","tactic.style.positional_possession":"传控","tactic.style.relational_play":"自由换位","tactic.style.wing_play":"边路进攻","tactic.team.after_losing_the_ball.help":"立刻反抢，还是先回撤落位。","tactic.team.after_losing_the_ball.label":"丢球之后","tactic.team.after_losing_the_ball.option.counter_press":"就地反抢","tactic.team.after_losing_the_ball.option.normal":"正常","tactic.team.after_losing_the_ball.option.regroup":"回撤落位","tactic.team.after_winning_the_ball.help":"趁对方没落位向前打，还是先控住球再组织。","tactic.team.after_winning_the_ball.label":"夺回球权后","tactic.team.after_winning_the_ball.option.counter":"快速反击","tactic.team.after_winning_the_ball.option.keep_it":"先控住","tactic.team.after_winning_the_ball.option.normal":"正常","tactic.team.attack_down.help":"主要从哪里进攻。","tactic.team.attack_down.label":"进攻方向","tactic.team.attack_down.option.both_sides":"两侧","tactic.team.attack_down.option.left":"左路","tactic.team.attack_down.option.middle":"中路","tactic.team.attack_down.option.right":"右路","tactic.team.attack_down.option.wings":"边路","tactic.team.block_width.help":"收窄封中路，拉开封边路。","tactic.team.block_width.label":"防守宽度","tactic.team.block_width.option.narrow":"收窄","tactic.team.block_width.option.normal":"正常","tactic.team.block_width.option.wide":"拉开","tactic.team.corner_defence.help":"一人盯一个，还是一人守一片。","tactic.team.corner_defence.label":"防守角球","tactic.team.corner_defence.option.man_to_man":"人盯人","tactic.team.corner_defence.option.zonal":"区域","tactic.team.corners.help":"角球开到哪里。","tactic.team.corners.label":"角球落点","tactic.team.corners.option.far_post":"后点","tactic.team.corners.option.middle":"中路","tactic.team.corners.option.mixed":"变化","tactic.team.corners.option.near_post":"前点","tactic.team.corners.option.penalty_spot":"点球点","tactic.team.corners.option.short":"短角球","tactic.team.crossing.help":"从边路传中；提前传中不等下到底线。","tactic.team.crossing.label":"传中","tactic.team.crossing.option.early":"提前传中","tactic.team.crossing.option.normal":"正常","tactic.team.crossing.option.often":"多","tactic.team.crossing.option.rarely":"少","tactic.team.defensive_line.help":"后防线离本方球门多远。","tactic.team.defensive_line.label":"防线位置","tactic.team.defensive_line.option.deeper":"偏深","tactic.team.defensive_line.option.higher":"偏高","tactic.team.defensive_line.option.much_deeper":"极深","tactic.team.defensive_line.option.much_higher":"极高","tactic.team.defensive_line.option.normal":"正常","tactic.team.dribbling.help":"球员多愿意带球过人。","tactic.team.dribbling.label":"盘带","tactic.team.dribbling.option.less":"少","tactic.team.dribbling.option.more":"多","tactic.team.dribbling.option.normal":"正常","tactic.team.full_backs.help":"边后卫留守、跟进还是套边。","tactic.team.full_backs.label":"边后卫","tactic.team.full_backs.option.normal":"正常","tactic.team.full_backs.option.overlap":"套边插上","tactic.team.full_backs.option.stay_back":"留守","tactic.team.long_shots.help":"禁区外的射门。","tactic.team.long_shots.label":"远射","tactic.team.long_shots.option.normal":"正常","tactic.team.long_shots.option.often":"多","tactic.team.long_shots.option.rarely":"少","tactic.team.marking.help":"区域：各守一片，谁进来盯谁。人盯人：各自跟住自己的对手。","tactic.team.marking.label":"盯防方式","tactic.team.marking.option.man_to_man":"人盯人","tactic.team.marking.option.mixed":"混合","tactic.team.marking.option.zonal":"区域","tactic.team.men_forward.help":"多少人参与进攻，其余的人留在球的后方。","tactic.team.men_forward.label":"压上人数","tactic.team.men_forward.option.few":"少","tactic.team.men_forward.option.many":"多","tactic.team.men_forward.option.normal":"正常","tactic.team.mentality.help":"球队为了进球愿意冒多大风险。它会小幅带动许多其他设置，但你自己选的设置优先。","tactic.team.mentality.label":"心态","tactic.team.mentality.option.attacking":"进攻","tactic.team.mentality.option.balanced":"均衡","tactic.team.mentality.option.defensive":"防守","tactic.team.mentality.option.very_attacking":"极度进攻","tactic.team.mentality.option.very_defensive":"极度防守","tactic.team.passing.help":"稳妥的短传脚下球，还是尽早往前送。","tactic.team.passing.label":"传球方式","tactic.team.passing.option.mixed":"混合","tactic.team.passing.option.more_direct":"偏直接","tactic.team.passing.option.much_more_direct":"非常直接","tactic.team.passing.option.much_shorter":"极短","tactic.team.passing.option.shorter":"偏短","tactic.team.possession.help":"没有好机会时，球队有多看重球权。","tactic.team.possession.label":"控球意愿","tactic.team.possession.option.keep_it":"控住球","tactic.team.possession.option.normal":"正常","tactic.team.possession.option.take_risks":"敢于冒险","tactic.team.pressers.help":"几个人去逼持球人。","tactic.team.pressers.label":"逼抢强度","tactic.team.pressers.option.one":"一人","tactic.team.pressers.option.three":"三人","tactic.team.pressers.option.two":"两人","tactic.team.pressing.help":"球到什么位置开始上抢。","tactic.team.pressing.label":"逼抢起点","tactic.team.pressing.option.everywhere":"全场","tactic.team.pressing.option.midfield":"中场","tactic.team.pressing.option.own_box":"本方禁区","tactic.team.pressing.option.own_half":"本方半场","tactic.team.pressing.option.their_half":"对方半场","tactic.team.runs_in_behind.help":"前锋多久插一次对方防线身后。","tactic.team.runs_in_behind.label":"前插身后","tactic.team.runs_in_behind.option.normal":"正常","tactic.team.runs_in_behind.option.often":"多","tactic.team.runs_in_behind.option.rarely":"少","tactic.team.shooting.help":"把球做进禁区再打，还是有机会就射。","tactic.team.shooting.label":"门前耐心","tactic.team.shooting.option.normal":"正常","tactic.team.shooting.option.shoot_early":"早打门","tactic.team.shooting.option.work_it_in":"做进禁区","tactic.team.substitutions.help":"什么时候换人：60 分钟后换两个，70 分钟后再换两个，临近结束换一个，体力耗尽的随时换下。可以整体提前或推迟 15 分钟，也可以只换受伤的人。","tactic.team.substitutions.label":"换人时机","tactic.team.substitutions.option.early":"提前","tactic.team.substitutions.option.late":"推迟","tactic.team.substitutions.option.normal":"正常","tactic.team.substitutions.option.only_when_hurt":"只换伤员","tactic.team.tackling.help":"不轻易下脚，还是凶狠上抢：抢下更多球，犯规也更多。","tactic.team.tackling.label":"抢断力度","tactic.team.tackling.option.hard":"凶狠","tactic.team.tackling.option.normal":"正常","tactic.team.tackling.option.stay_on_feet":"不轻易下脚","tactic.team.tempo.help":"球员身边有空间时，拿球多久才出球。","tactic.team.tempo.label":"节奏","tactic.team.tempo.option.fast":"快","tactic.team.tempo.option.normal":"正常","tactic.team.tempo.option.slow":"慢","tactic.team.through_balls.help":"打对方最后一名后卫身后的传球。","tactic.team.through_balls.label":"直塞球","tactic.team.through_balls.option.normal":"正常","tactic.team.through_balls.option.often":"多用","tactic.team.through_balls.option.rarely":"少用","tactic.team.tightness.help":"防守人离对手多近，多远就开始盯。","tactic.team.tightness.label":"盯人松紧","tactic.team.tightness.option.loose":"放松","tactic.team.tightness.option.normal":"正常","tactic.team.tightness.option.tight":"贴身","tactic.team.width.help":"有球时全队拉开多宽。","tactic.team.width.label":"进攻宽度","tactic.team.width.option.narrow":"收窄","tactic.team.width.option.normal":"正常","tactic.team.width.option.wide":"拉开","viewer.drop":"— 或者把比赛文件夹拖到这里 —","viewer.empty_folder":"拖入的文件夹里没有文件","viewer.file_failed":"读取 {file} 失败","viewer.heading":"比赛回放","viewer.load_error":"加载比赛出错：{error}","viewer.not_in_folder":"所选文件夹里没有 {file}","viewer.old_browser":"浏览器版本太旧，无法播放。请使用新版 Chrome、Edge、Firefox 或 Safari。","viewer.pick":"▶ 选择比赛文件夹","viewer.title":"Agent Pitch · 比赛回放","viewer.unreadable":"无法读取这个回放：{error}"}};
 </script>
 <script>
 // lang.js: the texts of the interface in the reader's language (issue #321).
@@ -4874,12 +4901,18 @@ window.Scene3D = (function () {
   // Flat and simple things: corners with a position, a normal, a place on the surface and a material.
   const THING_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in vec3 aAt;
-    uniform mat4 uView; out vec3 vPos; out vec3 vNormal; out vec3 vAt;
-    void main() { vPos = aPos; vNormal = aNormal; vAt = aAt; gl_Position = uView * vec4(aPos, 1.0); }`;
+    uniform mat4 uView; uniform float uTall; out vec3 vPos; out vec3 vNormal; out vec3 vAt;
+    // A row of people (kind 8) needs more room when they stand up.
+    void main() { vPos = aPos; vNormal = aNormal; vAt = aAt; if (aAt.z > 7.5) vPos.z += fract(aAt.y * 0.5) * 2.0 * uTall; gl_Position = uView * vec4(vPos, 1.0); }`;
 
   const PITCH_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform vec4 uField;         // length, width, goal width, size of the markings
+    uniform sampler2D uBoards; uniform float uTime;
+    // Light of the boards on the grass in front of them: far metres away, along as they are read.
+    vec3 glow(float far, float along) {
+      return far > 7.2 || far < 0.0 ? vec3(0.0) : pow(textureLod(uBoards, vec2(fract(along / 24.0 + uTime * 0.012), 0.5), 6.0).rgb, vec3(2.2)) * exp(-far / 1.5);
+    }
     ${NOISE}${LIGHT}
     // A line far away is drawn a little wider than a point of the picture, and fainter: thinner ones break into dashes.
     float line(float d, float wide) { float f = max(fwidth(d), 1e-4), w = max(wide, 0.7 * f); return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, wide / w * 0.6 + 0.4); }
@@ -4930,40 +4963,64 @@ window.Scene3D = (function () {
       for (int i = 0; i < 4; i++) day += uLamp[i].w * lit(i, vPos, 0.0003);
       vec3 c = grass * (SUN * 0.92 * day + SKY * 0.35);
       c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
+      float m_ = 5.2 * max(0.6, k);
+      // The boards that the camera looks over are not drawn, so they do not shine either.
+      vec4 seen = step(vec4(-uEye.y, uEye.y - size.y, -uEye.x, uEye.x - size.x), vec4(4.0));
+      if (edge > -2.0) c += (grass + 0.012) * 2.6 * (seen.x * glow(p.y + m_, p.x + m_) + seen.y * glow(size.y + m_ - p.y, size.x + m_ - p.x)
+        + seen.z * glow(p.x + m_, size.y + m_ - p.y) + seen.w * glow(size.x + m_ - p.x, p.y + m_));
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
-  // Stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7)
+  // Floor of the stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7), rows of the crowd (8)
   const THING_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
-    uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform float uJoy; uniform sampler2D uBoards;
+    uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform sampler2D uBoards;
+    uniform vec4 uJoy; uniform float uTall; uniform float uLong;      // how much the fans of each team are on their feet, and what for: a place; length of the pitch
     ${NOISE}${LIGHT}
     void main() {
       vec3 n = normalize(vNormal), c = vec3(0.3); float away = length(uEye - vPos), day = 1.0, alpha = 1.0; int kind = int(vAt.z + 0.5);
-      if (kind == 0) {
-        // Seats of half a metre in rows of 0.8 m, most of them taken. People do not sit in a grid: each is a little
-        // aside, taller or smaller. On a cold evening most wear something dark, the colours of a club come in groups.
-        float row = floor(vAt.y / 0.80); vec2 q = vec2(vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)), vAt.y / 0.80), cell = floor(q), at = fract(q);
-        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0);
-        float blur = clamp(max(fwidth(q.x), fwidth(q.y)) * 1.1 - 0.25, 0.0, 1.0), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
-        float block = hash(vec2(floor(vAt.x / 14.0), 3.0)), group = noise(cell * vec2(0.10, 0.22)), share = block > 0.86 ? 0.34 : 0.06 + 0.36 * group * group;
-        vec3 fans = block > 0.86 ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.34 / (1.0 + 0.9 * much);
+      if (kind == 0 || kind == 8) {
+        // Every row is a strip that stands upright: people of half a metre, most seats taken. They do not sit in a grid: each is
+        // a little aside, taller or smaller. On a cold evening most wear something dark, the colours of a club come in groups.
+        // Rows are numbered from 0 to 50, and 64 more for each side of the ground.
+        float row = kind == 8 ? floor(vAt.y * 0.5) : floor(vAt.y / 0.80), side = floor(row / 64.0), deep = mod(row, 64.0);
+        float h = fract(vAt.y * 0.5) * 2.0 * (1.22 + uTall), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
+        if (kind == 8 && stairs > 0.5) discard;
+        float q = vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)); vec2 cell = vec2(floor(q), row);
+        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0), pick = hash(cell + 53.3);
+        float blur = clamp(fwidth(vAt.x) / 0.52 * 1.3 - 0.35, 0.0, 1.0);
+        // The fans of the away team have the corner at the far right.
+        float block = (floor(vAt.x / 14.0) + 0.5) * 14.0; bool guests = side < 0.5 ? block > uLong - 26.0 : side > 2.5 && block < 26.0;
+        float group = noise(cell * vec2(0.10, 0.22)), share = guests ? 0.42 : 0.06 + 0.36 * group * group;
+        vec3 fans = guests ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.32 / (1.0 + 1.3 * much);
+        // On their feet: first those near the place where it happened, then nearly everybody.
+        float joy = (guests ? uJoy.y : uJoy.x) * (0.62 + 0.55 * exp(-distance(vPos.xy, uJoy.zw) / 40.0)), up = smoothstep(0.0, 0.22, joy * 1.15 - id);
+        float hop = up * (0.50 + 0.17 * abs(sin(uTime * (6.0 + 2.0 * id3) + id * 6.0)));
         vec3 dark = mix(vec3(0.016, 0.018, 0.024), vec3(0.060, 0.058, 0.062), id2 * id2) * mix(vec3(1.15, 1.0, 0.85), vec3(0.85, 1.0, 1.35), id3);
-        float pick = hash(cell + 53.3);
-        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.20 * vec3(id2, id3, id4);
-        float hop = uJoy * 0.22 * abs(sin(uTime * 7.0 + id * 6.0)) + 0.03 * sin(uTime * (1.0 + id2) + id * 20.0), tall = 0.85 + 0.3 * id3;
-        vec2 r = (at - vec2(0.5 + 0.26 * (id2 - 0.5), 0.26 + 0.12 * (id4 - 0.5) + hop)) / tall;
-        float body = smoothstep(0.06, 0.0, length(max(abs(r + vec2(0.0, 0.02)) - vec2(0.24 - 0.10 * max(0.0, r.y), 0.22), 0.0)) - 0.09), head = smoothstep(0.15, 0.10, length((r - vec2(0.05 * (id - 0.5), 0.45)) * vec2(1.05, 0.90)));
-        vec3 seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5), one = mix(seat * (0.5 + 0.5 * at.y), wear * (0.65 + 0.7 * at.y), body);
-        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4));
-        one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(0.50 + 0.10 * id, r.y)), head);
-        if (id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(cell.y / 7.0)))) one = seat;
-        // From far away single people melt into a restless dark surface.
-        vec3 mean = (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31));
-        c = mix(one, mean, blur);
-        c = mix(c, vec3(0.055, 0.056, 0.060), stairs);
+        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.09 + 0.10 * vec3(id2, id3, id4);
+        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4)), seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5);
+        vec3 mean = blur > 0.0 || kind == 0 ? (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31)) : vec3(0.0);
+        if (kind == 0) c = mix(mean * 0.55, vec3(0.055, 0.056, 0.060), stairs);
+        else {
+          bool empty = id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(row / 7.0)));
+          float tall = 0.93 + 0.14 * id2; vec2 r = vec2((fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52 - 0.02 * sin(uTime * (0.6 + id4) + id * 20.0), h / tall - hop);
+          float soft = max(fwidth(h), 0.012), back = smoothstep(0.76 + soft, 0.76 - soft, h);
+          float body = smoothstep(soft, -soft, length(max(abs(r - vec2(0.0, 0.62)) - vec2(0.135 - 0.10 * max(0.0, r.y - 0.80), 0.28), 0.0)) - 0.08);
+          float head = smoothstep(soft, -soft, length((r - vec2(0.03 * (id - 0.5), 1.10)) * vec2(1.12, 0.92)) - 0.105);
+          // Both arms up, and they wave.
+          float wave = 0.10 * sin(uTime * 5.0 + id * 9.0), rise = clamp(r.y - 0.86, 0.0, 0.62);
+          float arms = step(id2, 0.62) * up * smoothstep(soft, -soft, abs(abs(r.x - wave * rise * 2.0) - 0.17 - 0.10 * rise) - 0.035) * step(0.80, r.y) * step(r.y, 1.45);
+          if (empty) body = head = arms = 0.0;
+          vec3 one = mix(seat * (0.5 + 0.6 * h), wear * (0.55 + 0.55 * min(r.y, 1.0)), max(body, up * step(abs(r.x), 0.17) * step(r.y, 0.6)));
+          one = mix(one, mix(wear, skin, step(1.12, r.y + 0.3 * id4)), arms);
+          one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(1.12 + 0.05 * id, r.y)), head);
+          alpha = max(max(back, body), max(head, arms));
+          // From far away single people melt into a restless dark surface.
+          alpha = mix(alpha, smoothstep(0.1, -0.1, h - 0.88 - 0.28 * id - 0.55 * hop), blur); c = mix(one, mean, blur);
+          if (alpha < 0.35) discard;
+        }
         // The lamps are meant for the pitch: the first rows get some of it, the upper ones hardly any.
-        c *= SUN * (0.09 + 0.34 * smoothstep(16.0, 1.0, vAt.y)) + SKY * 0.38;
+        c *= SUN * (0.09 + 0.34 * smoothstep(20.0, 1.0, deep)) + SKY * 0.38;
       } else if (kind == 1 || kind == 2) {
         c = (kind == 1 ? vec3(0.055, 0.060, 0.070) : vec3(0.10, 0.11, 0.12)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
         c *= SUN * 0.5 * max(0.0, dot(n, uSun)) + SKY * (0.45 + 0.35 * n.z);
@@ -4975,7 +5032,7 @@ window.Scene3D = (function () {
       } else if (kind == 5) {
         vec2 q = vAt.xy / 0.13, f = fwidth(q), d = abs(fract(q) - 0.5);
         vec2 thread = clamp((d - 0.5 + 0.075) / f + 0.5, 0.0, 1.0) * min(vec2(1.0), 0.16 / f + 0.12);
-        alpha = max(thread.x, thread.y) * 0.85; c = vec3(1.25);
+        alpha = max(thread.x, thread.y) * mix(0.5, 0.85, smoothstep(9.0, 28.0, away)); c = vec3(1.25);      // looked through from close by
       } else if (kind == 7) {
         // One colour for each piece: red, green and blue in 64 steps each, or a team's when negative
         int whole = int(vAt.x + 0.5); vec3 own = vec3(whole >> 12, (whole >> 6) & 63, whole & 63) / 63.0;
@@ -4985,7 +5042,7 @@ window.Scene3D = (function () {
         c = mix(vec3(0.75, 0.55, 0.02), vec3(0.75, 0.05, 0.03), step(0.5, vAt.x)) * (SUN * 0.5 + SKY * 0.7);
       }
       c = show(haze(c, away));
-      colour = vec4(c * alpha, alpha);
+      colour = vec4(kind == 8 ? c : c * alpha, alpha);
     }`;
 
   const SKY_V = `${COMMON} out vec2 vAt; void main() { vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0; gl_Position = vec4(vAt, 0.9999, 1.0); }`;
@@ -5019,7 +5076,8 @@ window.Scene3D = (function () {
     canvas.addEventListener("webglcontextrestored", () => { ready = null; });
     const bones = new Float32Array(BONES.length * 12);
     const roll = { at: null, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
-    let printed = "", boarded = "", built = "", joy = 0;
+    let printed = "", boarded = "", built = "";
+    const joy = [0, 0, 0, 0];      // home fans, away fans, and where it happened
 
     function program(vertex, fragment) {
       const made = gl.createProgram();
@@ -5224,9 +5282,19 @@ window.Scene3D = (function () {
         });
         const b = m + 3.0;
         strip(b, 0, b, 1.3, 1, b, b, 0);
-        strip(b, 1.3, b + 17, 10.0, 0, b, b + 17, 0);
+        // The slope, and on it a strip for every row. From behind the goal or along the side they stand one behind the other, as people do.
+        const rows = (o1, z1, o2, z2, e1, e2, first) => {
+          strip(o1, z1, o2, z2, 0, e1, e2, (which / 100 * 64 + first) * 0.8);
+          const many = Math.floor(Math.hypot(o2 - o1, z2 - z1) / 0.8), near = [-side.out[0], -side.out[1], 0];
+          for (let n = 0; n < many; n++) {
+            const t = (n + 0.55) / many, o = o1 + (o2 - o1) * t, z = z1 + (z2 - z1) * t - 0.1, e = e1 + (e2 - e1) * t, id = 2 * (which / 100 * 64 + first + n);
+            quad(list, [put(-e, o, z), put(side.long + e, o, z), put(side.long + e, o, z + 1.22), put(-e, o, z + 1.22)], near,
+                 [[-e, id], [side.long + e, id], [side.long + e, id + 0.999], [-e, id + 0.999]], 8);
+          }
+        };
+        rows(b, 1.3, b + 17, 10.0, b, b + 17, 0);
         strip(b + 17, 10.0, b + 17, 13.0, 1, b + 17, b + 17, 0);
-        strip(b + 16, 13.0, b + 34, 26.0, 0, b + 16, b + 34, 4);
+        rows(b + 16, 13.0, b + 34, 26.0, b + 16, b + 34, 24);
         strip(b + 34, 26.0, b + 34, 34.0, 1, b + 34, b + 34, 0);
         strip(b + 14, 35.0, b + 35, 33.0, 2, b + 14, b + 35, 0);
         strip(b + 14, 35.0, b + 14, 36.2, 2, b + 14, b + 14, 0);
@@ -5280,7 +5348,12 @@ window.Scene3D = (function () {
       const team = (side) => (players.find((p) => p.team === side && !p.gk) || players.find((p) => p.team === side) || { shirt: "#33506b" }).shirt;
       printBoards(team("team_a"), team("team_b"));
       const time = scene.time || 0;
-      joy += ((scene.joy ? 1 : 0) - joy) * (1 - Math.exp(-3 * Math.min(0.2, scene.dt || 0)));
+      ["team_a", "team_b"].forEach((side, i) => {
+        const want = scene.joy && scene.joy.team === side ? scene.joy.much : 0;
+        joy[i] += (want - joy[i]) * (1 - Math.exp(-(want > joy[i] ? 3.5 : 1.2) * Math.min(0.2, scene.dt || 0)));
+      });
+      if (scene.joy) [joy[2], joy[3]] = scene.joy.at;
+      const tall = 0.9 * Math.min(1, 3 * Math.max(joy[0], joy[1]));
 
       // Camera and the sun's view of the part of the pitch in the picture
       const { eye, f, right, up, w, h, zoom } = cam, sx = 2 * zoom / w, sy = 2 * zoom / h, mid = 0.08;
@@ -5396,16 +5469,21 @@ window.Scene3D = (function () {
       use(ready.body, view); light(ready.body); gl.uniform1i(ready.body.at.uPrint, 1); men(ready.body, true);
       use(ready.ball, view); light(ready.ball); football(ready.ball); things(ready.sphere);
       use(ready.thing, view); light(ready.thing);
-      gl.uniform1f(ready.thing.at.uTime, time); gl.uniform1f(ready.thing.at.uJoy, joy); gl.uniform1i(ready.thing.at.uBoards, 2);
+      gl.uniform1f(ready.thing.at.uTime, time); gl.uniform4fv(ready.thing.at.uJoy, joy); gl.uniform1f(ready.thing.at.uLong, field.width);
+      gl.uniform1f(ready.thing.at.uTall, 0); gl.uniform1i(ready.thing.at.uBoards, 2);
       gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
       things(ready.things);
       if (cloth.length) things(ready.flags);
+      gl.uniform1f(ready.thing.at.uTall, tall);
+      gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);          // soft edges of heads and arms, without sorting them
       for (const { drawn, side } of ready.stands) {
         // The camera looks over or through the stand it is in.
         const out = (eye[0] - side.from[0]) * side.out[0] + (eye[1] - side.from[1]) * side.out[1];
         if (out < 4) things(drawn);
       }
+      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       use(ready.pitch, view); light(ready.pitch);
+      gl.uniform1i(ready.pitch.at.uBoards, 2); gl.uniform1f(ready.pitch.at.uTime, time);
       gl.uniform4f(ready.pitch.at.uField, field.width, field.height, field.goalWidth, Math.min(1, field.width / 90));
       things(ready.grass);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -5464,13 +5542,48 @@ window.Pitch3D = (function () {
   };
   const DEFAULT_PRESET = "tv";
 
+  // Who is named over his head: "all", "few" (the man on the ball and up to three near it) or "none". Names come and
+  // go softly: somebody keeps his for a moment, and one who has it already is preferred, so that they do not flicker.
+  function namesOver() {
+    const NEAR_BALL = 13, MOST = 4, STAYS = 0.9, FADE = 0.35;       // metres, men, seconds of the match
+    const known = new Map();                        // id → { asked: when he was last one of the few, seen: 0 to 1 }
+    let last = null, was = null;
+    return (players, ball, time, mode) => {
+      const past = last === null ? -1 : time - last, jump = past < 0 || past > 1 || mode !== was;
+      last = time; was = mode;
+      if (jump) known.clear();
+      const men = players.filter((p) => p.team !== "official");
+      const far = (p) => (p.carrier ? -99 : Math.hypot(p.x - ball.x, p.y - ball.y) - (known.get(p.id)?.asked === last - past ? 2.5 : 0));
+      const few = new Set(mode === "all" ? men : mode === "none" ? [] : men.filter((p) => far(p) < NEAR_BALL).sort((a, b) => far(a) - far(b)).slice(0, MOST));
+      for (const p of men) {
+        const one = known.get(p.id) || { asked: -99, seen: 0 }, on = few.has(p) || !jump && mode === "few" && time - one.asked < STAYS;
+        if (few.has(p)) one.asked = time;
+        one.seen = jump ? +on : Math.max(0, Math.min(1, one.seen + (on ? past : -past) / FADE));
+        known.set(p.id, one);
+      }
+      return new Map(men.map((p) => [p.id, known.get(p.id).seen]));
+    };
+  }
+
+  // Where a replay is filmed from: { eye, side }, in metres. From behind the goal, over the net, on the side the shot
+  // did not come from; or low from the near touchline, level with the edge of the box.
+  function angleOf(replay, field) {
+    const goal = replay.side ? field.width : 0, out = replay.side ? 1 : -1, mid = field.height / 2;
+    const behind = Math.abs(goal - replay.at[0]) > 15 || replay.tick % 2 === 0;
+    const away = replay.at[1] > mid ? -1 : 1;
+    return behind ? { kind: "behind", side: replay.side, eye: [goal + out * 13, mid + away * 5, 4.6] }
+      : { kind: "side", side: replay.side, eye: [goal - out * Math.min(17, field.width * 0.2), field.height + 5, 2.3] };
+  }
+
   function create() {
     let preset = DEFAULT_PRESET;
     let view = { ...PRESETS[preset] };
     let focus = null;                 // smoothed point the camera looks at
+    let tight = 1, tighten = 0;       // how far the television camera has zoomed in, and how fast it does
     let pan = [0, 0], play = null;    // how fast that point moves; the ball: where, how fast, when
     let cam = null;
     const stage = window.Scene3D.create();
+    let works = false;                // a picture came out of it
     let sharp = 1, slow = 0, fast = 0;          // points of the picture per point of the screen; frames in a row that came late or early
 
     // A computer without a fast graphics card gets a coarser picture instead of a slide show. It becomes
@@ -5490,6 +5603,30 @@ window.Pitch3D = (function () {
       focus = null;
     }
 
+    // While a replay runs, the camera stands at `angle` (see angleOf); null: back to where it was.
+    let angle = null, look = null, before = null;
+    function film(next) {
+      if (next && !angle) before = { focus, pan, play };
+      if (!next && angle) ({ focus, pan, play } = before);
+      angle = next; look = null;
+    }
+
+    // Fixed on its place it turns after the ball, keeps the goal in mind and zooms with what there is to see.
+    function aimReplay(scene, w, h) {
+      const { ball, field } = scene, time = scene.time || 0, { eye } = angle;
+      const goal = [angle.side ? field.width : 0, field.height / 2], far = Math.hypot(ball.x - goal[0], ball.y - goal[1]);
+      const want = [ball.x + (goal[0] - ball.x) * 0.3, ball.y + (goal[1] - ball.y) * 0.3, 1.5 + ball.z * 0.4];
+      const away = Math.hypot(want[0] - eye[0], want[1] - eye[1]);
+      // How many metres the picture shows across, there where it looks; from behind both posts stay in it.
+      want.push(Math.max(angle.kind === "behind" ? Math.min(20, 9.5 * away / Math.max(1, Math.abs(goal[0] - eye[0]))) : 0, Math.min(22, 10 + 0.45 * far)));
+      const ease = look ? 1 - Math.exp(-4.5 * Math.max(0, Math.min(0.3, time - look.time))) : 1;
+      look = { time, at: want.map((v, i) => (look ? look.at[i] + (v - look.at[i]) * ease : v)) };
+      const f = look.at.slice(0, 3).map((v, i) => v - eye[i]), len = Math.hypot(...f), flat = Math.hypot(f[0], f[1]) / len;
+      for (const i of [0, 1, 2]) f[i] /= len;
+      cam = { eye, f, right: [-f[1] / flat, f[0] / flat, 0], up: [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat], w, h,
+        zoom: Math.min(w, h * 1.5) * len / look.at[3], focus: look.at.slice(0, 2), reach: 26 };
+    }
+
     function orbit(dx, dy) {
       view.yaw = (view.yaw + dx * 0.35 + 360) % 360;
       view.pitch = Math.max(4, Math.min(85, view.pitch + dy * 0.25));
@@ -5503,24 +5640,32 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const lens = 1.15 * view.lens * Math.max(h, w * 0.5), d = view.distance * scale;
-      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
-      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
-      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
       const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      // The television camera comes nearer when play does come near a goal, and for a corner or a free kick.
+      const goal = [ball.x < width / 2 ? 0 : width, height / 2], far = Math.hypot(ball.x - goal[0], (ball.y - goal[1]) * 0.7) / scale;
+      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
+      if (cut) { tight = close; tighten = 0; }
+      for (let i = 0; i < steps; i++) { tighten += (1.6 * 1.6 * (close - tight) - 2 * 1.6 * tighten) * step; tight += tighten * step; }
+      const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
+      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
+      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
+      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
       play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-past / 0.4)) };
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
+      // At a corner or a free kick near the goal, what counts is in front of it.
+      const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
       const want = view.follow
-        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead)),
-           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8)]
+        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
+           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]
         : [width / 2, height / 2];
       if (cut) { focus = want; pan = [0, 0]; }
       // An operator's hand: it starts and stops gently, and small touches of the ball leave it still.
-      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3, steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3;
       for (let i = 0; i < steps; i++) {
         focus = focus.map((at, c) => {
           const off = want[c] - at, pull = off * off * off / (off * off + still * still);
@@ -5572,10 +5717,12 @@ window.Pitch3D = (function () {
 
     // ── Over the picture ───────────────────────────────────────────
     let labels = [];
-    function labelOf(p) {
+    const named = namesOver();
+    function labelOf(p, seen) {
+      if (seen < 0.02) return;
       const lying = Math.max(Math.abs(p.pose.tipSide || 0), Math.abs(p.pose.tipAhead || 0));
       const top = project(p.x, p.y, (p.pose.lift || 0) + (p.tall || BODY) * Math.max(0.35, Math.cos(lying)) + 0.2);
-      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - (p.carrier ? 9 : 2), px: top[2], carrier: p.carrier, colour: p.shirt });
+      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - (p.carrier ? 9 : 2), px: top[2], carrier: p.carrier, seen, colour: p.shirt });
     }
 
     // The man on the ball: a mark over his head and a ring around his feet.
@@ -5587,8 +5734,8 @@ window.Pitch3D = (function () {
       ctx.fill(); ctx.stroke();
     }
 
-    // Everybody gets the same kind of label at every distance: the name, or
-    // the shirt number when the roster has no names. Near players come first;
+    // The same kind of label at every distance: the name, or the shirt number
+    // when the roster has no names. Near players come first;
     // a label that would cover another one moves up.
     function drawLabels(ctx) {
       ctx.textAlign = "center";
@@ -5602,12 +5749,14 @@ window.Pitch3D = (function () {
         const hit = () => placed.find((o) => Math.abs(o.x - label.x) < o.half + half && Math.abs(o.y - y) < size);
         for (let tries = 0, other; tries < 4 && (other = hit()); tries++) y = other.y - size;
         placed.push({ x: label.x, y, half });
+        ctx.globalAlpha = label.seen;
         ctx.lineWidth = 3;
         ctx.strokeStyle = label.carrier ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.45)";
         ctx.strokeText(label.text, label.x, y);
         ctx.fillStyle = label.carrier ? "#ffffff" : "rgba(255,255,255,0.72)";
         ctx.fillText(label.text, label.x, y);
       }
+      ctx.globalAlpha = 1;
     }
 
     function drawTrail(ctx, trail) {
@@ -5727,13 +5876,17 @@ window.Pitch3D = (function () {
     }
 
     function render(ctx, w, h, scene) {
-      aim(scene, w, h);
+      if (angle) aimReplay(scene, w, h); else aim(scene, w, h);
       labels = [];
       ctx.save();
       ctx.lineJoin = "round";
-      cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
+      if (!angle) cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus;
+      if (!angle) cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
       pace(scene.dt);
+      // Nobody stands in front of a low camera.
+      if (angle) scene = { ...scene, players: scene.players.filter((p) => Math.hypot(p.x - cam.eye[0], p.y - cam.eye[1]) > 9) };
       const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * sharp), Math.round(ctx.canvas.height * sharp));
+      works = !!picture;
       if (!picture) {
         ctx.fillStyle = "#16211b"; ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#e8edf1"; ctx.font = "500 14px 'Space Grotesk', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -5742,10 +5895,14 @@ window.Pitch3D = (function () {
         return;
       }
       ctx.drawImage(picture, 0, 0, w, h);
+      radarWindow = null;
+      if (angle) { ctx.restore(); return; }        // nothing is written over a replay
+      // From high above, the names say more than the shirts.
+      const seen = named(scene.players, scene.ball, scene.time || 0, scene.names === "few" && preset === "high" ? "all" : scene.names || "all");
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        if (p.team !== "official") labelOf(p);
+        if (p.team !== "official") labelOf(p, seen.get(p.id));
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
@@ -5761,16 +5918,15 @@ window.Pitch3D = (function () {
           ctx.fillText(text, p[0] + 9, p[1]);
         }
       }
-      radarWindow = null;
       if (scene.radar) drawRadar(ctx, w, h, scene);
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, radarHit, radarMove, project, get preset() { return preset; } };
+    return { render, orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; } };
   }
 
 
-  return { create, PRESETS, DEFAULT_PRESET };
+  return { create, angleOf, namesOver, PRESETS, DEFAULT_PRESET };
 })();
 </script>
 <!-- END pitch3d.js -->
@@ -5819,6 +5975,92 @@ window.Pitch3D = (function () {
       }
     }
     return goals;
+  }
+
+  // ── What is shown again ───────────────────────────────────────────
+  // Ticks: a replay starts this long before the shot and is over this long after the event.
+  const LEAD = 26, REST = { goal: 7, save: 9, frame: 9 };
+
+  /** What a broadcast shows again: { kind, tick, shot, from, to, show, side, at }.
+      `show` is the tick after which it is shown: when the scorer has celebrated, or when play has stopped after
+      a save or a shot against the frame; if play goes on, there is no time for it. `side`: 0 for the goal on the left,
+      1 for the right; `at`: where the shot came from. At most one in half a minute that is no goal. */
+  function replaysOf(ticks, length) {
+    const found = [], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const jump = (i) => i <= 0 || i >= ticks.length || ticks[i].tick !== ticks[i - 1].tick + 1
+      || !ticks[i].ball_position || !ticks[i - 1].ball_position || far(ticks[i].ball_position, ticks[i - 1].ball_position) > 6;
+    let shot = null;
+    ticks.forEach((t, i) => {
+      for (const a of t.actions || []) {
+        const d = a.details || {};
+        if (a.action === 'Shoot' && a.result !== 'cooldown_blocked') shot = { i, xg: d.xg };
+        const kind = d.goal_scored ? 'goal' : d.goal_frame ? 'frame'
+          : d.goalkeeper_save === 'success' || d.goalkeeper_save === 'blocked' ? 'save' : null;
+        if (!kind || !t.ball_position || found.some((r) => r.i === i)) continue;
+        // A shot from far away that the goalkeeper picks up is not worth it.
+        if (kind === 'save' && !(shot && (shot.xg === undefined || shot.xg >= 0.06))) continue;
+        const began = shot && i - shot.i < 40 ? shot.i : i - 8;
+        let from = i, to = i, show = i;
+        while (from > began - LEAD && !jump(from)) from--;
+        while (to < i + REST[kind] && !jump(to + 1)) to++;
+        if (began - from < 5) continue;       // a restart right before it, or an old recording that does not show the shot
+        const next = (last, stop) => { while (show < i + last && !jump(show + 1) && !(stop && stop(ticks[show]))) show++; };
+        if (kind === 'goal') next(30);
+        else {
+          let over = d.goalkeeper_save === 'success';
+          next(over ? 14 : 45, over ? null : (now) => (over = (now.actions || []).some((b) => (b.details || {}).restart_type)));
+          if (!over) continue;
+          if (d.goalkeeper_save !== 'success') { const stop = show; while (show < stop + 14 && !jump(show + 1)) show++; }
+        }
+        found.push({ kind, i, tick: t.tick, shot: ticks[began].tick, from: ticks[from].tick, to: ticks[to].tick, show: ticks[show].tick,
+          side: t.ball_position[0] < length / 2 ? 0 : 1, at: ticks[began].ball_position.slice() });
+      }
+    });
+    // Goals always; anything else only when no goal follows at once, and not one after the other.
+    const chosen = [];
+    for (const { i, ...r } of found) {
+      const goalSoon = found.some((o) => o.kind === 'goal' && o.tick > r.tick && o.tick <= r.show + 60);
+      if (r.kind === 'goal' || !goalSoon && !(chosen.length && r.tick < chosen[chosen.length - 1].show + 300)) chosen.push(r);
+    }
+    return chosen;
+  }
+
+  /** When the crowd gets up: { from, to, team, much, at }. After a goal nearly all fans of that team for six seconds (`much` 1);
+      when a good shot is saved, hits the frame or goes past, about half of them until it is over. `at`: the place. */
+  function excitementOf(ticks) {
+    const found = [];
+    let shot = null;
+    for (const t of ticks) {
+      for (const a of t.actions || []) {
+        const d = a.details || {}, at = t.ball_position;
+        if (a.action === 'Shoot' && a.result !== 'cooldown_blocked') shot = { tick: t.tick, team: a.team, good: d.xg === undefined || d.xg >= 0.06 };
+        const goal = d.goal_scored || (d.penalty_outcome === 'goal' ? d.restart_team : null);
+        const missed = d.goal_frame || d.goalkeeper_save === 'success' || d.goalkeeper_save === 'blocked' || d.restart_type === 'goal_kick';
+        if (goal && at) found.push({ from: t.tick, to: t.tick + 60, team: goal, much: 1, at });
+        else if (missed && at && shot && shot.good && t.tick - shot.tick < 30) found.push({ from: shot.tick, to: t.tick + 12, team: shot.team, much: 0.5, at });
+        if (goal || missed) shot = null;
+      }
+    }
+    return found;
+  }
+
+  /** From when until when the ball lies ready for a corner, free kick or penalty and is played: [from, to] in ticks. */
+  function setPiecesOf(ticks) {
+    const found = [], kinds = /^(corner_kick|free_kick|penalty)/;
+    let open = null;
+    for (const t of ticks) {
+      for (const a of t.actions || []) {
+        const d = a.details || {};
+        if (open && t.tick > open[0] && (/^(pass|shoot|clear)$/i.test(a.action) && a.result === 'ok' || d.restart_type)) { open[1] = t.tick + 12; open = null; }
+        if (kinds.test(d.restart_type || '')) found.push(open = [t.tick, t.tick + 100]);
+      }
+    }
+    return found;
+  }
+
+  /** How fast it runs at a tick, 1 being the speed of the match: slower and slower until the shot. */
+  function replayPace(replay, tick) {
+    return 0.8 - 0.42 * Math.max(0, Math.min(1, (tick - replay.shot + 12) / 10));
   }
 
   const AFTER = {
@@ -5992,7 +6234,7 @@ window.Pitch3D = (function () {
     host.append(field, foot);
   }
 
-  window.Broadcast = { goalsOf, periodAt, formationOf, caption, changes, dismissals, lineup };
+  window.Broadcast = { goalsOf, replaysOf, replayPace, setPiecesOf, excitementOf, periodAt, formationOf, caption, changes, dismissals, lineup };
 }());
 </script>
 <!-- END broadcast.js -->
@@ -6454,6 +6696,17 @@ const _motion = window.Motion3D.create({
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };
+const replaySwitch = document.getElementById("replay-switch");
+const namesSwitch = document.getElementById("names-switch");
+const NAMES = ["few", "all", "none"];
+let _names = "few";                      // who is named in the 3D view, see Pitch3D.namesOver()
+let _replaysOn = true;
+let _replay = null;                      // the one that is running, see _startReplay()
+try {
+  const saved = localStorage.getItem("agentpitch.names");
+  if (NAMES.includes(saved)) _names = saved;
+} catch { /* private mode */ }
+try { _replaysOn = localStorage.getItem("agentpitch.replays") !== "off"; } catch { /* private mode */ }
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
 try {
   // On a phone the map hides too much of the pitch, so it starts folded there.
@@ -6473,12 +6726,38 @@ function _setRadar(on) {
   _repaint3D();
 }
 
+// Goals and big chances once more in slow motion, or not.
+function _setReplays(on) {
+  _replaysOn = on;
+  const btn = replaySwitch.querySelector("button");
+  btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem("agentpitch.replays", on ? "on" : "off"); } catch { /* private mode */ }
+}
+replaySwitch.addEventListener("click", () => _setReplays(!_replaysOn));
+
+// Names over the players: the few that matter, all, none.
+function _setNames(who) {
+  _names = who;
+  const btn = namesSwitch.querySelector("button");
+  btn.dataset.t = `names.${who}`;
+  btn.textContent = tr(btn.dataset.t);
+  btn.classList.toggle("active", who !== "none");
+  try { localStorage.setItem("agentpitch.names", who); } catch { /* private mode */ }
+  _repaint3D();
+}
+const _nextNames = () => _setNames(NAMES[(NAMES.indexOf(_names) + 1) % NAMES.length]);
+namesSwitch.addEventListener("click", _nextNames);
+
 function _setView(is3D) {
+  _endReplay();
   _view3D = is3D;
   viewSwitch.querySelectorAll("button").forEach((b) =>
     b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
   cameraSwitch.hidden = !is3D;
   radarSwitch.hidden = !is3D;
+  replaySwitch.hidden = !is3D;
+  namesSwitch.hidden = !is3D;
   canvas.classList.toggle("view-3d", is3D);
   _resizeCanvas();
   try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
@@ -6551,15 +6830,19 @@ function _onPitch(p) {
   return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
 }
 
-// The crowd is on its feet for some seconds after a goal.
-function _celebrating(tick) {
-  for (let i = tick; i > tick - 60; i -= 1) if (_goalTicks.has(i)) return true;
-  return false;
+// A corner, free kick or penalty: from the moment the ball lies on its spot until a second after it was taken.
+function _isSetPiece(tick) {
+  return _setPieces.some(([from, to]) => tick >= from && tick <= to);
 }
 
-function _paint3D(tickIdx, fraction) {
+// Whose fans are on their feet, how many, and what for: see Broadcast.excitementOf().
+function _joyAt(tick) {
+  return _excitement.findLast((e) => tick >= e.from && tick <= e.to) || null;
+}
+
+function _paint3D(tickIdx, fraction, again = false) {
   const t = _scene[tickIdx];
-  if (!t || !t.ball_position) return;
+  if (!t || !t.ball_position || _replay?.on && !again) return;
   const next = _scene[tickIdx + 1];
   const live = next && next.tick === t.tick + 1 && next.ball_position ? next : null;
   const now = t.tick + fraction;
@@ -6597,7 +6880,7 @@ function _paint3D(tickIdx, fraction) {
     const dark = _luminance(shirt) > 0.12;
     const shorts = dark ? "#1b2126" : "#e8edf1";
     players.push({
-      x, y, pose, team, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
+      id: pid, x, y, pose, team, gk, shirt, tall: _bodyHeights[who], ink: _inkOn(shirt), carrier: pid === carrier,
       shorts, socks: shirt, boots: BOOTS[number % BOOTS.length],
       outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
       hair: HAIR[number % HAIR.length], number: String(number), name: _playerNames[who] || "",
@@ -6620,14 +6903,16 @@ function _paint3D(tickIdx, fraction) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
-    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
+    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
   _last3D = { time: clock, tick: t.tick };
 }
 
 _setRadar(_radar);
+_setReplays(_replaysOn);
+_setNames(_names);
 try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
@@ -6650,6 +6935,7 @@ try { if (localStorage.getItem("ap:event-feed-collapsed") === "1") _setFeedColla
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
+  _endReplay();
   if (allTicks.length === 0) return;
   const clamped = Math.max(firstRealTick, Math.min(lastRealTick, realTick));
   let idx = realTickToIdx.get(clamped);
@@ -6961,7 +7247,10 @@ function _goTo(tick) {
 
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
-  if (playing && ts < _holdUntil) {
+  if (_replay) {
+    _runReplay(ts);
+    lastTimestamp = ts;
+  } else if (playing && ts < _holdUntil) {
     // Holding on a goal or a kick-off: repaint for the confetti only.
     paintTick(realTickToIdx.get(currentTick));
     _drawConfetti(ts);
@@ -6976,7 +7265,10 @@ function loop(ts) {
       const over = next === null;       // the last part is over: on to the final whistle
       if (over) next = lastRealTick;
       while (next <= lastRealTick && !realTickToIdx.has(next)) next++;
-      if (over || next > lastRealTick) {
+      const again = _replayDue(currentTick, over ? Infinity : next);
+      if (again) {
+        _startReplay(again, ts);
+      } else if (over || next > lastRealTick) {
         if (over) seekToTick(lastRealTick);
         _showBreak("full_time", lastRealTick);
         playing = false;
@@ -6997,6 +7289,79 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// ── Replays ─────────────────────────────────────────────────────────
+// After a goal, and after a big chance when play stops, playback rests and shows it again from another place.
+// The match itself does not move meanwhile: clock, score, feed and timeline stay at the tick where it rests.
+const WIPE_MS = 640, REPLAY_REST_MS = 600;
+const replayMark = document.getElementById("replay-mark"), replayWipe = document.getElementById("replay-wipe");
+let _replays = [];           // Broadcast.replaysOf()
+let _excitement = [];        // Broadcast.excitementOf()
+let _replayed = null;        // shown already; going back before it shows it once more
+
+/** The replay to show before playback goes from tick `at` to `next`. */
+function _replayDue(at, next) {
+  if (_replayed && at <= _replayed.tick) _replayed = null;
+  // At four times the speed one wants to get on. (A match that is still being played has none either, see loop().)
+  if (!_replaysOn || !_view3D || !_pitch3D.works || playSpeed >= 4) return null;
+  const due = _replays.find((r) => r.tick <= at && r.show >= at && r.show < next && (_level !== "goals" || r.kind === "goal"));
+  return due && due.tick !== _replayed?.tick ? due : null;
+}
+
+function _wipe() {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return 0;
+  replayWipe.hidden = false;
+  for (const an of replayWipe.getAnimations({ subtree: true })) { an.cancel(); an.play(); }
+  return WIPE_MS / 2;
+}
+
+function _startReplay(what, ts) {
+  _replayed = what;
+  // The picture changes when the wipe covers it: at `begin`, and back at `end`.
+  _replay = { what, at: what.from, last: ts, on: false, begin: ts + _wipe(), rest: 0, end: 0 };
+}
+
+function _runReplay(ts) {
+  const r = _replay, passed = Math.min(100, ts - r.last);
+  r.last = ts;
+  if (ts < r.begin) return;
+  if (!r.on) {
+    r.on = true;
+    _pitch3D.film(window.Pitch3D.angleOf(r.what, { width: FIELD_W, height: FIELD_H }));
+    replayMark.hidden = false;
+  }
+  if (r.end && ts >= r.end) { _endReplay(false); return; }
+  if (r.at < r.what.to) r.at = Math.min(r.what.to, r.at + passed / 100 * Broadcast.replayPace(r.what, r.at) * (playSpeed > 1 ? 1.5 : 1));
+  else if (!r.rest) r.rest = ts + REPLAY_REST_MS;
+  else if (!r.end && ts >= r.rest) r.end = ts + _wipe();
+  const idx = realTickToIdx.get(Math.floor(r.at));
+  if (idx !== undefined) _paint3D(idx, r.at % 1, true);
+}
+
+/** Back to the match, at once if somebody does not want to see it. */
+function _endReplay(skipped = true) {
+  if (!_replay) return;
+  _replay = null;
+  _pitch3D.film(null);
+  replayMark.hidden = true;
+  if (skipped) replayWipe.hidden = true;
+  lastTimestamp = performance.now();
+  const idx = realTickToIdx.get(currentTick);
+  if (idx !== undefined) paintTick(idx);
+}
+replayWipe.addEventListener("animationend", () => { replayWipe.hidden = true; });
+
+// Any key and any click on the picture or its controls end it; what they do otherwise, they do as well.
+window.addEventListener("keydown", (e) => {
+  if (_replay && !/^(Shift|Control|Alt|Meta)$/.test(e.key)) _endReplay();
+}, true);
+document.querySelector(".pitch-wrap").addEventListener("pointerdown", (e) => {
+  if (!_replay) return;
+  _endReplay();
+  if (e.target === canvas) e.stopPropagation();      // only that: it does not turn the camera
+}, true);
+document.querySelector(".pitch-wrap").addEventListener("wheel", () => _endReplay(), { capture: true, passive: true });
+// ── End of the replays ──────────────────────────────────────────────
 
 function _showCut() {
   const stage = canvas.parentElement;
@@ -7047,6 +7412,10 @@ window.addEventListener("keydown", (e) => {
     _setView(!_view3D);
   } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setRadar(!_radar);
+  } else if (e.code === "KeyN" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _nextNames();
+  } else if (e.code === "KeyR" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _setReplays(!_replaysOn);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _toggleFeed();
   } else if (e.code === "KeyL" && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -7108,7 +7477,7 @@ function _applyKits(teams) {
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
   // --a and --b are light enough for text on the dark page, --a-shirt and --b-shirt the colours as they are.
-  for (const sel of ["#score-bug", "#event-log-list", "#sb-ball", "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
+  for (const sel of ["#score-bug", "#event-log-list", "#sb-ball", "#scrub-markers", "#scrub-teams", "#break-notice", "#replay-wipe", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
     for (const [v, kit] of [["--a", kits.team_a], ["--b", kits.team_b]]) {
@@ -7140,6 +7509,8 @@ function _indexGoals(ticks) {
     if (s) prev = s;
   }
   const who = (slot, tick) => slot && _occupant(slot, tick);
+  _replays = Broadcast.replaysOf(ticks, FIELD_W);
+  _excitement = Broadcast.excitementOf(ticks);
   _goals = Broadcast.goalsOf(ticks).map((g) => ({ ...g, slot: g.scorer, scorer: who(g.scorer, g.tick), assist: who(g.assist, g.tick) }));
 }
 
@@ -7805,12 +8176,14 @@ const RESTART_NAMES = {
   dropped_ball: "stop.dropped_ball",
 };
 let _stops = [];
+let _setPieces = [];           // [from, to] for each corner, free kick and penalty, for the camera
 let _stopTimer = 0;
 let _captionUntil = 0;         // substitutions wait for the end of the caption before them
 let _lastStopTick = -1;
 
 function _indexStops(ticks) {
   _stops = [];
+  _setPieces = Broadcast.setPiecesOf(ticks);
   for (const t of ticks) {
     const actions = t.actions || [];
     for (const a of actions) {
