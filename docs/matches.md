@@ -67,6 +67,8 @@ The buttons on the picture fade away while the match plays and the mouse rests. 
 
 On a phone held upright, play, the timeline and what to watch stand under the picture; the button **⋯** opens cameras, line-ups, statistics and full screen, where the browser has it. Held sideways, the picture has the whole screen: play and the timeline lie on it and fade while the match plays, a tap brings them back, and **☰** opens the list of events over it.
 
+![On a phone held sideways](imgs/match/match_phone.png)
+
 ### Line-ups
 
 ![Line-ups](imgs/match/match_lineups.png)
