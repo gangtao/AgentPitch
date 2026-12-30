@@ -76,27 +76,27 @@ class TestAC1ApplyMoveBasic:
 
 
 class TestAC2ApplyMoveClamping:
-    """Test AC-2: apply_move clamping (AC-GSM-20) - clamps silently, no exception."""
+    """Test AC-2: apply_move clamping (AC-GSM-20): two metres over a line and no further, no exception."""
 
     def test_apply_move_clamps_oversized_coordinates(self):
-        """apply_move should clamp coordinates that exceed field bounds."""
+        """apply_move should clamp coordinates far beyond the field."""
         gsm = GameStateManager(_create_test_config(field_width=100.0, field_height=60.0), _create_test_anchors())
 
         # Act: try to move beyond field bounds (150, 80) on 100×60 field
         gsm.apply_move("team_a_0", (150.0, 80.0))
 
-        # Assert: clamped to field boundary (100, 60)
-        assert gsm.state.players["team_a_0"]["position"] == (100.0, 60.0)
+        # Assert: two metres beyond the lines at (100, 60)
+        assert gsm.state.players["team_a_0"]["position"] == (102.0, 62.0)
 
     def test_apply_move_clamps_negative_coordinates(self):
-        """apply_move should clamp negative coordinates to zero."""
+        """apply_move should clamp negative coordinates two metres behind the line."""
         gsm = GameStateManager(_create_test_config(), _create_test_anchors())
 
         # Act: try negative coordinates
         gsm.apply_move("team_a_1", (-5.0, -10.0))
 
-        # Assert: clamped to (0, 0)
-        assert gsm.state.players["team_a_1"]["position"] == (0.0, 0.0)
+        # Assert: clamped to (-2, -2)
+        assert gsm.state.players["team_a_1"]["position"] == (-2.0, -2.0)
 
     def test_apply_move_clamps_one_axis_only(self):
         """apply_move should clamp only the out-of-bounds axis."""
@@ -106,7 +106,7 @@ class TestAC2ApplyMoveClamping:
         gsm.apply_move("team_a_2", (150.0, 30.0))
 
         # Assert: X clamped, Y unchanged
-        assert gsm.state.players["team_a_2"]["position"] == (100.0, 30.0)
+        assert gsm.state.players["team_a_2"]["position"] == (102.0, 30.0)
 
     def test_apply_move_exactly_at_boundary_unchanged(self):
         """apply_move should leave coordinates exactly at boundaries unchanged."""
