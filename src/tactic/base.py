@@ -375,6 +375,7 @@ def decide(game_state, player_state, history):
     # With nearly all of them behind the ball there is nothing to hurry for: keep it, look for the gap. With a few of
     # them caught in front of it every second counts.
     block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > min(ba, 0.72)]) - 5.0) / 3.0)) * (1.0 - 0.5 * stale) if attacking else 0.0
+    block *= max(0.3, min(1.0, (ba - 0.12) / 0.28))      # near our own goal everybody is always in front of the ball: that is no wall, it is room behind them
     hold = T["hold"] * (1.0 + 0.8 * near) * (1.0 - 0.5 * stale * (1.0 - 0.8 * near)) * (1.0 + (0.9 - 0.4 * near * (abs(pos[1] - gy) > 13.0)) * block)
     hold *= 1.0 - 0.25 * hurry
     if quiet:
@@ -536,7 +537,8 @@ def decide(game_state, player_state, history):
                 behind = 0.6 if adv(lead) > off else 0.0
                 lead_, gap, late = race(fly)
                 if k:
-                    prob, power = chance(-1.8 + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
+                    # over a short way he plays it to his feet, unless the space is clearly his; next to the line it soon runs out
+                    prob, power = chance(-1.8 - 0.5 * max(0.0, 1.0 - D / 18.0) - 0.15 * max(0.0, 5.0 - min(lead[1], H - lead[1])) + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
                 else:
                     prob = chance(0.0 + 0.04 * player_state["passing"] + 0.18 * m + 0.1 * press + 0.66 * lead_ + 0.26 * gap - 2.0 * late
                                   - behind - 0.05 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5 + (1.0 - 0.6 * near) * (0.06 * (r - 6.0) - 0.025 * (D - 12.0)))
@@ -1499,6 +1501,7 @@ def decide(game_state, player_state, history):
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
         back_up = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba])
         alone_ = 1.0 if back_up > 1 else 1.4        # nobody behind him: a ball lost here is a chance for them
+        tries = ba > 0.45 and TAKES_ON.get(line, 0.0) * T["dribble"] ** 0.5 * (dribbler - 9.0) > 2.0 + 2.5 * dice(960)      # whose job it is, who can do it, and who feels like it now
         ax, ay = axis
         out = []
         for k, (c, s, pace, name) in enumerate(WAYS):
@@ -1517,7 +1520,7 @@ def decide(game_state, player_state, history):
                 r = max(0.3, min(r, 0.6 + dist((o[0] + 4.0 * w[0], o[1] + 4.0 * w[1]), ((pos[0] + t[0]) / 2.0, (pos[1] + t[1]) / 2.0))))
                 into = max(0.0, ((o[0] - pos[0]) * x + (o[1] - pos[1]) * y) / (m + 0.1)) * min(1.0, pace / 0.4)      # who runs at a man shows him the ball
                 room_, safe = min(room_, r), safe * (1.0 - RISKY * 2.718 ** (-0.5 * r) * (0.6 + 0.8 * into))
-                if into > 0.75 and m < 8.0 and pace > 0.6 and x * d > 0.2 and (beat is None or m < beat[0]):
+                if into > 0.75 and m < 7.0 and pace > 0.6 and x * d > 0.2 and tries and (beat is None or m < beat[0]):
                     beat = (m, him)
             risk = min(0.8, (1.0 - safe) * (1.75 - 0.055 * dribbler) * T["caution"] / 1.2)
             gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba) + outward(a1)
@@ -1534,7 +1537,7 @@ def decide(game_state, player_state, history):
                 beyond = (spot[0] + 5.0 * x, max(1.0, min(H - 1.0, spot[1] + 5.0 * y)))
                 free_ = (1.0 if not cover else 0.5 if len(cover) < 2 else 0.15) * joined * (1.0 - 0.6 * block * (ba < 0.66))
                 gain = max(gain, duel * (worth(beyond) - here_ + 2.0 * T["out"]) * free_)
-                gain += ((0.075 * max(0.0, dribbler - 10.0) / 8.0 * TAKES_ON.get(line, 0.0) if ba > 0.45 else 0.0) + 0.03 * (T["dribble"] - 1.0)) * free_
+                gain += ((0.055 * max(0.0, dribbler - 11.0) / 8.0 * TAKES_ON.get(line, 0.0) if ba > 0.45 else 0.0) + 0.03 * (T["dribble"] - 1.0)) * free_
             elif x * d > 0.5 and pace > 0.3:
                 gain += 0.012 * (T["dribble"] - 1.0)
                 if line in ("CB", "FB", "WB", "DM", "CM") and room_ > 4.0 and ba < 0.62:
@@ -1549,7 +1552,7 @@ def decide(game_state, player_state, history):
             u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0018 * turn * (1.5 - 0.035 * touch_)
             # He runs when it brings something: away from few defenders or past a man. Otherwise he jogs, with the ball under control.
             u -= (0.036 if beat is None else 0.026) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
-            u += slip(950 + k) * 0.7 + (0.02 if FEET[2] and FEET[2][3] == "at him" == (name if beat is None else "at him") else 0.005 if FEET[2] and FEET[2][2] == k else 0.0)
+            u += slip(950 + k) * 0.7 + (0.012 if FEET[2] and FEET[2][3] == "at him" == (name if beat is None else "at him") else 0.005 if FEET[2] and FEET[2][2] == k else 0.0)
             out.append((u, (x, y), pace, name if beat is None else "at him", k, room_))
         return sorted(out, key=lambda z: -z[0])
 
@@ -1685,7 +1688,7 @@ def decide(game_state, player_state, history):
             # What does he wait for? While he gains ground himself they have to come out to him. Otherwise it is enough to have looked
             # up once, and near his own goal the ball does not stay with one man for long.
             onwards = what is not None and what[3] in ("on", "at him")
-            settled *= (1.0 if onwards else 0.55) * (1.0 if ba > 0.36 else 0.6)
+            settled = min(settled, 32.0 * T["look"] / 26.0) * (1.0 if onwards else 0.9) * (1.0 if ba > 0.36 else 0.6)
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
