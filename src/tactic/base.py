@@ -1408,14 +1408,14 @@ def decide(game_state, player_state, history):
                         # careful in his own box and with a card, harder where the tactic asks for it
                         return Tackle(target_player_id=cid, force=0.2 if in_box else min(0.7, T["force"]) if booked else T["force"])
                 gx = to_[0] - d * (0.7 if mine < 3.5 and moment else 1.6 if in_box or chase or ba < 0.2 else 4.4 - 2.0 * T["press"])
-                return go((gx, to_[1] + (gy - to_[1]) * 0.05), 1.0 if in_box or mine < 6.0 and loose or chase and mine < 9.0 else 0.5 + 0.24 * T["press"])
+                return go((gx, to_[1] + (gy - to_[1]) * 0.05), 1.0 if chase or mine < 9.0 or in_box or ba < 0.3 else 0.55 + 0.35 * T["press"])
             if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
                 close = 5.5 - 2.0 * T["press"]       # he covers: near enough to be there when the first is beaten
                 if their_ball and P[cid]["dribbling"] >= 17:
                     close = 3.0     # two against one
                 if chase:
                     close = 2.5     # hunting it back at once: both on him
-                return run((to_[0] - d * close, to_[1] + (gy - to_[1]) * 0.18), 0.8 if chase and mine > 4.0 or mine > 9 and ba < 0.25 else 0.42)
+                return run((to_[0] - d * close, to_[1] + (gy - to_[1]) * 0.18), 0.95 if chase and mine > 4.0 or mine > 9 and ba < 0.35 else 0.6)
             if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < (25.0 if chase else 18.0):
                 # one more: he closes the side the ball could go to
                 turn = 1.0 if pos[1] > cp[1] else -1.0
