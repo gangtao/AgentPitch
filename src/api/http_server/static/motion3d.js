@@ -911,6 +911,8 @@ window.Motion3D = (function () {
       return list.filter((a) => !list.some((b) => b !== a && (
         (a.kind === "touch" || a.kind === "lunge") && ((HITS[b.kind] && !b.beaten && b.tick >= a.tick && b.tick - a.tick <= 2) || (b.kind === "slide" && b.tick - a.tick <= 3 && a.tick - b.tick < 12))
         || (a.kind === "lunge" && b.kind === "lunge" && Math.abs(b.tick - a.tick) <= 2 && (b.wins ? 1 : 0) + b.tick / 1e6 + (list.indexOf(b) < list.indexOf(a) ? 1e-9 : 0) > (a.wins ? 1 : 0) + a.tick / 1e6)
+        // What the recording says of a man who is pushed goes before what is made of it here.
+        || (a.much && (b.kind === "fall" || (b.kind === "stumble" && !b.much)) && Math.abs(b.tick - a.tick) < 12)
         || (a.beaten && a.kind === "header" && b.kind === "header" && !b.beaten && Math.abs(b.tick - a.tick) < 9))));
     }
 
@@ -1873,6 +1875,7 @@ window.Motion3D = (function () {
         if (t > act.turn && t < act.turn + act.stays) out.look = clamp(angle(st.heading, looking), -1, 1) * 0.8;
       } else if (act.kind === "stumble") {
         // Off balance in the direction he was pushed; he catches himself with two quick steps and flying arms.
+        if (act.way === undefined) act.way = angle(st.heading, act.push);
         const front = Math.cos(act.way), side = Math.sin(act.way);
         w *= act.much || 1;
         for (const i of [0, 1]) limbs(arms, i, w, { up: 0.75 * Math.sin(off * 0.95 + (i ? 0 : Math.PI)) + 0.2, elbow: 0.5, out: 1.0 + 0.2 * Math.cos(off * 1.1) });

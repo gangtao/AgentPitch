@@ -1000,3 +1000,14 @@ def test_men_in_a_duel_do_not_jump_as_one():
         assert max(f[1] for f in lifts) < max(f[0] for f in lifts)
         tops.add(second - first)
     assert len(tops) > 2
+
+
+def test_a_man_tackled_and_pushed_at_once_is_still_drawn():
+    """Two reasons to stumble in the same moment: the second one had no direction, and everybody vanished."""
+    ticks = [_tick(n, 0.0, ball=(40.4 + 0.45 * min(n, 25), 30.0)) for n in range(60)]
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [40.0 + 0.45 * min(n, 25), 30.0], "team_b_4": [52.6, 30.4]}
+    ticks[25]["actions"] = [{**_act("team_b_4", "Tackle"), "result": "ok"}]
+    ticks[26]["actions"] = [_act("team_a_9", "Move", knocked="stumble", knocked_by="team_b_4")]
+    seen = _played(ticks, 15, 45, "(t) => [40.4 + 0.45 * Math.min(t, 25), 30, 0]", "(f) => [...f.ball, f.players.team_a_9.x, f.players.team_a_9.pose.arms[0].up]")
+    assert all(v is not None for f in seen for v in f)
