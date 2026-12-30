@@ -2006,6 +2006,8 @@ def decide(game_state, player_state, history):
             # level with the last two in attack: behind them he would guard nothing
             gap_ = at(depth_ if not attacking else max(min(0.55, ba - 0.18), sum(sorted([adv(m["position"]) for k, m in mates if m["role"] != "GK"])[:2]) / 2.0), gap_y)
             who = min(free_, key=lambda x: (dist(x[1]["position"], gap_), x[0]))[0]
+            if not attacking and dist(p["position"], gap_) < dist(P[who]["position"], gap_) + 2.0:
+                continue        # he will be back sooner than anybody could stand in for him
             free_ = [x for x in free_ if x[0] != who]
             if who == me_id and dist(pos, gap_) < 35.0:
                 stands_in, a, y = True, adv(gap_), gap_y
@@ -2288,7 +2290,7 @@ def decide(game_state, player_state, history):
             # There is nothing to guard behind their last man: the line goes up to him, and he can go no further without being offside.
             last_ = min([min(adv(o["position"]), adv(o["position"]) + 8.0 * o["velocity"][0] * d / W) for o in opps if o["role"] != "GK"] or [a])
             if not comes_fast and ba > 0.2:
-                a = max(a, min(last_ - 0.012, a + 0.02, ba - 0.075 - 0.05 * (free_ + 0.5)))
+                a = max(a, min(last_ - 0.012, a + 0.045, ba - 0.075 - 0.05 * (free_ + 0.5)))
             home = at(a, y)
         elif line != "ST" and ba > 0.17:
             # The midfield stays in front of them: behind the line there is nobody whom they do not see better.
