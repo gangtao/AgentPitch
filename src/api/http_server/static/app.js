@@ -454,6 +454,7 @@ const _motion = window.Motion3D.create({
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };
+let _flow = null, _pictureAt = 0;        // in loop(): milliseconds since its last picture, for Pitch3D.pacer()
 const replaySwitch = document.getElementById("replay-switch");
 const namesSwitch = document.getElementById("names-switch");
 const NAMES = ["few", "all", "none"];
@@ -663,8 +664,11 @@ function _paint3D(tickIdx, fraction, again = false) {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
-    cut: Math.abs(t.tick - _last3D.tick) > 5,
+    cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
+  // A picture between two of the playback (a jump, a drag, a new size) says nothing about the speed.
+  if (_flow === null) _pictureAt = 0;
+  _flow = null;
   _last3D = { time: clock, tick: t.tick };
 }
 
@@ -1031,6 +1035,8 @@ function _passOver(from, most) {
 
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
+  _flow = _pictureAt ? ts - _pictureAt : 0;
+  _pictureAt = playing || _replay ? ts : 0;
   _countPicture(ts);
   if (_replay) {
     _runReplay(ts);
@@ -1380,8 +1386,16 @@ const CREW = ["official_0", "official_1", "official_2"];
 
 function _crewTargets(t, men, before) {
   const ball = t.ball_position;
-  const mean = (team) => { const own = men.filter(([pid]) => pid.startsWith(team) && _slotRoles[pid] === "GK"); return own.length ? own[0][1][0] : null; };
-  const right = (mean("team_a") ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
+  // One look at everybody: where the keeper of the first team is, and of each team the two farthest to either side.
+  let keeper = null;
+  const ends = { team_a: [-1e9, -1e9, 1e9, 1e9], team_b: [-1e9, -1e9, 1e9, 1e9] };
+  for (const pid in men) {
+    const at = men[pid][0], far = pid.startsWith("team_b") ? ends.team_b : ends.team_a;
+    if (keeper === null && far === ends.team_a && _slotRoles[pid] === "GK") keeper = at;
+    if (at > far[0]) { far[1] = far[0]; far[0] = at; } else if (at > far[1]) far[1] = at;
+    if (at < far[2]) { far[3] = far[2]; far[2] = at; } else if (at < far[3]) far[3] = at;
+  }
+  const right = (keeper ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
   const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
   let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
   // At a foul he goes there, and nearer still when he has a card to show.
@@ -1393,14 +1407,15 @@ function _crewTargets(t, men, before) {
   // Never on top of the ball, and not in anybody's way.
   const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
   if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
-  for (const [, p] of men) {
+  for (const pid in men) {
+    const p = men[pid];
+    if (Math.abs(x - p[0]) > 2.5 || Math.abs(y - p[1]) > 2.5) continue;
     const d = Math.hypot(x - p[0], y - p[1]);
     if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
   }
   const line = (side) => {
     const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
-    const last = men.filter(([pid]) => pid.startsWith(team)).map(([, p]) => deep(p[0])).sort((a, b) => b - a);
-    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, last[1] ?? 0, deep(ball[0])));
+    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, deep(ends[team][side > 0 ? 1 : 3]), deep(ball[0])));
     return side > 0 ? at : FIELD_W - at;
   };
   return { way: attacks, at: [[Math.max(3, Math.min(FIELD_W - 3, x)), Math.max(3, Math.min(FIELD_H - 3, y))], [line(1), -0.9], [line(-1), FIELD_H + 0.9]] };
@@ -1416,7 +1431,7 @@ function _addCrew(from) {
     for (const { details: d } of t.actions || []) {
       if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
-    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, Object.entries(men), _crew.length ? _crew : { way: 1 });
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 });
     if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
     _crew.way = goal.way;
     const places = {};
@@ -1431,15 +1446,17 @@ function _addCrew(from) {
         man.at[j] += man.v[j] * Math.min(passed, 3);
       }
       // He steps out of the way of whoever comes near.
-      if (!k) for (const p of [t.ball_position, ...Object.values(men)]) {
+      const avoid = (p) => {
+        if (Math.abs(man.at[0] - p[0]) > 2.2 || Math.abs(man.at[1] - p[1]) > 2.2) return;
         const d = Math.hypot(man.at[0] - p[0], man.at[1] - p[1]);
         if (d < 2.2) for (const j of [0, 1]) man.at[j] += (man.at[j] - p[j] || 0.1) / Math.max(d, 0.4) * 0.22 * (2.2 - d);
-      }
+      };
+      if (!k) { avoid(t.ball_position); for (const pid in men) avoid(men[pid]); }
       if (k) man.at[1] = to[1];
       places[CREW[k]] = [...man.at];
     });
     // Still unpacked only when somebody asks, see recording.js.
-    _scene[i] = Object.defineProperty({ ...t }, "player_positions", { configurable: true, get: () => ({ ...t.player_positions, ...places }) });
+    _scene[i] = new MatchRecording.FullerTick(t, places);
   }
 }
 
@@ -1459,6 +1476,7 @@ function _setStage() {
   _addCrew(known);
   const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
+    if (allTicks[i]._players && allTicks[i]._players === allTicks[i - 1]._players) continue;      // the same men, see recording.js
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;
     if (!now || !before || Object.keys(now).length >= Object.keys(before).length) continue;
     for (const pid of Object.keys(before)) if (!now[pid]) leaves.push({ slot: pid, who: _occupant(pid, allTicks[i].tick), idx: i });
@@ -2433,6 +2451,7 @@ function _indexTicks(recording, meta) {
 
 async function bootstrap() {
   const myGen = window._pollGen;   // see _pollMatchStatus
+  if (_view3D) _pitch3D.warm();
   let meta = null;
   try {
     const r = await fetch(`/api/match${_matchQuery()}`);
@@ -2510,7 +2529,7 @@ async function bootstrap() {
   const more = async () => {
     const r = await fetch(`/api/match/recording?match_id=${encodeURIComponent(matchId)}&start=${recording.lines}`);
     const text = r.ok ? await r.text() : "";
-    return window._pollGen === myGen && recording.add(text) > 0;
+    return window._pollGen === myGen && await recording.take(text) > 0;
   };
   tickDisplay.textContent = tr("common.loading");
   try {

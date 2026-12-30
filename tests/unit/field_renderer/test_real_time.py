@@ -23,7 +23,7 @@ def _played(pictures_per_second, seconds=20, speed=1, goals=(), last=5000):
     context.eval(f"""
       const allTicks = Array.from({{length: {last + 1}}}, (_, i) => i), realTickToIdx = new Map(allTicks.map((t) => [t, t]));
       const lastRealTick = {last}, _clips = [], _goalTicks = new Map({json.dumps([[g, "team_a"] for g in goals])}), _stops = [], _view3D = true;
-      let playing = true, currentTick = 0, lastTimestamp = 0, playSpeed = {speed}, _holdUntil = 0, _roaming = false, _following = false, _replay = null, shown = [];
+      let playing = true, currentTick = 0, lastTimestamp = 0, playSpeed = {speed}, _holdUntil = 0, _flow = null, _pictureAt = 0, _roaming = false, _following = false, _replay = null, shown = [];
       const _inClip = () => false, _nextTick = (c, t) => t + 1, _halfBetween = () => null, _replayDue = () => null, CLIP_GAP = 30, _showCut = () => {{}},
         _holdAfterAdvance = () => {{}}, seekToTick = (t) => {{ currentTick = t; shown.push(t); }}, _paint3D = () => {{}}, paintTick = () => {{}};""")
     context.eval("const _countPicture = () => {};" + CODE)

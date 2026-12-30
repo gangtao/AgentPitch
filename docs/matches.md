@@ -81,7 +81,7 @@ Players are shown as numbered circles in their team's shirt color (see [Teams](c
 
 ### 3D view
 
-The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view; a match opens in 3D, or in the view you chose last. The 3D view shows the ball's height and what the players do: their steps follow the distance they cover from a walk to a sprint, and they kick, jump for headers together with their opponent, tackle, slide, take throw-ins over the head, dive, catch, fall after a foul and celebrate. Name and number are on their shirts. A referee and two assistants are on the pitch as well: he follows play and shows the cards, they keep level with the last defenders and raise the flag for offside. They belong to the picture only; no recording contains them and no player can run into them. The crowd wears the colours of the home team, with the visitors in the corner at the far right; the fans of a team get up when it scores, and some of them when it comes close. It works the same way in bundled replays. The browser needs WebGL 2, which all current ones have.
+The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view; a match opens in 3D, or in the view you chose last. The 3D view shows the ball's height and what the players do: their steps follow the distance they cover from a walk to a sprint, and they kick, jump for headers together with their opponent, tackle, slide, take throw-ins over the head, dive, catch, fall after a foul and celebrate. Name and number are on their shirts. A referee and two assistants are on the pitch as well: he follows play and shows the cards, they keep level with the last defenders and raise the flag for offside. They belong to the picture only; no recording contains them and no player can run into them. The crowd wears the colours of the home team, with the visitors in the corner at the far right; the fans of a team get up when it scores, and some of them when it comes close. It works the same way in bundled replays. The browser needs WebGL 2, which all current ones have. On a computer that is too slow for it the picture gets plainer by itself while the match plays: first with fewer points on fine screens, then with one shadow for each man and a crowd without faces, and only then less sharp. It gets better again when there is time for it.
 
 The event feed on the right folds away with its **›** button or the `E` key, which gives the pitch the whole width. The strip that remains opens it again.
 
@@ -98,6 +98,8 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 | Replays (or the `R` key) | Turns the replays on or off; the choice is remembered. |
 
 **Replays.** When a goal has been celebrated, playback rests and shows it once more in slow motion from another place: from behind the goal, or low from the side. The same happens after a save or a shot against the frame, but only if play stops, and not one after the other. Any key, a click on the picture, the play button or a jump along the timeline ends it at once. The clock stands still meanwhile. There are none at **4×**, in the 2D view, or in a match that is still being played.
+
+![A goal once more](imgs/match/match_replay.png)
 
 In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 

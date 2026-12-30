@@ -7,6 +7,7 @@ import pytest
 
 quickjs = pytest.importorskip("quickjs")
 APP = Path("src/api/http_server/static/app.js").read_text(encoding="utf-8")
+RECORDING = Path("src/api/http_server/static/recording.js").read_text(encoding="utf-8")
 VIEWER = Path("tools/match-viewer.html").read_text(encoding="utf-8")
 START, END = "// ── The officials ──", "// ── End of the officials ──"
 CREW = APP[APP.index(START):APP.index(END)]
@@ -21,6 +22,7 @@ def _tick(n, ball, actions=(), shift=0.0):
 
 def _officials(ticks, width=105):
     context = quickjs.Context()
+    context.eval("var window = globalThis;" + RECORDING)
     context.eval(f"const FIELD_W = {width}, FIELD_H = 68; let _scene = {json.dumps(ticks)};"
                  "const _slotRoles = { team_a_0: 'GK', team_b_0: 'GK' };"
                  "const _kits = { team_a: { shirt: '#d01020', gk: '#f0e14a' }, team_b: { shirt: '#101418', gk: '#40a060' } };" + CREW)
