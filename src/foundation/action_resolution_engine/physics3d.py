@@ -1194,7 +1194,7 @@ class Physics3D:
             power = 1.3 * (power + p["save"]) if p["role"] == "GK" else power + 0.5 * p["heading"]
             # At the limit of his reach a player only just gets something on it.
             spare = max(0.0, min(1.0, (self._reach(p) - path[index].z) / COMFORTABLE_MARGIN))
-            score = (power * (0.4 + 0.6 * spare) * self.are._injury_factor(p) * self.balance(pid)
+            score = (power * (0.2 + 0.8 * spare) * self.are._injury_factor(p) * self.balance(pid)
                      * (1.0 - 0.4 * distance / AERIAL_RANGE)
                      * (0.4 + self._draw(tick, pid, "aerial")))
             own_x = self._pitch().width - self._opponent_goal_x(p["team"])
