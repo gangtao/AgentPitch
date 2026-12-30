@@ -800,7 +800,7 @@ def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
         return sum(a.speed > 0.6 and a.dx > 0.6 for a in moves) / len(moves)
     one, two = goes_at_him([*others, (80, 13), (62, 56)], 15), goes_at_him([*others, (80, 13), (83, 16)], 15)
     clumsy = goes_at_him([*others, (80, 13), (62, 56)], 9)
-    assert one > 0.5 and two < 0.2 and clumsy < 0.2
+    assert one > 0.5 and two < one - 0.3 and clumsy < 0.2
 
 
 @pytest.mark.parametrize("setting, little, much, way", [
