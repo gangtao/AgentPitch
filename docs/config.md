@@ -117,7 +117,7 @@ Whether a challenge is a foul depends on how it is made: most of all from behind
 | Slower with the Ball | `1.0` | Scales how much of his top speed a player loses with the ball at his feet: 3% for the best dribblers, 15% for an average player, 20% for a clumsy one. `0` turns it off. |
 | Risk at Speed | `1.0` | Scales how much weaker a carrier is in tackles and duels when he runs: up to 10% for the best technique, 30% for an average one. |
 | Heavy Touches | `0.03` | Chance per tick that a carrier at 8 m/s pushes the ball too far and has to chase it. Lower at lower speed and with better technique. |
-| Ball out of Play | `15` | Shortest time in ticks between the ball leaving the pitch and the restart. The ball flies, bounces and rolls on meanwhile. |
+| Ball out of Play | `15` | Shortest time in ticks between the ball leaving the pitch and the restart; corners and goal kicks take about 5 seconds in any case, unless this is 0. The ball flies, bounces and rolls on meanwhile. |
 | Sprint Endurance | `9` | Seconds a player of stamina 10 can sprint flat out. Then he runs at 70% of his top speed until he has jogged for a while. `0` = everybody can sprint all match. |
 | Error on the Run | `1.0` | Scales how much running spoils passes and shots. |
 

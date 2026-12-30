@@ -455,6 +455,17 @@ const _motion = window.Motion3D.create({
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };
+const replaySwitch = document.getElementById("replay-switch");
+const namesSwitch = document.getElementById("names-switch");
+const NAMES = ["few", "all", "none"];
+let _names = "few";                      // who is named in the 3D view, see Pitch3D.namesOver()
+let _replaysOn = true;
+let _replay = null;                      // the one that is running, see _startReplay()
+try {
+  const saved = localStorage.getItem("agentpitch.names");
+  if (NAMES.includes(saved)) _names = saved;
+} catch { /* private mode */ }
+try { _replaysOn = localStorage.getItem("agentpitch.replays") !== "off"; } catch { /* private mode */ }
 let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
 try {
   // On a phone the map hides too much of the pitch, so it starts folded there.
@@ -474,12 +485,38 @@ function _setRadar(on) {
   _repaint3D();
 }
 
+// Goals and big chances once more in slow motion, or not.
+function _setReplays(on) {
+  _replaysOn = on;
+  const btn = replaySwitch.querySelector("button");
+  btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem("agentpitch.replays", on ? "on" : "off"); } catch { /* private mode */ }
+}
+replaySwitch.addEventListener("click", () => _setReplays(!_replaysOn));
+
+// Names over the players: the few that matter, all, none.
+function _setNames(who) {
+  _names = who;
+  const btn = namesSwitch.querySelector("button");
+  btn.dataset.t = `names.${who}`;
+  btn.textContent = tr(btn.dataset.t);
+  btn.classList.toggle("active", who !== "none");
+  try { localStorage.setItem("agentpitch.names", who); } catch { /* private mode */ }
+  _repaint3D();
+}
+const _nextNames = () => _setNames(NAMES[(NAMES.indexOf(_names) + 1) % NAMES.length]);
+namesSwitch.addEventListener("click", _nextNames);
+
 function _setView(is3D) {
+  _endReplay();
   _view3D = is3D;
   viewSwitch.querySelectorAll("button").forEach((b) =>
     b.classList.toggle("active", (b.dataset.view === "3d") === is3D));
   cameraSwitch.hidden = !is3D;
   radarSwitch.hidden = !is3D;
+  replaySwitch.hidden = !is3D;
+  namesSwitch.hidden = !is3D;
   canvas.classList.toggle("view-3d", is3D);
   _resizeCanvas();
   try { localStorage.setItem("agentpitch.view", is3D ? "3d" : "2d"); } catch { /* private mode */ }
@@ -552,15 +589,19 @@ function _onPitch(p) {
   return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
 }
 
-// The crowd is on its feet for some seconds after a goal.
-function _celebrating(tick) {
-  for (let i = tick; i > tick - 60; i -= 1) if (_goalTicks.has(i)) return true;
-  return false;
+// A corner, free kick or penalty: from the moment the ball lies on its spot until a second after it was taken.
+function _isSetPiece(tick) {
+  return _setPieces.some(([from, to]) => tick >= from && tick <= to);
 }
 
-function _paint3D(tickIdx, fraction) {
+// Whose fans are on their feet, how many, and what for: see Broadcast.excitementOf().
+function _joyAt(tick) {
+  return _excitement.findLast((e) => tick >= e.from && tick <= e.to) || null;
+}
+
+function _paint3D(tickIdx, fraction, again = false) {
   const t = _scene[tickIdx];
-  if (!t || !t.ball_position) return;
+  if (!t || !t.ball_position || _replay?.on && !again) return;
   const next = _scene[tickIdx + 1];
   const live = next && next.tick === t.tick + 1 && next.ball_position ? next : null;
   const now = t.tick + fraction;
@@ -598,7 +639,7 @@ function _paint3D(tickIdx, fraction) {
     const dark = _luminance(shirt) > 0.12;
     const shorts = dark ? "#1b2126" : "#e8edf1";
     players.push({
-      x, y, pose, team, gk, shirt, tall: pose.man.tall, ink: _inkOn(shirt), carrier: pid === carrier,
+      id: pid, x, y, pose, team, gk, shirt, tall: pose.man.tall, ink: _inkOn(shirt), carrier: pid === carrier,
       shorts, socks: shirt, boots: BOOTS[number % BOOTS.length],
       outline: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)",
       number: String(number), name: _playerNames[who] || "",
@@ -621,14 +662,16 @@ function _paint3D(tickIdx, fraction) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
-    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
+    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
   _last3D = { time: clock, tick: t.tick };
 }
 
 _setRadar(_radar);
+_setReplays(_replaysOn);
+_setNames(_names);
 try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
@@ -651,6 +694,7 @@ try { if (localStorage.getItem("ap:event-feed-collapsed") === "1") _setFeedColla
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
+  _endReplay();
   if (allTicks.length === 0) return;
   const clamped = Math.max(firstRealTick, Math.min(lastRealTick, realTick));
   let idx = realTickToIdx.get(clamped);
@@ -669,7 +713,7 @@ function seekToTick(realTick) {
   currentTick = resolvedTick;
   _syncFxQueue(currentTick);
   paintTick(idx);
-  tickDisplay.textContent = `T${String(currentTick).padStart(4, "0")} / ${String(lastRealTick).padStart(4, "0")}`;
+  _showTick();
   scrub.value = currentTick;
   const span = lastRealTick - firstRealTick || 1;
   const pct = ((currentTick - firstRealTick) / span) * 100;
@@ -682,6 +726,18 @@ function seekToTick(realTick) {
   bugAdded.hidden = !added;
   tickDisplay.title = tr("match.simulated", { time: _formatMMSS(Math.max(_totalTicks, lastRealTick + 1)) });
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
+}
+
+// How many pictures this computer draws in a second, beside the tick: a low number explains a picture that jerks.
+let _pictures = { from: 0, n: 0, rate: 0 };
+function _countPicture(ts) {
+  _pictures.n++;
+  if (ts - _pictures.from < 1000) return;
+  _pictures = { from: ts, n: 0, rate: Math.round(_pictures.n * 1000 / (ts - _pictures.from)) };
+}
+function _showTick() {
+  const at = `T${String(currentTick).padStart(4, "0")} / ${String(lastRealTick).padStart(4, "0")}`;
+  tickDisplay.textContent = playing && _pictures.rate ? `${at} · ${tr("match.pictures", { n: _pictures.rate })}` : at;
 }
 
 function _matchClock(tick) {
@@ -960,24 +1016,47 @@ function _goTo(tick) {
   _roaming = _clips.length > 0 && !_inClip(currentTick);
 }
 
+// A computer that draws fewer pictures than there are ticks still shows one second of play in one second: ticks at which
+// nothing has to happen are passed over, four at most, so that nobody seems to jump. Returns how many of `most`.
+function _passOver(from, most) {
+  let n = 0;
+  while (n < Math.min(4, most)) {
+    const at = from + n, to = at + 1;
+    if (to >= lastRealTick || !realTickToIdx.has(to) || _nextTick(_clips, at, _roaming) !== to) break;
+    if (_goalTicks.has(at) || _goalTicks.has(to) || _halfBetween(at, to) !== null || _stops.some((s) => s.whistle && s.tick === to)) break;
+    if (!_following && _replayDue(at, to + 1)) break;
+    n++;
+  }
+  return n;
+}
+
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
-  if (playing && ts < _holdUntil) {
+  _countPicture(ts);
+  if (_replay) {
+    _runReplay(ts);
+    lastTimestamp = ts;
+  } else if (playing && ts < _holdUntil) {
     // Holding on a goal or a kick-off: repaint for the confetti only.
     paintTick(realTickToIdx.get(currentTick));
     _drawConfetti(ts);
     lastTimestamp = ts;
   } else if (playing && allTicks.length > 0) {
-    const deltaMs = Math.min(200, ts - lastTimestamp);
+    const deltaMs = Math.min(600, ts - lastTimestamp);
     // 10 ticks/sec base × playSpeed → tick interval = 100 / playSpeed ms
     const interval = 100 / playSpeed;
     if (deltaMs >= interval) {
       if (_roaming && _inClip(currentTick + 1)) _roaming = false;
+      const skipped = _passOver(currentTick, Math.floor(deltaMs / interval) - 1);
+      currentTick += skipped;
       let next = _nextTick(_clips, currentTick, _roaming);
       const over = next === null;       // the last part is over: on to the final whistle
       if (over) next = lastRealTick;
       while (next <= lastRealTick && !realTickToIdx.has(next)) next++;
-      if (_following && (over || next > lastRealTick)) {
+      const again = _following ? null : _replayDue(currentTick, over ? Infinity : next);
+      if (again) {
+        _startReplay(again, ts);
+      } else if (_following && (over || next > lastRealTick)) {
         // The replay has caught up with the engine: wait for more.
       } else if (over || next > lastRealTick) {
         if (over) seekToTick(lastRealTick);
@@ -991,7 +1070,7 @@ function loop(ts) {
         _holdAfterAdvance(from, next, ts);
       }
       // Keep the rest of the time, so that the match runs at an even pace.
-      lastTimestamp = ts - Math.min(interval, deltaMs - interval);
+      lastTimestamp = ts - Math.min(interval, deltaMs - (skipped + 1) * interval);
     } else {
       const idx = realTickToIdx.get(currentTick);
       if (idx !== undefined) (_view3D ? _paint3D : paintTick)(idx, deltaMs / interval);
@@ -1000,6 +1079,79 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// ── Replays ─────────────────────────────────────────────────────────
+// After a goal, and after a big chance when play stops, playback rests and shows it again from another place.
+// The match itself does not move meanwhile: clock, score, feed and timeline stay at the tick where it rests.
+const WIPE_MS = 640, REPLAY_REST_MS = 600;
+const replayMark = document.getElementById("replay-mark"), replayWipe = document.getElementById("replay-wipe");
+let _replays = [];           // Broadcast.replaysOf()
+let _excitement = [];        // Broadcast.excitementOf()
+let _replayed = null;        // shown already; going back before it shows it once more
+
+/** The replay to show before playback goes from tick `at` to `next`. */
+function _replayDue(at, next) {
+  if (_replayed && at <= _replayed.tick) _replayed = null;
+  // At four times the speed one wants to get on. (A match that is still being played has none either, see loop().)
+  if (!_replaysOn || !_view3D || !_pitch3D.works || playSpeed >= 4) return null;
+  const due = _replays.find((r) => r.tick <= at && r.show >= at && r.show < next && (_level !== "goals" || r.kind === "goal"));
+  return due && due.tick !== _replayed?.tick ? due : null;
+}
+
+function _wipe() {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return 0;
+  replayWipe.hidden = false;
+  for (const an of replayWipe.getAnimations({ subtree: true })) { an.cancel(); an.play(); }
+  return WIPE_MS / 2;
+}
+
+function _startReplay(what, ts) {
+  _replayed = what;
+  // The picture changes when the wipe covers it: at `begin`, and back at `end`.
+  _replay = { what, at: what.from, last: ts, on: false, begin: ts + _wipe(), rest: 0, end: 0 };
+}
+
+function _runReplay(ts) {
+  const r = _replay, passed = Math.min(100, ts - r.last);
+  r.last = ts;
+  if (ts < r.begin) return;
+  if (!r.on) {
+    r.on = true;
+    _pitch3D.film(window.Pitch3D.angleOf(r.what, { width: FIELD_W, height: FIELD_H }));
+    replayMark.hidden = false;
+  }
+  if (r.end && ts >= r.end) { _endReplay(false); return; }
+  if (r.at < r.what.to) r.at = Math.min(r.what.to, r.at + passed / 100 * Broadcast.replayPace(r.what, r.at) * (playSpeed > 1 ? 1.5 : 1));
+  else if (!r.rest) r.rest = ts + REPLAY_REST_MS;
+  else if (!r.end && ts >= r.rest) r.end = ts + _wipe();
+  const idx = realTickToIdx.get(Math.floor(r.at));
+  if (idx !== undefined) _paint3D(idx, r.at % 1, true);
+}
+
+/** Back to the match, at once if somebody does not want to see it. */
+function _endReplay(skipped = true) {
+  if (!_replay) return;
+  _replay = null;
+  _pitch3D.film(null);
+  replayMark.hidden = true;
+  if (skipped) replayWipe.hidden = true;
+  lastTimestamp = performance.now();
+  const idx = realTickToIdx.get(currentTick);
+  if (idx !== undefined) paintTick(idx);
+}
+replayWipe.addEventListener("animationend", () => { replayWipe.hidden = true; });
+
+// Any key and any click on the picture or its controls end it; what they do otherwise, they do as well.
+window.addEventListener("keydown", (e) => {
+  if (_replay && !/^(Shift|Control|Alt|Meta)$/.test(e.key)) _endReplay();
+}, true);
+document.querySelector(".pitch-wrap").addEventListener("pointerdown", (e) => {
+  if (!_replay) return;
+  _endReplay();
+  if (e.target === canvas) e.stopPropagation();      // only that: it does not turn the camera
+}, true);
+document.querySelector(".pitch-wrap").addEventListener("wheel", () => _endReplay(), { capture: true, passive: true });
+// ── End of the replays ──────────────────────────────────────────────
 
 function _showCut() {
   const stage = canvas.parentElement;
@@ -1050,6 +1202,10 @@ window.addEventListener("keydown", (e) => {
     _setView(!_view3D);
   } else if (e.code === "KeyM" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _setRadar(!_radar);
+  } else if (e.code === "KeyN" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _nextNames();
+  } else if (e.code === "KeyR" && _view3D && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    _setReplays(!_replaysOn);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _toggleFeed();
   } else if (e.code === "KeyL" && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1111,7 +1267,7 @@ function _applyKits(teams) {
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
   // --a and --b are light enough for text on the dark page, --a-shirt and --b-shirt the colours as they are.
-  for (const sel of ["#score-bug", "#event-log-list", "#sb-ball", "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
+  for (const sel of ["#score-bug", "#event-log-list", "#sb-ball", "#scrub-markers", "#scrub-teams", "#break-notice", "#replay-wipe", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
     for (const [v, kit] of [["--a", kits.team_a], ["--b", kits.team_b]]) {
@@ -1143,6 +1299,8 @@ function _indexGoals(ticks) {
     if (s) prev = s;
   }
   const who = (slot, tick) => slot && _occupant(slot, tick);
+  _replays = Broadcast.replaysOf(ticks, FIELD_W);
+  _excitement = Broadcast.excitementOf(ticks);
   _goals = Broadcast.goalsOf(ticks).map((g) => ({ ...g, slot: g.scorer, scorer: who(g.scorer, g.tick), assist: who(g.assist, g.tick) }));
 }
 
@@ -1808,12 +1966,14 @@ const RESTART_NAMES = {
   dropped_ball: "stop.dropped_ball",
 };
 let _stops = [];
+let _setPieces = [];           // [from, to] for each corner, free kick and penalty, for the camera
 let _stopTimer = 0;
 let _captionUntil = 0;         // substitutions wait for the end of the caption before them
 let _lastStopTick = -1;
 
 function _indexStops(ticks) {
   _stops = [];
+  _setPieces = Broadcast.setPiecesOf(ticks);
   for (const t of ticks) {
     const actions = t.actions || [];
     for (const a of actions) {
@@ -2432,6 +2592,10 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _playerLabels = {};
   _playerNumbers = {};
   _playerNames = {};
+  _endReplay();
+  _replays = [];
+  _excitement = [];
+  _replayed = null;
   _substitutions = [];
   _scene = [];
   _lastSubTick = _lastStopTick = _lastGoalTick = -1;

@@ -174,6 +174,8 @@
                   <div id="stop-notice" class="caption" role="status" hidden></div>
                   <div id="sub-notice" class="sub-notice" role="status" hidden></div>
                 </div>
+                <div id="replay-mark" class="replay-mark" role="status" data-t="replay.mark" hidden>Replay</div>
+                <div id="replay-wipe" class="replay-wipe" aria-hidden="true" hidden><i></i></div>
                 <div id="break-notice" class="break-notice" role="status" hidden>
                   <div class="headline"></div>
                   <div class="result"><span class="team a"></span><span class="goals a"></span><span class="goals b"></span><span class="team b"></span><span class="scorers a"></span><span class="scorers b"></span></div>
@@ -197,6 +199,12 @@
                 </div>
                 <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" data-t-title="match.map_help" hidden>
                   <button type="button" class="active" aria-pressed="true" data-t="match.map">Map</button>
+                </div>
+                <div class="speed-pill" id="names-switch" title="Names over the players: near the ball, all, or none (N)" data-t-title="names.help" hidden>
+                  <button type="button" class="active" data-t="names.few">Names</button>
+                </div>
+                <div class="speed-pill" id="replay-switch" title="Goals and big chances once more in slow motion (R)" data-t-title="replay.help" hidden>
+                  <button type="button" class="active" aria-pressed="true" data-t="replay.switch">Replays</button>
                 </div>
                 <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)" data-t-title="match.view_help">
                   <button data-view="2d" class="active">2D</button>

@@ -1168,6 +1168,10 @@ def decide(game_state, player_state, history):
             carry += (0.006 + 0.012 * stale) * free      # nobody attacks him: he brings it forward until somebody has to leave his man
             carry += slip(1) - 0.012 * max(0, crowded - 1) - 0.4 * peril(pos)
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
+            # Near their goal nobody runs on alone against three men or more while a team-mate can be played.
+            if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0:
+                in_way = len([1 for x in opps if x["role"] != "GK" and adv(x["position"]) > adv(pos) and abs(x["position"][1] - (pos[1] + gy) / 2.0) < 14.0])
+                carry -= (0.012 + 0.0012 * min(30.0, tick - MEM[12])) * max(0.0, min(1.0, (in_way - 1.0) / 2.0)) * (1.4 - 0.04 * player_state["dribbling"])
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
                 away = clearance()
                 if away[0] > max(u, carry):
@@ -1176,6 +1180,15 @@ def decide(game_state, player_state, history):
                 return go((pos[0] + d * 1.0, pos[1] + (cy - pos[1]) * 0.1), 0.2)     # nobody attacks the ball: no hurry
             # Take the ball, look up, then play it: with room around him a man does not pass at the first touch.
             settled = T["look"] * (0.5 + MEM[6]) * (0.7 + 0.8 * block) * min(1.0, max(0.0, press - 1.5) / 3.0)
+            # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
+            # eye for it plays it although something else looks as good.
+            if found and not quiet:
+                eye = 0.01 + 0.003 * player_state.get("vision", player_state["skill"])
+                runners = [p["position"] for q, p in mates if p["role"] != "GK" and p["velocity"][0] * d > 0.4]
+                for x in found[:8]:
+                    if x[5] > 0.45 and adv(x[2]) > off - 0.02 and x[0] > max(u, carry) - eye:
+                        if [1 for r in runners if 1.0 < (x[2][0] - r[0]) * d < 22.0 and abs(x[2][1] - r[1]) < 9.0]:
+                            return play(x)
             if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + 0.07 + 0.03 * max(0.0, min(5.0, press - 3.0)):
                 return go(step, 0.35)
             # a man who is no dribbler lays the ball off when somebody is on his back
@@ -1425,7 +1438,15 @@ def decide(game_state, player_state, history):
         # With the ball in front of the goal the back line is there; the midfield holds the edge of the box, where the ball comes out.
         beaten = adv(pos) * W - max({"DM": 12.0, "CM": 14.0, "WM": 14.0, "AM": 17.0, "WG": 17.0}.get(line, 6.0), ball_next - GOALSIDE[line] - (1.5 if line in ("DM", "CM", "WM") else 0.0))
         if beaten > 0.0 and mine > 4.0:
-            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), min((1.0 if line in ("CB", "FB", "WB") else 0.9) if player_state["sprint_energy"] > 20 else 0.72, (0.72 if line in ("CB", "FB", "WB") else 0.7) + 0.05 * beaten))
+            # Can he still do something about this attack? He sprints only if the ball runs at a thin defence and he is near
+            # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
+            back_line, comes = line in ("CB", "FB", "WB"), ba * W - ball_next
+            thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
+            if comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
+                rush = 0.95 if player_state["sprint_energy"] > 20 else 0.72
+            else:
+                rush = 0.5 if comes > 1.8 or back_line else 0.38
+            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), rush)
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
             # They move as one line: who is behind the others waits for them, who is ahead of them hurries back.
             row = []
@@ -1507,7 +1528,7 @@ def decide(game_state, player_state, history):
                     spot = (spot[0] + d * W * max(0.0, a - 0.012 - adv(spot)), home[1] + max(-aside, min(aside, spot[1] - home[1])))
                 late = (adv(pos) - adv(spot)) * W
                 if late > (1.5 if line in ("CB", "FB", "WB") else 3.0):
-                    return run(spot, min(0.9, HURRY + 0.05 * late))
+                    return run(spot, min(0.6, HURRY + 0.03 * late))
                 # stay with a man who is running away, or who could be played in
                 return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01)
         if line in ("CB", "FB", "WB") and T["man"] > 0.0 and ba > 0.17:
@@ -1522,7 +1543,7 @@ def decide(game_state, player_state, history):
         # get back into the line, the harder the further he is ahead of it
         late = (adv(pos) - adv(home)) * W
         if late > (1.5 if line in ("CB", "FB", "WB") else 3.0) and line != "ST":
-            return run(apart(home), min(0.9, HURRY + 0.05 * late))
+            return run(apart(home), min(0.55, HURRY + 0.02 * late))
         return shift(apart(home), adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
@@ -1685,12 +1706,12 @@ def decide(game_state, player_state, history):
             if adv(pos) < min(edge, ba + 0.1):
                 return run((best[0], best[1]), 1.0 if line in ("ST", "WG", "AM") else 0.9)
     if T["runner"] > 0.0 and adv(pos) < adv(best) - 0.05 and player_state["sprint_energy"] > 30:
-        return run(best, min(1.0 if burst and (ba > 0.8 or pace_ > 0.4) else 0.8 if burst else 0.65, 0.35 + 3.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
+        return run(best, min(1.0 if burst and (ba > 0.8 or pace_ > 0.4) else 0.6 if burst else 0.45, 0.3 + 2.0 * (adv(best) - adv(pos))))   # the forwards get up with the attack
     late = adv(best) - adv(pos)
     if ba > 0.4 and late > (0.04 if settled_ or line == "CB" else 0.07) and not quiet and line in ("DM", "CM", "CB", "FB", "WB"):
-        return run(best, min(0.9 if (burst or ba > 0.7) and (ba > 0.8 or pace_ > 0.4) else 0.68, 0.38 + 2.0 * late))   # the attack must not leave him behind
+        return run(best, min(0.9 if (burst or ba > 0.7) and (ba > 0.8 or pace_ > 0.4) else 0.48, 0.33 + 1.5 * late))   # the attack must not leave him behind
     if helper and dist(pos, best) > 3.5:
-        return run(best, 0.45)
+        return run(best, 0.36)
     if burst and near_opp(pos) < 2.5 and dist(pos, best) > 1.5:
         return go(best, 0.7)     # a quick step away from his marker
     return shift(best, burst)

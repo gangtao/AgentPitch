@@ -88,7 +88,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 12.0
+FINISHING = 8.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
@@ -226,6 +226,7 @@ class ActionResolutionEngine:
         self._restart_walk: dict[str, Any] | None = None
         # Issue #30: (spot, team that must retreat, radius), active from the
         # award of a restart until the kick is taken.
+        self._blocked_by: tuple[str | None, str | None] = (None, None)      # whose kick was blocked last, and by whom
         self._restart_exclusion: tuple[tuple[float, float], str, float] | None = None
         # Issue #169: defender -> spot in the wall, until the free kick is taken.
         # What the waiting restart is: type, team, spot. Strategies see it as `restart`.
@@ -1147,7 +1148,7 @@ class ActionResolutionEngine:
         spot = walk["spot"]
         ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
         kind = (self._restart or {}).get("type")
-        steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS       # not when it is taken quickly
+        steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS and (kind == "penalty" or walk["wait"] > set_pieces.FREE_KICK_TICKS)       # in midfield he just plays it
         if steps_back and ready - tick > RUN_UP_TICKS:
             side = "team_b" if taker["team"] == "team_a" else "team_a"
             goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
@@ -1280,9 +1281,10 @@ class ActionResolutionEngine:
         self._pending_kick = (kicker_id, tick)
 
     def _dead_ball_wait(self, restart_type: str) -> int:
-        """Ticks until a ball that went out is played again: at corners the tall players come forward."""
+        """Ticks until a ball that went out is played again: at corners the tall players come forward, before a goal kick both teams move up."""
         ticks = int(self._sim_float("ball_out_ticks", 15))
-        return max(ticks, set_pieces.CORNER_TICKS) if restart_type == "corner_kick" and ticks else ticks
+        least = {"corner_kick": set_pieces.CORNER_TICKS, "goal_kick": set_pieces.GOAL_KICK_TICKS}.get(restart_type, 0)
+        return max(ticks, least) if ticks else ticks
 
     def _advance_restart_walk(self, tick: int) -> None:
         """After movement: give the taker the ball once they reach it."""
@@ -1630,6 +1632,7 @@ class ActionResolutionEngine:
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
             self._last_ball_action_pid = current_carrier
+            self._blocked_by = (None, None)
 
             # Issue #38 (Law 13): the kick puts the ball in play.
             if self._pending_kick is not None and current_carrier == self._pending_kick[0]:
@@ -1671,6 +1674,7 @@ class ActionResolutionEngine:
         self._ball_just_passed = True
         self._last_touching_team = passer["team"]
         self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
 
         # Issue #38 (Law 13): the kick puts the ball in play.
         if self._pending_kick is not None and pid == self._pending_kick[0]:
@@ -2032,7 +2036,7 @@ class ActionResolutionEngine:
         radius = self._free_kick_exclusion_radius()
         wait = 0
         if self._live_set_pieces():
-            wait = set_pieces.QUICK_FREE_KICK_TICKS
+            wait = set_pieces.FREE_KICK_TICKS
             goal_x = field[f"{fouling_team}_goal_x"]
             goal_y = (field["goal_top"] + field["goal_bottom"]) / 2.0
             if math.dist(restart_spot, (goal_x, goal_y)) <= set_pieces.SET_PIECE_RANGE:
@@ -2457,6 +2461,13 @@ class ActionResolutionEngine:
         outcome = self.physics.advance_ball(snap, tick, excluded)
         event, by = outcome["event"], outcome.get("by")
 
+        # Who blocks an opponent's pass or clearance and sends it into that opponent's goal has scored.
+        kicker, blocker = self._blocked_by
+        if event == "goal" and None not in (kicker, blocker) and kicker == shooter:
+            defends = self._get_defending_team(outcome["position"], snap)
+            if snap["players"][kicker]["team"] == defends != snap["players"][blocker]["team"]:
+                shooter = blocker
+
         if outcome.get("frame_hit"):
             records["system"] = {"goal_frame": outcome["frame_hit"], "shot_by": shooter}
 
@@ -2468,6 +2479,7 @@ class ActionResolutionEngine:
             records[by] = self._commit_header(by, outcome, snap, tick)
         elif event == "deflected":
             self._last_touching_team = snap["players"][by]["team"]
+            self._blocked_by = (shooter, by)
             self.gsm.record_action_cooldown(by, tick)
             self._offside_pids_at_pass.clear()
             records[by] = {"shot_deflection": True, "deflected_from": shooter,
@@ -2525,6 +2537,7 @@ class ActionResolutionEngine:
         player = snap["players"][pid]
         self._last_touching_team = player["team"]
         self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
         self._last_shot_distance = None
         self.gsm.record_action_cooldown(pid, tick)
         record = {"action": outcome["kind"], "result": "ok", "header": True,
@@ -2772,8 +2785,8 @@ class ActionResolutionEngine:
         self._last_ball_action_pid = None
 
         kicker_id = self._select_restarter(receiving_team, restart_spot, exclude_role="GK")
-        self._begin_restart(kicker_id, restart_spot, receiving_team, tick,
-                            exclusion_radius=self._free_kick_exclusion_radius())
+        self._begin_restart(kicker_id, restart_spot, receiving_team, tick, exclusion_radius=self._free_kick_exclusion_radius(),
+                            wait=set_pieces.FREE_KICK_TICKS if self._live_set_pieces() else 0)
 
         ball_physics_records["system"] = {
             "offside": True,

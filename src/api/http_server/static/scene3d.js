@@ -457,12 +457,18 @@ window.Scene3D = (function () {
   // Flat and simple things: corners with a position, a normal, a place on the surface and a material.
   const THING_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in vec3 aAt;
-    uniform mat4 uView; out vec3 vPos; out vec3 vNormal; out vec3 vAt;
-    void main() { vPos = aPos; vNormal = aNormal; vAt = aAt; gl_Position = uView * vec4(aPos, 1.0); }`;
+    uniform mat4 uView; uniform float uTall; out vec3 vPos; out vec3 vNormal; out vec3 vAt;
+    // A row of people (kind 8) needs more room when they stand up.
+    void main() { vPos = aPos; vNormal = aNormal; vAt = aAt; if (aAt.z > 7.5) vPos.z += fract(aAt.y * 0.5) * 2.0 * uTall; gl_Position = uView * vec4(vPos, 1.0); }`;
 
   const PITCH_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform vec4 uField;         // length, width, goal width, size of the markings
+    uniform sampler2D uBoards; uniform float uTime;
+    // Light of the boards on the grass in front of them: far metres away, along as they are read.
+    vec3 glow(float far, float along) {
+      return far > 7.2 || far < 0.0 ? vec3(0.0) : pow(textureLod(uBoards, vec2(fract(along / 24.0 + uTime * 0.012), 0.5), 6.0).rgb, vec3(2.2)) * exp(-far / 1.5);
+    }
     ${NOISE}${LIGHT}
     // A line far away is drawn a little wider than a point of the picture, and fainter: thinner ones break into dashes.
     float line(float d, float wide) { float f = max(fwidth(d), 1e-4), w = max(wide, 0.7 * f); return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, wide / w * 0.6 + 0.4); }
@@ -513,40 +519,64 @@ window.Scene3D = (function () {
       for (int i = 0; i < 4; i++) day += uLamp[i].w * lit(i, vPos, 0.0003);
       vec3 c = grass * (SUN * 0.92 * day + SKY * 0.35);
       c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
+      float m_ = 5.2 * max(0.6, k);
+      // The boards that the camera looks over are not drawn, so they do not shine either.
+      vec4 seen = step(vec4(-uEye.y, uEye.y - size.y, -uEye.x, uEye.x - size.x), vec4(4.0));
+      if (edge > -2.0) c += (grass + 0.012) * 2.6 * (seen.x * glow(p.y + m_, p.x + m_) + seen.y * glow(size.y + m_ - p.y, size.x + m_ - p.x)
+        + seen.z * glow(p.x + m_, size.y + m_ - p.y) + seen.w * glow(size.x + m_ - p.x, p.y + m_));
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
-  // Stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7)
+  // Floor of the stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7), rows of the crowd (8)
   const THING_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
-    uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform float uJoy; uniform sampler2D uBoards;
+    uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform sampler2D uBoards;
+    uniform vec4 uJoy; uniform float uTall; uniform float uLong;      // how much the fans of each team are on their feet, and what for: a place; length of the pitch
     ${NOISE}${LIGHT}
     void main() {
       vec3 n = normalize(vNormal), c = vec3(0.3); float away = length(uEye - vPos), day = 1.0, alpha = 1.0; int kind = int(vAt.z + 0.5);
-      if (kind == 0) {
-        // Seats of half a metre in rows of 0.8 m, most of them taken. People do not sit in a grid: each is a little
-        // aside, taller or smaller. On a cold evening most wear something dark, the colours of a club come in groups.
-        float row = floor(vAt.y / 0.80); vec2 q = vec2(vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)), vAt.y / 0.80), cell = floor(q), at = fract(q);
-        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0);
-        float blur = clamp(max(fwidth(q.x), fwidth(q.y)) * 1.1 - 0.25, 0.0, 1.0), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
-        float block = hash(vec2(floor(vAt.x / 14.0), 3.0)), group = noise(cell * vec2(0.10, 0.22)), share = block > 0.86 ? 0.34 : 0.06 + 0.36 * group * group;
-        vec3 fans = block > 0.86 ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.34 / (1.0 + 0.9 * much);
+      if (kind == 0 || kind == 8) {
+        // Every row is a strip that stands upright: people of half a metre, most seats taken. They do not sit in a grid: each is
+        // a little aside, taller or smaller. On a cold evening most wear something dark, the colours of a club come in groups.
+        // Rows are numbered from 0 to 50, and 64 more for each side of the ground.
+        float row = kind == 8 ? floor(vAt.y * 0.5) : floor(vAt.y / 0.80), side = floor(row / 64.0), deep = mod(row, 64.0);
+        float h = fract(vAt.y * 0.5) * 2.0 * (1.22 + uTall), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
+        if (kind == 8 && stairs > 0.5) discard;
+        float q = vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)); vec2 cell = vec2(floor(q), row);
+        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0), pick = hash(cell + 53.3);
+        float blur = clamp(fwidth(vAt.x) / 0.52 * 1.3 - 0.35, 0.0, 1.0);
+        // The fans of the away team have the corner at the far right.
+        float block = (floor(vAt.x / 14.0) + 0.5) * 14.0; bool guests = side < 0.5 ? block > uLong - 26.0 : side > 2.5 && block < 26.0;
+        float group = noise(cell * vec2(0.10, 0.22)), share = guests ? 0.42 : 0.06 + 0.36 * group * group;
+        vec3 fans = guests ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.32 / (1.0 + 1.3 * much);
+        // On their feet: first those near the place where it happened, then nearly everybody.
+        float joy = (guests ? uJoy.y : uJoy.x) * (0.62 + 0.55 * exp(-distance(vPos.xy, uJoy.zw) / 40.0)), up = smoothstep(0.0, 0.22, joy * 1.15 - id);
+        float hop = up * (0.50 + 0.17 * abs(sin(uTime * (6.0 + 2.0 * id3) + id * 6.0)));
         vec3 dark = mix(vec3(0.016, 0.018, 0.024), vec3(0.060, 0.058, 0.062), id2 * id2) * mix(vec3(1.15, 1.0, 0.85), vec3(0.85, 1.0, 1.35), id3);
-        float pick = hash(cell + 53.3);
-        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.20 * vec3(id2, id3, id4);
-        float hop = uJoy * 0.22 * abs(sin(uTime * 7.0 + id * 6.0)) + 0.03 * sin(uTime * (1.0 + id2) + id * 20.0), tall = 0.85 + 0.3 * id3;
-        vec2 r = (at - vec2(0.5 + 0.26 * (id2 - 0.5), 0.26 + 0.12 * (id4 - 0.5) + hop)) / tall;
-        float body = smoothstep(0.06, 0.0, length(max(abs(r + vec2(0.0, 0.02)) - vec2(0.24 - 0.10 * max(0.0, r.y), 0.22), 0.0)) - 0.09), head = smoothstep(0.15, 0.10, length((r - vec2(0.05 * (id - 0.5), 0.45)) * vec2(1.05, 0.90)));
-        vec3 seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5), one = mix(seat * (0.5 + 0.5 * at.y), wear * (0.65 + 0.7 * at.y), body);
-        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4));
-        one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(0.50 + 0.10 * id, r.y)), head);
-        if (id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(cell.y / 7.0)))) one = seat;
-        // From far away single people melt into a restless dark surface.
-        vec3 mean = (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31));
-        c = mix(one, mean, blur);
-        c = mix(c, vec3(0.055, 0.056, 0.060), stairs);
+        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.09 + 0.10 * vec3(id2, id3, id4);
+        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4)), seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5);
+        vec3 mean = blur > 0.0 || kind == 0 ? (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31)) : vec3(0.0);
+        if (kind == 0) c = mix(mean * 0.55, vec3(0.055, 0.056, 0.060), stairs);
+        else {
+          bool empty = id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(row / 7.0)));
+          float tall = 0.93 + 0.14 * id2; vec2 r = vec2((fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52 - 0.02 * sin(uTime * (0.6 + id4) + id * 20.0), h / tall - hop);
+          float soft = max(fwidth(h), 0.012), back = smoothstep(0.76 + soft, 0.76 - soft, h);
+          float body = smoothstep(soft, -soft, length(max(abs(r - vec2(0.0, 0.62)) - vec2(0.135 - 0.10 * max(0.0, r.y - 0.80), 0.28), 0.0)) - 0.08);
+          float head = smoothstep(soft, -soft, length((r - vec2(0.03 * (id - 0.5), 1.10)) * vec2(1.12, 0.92)) - 0.105);
+          // Both arms up, and they wave.
+          float wave = 0.10 * sin(uTime * 5.0 + id * 9.0), rise = clamp(r.y - 0.86, 0.0, 0.62);
+          float arms = step(id2, 0.62) * up * smoothstep(soft, -soft, abs(abs(r.x - wave * rise * 2.0) - 0.17 - 0.10 * rise) - 0.035) * step(0.80, r.y) * step(r.y, 1.45);
+          if (empty) body = head = arms = 0.0;
+          vec3 one = mix(seat * (0.5 + 0.6 * h), wear * (0.55 + 0.55 * min(r.y, 1.0)), max(body, up * step(abs(r.x), 0.17) * step(r.y, 0.6)));
+          one = mix(one, mix(wear, skin, step(1.12, r.y + 0.3 * id4)), arms);
+          one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(1.12 + 0.05 * id, r.y)), head);
+          alpha = max(max(back, body), max(head, arms));
+          // From far away single people melt into a restless dark surface.
+          alpha = mix(alpha, smoothstep(0.1, -0.1, h - 0.88 - 0.28 * id - 0.55 * hop), blur); c = mix(one, mean, blur);
+          if (alpha < 0.35) discard;
+        }
         // The lamps are meant for the pitch: the first rows get some of it, the upper ones hardly any.
-        c *= SUN * (0.09 + 0.34 * smoothstep(16.0, 1.0, vAt.y)) + SKY * 0.38;
+        c *= SUN * (0.09 + 0.34 * smoothstep(20.0, 1.0, deep)) + SKY * 0.38;
       } else if (kind == 1 || kind == 2) {
         c = (kind == 1 ? vec3(0.055, 0.060, 0.070) : vec3(0.10, 0.11, 0.12)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
         c *= SUN * 0.5 * max(0.0, dot(n, uSun)) + SKY * (0.45 + 0.35 * n.z);
@@ -558,7 +588,7 @@ window.Scene3D = (function () {
       } else if (kind == 5) {
         vec2 q = vAt.xy / 0.13, f = fwidth(q), d = abs(fract(q) - 0.5);
         vec2 thread = clamp((d - 0.5 + 0.075) / f + 0.5, 0.0, 1.0) * min(vec2(1.0), 0.16 / f + 0.12);
-        alpha = max(thread.x, thread.y) * 0.85; c = vec3(1.25);
+        alpha = max(thread.x, thread.y) * mix(0.5, 0.85, smoothstep(9.0, 28.0, away)); c = vec3(1.25);      // looked through from close by
       } else if (kind == 7) {
         // One colour for each piece: red, green and blue in 64 steps each, or a team's when negative
         int whole = int(vAt.x + 0.5); vec3 own = vec3(whole >> 12, (whole >> 6) & 63, whole & 63) / 63.0;
@@ -568,7 +598,7 @@ window.Scene3D = (function () {
         c = mix(vec3(0.75, 0.55, 0.02), vec3(0.75, 0.05, 0.03), step(0.5, vAt.x)) * (SUN * 0.5 + SKY * 0.7);
       }
       c = show(haze(c, away));
-      colour = vec4(c * alpha, alpha);
+      colour = vec4(kind == 8 ? c : c * alpha, alpha);
     }`;
 
   const SKY_V = `${COMMON} out vec2 vAt; void main() { vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0; gl_Position = vec4(vAt, 0.9999, 1.0); }`;
@@ -602,7 +632,8 @@ window.Scene3D = (function () {
     canvas.addEventListener("webglcontextrestored", () => { ready = null; });
     const bones = new Float32Array(BONES.length * 12);
     const roll = { at: null, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
-    let printed = "", boarded = "", built = "", joy = 0;
+    let printed = "", boarded = "", built = "";
+    const joy = [0, 0, 0, 0];      // home fans, away fans, and where it happened
 
     function program(vertex, fragment) {
       const made = gl.createProgram();
@@ -807,9 +838,19 @@ window.Scene3D = (function () {
         });
         const b = m + 3.0;
         strip(b, 0, b, 1.3, 1, b, b, 0);
-        strip(b, 1.3, b + 17, 10.0, 0, b, b + 17, 0);
+        // The slope, and on it a strip for every row. From behind the goal or along the side they stand one behind the other, as people do.
+        const rows = (o1, z1, o2, z2, e1, e2, first) => {
+          strip(o1, z1, o2, z2, 0, e1, e2, (which / 100 * 64 + first) * 0.8);
+          const many = Math.floor(Math.hypot(o2 - o1, z2 - z1) / 0.8), near = [-side.out[0], -side.out[1], 0];
+          for (let n = 0; n < many; n++) {
+            const t = (n + 0.55) / many, o = o1 + (o2 - o1) * t, z = z1 + (z2 - z1) * t - 0.1, e = e1 + (e2 - e1) * t, id = 2 * (which / 100 * 64 + first + n);
+            quad(list, [put(-e, o, z), put(side.long + e, o, z), put(side.long + e, o, z + 1.22), put(-e, o, z + 1.22)], near,
+                 [[-e, id], [side.long + e, id], [side.long + e, id + 0.999], [-e, id + 0.999]], 8);
+          }
+        };
+        rows(b, 1.3, b + 17, 10.0, b, b + 17, 0);
         strip(b + 17, 10.0, b + 17, 13.0, 1, b + 17, b + 17, 0);
-        strip(b + 16, 13.0, b + 34, 26.0, 0, b + 16, b + 34, 4);
+        rows(b + 16, 13.0, b + 34, 26.0, b + 16, b + 34, 24);
         strip(b + 34, 26.0, b + 34, 34.0, 1, b + 34, b + 34, 0);
         strip(b + 14, 35.0, b + 35, 33.0, 2, b + 14, b + 35, 0);
         strip(b + 14, 35.0, b + 14, 36.2, 2, b + 14, b + 14, 0);
@@ -863,7 +904,12 @@ window.Scene3D = (function () {
       const team = (side) => (players.find((p) => p.team === side && !p.gk) || players.find((p) => p.team === side) || { shirt: "#33506b" }).shirt;
       printBoards(team("team_a"), team("team_b"));
       const time = scene.time || 0;
-      joy += ((scene.joy ? 1 : 0) - joy) * (1 - Math.exp(-3 * Math.min(0.2, scene.dt || 0)));
+      ["team_a", "team_b"].forEach((side, i) => {
+        const want = scene.joy && scene.joy.team === side ? scene.joy.much : 0;
+        joy[i] += (want - joy[i]) * (1 - Math.exp(-(want > joy[i] ? 3.5 : 1.2) * Math.min(0.2, scene.dt || 0)));
+      });
+      if (scene.joy) [joy[2], joy[3]] = scene.joy.at;
+      const tall = 0.9 * Math.min(1, 3 * Math.max(joy[0], joy[1]));
 
       // Camera and the sun's view of the part of the pitch in the picture
       const { eye, f, right, up, w, h, zoom } = cam, sx = 2 * zoom / w, sy = 2 * zoom / h, mid = 0.08;
@@ -980,16 +1026,21 @@ window.Scene3D = (function () {
       use(ready.body, view); light(ready.body); gl.uniform1i(ready.body.at.uPrint, 1); men(ready.body, true);
       use(ready.ball, view); light(ready.ball); football(ready.ball); things(ready.sphere);
       use(ready.thing, view); light(ready.thing);
-      gl.uniform1f(ready.thing.at.uTime, time); gl.uniform1f(ready.thing.at.uJoy, joy); gl.uniform1i(ready.thing.at.uBoards, 2);
+      gl.uniform1f(ready.thing.at.uTime, time); gl.uniform4fv(ready.thing.at.uJoy, joy); gl.uniform1f(ready.thing.at.uLong, field.width);
+      gl.uniform1f(ready.thing.at.uTall, 0); gl.uniform1i(ready.thing.at.uBoards, 2);
       gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
       things(ready.things);
       if (cloth.length) things(ready.flags);
+      gl.uniform1f(ready.thing.at.uTall, tall);
+      gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);          // soft edges of heads and arms, without sorting them
       for (const { drawn, side } of ready.stands) {
         // The camera looks over or through the stand it is in.
         const out = (eye[0] - side.from[0]) * side.out[0] + (eye[1] - side.from[1]) * side.out[1];
         if (out < 4) things(drawn);
       }
+      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       use(ready.pitch, view); light(ready.pitch);
+      gl.uniform1i(ready.pitch.at.uBoards, 2); gl.uniform1f(ready.pitch.at.uTime, time);
       gl.uniform4f(ready.pitch.at.uField, field.width, field.height, field.goalWidth, Math.min(1, field.width / 90));
       things(ready.grass);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);

@@ -22,13 +22,48 @@ window.Pitch3D = (function () {
   };
   const DEFAULT_PRESET = "tv";
 
+  // Who is named over his head: "all", "few" (the man on the ball and up to three near it) or "none". Names come and
+  // go softly: somebody keeps his for a moment, and one who has it already is preferred, so that they do not flicker.
+  function namesOver() {
+    const NEAR_BALL = 13, MOST = 4, STAYS = 0.9, FADE = 0.35;       // metres, men, seconds of the match
+    const known = new Map();                        // id → { asked: when he was last one of the few, seen: 0 to 1 }
+    let last = null, was = null;
+    return (players, ball, time, mode) => {
+      const past = last === null ? -1 : time - last, jump = past < 0 || past > 1 || mode !== was;
+      last = time; was = mode;
+      if (jump) known.clear();
+      const men = players.filter((p) => p.team !== "official");
+      const far = (p) => (p.carrier ? -99 : Math.hypot(p.x - ball.x, p.y - ball.y) - (known.get(p.id)?.asked === last - past ? 2.5 : 0));
+      const few = new Set(mode === "all" ? men : mode === "none" ? [] : men.filter((p) => far(p) < NEAR_BALL).sort((a, b) => far(a) - far(b)).slice(0, MOST));
+      for (const p of men) {
+        const one = known.get(p.id) || { asked: -99, seen: 0 }, on = few.has(p) || !jump && mode === "few" && time - one.asked < STAYS;
+        if (few.has(p)) one.asked = time;
+        one.seen = jump ? +on : Math.max(0, Math.min(1, one.seen + (on ? past : -past) / FADE));
+        known.set(p.id, one);
+      }
+      return new Map(men.map((p) => [p.id, known.get(p.id).seen]));
+    };
+  }
+
+  // Where a replay is filmed from: { eye, side }, in metres. From behind the goal, over the net, on the side the shot
+  // did not come from; or low from the near touchline, level with the edge of the box.
+  function angleOf(replay, field) {
+    const goal = replay.side ? field.width : 0, out = replay.side ? 1 : -1, mid = field.height / 2;
+    const behind = Math.abs(goal - replay.at[0]) > 15 || replay.tick % 2 === 0;
+    const away = replay.at[1] > mid ? -1 : 1;
+    return behind ? { kind: "behind", side: replay.side, eye: [goal + out * 13, mid + away * 5, 4.6] }
+      : { kind: "side", side: replay.side, eye: [goal - out * Math.min(17, field.width * 0.2), field.height + 5, 2.3] };
+  }
+
   function create() {
     let preset = DEFAULT_PRESET;
     let view = { ...PRESETS[preset] };
     let focus = null;                 // smoothed point the camera looks at
+    let tight = 1, tighten = 0;       // how far the television camera has zoomed in, and how fast it does
     let pan = [0, 0], play = null;    // how fast that point moves; the ball: where, how fast, when
     let cam = null;
     const stage = window.Scene3D.create();
+    let works = false;                // a picture came out of it
     let sharp = 1, slow = 0, fast = 0;          // points of the picture per point of the screen; frames in a row that came late or early
 
     // A computer without a fast graphics card gets a coarser picture instead of a slide show. It becomes
@@ -48,6 +83,30 @@ window.Pitch3D = (function () {
       focus = null;
     }
 
+    // While a replay runs, the camera stands at `angle` (see angleOf); null: back to where it was.
+    let angle = null, look = null, before = null;
+    function film(next) {
+      if (next && !angle) before = { focus, pan, play };
+      if (!next && angle) ({ focus, pan, play } = before);
+      angle = next; look = null;
+    }
+
+    // Fixed on its place it turns after the ball, keeps the goal in mind and zooms with what there is to see.
+    function aimReplay(scene, w, h) {
+      const { ball, field } = scene, time = scene.time || 0, { eye } = angle;
+      const goal = [angle.side ? field.width : 0, field.height / 2], far = Math.hypot(ball.x - goal[0], ball.y - goal[1]);
+      const want = [ball.x + (goal[0] - ball.x) * 0.3, ball.y + (goal[1] - ball.y) * 0.3, 1.5 + ball.z * 0.4];
+      const away = Math.hypot(want[0] - eye[0], want[1] - eye[1]);
+      // How many metres the picture shows across, there where it looks; from behind both posts stay in it.
+      want.push(Math.max(angle.kind === "behind" ? Math.min(20, 9.5 * away / Math.max(1, Math.abs(goal[0] - eye[0]))) : 0, Math.min(22, 10 + 0.45 * far)));
+      const ease = look ? 1 - Math.exp(-4.5 * Math.max(0, Math.min(0.3, time - look.time))) : 1;
+      look = { time, at: want.map((v, i) => (look ? look.at[i] + (v - look.at[i]) * ease : v)) };
+      const f = look.at.slice(0, 3).map((v, i) => v - eye[i]), len = Math.hypot(...f), flat = Math.hypot(f[0], f[1]) / len;
+      for (const i of [0, 1, 2]) f[i] /= len;
+      cam = { eye, f, right: [-f[1] / flat, f[0] / flat, 0], up: [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat], w, h,
+        zoom: Math.min(w, h * 1.5) * len / look.at[3], focus: look.at.slice(0, 2), reach: 26 };
+    }
+
     function orbit(dx, dy) {
       view.yaw = (view.yaw + dx * 0.35 + 360) % 360;
       view.pitch = Math.max(4, Math.min(85, view.pitch + dy * 0.25));
@@ -61,24 +120,32 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const lens = 1.15 * view.lens * Math.max(h, w * 0.5), d = view.distance * scale;
-      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
-      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
-      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
       const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      // The television camera comes nearer when play does come near a goal, and for a corner or a free kick.
+      const goal = [ball.x < width / 2 ? 0 : width, height / 2], far = Math.hypot(ball.x - goal[0], (ball.y - goal[1]) * 0.7) / scale;
+      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
+      if (cut) { tight = close; tighten = 0; }
+      for (let i = 0; i < steps; i++) { tighten += (1.6 * 1.6 * (close - tight) - 2 * 1.6 * tighten) * step; tight += tighten * step; }
+      const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
+      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
+      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
+      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
       play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-past / 0.4)) };
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
+      // At a corner or a free kick near the goal, what counts is in front of it.
+      const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
       const want = view.follow
-        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead)),
-           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8)]
+        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
+           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]
         : [width / 2, height / 2];
       if (cut) { focus = want; pan = [0, 0]; }
       // An operator's hand: it starts and stops gently, and small touches of the ball leave it still.
-      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3, steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3;
       for (let i = 0; i < steps; i++) {
         focus = focus.map((at, c) => {
           const off = want[c] - at, pull = off * off * off / (off * off + still * still);
@@ -130,10 +197,12 @@ window.Pitch3D = (function () {
 
     // ── Over the picture ───────────────────────────────────────────
     let labels = [];
-    function labelOf(p) {
+    const named = namesOver();
+    function labelOf(p, seen) {
+      if (seen < 0.02) return;
       const lying = Math.max(Math.abs(p.pose.tipSide || 0), Math.abs(p.pose.tipAhead || 0));
       const top = project(p.x, p.y, (p.pose.lift || 0) + (p.tall || BODY) * Math.max(0.35, Math.cos(lying)) + 0.2);
-      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - (p.carrier ? 9 : 2), px: top[2], carrier: p.carrier, colour: p.shirt });
+      if (top) labels.push({ text: p.name || p.number, x: top[0], y: top[1] - (p.carrier ? 9 : 2), px: top[2], carrier: p.carrier, seen, colour: p.shirt });
     }
 
     // The man on the ball: a mark over his head and a ring around his feet.
@@ -145,8 +214,8 @@ window.Pitch3D = (function () {
       ctx.fill(); ctx.stroke();
     }
 
-    // Everybody gets the same kind of label at every distance: the name, or
-    // the shirt number when the roster has no names. Near players come first;
+    // The same kind of label at every distance: the name, or the shirt number
+    // when the roster has no names. Near players come first;
     // a label that would cover another one moves up.
     function drawLabels(ctx) {
       ctx.textAlign = "center";
@@ -160,12 +229,14 @@ window.Pitch3D = (function () {
         const hit = () => placed.find((o) => Math.abs(o.x - label.x) < o.half + half && Math.abs(o.y - y) < size);
         for (let tries = 0, other; tries < 4 && (other = hit()); tries++) y = other.y - size;
         placed.push({ x: label.x, y, half });
+        ctx.globalAlpha = label.seen;
         ctx.lineWidth = 3;
         ctx.strokeStyle = label.carrier ? "rgba(0,0,0,0.8)" : "rgba(0,0,0,0.45)";
         ctx.strokeText(label.text, label.x, y);
         ctx.fillStyle = label.carrier ? "#ffffff" : "rgba(255,255,255,0.72)";
         ctx.fillText(label.text, label.x, y);
       }
+      ctx.globalAlpha = 1;
     }
 
     function drawTrail(ctx, trail) {
@@ -285,13 +356,17 @@ window.Pitch3D = (function () {
     }
 
     function render(ctx, w, h, scene) {
-      aim(scene, w, h);
+      if (angle) aimReplay(scene, w, h); else aim(scene, w, h);
       labels = [];
       ctx.save();
       ctx.lineJoin = "round";
-      cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
+      if (!angle) cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus;
+      if (!angle) cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
       pace(scene.dt);
+      // Nobody stands in front of a low camera.
+      if (angle) scene = { ...scene, players: scene.players.filter((p) => Math.hypot(p.x - cam.eye[0], p.y - cam.eye[1]) > 9) };
       const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * sharp), Math.round(ctx.canvas.height * sharp));
+      works = !!picture;
       if (!picture) {
         ctx.fillStyle = "#16211b"; ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#e8edf1"; ctx.font = "500 14px 'Space Grotesk', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -300,10 +375,14 @@ window.Pitch3D = (function () {
         return;
       }
       ctx.drawImage(picture, 0, 0, w, h);
+      radarWindow = null;
+      if (angle) { ctx.restore(); return; }        // nothing is written over a replay
+      // From high above, the names say more than the shirts.
+      const seen = named(scene.players, scene.ball, scene.time || 0, scene.names === "few" && preset === "high" ? "all" : scene.names || "all");
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        if (p.team !== "official") labelOf(p);
+        if (p.team !== "official") labelOf(p, seen.get(p.id));
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
@@ -319,14 +398,13 @@ window.Pitch3D = (function () {
           ctx.fillText(text, p[0] + 9, p[1]);
         }
       }
-      radarWindow = null;
       if (scene.radar) drawRadar(ctx, w, h, scene);
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, radarHit, radarMove, project, get preset() { return preset; } };
+    return { render, orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; } };
   }
 
 
-  return { create, PRESETS, DEFAULT_PRESET };
+  return { create, angleOf, namesOver, PRESETS, DEFAULT_PRESET };
 })();
