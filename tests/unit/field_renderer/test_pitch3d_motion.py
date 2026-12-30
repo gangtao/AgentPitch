@@ -104,7 +104,7 @@ def test_a_ball_straight_at_him_needs_no_dive():
 
 
 def test_he_keeps_the_ball_in_his_hands_until_he_plays_it():
-    caught, held, late, gone = _frames(_shot(2.0, 1.0), [28.5, 50, 79, 88], ball=(98.0, 30.0, 0.0))
+    caught, held, late, gone = _frames(_shot(2.0, 1.0), [28.5, 50, 76, 88], ball=(98.0, 30.0, 0.0))
     assert caught["ball"][1] > 31.3, "where he caught it"
     assert 1.0 < held["ball"][2] < 1.3 and 1.0 < late["ball"][2] < 1.3
     assert gone["ball"][2] == 0
@@ -145,8 +145,8 @@ def test_a_man_who_stands_on_the_ball_does_not_spin():
 
 def test_raised_arms_bend_inwards():
     ticks = [_tick(n, 40.0) for n in range(40)]
-    ticks[10]["actions"] = [_act("team_b_0", "Move", goalkeeper_save="failed", goal_scored="team_a", scored_by="team_a_9")]
-    for arm in _frames(ticks, [24])[0]["players"]["team_a_9"]["pose"]["arms"]:
+    ticks[12]["actions"] = [_act("team_b_0", "Move", goalkeeper_save="failed", goal_scored="team_a", scored_by="team_a_9")]
+    for arm in _frames(ticks, [26])[0]["players"]["team_a_9"]["pose"]["arms"]:
         assert arm["fore"] > arm["out"] + 0.14
 
 
@@ -209,7 +209,7 @@ def test_a_foot_on_the_ground_stays_where_it_is(speed):
 
 def test_the_body_is_one_closed_figure_of_a_man():
     context = quickjs.Context()
-    context.eval("var window = {};" + FIGURE)
+    context.eval("var window = {};" + SOURCE + FIGURE)
     size, top, bones, bad = json.loads(context.eval("""(() => {
         const m = window.Scene3D.bodyMesh(), z = Array.from(m.pos).filter((v, i) => i %% 3 === 2);
         const bad = Array.from(m.pos).concat(Array.from(m.normal), Array.from(m.weight)).filter((v) => !Number.isFinite(v)).length;
@@ -298,3 +298,116 @@ def test_a_dribbler_swerves_and_takes_the_ball_past_on_the_other_side(side):
     assert before["players"]["team_a_9"]["pose"]["sway"] * side > 0.1, "towards the man first"
     assert past["players"]["team_a_9"]["pose"]["sway"] * side < -0.1
     assert (past["ball"][1] - 30.0) * side < -0.2
+
+
+def _played(ticks, start, end, ball, look, carrier=None):
+    """`look(frame, bone)` at every quarter of a tick; `bone(pid, name, point)` is where a point of the figure is drawn."""
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + FIGURE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    return json.loads(context.eval("""(() => {
+        const ticks = %s, out = new Float32Array(window.Scene3D.BONES.length * 12), result = [], ball = %s, look = %s;
+        for (let t = %f; t < %f; t += 0.25) {
+          const i = Math.floor(t), f = motion.frame(ticks, i, t %% 1, ball(t), %s);
+          result.push(look(f, (pid, name, point) => {
+            const p = f.players[pid], k = window.Scene3D.BONES.indexOf(name) * 12;
+            window.Scene3D.skeleton({ x: p.x, y: p.y, tall: 1.8, pose: p.pose }, out);
+            return [0, 1, 2].map((r) => out[k + r * 4] * point[0] + out[k + r * 4 + 1] * point[1] + out[k + r * 4 + 2] * point[2] + out[k + r * 4 + 3]);
+          }));
+        }
+        return JSON.stringify(result); })()""" % (json.dumps(ticks), ball, look, start, end, json.dumps(carrier))))
+
+
+def test_his_feet_stay_put_while_he_slows_down_and_turns():
+    """A real run is never even: the steps are worked out again for the place where the foot came down."""
+    x, speed, ticks = 40.0, 0.35, []
+    for n in range(80):
+        speed = 0.35 if n < 30 else max(0.1, speed - 0.02)
+        x += speed
+        ticks.append(_tick(n, x, ball=(50.0, 30.0 + 0.4 * (n - 40))))
+        del ticks[-1]["player_positions"]["team_b_4"]
+    feet = _played(ticks, 10, 70, "(t) => [50, 30 + 0.4 * (t - 40), 0]",
+                   '(f, bone) => ["L", "R"].map((s) => bone("team_a_9", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.01]))')
+    slides = sorted(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 * 40
+                    for one, two in zip(feet, feet[1:]) for a, b in zip(one, two) if a[2] < 0.02 and b[2] < 0.02)
+    assert slides[len(slides) // 2] < 0.15, "metres per second over the grass"
+
+
+def test_two_bodies_are_not_drawn_in_each_other():
+    ticks = [{**_tick(n, 40.0), "player_positions": {"team_a_9": [40.0, 30.0], "team_b_4": [40.1, 30.05]}} for n in range(40)]
+    apart = _played(ticks, 10, 30, "() => [45, 30, 0]", "(f) => Math.hypot(f.players.team_a_9.x - f.players.team_b_4.x, f.players.team_a_9.y - f.players.team_b_4.y)")
+    assert min(apart[8:]) > 0.22, "chest to back"
+
+
+@pytest.mark.parametrize("landing", [[48.0, 30.0], [80.0, 36.0]])
+def test_the_boot_is_at_the_ball_when_it_is_kicked(landing):
+    ticks = [_tick(n, 40.0, ball=(40.35, 30.0)) for n in range(40)]
+    ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=landing)]
+    boots = _played(ticks, 10, 20.2, "() => [40.35, 30, 0]", """(f, bone) => ["L", "R"].map((s) => Math.min(...[[0.02, 0.05], [0.10, 0.05]].map(([x, z], n) => {
+        const at = bone("team_a_9", n ? "toe" + s : "foot" + s, [x, s === "L" ? -0.095 : 0.095, z]);
+        return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1], at[2] - f.ball[2] - 0.11); })))""")
+    kicks = 0 if boots[-1][0] < boots[-1][1] else 1
+    assert boots[-1][kicks] < 0.22, "metres from the middle of the ball, which has a radius of 0.11"
+    assert max(b[kicks] for b in boots[-12:]) > 0.55, "after a backswing"
+
+
+FALLEN = """(f, bone) => { const p = f.players.team_a_9.pose, low = Math.min(...["head", "chest", "pelvis", "shinL", "shinR", "footL", "footR", "toeL", "toeR", "handL", "handR"].map((b) =>
+    bone("team_a_9", b, { head: [0, 0, 1.7], chest: [0, 0, 1.38], pelvis: [0, 0, 0.93], shinL: [0, -0.095, 0.52], shinR: [0, 0.095, 0.52], footL: [0, -0.095, 0.03],
+                          footR: [0, 0.095, 0.03], toeL: [0.16, -0.095, 0.03], toeR: [0.16, 0.095, 0.03], handL: [0, -0.185, 0.83], handR: [0, 0.185, 0.83] }[b])[2]));
+    return [bone("team_a_9", "pelvis", [0, 0, 0.96])[2], bone("team_a_9", "head", [0, 0, 1.7])[2], low]; }"""
+
+
+@pytest.mark.parametrize("push", [-1.0, 1.0])
+def test_who_is_brought_down_lies_on_the_grass_and_gets_up_again(push):
+    """From behind he falls on his hands, from the front on his seat."""
+    ticks = [_tick(n, 40.0, ball=(60.0, 30.0)) for n in range(130)]
+    for t in ticks:
+        t["player_positions"]["team_b_4"] = [40.0 + push, 30.0]
+    ticks[20]["actions"] = [{**_act("team_b_4", "Tackle", fouled_player="team_a_9"), "result": "foul"}]
+    body = _played(ticks, 10, 100, "() => [60, 30, 0]", FALLEN)
+    assert min(b[0] for b in body) < 0.25, "his hips are down"
+    assert min(b[2] for b in body) > -0.03 and max(b[2] for b in body[60:]) < 0.16, "neither in the ground nor above it"
+    assert body[-1][0] > 0.85 and body[-1][1] > 1.55, "he stands"
+    steps = [abs(b[1] - a[1]) for a, b in zip(body, body[1:])]
+    assert max(steps) < 0.25, "no jump from one picture to the next"
+
+
+def test_a_sliding_tackle_is_made_on_the_hip():
+    ticks = []
+    for n in range(80):
+        x = 40.0 + 0.5 * min(n, 30)
+        t = _tick(n, x, ball=(56.6, 30.0))
+        t["player_positions"]["team_b_4"] = [57.0, 30.4]
+        ticks.append(t)
+    ticks[30]["actions"] = [{**_act("team_a_9", "Tackle"), "result": "failed"}]
+    body = _played(ticks, 15, 60, "() => [56.6, 30, 0]", FALLEN)
+    foot = _played(ticks, 15, 30.2, "() => [56.6, 30, 0]", """(f, bone) => Math.min(...["L", "R"].map((s) => {
+        const at = bone("team_a_9", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - 56.6, at[1] - 30, at[2] - 0.11); }))""")
+    assert min(b[0] for b in body) < 0.3 and body[-1][0] > 0.8
+    assert foot[-1] < 0.4, "metres from his boot to the ball"
+
+
+def test_the_scorer_runs_off_and_his_team_mates_come_to_him():
+    ticks = [_tick(n, 90.0, ball=(106.0, 34.0)) for n in range(60)]
+    for n, t in enumerate(ticks):
+        t["player_positions"].update({"team_a_0": [5.0, 34.0], "team_a_7": [84.0, 36.0], "team_b_4": [92.0, 33.0]})
+        if n > 41:
+            t["player_positions"] = {pid: [50.0 + 2 * k, 34.0] for k, pid in enumerate(t["player_positions"])}
+    ticks[10]["actions"] = [_act("team_b_0", "Move", goalkeeper_save="failed", goal_scored="team_a", scored_by="team_a_9")]
+    frames = _frames(ticks, [t / 2 for t in range(10, 98)], ball=(106.0, 34.0, 0.0))
+    end, after = frames[-20]["players"], frames[-1]["players"]
+    assert abs(end["team_a_9"]["y"] - 30.0) + abs(end["team_a_9"]["x"] - 90.0) > 6
+    assert ((end["team_a_9"]["x"] - end["team_a_7"]["x"]) ** 2 + (end["team_a_9"]["y"] - end["team_a_7"]["y"]) ** 2) ** 0.5 < 6, "7 m away he was at first"
+    assert end["team_b_4"]["x"] < 91.0, "the others go back"
+    assert abs(after["team_a_9"]["x"] - ticks[-1]["player_positions"]["team_a_9"][0]) < 0.6, "at the kick-off everybody is in his place"
+
+
+def test_the_foot_is_at_the_ball_when_a_dribbler_touches_it():
+    ticks = []
+    for n in range(60):
+        t = _tick(n, 40.0 + 0.45 * n, ball=(40.0 + 0.45 * n, 30.0))
+        t["ball_possession"] = "team_a"
+        t["player_positions"]["team_b_4"] = [10.0, 10.0]
+        ticks.append(t)
+    gaps = _played(ticks, 10, 50, "(t) => [40 + 0.45 * t, 30, 0]", """(f, bone) => Math.min(...["L", "R"].map((s) => {
+        const at = bone("team_a_9", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1]); }))""", carrier="team_a_9")
+    assert min(gaps) < 0.2 and max(gaps) > 0.5, "he touches it, it runs ahead, he catches it up"

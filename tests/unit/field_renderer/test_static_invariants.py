@@ -81,7 +81,7 @@ def test_app_js_has_deltams_clamp():
 @pytest.mark.parametrize("script", sorted(p.name for p in STATIC.glob("*.js")))
 def test_scripts_parse(script, tmp_path):
     """Issue #217: one stray bracket keeps a whole page from loading."""
-    kind = "js" if script in ("highlight.min.js", "pitch3d.js") else "mjs"  # the others are modules
+    kind = "js" if script in ("highlight.min.js", "pitch3d.js", "broadcast.js") else "mjs"  # the others are modules
     copy = tmp_path / f"{Path(script).stem}.{kind}"
     copy.write_text((STATIC / script).read_text())
     run = subprocess.run(["node", "--check", str(copy)], capture_output=True, text=True)
@@ -129,7 +129,7 @@ VIEWER = STATIC.parents[3] / "tools" / "match-viewer.html"
 
 @pytest.mark.parametrize("start, end", [
     ("// A click with the mouse does not keep", "// Event Log (ticker)"),
-    ("let _nearRow = null;", "// ── Goal flash overlay"),
+    ("let _nearRow = null;", "// ── Goals ──"),
     ("// Up and down go from event to event", "let _nearRow = null;"),
 ])
 def test_both_viewers_answer_the_same_keys(start, end):

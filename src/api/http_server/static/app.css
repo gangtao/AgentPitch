@@ -32,195 +32,10 @@ html, body {
 /* ── App shell ──────────────────────────────────────────── */
 .app {
   display: grid;
-  /* Chyron 80px gives the team-ident's three lines (badge / name / model)
-     room to breathe without the model line clipping. */
-  grid-template-rows: 80px minmax(0, 1fr) 22px;
+  grid-template-rows: minmax(0, 1fr) 24px;
   grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   width: 100vw;
-}
-
-/* ── Top scoreboard chyron ──────────────────────────────── */
-.chyron {
-  display: grid;
-  /* brand | score | live stats (POSS / CARRIER) | clock | stats toggle */
-  grid-template-columns: 220px minmax(0, 1fr) auto auto auto;
-  align-items: stretch;
-  background: #000;
-  border-bottom: 1px solid var(--line);
-  min-width: 0;
-  min-height: 72px;
-  flex: none;
-}
-.chyron-brand {
-  display: flex; align-items: center; gap: 10px;
-  padding: 0 18px;
-  border-right: 1px solid var(--line);
-  background: linear-gradient(180deg, #0d1216, #05080a);
-}
-.brand-mark {
-  font-family: var(--font-disp);
-  font-weight: 900; font-style: italic;
-  font-size: 26px;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  position: relative;
-  line-height: 1;
-  display: inline-flex; align-items: center; gap: 3px;
-}
-.brand-mark .dot {
-  display: inline-block;
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--a);
-  box-shadow: 0 0 10px var(--a);
-  transform: translateY(5px);
-}
-.brand-meta {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink-dim);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.35;
-  min-width: 0;
-}
-.brand-meta b { color: var(--ink); font-weight: 600; }
-.brand-meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Match-id line is the dominant identifier in the chyron now (no logo+wordmark
-   competing for attention). Bump it slightly so the eye lands here first. */
-.chyron .match-title-line { font-size: 12px; letter-spacing: 0.04em; text-transform: none; }
-.chyron .match-title-line b { color: var(--ink); }
-
-/* Center score block */
-.score-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-}
-.team-block {
-  display: flex; align-items: center; gap: 14px;
-  padding: 0 18px;
-  height: 100%;
-  min-width: 0;
-}
-.team-block.home { justify-content: flex-end; }
-/* row-reverse mirrors the home block (swatch sits adjacent to the
-   score, ident on the outside). With row-reverse the main axis is
-   reversed, so flex-end packs items at the visual LEFT of the column
-   — i.e. snug against the score plate, mirroring the home side. */
-.team-block.away { justify-content: flex-end; flex-direction: row-reverse; }
-.team-swatch {
-  flex: none; width: 6px; height: 36px; border-radius: 1px;
-}
-.team-swatch.a { background: var(--a); box-shadow: 0 0 18px -4px var(--a); }
-.team-swatch.b { background: var(--b); box-shadow: 0 0 18px -4px var(--b); }
-.team-ident {
-  display: flex; flex-direction: column; gap: 1px;
-  text-align: right;
-  align-items: flex-end;  /* prevent badge box from stretching to column width */
-  min-width: 0;            /* allow long .model text to shrink/wrap inside flex */
-}
-.team-block.away .team-ident {
-  text-align: left;
-  align-items: flex-start;
-}
-.team-ident .badge {
-  padding: 0; border: 0; background: none;
-  font-family: var(--font-disp);
-  font-weight: 700; font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--ink-dim);
-  text-transform: uppercase;
-}
-.team-ident .name {
-  font-family: var(--font-disp);
-  font-weight: 700; font-size: 19px;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  line-height: 1.1;
-  max-width: 100%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.team-ident .model {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink-dimer);
-  letter-spacing: 0.04em;
-  /* long generated-strategy file stems (e.g. anthropic-claude-sonnet-...
-     -<timestamp>) otherwise blow out the chyron column. */
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.score-plate {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  align-items: center;
-  gap: 14px;
-  padding: 0 16px;
-  height: 100%;
-  background: #000;
-  position: relative;
-}
-.score-num {
-  font-family: var(--font-disp);
-  font-weight: 700;
-  font-size: 36px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  min-width: 28px;
-  text-align: center;
-  letter-spacing: -0.02em;
-}
-.score-num.a { color: var(--a); text-shadow: 0 0 24px rgba(242,164,75,0.35); }
-.score-num.b { color: var(--b); text-shadow: 0 0 24px rgba(176,140,255,0.35); }
-.score-sep {
-  color: var(--ink-dimer);
-  font-family: var(--font-disp);
-  font-weight: 400;
-  font-size: 26px;
-}
-.clock-bar {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 12px;
-  padding: 0 18px;
-  border-left: 1px solid var(--line);
-  background: linear-gradient(180deg, #0d1216, #05080a);
-}
-.clock {
-  font-family: var(--font-disp);
-  font-weight: 700;
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  text-align: right;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.clock .total { color: var(--ink-dimer); font-size: 14px; font-weight: 500; }
-.live-pip {
-  display: flex; align-items: center; gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.22em;
-  color: var(--ink-dim);
-  text-transform: uppercase;
-  font-weight: 700;
-}
-.live-pip .dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--live);
-  box-shadow: 0 0 12px var(--live);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-@keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: 0.35; transform: scale(0.75); }
 }
 
 /* ── Body grid: pitch | events ──────────────────────────── */
@@ -229,8 +44,7 @@ html, body {
   grid-template-columns: minmax(0, 1fr) 320px;
   transition: grid-template-columns 180ms ease;
   /* `flex: 1` + `min-height: 0` makes .body fill the remaining vertical
-     space inside #section-matches (a flex column with the 80px chyron
-     above + the 22px status-bar below). Without this, .body sizes to its
+     space inside #section-matches (a flex column). Without this, .body sizes to its
      content (the canvas + scrub) — and since the canvas's aspect-ratio
      wants to grow huge on wide viewports, the content overflowed and got
      clipped by `overflow: hidden`, hiding the bottom of the field. */
@@ -240,6 +54,7 @@ html, body {
   overflow: hidden;
 }
 .pitch-wrap {
+  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
@@ -251,11 +66,8 @@ html, body {
   background: #17291f;   /* the grass around the flat pitch */
   display: grid;
   place-items: center;
-  /* Explicit padding so the canvas (centered via place-items) physically
-     can't reach the bottom edge — guarantees a visible gap to the scrub
-     bar below regardless of viewport size or pitch aspect-ratio. The
-     canvas's own max-height further constrains this. */
-  padding: 16px 0 24px;
+  /* The flat pitch stays clear of the score and the controls above it, and of the timeline below. */
+  padding: 76px 0 8px;
 }
 
 /* "Waiting for match result" overlay — covers the canvas while the engine
@@ -280,7 +92,7 @@ html, body {
 /* Nothing to play and no events yet: no controls for them either. */
 .body:has(.match-waiting-overlay:not([hidden])) { display: block; }
 .body:has(.match-waiting-overlay:not([hidden])) .pitch-wrap { height: 100%; }
-.body:has(.match-waiting-overlay:not([hidden])) :is(.events, .scrub) { display: none; }
+.body:has(.match-waiting-overlay:not([hidden])) :is(.events, .scrub, .view-controls) { display: none; }
 .match-waiting-overlay .waiting-spinner {
   font-size: 32px;
   color: var(--ink-dim);
@@ -330,253 +142,49 @@ html, body {
      sizes (the constraints could pick a height larger than fit). */
 }
 
-/* Flat / 3D switch and camera presets (issue #129) */
+/* The controls on the picture: line-ups, statistics, map, camera, flat or 3D (issue #129) */
 .view-controls {
-  position: absolute; top: 24px; right: 16px; z-index: 5;
-  display: flex; gap: 8px;
+  position: absolute; top: 20px; right: 20px; z-index: 7;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+  max-width: calc(100% - 330px);
+  transition: opacity 240ms;
 }
-.view-controls [hidden] { display: none; }
+@media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
 .pitch-stage:has(.view-3d) { padding: 0; }
 #field-canvas.view-3d { cursor: grab; touch-action: none; }
 #field-canvas.view-3d:active { cursor: grabbing; }
 
-/* Live-stats column inside the chyron — POSSESSION + CARRIER. */
-.chyron-stats {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 18px;
-  border-left: 1px solid var(--line);
-  background: linear-gradient(180deg, #0d1216, #05080a);
-}
-.chyron-stats .stat-cell {
-  display: flex; flex-direction: column; gap: 2px;
-  text-align: left;
-  width: 118px;
-}
-/* A fixed width: the score must not jump whenever the ball changes hands. */
-.chyron-stats .stat-cell:first-child { width: 128px; }
-.chyron-stats .stat-cell label {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dimer);
-}
-.chyron-stats .stat-cell .big {
-  font-family: var(--font-disp);
-  font-weight: 700;
-  font-size: 18px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-/* Goal flash + chyron */
-.goal-flash {
-  position: absolute; inset: 0;
-  background:
-    radial-gradient(circle at var(--fx, 50%) 50%,
-      rgba(242,164,75,0.35) 0%,
-      rgba(242,164,75,0) 45%);
-  pointer-events: none;
-  animation: flash 1.8s ease-out;
-  z-index: 3;
-}
-.goal-flash.b {
-  background:
-    radial-gradient(circle at var(--fx, 50%) 50%,
-      rgba(176,140,255,0.35) 0%,
-      rgba(176,140,255,0) 45%);
-}
-@keyframes flash {
-  0%   { opacity: 0; }
-  15%  { opacity: 1; }
-  100% { opacity: 0; }
-}
-.goal-chyron {
-  position: absolute;
-  left: 50%;
-  top: 38%;
-  transform: translate(-50%, -50%);
-  padding: 18px 32px;
-  background: #000;
-  border: 1px solid var(--line-2);
-  pointer-events: none;
-  animation: goalPop 1.8s cubic-bezier(0.22, 1.0, 0.36, 1.0);
-  font-family: var(--font-disp);
-  z-index: 4;
-}
-.goal-chyron .word {
-  font-weight: 700;
-  font-size: 56px;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.goal-chyron .word.a { color: var(--a); }
-.goal-chyron .word.b { color: var(--b); }
-.goal-chyron .sub {
-  margin-top: 6px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-dim);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-@keyframes goalPop {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
-  15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
-  85%  { opacity: 1; transform: translate(-50%, -50%) scale(1.0); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.0); }
-}
-
-/* Stoppage notice: the cause first, then the restart in the colour of the team that takes it */
-.stop-notice {
-  position: absolute;
-  left: 50%;
-  top: 16%;
-  transform: translateX(-50%);
-  max-width: 90%;
-  pointer-events: none;
-  font-family: var(--font-disp);
-  text-align: center;
-  z-index: 4;
-  animation: stopFade 2.6s ease-out both;
-}
-.stop-notice.low { top: auto; bottom: 16%; }
-.stop-notice[hidden], .stop-notice .card[hidden] { display: none; }
-.stop-notice .cause {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 10px 22px;
-  background: #000;
-  color: #fff;
-}
-.stop-notice .what { font-weight: 700; font-size: 30px; line-height: 1.1; white-space: nowrap; }
-.stop-notice .who { font-size: 16px; line-height: 1.2; color: #d5dae2; }
-.stop-notice .who:empty { display: none; }
-.stop-notice .card { width: 16px; height: 23px; border-radius: 2px; transform: rotate(8deg); flex: none; }
-.stop-notice .card.yellow { background: #ffd60a; }
-.stop-notice .card.red { background: #e5202b; }
-.stop-notice .next {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  padding: 7px 22px;
-  color: #000;
-  font-size: 18px;
-  animation: stopNext 2.6s ease-out both;
-}
-.stop-notice .next.a { background: var(--a); }
-.stop-notice .next.b { background: var(--b); }
-.stop-notice .restart { font-weight: 700; }
-@keyframes stopFade {
-  0%   { opacity: 0; }
-  6%   { opacity: 1; }
-  90%  { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes stopNext {
-  0%, 24% { clip-path: inset(0 50%); }
-  34%, 100% { clip-path: inset(0); }
-}
-@media (max-width: 700px) {
-  .stop-notice .what { font-size: 20px; }
-  .stop-notice .who { font-size: 13px; }
-  .stop-notice .next { font-size: 14px; }
-  .stop-notice .cause, .stop-notice .next { padding-left: 14px; padding-right: 14px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .stop-notice, .stop-notice .next { animation: none; }
-}
-
-/* Half-time and full-time: the score and the figures so far */
-.break-notice {
-  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
-  min-width: min(440px, 92%); max-width: 92%; padding: 18px 26px 16px;
-  background: #000; color: #fff; border-top: 4px solid var(--ink);
-  font-family: var(--font-disp); text-align: center; pointer-events: none; z-index: 5;
-  animation: breakIn 260ms ease-out;
-}
-.break-notice[hidden] { display: none; }
-.break-notice .what { font-size: 17px; font-weight: 600; color: #d5dae2; }
-.break-notice .result { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 14px; margin: 8px 0 12px; }
-.break-notice .team { font-size: 19px; font-weight: 700; line-height: 1.15; }
-.break-notice .team.a { text-align: right; }
-.break-notice .team.b { text-align: left; }
-.break-notice .goals { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.break-notice .colon { font-size: 26px; color: #6b7480; }
-.break-notice .goals.a { color: var(--a); }
-.break-notice .goals.b { color: var(--b); }
-.break-notice .figures { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-.break-notice .figures th { font-weight: 400; color: #aab2bf; }
-.break-notice .figures td { width: 25%; font-weight: 600; }
-.break-notice .figures :is(td, th) { padding: 4px 0; border-top: 1px solid #23282f; }
-@keyframes breakIn { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 700px) {
-  .break-notice { padding: 10px 14px; }
-  .break-notice .goals { font-size: 30px; }
-  .break-notice .team { font-size: 15px; }
-  .break-notice .figures { font-size: 13px; }
-  .break-notice .figures :is(td, th) { padding: 2px 0; }
-}
-@media (prefers-reduced-motion: reduce) { .break-notice { animation: none; } }
-
-/* Substitutions, in the lower corner like a caption on television */
-.sub-notice {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  pointer-events: none;
-  font-family: var(--font-disp);
-  z-index: 4;
-}
-.sub-notice[hidden] { display: none; }
-.sub-notice .subs { background: #000; color: #fff; padding: 0 14px 9px; min-width: 190px; border-top: 4px solid var(--a); }
-.sub-notice .subs.b { border-color: var(--b); }
-.sub-notice .team { padding: 7px 0 5px; font-size: 13px; color: #d5dae2; }
-.sub-notice .on, .sub-notice .off { font-size: 16px; line-height: 1.4; white-space: nowrap; }
-.sub-notice .on { font-weight: 700; color: #5be08a; }
-.sub-notice .off { color: #ff8a80; }
-.sub-notice .off + .on { margin-top: 5px; }
-@media (max-width: 700px) {
-  .sub-notice .subs { padding: 0 9px 6px; min-width: 0; }
-  .sub-notice .on, .sub-notice .off { font-size: 13px; }
-}
-
 /* ── Scrubber ────────────────────────────────────────────── */
 .scrub {
   display: grid;
-  grid-template-columns: auto auto 1fr auto auto auto;
+  grid-template-columns: auto auto 1fr auto auto;
   align-items: center;
   gap: 14px;
   padding: 10px 20px;
   background: var(--panel);
   border-top: 1px solid var(--line);
 }
-/* Scrubber's play/pause icon button. Distinct from the design-system
-   .btn (uppercase action button) — this one is a 32px square icon. */
-.scrub-btn {
-  width: 32px; height: 32px;
-  border: 1px solid var(--line-2);
+/* Every button around the picture: the same height, type and states */
+.scrub-btn, .speed-pill button, .events-head .filter-pills.seg button, .events-collapse-btn {
+  height: 32px;
+  border: 0;
   background: var(--panel-2);
-  color: var(--ink);
-  display: grid; place-items: center;
+  color: #b4bdc5;
+  font: 500 13px/1 var(--font-disp);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
   cursor: pointer;
-  font-family: var(--font-disp);
-  font-size: 14px;
-  transition: background 120ms;
+  transition: background 120ms, color 120ms;
 }
-.scrub-btn:hover { background: var(--panel-3); }
-.scrub-btn.play { width: 38px; height: 38px; }
+:is(.scrub-btn, .speed-pill button, .events-head .filter-pills.seg button, .events-collapse-btn):hover:enabled { background: var(--panel-3); color: var(--ink); }
+.scrub-btn { display: grid; place-items: center; width: 44px; height: 36px; border: 1px solid var(--line-2); color: var(--ink); font-size: 15px; }
+.speed-pill { display: flex; border: 1px solid var(--line-2); }
+.speed-pill button { height: 30px; min-width: 36px; padding: 0 11px; border-right: 1px solid var(--line-2); }
+.speed-pill button:last-child { border-right: none; }
+.speed-pill button.active, .speed-pill button[aria-pressed="true"], .events-head .filter-pills.seg button.active,
+.speed-pill button.active:hover:enabled { background: var(--ink); color: #0a0d10; }
+.speed-pill button:disabled { opacity: 0.4; cursor: default; }
 /* Whose goals and cards are above the bar and whose below it */
 .scrub-teams { display: grid; gap: 4px; max-width: 130px; font-family: var(--font-disp); font-size: 12px; line-height: 1.25; text-align: right; }
 .scrub-teams span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -668,35 +276,7 @@ html, body {
   cursor: grab;
 }
 
-.tick-count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-dim);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-  min-width: 110px;
-  text-align: right;
-}
-.speed-pill {
-  display: flex; gap: 0;
-  border: 1px solid var(--line-2);
-  height: 32px;
-}
-.speed-pill button {
-  background: var(--panel-2);
-  border: none;
-  border-right: 1px solid var(--line-2);
-  color: var(--ink-dim);
-  padding: 0 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  cursor: pointer;
-  min-width: 36px;
-}
-.speed-pill button:last-child { border-right: none; }
-.speed-pill button.active { background: var(--ink); color: #000; }
 .scrub-marker.part { top: 4px; height: 6px; background: var(--ink); opacity: 0.38; }
-.speed-pill button:disabled { opacity: 0.4; cursor: default; }
 /* The cut from one part of the match to the next */
 .stage-cut { animation: stage-cut 320ms ease-out; }
 @keyframes stage-cut { from { opacity: 0.15; } to { opacity: 1; } }
@@ -709,40 +289,28 @@ html, body {
   display: grid;
   grid-template-rows: auto 1fr;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;      /* not hidden: following the match would scroll the head away */
 }
 .events-head {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 8px 12px 10px 14px;
   border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-family: var(--font-disp);
+  font-size: 14px;
   color: var(--ink-dim);
 }
+.events-head-label > :first-child { color: var(--ink); font-weight: 600; }
 .events-head-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Toggle button — sits between the label and filter pills */
-.events-collapse-btn {
-  background: none;
-  border: 1px solid var(--line);
-  color: var(--ink-dim);
-  min-width: 26px;
-  height: 22px;
-  cursor: pointer;
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-}
-.events-collapse-btn .chevron { font-size: 16px; line-height: 1; }
+.events-collapse-btn { width: 32px; border: 1px solid var(--line-2); flex-shrink: 0; }
+.events-collapse-btn .chevron { font-size: 18px; line-height: 1; }
 .events-collapse-btn .when-collapsed { display: none; }
-.events-collapse-btn:hover { color: var(--ink); border-color: var(--ink-dim); }
 
 /* ── Collapsed state: a strip that is one big button ─────── */
 .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr) 32px; }
@@ -765,14 +333,12 @@ html, body {
 .events.collapsed .when-collapsed {
   display: block;
   writing-mode: vertical-rl;
-  font-size: 10px;
-  letter-spacing: 0.18em;
 }
 /* Event-feed segmented filter — sized down to fit the 320px column.
    Inherits chrome from .seg in design-system.css. */
 /* A line of their own: team names can be long. */
 .events-head .filter-pills.seg { grid-column: 1 / -1; display: flex; }
-.events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.events-head .filter-pills.seg button { height: 30px; padding: 0 8px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .events-list {
   overflow-y: auto;
@@ -784,8 +350,7 @@ html, body {
 .events-list::-webkit-scrollbar-thumb { background: var(--line-2); }
 
 /* Reached with the keyboard: the same amber frame everywhere in the viewer. */
-.speed-pill button:focus-visible, .scrub-btn:focus-visible, .events-list:focus-visible, .events-collapse-btn:focus-visible,
-.filter-pills button:focus-visible, #stats-toggle:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; }
+:is(.body, #match-stats-panel) button:focus-visible, .events-list:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; box-shadow: inset 0 0 0 4px #000; }
 .scrub-track:has(#scrub-bar:focus-visible) { outline: 1px solid var(--a); outline-offset: 4px; }
 
 .evt {
@@ -794,8 +359,8 @@ html, body {
   gap: 8px;
   align-items: baseline;
   padding: 5px 14px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-disp);
+  font-size: 13px;
   border-left: 2px solid transparent;
   cursor: pointer;
   transition: background 100ms;
@@ -804,9 +369,8 @@ html, body {
 .evt.selected, .evt.current { background: var(--panel-3); border-left-color: var(--live); }
 .evt.proximity { border-left-color: var(--ink-dim); }
 .evt .t {
-  color: var(--ink-dimer);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -867,8 +431,6 @@ html, body {
 .evt .team-tag.team_a { background: var(--a); }
 .evt .team-tag.team_b { background: var(--b); }
 
-/* ── Status bar ─────────────────────────────────────────── */
-
 /* ── Small utilities ────────────────────────────────────── */
 .mono { font-family: var(--font-mono); }
 .disp { font-family: var(--font-disp); }
@@ -877,13 +439,6 @@ html, body {
 
 /* ── Smaller windows: the score comes first ── */
 @media (max-width: 1240px) {
-  .chyron { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-  .chyron-brand, .live-pip { display: none; }
-  .clock-bar { grid-template-columns: auto; }
-  .team-block { padding: 0 12px; gap: 10px; }
-  .score-plate { gap: 8px; padding: 0 8px; }
-  .chyron-stats, .clock-bar { padding: 0 12px; }
-  .chyron-stats .stat-cell + .stat-cell { display: none; }
   .scrub { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 14px; }
   .scrub #level-pill { grid-column: 1 / 4; justify-self: start; }
   .scrub #speed-pill { justify-self: end; }
@@ -891,36 +446,38 @@ html, body {
 
 /* ── Narrow windows and phones: the pitch on top, the event feed below ── */
 @media (max-width: 760px) {
-  .app { grid-template-rows: auto minmax(0, 1fr) 22px; }
-  .chyron { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .chyron-brand, .chyron-stats { display: none; }
-  .live-pip { display: flex; }
-  .clock-bar { grid-template-columns: 1fr auto; }
-  .score-bar { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 52px; border-bottom: 1px solid var(--line); }
-  .team-block { gap: 8px; padding: 0 10px; min-width: 0; }
-  .team-ident .badge, .team-ident .model { display: none; }
-  .team-ident .name { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
-  .team-swatch { flex: none; width: 4px; height: 24px; }
-  .score-plate { gap: 8px; padding: 0 8px; }
-  .score-num { min-width: 20px; font-size: 28px; }
-  .clock-bar { grid-column: 1; height: 36px; padding: 0 12px; border-left: none; }
-  .clock { font-size: 18px; }
-  .chyron-stats-toggle { padding: 0 12px; }
+  .app { grid-template-rows: minmax(0, 1fr) 24px; }
+  .body, .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(330px, 3fr) minmax(0, 2fr); }
+  .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 40px; }
+  .body:has(.lineup:not([hidden])) { grid-template-rows: minmax(330px, 5fr) minmax(0, 1fr); }
+  .pitch-wrap { grid-template-rows: minmax(0, 1fr) auto auto; }
+  .pitch-stage { min-height: 0; padding: 72px 0 8px; }
 
-  .body, .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(300px, 3fr) minmax(0, 2fr); }
-  .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 36px; }
-  .pitch-stage { min-height: 0; padding: 48px 0 8px; }
-  .view-controls { top: 8px; left: 8px; right: 8px; justify-content: flex-end; }
-  .view-controls .speed-pill button { padding: 0 8px; font-size: 10px; }
-  .goal-chyron { padding: 12px 20px; }
-  .goal-chyron .word { font-size: 36px; }
+  /* A row of its own under the picture; it goes sideways when it does not fit. */
+  .view-controls {
+    position: static; order: 1; flex-wrap: nowrap; justify-content: flex-start; max-width: none;
+    padding: 8px 0 0 10px; background: var(--panel); overflow-x: auto; scrollbar-width: none;
+  }
+  /* Faded at the end: there is more. */
+  .view-controls::after {
+    content: ""; position: sticky; right: 0; flex: 0 0 34px; margin-left: -8px; height: 32px;
+    background: linear-gradient(to left, var(--panel) 20%, transparent); pointer-events: none;
+  }
+  .view-controls::-webkit-scrollbar { display: none; }
+  .view-controls .speed-pill { flex: none; }
+  .view-controls .speed-pill button { padding: 0 10px; }
+  .pitch-wrap .scrub { order: 2; border-top: none; }
 
-  .scrub { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 10px; padding: 8px 10px; }
-  .scrub-teams { max-width: 64px; font-size: 10px; }
-  .scrub .tick-count { min-width: 0; }
-  .scrub #level-pill { grid-column: 1 / 4; justify-self: start; }
-  .scrub #speed-pill { justify-self: end; }
-  .scrub .speed-pill button { min-width: 0; padding: 0 8px; font-size: 10px; }
+  /* The timeline has the whole width */
+  .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 6px; padding: 8px 10px; }
+  .scrub-teams { display: none; }
+  .scrub .scrub-track { grid-column: 1 / -1; grid-row: 1; margin: 20px 9px; }
+  .scrub #level-pill { grid-column: 2; }
+  .scrub .speed-pill button { min-width: 0; padding: 0 7px; }
+  .scrub .scrub-btn { height: 32px; width: 36px; }
+
+  #tick-display { display: none; }
+  #sb-ball { min-width: 0; }
 
   .events { border-left: none; border-top: 1px solid var(--line); }
   .events-collapse-btn .chevron { display: inline-block; transform: rotate(90deg); }
