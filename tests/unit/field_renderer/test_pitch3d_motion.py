@@ -563,3 +563,22 @@ def test_a_blocked_ball_is_met_before_it_bounces_away():
     gaps = _played(ticks, 10, 22, "(t) => [47 - 0.6 * Math.min(t, 19) + 1.2 * Math.max(0, t - 19), 30.2, 0]", """(f, bone) => Math.min(...["L", "R"].map((s) => {
         const at = bone("team_b_4", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1]); }))""")
     assert min(gaps[34:39]) < 0.25, "metres from the toes to the middle of the ball"
+
+
+def _knees(frames):
+    """How much both knees move from one picture to the next, a tenth of a second later."""
+    return [max(abs(b[k] - a[k]) for k in (0, 1)) for a, b in zip(frames, frames[4:])]
+
+
+def test_a_header_is_a_jump_and_not_a_pose():
+    ticks = [_tick(n, 40.0, ball=(40.2, 30.0)) for n in range(40)]
+    for t in ticks:
+        del t["player_positions"]["team_b_4"]
+    ticks[20]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.2)]
+    seen = _played(ticks, 8, 32, "() => [40.2, 30, 2.1]", "(f) => { const p = f.players.team_a_9.pose; return [p.legs[0].knee, p.legs[1].knee, p.lift, p.hip]; }")
+    top = max(range(len(seen)), key=lambda n: seen[n][2])
+    air = [n for n, s in enumerate(seen) if s[2] > 0.03]
+    assert seen[top][2] > 0.3 and abs(top - 48) < 4, "highest when he meets the ball"
+    before, after = seen[max(0, air[0] - 10):air[0] + 1], seen[air[-1]:air[-1] + 12]
+    assert min(s[3] for s in before) < 0.86 and min(s[3] for s in after) < 0.86, "he gets down for it, and gives way when he lands"
+    assert min(max(_knees(seen[n:n + 9])) for n in range(air[0], air[-1] - 8)) > 0.08, "the legs never stand still in the air"
