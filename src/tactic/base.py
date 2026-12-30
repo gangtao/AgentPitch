@@ -1950,7 +1950,7 @@ def decide(game_state, player_state, history):
             wide *= 0.78      # the full-back has the line: the two are never one behind the other, or the ball only goes up and down it
     else:
         # The block goes with the game, not with every pass. Only when the ball comes at them they do not wait.
-        now_, ba = ba, min(adv(CALM), ba + 0.015)
+        now_, ba = ba, min(adv(CALM), ba + 0.04)
         lo, hi = {"CB": (0.115, 0.67), "FB": (0.115, 0.68), "WB": (0.125, 0.69), "DM": (0.13, 0.50),
                   "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
@@ -2310,16 +2310,13 @@ def decide(game_state, player_state, history):
             free_ = max(0.0, min(1.0, (look_up - 2.0) / 5.0)) - 0.5
             if their_ball and P[cid]["velocity"][0] * d > 0.12:
                 free_ = -0.5        # he has turned away from us: he cannot play it over them now, so up they go
-            starts_ = [o for o in opps if o["role"] != "GK" and o["player_id"] != cid and a - 0.02 < adv(o["position"]) < a + 0.1 and -o["velocity"][0] * d > 0.35]
             sweeps_ = told(me_id[:7] + "0", "sweep") - 1.0      # a keeper who comes out looks after some of the space behind them
             a = max(0.055, a - free_ * (0.012 + 0.055 * max(0.0, min(1.0, ball_next / W))) + 0.03 * sweeps_ * min(1.0, ba * 2.0))
-            if starts_ and free_ > 0.0 and ba > 0.25:
-                a = max(0.055, a - 0.02)        # one of them has started and the ball can come: go with him before it is played
             # There is nothing to guard behind their last man: the line goes up to him, and he can go no further without being offside.
             # A side that is told to stand deep does not want the room behind it, and leaves him there.
             last_ = min([min(adv(o["position"]), adv(o["position"]) + 8.0 * o["velocity"][0] * d / W) for o in opps if o["role"] != "GK"] or [a])
             if not comes_fast and ba > 0.2:
-                a = max(a, min(last_ - 0.012, a + (0.02 if starts_ else 0.05) * max(0.0, min(1.5, 2.0 * T["line"] - 0.1)), ba - 0.075 - 0.05 * (free_ + 0.5)))
+                a = max(a, min(last_ - 0.012, a + 0.05 * max(0.0, min(1.5, 2.0 * T["line"] - 0.1)), ba - 0.075 - 0.05 * (free_ + 0.5)))
             home = at(a, y)
         elif line != "ST" and ba > 0.17:
             # The midfield stays in front of them: behind the line there is nobody whom they do not see better.
@@ -2348,8 +2345,7 @@ def decide(game_state, player_state, history):
             # they walk, back they go at a jog, and they run only when the ball is played behind them or somebody comes at them with it.
             if tick - PLACE[2] < 4:
                 deep_ball = adv(path[-1]) * W < a * W + 8.0 if cid is None else (ba - a) * W < 18.0 and -P[cid]["velocity"][0] * d > 0.35
-                # a man with time who comes forward: they start back before he plays it
-                down_, up_ = (0.6 if deep_ball else 0.36 if their_ball and -P[cid]["velocity"][0] * d > 0.15 else 0.2) / W, (0.13 if back_line else 0.4) / W
+                down_, up_ = (0.6 if deep_ball else 0.2) / W, (0.13 if back_line else 0.4) / W
                 a = max(PLACE[0] - down_, min(PLACE[0] + up_, a))
                 y = max(PLACE[1] - 0.4, min(PLACE[1] + 0.4, y))
             PLACE[0], PLACE[1], PLACE[2] = a, y, tick
