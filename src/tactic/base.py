@@ -1927,8 +1927,9 @@ def decide(game_state, player_state, history):
             t = (max(0.5, min(W - 0.5, t[0] + look * v[0])), max(0.5, min(H - 0.5, t[1] + look * v[1])))       # where he will be, as far as this man can tell
             way = dist(cp, t)
             comes = (0.35 + 0.65 * room_) * max(0.12, 1.0 - max(0.0, way - 8.0) / 50.0)
-            if adv(t) < min(ba, a) - 0.02 and adv(o["position"]) < min(ba, a) - 0.01 and back_line:
-                comes *= 0.35       # he is offside
+            level_ = min(ba, a if back_line else behind_us)
+            if adv(t) < level_ - 0.02 and adv(o["position"]) < level_ - 0.01:
+                comes *= 0.35 if back_line else 0.15       # he is offside, as long as nobody goes back to him
             if adv(t) < 0.17 and abs(t[1] - gy) < 20.0:
                 comes = max(comes, 0.45)        # in front of the goal everybody has his man, wherever the ball is
             if T["man"] and (dist(o["position"], pos) < 14.0 or MEM[31] == o["player_id"]):
@@ -1968,6 +1969,8 @@ def decide(game_state, player_state, history):
             """What it is worth to be at `p`: the danger he takes away there, less what he gives up for it."""
             got = sum([open_[k] * holds(p, jobs[k][1]) for k in open_])
             got -= zone * (dist(p, home) / 10.0) ** 2 + 0.0004 * dist(pos, p)
+            if not back_line and ba > 0.2:
+                got -= 0.004 * max(0.0, (behind_us - adv(p)) * W - 1.0) ** 2       # behind them he only plays everybody onside
             if back_line:
                 deeper = (a - adv(p)) * W
                 got -= 0.004 * max(0.0, deeper - 1.0) ** 2 * min(1.0, max(0.0, ba - 0.1) * 8.0) if deeper > 0.0 else 0.0004 * -deeper + 0.00016 * deeper * deeper        # he plays everybody onside, or leaves a gap
