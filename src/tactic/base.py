@@ -2366,7 +2366,7 @@ def decide(game_state, player_state, history):
     # back and in case he loses it. Once it is theirs the whole side goes up: in real matches it stands 12 m higher than without it.
     sure = max(0.0, min(1.0, (tick - MEM[22] - 8.0) / 30.0)) * (0.5 + 0.5 * max(0.0, min(1.0, (calm - 1.2) / 3.0)))
     if line in ("CB", "FB", "WB", "DM", "CM") and ba < 0.85:
-        a += 0.03 * sure - 0.05 * (1.0 - sure)
+        a += 0.015 * sure - 0.05 * (1.0 - sure)
     # His place. While the ball is far away he keeps a little more distance: the line can step up at any moment.
     edge = off - 0.022 + 0.015 * T["behind"] - 0.05 * max(0.0, min(0.5, off - ba) - 0.15)
     far_up = a + 0.03 + 0.05 * T["behind"] + 0.6 * max(0.0, ba - 0.6)
@@ -2682,17 +2682,17 @@ def decide(game_state, player_state, history):
         return run(spot, max(0.3, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 3.8) / top(player_state) + (0.12 if does == "come short" else 0.0))))
     if does == "last line" and not (breaks and late > 0.0) and abs(late) > 0.02 and not quiet:
         # He moves with their line, and hurries when nobody else is there: they step out if he is late.
-        HASTE[0] = 0.7 if not forwards and busy <= 0.5 else 0.58 if late > 0.08 else 0.52
+        HASTE[0] = 0.66 if not forwards and busy <= 0.5 else 0.47
         return run(spot, min(HASTE[0], 0.38 + 2.0 * abs(late)))
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):
             return go(spot, 1.0 if line in ("ST", "WG", "AM") else 0.9)
         # Whoever stands behind the last two of his side guards nothing there.
         lost_ = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < adv(pos) + 0.02]) == 0
-        if does != "cover" and late > 0.015 and not quiet and (sure > 0.4 or line == "CB" or lost_):
-            # They come up with the ball, all of them, and do not stroll after it: that keeps the side short and the others in their half.
-            HASTE[0] = max(HASTE[0], 0.56)
-            return run(spot, min(0.56, 0.32 + 2.4 * late))
+        if does != "cover" and late > 0.02 and not quiet and (sure > 0.6 or line == "CB" or lost_):
+            # They come up with the ball, all of them: a jog in good time, not a run after it. That keeps the side short.
+            HASTE[0] = max(HASTE[0], 0.47)
+            return run(spot, min(0.47, 0.27 + 1.6 * late))
         if late > (0.04 if line in ("DM", "CM") else 0.05) and not quiet:
             # the attack must not leave him behind
             soon_ = ba > 0.8 or pace_ > 0.4
