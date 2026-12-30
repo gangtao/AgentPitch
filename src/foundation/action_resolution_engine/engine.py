@@ -2663,6 +2663,8 @@ class ActionResolutionEngine:
             self._commit_pickup(by, snap, tick, records)
             if self._at_his_feet(by) and self.gsm.state.ball["carrier_id"] == by:
                 self.physics.take_down(by, outcome["ball"], outcome["left"])
+                if outcome["ball"].z > 0.3 and by in records:
+                    records[by]["contact_height"] = round(outcome["ball"].z, 2)       # with his thigh, his chest or his head
         elif event == "header":
             records[by] = self._commit_header(by, outcome, snap, tick)
         elif event == "struck":
