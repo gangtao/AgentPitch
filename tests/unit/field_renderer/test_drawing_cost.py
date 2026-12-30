@@ -122,3 +122,14 @@ def test_a_long_recording_is_read_in_parts():
     seen = json.loads(context.eval("JSON.stringify({ pauses, count, same: JSON.stringify(whole.ticks) === JSON.stringify(parts.ticks), lines: [whole.lines, parts.lines, whole.ticks.length] })"))
     assert seen["same"] and seen["lines"] == [12001, 12001, 12000] and seen["count"] == 12001
     assert seen["pauses"] >= len(text) // 400000
+
+
+def test_who_fills_the_picture_has_a_face_and_fingers():
+    """The fine figure is for men near the camera only, so it may cost more, but its numbers have to fit into 16 bits."""
+    full, fine = _run("[Scene3D.bodyMesh(), Scene3D.bodyMesh(false, true)].map((m) => { const at = [...m.pos], head = [], hand = [];"
+                      "for (let i = 0; i < at.length; i += 3) { if (at[i + 2] > 1.54 && at[i + 2] < 1.72 && Math.abs(at[i + 1]) < 0.05 && at[i] > 0.05) head.push(i); if (at[i + 2] < 0.82 && at[i + 2] > 0.68 && Math.abs(at[i + 1]) > 0.12) hand.push(i); }"
+                      "const nose = Math.max(...head.map((i) => at[i])), eye = Math.max(...head.filter((i) => Math.abs(at[i + 2] - 1.689) < 0.004 && Math.abs(Math.abs(at[i + 1]) - 0.021) < 0.004).map((i) => at[i]));"
+                      "return { corners: at.length / 3, hand: hand.length, nose, eye, ok: at.every(Number.isFinite) && [...m.normal].every(Number.isFinite), most: m.index.reduce((a, b) => Math.max(a, b)) }; })")
+    assert fine["ok"] and fine["corners"] > 2 * full["corners"] and fine["most"] < 65535
+    assert fine["hand"] > 2 * full["hand"]
+    assert fine["nose"] - fine["eye"] > 0.015, "eyes lie deeper than the nose"

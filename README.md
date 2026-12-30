@@ -56,7 +56,7 @@ A team file names its strategy, so in a match, series, cup, or league you choose
 | [Describing tactics](docs/tactics.md) | Formation, style, team and player settings instead of code |
 | [Strategies](docs/strategies.md) | Creating, editing, and managing player strategies |
 | [Tactics packs](docs/packs.md) | Importing and making packs of teams with their tactics |
-| [Arena](docs/arena.md) | A series of matches between two teams |
+| [Series](docs/arena.md) | A series of matches between two teams |
 | [Cup](docs/cup.md) | Single-elimination tournament setup and bracket view |
 | [League](docs/league.md) | Round-robin league setup, matchdays, and standings |
 | [Teams, models and setup](docs/config.md) | Teams and players, LLM providers, match configs, and game rules |

@@ -213,7 +213,7 @@ function renderStrategyRow({ name, line_count: lines, size_bytes: size, modified
   return listRow({
     id: name, tag: 'data-strategy-name',
     title: esc(displayName(name)),
-    detail: [displayName(name) === name ? '' : esc(name), esc(playedBy(name)), esc(Lang.text(formatProviderBadge(meta))), LANGUAGE[language] || 'Python', tr('count.line', { n: lines }),
+    detail: [displayName(name) === name ? '' : esc(name), esc(playedBy(name)), esc(Lang.text(formatProviderBadge(meta)).replace(/^—$/, '')), LANGUAGE[language] || 'Python', tr('count.line', { n: lines }),
       size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`].filter(Boolean).join(' · '),
     when, label: tr('strategies.one', { name }),
     open: `openStrategyEditor('${name}')`,
@@ -241,7 +241,7 @@ function renderEditorSubView(strategyName) {
   currentStrategyName = strategyName;
 
   hideListViewContainer();
-  updateSubtitle(`${tr('page.strategies')} · ${strategyName.toUpperCase()}`);
+  updateSubtitle(`${tr('page.strategies')} · ${strategyName}`);
 
   // Load strategy data and render editor
   loadStrategyForEditor(strategyName);

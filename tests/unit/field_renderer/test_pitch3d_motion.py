@@ -1,5 +1,6 @@
 """The 3D view turns a recording into poses (issue: players that move like players)."""
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -617,6 +618,66 @@ def test_the_ball_at_his_feet_is_not_drawn_beyond_a_line_it_has_not_crossed():
     context = quickjs.Context()
     context.eval("var window = {};" + SOURCE + ";var motion = window.Motion3D.create({tallOf: () => 1.8, fieldOf: () => [100, 60]});")
     ahead = json.loads(context.eval("""(() => { const ticks = %s, out = [];
-        for (let n = 5; n < 34; n++) out.push(motion.frame(ticks, n, 0, [...ticks[n].ball_position, 0], "team_a_9").ball[0]);
+        for (let n = 5; n < 34; n += 0.25) { const i = Math.floor(n); out.push(motion.frame(ticks, i, n - i, [ticks[i].ball_position[0] + 0.6 * (n - i), 30, 0], "team_a_9").ball[0]); }
         return JSON.stringify(out); })()""" % json.dumps(ticks)))
-    assert 100.0 < max(ahead) <= 100.1 and ahead[10] > ticks[15]["ball_position"][0] + 0.3
+    assert 100.0 < max(ahead) <= 100.1 and ahead[40] > ticks[15]["ball_position"][0] + 0.3
+
+
+def _kick(metres, height=0.0, speed=1.2, action="Pass", aim=0.0, y=30.0, **details):
+    """team_a_9 stands with the ball at his feet and plays it `metres` away in tick 20; the ball then goes `speed` metres a tick."""
+    ticks = [_tick(n, 40.0, ball=(40.35, y)) for n in range(40)]
+    way = math.radians(aim)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [40.0, y]}
+        gone = max(0, n - 20)
+        t["ball_position"] = [40.35 + speed * gone * math.cos(way), y + speed * gone * math.sin(way)]
+        t["ball_height"] = height * math.sin(min(math.pi, gone / 12 * math.pi))
+    ticks[20]["actions"] = [_act("team_a_9", action, landing_pos=[40.0 + metres * math.cos(way), y + metres * math.sin(way)], **details)]
+    look = "(f) => { const p = f.players.team_a_9.pose; return { legs: p.legs.map((l) => ({ thigh: l.thigh, open: Math.abs(l.open || 0) })), lean: p.lean, nod: p.nod, arm: Math.max(...p.arms.map((a) => a.out)), look: p.look }; }"
+    return _played(ticks, 5, 28, "(t) => { const g = Math.max(0, t - 20); return [40.35 + %f * g * %f, %f + %f * g * %f, 0]; }" % (speed, math.cos(way), y, speed, math.sin(way)), look)
+
+
+def test_the_way_he_strikes_it_shows_what_kind_of_ball_it_is():
+    short, hard, lofted = _kick(10.0), _kick(26.0, speed=2.2, action="Shoot"), _kick(35.0, height=6.0, speed=1.8, loft=35)
+    at, after = 60, slice(62, 74)          # quarter ticks from tick 5 on: the ball is struck in tick 20
+    swing = [max(leg["thigh"] for f in kick[after] for leg in f["legs"]) for kick in (short, hard, lofted)]
+    assert swing[0] < 0.75 < 0.95 < swing[1], "a pass stops short, a shot swings through"
+    assert max(leg["open"] for leg in short[at]["legs"]) > 0.9 > 0.4 > max(leg["open"] for leg in hard[at]["legs"]), "inside of the foot, laces"
+    assert lofted[at]["lean"] < -0.1 < 0.05 < hard[at]["lean"], "leaning back to get it up, over the ball to keep it down"
+
+
+def test_one_sees_a_pass_coming():
+    """He looks up to where it goes, then down at the ball, and his arm goes out, all before he plays it."""
+    frames = _kick(20.0, aim=60.0)
+    looks, later = [abs(f["look"]) for f in frames[30:46]], frames[56]
+    assert max(looks) > 0.4 and min(f["nod"] for f in frames[30:46]) < 0.15 < 0.35 < later["nod"]
+    assert later["arm"] > frames[20]["arm"] + 0.3
+
+
+@pytest.mark.parametrize("height, thigh, lean", [(0.0, (0.1, 0.9), None), (0.8, (1.1, 1.6), None), (1.3, (0.0, 0.7), -0.15)])
+def test_a_first_touch_with_the_part_of_the_body_the_ball_comes_to(height, thigh, lean):
+    ticks = [{**_tick(n, 40.0), "ball_position": [40.4 + 1.1 * max(0, 20 - n), 30.0], "ball_height": height if n < 20 else 0.0, "ball_possession": None if n < 20 else "team_a",
+              "player_positions": {"team_a_9": [40.0, 30.0]}} for n in range(40)]
+    seen = _played(ticks, 10, 24, f"(t) => [40.4 + 1.1 * Math.max(0, 20 - t), 30, t < 20 ? {height} : 0]", "(f) => { const p = f.players.team_a_9.pose; return [Math.max(p.legs[0].thigh, p.legs[1].thigh), p.lean]; }")
+    assert thigh[0] < max(s[0] for s in seen[36:44]) < thigh[1]
+    assert lean is None or min(s[1] for s in seen[34:42]) < lean, "the chest gives way"
+
+
+@pytest.mark.parametrize("restart, spot, who, way", [("free_kick_foul", [50.0, 30.0], "official_0", (1, 0, 0)), ("free_kick_offside", [50.0, 30.0], "official_0", (0, 0, 1)),
+                                                     ("corner_kick", [105.0, 0.0], "official_1", (1, None, -1)), ("throw_in", [60.0, 0.5], "official_1", (1, 0, 1))])
+def test_the_officials_show_how_play_goes_on(restart, spot, who, way):
+    ticks = [{**_tick(n, 40.0), "player_positions": {"team_a_0": [5.0, 34.0], "team_b_0": [100.0, 34.0], "official_0": [60.0, 40.0], "official_1": [70.0, -0.9], "official_2": [40.0, 68.9]}} for n in range(60)]
+    ticks[20]["actions"] = [_act("system", "Hold", restart_type=restart, restart_spot=spot, restart_team="team_a", offside=restart == "free_kick_offside", foul=restart == "free_kick_foul")]
+    arm = _played(ticks, 10, 32, "() => [50, 30, 0]", f"""(f, bone) => {{ const p = [bone("{who}", "armR", [0, 0.185, 1.45]), bone("{who}", "handR", [0, 0.185, 0.80]), bone("{who}", "armL", [0, -0.185, 1.45]), bone("{who}", "handL", [0, -0.185, 0.80])];
+        return [0, 2].map((k) => p[k + 1].map((v, n) => v - p[k][n])); }}""")[-1]
+    best = max(arm, key=lambda v: sum(a * b for a, b in zip(v, way) if b))
+    for part, sign in zip(best, way):
+        if sign:
+            assert part * sign > 0.3
+
+
+def test_shoulder_to_shoulder_they_do_not_lean_into_each_other():
+    ticks = [{**_tick(n, 40.0), "ball_position": [40.4 + 0.1 * n, 30.1], "ball_possession": "team_a",
+              "player_positions": {"team_a_9": [40.0 + 0.1 * n, 30.0], "team_b_4": [40.0 + 0.1 * n, 30.62]}} for n in range(50)]
+    gaps = _played(ticks, 10, 45, "(t) => [40.4 + 0.1 * t, 30.1, 0]", """(f, bone) => { const [a, b] = ["team_a_9", "team_b_4"].map((id) => bone(id, "chest", [0, 0, 1.38])); return Math.hypot(a[0] - b[0], a[1] - b[1]); }""", carrier="team_a_9")
+    assert min(gaps[20:]) > 0.40, "metres between the middles of their chests"
