@@ -5014,7 +5014,7 @@ if (off <= 0 || !act.there) {
         const to = (p.pose.hits && p.pose.hits[i]) || null, f = st.jumped ? null : st.swings[i];
         if (!to && !f) { st.swings[i] = null; return; }
         const by = f || (st.swings[i] = Object.assign(follower(3), { fresh: st.jumped }));
-        const go = STRUCK.map((key, n) => follow(by, n, to ? to[n] : 0, st.passed / rate, 330, 20, false));
+        const go = STRUCK.map((key, n) => follow(by, n, to ? to[n] : 0, st.passed / rate, 380, 23, false));
         STRUCK.forEach((key, n) => { leg[key] += go[n]; });
         by.fresh = false;
         if (!to && go.every((v, n) => Math.abs(v) < 0.004 && Math.abs(by.lag[n]) < 0.1)) st.swings[i] = null;

@@ -1,6 +1,7 @@
 """The 3D view turns a recording into poses (issue: players that move like players)."""
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -820,3 +821,10 @@ def test_who_has_run_hard_is_out_of_breath():
         return _played(ticks, 330, 350, FAR, "(f) => { const p = f.players.team_a_9.pose; return { lean: p.lean, nod: p.nod }; }")
     fresh, tired = walk(False), walk(True)
     assert _mean(tired, "lean") > _mean(fresh, "lean") + 0.05 and _mean(tired, "nod") > _mean(fresh, "nod") + 0.03
+
+
+def test_no_function_is_too_long_for_the_browser_to_compile():
+    """V8 never makes fast code of a function above 60 KB of bytecode: that is some 45,000 characters here."""
+    source = re.sub(r"//.*", "", SOURCE)
+    long = {m[1]: len(m[0]) for m in re.finditer(r"^    function (\w+)\(.*?^    }$", source, re.S | re.M)}
+    assert "pose" in long and max(long.values()) < 38000, max(long, key=long.get)
