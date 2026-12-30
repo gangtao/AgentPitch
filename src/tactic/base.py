@@ -2018,6 +2018,8 @@ def decide(game_state, player_state, history):
             spot = (t[0] + gap * (0.85 * (own_x - t[0]) / m + 0.35 * (cp[0] - t[0]) / w), t[1] + gap * (0.85 * (gy - t[1]) / m + 0.35 * (cp[1] - t[1]) / w))
             if not back_line and adv(spot) < behind_us - 0.015 and not (runs and MEM[31] == o["player_id"]):
                 worth *= 0.12       # who runs behind the back line is theirs: he hands him over
+            if line in ("WG", "WM", "AM") and adv(spot) > ba - 0.01 and not hunt and T["man"] == 0.0:
+                worth *= 0.35       # who stands level with the ball or behind it hurts nobody yet: from inside he sees both, and the block stays short
             if comes_fast and adv(spot) > adv(pos) + 0.03:
                 worth *= 0.5        # not away from the goal while the ball comes at it
             jobs[o["player_id"]] = (worth, spot, way)
@@ -2070,6 +2072,8 @@ def decide(game_state, player_state, history):
             return go(spot, max(0.18, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.1) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
         # His place in the team.
         late = (adv(pos) - adv(home)) * W
+        if late > 5.0 and line in ("WG", "WM", "AM"):
+            HASTE[0] = max(HASTE[0], 0.58)      # the ball has gone past him: the sooner he is back the less he has to run later
         if beaten > 0.0 and mine > 4.0:
             # Can he still do something about this attack? He sprints only if the ball runs at a thin defence and he is near
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
@@ -2080,7 +2084,7 @@ def decide(game_state, player_state, history):
             if back_line and coming_ > 1.8:
                 # The line goes back as fast as the ball comes at it, facing it as long as it can.
                 return run(apart(home), max(0.5, min(1.0, (coming_ / 0.6 + 0.5 * beaten) / top(player_state))))
-            return run(apart(home), 0.5 if coming_ > 1.8 or back_line else 0.38)
+            return run(apart(home), 0.5 if coming_ > 1.8 or back_line or late > 5.0 and line in ("WG", "WM", "AM") else 0.38)
         if back_line and late > 1.0 and comes_fast:
             return run(apart(home), max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
         if late > (1.5 if back_line else 3.0) and line != "ST":
@@ -2309,7 +2313,7 @@ def decide(game_state, player_state, history):
                 spots = [(pos[0] + ((hub[0] - pos[0]) - z * (hub[1] - pos[1])) * k / m, pos[1] + ((hub[1] - pos[1]) + z * (hub[0] - pos[0])) * k / m) for k in (8.0, 12.0) for z in (-1.2, -0.5, 0.0, 0.5, 1.2)]
                 worth, t = best_of(spots, pos, 0.0, 16.0)
                 coming_ = [1 for q, p in mates if q != man and p["velocity"][0] * (hub[0] - p["position"][0]) + p["velocity"][1] * (hub[1] - p["position"][1]) > 0.28 * dist(p["position"], hub) and adv(p["position"]) > adv(hub) + 0.05]
-                worth += 2.5 * head_up - 0.15 * dist(t, home) - 4.0 * len(coming_) - 6.0 * (1.0 - fresh) - 2.0 * T["direct"]
+                worth += 1.2 + 2.5 * head_up - 0.15 * dist(t, home) - 4.0 * len(coming_) - 6.0 * (1.0 - fresh) - 2.0 * T["direct"]
                 if worth > could.get("show", (-99.0, None))[0]:
                     could["come short"] = (worth, t)
             if two_lines and 0.2 < ba < 0.82 and mid_ + 0.02 > ba - 0.1:
@@ -2459,6 +2463,8 @@ def decide(game_state, player_state, history):
     if does in ("show", "come short") and m > 1.5:
         # there when the man on the ball can play it: at once if he is in trouble, or if his own marker must be shaken off
         HASTE[0] = max(HASTE[0], 0.8)
+        if does == "show" and late > 0.02 and calm > 2.5:
+            HASTE[0] = 0.5      # behind the ball he is free anyway: there is no hurry
         return run(spot, max(0.3, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 3.8) / top(player_state) + (0.12 if does == "come short" else 0.0))))
     if does == "last line" and not (breaks and late > 0.0) and abs(late) > 0.02 and not quiet:
         # He moves with their line, and hurries when nobody else is there: they step out if he is late.
@@ -2474,7 +2480,7 @@ def decide(game_state, player_state, history):
         if late > (0.04 if line in ("DM", "CM") else 0.05) and not quiet:
             # the attack must not leave him behind
             soon_ = ba > 0.8 or pace_ > 0.4
-            return run(spot, min((1.0 if T["runner"] > 0.0 else 0.9) if soon_ and near_goal and late > 0.08 else 0.47, 0.3 + 1.3 * late))
+            return run(spot, min((1.0 if T["runner"] > 0.0 else 0.9) if soon_ and near_goal and late > 0.08 and (breaks or wide_ball) else 0.47, 0.3 + 1.3 * late))
     if does == "arrive" and near_opp(pos) < 2.5 and m > 1.5:
         return go(spot, 0.7)     # a quick step away from his marker
     if m < 1.2 and near_opp(pos) > 2.5:
