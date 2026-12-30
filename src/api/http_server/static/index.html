@@ -259,6 +259,7 @@
               <div class="events-list" id="event-log-list" tabindex="0" role="region" aria-label="Events of the match, up and down keys go through them" data-t-aria-label="match.feed_help">
                 <div class="evt placeholder" data-t="match.no_events">No events yet</div>
               </div>
+              <button type="button" class="events-ahead" id="ahead-toggle" aria-pressed="false" title="Goals, cards and pressure that have not happened yet, in the list and on the timeline (A)" data-t-title="match.ahead_help"><span data-t="match.ahead_off">Later events are hidden</span><b data-t="match.ahead_show">Show</b></button>
             </div>
           </div>
           <!-- Match statistics panel (post-match only, opened by the Statistics button).
@@ -541,6 +542,7 @@
   <script src="/static/pitch3d.js"></script>
   <script src="/static/broadcast.js"></script>
   <script src="/static/report.js"></script>
+  <script src="/static/match-count.js"></script>
   <script type="module" src="/static/app.js"></script>
   <script type="module" src="/static/matches-start.js"></script>
   <script type="module" src="/static/matches.js"></script>

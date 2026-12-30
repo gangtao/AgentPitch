@@ -254,11 +254,12 @@
   }
 
   /** Bars along the match: up for the home team, down for the away team. marks: goals and red cards, { at, team, kind, text, go };
-      axis: { at, text }; `at` is a share of the whole length. `half`: where half-time is, or null. */
-  function pressure(parts, { marks, half, axis, text, go }) {
+      axis: { at, text }; `at` is a share of the whole length. `half`: where half-time is, or null; `until`: the tick it is told up to. */
+  function pressure(parts, { marks, half, until = Infinity, axis, text, go }) {
     const host = el('div', 'pressure'), pic = svg('svg', { viewBox: '0 0 900 150', preserveAspectRatio: 'none' }, host);
     const step = 900 / parts.length, top = Math.max(0.2, ...parts.flatMap((p) => [p.team_a, p.team_b]));
     parts.forEach((p, i) => {
+      if (p.from > until) return;
       const bar = svg('g', { class: 'part' }, pic);
       svg('rect', { class: 'reach', x: i * step, y: 0, width: step, height: 150 }, bar);
       for (const [team, cls] of [['team_a', 'a'], ['team_b', 'b']]) {

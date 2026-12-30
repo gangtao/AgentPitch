@@ -278,7 +278,7 @@ html, body {
   background: var(--panel);
   border-left: 1px solid var(--line);
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   min-height: 0;
   overflow: clip;      /* not hidden: following the match would scroll the head away */
 }
@@ -309,7 +309,7 @@ html, body {
 .events.collapsed .events-head { display: block; padding: 0; border-bottom: none; height: 100%; }
 .events.collapsed .events-head-label,
 .events.collapsed .filter-pills,
-.events.collapsed .events-list { display: none; }
+.events.collapsed :is(.events-list, .events-ahead) { display: none; }
 .events.collapsed { grid-template-rows: 1fr; }
 .events.collapsed .events-collapse-btn {
   width: 100%;
@@ -345,6 +345,15 @@ html, body {
 :is(.body, #match-stats-panel) button:focus-visible, .events-list:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; box-shadow: inset 0 0 0 4px #000; }
 .scrub-track:has(#scrub-bar:focus-visible) { outline: 1px solid var(--a); outline-offset: 4px; }
 
+/* What has not happened yet: a quiet line at the end of the list */
+.events-ahead {
+  display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px 11px;
+  border: 0; border-top: 1px solid var(--line); background: var(--panel); color: var(--ink-dim);
+  font: 400 13px/1.35 var(--font-disp); text-align: left; cursor: pointer;
+}
+.events-ahead:hover { background: var(--panel-2); color: var(--ink); }
+.events-ahead b { flex: none; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
 .evt {
   display: grid;
   grid-template-columns: 30px 18px minmax(0, 1fr);
@@ -373,7 +382,6 @@ html, body {
 .evt .txt { color: var(--ink); overflow-wrap: anywhere; }
 .evt.placeholder {
   color: var(--ink-dimer);
-  font-style: italic;
   cursor: default;
   display: block;
   padding: 12px 14px;
