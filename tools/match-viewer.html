@@ -3769,10 +3769,35 @@ window.Motion3D = (function () {
       const run = (start, way_, fast, length, soft) => (now) => { const s = covered(now - tick - start, fast, length, soft); return [Math.cos(way_) * s, Math.sin(way_) * s]; };
       const mates = Object.keys(at).filter((pid) => !official(pid) && side(pid) === team && pid !== scorer && !keeper(pid))
         .sort((a, b) => (end ? Math.hypot(at[a][0] - end[0], at[a][1] - end[1]) - Math.hypot(at[b][0] - end[0], at[b][1] - end[1]) : 0));
+      // Who is too far away to get there before the picture changes runs up with those near him, two or three side by side.
+      const time = last - tick, meet = Math.max(8, time - 6), late = mates.filter((pid) => end && Math.hypot(at[pid][0] - end[0], at[pid][1] - end[1]) > 0.86 * (time - 7) + 6), packs = {};
+      // They meet around the middle between them, each on the side he comes from, while all of them run towards him:
+      // as fast as the one with the longest way can, and nobody faster than a man runs.
+      const together = (pack) => {
+        const mean = (n) => pack.reduce((sum, pid) => sum + at[pid][n], 0) / pack.length, mx = mean(0), my = mean(1), dir = Math.atan2(end[1] - my, end[0] - mx), c = Math.cos(dir), s = Math.sin(dir);
+        const across = (pid) => -s * (at[pid][0] - mx) + c * (at[pid][1] - my), row = [...pack].sort((a, b) => across(a) - across(b));
+        const ways = row.map((pid, n) => { const off = 1.1 * (n - (row.length - 1) / 2); return { pid, dir, along: c * (mx - at[pid][0]) + s * (my - at[pid][1]), aside: off - across(pid) }; });
+        const pace = Math.min(0.62, ...ways.map((w) => Math.sqrt(Math.max(0, 0.72 - (1.5 * w.aside / meet) ** 2)) - 1.5 * Math.max(0, w.along) / meet));
+        return ways.map((w) => ({ ...w, pace }));
+      };
+      while (late.length) {
+        const first = late.shift(), gap = (pid) => Math.hypot(at[pid][0] - at[first][0], at[pid][1] - at[first][1]), near = [...late].sort((a, b) => gap(a) - gap(b));
+        const ways = [2, 1, 0].map((n) => together([first, ...near.slice(0, n)])).find((w) => w[0].pace > 0.36 || w.length === 1);
+        for (const w of ways) { packs[w.pid] = w; if (w.pid !== first) late.splice(late.indexOf(w.pid), 1); }
+      }
       for (const pid of Object.keys(at)) {
         if (official(pid)) continue;
         const own = pid.charCodeAt(pid.length - 1), here = at[pid];
-        if (side(pid) !== team) {
+        if (packs[pid]) {
+          const { dir, along, aside, pace } = packs[pid], c = Math.cos(dir), s = Math.sin(dir), start = 2 + own % 2, path = (now) => {
+            const u = clamp((now - tick - start) / meet, 0, 1), much = u * u * (3 - 2 * u), ahead = along * much + covered(now - tick - start, pace, 90, 1.2);
+            return [ahead * c - aside * much * s, ahead * s + aside * much * c];
+          };
+          add(pid, { kind: "joy", tick: tick + start, to: time - start, style: own % 3 ? 0 : 2, go: { path, from: 0 } });
+        } else if (keeper(pid) && side(pid) === team) {
+          // Nobody is near him: he raises his arms where he is, and comes a few steps out.
+          add(pid, { kind: "joy", tick: tick + 3, to: time - 3, style: 0, go: { path: run(6, Math.atan2(0.1, goal), 0.14, 2.2, 1), from: 0 } });
+        } else if (side(pid) !== team) {
           // Head down, back to the middle; the keeper first gets up.
           const start = pid === keeper_ ? 27 : 7 + own % 6;
           add(pid, { kind: "gloom", tick: tick + start - 3, to: last - tick - start + 3, hips: own % 3 !== 0,
@@ -3782,7 +3807,7 @@ window.Motion3D = (function () {
         } else {
           const n = mates.indexOf(pid), ring = way + Math.PI + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.75, start = 2 + own % 4;
           const goal_ = end && n >= 0 ? [end[0] + 0.62 * Math.cos(ring), end[1] + 0.62 * Math.sin(ring)] : null;
-          const metres = goal_ ? Math.hypot(goal_[0] - here[0], goal_[1] - here[1]) : 99, near = metres < 30;
+          const metres = goal_ ? Math.hypot(goal_[0] - here[0], goal_[1] - here[1]) : 99, near = goal_ !== null;
           // As fast as he has to, to be with him before the picture changes.
           const pace_ = clamp(metres / Math.max(8, last - tick - start - 9), 0.5, 0.86);
           const to = near ? Math.atan2(goal_[1] - here[1], goal_[0] - here[0]) : Math.atan2(0.2, goal);

@@ -501,3 +501,17 @@ def test_a_runner_jumps_over_a_man_on_the_ground():
     lifts = _played(ticks, 22, 50, "() => [60, 30, 0]", '(f) => ["team_b_5", "team_b_6"].map((id) => f.players[id].pose.lift)')
     assert max(a for a, _ in lifts) > 0.2 and max(b for _, b in lifts) < 0.12
     assert lifts[-1][0] < 0.12, "and he is down again"
+
+
+def test_team_mates_far_from_the_scorer_run_up_together_and_the_keeper_stays_where_he_is():
+    ticks = [_tick(n, 90.0, ball=(106.0, 34.0)) for n in range(60)]
+    for n, t in enumerate(ticks):
+        t["player_positions"].update({"team_a_0": [5.0, 34.0], "team_a_2": [45.0, 28.0], "team_a_3": [47.0, 38.0], "team_b_4": [92.0, 33.0]})
+        if n > 41:
+            t["player_positions"] = {pid: [50.0 + 2 * k, 34.0] for k, pid in enumerate(t["player_positions"])}
+    ticks[10]["actions"] = [_act("team_b_0", "Move", goalkeeper_save="failed", goal_scored="team_a", scored_by="team_a_9")]
+    end = _frames(ticks, [t / 2 for t in range(10, 78)], ball=(106.0, 34.0, 0.0))[-1]["players"]
+    one, two, keeper = end["team_a_2"], end["team_a_3"], end["team_a_0"]
+    assert abs(one["x"] - two["x"]) < 1.5 and 0.7 < abs(one["y"] - two["y"]) < 2.0, "side by side"
+    assert one["x"] > 52.0
+    assert abs(keeper["x"] - 5.0) < 3.5 and min(a["out"] for a in keeper["pose"]["arms"]) > 2.0
