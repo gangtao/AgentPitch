@@ -17,6 +17,7 @@ const GAME_FIELDS = {
     fields: [
       { key: 'offside_enabled', type: 'checkbox' },
       { key: 'fouls_enabled', type: 'checkbox' },
+      { key: 'advantage_enabled', type: 'checkbox' },
       { key: 'headers_enabled', type: 'checkbox' },
       { key: 'substitutions_enabled', type: 'checkbox' },
       { key: 'max_substitutions', min: 0, max: 15, step: 1 },
@@ -319,6 +320,7 @@ function _getDefaultValue(key) {
     min_player_separation: 0.6,
     offside_enabled: true,
     fouls_enabled: true,
+    advantage_enabled: true,
     tackle_foul_base: 0.13,
     beaten_foul_base: 0.14,
     foul_yellow_share: 0.18,

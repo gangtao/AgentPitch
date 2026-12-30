@@ -99,6 +99,12 @@
           (men[d.player_off] = men[d.player_off] || nobody(d.team)).off = t.tick;
           continue;
         }
+        // For fouls after which play had gone on
+        for (const c of d.cards || []) {
+          const late = him(c.player, t.tick);
+          if (c.card === 'yellow') late.yellow++;
+          if (c.card === 'red' || c.sent_off) { late.red++; late.off = t.tick; }
+        }
         if (d.foul) {
           const bad = him(d.offender_id, t.tick);
           if (bad) {

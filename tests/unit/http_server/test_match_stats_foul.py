@@ -71,3 +71,13 @@ def test_penalty_saved_not_scored():
     assert stats["teams"]["team_a"]["penalties_awarded"] == 1
     assert stats["teams"]["team_a"]["penalties_scored"] == 0
     assert stats["teams"]["team_a"]["goals"] == 0
+
+
+def test_a_card_for_a_foul_with_advantage_counts_when_it_is_shown():
+    foul = {"player_id": "team_b_1", "team": "team_b", "action": "Tackle", "result": "foul",
+            "details": {"fouled_player": "team_a_4", "advantage": "played", "card_due": "yellow"}}
+    shown = {"player_id": "system", "team": "system", "action": "Hold", "result": "ok",
+             "details": {"cards": [{"player": "team_b_1", "card": "yellow", "sent_off": False}]}}
+    before, after = (compute_match_stats([tick_with(actions)], META) for actions in ([foul], [foul, shown]))
+    assert before["teams"]["team_b"]["yellow_cards"] == 0 and before["teams"]["team_b"]["fouls"] == 0
+    assert after["teams"]["team_b"]["yellow_cards"] == after["players"]["team_b_1"]["yellow_cards"] == 1
