@@ -88,6 +88,10 @@ KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT
 KEEPER_HEIGHT = 1.88
 
 HEADER_SHOT_RANGE = 13.0
+# How much further a header goes astray with an opponent at his shoulder, or at the very limit of his reach.
+HEADER_PRESSED = 0.3
+HEADER_STRETCHED = 0.3
+HEADER_ROOM = 2.0                # metres: from here on an opponent does not disturb him
 READY_SECONDS = 0.25
 
 # Seconds a player reacts sooner per point of anticipation above his skill.
@@ -1010,13 +1014,13 @@ class Physics3D:
         to_goal = math.hypot(goal_x - ball.x, centre_y - ball.y)
         wish = self.are._touches.get(pid)
         if isinstance(wish, Shoot):
-            return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick, wish)
+            return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick, wish, self._awkward(ball, player, on_pitch))
         if isinstance(wish, Clear):
             return self._defensive_header(ball, pid, player, goal_x, centre_y, tick, wish)
         if isinstance(wish, Pass):
             return self._flick_on(ball, pid, player, on_pitch, tick, wish)
         if to_goal < HEADER_SHOT_RANGE and abs(goal_x - ball.x) > 1.0:
-            return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick)
+            return self._header_at_goal(ball, pid, player, goal_x, pitch, to_goal, tick, None, self._awkward(ball, player, on_pitch))
         own_side = abs(ball.x - goal_x) > pitch.width * 2.0 / 3.0
         if own_side and rivals:
             return self._defensive_header(ball, pid, player, goal_x, centre_y, tick)
@@ -1024,15 +1028,22 @@ class Physics3D:
             return {"event": "controlled", "by": pid}
         return self._flick_on(ball, pid, player, on_pitch, tick)
 
-    def _header_at_goal(self, ball: BallState, pid: str, player: dict, goal_x: float,
-                        pitch: Pitch, distance: float, tick: int, wish: Shoot | None = None) -> dict:
+    def _awkward(self, ball: BallState, player: dict, on_pitch: dict) -> float:
+        """How much harder this ball is to head than one he meets alone and in good time: 1 or more."""
+        nearest = min((math.hypot(p["position"][0] - ball.x, p["position"][1] - ball.y)
+                       for p in on_pitch.values() if p["team"] != player["team"]), default=HEADER_ROOM)
+        stretched = 1.0 - max(0.0, min(1.0, (self._reach(player) - ball.z) / COMFORTABLE_MARGIN))
+        return 1.0 + HEADER_PRESSED * max(0.0, 1.0 - nearest / HEADER_ROOM) + HEADER_STRETCHED * stretched
+
+    def _header_at_goal(self, ball: BallState, pid: str, player: dict, goal_x: float, pitch: Pitch,
+                        distance: float, tick: int, wish: Shoot | None = None, awkward: float = 1.0) -> dict:
         spread = 1.0 - (2.0 * player["heading"] + player["skill"]) / 75.0
-        side = (self._draw(tick, pid, "header_side") - 0.5) * 2.0
+        side = (self._draw(tick, pid, "header_side") - 0.5) * 2.0 * awkward
         up = self._draw(tick, pid, "header_height")
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
         target = (goal_x, centre_y + side * (0.8 * half + (0.2 + 0.5 * spread) * distance))
-        aim = up * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
+        aim = up * awkward * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
         if wish is not None:
             # He picks his spot; how close he comes to it is a matter of ability and distance.
             turn = max(-1.2, min(1.2, math.atan2(centre_y - ball.y, abs(goal_x - ball.x))
@@ -1040,7 +1051,7 @@ class Physics3D:
             target = (goal_x, ball.y + math.tan(turn) * abs(goal_x - ball.x)
                       + side * (0.15 * half + (0.2 + 0.5 * spread) * distance))
             if wish.height is not None:
-                aim = max(0.0, min(pitch.crossbar, wish.height)) + (up - 0.42) * (0.5 + (0.1 + 0.6 * spread) * distance)
+                aim = max(0.0, min(pitch.crossbar, wish.height)) + (up - 0.42) * awkward * (0.5 + (0.1 + 0.6 * spread) * distance)
         speed = 12.0 + 0.25 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
