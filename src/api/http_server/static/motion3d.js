@@ -468,7 +468,7 @@ window.Motion3D = (function () {
         for (let k = 4; k < 60; k++) {
           const p = place(i + k, pid), t = ticks[i + k];
           if (!t) return 60;
-          if (!from || !p || Math.hypot(p[0] - from[0], p[1] - from[1]) > 1.5 || (t.actions || []).some((a) => a.player_id === pid && !["Move", "Hold"].includes(a.action))) return k;
+          if (!from || !p || Math.hypot(p[0] - from[0], p[1] - from[1]) > 1.5 || (t.actions || []).some((a) => a.player_id === pid && a.action !== "Move" && a.action !== "Hold")) return k;
         }
         return 60;
       };
