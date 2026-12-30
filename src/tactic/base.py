@@ -794,6 +794,24 @@ def decide(game_state, player_state, history):
             return Clear(angle=0.0, power=20)
         return Pass(target_pos=best, power=20, loft=40.0)
 
+    def patience(ticks):
+        """So long a taker waits for his men to show. A short match has less time for that, a long one takes it as in reality."""
+        return ticks * max(1.0, min(5.0, (tick + game_state["ticks_remaining"]) / 10800.0))
+
+    def free_kick_waits():
+        """An ordinary free kick: quick when somebody is free behind several of them, for they are not ordered yet; else he waits until his men have shown."""
+        if MEM[24] is None:
+            MEM[24] = tick
+        held, found = tick - MEM[24], options()
+        shown = len([1 for q, p in mates if p["role"] != "GK" and 5.0 < dist(p["position"], pos) < 24.0 and near_opp(p["position"]) > 4.0])
+        if found and (found[0][5] > 0.88 and found[0][7] >= 3 or held >= patience(8.0) and shown >= 3 and found[0][5] > 0.8 or held >= patience(26.0)):
+            MEM[24] = None
+            return play(found[0])
+        if held < patience(26.0) + 4:
+            return Hold()
+        MEM[24] = None
+        return Clear(angle=0.0, power=18)
+
     def goes_long():
         """Is our goal kick a long one? If the coach wants it; else when so many of them stay up that nobody near is free."""
         kick = told(me_id[:7] + "0", "launch")
@@ -900,7 +918,7 @@ def decide(game_state, player_state, history):
             box = max(1, min(total + behind_, len(men) - home - (len(men) > 5) - 2 * (T["corner"] == "short")))
 
             def stays(q, p):
-                return 0.5 * p["speed"] + 0.25 * p["positioning"] - 0.45 * air(p) + {"DM": 3.0, "FB": 3.0, "WB": 2.0, "CM": 1.0, "ST": -5.0, "CB": 1.0}.get(line_of(q), 0.0) - 40.0 * told(q, "forward")
+                return 0.5 * p["speed"] + 0.25 * p["positioning"] - 0.45 * air(p) + {"FB": 5.0, "WB": 4.0, "DM": 3.0, "CM": 0.0, "ST": -5.0, "CB": 1.0}.get(line_of(q), 0.0) - 40.0 * told(q, "forward")
 
             def heads(q, p):
                 return air(p) + 0.2 * p["shooting"] + {"ST": 3.0, "CB": 2.0}.get(line_of(q), 0.0) + 15.0 * told(q, "forward")
@@ -945,7 +963,10 @@ def decide(game_state, player_state, history):
             give("up", lambda q, p: p["speed"] - 0.3 * air(p) + {"ST": 6.0, "WG": 4.0}.get(line_of(q), 0.0) if p["role"] == "FWD" else -99.0)
         # The goal area belongs to the men who guard it: the near post, where most corners come in low, first. A forward who can head
         # stands there, he is the least used to marking.
-        for job in (("post", "front") if zonal < 0.3 else ("post", "front", "back") if zonal < 0.8 else ("post", "front", "back", "gate", "far"))[:2 if few else 9]:
+        # A ball over everybody comes down at the far post, so one looks after that as well, if each of them still has his man.
+        guards = ("post", "front", "back", "gate", "far") if zonal >= 0.8 else ("post", "far", "front") if zonal < 0.3 else ("post", "far", "front", "back")
+        spare_ = len(men) - len(out) - (len(men) > 5) - (0 if zonal >= 0.8 else len(coming))
+        for job in guards[:2 if few else 9 if zonal >= 0.8 else max(2, spare_)]:
             if job == "post":
                 give(job, lambda q, p: air(p) + (5.0 if p["role"] == "FWD" else 0.0))
             else:
@@ -958,9 +979,6 @@ def decide(game_state, player_state, history):
         outside = sorted([(dist(o["position"], (own_x, gy)), q, o) for q, o in theirs if q != kicker and q not in [x[1] for x in coming + close[:1]] and adv(o["position"]) < 0.205], key=lambda x: x[:2])
         for _, q, o in coming:
             give("man", lambda k, p: 0.8 * min(air(p), air(o) + 2.0) + near_him(k, p, o, 1.0 if late else 0.35), q)
-        # A ball over everybody comes down at the far post: that is worse than a shot from outside, so it comes first.
-        if len(out) < len(men) and 0.3 <= zonal < 0.8 and not few:
-            give("far", lambda q, p: air(p) - 0.1 * dist(p["position"], at(0.05, gy)))
         for _, q, o in outside[1:]:
             give("watch", lambda k, p: near_him(k, p, o, 0.5) - 0.4 * air(p), q)
         n = 0
@@ -968,6 +986,26 @@ def decide(game_state, player_state, history):
             give("spare" + str(n), lambda q, p: air(p))
             n += 1
         return out
+
+    def at_penalty(spot):
+        """Where I wait for a penalty: at the edge of the area and the arc, ours and theirs by turns, everybody ready for the rebound. A few
+        stay behind: two of us in case it is caught and thrown out, two forwards of theirs who wait for exactly that."""
+        men = [(q, p) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK" and q != kicker]
+        goal = opp_x if attacking else own_x
+        out_ = -d if attacking else d
+        few_ = max(1, len(men) // 4)
+        if attacking:
+            men.sort(key=lambda x: (-x[1]["shooting"] - 0.5 * x[1]["speed"], x[0]))
+            rows = ((17.8, 10.0), (17.8, -10.0), (20.9, 3.5), (20.9, -3.5), (17.8, 15.0), (17.8, -15.0), (24.0, 0.0))
+        else:
+            men.sort(key=lambda x: (x[1]["role"] == "FWD", -air(x[1]), x[0]))
+            rows = ((17.8, 7.7), (17.8, -7.7), (17.8, 12.4), (17.8, -12.4), (20.9, 0.0), (20.9, 1.8), (17.8, 17.0))
+        n = [q for q, p in men].index(me_id) if me_id in [q for q, p in men] else 0
+        if n >= len(men) - few_:
+            k = n - len(men) + few_
+            return (goal + out_ * (48.0 if attacking else 40.0), gy + (8.0 if k % 2 else -8.0))
+        place = rows[min(n, len(rows) - 1)]
+        return (goal + out_ * place[0], gy + place[1])
 
     def at_corner(spot):
         """Where I go before a corner, and how fast."""
@@ -1044,7 +1082,7 @@ def decide(game_state, player_state, history):
                     # He waits far out. Not so close to him: the second ball comes down between them, and the shot has to pass here.
                     return at(0.17, gy + (t[1] - gy) * 0.75)
                 return (t[0] + (own_x - t[0]) / m * 2.6, t[1] + (gy - t[1]) / m * 2.6)
-        places = {"post": (4.0, 5.2), "front": (5.0, 1.8), "back": (5.2, -2.2), "gate": (5.0, 3.4) if T["corner_zonal"] > 0.8 else (5.0, 0.0), "far": (5.6, -5.0), "edge": (17.0, 2.0),
+        places = {"post": (4.0, 5.2), "front": (5.0, 1.8), "back": (5.2, -2.2), "gate": (5.0, 3.4) if T["corner_zonal"] > 0.8 else (5.0, 0.0), "far": (5.6, -5.0) if T["corner_zonal"] > 0.8 else (5.4, -4.2), "edge": (17.0, 2.0),
                   "spare0": (9.0, 3.5), "spare1": (9.0, -1.0), "spare2": (9.5, -5.0), "up": (min(48.0, W * 0.45), -6.0), "short": (12.0, 17.0), "man": (8.5, 1.0)}
         place = places.get(job, (14.0, -3.0))
         return there(place[0], place[1])
@@ -1089,6 +1127,11 @@ def decide(game_state, player_state, history):
             t = corner_place(CORNER["spot"], True)
             if job == "man" and whom in P and dist(P[whom]["position"], (own_x, gy)) > 24.0:
                 return None
+            falls = [(x, y) for n, (x, y, z) in enumerate(path) if n > 1 and z < 2.3 and path[n - 1][2] > z]
+            if job in ("edge", "watch") and falls and adv(falls[0]) < 0.13:
+                # He sees where it comes down. From there it is headed out, to the middle or to that side: he is on his way already.
+                t = at(adv(falls[0]) + 0.085, falls[0][1] + (gy - falls[0][1]) * 0.4)
+                return go(t, 0.5) if dist(pos, t) > 0.8 else Hold()
             return go(t, 1.0 if job == "man" and dist(pos, t) > 1.0 else min(1.0, 0.2 + 0.15 * dist(pos, t))) if dist(pos, t) > 0.5 else Hold()
         if job == "up" or not 0.15 < ba < 0.45:
             return None
@@ -1263,10 +1306,11 @@ def decide(game_state, player_state, history):
             far = dist(pos, best)
             t = best if far < 29.0 else (pos[0] + (best[0] - pos[0]) * 29.0 / far, pos[1] + (best[1] - pos[1]) * 29.0 / far)
             return Pass(target_pos=t, power=18, loft=36.0)
-        if found and (max(found)[0] > 10.0 - 0.12 * held or held >= 34):       # quickly if somebody is free, or when the others have come
+        # At once if somebody is quite free. Else he waits: the others come, get away from their markers, and he asks for less every moment.
+        if found and (max(found)[0] > 9.0 - 3.0 * held / patience(20.0) or held >= patience(25.0)):
             MEM[24], MEM[25] = None, tick + 25
             return Pass(target_pos=max(found)[1], power=18, loft=14.0)
-        if held < 36:
+        if held < patience(26.0):
             return Hold()
         MEM[24], MEM[25] = None, tick + 25
         far = [o for o in options() if o[3] < 26.0]
@@ -1299,6 +1343,9 @@ def decide(game_state, player_state, history):
         elif restart["type"] == "free_kick" and idx:
             if dist(restart["spot"], (own_x, gy)) <= 42.0:
                 return stroll(against_free_kick(restart["spot"]))
+    if restart is not None and restart["type"] == "penalty" and idx and kicker != me_id:
+        t = at_penalty(restart["spot"])
+        return go(t, min(0.85, 0.3 + 0.1 * dist(pos, t))) if dist(pos, t) > 0.6 else Hold()
     if restart is not None and restart["type"] == "corner_kick" and kicker != me_id:
         if idx:
             t, job = corner_spot, CORNER["plan"][me_id][0]
@@ -1425,6 +1472,8 @@ def decide(game_state, player_state, history):
                         best, bs = ahead_of(p, 30.0), s
             if best is not None:
                 return Pass(target_pos=(best[0] + d * 2.0, best[1]), power=18, loft=30.0)
+        elif restart is not None and restart["type"] == "free_kick":
+            return free_kick_waits()
         found = options()
         return play(found[0]) if found else Clear(angle=0.0, power=18)
 
@@ -1997,6 +2046,10 @@ def decide(game_state, player_state, history):
         for q, p in mates:
             if p["role"] != "GK" and dist(p["position"], cp) < mine - 0.2:
                 rank += 1
+        if their_ball and ball.get("in_hands") and mine < 14.0 and kicker is None:
+            # Nobody can take it from the keeper. Whoever stands in front of him turns round and goes back to where he is needed.
+            t = at(min(a, adv(cp) - 15.0 / W), y)
+            return go(t, 0.45 if mine > 6.0 else 0.6)
         engage = 1.0 if chase else 0.3 if drop else (0.43 + 0.62 * T["press"]) * (0.7 if quiet else 1.0)
         # Nobody watches for ever how the others pass it to and fro: after a while the block steps up.
         engage += (0.12 + 0.36 * T["press"]) * max(0.0, min(1.0, (tick - MEM[22] - 80.0) / 150.0))

@@ -56,3 +56,16 @@ def test_a_small_pitch_needs_no_help(build):  # noqa: F811
         gsm.state.field["team_a_goal_x"], gsm.state.field["team_b_goal_x"] = 0.0, length
         ease[length] = are._finishing()
     assert ease[60.0] == 1.0 < ease[80.0] < ease[105.0]
+
+
+def test_how_long_a_taker_may_wait_for_his_men(build):  # noqa: F811
+    """Longer at a throw-in and a free kick, where he looks for somebody who is free, and longer in a longer match, as in reality."""
+    may = {}
+    for minutes in (18, 90):
+        gsm, are, _ = build(reference_minutes=18.0)
+        _length(gsm, minutes)
+        for kind in ("goal_kick", "throw_in", "free_kick"):
+            are._restart = {"type": kind, "team": "team_a", "spot": (50.0, 30.0)}
+            may[minutes, kind] = are._restart_auto_kick_ticks()
+    assert may[18, "goal_kick"] == 20 < may[18, "throw_in"] < may[18, "free_kick"]
+    assert may[90, "throw_in"] == 5 * may[18, "throw_in"]

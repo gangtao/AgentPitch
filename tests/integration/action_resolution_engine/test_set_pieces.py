@@ -297,3 +297,12 @@ def test_whoever_comes_late_does_not_run_through_the_ball(build, from_, kind):  
     assert are._restart_walk is None
     been_behind = next((n for n, x in enumerate(ahead) if x < 0.3), 0)
     assert max(ahead[been_behind:]) < 0.6, ahead
+
+
+def test_the_men_can_line_up_along_the_area_at_a_penalty(build):  # noqa: F811
+    """Nobody comes nearer, but along the edge everybody goes where he likes."""
+    gsm, are, _ = build()
+    _place(gsm, team_a_3=(82.6, 20.0), team_a_2=(82.6, 40.0))
+    are._penalty = {"goal_x": 100.0, "mark": (89.0, 30.0), "taker": "team_a_4", "keeper": "team_b_0"}
+    moves = are._penalty_moves(gsm.build_tick_snapshot(), {"team_a_3": Move(dx=0.0, dy=1.0, speed=0.5), "team_a_2": Move(dx=1.0, dy=0.0, speed=0.5)})
+    assert "team_a_3" not in moves and isinstance(moves["team_a_2"][0], Hold)
