@@ -11,9 +11,10 @@ ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
 
 
-def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0, up=()):
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0, up=(), played=None):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
-    line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball."""
+    line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
+    With a list as `played` the taker has the ball in the end, and the place he plays it to is added there."""
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
@@ -36,13 +37,19 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=6.0,
         exec(compile(compile_tactic("formation: 4-3-3\n" + (ours if pid.startswith("team_a") else theirs)), "<tactic>", "exec"), scope)  # noqa: S102
         decide[pid] = scope["decide"]
     taker = "team_a_0" if kind == "goal_kick" else "team_a_7"
-    for tick in range(1000, 1000 + int(10 * seconds)):
+    for tick in range(1000, 1000 + int(10 * seconds) + (0 if played is None else 30)):
+        if tick >= 1000 + int(10 * seconds):
+            state["ball"].update(carrier_id=taker, possession="team_a")
+            P[taker].update(has_ball=True, position=spot)
         moves = {}
         for pid, one in P.items():
             state.update(restart_kicker=taker, restart={"type": kind, "team": "team_a", "spot": spot, "taker": taker}, my_team=pid[:6], my_player_id=pid, tick=tick, ticks_remaining=left)
             moves[pid] = decide[pid](state, {**player, **one}, [])
             if type(moves[pid]).__name__ == "Take" and tick < 1010:
                 asked = pid
+        if type(moves[taker]).__name__ == "Pass":
+            played.append(moves[taker].target_pos)
+            break
         taker = asked if kind == "corner_kick" else taker
         for pid, one in P.items():
             action, (x, y) = moves[pid], one["position"]
@@ -124,6 +131,15 @@ def test_one_man_more_at_home_than_they_leave_up():
     assert sum(p[0] > 40 for p in us.values()) == 3
     for up in ("team_b_8", "team_b_10"):
         assert min(math.dist(places[up], p) for p in us.values()) < 5.0
+
+
+@pytest.mark.parametrize("corner", [(105.0, 0.0), (105.0, 68.0)])
+def test_the_coach_gets_his_short_corners(corner):
+    """Somebody answers, and it is played short all the same: they have to stay 9 m from the ball, and we are two against one."""
+    long, short = [], []
+    _wait("corner_kick", corner, ours="team: {corners: penalty_spot}", played=long)
+    _wait("corner_kick", corner, ours="team: {corners: short}", played=short)
+    assert math.dist(short[0], corner) < 9.0 < 25.0 < math.dist(long[0], corner)
 
 
 def test_a_short_corner_needs_a_man_and_an_answer():
