@@ -83,6 +83,7 @@ const GAME_FIELDS = {
         type: 'checkbox'
       },
       { key: 'fouls_enabled', type: 'checkbox' },
+      { key: 'advantage_enabled', type: 'checkbox' },
       { key: 'tackle_foul_base', min: 0, max: 1, step: 0.01 },
       { key: 'beaten_foul_base', min: 0, max: 1, step: 0.01 },
       { key: 'foul_yellow_share', min: 0, max: 1, step: 0.01 },
@@ -386,6 +387,7 @@ function _getDefaultValue(key) {
     min_player_separation: 0.6,
     offside_enabled: true,
     fouls_enabled: true,
+    advantage_enabled: true,
     tackle_foul_base: 0.13,
     beaten_foul_base: 0.14,
     foul_yellow_share: 0.18,
