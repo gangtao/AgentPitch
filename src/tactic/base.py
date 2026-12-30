@@ -1647,7 +1647,7 @@ def decide(game_state, player_state, history):
             front = sorted([(dist(p["position"], hub), q) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK" and q != man
                             and 0.03 < adv(p["position"]) - adv(hub) and adv(p["position"]) < off + 0.01 and dist(p["position"], hub) < 32.0])
             front = [x for x in front if x[0] > 9.0]
-            if front and luck_of(MEM[12]) < 0.1 + 0.02 * P[front[0][1]].get("off_ball", 12) - 0.2 * T["direct"]:
+            if front and luck_of(MEM[12]) < 0.02 + 0.02 * P[front[0][1]].get("off_ball", 12) - 0.2 * T["direct"]:
                 away, short = front[0]
                 place = P[short]["position"]
                 if short == me_id and not asleep:
