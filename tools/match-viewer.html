@@ -5728,7 +5728,7 @@ if (aKind == ${HAIR}u) {
   const THING_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform sampler2D uBoards;
-    uniform vec4 uJoy; uniform float uTall; uniform float uPlain;      // how much the fans of each team are on their feet, and where it happened; 1: nobody has a face
+    uniform vec4 uJoy; uniform float uTall; uniform float uPlain;      // how much the fans of each team are on their feet, and where it happened; 1: a simpler crowd, see below
     uniform sampler2D uSeats; uniform sampler2D uWear; uniform sampler2D uFar; uniform vec3 uSeat;
     ${NOISE}${LIGHT}
     void main() {
@@ -5743,7 +5743,7 @@ if (aKind == ${HAIR}u) {
         float q = vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)); vec2 cell = vec2(floor(q), row);
         vec4 ids = texelFetch(uSeats, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0), far = texelFetch(uFar, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0);
         float id = ids.x, id2 = ids.y, id3 = ids.z, id4 = ids.w;
-        float blur = max(uPlain, clamp(fwidth(vAt.x) / 0.52 * 1.3 - 0.35, 0.0, 1.0));
+        float blur = clamp(fwidth(vAt.x) / 0.52 * 1.3 - 0.35, 0.0, 1.0);
         vec3 mean = kept(far.rgb);
         // On their feet: first those near the place where it happened, then nearly everybody.
         float joy = far.w > 0.5 ? uJoy.y : uJoy.x, hop = 0.0, up = 0.0;
@@ -5755,7 +5755,18 @@ if (aKind == ${HAIR}u) {
         else {
           // From far away single people melt into a restless dark surface.
           c = mean; alpha = smoothstep(0.1, -0.1, h - 0.88 - 0.28 * id - 0.55 * hop);
-          if (blur < 1.0) {
+          if (blur < 1.0 && uPlain > 0.5) {
+            // For slow machines: the same people on the same seats in the same clothes, each a box with shoulders and a round
+            // head, who sit still and have no arms. Nobody sees when the picture goes from one to the other.
+            vec4 worn = texelFetch(uWear, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0); vec3 wear = kept(worn.rgb);
+            vec2 r = vec2((fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52, h / (0.93 + 0.14 * id2) - hop), top = r - vec2(0.03 * (id - 0.5), 1.10);
+            float soft = max(fwidth(h), 0.012), back = step(h, 0.76);
+            float body = worn.w * clamp((0.20 - 0.25 * max(0.0, r.y - 0.70) - abs(r.x)) / soft + 0.5, 0.0, 1.0) * step(r.y, 0.97);
+            float head = worn.w * clamp((0.0115 - dot(top, top)) / (0.22 * soft) + 0.5, 0.0, 1.0);
+            vec3 one = mix(uSeat * (0.5 + 0.6 * h), wear * (0.55 + 0.55 * min(r.y, 1.0)), body);
+            one = mix(one, mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4)) * (r.y > 1.14 ? 0.35 : 1.0), head);
+            alpha = mix(max(max(back, body), head), alpha, blur); c = mix(one, mean, blur);
+          } else if (blur < 1.0) {
             vec4 worn = texelFetch(uWear, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0);
             vec3 wear = kept(worn.rgb), skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4));
             float tall = 0.93 + 0.14 * id2; vec2 r = vec2((fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52 - 0.02 * sin(uTime * (0.6 + id4) + id * 20.0), h / tall - hop);
