@@ -620,3 +620,10 @@ def test_the_ball_at_his_feet_is_not_drawn_beyond_a_line_it_has_not_crossed():
         for (let n = 5; n < 34; n++) out.push(motion.frame(ticks, n, 0, [...ticks[n].ball_position, 0], "team_a_9").ball[0]);
         return JSON.stringify(out); })()""" % json.dumps(ticks)))
     assert 100.0 < max(ahead) <= 100.1 and ahead[10] > ticks[15]["ball_position"][0] + 0.3
+
+
+def test_the_referee_shows_advantage_with_both_arms_and_the_fouled_man_may_stay_on_his_feet():
+    ticks = [{**_tick(n, 40.0), "player_positions": {"team_a_9": [40.0, 30.0], "team_b_4": [39.0, 30.0], "official_0": [50.0, 38.0]}} for n in range(60)]
+    ticks[20]["actions"] = [{**_act("team_b_4", "Tackle", fouled_player="team_a_9", advantage="played", kept_his_feet=True), "result": "foul"}]
+    seen = _played(ticks, 10, 40, "() => [41, 30, 0]", "(f) => [Math.min(...f.players.official_0.pose.arms.map((a) => a.up)), f.players.team_a_9.pose.low || 0]")
+    assert max(s[0] for s in seen) > 1.2 and max(s[1] for s in seen) < 0.5

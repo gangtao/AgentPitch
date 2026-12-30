@@ -64,3 +64,13 @@ def test_the_same_events_in_chinese():
     restart = _act("system", "Hold", foul=True, offender_id="cub", restart_type="free_kick_foul", restart_team="team_b", kicker_id="ray", card="yellow")
     assert _labels(_act("leo", "Pass", landing_pos=[40, 30], receiver="rex"), language="zh-CN") == ["LEO 传给 REX"]
     assert _labels(_act("cub", "Tackle", "foul", fouled_player="hook"), restart, language="zh-CN") == ["CUB 对 HOOK 犯规 🟨 黄牌，RAY 主罚任意球"]
+
+
+def test_advantage_is_told_and_so_is_what_became_of_it():
+    foul = _act("cub", "Tackle", "foul", fouled_player="hook", advantage="played")
+    back = _act("system", "Hold", foul=True, offender_id="cub", victim="hook", advantage="called_back", restart_type="free_kick_foul", restart_team="team_b", kicker_id="ray", card=None)
+    late = _act("system", "Hold", cards=[{"player": "cub", "card": "yellow", "sent_off": False}])
+    assert _labels(foul) == ["ADVANTAGE: foul by CUB on HOOK, play goes on"]
+    assert _labels(back)[0].startswith("NO ADVANTAGE, called back") and "FOUL by CUB on HOOK" in _labels(back)[0]
+    assert _labels(late) == ["CARD for an earlier foul: CUB"]
+    assert _labels(foul, language="zh-CN") == ["有利进攻：CUB 对 HOOK 犯规，比赛继续"]
