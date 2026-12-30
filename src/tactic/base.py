@@ -1769,7 +1769,7 @@ def decide(game_state, player_state, history):
                 s -= 2.0        # not the same way as somebody who is nearer
         if alone and ba > 0.3:
             s += 1.5            # nobody else keeps their line stretched on this side
-        s += (4.0 if T["runner"] > 0.0 else 1.0) * pins(t) * 0.5 ** busy
+        s += (4.0 if T["runner"] > 0.0 or line == "ST" else 1.0) * pins(t) * 0.5 ** busy
         if adv(t) > ba - 0.02 > adv(pos):
             s -= 2.5 * short_   # and who is back if we lose it?
         return s
@@ -1784,11 +1784,15 @@ def decide(game_state, player_state, history):
                     best, bs = t, s
         return bs, best
 
+    # Where their line will be in a second: he does not run after it, he moves with it.
+    two_last = sorted([(-adv(o["position"]), o["velocity"][0] * d) for o in opps if o["role"] != "GK"])[:2]
+    shoulder = max(ba, min(off - 0.006, edge + 0.6 * look * sum([v for z, v in two_last]) / 2.0 / W)) if len(two_last) > 1 and edge > ba else edge
+
     def moves_with(what):
         """What a place belongs to and moves with: his team, their last line, the gap between their lines."""
         if what in ("place", "stay back"):
             return home
-        return at(edge, cy) if what == "last line" else at(0.45 * last_ + 0.55 * mid_, cy) if what == "between" else None
+        return at(shoulder, cy) if what == "last line" else at(0.45 * last_ + 0.55 * mid_, cy) if what == "between" else None
 
     # Time to think again? A new man on the ball, or a while has passed. A run is not given up for that.
     running = MEM[26] in ("behind", "past him", "into the gap", "on", "come short") and tick < MEM[27]
@@ -1848,10 +1852,10 @@ def decide(game_state, player_state, history):
         if (stands_in or quiet) and asked is None:
             pass        # he holds the fort, or gets his breath back
         else:
-            if T["runner"] > 0.0 and T["forward"] > -0.05 and ba > 0.12:
+            if (T["runner"] > 0.0 or line in ("ST", "WG")) and T["forward"] > -0.05 and ba > 0.12:
                 # On the shoulder of the last man, in the gap between two of them, where he is in both their eyes and in neither's arms.
-                spots = [at(edge, pos[1] + k) for k in (-10.0, -5.0, 0.0, 5.0, 10.0)] + [at(edge, y)]
-                worth, t = best_of([t for t in spots if abs(t[1] - y) < 14.0 * T["roam"]], at(edge, y), 0.12, 14.0)
+                spots = [at(shoulder, pos[1] + k) for k in (-10.0, -5.0, 0.0, 5.0, 10.0)] + [at(shoulder, y)]
+                worth, t = best_of([t for t in spots if abs(t[1] - y) < 14.0 * T["roam"]], at(shoulder, y), 0.12, 14.0)
                 could["last line"] = (worth + (4.0 + 4.0 * T["behind"]) * {"ST": 1.0, "WG": 0.8, "AM": 0.3}.get(line, 0.5) * 0.45 ** busy - 1.0, t)
             if asked is not None and not (near_goal and ba > 0.72) and not (breaks and calm > 2.0):
                 # Show for the ball: close to him, each at another angle, or a few steps towards him, away from the marker.
@@ -1977,8 +1981,8 @@ def decide(game_state, player_state, history):
         for k in sorted(could):
             n += 1
             draw = scatter((tick // 30) * 7919 + idx * 104729 + n * 1299709)
-            if k == "place" or draw < 0.7 * lapse and k != MEM[26]:
-                continue
+            if k == "place" or draw < 0.7 * lapse and k != MEM[26] and k != {"ST": "last line", "WG": "last line", "AM": "between"}.get(line):
+                continue        # what his role is there for he never forgets
             s = could[k][0] + (2.5 if k == MEM[26] else 0.0) + (2.0 + 6.0 * lapse) * (scatter(int(1e6 * draw)) - 0.5)
             if s > bs and not (asleep and k != MEM[26]):
                 best, bs = k, s
@@ -2020,7 +2024,7 @@ def decide(game_state, player_state, history):
     if does == "last line" and not (breaks and late > 0.0) and abs(late) > 0.02 and not quiet:
         # He moves with their line, and hurries when nobody else is there: they step out if he is late.
         HASTE[0] = max(HASTE[0], 0.5 if forwards and busy > 0.5 else 0.72)
-        return run(spot, min(HASTE[0], 0.36 + 2.0 * abs(late)))
+        return run(spot, min(HASTE[0], 0.4 + 2.5 * abs(late)))
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):
             return go(spot, 1.0 if line in ("ST", "WG", "AM") else 0.9)
