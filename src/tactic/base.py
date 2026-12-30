@@ -1872,7 +1872,10 @@ def decide(game_state, player_state, history):
                     close = 3.0     # two against one
                 if chase:
                     close = 2.5     # hunting it back at once: both on him
-                return run((to_[0] - d * close, to_[1] + (gy - to_[1]) * 0.18), 0.95 if chase and mine > 4.0 or mine > 9 and ba < 0.35 else 0.6)
+                spot = (to_[0] - d * close, to_[1] + (gy - to_[1]) * 0.18)
+                quick_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5 if their_ball else 5.0
+                # Near them, he moves as they move; only to get there he runs.
+                return run(spot, 0.95 if chase and mine > 4.0 or mine > 9 and ba < 0.35 else max(0.2, min(0.75, (0.7 * quick_ + 0.7 * dist(pos, spot)) / top(player_state))))
             if rank < T["hunters"] + (2 if chase else 0) and line not in ("CB",) and mine < (25.0 if chase else 18.0):
                 # one more: he closes the side the ball could go to
                 turn = 1.0 if pos[1] > cp[1] else -1.0
@@ -2012,11 +2015,11 @@ def decide(game_state, player_state, history):
         if job != "home" and job in jobs and not asleep:
             worth, spot, way = jobs[job]
             m = dist(pos, spot)
-            if m < 0.8:
-                return Hold()
+            serious = 1.0 if chase and way < 22.0 else min(1.0, worth / 0.03)
+            if m < 0.8 or m < 2.6 - 1.8 * serious and way > 12.0:
+                return go(spot, 0.15) if m > 1.5 else Hold()        # near enough: he does not follow every step of a man who cannot be played yet
             # He is there when the ball can be there, no sooner; the more it matters the less he leaves to chance.
             soon_ = max(6.0, (way / 1.5 + 3.0) * (0.6 if chase else 1.0))
-            serious = 1.0 if chase and way < 22.0 else min(1.0, worth / 0.03)
             return go(spot, max(0.18, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.1) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
         # His place in the team.
         late = (adv(pos) - adv(home)) * W
