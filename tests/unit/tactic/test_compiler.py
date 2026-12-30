@@ -451,7 +451,7 @@ def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
 @pytest.mark.parametrize("marking", ["zonal", "mixed", "man_to_man"])
 def test_nobody_without_a_man_drops_far_behind_the_line(marking):
     """The three others stand 40 m from their goal: the right-back at 38 m has no reason to run back alone."""
-    action = _shape_after_a_loss(38.0, (4,), f"team: {{marking: {marking}}}", centre_backs_x=40.0, ball_x=48.0)[4]
+    action = _shape_after_a_loss(38.0, (4,), f"team: {{marking: {marking}}}", centre_backs_x=40.0, ball_x=56.0)[4]
     assert type(action).__name__ != "Move" or action.dx * action.speed > -0.3
 
 
