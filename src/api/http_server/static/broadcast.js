@@ -42,6 +42,59 @@
     return goals;
   }
 
+  // ── What is shown again ───────────────────────────────────────────
+  // Ticks: a replay starts this long before the shot and is over this long after the event.
+  const LEAD = 26, REST = { goal: 7, save: 9, frame: 9 };
+
+  /** What a broadcast shows again: { kind, tick, shot, from, to, show, side, at }.
+      `show` is the tick after which it is shown: when the scorer has celebrated, or when play has stopped after
+      a save or a shot against the frame; if play goes on, there is no time for it. `side`: 0 for the goal on the left,
+      1 for the right; `at`: where the shot came from. At most one in half a minute that is no goal. */
+  function replaysOf(ticks, length) {
+    const found = [], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const jump = (i) => i <= 0 || i >= ticks.length || ticks[i].tick !== ticks[i - 1].tick + 1
+      || !ticks[i].ball_position || !ticks[i - 1].ball_position || far(ticks[i].ball_position, ticks[i - 1].ball_position) > 6;
+    let shot = null;
+    ticks.forEach((t, i) => {
+      for (const a of t.actions || []) {
+        const d = a.details || {};
+        if (a.action === 'Shoot' && a.result !== 'cooldown_blocked') shot = { i, xg: d.xg };
+        const kind = d.goal_scored ? 'goal' : d.goal_frame ? 'frame'
+          : d.goalkeeper_save === 'success' || d.goalkeeper_save === 'blocked' ? 'save' : null;
+        if (!kind || !t.ball_position || found.some((r) => r.i === i)) continue;
+        // A shot from far away that the goalkeeper picks up is not worth it.
+        if (kind === 'save' && !(shot && (shot.xg === undefined || shot.xg >= 0.06))) continue;
+        const began = shot && i - shot.i < 40 ? shot.i : i - 8;
+        let from = i, to = i, show = i;
+        while (from > began - LEAD && !jump(from)) from--;
+        while (to < i + REST[kind] && !jump(to + 1)) to++;
+        if (began - from < 5) continue;       // a restart right before it, or an old recording that does not show the shot
+        const next = (last, stop) => { while (show < i + last && !jump(show + 1) && !(stop && stop(ticks[show]))) show++; };
+        if (kind === 'goal') next(30);
+        else {
+          let over = d.goalkeeper_save === 'success';
+          next(over ? 14 : 45, over ? null : (now) => (over = (now.actions || []).some((b) => (b.details || {}).restart_type)));
+          if (!over) continue;
+          if (d.goalkeeper_save !== 'success') { const stop = show; while (show < stop + 14 && !jump(show + 1)) show++; }
+        }
+        found.push({ kind, i, tick: t.tick, shot: ticks[began].tick, from: ticks[from].tick, to: ticks[to].tick, show: ticks[show].tick,
+          side: t.ball_position[0] < length / 2 ? 0 : 1, at: ticks[began].ball_position.slice() });
+      }
+    });
+    // Goals always; anything else only when no goal follows at once, and not one after the other.
+    const chosen = [];
+    for (const { i, ...r } of found) {
+      const goalSoon = found.some((o) => o.kind === 'goal' && o.tick > r.tick && o.tick <= r.show + 60);
+      if (r.kind === 'goal' || !goalSoon && !(chosen.length && r.tick < chosen[chosen.length - 1].show + 300)) chosen.push(r);
+    }
+    return chosen;
+  }
+
+  /** How fast it runs at a tick, 1 being the speed of the match: slower and slower until the shot. */
+  function replayPace(replay, tick) {
+    return 0.8 - 0.42 * Math.max(0, Math.min(1, (tick - replay.shot + 12) / 10));
+  }
+
   const AFTER = {
     half_time: 'half_time', full_time: 'full_time', et_first_half: 'extra_time', et_half_time: 'half_time',
     et_second_half: 'extra_time', et_full_time: 'full_time', shootout: 'shootout',
@@ -213,5 +266,5 @@
     host.append(field, foot);
   }
 
-  window.Broadcast = { goalsOf, periodAt, formationOf, caption, changes, dismissals, lineup };
+  window.Broadcast = { goalsOf, replaysOf, replayPace, periodAt, formationOf, caption, changes, dismissals, lineup };
 }());

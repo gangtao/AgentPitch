@@ -22,6 +22,16 @@ window.Pitch3D = (function () {
   };
   const DEFAULT_PRESET = "tv";
 
+  // Where a replay is filmed from: { eye, side }, in metres. From behind the goal, over the net, on the side the shot
+  // did not come from; or low from the near touchline, level with the edge of the box.
+  function angleOf(replay, field) {
+    const goal = replay.side ? field.width : 0, out = replay.side ? 1 : -1, mid = field.height / 2;
+    const behind = Math.abs(goal - replay.at[0]) > 15 || replay.tick % 2 === 0;
+    const away = replay.at[1] > mid ? -1 : 1;
+    return behind ? { kind: "behind", side: replay.side, eye: [goal + out * 13, mid + away * 5, 4.6] }
+      : { kind: "side", side: replay.side, eye: [goal - out * Math.min(17, field.width * 0.2), field.height + 5, 2.3] };
+  }
+
   function create() {
     let preset = DEFAULT_PRESET;
     let view = { ...PRESETS[preset] };
@@ -29,6 +39,7 @@ window.Pitch3D = (function () {
     let pan = [0, 0], play = null;    // how fast that point moves; the ball: where, how fast, when
     let cam = null;
     const stage = window.Scene3D.create();
+    let works = false;                // a picture came out of it
     let sharp = 1, slow = 0, fast = 0;          // points of the picture per point of the screen; frames in a row that came late or early
 
     // A computer without a fast graphics card gets a coarser picture instead of a slide show. It becomes
@@ -46,6 +57,30 @@ window.Pitch3D = (function () {
       preset = name;
       view = { ...PRESETS[name] };
       focus = null;
+    }
+
+    // While a replay runs, the camera stands at `angle` (see angleOf); null: back to where it was.
+    let angle = null, look = null, before = null;
+    function film(next) {
+      if (next && !angle) before = { focus, pan, play };
+      if (!next && angle) ({ focus, pan, play } = before);
+      angle = next; look = null;
+    }
+
+    // Fixed on its place it turns after the ball, keeps the goal in mind and zooms with what there is to see.
+    function aimReplay(scene, w, h) {
+      const { ball, field } = scene, time = scene.time || 0, { eye } = angle;
+      const goal = [angle.side ? field.width : 0, field.height / 2], far = Math.hypot(ball.x - goal[0], ball.y - goal[1]);
+      const want = [ball.x + (goal[0] - ball.x) * 0.3, ball.y + (goal[1] - ball.y) * 0.3, 1.5 + ball.z * 0.4];
+      const away = Math.hypot(want[0] - eye[0], want[1] - eye[1]);
+      // How many metres the picture shows across, there where it looks; from behind both posts stay in it.
+      want.push(Math.max(angle.kind === "behind" ? Math.min(20, 9.5 * away / Math.max(1, Math.abs(goal[0] - eye[0]))) : 0, Math.min(22, 10 + 0.45 * far)));
+      const ease = look ? 1 - Math.exp(-4.5 * Math.max(0, Math.min(0.3, time - look.time))) : 1;
+      look = { time, at: want.map((v, i) => (look ? look.at[i] + (v - look.at[i]) * ease : v)) };
+      const f = look.at.slice(0, 3).map((v, i) => v - eye[i]), len = Math.hypot(...f), flat = Math.hypot(f[0], f[1]) / len;
+      for (const i of [0, 1, 2]) f[i] /= len;
+      cam = { eye, f, right: [-f[1] / flat, f[0] / flat, 0], up: [-f[0] * f[2] / flat, -f[1] * f[2] / flat, flat], w, h,
+        zoom: Math.min(w, h * 1.5) * len / look.at[3], focus: look.at.slice(0, 2), reach: 26 };
     }
 
     function orbit(dx, dy) {
@@ -285,13 +320,17 @@ window.Pitch3D = (function () {
     }
 
     function render(ctx, w, h, scene) {
-      aim(scene, w, h);
+      if (angle) aimReplay(scene, w, h); else aim(scene, w, h);
       labels = [];
       ctx.save();
       ctx.lineJoin = "round";
-      cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus; cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
+      if (!angle) cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus;
+      if (!angle) cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
       pace(scene.dt);
+      // Nobody stands in front of a low camera.
+      if (angle) scene = { ...scene, players: scene.players.filter((p) => Math.hypot(p.x - cam.eye[0], p.y - cam.eye[1]) > 9) };
       const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * sharp), Math.round(ctx.canvas.height * sharp));
+      works = !!picture;
       if (!picture) {
         ctx.fillStyle = "#16211b"; ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#e8edf1"; ctx.font = "500 14px 'Space Grotesk', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -300,6 +339,8 @@ window.Pitch3D = (function () {
         return;
       }
       ctx.drawImage(picture, 0, 0, w, h);
+      radarWindow = null;
+      if (angle) { ctx.restore(); return; }        // nothing is written over a replay
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
@@ -319,14 +360,13 @@ window.Pitch3D = (function () {
           ctx.fillText(text, p[0] + 9, p[1]);
         }
       }
-      radarWindow = null;
       if (scene.radar) drawRadar(ctx, w, h, scene);
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, radarHit, radarMove, project, get preset() { return preset; } };
+    return { render, orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; } };
   }
 
 
-  return { create, PRESETS, DEFAULT_PRESET };
+  return { create, angleOf, PRESETS, DEFAULT_PRESET };
 })();

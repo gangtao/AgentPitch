@@ -631,7 +631,7 @@ window.Scene3D = (function () {
       } else if (kind == 5) {
         vec2 q = vAt.xy / 0.13, f = fwidth(q), d = abs(fract(q) - 0.5);
         vec2 thread = clamp((d - 0.5 + 0.075) / f + 0.5, 0.0, 1.0) * min(vec2(1.0), 0.16 / f + 0.12);
-        alpha = max(thread.x, thread.y) * 0.85; c = vec3(1.25);
+        alpha = max(thread.x, thread.y) * mix(0.5, 0.85, smoothstep(9.0, 28.0, away)); c = vec3(1.25);      // looked through from close by
       } else if (kind == 7) {
         // One colour for each piece: red, green and blue in 64 steps each, or a team's when negative
         int whole = int(vAt.x + 0.5); vec3 own = vec3(whole >> 12, (whole >> 6) & 63, whole & 63) / 63.0;
