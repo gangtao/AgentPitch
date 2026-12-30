@@ -1147,7 +1147,7 @@ class ActionResolutionEngine:
         spot = walk["spot"]
         ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
         kind = (self._restart or {}).get("type")
-        steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS       # not when it is taken quickly
+        steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS and (kind == "penalty" or walk["wait"] > set_pieces.FREE_KICK_TICKS)       # in midfield he just plays it
         if steps_back and ready - tick > RUN_UP_TICKS:
             side = "team_b" if taker["team"] == "team_a" else "team_a"
             goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
@@ -1280,9 +1280,10 @@ class ActionResolutionEngine:
         self._pending_kick = (kicker_id, tick)
 
     def _dead_ball_wait(self, restart_type: str) -> int:
-        """Ticks until a ball that went out is played again: at corners the tall players come forward."""
+        """Ticks until a ball that went out is played again: at corners the tall players come forward, before a goal kick both teams move up."""
         ticks = int(self._sim_float("ball_out_ticks", 15))
-        return max(ticks, set_pieces.CORNER_TICKS) if restart_type == "corner_kick" and ticks else ticks
+        least = {"corner_kick": set_pieces.CORNER_TICKS, "goal_kick": set_pieces.GOAL_KICK_TICKS}.get(restart_type, 0)
+        return max(ticks, least) if ticks else ticks
 
     def _advance_restart_walk(self, tick: int) -> None:
         """After movement: give the taker the ball once they reach it."""
@@ -2032,7 +2033,7 @@ class ActionResolutionEngine:
         radius = self._free_kick_exclusion_radius()
         wait = 0
         if self._live_set_pieces():
-            wait = set_pieces.QUICK_FREE_KICK_TICKS
+            wait = set_pieces.FREE_KICK_TICKS
             goal_x = field[f"{fouling_team}_goal_x"]
             goal_y = (field["goal_top"] + field["goal_bottom"]) / 2.0
             if math.dist(restart_spot, (goal_x, goal_y)) <= set_pieces.SET_PIECE_RANGE:
@@ -2772,8 +2773,8 @@ class ActionResolutionEngine:
         self._last_ball_action_pid = None
 
         kicker_id = self._select_restarter(receiving_team, restart_spot, exclude_role="GK")
-        self._begin_restart(kicker_id, restart_spot, receiving_team, tick,
-                            exclusion_radius=self._free_kick_exclusion_radius())
+        self._begin_restart(kicker_id, restart_spot, receiving_team, tick, exclusion_radius=self._free_kick_exclusion_radius(),
+                            wait=set_pieces.FREE_KICK_TICKS if self._live_set_pieces() else 0)
 
         ball_physics_records["system"] = {
             "offside": True,
