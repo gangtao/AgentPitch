@@ -77,11 +77,18 @@ PASS_ERROR_REFERENCE = 25.0
 KICK_CONTRAST = 1.2
 KICK_ERROR = 1.8
 PASS_WORST = 2.2
+# The same for shots: the error of a perfect shooter, and what a man without any gift for it adds.
+SHOT_ERROR, SHOT_ERROR_POOR = 0.45, 1.1
 
 
 def kick_spread(skill: float) -> float:
     """How far a kick goes astray for this rating: 0 for a perfect one."""
     return KICK_ERROR * max(0.0, 1.0 - skill / 20.0) ** KICK_CONTRAST
+
+
+def shot_spread(skill: float) -> float:
+    """How far a shot goes astray: hit with all he has, it is never as sure as a pass, not even from the best."""
+    return SHOT_ERROR + SHOT_ERROR_POOR * max(0.0, 1.0 - skill / 20.0) ** KICK_CONTRAST
 
 
 def pass_miss(draw: float) -> float:
@@ -1553,7 +1560,7 @@ class ActionResolutionEngine:
         # deviation. Pass and Shoot use their specialised effective skill;
         # fall back is identical to the prior behaviour.
         pass_spread = max(0.0, 1.0 - pass_eff_skill / 20.0) ** 0.7
-        shot_spread = kick_spread(self._shooting_skill(passer, snap))
+        shot_error = shot_spread(self._shooting_skill(passer, snap))
 
         if isinstance(action, (Pass, Clear)):
             self._last_shot_distance = None
@@ -1611,7 +1618,7 @@ class ActionResolutionEngine:
             return {current_carrier: record}
 
         else:  # Shoot
-            aim = self._aim_shot(passer, snap, action, shot_spread, tick)
+            aim = self._aim_shot(passer, snap, action, shot_error, tick)
             self.gsm.transfer_possession(current_carrier, None)
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
@@ -2583,7 +2590,7 @@ class ActionResolutionEngine:
         self._last_ball_action_pid = pid
         self._offside_pids_at_pass.clear()
         self.gsm.record_action_cooldown(pid, tick)
-        spread = max(FIRST_TIME_LEAST, kick_spread(self._shooting_skill(player, snap))) * outcome["harder"]
+        spread = max(FIRST_TIME_LEAST, shot_spread(self._shooting_skill(player, snap))) * outcome["harder"]
         aim = self._aim_shot(player, snap, shot, spread, tick)
         launch = self.physics.shot_velocity(player, aim["heading"], shot, aim["spread"], tick)
         self.physics.launch(pid, self.physics.from_height(launch, outcome["contact"], aim["distance"]), tick)

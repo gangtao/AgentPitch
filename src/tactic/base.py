@@ -612,9 +612,21 @@ def decide(game_state, player_state, history):
 
     def shot():
         r = dist(pos, (opp_x, gy))
-        corner = 2.1 if near_side() else -2.1
-        ang = 57.3 * corner / max(6.0, abs(opp_x - pos[0]))
-        return set_for(Shoot(angle=max(-20.0, min(20.0, ang)), power=17 if r > 11 else 14, height=0.5 if r < 14 else 1.1), 4.5)
+        far_ = (1.0 if near_side() else -1.0) * beside(r)
+        ang = 57.3 * far_ / max(6.0, abs(opp_x - pos[0]))
+        # Low into the corner; who can place it lifts it over the keeper's hands now and then.
+        high = player_state["shooting"] > 14 and dice(925) < 0.05 * (player_state["shooting"] - 14)
+        return set_for(Shoot(angle=max(-20.0, min(20.0, ang)), power=17 if r > 11 else 14, height=1.7 if high else 0.4 if r < 14 else 0.6), 4.5)
+
+    def beside(r):
+        """How far from the middle of the goal he aims from `r` metres: near the post who can place a shot, a safe metre inside who cannot.
+
+        He knows his foot. Who has little composure takes the safe side, or forgets how hard it is.
+        """
+        foot = (2.0 * player_state["shooting"] + player_state["skill"]) / 3.0
+        astray = 0.085 * r * (0.45 + 1.1 * max(0.0, 1.0 - foot / 20.0) ** 1.2) * (1.0 + 0.4 * max(0.0, 1.0 - press_me / 3.0))
+        nerves = 0.05 * max(0.0, 15.0 - player_state.get("composure", player_state["skill"])) * (2.0 * dice(926) - 1.0)
+        return max(0.6, min(3.25, 3.45 - astray + nerves))
 
     def near_side():
         # aim away from the keeper
