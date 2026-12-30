@@ -71,7 +71,7 @@ _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 @lru_cache(maxsize=1024)
 def _described(path: Path, _changed: int) -> dict:
-    """Formation and first line of the description in a described tactic."""
+    """What it calls itself, formation and first line of the description of a described tactic."""
     try:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
     except (OSError, ValueError, yaml.YAMLError):
@@ -80,19 +80,24 @@ def _described(path: Path, _changed: int) -> dict:
         return {}
     # "auto", like no formation at all, leaves the places to the roles in the squad
     formation, text = str(data.get("formation") or "auto"), str(data.get("description") or "").strip()
-    return {"formation": formation, "description": text.splitlines()[0][:300] if text else ""}
+    return {"title": " ".join(str(data.get("name") or "").split())[:120],
+            "formation": formation, "description": text.splitlines()[0][:300] if text else ""}
+
+
+def strategy_titles(data_home: Path | str) -> dict[str, str]:
+    """name → what the tactic calls itself, for all described tactics; people read that instead of the file name."""
+    out = {}
+    for path in sorted(library_dir(data_home).glob(f"*{DESCRIBED}")):
+        try:
+            out[path.stem] = _described(path, path.stat().st_mtime_ns).get("title", "")
+        except OSError:
+            continue
+    return {name: title for name, title in out.items() if title}
 
 
 def strategy_title(data_home: Path | str, name: str) -> str:
     """What a described tactic calls itself; '' for code or without a name."""
-    path = strategy_file(data_home, name)
-    if path is None or path.suffix != DESCRIBED:
-        return ""
-    try:
-        title = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER).get("name")
-    except (OSError, ValueError, AttributeError, yaml.YAMLError):
-        return ""
-    return " ".join(str(title or "").split())[:120]
+    return about_strategy(data_home, name).get("title", "")
 
 
 @lru_cache(maxsize=1024)
@@ -118,7 +123,7 @@ def squad_names(data_home: Path | str) -> dict[str, tuple[str, frozenset]]:
 
 def about_strategy(data_home: Path | str, name: str | None) -> dict:
     """What people want to know about the strategy of a team before a match: {} for code or
-    a missing strategy, {"formation", "description"} for a described tactic."""
+    a missing strategy, {"title", "formation", "description"} for a described tactic."""
     path = strategy_file(data_home, name) if name else None
     if path is None or path.suffix != DESCRIBED:
         return {}

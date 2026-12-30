@@ -146,6 +146,28 @@
   width: 100%;
 }
 
+/* The game rules: what it is and does, the value, and what is usual */
+.rules { margin: 0 0 8px; }
+.rules h3, .rules-fine { margin: 26px 0 6px; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.rules-fine + .page-intro { margin-bottom: 10px; }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) 190px 112px; align-items: center; gap: 4px 20px; padding: 11px 0 12px; border-top: 1px solid var(--line); }
+.rule-text label { font-size: 15px; font-weight: 600; color: var(--ink); }
+.rule-text p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-dim); }
+.rule-value { display: flex; align-items: center; gap: 10px; }
+.rule .ipt-num { flex: none; width: 92px; height: 34px; }
+.rule .unit-label { white-space: nowrap; }
+.rule-switch { display: grid; place-items: center start; width: 44px; height: 34px; cursor: pointer; }
+.rule-switch .ipt-check { width: 20px; height: 20px; }
+.rule-usual { justify-self: end; font-size: 13px; text-align: right; }
+.rule-usual:disabled { color: var(--ink-dimer); text-decoration: none; cursor: default; }
+.rule.is-own .rule-text label::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: var(--a); }
+details.rules { margin: 0; border-top: 1px solid var(--line-2); }
+details.rules > summary { display: flex; align-items: baseline; gap: 14px; padding: 13px 0; font-size: 15px; cursor: pointer; }
+details.rules > summary::before { content: "▸"; color: var(--ink-dim); }
+details.rules[open] > summary::before { content: "▾"; }
+details.rules .rule { padding-left: 24px; }
+.rules-changed { color: var(--a); font-size: 13px; }
+
 /* Storage tab read-only display */
 .storage-tab-form .readonly-value {
   font-size: 13px;
@@ -419,6 +441,9 @@
   .config-action-row { padding: 0 14px; }
   .config-tab-strip .tab { padding: 0 6px; white-space: nowrap; }
   .config-action-row .btn { padding: 8px 12px; white-space: nowrap; }
+  .rule { grid-template-columns: minmax(0, 1fr) auto; }
+  .rule-text, .rule .field-error { grid-column: 1 / -1; }
+  details.rules .rule { padding-left: 0; }
   .form-field-row { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 14px; }
   .form-field-row .unit-label { grid-column: 1 / -1; }
   .form-field-row .unit-label:empty { display: none; }

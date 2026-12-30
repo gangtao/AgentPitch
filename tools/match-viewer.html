@@ -162,6 +162,7 @@
     }
 
     /* What a page is for, where its name does not say it */
+    .page-intro a, .field-help a { color: var(--a); }
     .page-intro { max-width: 640px; margin: 0 0 20px; color: var(--ink-dim); font-size: 15px; line-height: 1.5; }
 
     /* Bordered form section (used to group related rows — e.g. an LLM provider) */
@@ -2082,6 +2083,7 @@ var AP_LANGUAGES = {"en":{"bug.extra_time":"Extra time","bug.first_half":"1st ha
   const LANGUAGES = root.AP_LANGUAGES || { en: {} };
   const KEY = 'agentpitch.language';
   let names = root.AP_NAMES || {};
+  const titles = { ...root.AP_TITLES };       // file name of a described tactic → what it calls itself
 
   const wished = () => (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
   const stored = () => { try { return root.localStorage.getItem(KEY); } catch { return null; } };
@@ -2135,8 +2137,8 @@ var AP_LANGUAGES = {"en":{"bug.extra_time":"Extra time","bug.first_half":"1st ha
     return { Home: or('common.home', original), Away: or('common.away', original) }[original] || text(original);
   }
   const player = (original, teamName) => own().players?.[String(teamName ?? '').replace(/ \(.*\)$/, '')]?.[original] ?? original;
-  /** { name, description, notes } of a strategy that came with a pack; empty without a translation. */
-  const strategy = (name) => own().strategies?.[name] || {};
+  /** { name, description, notes } of a strategy: translated by its pack, or the name it gives itself. */
+  const strategy = (name) => ({ ...(titles[name] && { name: titles[name] }), ...own().strategies?.[name] });
 
   /** Put the texts into the elements that name one. */
   function apply(from = root.document) {
@@ -2166,6 +2168,7 @@ var AP_LANGUAGES = {"en":{"bug.extra_time":"Extra time","bug.first_half":"1st ha
     get code() { return code; },
     /** [code, name in its own language] of every language there is. */
     all: () => Object.entries(LANGUAGES).map(([c, texts]) => [c, texts['language.name'] || c]),
+    know: (more) => { Object.assign(titles, more); },
     setNames: (translated) => { names = translated || {}; },
   };
   if (root.document?.body) apply();
@@ -9213,7 +9216,7 @@ function ingestRosters(teams) {
 function _strategyText(s) {
   if (!s || !s.name || s.name === "unknown") return "";
   const byHand = !s.model || s.provider === "pack" || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
-  const name = Lang.strategy(s.name).name || Lang.text(s.name);
+  const name = Lang.strategy(s.name).name || s.title || Lang.text(s.name);
   return byHand ? name : `${name} · ${s.model}`;
 }
 

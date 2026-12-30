@@ -14,6 +14,7 @@ export async function loadLibrary() {
     return response.json();
   };
   const [{ teams, tactics }, { packs }] = await Promise.all([get('/api/config/teams'), get('/api/packs')]);
+  Lang.know(Object.fromEntries(Object.values(tactics).filter((t) => t.title).map((t) => [t.strategy, t.title])));
   // A team can be in the pack of its club and in that of its league: the larger one names the group.
   const packOf = (slug) => packs.filter((p) => p.teams.includes(slug)).sort((a, b) => b.teams.length - a.teams.length)[0]?.name || '';
   library = {

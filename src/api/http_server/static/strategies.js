@@ -118,6 +118,7 @@ async function loadStrategies() {
     }
 
     strategiesData = await response.json();
+    Lang.know(Object.fromEntries(strategiesData.filter((s) => s.title).map((s) => [s.name, s.title])));
     renderStrategiesList();
 
   } catch (error) {
@@ -241,7 +242,7 @@ function renderEditorSubView(strategyName) {
   currentStrategyName = strategyName;
 
   hideListViewContainer();
-  updateSubtitle(`${tr('page.strategies')} · ${strategyName}`);
+  updateSubtitle(`${tr('page.strategies')} · ${displayName(strategyName)}`);
 
   // Load strategy data and render editor
   loadStrategyForEditor(strategyName);
@@ -259,6 +260,7 @@ async function loadStrategyForEditor(strategyName) {
     }
 
     editorData = await response.json();
+    if (editorData.title) Lang.know({ [strategyName]: editorData.title });
     await loadLibrary().catch((error) => console.error('[strategies.js] teams:', error));   // names of packs
     editorData.language = editorData.language || (editorData.meta && editorData.meta.language) || 'python';
     lastSavedSource = editorData.source;

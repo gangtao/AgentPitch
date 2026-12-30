@@ -1,6 +1,6 @@
-// Agent Pitch — Config Game Tab Module
-// Implements the Game tab form with 5 sections and ~25 fields
-// Phase 3b scope: Game tab implementation
+// Agent Pitch — the game rules (Play → Setup → Game rules)
+// What a person wants to decide stands open, in words; the numbers behind it are folded in groups. Every
+// value says what is usual and can go back to it. Length, pitch and seed belong to the match configs.
 
 // ── State ───────────────────────────────────────────────────────
 let rootElement = null;
@@ -9,131 +9,96 @@ let currentValues = {};
 let isDirty = false;
 let isValid = true;
 
-// Field definitions with validation constraints (mirroring GameConfig Pydantic model)
+// The groups with their fields. `unit`: rules.unit.*, a share is also shown in percent; `fine`: folded.
+// Limits as in the GameConfig model.
 const GAME_FIELDS = {
-  // ── A. Match defaults ──
-  match_defaults: {
-    title: 'rules.match',
-    fields: [
-      { key: 'tick_rate', min: 1, max: 60 },
-      { key: 'duration_minutes', min: 1, max: 120 },
-      { key: 'field_width', min: 0.1, max: 200 },
-      { key: 'field_height', min: 0.1, max: 120 },
-      { key: 'goal_height', min: 0.1, max: 12 },
-      { key: 'default_seed', min: -2147483648, max: 2147483647 }
-    ]
-  },
-
-  // ── B. Action mechanics ──
-  action_mechanics: {
-    title: 'rules.actions',
-    fields: [
-      { key: 'action_cooldown_ticks', min: 0, max: 100 },
-      { key: 'pickup_cooldown_ticks', min: 0, max: 100 },
-      { key: 'pass_max_deviation', min: 0, max: 30 },
-      { key: 'shot_max_angle', min: 0, max: 1, step: 0.01 },
-      { key: 'duel_contrast', min: 0, max: 8, step: 0.1 },
-      { key: 'tackle_clean_share', min: 0, max: 1, step: 0.01 },
-      { key: 'tackle_blocked_floor', min: 0, max: 1, step: 0.01 },
-      { key: 'tackle_block_speed_min', min: 0, max: 10, step: 0.1 },
-      { key: 'tackle_block_speed_max', min: 0, max: 10, step: 0.1 },
-      { key: 'tackle_range', min: 0, max: 10 }
-    ]
-  },
-
-  // ── C. Goalkeeper / ball physics ──
-  gk_ball_physics: {
-    title: 'rules.keeper',
-    fields: [
-      { key: 'gk_caught_share', min: 0, max: 1, step: 0.01 },
-      { key: 'gk_block_speed_factor', min: 0, max: 1, step: 0.01 },
-      { key: 'ball_control_range_gk', min: 0, max: 5 },
-      { key: 'ball_control_range_outfield', min: 0, max: 5 },
-    ]
-  },
-
-  // ── D. Stamina / health ──
-  stamina_health: {
-    title: 'rules.stamina',
-    fields: [
-      { key: 'health_max', min: 0.1, max: 1000 },
-      { key: 'health_drain_factor', min: 0, max: 10 },
-      { key: 'health_floor', min: 0, max: 1, step: 0.01 }
-    ]
-  },
-
-  // ── E. Match-flow timing ──
-  match_flow_timing: {
-    title: 'rules.timing',
-    fields: [
-      { key: 'goal_reset_ticks', min: 0, max: 300 },
-      { key: 'half_time_pause_ticks', min: 0, max: 300 },
-      { key: 'reference_minutes', min: 0, max: 120, step: 1 },
-      { key: 'goals_level', min: 0.1, max: 5, step: 0.1 },
-      { key: 'min_player_separation', min: 0, max: 5, step: 0.05 }
-    ]
-  },
-
-  // ── F. Match rules (issue #31) ──
-  match_rules: {
+  game: {
     title: 'rules.rules',
     fields: [
-      {
-        key: 'offside_enabled',
-        type: 'checkbox'
-      },
+      { key: 'offside_enabled', type: 'checkbox' },
       { key: 'fouls_enabled', type: 'checkbox' },
-      { key: 'tackle_foul_base', min: 0, max: 1, step: 0.01 },
-      { key: 'beaten_foul_base', min: 0, max: 1, step: 0.01 },
-      { key: 'foul_yellow_share', min: 0, max: 1, step: 0.01 },
-      { key: 'foul_red_share', min: 0, max: 1, step: 0.001 }
-    ]
-  },
-
-  // ── G. Realism (issue #30) ──
-  realism: {
-    title: 'rules.realism',
-    fields: [
-      { key: 'restart_walk_in_enabled', type: 'checkbox' },
-      { key: 'crossbar_height', min: 1.5, max: 4, step: 0.01 },
-      { key: 'ball_bounce', min: 0, max: 0.95, step: 0.01 },
-      { key: 'ball_rolling_resistance', min: 0.1, max: 5, step: 0.1 },
       { key: 'headers_enabled', type: 'checkbox' },
-      { key: 'carry_slowdown', min: 0, max: 2, step: 0.1 },
-      { key: 'carry_risk', min: 0, max: 2, step: 0.1 },
-      { key: 'heavy_touch_rate', min: 0, max: 1, step: 0.01 },
-      { key: 'ball_out_ticks', min: 0, max: 100, step: 1 },
-      { key: 'sprint_seconds', min: 0, max: 600, step: 1 },
-      { key: 'running_kick_error', min: 0, max: 3, step: 0.1 }
-    ]
-  },
-
-  // ── H. Substitutions (issue #101) ──
-  substitutions: {
-    title: 'rules.substitutions',
-    fields: [
       { key: 'substitutions_enabled', type: 'checkbox' },
       { key: 'max_substitutions', min: 0, max: 15, step: 1 },
       { key: 'substitution_windows', min: 0, max: 15, step: 1 },
-      { key: 'extra_time_extra_substitution', type: 'checkbox' }
-    ]
-  },
-
-  // ── I. Injuries (issue #102) ──
-  injuries: {
-    title: 'rules.injuries',
-    fields: [
+      { key: 'extra_time_extra_substitution', type: 'checkbox' },
       { key: 'injuries_enabled', type: 'checkbox' },
-      { key: 'injury_tackle_prob', min: 0, max: 1, step: 0.001 },
-      { key: 'injury_base_rate', min: 0, max: 1, step: 0.00001 },
-      { key: 'injury_minor_share', min: 0, max: 1, step: 0.01 },
-      { key: 'injury_major_share', min: 0, max: 1, step: 0.01 },
-      { key: 'injury_knock_ticks', min: 1, max: 10000, step: 1 },
-      { key: 'injury_knock_factor', min: 0, max: 1, step: 0.05 },
-      { key: 'injury_minor_factor', min: 0, max: 1, step: 0.05 },
-      { key: 'injury_major_factor', min: 0, max: 1, step: 0.05 }
-    ]
-  }
+    ],
+  },
+  feel: {
+    title: 'rules.feel',
+    fields: [
+      { key: 'goals_level', min: 0.1, max: 5, step: 0.1, unit: 'times' },
+      { key: 'duel_contrast', min: 0, max: 8, step: 0.1 },
+      { key: 'sprint_seconds', min: 0, max: 600, step: 1, unit: 'seconds' },
+      { key: 'carry_slowdown', min: 0, max: 2, step: 0.1, unit: 'times' },
+      { key: 'running_kick_error', min: 0, max: 3, step: 0.1, unit: 'times' },
+    ],
+  },
+  duels: {
+    title: 'rules.duels', fine: true,
+    fields: [
+      { key: 'tackle_range', min: 0, max: 10, step: 0.1, unit: 'metres' },
+      { key: 'tackle_clean_share', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'tackle_blocked_floor', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'tackle_block_speed_min', min: 0, max: 10, step: 0.1, unit: 'metres_tick' },
+      { key: 'tackle_block_speed_max', min: 0, max: 10, step: 0.1, unit: 'metres_tick' },
+      { key: 'tackle_foul_base', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'beaten_foul_base', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'foul_yellow_share', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'foul_red_share', min: 0, max: 1, step: 0.001, unit: 'share' },
+      { key: 'min_player_separation', min: 0, max: 5, step: 0.05, unit: 'metres' },
+    ],
+  },
+  ball: {
+    title: 'rules.ball', fine: true,
+    fields: [
+      { key: 'pass_max_deviation', min: 0, max: 30, step: 0.1, unit: 'metres' },
+      { key: 'shot_max_angle', min: 0, max: 1, step: 0.01, unit: 'radians' },
+      { key: 'carry_risk', min: 0, max: 2, step: 0.1, unit: 'times' },
+      { key: 'heavy_touch_rate', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'ball_control_range_outfield', min: 0, max: 5, step: 0.1, unit: 'metres' },
+      { key: 'ball_control_range_gk', min: 0, max: 5, step: 0.1, unit: 'metres' },
+      { key: 'gk_caught_share', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'gk_block_speed_factor', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'ball_bounce', min: 0, max: 0.95, step: 0.01, unit: 'share' },
+      { key: 'ball_rolling_resistance', min: 0.1, max: 5, step: 0.1, unit: 'braking' },
+      { key: 'crossbar_height', min: 1.5, max: 4, step: 0.01, unit: 'metres' },
+    ],
+  },
+  timing: {
+    title: 'rules.timing', fine: true,
+    fields: [
+      { key: 'action_cooldown_ticks', min: 0, max: 100, step: 1, unit: 'ticks' },
+      { key: 'pickup_cooldown_ticks', min: 0, max: 100, step: 1, unit: 'ticks' },
+      { key: 'restart_walk_in_enabled', type: 'checkbox' },
+      { key: 'ball_out_ticks', min: 0, max: 100, step: 1, unit: 'ticks' },
+      { key: 'goal_reset_ticks', min: 0, max: 300, step: 1, unit: 'ticks' },
+      { key: 'half_time_pause_ticks', min: 0, max: 300, step: 1, unit: 'ticks' },
+      { key: 'reference_minutes', min: 0, max: 120, step: 1, unit: 'minutes' },
+    ],
+  },
+  stamina: {
+    title: 'rules.stamina', fine: true,
+    fields: [
+      { key: 'health_drain_factor', min: 0, max: 10, step: 0.1, unit: 'times' },
+      { key: 'health_floor', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'health_max', min: 0.1, max: 1000, step: 0.1 },
+    ],
+  },
+  injuries: {
+    title: 'rules.injuries', fine: true,
+    fields: [
+      { key: 'injury_tackle_prob', min: 0, max: 1, step: 0.001, unit: 'share' },
+      { key: 'injury_base_rate', min: 0, max: 1, step: 0.00001, unit: 'share' },
+      { key: 'injury_minor_share', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'injury_major_share', min: 0, max: 1, step: 0.01, unit: 'share' },
+      { key: 'injury_knock_ticks', min: 1, max: 10000, step: 1, unit: 'ticks' },
+      { key: 'injury_knock_factor', min: 0, max: 1, step: 0.05, unit: 'share' },
+      { key: 'injury_minor_factor', min: 0, max: 1, step: 0.05, unit: 'share' },
+      { key: 'injury_major_factor', min: 0, max: 1, step: 0.05, unit: 'share' },
+    ],
+  },
 };
 
 // ── Validation ──────────────────────────────────────────────────
@@ -182,71 +147,72 @@ function validateAllFields() {
 }
 
 // ── DOM Rendering ───────────────────────────────────────────────
+const same = (a, b) => (typeof b === 'boolean' ? !!a === b : Number(a) === Number(b) && a !== '');
+const plain = (value) => String(value).includes('e') ? Number(value).toFixed(5) : String(value);
+
+/** The unit behind a field; a share says what it is in percent. */
+function unitText({ key, unit }) {
+  if (!unit) return '';
+  if (unit !== 'share') return tr(`rules.unit.${unit}`);
+  const value = Number(currentValues[key]);
+  return Number.isFinite(value) ? `= ${Number((value * 100).toFixed(3))}%` : '';
+}
+
+function fieldHtml(field) {
+  const { key } = field, usual = _getDefaultValue(key), id = `field-${key}`;
+  const control = field.type === 'checkbox'
+    ? `<label class="rule-switch"><input type="checkbox" id="${id}" class="ipt-check" ${currentValues[key] ? 'checked' : ''} data-field="${key}" aria-describedby="help-${key}"></label>`
+    : `<input type="number" id="${id}" class="ipt ipt-num" value="${plain(currentValues[key] ?? '')}" min="${field.min}" max="${field.max}" step="${field.step}"
+        data-field="${key}" aria-describedby="help-${key}">`;
+  const words = field.type === 'checkbox' ? tr(usual ? 'rules.on' : 'rules.off') : plain(usual);
+  return `
+    <div class="rule" data-field="${key}">
+      <div class="rule-text"><label for="${id}">${tr(`rule.${key}`)}</label><p id="help-${key}">${tr(`rule.${key}.help`)}</p></div>
+      <div class="rule-value">${control}<span class="unit-label">${unitText(field)}</span></div>
+      <button type="button" class="btn-link rule-usual" data-field="${key}">${tr('rules.usual', { value: words })}</button>
+      <div class="field-error" id="error-${key}"></div>
+    </div>`;
+}
+
 function renderGameTab() {
   if (!rootElement) return;
-
-  const sectionsHTML = Object.entries(GAME_FIELDS).map(([sectionKey, section]) => {
-    const fieldsHTML = section.fields.map(field => {
-      // Checkbox / boolean field
-      if (field.type === 'checkbox') {
-        const checked = !!currentValues[field.key];
-        return `
-          <div class="form-field-row" data-field="${field.key}">
-            <label class="field-label" for="field-${field.key}">${tr(`rule.${field.key}`)}</label>
-            <input
-              type="checkbox"
-              id="field-${field.key}"
-              class="ipt ipt-check"
-              ${checked ? 'checked' : ''}
-              data-field="${field.key}"
-            />
-            <span class="unit-label">${tr(`rule.${field.key}.unit`)}</span>
-            <div class="field-error" id="error-${field.key}"></div>
-          </div>
-        `;
-      }
-      // Numeric field (default)
-      const value = currentValues[field.key] ?? '';
-      const inputStep = field.step || (field.key === 'default_seed' ? '1' : '0.1');
-
-      return `
-        <div class="form-field-row" data-field="${field.key}">
-          <label class="field-label" for="field-${field.key}">${tr(`rule.${field.key}`)}</label>
-          <input
-            type="number"
-            id="field-${field.key}"
-            class="ipt ipt-num"
-            value="${value}"
-            min="${field.min}"
-            max="${field.max}"
-            step="${inputStep}"
-            data-field="${field.key}"
-          />
-          <span class="unit-label">${tr(`rule.${field.key}.unit`)}</span>
-          <div class="field-error" id="error-${field.key}"></div>
-        </div>
-      `;
-    }).join('');
-
-    return `
-      <section class="form-section" data-section="${sectionKey}">
-        <div class="section-header">
-          <span class="section-title">${tr(section.title)}</span>
-          <button type="button" class="btn-link section-reset-link" data-section="${sectionKey}">${tr('rules.reset')}</button>
-        </div>
-        ${fieldsHTML}
-      </section>
-    `;
-  }).join('');
-
   rootElement.innerHTML = `
     <div class="game-tab-form">
-      ${sectionsHTML}
-    </div>
-  `;
-
-  // Wire up event handlers
+      <p class="page-intro">${tr('rules.intro', { link: `<a href="#/config/match">${tr('rules.intro_link')}</a>` })}</p>
+      ${Object.entries(GAME_FIELDS).map(([key, { title, fine, fields }], n, all) => {
+        const rows = fields.map(fieldHtml).join('');
+        if (!fine) return `<section class="rules" data-section="${key}"><h3>${tr(title)}</h3>${rows}</section>`;
+        const first = !all[n - 1][1].fine;
+        return `${first ? `<h3 class="rules-fine">${tr('rules.fine')}</h3><p class="page-intro">${tr('rules.fine_intro')}</p>` : ''}
+          <details class="rules" data-section="${key}"><summary><b>${tr(title)}</b><span class="rules-changed"></span></summary>${rows}</details>`;
+      }).join('')}
+    </div>`;
   setupFormEventHandlers();
+  showChanged();
+}
+
+/** Marks what is not as usual, also on groups that are closed. */
+function showChanged() {
+  for (const section of rootElement.querySelectorAll('.rules')) {
+    let changed = 0;
+    for (const { key, ...field } of GAME_FIELDS[section.dataset.section].fields) {
+      const own = !same(currentValues[key], _getDefaultValue(key)), row = section.querySelector(`.rule[data-field="${key}"]`);
+      row.classList.toggle('is-own', own);
+      row.querySelector('.rule-usual').disabled = !own;
+      row.querySelector('.unit-label').textContent = unitText({ key, ...field });
+      changed += own;
+    }
+    const mark = section.querySelector('.rules-changed');
+    if (mark) mark.textContent = changed ? tr('rules.changed', { n: changed }) : '';
+  }
+}
+
+/** Puts a value into its field, as if somebody had typed it. */
+function setField(key, value) {
+  const input = rootElement.querySelector(`#field-${key}`);
+  if (input.type === 'checkbox') input.checked = !!value;
+  else input.value = plain(value);
+  handleFieldChange(input);
 }
 
 function setupFormEventHandlers() {
@@ -276,12 +242,10 @@ function setupFormEventHandlers() {
     });
   });
 
-  // Section reset handlers
-  rootElement.querySelectorAll('.section-reset-link').forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      const sectionKey = link.dataset.section;
-      resetSection(sectionKey);
+  rootElement.querySelectorAll('.rule-usual').forEach((button) => {
+    button.addEventListener('click', () => {
+      setField(button.dataset.field, _getDefaultValue(button.dataset.field));
+      rootElement.querySelector(`#field-${button.dataset.field}`).focus();
     });
   });
 }
@@ -318,38 +282,7 @@ function handleFieldChange(input) {
   // Update dirty state
   _updateDirtyState();
   validateAllFields();
-}
-
-function resetSection(sectionKey) {
-  const section = GAME_FIELDS[sectionKey];
-  if (!section) return;
-
-  // Reset fields in this section to their default values
-  section.fields.forEach(field => {
-    const defaultValue = _getDefaultValue(field.key);
-    currentValues[field.key] = defaultValue;
-
-    // Update input element (checkbox vs number)
-    const input = rootElement.querySelector(`#field-${field.key}`);
-    if (input) {
-      if (input.type === 'checkbox') {
-        input.checked = !!defaultValue;
-      } else {
-        input.value = defaultValue;
-      }
-      input.classList.remove('field-error-state');
-    }
-
-    // Clear error
-    const errorElement = rootElement.querySelector(`#error-${field.key}`);
-    if (errorElement) {
-      errorElement.textContent = '';
-      errorElement.style.display = 'none';
-    }
-  });
-
-  _updateDirtyState();
-  validateAllFields();
+  showChanged();
 }
 
 function _getDefaultValue(key) {
@@ -415,7 +348,7 @@ function _getDefaultValue(key) {
     injury_major_factor: 0.45
   };
 
-  return defaults[key] || '';
+  return defaults[key] ?? '';
 }
 
 // ── State Management ────────────────────────────────────────────
@@ -495,35 +428,11 @@ function saved() {
 }
 
 function reset() {
-  // Reset all fields to schema defaults
-  Object.keys(currentValues).forEach(key => {
-    currentValues[key] = _getDefaultValue(key);
-  });
-
-  // Update form
-  if (rootElement) {
-    Object.entries(currentValues).forEach(([key, value]) => {
-      const input = rootElement.querySelector(`#field-${key}`);
-      if (input) {
-        if (input.type === 'checkbox') {
-          input.checked = !!value;
-        } else {
-          input.value = value;
-        }
-        input.classList.remove('field-error-state');
-      }
-
-      const errorElement = rootElement.querySelector(`#error-${key}`);
-      if (errorElement) {
-        errorElement.textContent = '';
-        errorElement.style.display = 'none';
-      }
-    });
-  }
-
+  // Also what the page does not show
+  Object.keys(currentValues).forEach((key) => { currentValues[key] = _getDefaultValue(key); });
+  if (rootElement) Object.keys(_getAllFieldKeys()).forEach((key) => setField(key, _getDefaultValue(key)));
   _updateDirtyState();
   validateAllFields();
-
 }
 
 function _getAllFieldKeys() {
