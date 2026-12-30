@@ -261,16 +261,12 @@ def _tackle(gap):
 
 @pytest.mark.parametrize("gap", [0.7, 1.4])
 def test_a_tackle_reaches_the_ball(gap):
-    context = quickjs.Context()
-    context.eval("var window = {};" + SOURCE + FIGURE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
-    foot, others = json.loads(context.eval("""(() => {
-        const ticks = %s, ball = [%f, 30.0, 0.0], out = new Float32Array(window.Scene3D.BONES.length * 12);
-        let f; for (let n = 10; n <= 30; n++) f = motion.frame(ticks, n, 0, ball, n < 30 ? "team_a_9" : "team_b_4");
-        const p = f.players.team_b_4, a = f.players.team_a_9;
-        window.Scene3D.skeleton({ x: p.x, y: p.y, tall: 1.8, pose: p.pose }, out);
-        const at = (bone) => { const k = window.Scene3D.BONES.indexOf(bone) * 12; return Math.hypot(out[k + 3] - ball[0], out[k + 7] - ball[1], out[k + 11]); };
-        return JSON.stringify([Math.min(at("toeL"), at("toeR")), Math.hypot(p.x - a.x, p.y - a.y)]); })()""" % (json.dumps(_tackle(gap)), 50.0 - gap)))
-    assert foot < 0.35, "metres from the foot to the ball"
+    ticks = _tackle(gap)
+    seen = _played(ticks, 10, 30.1, f"() => [{50.0 - gap}, 30, 0]", f"""(f, bone) => [Math.min(...["L", "R"].map((s) => {{
+        const at = bone("team_b_4", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - {50.0 - gap}, at[1] - 30, at[2] - 0.11); }})),
+        Math.hypot(f.players.team_b_4.x - f.players.team_a_9.x, f.players.team_b_4.y - f.players.team_a_9.y)]""")
+    foot, others = seen[-1]
+    assert foot < 0.25, "metres from the toes to the middle of the ball, which has a radius of 0.11"
     assert others > 0.55, "he does not walk through him"
 
 
@@ -547,3 +543,23 @@ def test_a_defender_drops_side_on_and_turns_his_hips_when_it_gets_too_fast(pace,
     else:
         assert 0.4 < hips < 1.2 and eyes < 0.5, "neither square to the ball nor with his back to it"
         assert height < 0.84, "with bent knees"
+
+
+@pytest.mark.parametrize("front, lies", [(True, False), (False, True)])
+def test_he_slides_from_behind_and_stays_on_his_feet_in_front(front, lies):
+    ticks = []
+    for n in range(60):
+        x, me = 40.0 + 0.3 * n, 46.0 + (0.45 * (20 - n) + 1.7 if front else 0.45 * (n - 20) - 1.7)
+        man = me if n <= 20 else 46.0 + (1.7 if front else -1.7)
+        ticks.append({**_tick(n, x, ball=(x + 0.3, 30.0)), "ball_possession": "team_a", "player_positions": {"team_a_9": [x, 30.0], "team_b_4": [man, 30.4]}})
+    ticks[20]["actions"] = [_act("team_b_4", "Tackle")]
+    low = _played(ticks, 10, 30, "(t) => [40.3 + 0.3 * t, 30, 0]", "(f) => f.players.team_b_4.pose.low || 0", carrier="team_a_9")
+    assert (max(low) > 0.5) == lies
+
+
+def test_a_blocked_ball_is_met_before_it_bounces_away():
+    ticks = [{**_tick(n, 40.0, ball=(47.0 - 0.6 * min(n, 19) + 1.2 * max(0, n - 19), 30.2)), "player_positions": {"team_b_4": [35.0, 30.0]}} for n in range(40)]
+    ticks[20]["actions"] = [{**_act("team_b_4", "Tackle"), "result": "blocked"}]
+    gaps = _played(ticks, 10, 22, "(t) => [47 - 0.6 * Math.min(t, 19) + 1.2 * Math.max(0, t - 19), 30.2, 0]", """(f, bone) => Math.min(...["L", "R"].map((s) => {
+        const at = bone("team_b_4", "toe" + s, [0.12, s === "L" ? -0.095 : 0.095, 0.05]); return Math.hypot(at[0] - f.ball[0], at[1] - f.ball[1]); }))""")
+    assert min(gaps[34:39]) < 0.25, "metres from the toes to the middle of the ball"
