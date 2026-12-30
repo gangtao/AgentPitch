@@ -2322,7 +2322,7 @@ def decide(game_state, player_state, history):
                     around = len([1 for o in foes if dist(o, hub) < 9.0])
                     worth = (0.3 + 0.7 * head_up) * min(1.0, min([dist(t, o) for o in foes] or [9.0]) / 7.0) * 80.0 * max(0.0, value(t) - value(hub))
                     worth = (worth + (2.5 if 0 < around < 3 else 0.0)) * (T["overlap"] / 0.55 if back_line else 0.8 * T["commit"])
-                    worth -= 0.1 * dist(pos, t) + 1.5 + tired + 2.5 * short_ + 3.0 * (1.0 - fresh) + 6.0 * len([1 for q, o in men if dist(o, t) < 9.0])
+                    worth -= 0.1 * dist(pos, t) + 1.5 + tired + 2.5 * short_ + 3.0 * (1.0 - fresh) + 6.0 * len([1 for (q, o), z in zip(men, later) if min(dist(o, t), dist(z, t)) < 9.0])      # nobody makes a run that somebody else is making
                     could["past him"] = (stay + worth, t)
             if ba < 0.84 and T["forward"] > -0.09 and line != "CB":
                 # Somebody comes short and takes his marker along: into the place he leaves.
