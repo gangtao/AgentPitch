@@ -1368,7 +1368,7 @@ def decide(game_state, player_state, history):
     if restart is not None and restart["type"] == "throw_in" and idx and kicker != me_id:
         place = at_throw(restart["spot"])
         if place is not None:
-            return go(place[0], min(0.95, place[1]))
+            return go(place[0], min(0.6 if 0.2 < ba < 0.8 else 0.95, place[1]))       # the taker waits for them; near a goal it is half a corner
 
     # ---------- keeper ----------
     if idx == 0:
@@ -2296,8 +2296,8 @@ def decide(game_state, player_state, history):
             # Can he still do something about this attack? He sprints only if the ball runs at a thin defence and he is near
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
             coming_ = ba * W - ball_next
-            thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
-            if all_hunt and mine < 16.0 or coming_ > 2.0 and thin and mine < (28.0 if back_line else 20.0):
+            thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba - 0.02]) < (6 if back_line else 5)
+            if all_hunt and mine < 16.0 or coming_ > 2.0 and thin and mine < (24.0 if back_line else 18.0):
                 return run(apart(home), min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + (0.07 if back_line or mine < 12.0 else 0.035) * beaten))
             if back_line and coming_ > 1.8:
                 # The line goes back as fast as the ball comes at it, facing it as long as it can.
