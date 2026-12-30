@@ -483,13 +483,13 @@ def decide(game_state, player_state, history):
                 slow_ = 0.3 if T["lost"] < 0 else 1.0
             if attacking or nearer > 1 and not (all_hunt and far_ < hunting_from) or far_ > 13.0 and not all_hunt:
                 pause = slow_ * (7.0 + 0.3 * min(30.0, far_)) * (1.3 - 0.025 * player_state.get("anticipation", player_state["skill"]))
-                LOOK[0] = max(0.26, min(1.0, 0.26 + (since - pause) / (60.0 * slow_)))
-        if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and not all_hunt and adv(pos) < ba + 0.02 and dist(P[cid]["position"], bp) < 1.1 and not (nearer == 0 and P[cid]["velocity"][0] * d > 0.1):
+                LOOK[0] = max(0.26, min(1.0, 0.26 + (since - pause) / (105.0 * slow_)))
+        if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and ba > 0.3 and tick - THROWN[0] > 50 and not all_hunt and adv(pos) < ba + 0.02 and dist(P[cid]["position"], bp) < 1.1 and not (nearer == 0 and P[cid]["velocity"][0] * d > 0.1):
             # The ball is at his feet and I am near: I stand ready, half turned, and take small steps as he does. I go when it is played,
             # when it runs away from him, when a man next to me starts, or up to him when he turns his back.
             if not [1 for o in opps if o["role"] != "GK" and o["player_id"] != cid and -o["velocity"][0] * d > 0.35 and dist(o["position"], pos) < 7.0]:
                 his_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5
-                steps = 1.3 + 0.6 * his_ + 0.08 * far_ + 3.0 * (T["press"] - 0.5) + 0.7 * (T["hunters"] - 2) + (0.9 if nearer == 0 else 0.0)
+                steps = 1.3 + 0.6 * his_ + 0.08 * far_ + 2.0 * (T["press"] - 0.5) + 0.5 * (T["hunters"] - 2) + (0.9 if nearer == 0 else 0.0)
                 LOOK[0] = min(LOOK[0], max(0.22, min(1.0, steps / 7.0)))
     # second-last opponent, for offside
     depth = sorted([adv(o) for o in opos], reverse=True)
@@ -1432,18 +1432,19 @@ def decide(game_state, player_state, history):
 
     def down_the_line(spot):
         """Their throw-in or free kick near the touchline. All markers stand on the inside, towards our goal, and so the way down the line
-        is open. One man shuts it, 10 m down the line; if one of theirs waits there his marker stands goal side of him and on the outside.
+        is open. One man shuts it, 10 m down the line; if somebody of theirs waits down there his marker stands goal side of him and on the
+        outside, however far down he is, for there is no offside and he will start the moment it is thrown.
         Returns (where, their man there); (None, None) if the ball is not near the line."""
         line_ = 0.0 if spot[1] < cy else H
         if attacking or abs(spot[1] - line_) > 16.0 or not 0.2 < adv(spot) < 0.9:
             return None, None
         into = 1.0 if line_ == 0.0 else -1.0
         t = (spot[0] - d * 10.0, line_ + into * 4.0)
-        there = [o["position"] for o in opps if o["role"] != "GK" and dist(o["position"], t) < 7.0 and abs(o["position"][1] - line_) < 7.5]
+        there = [o["position"] for o in opps if o["role"] != "GK" and 4.0 < (spot[0] - o["position"][0]) * d < 22.0 and abs(o["position"][1] - line_) < 11.0]
         if not there:
             return t, None
-        o = min(there, key=lambda o: dist(o, t))
-        return (o[0] - d * 2.0, line_ + into * max(2.5, min(7.0, abs(o[1] - line_) - 0.7))), o
+        o = max(there, key=lambda o: (spot[0] - o[0]) * d)
+        return (o[0] - d * 2.2, line_ + into * max(2.5, min(8.0, abs(o[1] - line_) - 0.7))), o
 
     def guards(t):
         """He is the one who shuts the line."""
