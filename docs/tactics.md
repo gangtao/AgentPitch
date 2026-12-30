@@ -211,7 +211,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | Setting | Options | What it does |
 |---|---|---|
 | `corners` | **mixed**, near_post, middle, far_post, penalty_spot, short | Where corners go. |
-| `corner_defence` | **man_to_man**, zonal | Everybody a man, or everybody a zone. |
+| `corner_defence` | **mixed**, man_to_man, zonal | Three men guard the goal area and the others take a man each; or nearly everybody a man; or everybody a zone. |
 
 ### Player settings
 
@@ -375,4 +375,4 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `fresh` | 0.0 | -0.3 | 1.0 | how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt |
 | `sweep` | 1.0 | 0.4 | 1.6 | keeper: how far off his line he stands and how early he comes for a ball behind the defence |
 | `launch` | 0 | -1 | 1 | keeper: 1 kicks it long, -1 plays it short even under pressure |
-| `corner_zonal` | 0 | 0 | 1 | 1: zonal marking at corners |
+| `corner_zonal` | 0.5 | 0.0 | 1.0 | corners against us: 0 everybody a man, 1 everybody a zone |
