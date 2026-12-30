@@ -879,7 +879,9 @@ def decide(game_state, player_state, history):
 
         # Who can hurt us? Whoever is near our goal, the best in the air first. While they are still on their way he expects the tall ones.
         tall = [q for _, q in sorted([(-air(o), q) for q, o in theirs if q != kicker])[:5 if tick < CORNER["since"] + 36 else 0]]
-        coming = sorted([(-air(o) - (6.0 if adv(o["position"]) < 0.06 else 0.0), q, o) for q, o in theirs if q != kicker and (q in tall or adv(o["position"]) < 0.18 and abs(o["position"][1] - gy) < 20.0)])
+        # Who is on his way into the box counts already, or his man lets him go and somebody else has to find him when it is too late.
+        coming = sorted([(-air(o) - (6.0 if adv(o["position"]) < 0.06 else 0.0), q, o) for q, o in theirs if q != kicker and (q in tall or min(adv(o["position"]), adv((o["position"][0] + 15.0 * o["velocity"][0], 0.0))) < 0.18 and abs(o["position"][1] - gy) < 20.0)])
+        late = tick > CORNER["since"] + 30      # no time any more to come from the other side of the box: the nearest takes him
         zonal, few = T["corner_zonal"], len(men) < 8
         # He can have it short: somebody has to be there, or they come into the box with the ball at their feet.
         close = sorted([(dist(o["position"], spot), q, o) for q, o in theirs if q != kicker and dist(o["position"], spot) < 21.0], key=lambda x: x[:2])
@@ -892,9 +894,7 @@ def decide(game_state, player_state, history):
             give("up", lambda q, p: p["speed"] - 0.3 * air(p) + {"ST": 6.0, "WG": 4.0}.get(line_of(q), 0.0) if p["role"] == "FWD" else -99.0)
         # The goal area belongs to the men who guard it: the near post, where most corners come in low, first. A forward who can head
         # stands there, he is the least used to marking.
-        # Do they come with so many that one would be free? Then the third of these takes a man: better than to guard a place next to him.
-        enough = len(men) - len(out) - 3 - (len(men) > 5) >= len(coming)
-        for job in (("post", "front") if zonal < 0.3 or zonal < 0.8 and not enough else ("post", "front", "back") if zonal < 0.8 else ("post", "front", "back", "gate", "far"))[:2 if few else 9]:
+        for job in (("post", "front") if zonal < 0.3 else ("post", "front", "back") if zonal < 0.8 else ("post", "front", "back", "gate", "far"))[:2 if few else 9]:
             if job == "post":
                 give(job, lambda q, p: air(p) + (5.0 if p["role"] == "FWD" else 0.0))
             else:
@@ -906,7 +906,7 @@ def decide(game_state, player_state, history):
         # Whoever waits outside for the second ball is watched as well, as long as there is somebody left for it.
         outside = sorted([(dist(o["position"], (own_x, gy)), q, o) for q, o in theirs if q != kicker and q not in [x[1] for x in coming + close] and adv(o["position"]) < 0.27], key=lambda x: x[:2])
         for _, q, o in coming:
-            give("man", lambda k, p: 0.8 * min(air(p), air(o) + 2.0) + near_him(k, p, o, 0.35), q)
+            give("man", lambda k, p: 0.8 * min(air(p), air(o) + 2.0) + near_him(k, p, o, 1.0 if late else 0.35), q)
         # A ball over everybody comes down at the far post: that is worse than a shot from outside, so it comes first.
         if len(out) < len(men) and 0.3 <= zonal < 0.8 and not few:
             give("far", lambda q, p: air(p) - 0.1 * dist(p["position"], at(0.05, gy)))
