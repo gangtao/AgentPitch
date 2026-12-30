@@ -454,6 +454,7 @@ const _motion = window.Motion3D.create({
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
 });
 let _last3D = { time: 0, tick: 0 };
+let _flow = null, _pictureAt = 0;        // in loop(): milliseconds since its last picture, for Pitch3D.pacer()
 const replaySwitch = document.getElementById("replay-switch");
 const namesSwitch = document.getElementById("names-switch");
 const NAMES = ["few", "all", "none"];
@@ -663,8 +664,11 @@ function _paint3D(tickIdx, fraction, again = false) {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
-    cut: Math.abs(t.tick - _last3D.tick) > 5,
+    cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
+  // A picture between two of the playback (a jump, a drag, a new size) says nothing about the speed.
+  if (_flow === null) _pictureAt = 0;
+  _flow = null;
   _last3D = { time: clock, tick: t.tick };
 }
 
@@ -1005,6 +1009,8 @@ function _goTo(tick) {
 
 // ── Playback loop ───────────────────────────────────────────────────
 function loop(ts) {
+  _flow = _pictureAt ? ts - _pictureAt : 0;
+  _pictureAt = playing || _replay ? ts : 0;
   if (_replay) {
     _runReplay(ts);
     lastTimestamp = ts;

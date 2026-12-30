@@ -557,6 +557,7 @@ window.Scene3D = (function () {
       float m_ = 5.2 * max(0.6, k);
       // The boards that the camera looks over are not drawn, so they do not shine either.
       vec4 seen = step(vec4(-uEye.y, uEye.y - size.y, -uEye.x, uEye.x - size.x), vec4(4.0));
+      seen.x *= step(4.6 * max(0.6, k), abs(abs(p.x - size.x * 0.5) - 0.14 * size.x));        // the dugouts have none
       if (edge > -2.0) c += (grass + 0.012) * 2.6 * (seen.x * glow(p.y + m_, p.x + m_) + seen.y * glow(size.y + m_ - p.y, size.x + m_ - p.x)
         + seen.z * glow(p.x + m_, size.y + m_ - p.y) + seen.w * glow(size.x + m_ - p.x, p.y + m_));
       colour = vec4(show(haze(c, away)), 1.0);
