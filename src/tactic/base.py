@@ -23,6 +23,7 @@ NOTES = {}      # what that code wants to remember
 # until when I run on after a pass, since when I hold a throw-in, until when I stay near the line after one,
 # what I have decided to do without the ball in attack, until when I do not think again, where, what that place moves with
 MEM = [None, 0, 0, 0, None, 0, 0.5, 0, None, None, None, 0, 0, -9, -9, False, -9999, None, 0, 0, 0, None, 0, 0, None, 0, None, 0, None, 0, 0, "home", None]
+CALM = [0.0, 0.0, -99]      # the ball as the block follows it: not every touch, but where the game goes
 SHARE = {"due": -9, "cid": None, "who": {}}      # who takes whom without the ball: when we look again, who had the ball then, {id: opponent, "cover" or None}
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
 AUTO = []      # SLOTS, or the line-up found in the squad
@@ -1844,6 +1845,10 @@ def decide(game_state, player_state, history):
     lapse = max(0.0, 1.35 - 1.6 * sense)       # 0 for the best, 0.3 for an ordinary player, 0.7 for one who has no idea of it
     asleep = luck > 1.0 - 0.2 * lapse
 
+    if tick - CALM[2] > 8 or kicker is not None:
+        CALM[0], CALM[1] = bp[0], bp[1]
+    CALM[0], CALM[1], CALM[2] = CALM[0] + 0.11 * (bp[0] - CALM[0]), CALM[1] + 0.16 * (bp[1] - CALM[1]), tick
+
     # ---------- team shape ----------
     if attacking:
         n = 0
@@ -1857,6 +1862,8 @@ def decide(game_state, player_state, history):
             a += 0.2 * (T["commit"] - 0.5) * ba     # how many men join the attack
         elif line == "CB":
             a += 0.1 * (T["line"] - 0.5) * ba
+            if own_ball and cid is not None:
+                a -= 0.04 * max(0.0, 1.0 - near_opp(P[cid]["position"]) / 5.0)      # all the way up only when the ball is sure
         a += T["forward"] * ba      # told to go forward, or to stay
         if quiet:
             a = 0.2 * 0.5 + 0.8 * a
@@ -1865,6 +1872,8 @@ def decide(game_state, player_state, history):
         if line in ("WG", "WM") and ba < 0.7 and T["inside"] >= 0 and T["wider"] <= 1.0 and [1 for x in (shape or S) if x[0] in ("FB", "WB")]:
             wide *= 0.78      # the full-back has the line: the two are never one behind the other, or the ball only goes up and down it
     else:
+        # The block goes with the game, not with every pass. Only when the ball comes at them they do not wait.
+        now_, ba = ba, min(adv(CALM), ba + 0.04)
         lo, hi = {"CB": (0.115, 0.67), "FB": (0.115, 0.68), "WB": (0.125, 0.69), "DM": (0.13, 0.50),
                   "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
@@ -1875,7 +1884,8 @@ def decide(game_state, player_state, history):
         # Three lines, as tracking data of real matches show them: the back line stays well behind the ball and
         # drops with it, the midfield stands in front of it, and nearly everybody is on the goal side of the ball.
         # they drop as soon as the ball starts to come, not when it is there
-        coming = min(0.13, max(0.0, -(P[cid]["velocity"][0] if cid is not None else bv[0]) * d * 30.0 / W))
+        # (how far a man on the ball gets in a moment, or where the pass goes: a short one is no reason to run)
+        coming = min(0.09, max(0.0, -P[cid]["velocity"][0] * d * 18.0 / W)) if cid is not None else min(0.13, 0.7 * max(0.0, ba - adv(path[-1])))
         n = min(9.0, max(0.0, (ba - coming) * 10.0 - 0.5))
         k = min(8, int(n))
         back = DEPTH[k] + (DEPTH[k + 1] - DEPTH[k]) * (n - k)
@@ -1885,6 +1895,7 @@ def decide(game_state, player_state, history):
         elif line in LINES:
             # The midfield stands 7 m in front of them while the ball is far in our half, 8 m at the halfway line, 11 m beyond.
             a = back + LINES[line] - 0.028 * max(0.0, 1.0 - abs(ba - 0.47) * 3.6) + ba * (0.07 + 0.2 * (T["press"] - 0.5))
+        ba = now_
     # How far ahead of the ball a forward still helps: further up nobody finds him when it is won, and the side falls apart.
     within_reach = max(2.0, 4.0 + 5.0 * (T["behind"] - 0.55) + 0.7 * (50.0 - ba * W) - 12.0 * (T["press"] - 0.4))
     # One forward waits near their last defenders. Of two it is the one who is the striker when they attack, not the
@@ -1900,7 +1911,7 @@ def decide(game_state, player_state, history):
         a = min(max(a, off - 0.17 + 0.13 * T["behind"]), back + 0.24 + 0.1 * T["behind"], ba + within_reach / W)
     elif line == "ST" and not attacking:
         a = min(a, back + 0.24, ba + (within_reach - 6.0) / W)     # his partner drops off, in front of their holding midfielders
-    y = cy + d * H * side * wide + (bp[1] - cy) * slide
+    y = cy + d * H * side * wide + ((bp[1] if attacking else CALM[1]) - cy) * slide
     if line in ("CB", "FB", "WB") and not attacking and ba < 0.28:
         # In front of their own goal the back line stands together, 16 to 22 m broad and shifted towards the ball: nobody
         # guards an empty wing there.
@@ -2152,6 +2163,10 @@ def decide(game_state, player_state, history):
             # cannot: against him they step up. The nearer to the goal, the less there is behind them to protect.
             free_ = max(0.0, min(1.0, (look_up - 2.0) / 5.0)) - 0.5
             a = max(0.055, a - free_ * (0.012 + 0.055 * max(0.0, min(1.0, ball_next / W))))
+            # There is nothing to guard behind their last man: the line goes up to him, and he can go no further without being offside.
+            last_ = min([min(adv(o["position"]), adv(o["position"]) + 8.0 * o["velocity"][0] * d / W) for o in opps if o["role"] != "GK"] or [a])
+            if not comes_fast and ba > 0.2:
+                a = max(a, min(last_ - 0.012, a + 0.075, ba - 0.075 - 0.05 * (free_ + 0.5)))
             home = at(a, y)
         elif line != "ST" and ba > 0.17:
             # The midfield stays in front of them: behind the line there is nobody whom they do not see better.
