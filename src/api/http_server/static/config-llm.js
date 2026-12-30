@@ -75,22 +75,17 @@ function renderLLMTab() {
   const builtinProviders = Object.entries(currentValues).filter(([name]) => BUILTIN_PROVIDERS.has(name));
   const customProviders = Object.entries(currentValues).filter(([name]) => !BUILTIN_PROVIDERS.has(name));
 
-  // Render built-in providers (A, B, C)
-  let sectionIndex = 0;
   const builtinHTML = builtinProviders.map(([providerName, providerData]) => {
-    const sectionLetter = String.fromCharCode(65 + sectionIndex++);
-    return renderProviderPanel(providerName, providerData, sectionLetter, false);
+    return renderProviderPanel(providerName, providerData, false);
   }).join('');
 
-  // Render custom providers (continuing letter sequence)
   const customHTML = customProviders.length > 0 ? `
     <div class="ap-section" style="margin-top:32px;margin-bottom:18px">
       <span>${tr('llm.custom')}</span>
       <span class="rule"></span>
     </div>
     ${customProviders.map(([providerName, providerData]) => {
-      const sectionLetter = String.fromCharCode(65 + sectionIndex++);
-      return renderProviderPanel(providerName, providerData, sectionLetter, true);
+        return renderProviderPanel(providerName, providerData, true);
     }).join('')}
   ` : '';
 
@@ -108,6 +103,7 @@ function renderLLMTab() {
 
   rootElement.innerHTML = `
     <div class="llm-tab-form">
+      <p class="page-intro">${tr('llm.intro')}</p>
       ${builtinHTML}
       ${customHTML}
       ${addButtonHTML}
@@ -118,8 +114,10 @@ function renderLLMTab() {
   setupFormEventHandlers();
 }
 
-function renderProviderPanel(providerName, providerData, sectionLetter, isCustom) {
-    const displayName = isCustom ? providerName : providerName.toUpperCase();
+const BRANDS = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini' };
+
+function renderProviderPanel(providerName, providerData, isCustom) {
+    const displayName = isCustom ? providerName : BRANDS[providerName] || providerName;
     const models = availableModels[providerName] || [];
 
     // Determine key source and input state
@@ -177,7 +175,7 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
     return `
       <section class="form-sect llm-provider-panel" data-provider="${providerName}">
         <div class="ap-section" style="margin-top:0;margin-bottom:18px;display:flex;align-items:center">
-          <span>${sectionLetter}. ${displayName}</span>
+          <span>${displayName}</span>
           <span class="rule"></span>
           <span class="dot-status warn" id="status-${providerName}" style="font-size:11px">${tr('llm.untested')}</span>
           ${removeButton}
@@ -241,7 +239,7 @@ function renderProviderPanel(providerName, providerData, sectionLetter, isCustom
         <div class="form-row">
           <div class="row-label">${tr('llm.test_label')}</div>
           <div class="row-wide" style="display:flex;gap:14px;align-items:center">
-            <button class="btn btn-primary test-connection-btn" type="button"
+            <button class="btn test-connection-btn" type="button"
                     data-provider="${providerName}">${tr('llm.test')}</button>
             <span class="dot-status warn" id="test-result-${providerName}">${tr('llm.untested')}</span>
           </div>

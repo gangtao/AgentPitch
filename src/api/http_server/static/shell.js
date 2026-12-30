@@ -17,7 +17,6 @@ const navItems = document.querySelectorAll('.nav-item');
 const workspaceButtons = document.querySelectorAll('.workspace-switch button');
 const sectionBody = document.getElementById('section-body');
 const sectionTitle = document.getElementById('section-title');
-const shellSubtitle = document.getElementById('shell-subtitle');
 const rightCap = document.getElementById('right-cap');
 const statusBar = document.getElementById('status-bar');
 const connectionLostBanner = document.getElementById('connection-lost-banner');
@@ -72,7 +71,7 @@ function activateSection(section, subsection = null) {
   currentSection = section;
 
   const title = tr(page ? page.title : 'page.not_found');
-  sectionTitle.textContent = shellSubtitle.textContent = title;
+  sectionTitle.textContent = title;
   document.title = `Agent Pitch — ${title}`;
   if (page) {
     try { localStorage.setItem(`ap_last_${page.workspace}`, window.location.hash); } catch { /* private mode */ }
@@ -310,7 +309,7 @@ function setupEventHandlers() {
   // Listen for subtitle changes from sections
   window.addEventListener('shell:subtitleChanged', (event) => {
     if (event.detail && event.detail.subtitle) {
-      shellSubtitle.textContent = event.detail.subtitle;
+      sectionTitle.textContent = event.detail.subtitle.replaceAll(' · ', ' / ');
     }
   });
 

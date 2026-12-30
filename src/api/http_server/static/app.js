@@ -2704,6 +2704,7 @@ async function bootstrap() {
       canvas.style.visibility = "visible";
       _showConditions();
       [_teams, _strategies] = [meta.teams, meta.strategies];
+      window.shell?.updateSubtitle(tr("matches.versus", { a: _teamADisplay, b: _teamBDisplay }));
     } else {
       _showWaiting(tr("match.load_failed"), _activeMatchIdFromHash());
     }

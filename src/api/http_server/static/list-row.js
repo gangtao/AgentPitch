@@ -11,6 +11,9 @@ export function formatWhen(iso) {
   return date.toLocaleString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+/** The shirt of a team, beside its name. */
+export const shirt = (color) => `<i class="kit" style="background:${/^#[0-9a-f]{6}$/i.test(color) ? color : 'var(--line-2)'}"></i>`;
+
 /** What a strategy is called in the reader's language; its file name where nobody translated it. */
 export const strategyName = (name) => Lang.strategy(name).name || Lang.text(name);
 
