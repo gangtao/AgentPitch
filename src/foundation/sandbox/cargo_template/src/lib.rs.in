@@ -101,7 +101,7 @@ struct TickRecord {
 enum Action {
     Move { dx: f64, dy: f64, speed: f64 },
     #[serde(rename = "Move")]
-    Run { dx: f64, dy: f64, speed: f64, touch: Box<Action> },   // touch: what to do with a loose ball that reaches him
+    Run { dx: f64, dy: f64, speed: f64, touch: Box<Action> },   // touch: what to do at once with a loose ball that reaches him
     Pass { target_pos: (f64, f64), power: i32 },
     Shoot { angle: f64, power: i32 },
     Clear { angle: f64, power: i32 },

@@ -105,6 +105,11 @@ FLAIR_DUEL = 1.3
 
 # Defending. Players stretch further to block a shot than to control a ball.
 BLOCK_RANGE = 1.5
+# ... if there is time: what his body covers (m), how long before the kick he
+# sees it coming (s), and how fast a leg is stretched out (m/s).
+BODY_WIDTH = 0.4
+SEES_IT_COMING = 0.1
+LUNGE_SPEED = 4.0
 # In front of his own goal, with an opponent this close, a defender puts the
 # ball out of play rather than trying to control it.
 DANGER_DEPTH = 16.0
@@ -856,11 +861,21 @@ class Physics3D:
             self._store_ball(ball)
             harder = 1.0 + (0.3 + 0.3 * speed + 0.4 * ball.z) * (1.5 - skill / 20.0)
             return {"event": "struck", "by": pid, "wish": wish, "spot": (ball.x, ball.y), "contact": ball.z, "harder": harder}
-        away = isinstance(wish, Clear) and not self._is_shot
-        danger = away or wish is None and not self._is_shot and self._in_danger(ball, player, on_pitch)
+        danger = wish is None and not self._is_shot and self._in_danger(ball, player, on_pitch)
         if danger:
             control *= 0.4
-        if self._draw(tick, pid, "ball_control") < control * alert:
+        missed = False
+        if isinstance(wish, (Pass, Clear)) and not self._is_shot:
+            # He plays it on or away as it comes. A pass of theirs he has to read first. If he does not hit it cleanly
+            # it runs on, or squirts off his foot.
+            timing = skill / (skill + (1.0 + ratio) * (pace * speed * speed + 2.0 * ball.z * speed))
+            # Who only wants it away need not make out where it is going.
+            missed = self._draw(tick, pid, "first_time") >= timing * (max(alert, 0.7) if isinstance(wish, Clear) else alert)
+            if not missed:
+                self._store_ball(ball)
+                return {"event": "struck", "by": pid, "wish": wish, "spot": (ball.x, ball.y), "contact": ball.z,
+                        "came": (ball.vx * self._dt, ball.vy * self._dt)}
+        if not missed and self._draw(tick, pid, "ball_control") < control * alert:
             poked = None
             if player["team"] != self.are._last_touching_team and player["role"] != "GK" and speed > 0.3:
                 poked = self.poked_out((ball.x, ball.y), pid, tick)
@@ -878,14 +893,11 @@ class Physics3D:
         cross = not self._is_shot and self._against_cross(ball, player)
         if cross:
             effort = max(effort, CROSS_BLOCK_EFFORT)
-        block = bulk / (bulk + (3.4 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
+        if self._is_shot and distance > BODY_WIDTH + (self._flown(ball) / ball.speed + SEES_IT_COMING) * LUNGE_SPEED:
+            return None                          # too close to the shot: it is past him before his leg is there
+        block = bulk / (bulk + (5.5 if self._is_shot else 4.0) * speed) * (1.0 - 0.5 * ratio) * effort
         if self._draw(tick, pid, "shot_deflect") >= block:
             return None
-        if away:
-            heading, pace = self._away(player, wish), 11.0 + 0.5 * player["strength"]
-            self._redirect(ball, (math.cos(heading) * pace, math.sin(heading) * pace, 5.0), tick)
-            self._ricochet = True
-            return {"event": "deflected", "by": pid, "kick": "Pass"}
         if danger and not cross:
             upfield = 0.0 if self._opponent_goal_x(player["team"]) > ball.x else math.pi
             outward = 1.0 if (ball.y >= (self._pitch().goal_bottom + self._pitch().goal_top) / 2.0) == (upfield == 0.0) else -1.0
@@ -916,6 +928,11 @@ class Physics3D:
         self._redirect(ball, (math.cos(heading) * out, math.sin(heading) * out, lift), tick)
         self._ricochet = True
         return {"event": "deflected", "by": pid, "kick": kick}
+
+    def _flown(self, ball: BallState) -> float:
+        """How far the ball is from the man who kicked it."""
+        kicker = self.are.gsm.state.players.get(self.are._last_ball_action_pid)
+        return math.dist(kicker["position"], (ball.x, ball.y)) if kicker else 10.0
 
     def _in_danger(self, ball: BallState, player: dict, on_pitch: dict) -> bool:
         """A defender meets the ball in front of his own goal with a rival at his back."""

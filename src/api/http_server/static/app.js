@@ -1897,7 +1897,7 @@ function extractEventRows(allTicksData) {
         const from = (t.player_positions || {})[pid];
         const pos = Array.isArray(details.landing_pos) ? details.landing_pos
                   : Array.isArray(details.target_pos)  ? details.target_pos : null;
-        const pass = details.header ? "event.headed_pass" : details.loft ? "event.lofted_pass" : "event.pass";
+        const pass = details.header ? "event.headed_pass" : details.first_time ? "event.first_time_pass" : details.loft ? "event.lofted_pass" : "event.pass";
         const who = _label(pid);
         rows.push({ tick: t.tick, team, icon: "→",
           label: details.receiver ? tr(`${pass}_to`, { who, to: _label(details.receiver) })
