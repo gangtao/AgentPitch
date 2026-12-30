@@ -88,7 +88,8 @@ def test_a_recorded_match_shows_the_flight(tmp_path):
     TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
     ticks = list(read_ticks(next(tmp_path.iterdir())))
     assert [t["tick"] for t in ticks] == sorted({t["tick"] for t in ticks})
-    outside = [t for t in ticks if not (0 <= t["ball_position"][0] <= 100 and 0 <= t["ball_position"][1] <= 60)]
+    # All of the ball has to be over the line; until then a man may still have it.
+    outside = [t for t in ticks if not (-0.12 <= t["ball_position"][0] <= 100.12 and -0.12 <= t["ball_position"][1] <= 60.12)]
     assert outside
     assert all(t["ball_possession"] is None for t in outside)
     goals = [i for i, t in enumerate(ticks) if any(a["details"].get("goal_scored") for a in t["actions"])]

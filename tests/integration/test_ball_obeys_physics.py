@@ -74,6 +74,29 @@ def test_it_is_not_faster_without_a_kick(ticks):
             assert now < before + 0.35, c["tick"]
 
 
+def test_at_somebodys_feet_it_is_a_ball_like_any_other(ticks):
+    """It is in front of him and not inside him, and his touches change its way only so much."""
+    gaps, touched = [], 0
+    for a, b, c in _in_play(ticks):
+        side = b["ball_possession"]
+        if not side or not a["ball_possession"] == side == c["ball_possession"]:
+            continue
+        if any(set(x["details"]) & {"ball_pickup", "in_hands", "goalkeeper_save", "knocked", "dribble_result"} or x["action"] in (*KICKS, "Tackle")
+               for t in (a, b, c) for x in t["actions"]):
+            continue
+        man = min((math.dist(p, b["ball_position"]), pid) for pid, p in b["player_positions"].items() if pid.startswith(side))
+        if man[1].endswith("_0") or man[0] == 0.0:
+            continue                    # in a keeper's hands, or on the spot of a restart
+        first = [b["ball_position"][k] - a["ball_position"][k] for k in (0, 1)]
+        then = [c["ball_position"][k] - b["ball_position"][k] for k in (0, 1)]
+        assert math.dist(first, then) < 0.62, c["tick"]
+        gaps.append(man[0])
+        touched += math.dist(first, then) > 0.05
+    gaps.sort()
+    assert len(gaps) > 300 and touched > 50
+    assert 0.3 < gaps[len(gaps) // 2] < 0.9 and gaps[int(0.99 * len(gaps))] < 1.9
+
+
 def test_nobody_sees_it_fly_faster_than_a_shot(ticks):
     """The same for the drawn ball, six pictures to a tick."""
     part = [{k: t[k] for k in ("tick", "ball_position", "ball_height", "ball_possession", "player_positions", "actions")} for t in ticks[:900]]
