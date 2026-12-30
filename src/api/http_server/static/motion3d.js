@@ -18,6 +18,7 @@
 window.Motion3D = (function () {
   "use strict";
 
+  const FASTEST = 33;                       // metres per second: as fast as a ball is ever drawn
   const BODY = 1.8, THIGH = 0.44, SHIN = 0.44, ANKLE = 0.08;
   const HIP = 0.095;                    // half the distance between the hip joints
   const HIP_STANDING = 0.945;
@@ -450,6 +451,12 @@ window.Motion3D = (function () {
     // The referee and his assistants, see _addCrew() in app.js.
     const OFFICIALS = "official_", official = (pid) => String(pid).startsWith(OFFICIALS);
 
+    // Where the ball was stopped, if the recording knows it: then it is not simply where the man is.
+    const stoppedAt = (t, man) => {
+      const [x, y] = t.ball_position, high = t.ball_height || 0;
+      return high > 0.05 || Math.hypot(x - man[0], y - man[1]) > 0.05 ? [x, y, clamp(high, 0.11, 2.9)] : null;
+    };
+
     function index(ticks) {
       if (ticks === source && ticks.length === count) return;
       if (ticks !== source) state = {};
@@ -490,7 +497,7 @@ window.Motion3D = (function () {
         free = t.ball_possession ? free : free + 1;
         if (t.ball_possession && free) {
           const near = (pid) => Math.hypot(at[pid][0] - bx, at[pid][1] - by);
-          const who = Object.keys(at).filter((pid) => side(pid) === t.ball_possession && near(pid) < 0.8).sort((a, b) => near(a) - near(b))[0];
+          const who = Object.keys(at).filter((pid) => side(pid) === t.ball_possession && near(pid) < 1.6).sort((a, b) => near(a) - near(b))[0];
           if (who && free > 2 && !keeper(who)) add(who, { kind: "touch", tick: t.tick, to: 4, high: ticks[i - 1].ball_height || 0 });
           free = 0;
         }
@@ -543,13 +550,17 @@ window.Motion3D = (function () {
             const toBall = before[0] > at[pid][0] ? 0.35 : -0.35;
             save.at = [at[pid][0] + toBall, at[pid][1] + clamp(ball.reach, -3.6, 3.6), clamp(ball.high, 0.11, 2.9)];
             add(pid, save);
-            if (d.goalkeeper_save === "success") held = { pid, from: when, until: tick + 90, save };
+            // The recording says where his hands stopped it (older ones only that he has it).
+            const met = d.goalkeeper_save === "success" && stoppedAt(t, at[pid]);
+            if (met) save.at = met;
+            if (d.goalkeeper_save === "success") held = { pid, from: met ? tick : when, until: tick + 90, save };
           } else if (d.in_hands && at[pid]) {
             // Recorded is only that he has it now: where it was going, as near to him as his arms.
             const a = ticks[Math.max(0, i - 2)], b = ticks[Math.max(0, i - 1)], me = at[pid];
             const to = [0, 1].map((k) => 2 * b.ball_position[k] - a.ball_position[k] - me[k]), long = Math.hypot(...to), near = Math.min(1, 0.45 / Math.max(0.01, long));
             const high = clamp(1.6 * (b.ball_height || 0) - 0.6 * (a.ball_height || 0), 0.11, 2.7);
-            const save = { kind: "block", tick, to: 8, high, at: [me[0] + to[0] * near, me[1] + to[1] * near, high] };
+            const met = stoppedAt(t, me);
+            const save = { kind: "block", tick, to: 8, high: met ? met[2] : high, at: met || [me[0] + to[0] * near, me[1] + to[1] * near, high] };
             add(pid, save);
             held = { pid, from: tick, until: tick + 90, save };
           }
@@ -573,6 +584,7 @@ window.Motion3D = (function () {
             const later = ticks[Math.min(ticks.length - 1, i + 2)];
             const aim = d.landing_pos || (later.tick <= tick + 3 && later.ball_position) || null;
             const far = aim && at[pid] ? Math.hypot(aim[0] - at[pid][0], aim[1] - at[pid][1]) : 30;
+            if (thrower && thrower.pid !== pid) thrower = null;       // somebody else took it
             if (thrower && thrower.pid === pid) {
               add(pid, { kind: "throw", tick, to: 5, aim });
               throws.push({ pid, from: Math.max(thrower.tick + 1, tick - 9), tick });
@@ -1328,7 +1340,11 @@ window.Motion3D = (function () {
       let at = ball;
       const hold = holds.find((h) => now >= h.from && now < h.until);
       const throwing = throws.find((t) => now >= t.from && now < t.tick);
-      if (throwing && players[throwing.pid]) at = put(throwing.pid, 0.05, 2.12 * tallOf(throwing.pid, now) / BODY);
+      if (throwing && players[throwing.pid]) {
+        // He has it at his chest and lifts it over his head.
+        const up = ease((now - throwing.from) / 4);
+        at = put(throwing.pid, mix(0.3, 0.05, up), mix(1.15, 2.12, up) * tallOf(throwing.pid, now) / BODY);
+      }
       else if (hold && players[hold.pid]) {
         // First where he got it, then with his hands, then he takes it to his chest and gets up with it.
         const p = players[hold.pid], save = hold.save, off = now - save.tick, flat = save.kind === "dive", left = hold.until - now;
@@ -1393,8 +1409,18 @@ window.Motion3D = (function () {
       else if (who && who !== shown.who && shown.at && Math.hypot(shown.at[0] - at[0], shown.at[1] - at[1]) < 3) {
         slide = { now: shown.now, gap: shown.at.map((v, k) => v - at[k]) };
       }
+      const before = shown;
       const left = who ? Math.exp(-Math.max(0, now - slide.now) / 1.3) : 0;
       if (left > 0.02) at = at.map((v, k) => v + slide.gap[k] * left);
+      // Whatever was put together above, no ball goes faster than a hard shot. Further away it is another ball.
+      const time = (now - before.now) / rate;
+      if (before.at && time > 0 && time < 0.4 && !(throwing && now - throwing.from < 1)) {       // for the throw-in he is given one
+        const way = at.map((v, k) => v - before.at[k]), flat = Math.hypot(way[0], way[1]), most = FASTEST * time;
+        if (flat < 8 && (flat > most || Math.abs(way[2]) > most / 2)) {
+          const share = Math.min(1, most / Math.max(flat, 1e-6)), high = clamp(way[2], -most / 2, most / 2);
+          at = [before.at[0] + way[0] * share, before.at[1] + way[1] * share, before.at[2] + high];
+        }
+      }
       shown = { now, at, who };
       for (const pid in acts) {
         const near = players[pid] && acts[pid].filter((a) => Math.abs(now - a.tick) < 2.2), save = near && near.find((a) => (a.kind === "dive" || a.kind === "block") && a.at);

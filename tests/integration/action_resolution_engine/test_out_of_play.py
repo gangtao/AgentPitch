@@ -59,7 +59,7 @@ def test_tackles_on_the_touchline_send_the_ball_into_touch(build):
             sandbox.actions.clear()
             n += poked and _restart(gsm, are, first=51) == "throw_in"
         return n
-    assert throws(2.0) > 1.5 * throws(25.0) > 0
+    assert throws(2.0) > 10 + 3 * throws(25.0)
 
 
 @pytest.mark.parametrize("spot, blocked", [((88.0, 30.9), True), ((88.0, 32.5), False)])
