@@ -298,13 +298,13 @@ def test_a_dribbler_swerves_and_takes_the_ball_past_on_the_other_side(side):
     assert (past["ball"][1] - 30.0) * side < -0.2
 
 
-def _played(ticks, start, end, ball, look, carrier=None):
-    """`look(frame, bone)` at every quarter of a tick; `bone(pid, name, point)` is where a point of the figure is drawn."""
+def _played(ticks, start, end, ball, look, carrier=None, step=0.25):
+    """`look(frame, bone)` at every quarter of a tick, or every `step`; `bone(pid, name, point)` is where a point of the figure is drawn."""
     context = quickjs.Context()
     context.eval("var window = {};" + SOURCE + FIGURE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
     return json.loads(context.eval("""(() => {
         const ticks = %s, out = new Float32Array(window.Scene3D.BONES.length * 12), result = [], ball = %s, look = %s;
-        for (let t = %f; t < %f; t += 0.25) {
+        for (let t = %f; t < %f; t += %f) {
           const i = Math.floor(t), f = motion.frame(ticks, i, t %% 1, ball(t), %s);
           result.push(look(f, (pid, name, point) => {
             const p = f.players[pid], k = window.Scene3D.BONES.indexOf(name) * 12;
@@ -312,7 +312,7 @@ def _played(ticks, start, end, ball, look, carrier=None):
             return [0, 1, 2].map((r) => out[k + r * 4] * point[0] + out[k + r * 4 + 1] * point[1] + out[k + r * 4 + 2] * point[2] + out[k + r * 4 + 3]);
           }));
         }
-        return JSON.stringify(result); })()""" % (json.dumps(ticks), ball, look, start, end, json.dumps(carrier))))
+        return JSON.stringify(result); })()""" % (json.dumps(ticks), ball, look, start, end, step, json.dumps(carrier))))
 
 
 def test_his_feet_stay_put_while_he_slows_down_and_turns():
@@ -828,3 +828,22 @@ def test_no_function_is_too_long_for_the_browser_to_compile():
     source = re.sub(r"//.*", "", SOURCE)
     long = {m[1]: len(m[0]) for m in re.finditer(r"^    function (\w+)\(.*?^    }$", source, re.S | re.M)}
     assert "pose" in long and max(long.values()) < 38000, max(long, key=long.get)
+
+
+@pytest.mark.parametrize("speed", [1.4, 3.0, 5.0, 7.5])
+def test_a_foot_lands_as_a_foot_does_and_not_between_two_pictures(speed):
+    """At 60 pictures a second. The thighs of trained sprinters change their speed by 150 to 190 rad/s² at most."""
+    legs = _played(_alone([speed / 10] * 60), 20, 50, FAR, "(f) => f.players.team_a_9.pose.legs.map((l) => [l.thigh, l.thigh - l.knee])", step=1 / 6)
+    for part, most in ((0, 340), (1, 620)):
+        for leg in (0, 1):
+            track = [f[leg][part] for f in legs]
+            assert max(abs(a - 2 * b + c) for a, b, c in zip(track, track[1:], track[2:])) * 3600 < most
+
+
+def test_a_push_does_not_let_the_legs_jump():
+    """Who is tipped over by another holds no foot any more, but what was held goes out softly."""
+    ticks = _alone([0.3] * 60)
+    ticks[30]["player_positions"]["team_b_4"] = [ticks[30]["player_positions"]["team_a_9"][0] + 0.6, 30.3]
+    ticks[30]["actions"] = [_act("team_a_9", "Move", knocked="stumble", knocked_by="team_b_4")]
+    legs = _played(ticks, 20, 45, FAR, "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)", step=1 / 6)
+    assert max(abs(a[k] - 2 * b[k] + c[k]) for a, b, c in zip(legs, legs[1:], legs[2:]) for k in (0, 1)) * 3600 < 700
