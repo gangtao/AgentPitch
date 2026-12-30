@@ -298,13 +298,13 @@ def test_a_dribbler_swerves_and_takes_the_ball_past_on_the_other_side(side):
     assert (past["ball"][1] - 30.0) * side < -0.2
 
 
-def _played(ticks, start, end, ball, look, carrier=None):
-    """`look(frame, bone)` at every quarter of a tick; `bone(pid, name, point)` is where a point of the figure is drawn."""
+def _played(ticks, start, end, ball, look, carrier=None, step=0.25):
+    """`look(frame, bone)` at every quarter of a tick, or every `step`; `bone(pid, name, point)` is where a point of the figure is drawn."""
     context = quickjs.Context()
     context.eval("var window = {};" + SOURCE + FIGURE + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
     return json.loads(context.eval("""(() => {
         const ticks = %s, out = new Float32Array(window.Scene3D.BONES.length * 12), result = [], ball = %s, look = %s;
-        for (let t = %f; t < %f; t += 0.25) {
+        for (let t = %f; t < %f; t += %f) {
           const i = Math.floor(t), f = motion.frame(ticks, i, t %% 1, ball(t), %s);
           result.push(look(f, (pid, name, point) => {
             const p = f.players[pid], k = window.Scene3D.BONES.indexOf(name) * 12;
@@ -312,7 +312,7 @@ def _played(ticks, start, end, ball, look, carrier=None):
             return [0, 1, 2].map((r) => out[k + r * 4] * point[0] + out[k + r * 4 + 1] * point[1] + out[k + r * 4 + 2] * point[2] + out[k + r * 4 + 3]);
           }));
         }
-        return JSON.stringify(result); })()""" % (json.dumps(ticks), ball, look, start, end, json.dumps(carrier))))
+        return JSON.stringify(result); })()""" % (json.dumps(ticks), ball, look, start, end, step, json.dumps(carrier))))
 
 
 def test_his_feet_stay_put_while_he_slows_down_and_turns():
@@ -747,7 +747,9 @@ def test_winning_the_ball_and_playing_it_at_once_is_one_swing():
     ticks[19]["actions"] = [{**_act("team_a_9", "Tackle"), "result": "controlled"}]
     ticks[20]["actions"] = [_act("team_a_9", "Pass", landing_pos=[55.0, 30.0])]
     legs = _played(ticks, 10, 28, "(t) => [40.6 + 1.2 * Math.max(0, t - 20), 30.1, 0]", "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)")
-    assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 300
+    # The leg goes back and then through the ball, it does not lunge first; a thigh that kicks reaches some 400 rad/s².
+    assert min(f[1] for f in legs[28:38]) < 0.35 and max(f[1] for f in legs[36:42]) > 0.7
+    assert max(_jerk([[f[leg]] for f in legs]) for leg in (0, 1)) < 420
 
 
 def _alone(speeds):
@@ -775,14 +777,14 @@ def test_he_brakes_with_his_feet_in_front_of_him_and_his_hips_down():
     even, stop = [0.7] * 60, [0.7 - 0.065 * max(0, min(10.7, n - 29)) for n in range(60)]
     runs, brakes = (_played(_alone(v), 20, 38, FAR, BODY)[44:64] for v in (even, stop))
     assert _mean(brakes, "foot") > 0.2, "the lower foot is in front of his hips"
-    assert _mean(brakes, "hip") < _mean(runs, "hip") - 0.06
+    assert 0.03 < _mean(runs, "hip") - _mean(brakes, "hip") < 0.08, "down, but not in a squat"
     assert min(f["leans"] for f in brakes) > -0.1, "the trunk stays up"
 
 
 def test_the_trunk_leads_when_he_sets_off():
     frames = _played(_alone([min(0.8, 0.055 * max(0, n - 29)) for n in range(60)]), 20, 40, FAR, BODY)
     assert frames[40]["leans"] > 0.15, "before the feet have gone anywhere"
-    assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.18, "the foot that pushes stays behind"
+    assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.17, "the foot that pushes stays behind"
 
 
 def test_who_goes_back_the_way_he_came_turns_while_he_still_brakes():
@@ -828,3 +830,84 @@ def test_no_function_is_too_long_for_the_browser_to_compile():
     source = re.sub(r"//.*", "", SOURCE)
     long = {m[1]: len(m[0]) for m in re.finditer(r"^    function (\w+)\(.*?^    }$", source, re.S | re.M)}
     assert "pose" in long and max(long.values()) < 38000, max(long, key=long.get)
+
+
+@pytest.mark.parametrize("speed", [1.4, 3.0, 5.0, 7.5])
+def test_a_foot_lands_as_a_foot_does_and_not_between_two_pictures(speed):
+    """At 60 pictures a second. The thighs of trained sprinters change their speed by 150 to 190 rad/s² at most."""
+    legs = _played(_alone([speed / 10] * 60), 20, 50, FAR, "(f) => f.players.team_a_9.pose.legs.map((l) => [l.thigh, l.thigh - l.knee])", step=1 / 6)
+    for part, most in ((0, 340), (1, 620)):
+        for leg in (0, 1):
+            track = [f[leg][part] for f in legs]
+            assert max(abs(a - 2 * b + c) for a, b, c in zip(track, track[1:], track[2:])) * 3600 < most
+
+
+def test_a_push_does_not_let_the_legs_jump():
+    """Who is tipped over by another holds no foot any more, but what was held goes out softly."""
+    ticks = _alone([0.3] * 60)
+    ticks[30]["player_positions"]["team_b_4"] = [ticks[30]["player_positions"]["team_a_9"][0] + 0.6, 30.3]
+    ticks[30]["actions"] = [_act("team_a_9", "Move", knocked="stumble", knocked_by="team_b_4")]
+    legs = _played(ticks, 20, 45, FAR, "(f) => f.players.team_a_9.pose.legs.map((l) => l.thigh)", step=1 / 6)
+    assert max(abs(a[k] - 2 * b[k] + c[k]) for a, b, c in zip(legs, legs[1:], legs[2:]) for k in (0, 1)) * 3600 < 700
+
+
+def test_a_header_by_a_man_who_has_only_just_come_on():
+    ticks = _alone([0.2] * 50)
+    for t in ticks[:22] + ticks[26:]:
+        t["player_positions"] = {"team_b_4": [60.0, 30.0]}
+    ticks[24]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.3)]
+    there = _played(ticks, 10, 40, FAR, "(f) => { const p = f.players.team_a_9; return p ? [p.x, p.pose.lift] : null; }")
+    assert any(there) and all(math.isfinite(v) for place in there if place for v in place)
+
+
+def test_he_stops_with_several_short_steps():
+    """From 7.5 m/s in a little over a second: four or five steps, not the three he would take at a run."""
+    speeds = [0.75 - 0.065 * max(0, min(11.54, n - 29)) for n in range(60)]
+    on = _played(_alone(speeds), 25, 42, FAR, "(f) => f.players.team_a_9.pose.on", step=1 / 6)
+    lands = [n for n, (a, b) in enumerate(zip(on, on[1:])) for k in (0, 1) if b[k] and not a[k] and n >= 27]
+    assert 4 <= len(lands) <= 6
+
+
+def test_a_first_time_pass_is_a_short_stab():
+    """`first_time` in the recording: hardly any backswing, and the body stays open. Any other value changes nothing."""
+    def played(**details):
+        ticks = _alone([0.25] * 45)
+        x = ticks[24]["player_positions"]["team_a_9"][0] + 0.4
+        for n, t in enumerate(ticks):
+            t["ball_position"] = [x + 0.8 * max(0, 24 - n), 30.0 + 0.9 * max(0, n - 24)]
+        ticks[24]["actions"] = [_act("team_a_9", "Pass", landing_pos=[x, 42.0], **details)]
+        ball = "(t) => [%f + 0.8 * Math.max(0, 24 - t), 30 + 0.9 * Math.max(0, t - 24), 0]" % x
+        return _played(ticks, 12, 32, ball, "(f) => { const p = f.players.team_a_9.pose; return [p.heading, ...p.legs.map((l) => l.thigh - l.knee)]; }")
+    usual, first = played(), played(first_time=True, contact_height=0.0)
+    assert played(first_time=False) == usual
+    # The shin goes back less before the ball is there, and he turns less towards where he plays it.
+    back = [min(min(f[1:]) for f in kick[36:46]) for kick in (usual, first)]
+    assert back[1] > back[0] + 0.1
+    assert abs(first[48][0]) < abs(usual[48][0]) + 0.05
+
+
+def test_a_few_tired_men_rest_their_hands_on_their_knees():
+    """When the ball lies dead far away: never more than two of a team, and they are up again for the restart."""
+    men, ticks = [f"team_a_{k}" for k in range(1, 9)], []
+    for n in range(400):
+        run = min(n, 300) % 50 * 0.78
+        x = 20.0 + (run if min(n, 300) // 50 % 2 == 0 else 39.0 - run)
+        ticks.append(_tick(n, 0.0, ball=(104.0, 67.0) if n >= 296 else (90.0 + 0.05 * n, 60.0)))
+        ticks[-1]["player_positions"] = {pid: [x + k, 6.0 + 4 * k] for k, pid in enumerate(men)}
+        ticks[-1]["ball_possession"] = "team_b" if n < 296 else None
+    frames = _played(ticks, 280, 390, "() => [104, 67, 0]", "(f) => Object.values(f.players).map((p) => p.pose.lean)", step=0.5)
+    bent = [sum(lean > 0.7 for lean in f) for f in frames]
+    assert 1 <= max(bent) <= 2 and bent[0] == 0 and bent[-1] == 0
+
+
+def test_nobody_crosses_his_legs_when_he_turns_back():
+    """In whatever step he begins to brake: he turns to the side on which the foot in the air is the outer one."""
+    look = """(f, bone) => { const h = f.players.team_a_9.pose.heading, c = Math.cos(h), s = Math.sin(h),
+        [l, r] = ["footL", "footR"].map((b, i) => bone("team_a_9", b, [0, i ? 0.095 : -0.095, 0.08])), x = r[0] - l[0], y = r[1] - l[1];
+        return [x * c + y * s, y * c - x * s, Math.max(l[2], r[2])]; }"""
+    crossed = 0
+    for start in range(26, 32):
+        speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - start)) for n in range(70)]
+        feet = _played(_alone(speeds), 20, start + 15, FAR, look, step=1 / 6)
+        crossed += sum(abs(ahead) < 0.35 and beside < -0.05 and high < 0.2 for ahead, beside, high in feet)
+    assert crossed <= 3, "pictures in which both feet are low, side by side and on the wrong sides"

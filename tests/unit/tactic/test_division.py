@@ -1,0 +1,154 @@
+"""Without the ball everybody works out the same division of work, the line keeps calm, and the man in front goes to a man who runs at us."""
+import math
+
+import pytest
+
+from src.foundation.sandbox.namespace import make_restricted_globals
+from src.orchestration.cli.generate_strategy import _smoke_situations
+from src.tactic import compile_tactic
+
+ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+OURS = [(4, 34), (24, 52), (22, 40), (22, 28), (24, 16), (34, 44), (32, 34), (34, 24), (44, 50), (48, 34), (44, 18)]      # we defend the goal at x = 0
+THEIRS = [(101, 34), (60, 58), (66, 42), (66, 26), (60, 10), (52, 44), (46, 34), (52, 24), (36, 58), (30, 34), (36, 10)]
+
+
+class Side:
+    """Our eleven, each with his own copy of the tactic, against men who stand or move as the test says."""
+
+    def __init__(self, ours=OURS, theirs=THEIRS, carrier=6, tactic="formation: 4-3-3"):
+        self.state, self.player, _ = _smoke_situations()[0]
+        man = next(iter(self.state["players"].values()))
+        self.state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=30.34, goal_bottom=37.66)
+        self.P = self.state["players"] = {
+            f"{team}_{i}": {**man, "player_id": f"{team}_{i}", "team": team, "role": role, "has_ball": False, "velocity": (0.0, 0.0), "position": tuple(map(float, spots[i]))}
+            for team, spots in (("team_a", ours), ("team_b", theirs)) for i, role in enumerate(ROLES)}
+        self.state.update(restart_kicker=None, restart=None, substitutions=None, my_team="team_a", ticks_remaining=9000)
+        self.state["ball"].update(path=[], height=0.0, velocity=(0.0, 0.0))
+        self.tick, self.scopes = 1000, {}
+        for i in range(1, 11):
+            scope = self.scopes[f"team_a_{i}"] = make_restricted_globals()
+            exec(compile(compile_tactic(tactic), "<tactic>", "exec"), scope)  # noqa: S102
+        self.give(f"team_b_{carrier}")
+
+    def give(self, carrier):
+        """The ball is at the feet of `carrier`."""
+        for pid, one in self.P.items():
+            one["has_ball"] = pid == carrier
+        self.state["ball"].update(carrier_id=carrier, possession="team_b", position=self.P[carrier]["position"], velocity=(0.0, 0.0), path=[])
+
+    def play(self, ticks, moving=None, frozen=()):
+        """`moving`: {opponent: metres per tick}. `frozen` men of ours stay where they are."""
+        for _ in range(ticks):
+            for pid, step in (moving or {}).items():
+                one = self.P[pid]
+                one["velocity"], one["position"] = step, (one["position"][0] + step[0], one["position"][1] + step[1])
+                if one["has_ball"]:
+                    self.state["ball"].update(position=one["position"], velocity=step)
+            self.state["tick"], moves = self.tick, {}
+            for pid, scope in self.scopes.items():
+                self.state["my_player_id"] = pid
+                moves[pid] = scope["decide"](self.state, {**self.player, **self.P[pid]}, [])
+            for pid, move in moves.items():
+                one, long = self.P[pid], math.hypot(getattr(move, "dx", 0.0), getattr(move, "dy", 0.0))
+                pace = 0.8 * getattr(move, "speed", 0.0) / long if long > 0.01 and pid not in frozen and hasattr(move, "dx") else 0.0
+                one["velocity"] = (getattr(move, "dx", 0.0) * pace, getattr(move, "dy", 0.0) * pace)
+                one["position"] = (one["position"][0] + one["velocity"][0], one["position"][1] + one["velocity"][1])
+            self.tick += 1
+
+    def plans(self):
+        return [scope["SHARE"]["who"] for scope in self.scopes.values()]
+
+    def line(self):
+        """How high the back four stand, in metres from their goal."""
+        return sum(self.P[f"team_a_{i}"]["position"][0] for i in (1, 2, 3, 4)) / 4
+
+
+def test_everybody_works_out_the_same_and_no_man_has_two_owners():
+    side = Side()
+    for _ in range(4):
+        side.play(7)
+        plans = side.plans()
+        assert all(plan == plans[0] for plan in plans)
+        taken = [whom for whom in plans[0].values() if whom != "cover"]
+        assert len(taken) == len(set(taken))
+    assert "team_b_9" in taken, "their striker is somebody's"
+
+
+def test_two_attackers_two_defenders_each_has_one():
+    """Two of them stand between our centre-backs, everybody else is far away."""
+    theirs = [*THEIRS[:8], (70, 60), (21, 38), (21, 30)]
+    side = Side(theirs=theirs)
+    side.play(12)
+    owner = {whom: who for who, whom in side.plans()[0].items()}
+    assert {owner["team_b_9"], owner["team_b_10"]} == {"team_a_2", "team_a_3"}
+
+
+def test_the_plan_holds_when_one_goes_to_the_ball():
+    """The ball comes to a man next to a centre-back. He goes to it, and he still knows what the others know: his own man has a new owner."""
+    side = Side(theirs=[*THEIRS[:8], (30, 58), (27, 41), (24, 30)])
+    side.play(12)
+    side.give("team_b_9")
+    side.play(12)
+    plans = side.plans()
+    assert all(plan == plans[0] for plan in plans)
+    assert "team_b_10" in plans[0].values() and "team_b_9" not in plans[0].values()
+
+
+def test_a_pass_across_midfield_hardly_moves_the_line():
+    side = Side()
+    side.play(60)
+    before, seen = side.line(), []
+    for turn in range(6):
+        side.give("team_b_5" if turn % 2 else "team_b_7")
+        side.play(10)
+        seen.append(side.line())
+    assert max(abs(x - before) for x in seen) < 2.5
+
+
+def test_a_ball_over_the_top_does():
+    """Played behind them: they turn and run, all four."""
+    side = Side()
+    side.play(60)
+    before = side.line()
+    for one in side.P.values():
+        one["has_ball"] = False
+    way = [(46.0 - 2.0 * k, 34.0 + 0.3 * k, max(0.0, 6.0 - 0.1 * (k - 8) ** 2)) for k in range(18)]
+    for k in range(12):      # until it is behind them
+        side.state["ball"].update(carrier_id=None, possession=None, position=way[k][:2], height=way[k][2], velocity=(-2.0, 0.3), path=way[k:])
+        side.play(1)
+    assert before - side.line() > 3.0
+
+
+@pytest.mark.parametrize("coach, higher", [("much_deeper", False), ("much_higher", True)])
+def test_the_coach_still_decides_how_high_they_stand(coach, higher):
+    usual, told = Side(), Side(tactic=f"formation: 4-3-3\nteam: {{defensive_line: {coach}}}")
+    usual.play(80), told.play(80)
+    assert (told.line() - usual.line() > 1.5) if higher else (usual.line() - told.line() > 1.5)
+
+
+def test_who_is_in_front_goes_to_the_man_who_runs_at_us():
+    """A colleague runs after him, nearer to the ball than the last defender. That stops nobody: the last defender meets him, not head over
+    heels, but he is in the way and between him and the goal."""
+    ours = [(4, 34), (52, 60), (26, 36), (60, 26), (52, 10), (46, 34), (60, 40), (60, 30), (70, 50), (72, 34), (70, 18)]
+    theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 44), (40, 34), (70, 24), (72, 60), (74, 38), (72, 8)]
+    side = Side(ours, theirs)
+    side.P["team_a_5"]["position"] = (42.5, 34.0)
+    gaps = []
+    for _ in range(6):
+        side.play(5, moving={"team_b_6": (-0.5, 0.0)}, frozen=("team_a_5",))
+        gaps.append(math.dist(side.P["team_a_2"]["position"], side.P["team_b_6"]["position"]))
+    assert gaps[-1] < 5.5 and gaps[-1] < gaps[0]
+    assert side.P["team_a_2"]["position"][0] < side.P["team_b_6"]["position"][0]
+
+
+def test_one_against_two_he_stands_in_the_pass():
+    """Nobody can win the ball there. He goes back slowly in front of them, nearer to the second man than he would alone, and gains time."""
+    ours = [(4, 34), (62, 60), (30, 34), (70, 26), (62, 10), (66, 34), (70, 40), (70, 30), (80, 50), (82, 34), (80, 18)]
+    theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 44), (44, 30), (70, 24), (82, 60), (43, 44), (82, 8)]
+    alone, two = Side(ours, [*theirs[:9], (90, 44), theirs[10]]), Side(ours, theirs)
+    for side in (alone, two):
+        side.play(24, moving={"team_b_6": (-0.45, 0.0), "team_b_9": (-0.45, 0.0)})
+    a, b = (side.P["team_a_2"]["position"] for side in (alone, two))
+    ball = two.P["team_b_6"]["position"]
+    assert b[1] > a[1] + 0.5, "towards the second man"
+    assert 3.0 < math.dist(b, ball) < 11.0 and b[0] < ball[0]
