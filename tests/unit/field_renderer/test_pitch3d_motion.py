@@ -582,3 +582,14 @@ def test_a_header_is_a_jump_and_not_a_pose():
     before, after = seen[max(0, air[0] - 10):air[0] + 1], seen[air[-1]:air[-1] + 12]
     assert min(s[3] for s in before) < 0.86 and min(s[3] for s in after) < 0.86, "he gets down for it, and gives way when he lands"
     assert min(max(_knees(seen[n:n + 9])) for n in range(air[0], air[-1] - 8)) > 0.08, "the legs never stand still in the air"
+
+
+def test_men_look_round_and_seldom_raise_a_hand():
+    ticks = [{**_tick(n, 40.0), "ball_position": [50.0, 30.0], "ball_possession": "team_a",
+              "player_positions": {"team_a_9": [50.0, 30.0], **{f"team_a_{k}": [30.0 + 0.02 * n, 8.0 * k] for k in range(1, 8)}, "team_b_4": [52.0, 30.0]}} for n in range(1210)]
+    seen = _played(ticks, 5, 1200, "() => [50.3, 30, 0]", """(f) => [1, 2, 3, 4, 5, 6, 7].map((k) => { const p = f.players["team_a_" + k], ball = Math.atan2(30 - p.y, 50.3 - p.x), eyes = p.pose.heading + p.pose.twist + p.pose.look;
+        return [Math.abs(Math.atan2(Math.sin(eyes - ball), Math.cos(eyes - ball))) > 0.9, Math.max(...p.pose.arms.map((a) => a.up)) > 1.6]; })""", carrier="team_a_9")
+    away = [sum(1 for a, b in zip(seen, seen[1:]) if b[k][0] and not a[k][0]) / 2 for k in range(7)]
+    assert all(5 < n < 20 for n in away), "times a minute"
+    hands = sum(s[k][1] for s in seen for k in range(7)) / len(seen) / 7
+    assert 0 < hands < 0.06, "share of the time"
