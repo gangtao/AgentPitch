@@ -127,12 +127,19 @@ class TestKicks:
         assert max(b["position"][0] for b in trace) > 45.0
 
 
+@pytest.fixture
+def no_scatter(monkeypatch):
+    """A man with 20 in everything hits what he aims at. In a match nobody does."""
+    monkeypatch.setattr("src.foundation.action_resolution_engine.engine.SHOT_ERROR", 0.0)
+
+
+@pytest.mark.usefixtures("no_scatter")
 class TestShots:
     def _shot(self, build, action, **kw):
         gsm, are, sandbox = build(**kw)
         _place(gsm, team_a_4=(88.0, 30.0), team_b_0=(60.0, 5.0))      # empty goal
         for key in ("shooting", "skill"):
-            gsm.state.players["team_a_4"][key] = 20                    # no scatter
+            gsm.state.players["team_a_4"][key] = 20
         _, records = _kick(gsm, are, sandbox, "team_a_4", action, ticks=15)
         return gsm, records
 
