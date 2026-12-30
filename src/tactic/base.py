@@ -1515,7 +1515,7 @@ def decide(game_state, player_state, history):
         here = xg(pos)
         arriving = len([1 for q, p in mates if adv(p["position"]) > 0.82 and abs(p["position"][1] - gy) < 17.0])
 
-        def feet(now, slow=1.0, most=1.0):
+        def feet(now):
             """Do the best of `ways`, for a moment: he does not change his mind with every step."""
             tilt = 0.04
             if adv(pos) > 0.62:
@@ -1614,6 +1614,9 @@ def decide(game_state, player_state, history):
             # Somebody comes: he plays it before the other is there, unless he has chosen to go at him.
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0)
             carry -= 0.0012 * max(0.0, 1.0 - ba / 0.36) * min(40, tick - MEM[12])      # and near his own goal he does not wait for that
+            if what is not None and what[3] in ("back", "across", "hold"):
+                # He gains nothing himself, and with every second they are better placed: somebody else should have the ball.
+                carry -= 0.0008 * min(40.0, max(0.0, tick - MEM[12] - 12.0)) * min(2.0, 26.0 / T["look"])
             # Near their goal nobody runs on alone against three men or more while a team-mate can be played.
             if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0:
                 in_way = len([1 for x in opps if x["role"] != "GK" and adv(x["position"]) > adv(pos) and abs(x["position"][1] - (pos[1] + gy) / 2.0) < 14.0])
