@@ -818,6 +818,33 @@ window.Motion3D = (function () {
                lift: up * curve([[-2.2, 0], [0, 1], [3, 0]], off) };
     }
 
+    // How far each man has to give way so that no two trunks are inside each other: they lean on one another, shoulder
+    // against shoulder or chest against back, and each moves by half of what is missing.
+    function bodies(players) {
+      const ids = Object.keys(players), apart = {}, at = ids.map((pid) => {
+        const { x, y, pose: p } = players[pid], c = Math.cos(p.heading), d = Math.sin(p.heading);
+        apart[pid] = [0, 0];
+        const trunk = (ahead, right) => [x + c * ahead - d * right, y + d * ahead + c * right];
+        const sway = Math.sin(p.sway || 0), shift = p.shift || 0;
+        return { fallen: p.tipSide || p.tipAhead, face: p.heading + 0.6 * p.twist,
+                 parts: [trunk(0.35 * Math.sin(p.lean), 1.3 * sway + shift), trunk(0, 0.95 * sway + shift)] };
+      });
+      // Half the depth and width of a trunk, seen from the way the other one is.
+      const thick = (a, dir) => Math.hypot(0.14 * Math.cos(dir - a.face), 0.215 * Math.sin(dir - a.face));
+      for (let i = 0; i < ids.length; i++) {
+        for (let k = i + 1; k < ids.length; k++) {
+          const a = at[i], b = at[k];
+          if (a.fallen || b.fallen || Math.abs(a.parts[1][0] - b.parts[1][0]) > 1 || Math.abs(a.parts[1][1] - b.parts[1][1]) > 1) continue;
+          const [ux, uy] = [b.parts[1][0] - a.parts[1][0], b.parts[1][1] - a.parts[1][1]], dir = Math.atan2(uy, ux), c = Math.cos(dir), d = Math.sin(dir);
+          const room = Math.min(...[0, 1].map((n) => (b.parts[n][0] - a.parts[n][0]) * c + (b.parts[n][1] - a.parts[n][1]) * d));
+          const more = Math.min(0.25, 0.5 * (thick(a, dir) + thick(b, dir) - room));
+          if (more <= 0) continue;
+          apart[ids[i]][0] -= more * c; apart[ids[i]][1] -= more * d; apart[ids[k]][0] += more * c; apart[ids[k]][1] += more * d;
+        }
+      }
+      return apart;
+    }
+
     // Everybody's place and pose at `fraction` after ticks[idx]; `ball` is where it is drawn.
     // Also moves the ball: into the hands for a throw-in or a catch, and ahead of a man who dribbles.
     function frame(ticks, idx, fraction, ball, carrier) {
@@ -825,32 +852,21 @@ window.Motion3D = (function () {
       const now = ticks[idx].tick + fraction, players = {};
       const spots = {};
       for (const pid of Object.keys(ticks[idx].player_positions || {})) spots[pid] = spot(ticks, idx, fraction, pid);
-      // Two bodies are never in one place: men who are drawn too near each other are moved apart, each by half.
-      const ids = Object.keys(spots), apart = {};
-      for (const pid of ids) apart[pid] = [0, 0];
-      for (let i = 0; i < ids.length; i++) {
-        for (let k = i + 1; k < ids.length; k++) {
-          const a = spots[ids[i]], b = spots[ids[k]], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-          if (d >= 0.62) continue;
-          const more = 0.24 * (1 - d / 0.62), by = d > 0.02 ? [dx / d, dy / d] : [0, 1];
-          for (const n of [0, 1]) { apart[ids[i]][n] -= more * by[n]; apart[ids[k]][n] += more * by[n]; }
-        }
-      }
       for (const pid in spots) {
-        const m = spots[pid], st = state[pid];
-        if (st) {
-          const passed = now - st.now, much = passed < 0 || passed > 6 ? 1 : 1 - Math.exp(-passed / 1.2);
-          st.apart = st.apart.map((v, n) => v + (apart[pid][n] - v) * much);
-          m.x += st.apart[0]; m.y += st.apart[1];
-        }
-        const pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
+        const m = spots[pid], pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
         // Not into the other man: his leg goes past him, his body does not.
         let step = pose_.step || [0, 0];
         const free = (k) => Object.keys(spots).every((id) => id === pid || Math.hypot(m.x + k * step[0] - spots[id].x, m.y + k * step[1] - spots[id].y) > 0.62);
         if (step[0] || step[1]) step = [1, 0.75, 0.5, 0.25].filter(free).concat(0).slice(0, 1).flatMap((k) => [k * step[0], k * step[1]]);
         calm(state[pid], pose_);
-        plant(state[pid], pose_, m.x + step[0], m.y + step[1], tallOf(pid, now) / BODY);
         players[pid] = { x: m.x + step[0], y: m.y + step[1], vx: m.vx, vy: m.vy, pose: pose_ };
+      }
+      const apart = bodies(players);
+      for (const pid in players) {
+        const p = players[pid], st = state[pid], much = st.jumped ? 1 : 1 - Math.exp(-st.passed / 0.9);
+        st.apart = st.apart.map((v, n) => v + (apart[pid][n] - v) * much);
+        p.x += st.apart[0]; p.y += st.apart[1];
+        plant(st, p.pose, p.x, p.y, tallOf(pid, now) / BODY);
       }
       const put = (pid, ahead, z, right = 0) => {
         const p = players[pid], h = p.pose.heading;
