@@ -899,8 +899,8 @@ class ActionResolutionEngine:
         kind = (self._restart or {}).get("type")
         if kind == "free_kick" and self._live_set_pieces():
             ticks += set_pieces.FREE_KICK_TICKS - set_pieces.QUICK_FREE_KICK_TICKS      # what he did not wait before he had the ball
-        elif kind == "throw_in":
-            ticks += set_pieces.THROW_IN_TICKS
+        else:
+            ticks += set_pieces.MAY_WAIT_TICKS.get(kind, 0)
         return round(ticks * max(1.0, 1.0 / self._match_scale()))      # a longer match has more time, as in reality
 
     def _arm_kickoff_restart(self, snap: dict, tick: int) -> None:
