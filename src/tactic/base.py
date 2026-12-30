@@ -33,6 +33,7 @@ STARS = 0.005   # how much the team looks for its best attackers
 WAYS = ((1.0, 0.0, 0.15, "hold"), (1.0, 0.0, 0.42, "on"), (0.7, 0.7, 0.42, "on"), (0.7, -0.7, 0.42, "on"), (0.0, 1.0, 0.42, "across"), (0.0, -1.0, 0.42, "across"),
         (-0.7, 0.7, 0.42, "back"), (-0.7, -0.7, 0.42, "back"), (-1.0, 0.0, 0.42, "back"), (1.0, 0.0, 0.7, "on"), (0.7, 0.7, 0.7, "on"), (0.7, -0.7, 0.7, "on"),
         (0.0, 1.0, 0.65, "across"), (0.0, -1.0, 0.65, "across"), (1.0, 0.0, 1.0, "on"), (0.75, 0.66, 1.0, "on"), (0.75, -0.66, 1.0, "on"))
+OUT = 0.06     # what it is worth to bring the ball out of the own third, over its whole length
 RISKY = 0.22    # how likely he loses it within a moment with a man right on him
 RUN = 24   # ticks of one run in behind
 GAP = 2.4   # how open the way and the gap must be for it, in metres
@@ -298,6 +299,10 @@ def decide(game_state, player_state, history):
                 v -= (0.8 * T["wing"] + 0.045) * min(1.0, (a - 0.86) / 0.1)      # but next to the corner flag there is no angle left and no way out
         return v
 
+    def outward(p):
+        """Out of our own third: as long as the ball is there every mistake is a chance for them."""
+        return OUT * max(-0.2, min(p, 0.38) - min(ba, 0.38))
+
     ba = adv(bp)
     was = MEM[0]
     own_ball = cid is not None and P[cid]["team"] == team
@@ -335,10 +340,16 @@ def decide(game_state, player_state, history):
     # Nobody passes across the back for ever: the longer the ball is theirs without a way through, the more they risk.
     # A side that likes to keep it waits longer.
     stale = max(0.0, min(1.0, (tick - MEM[22] - 60.0 - 140.0 * T["keep"]) / 200.0)) if attacking and ba < 0.8 and not quiet else 0.0
+    lead = 0
+    for name, goals in game_state["score"].items():
+        lead += goals if name == team else -goals
+    # Near the end: behind they want it forward, ahead they keep it.
+    hurry = 5.0 * max(0.0, tick / max(1.0, tick + game_state["ticks_remaining"]) - 0.8) * max(-1.0, min(1.0, -lead))
     # With nearly all of them behind the ball there is nothing to hurry for: keep it, look for the gap. With a few of
     # them caught in front of it every second counts.
     block = max(0.0, min(1.0, (len([1 for o in opos if adv(o) > min(ba, 0.72)]) - 5.0) / 3.0)) * (1.0 - 0.5 * stale) if attacking else 0.0
     hold = T["hold"] * (1.0 + 0.8 * near) * (1.0 - 0.5 * stale * (1.0 - 0.8 * near)) * (1.0 + (0.9 - 0.4 * near * (abs(pos[1] - gy) > 13.0)) * block)
+    hold *= 1.0 - 0.25 * hurry
     if quiet:
         MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
     # Most of a match is walking and jogging. Away from the ball nobody sprints, unless the way to a goal is open.
@@ -513,7 +524,8 @@ def decide(game_state, player_state, history):
                     prob *= 0.93
                 a1 = adv(lead)
                 out = len([1 for o in ahead_ if ba < o < a1])
-                gain = value(lead, p) + (T["direct"] + 0.8 * stale) * 0.05 * max(0.0, a1 - ba) + T["out"] * (1.3 + 1.5 * stale) * drive * out * (0.7 + 0.6 * near)
+                gain = value(lead, p) + (T["direct"] + 0.8 * stale + hurry) * 0.05 * max(0.0, a1 - ba) + T["out"] * (1.3 + 1.5 * stale) * drive * out * (0.7 + 0.6 * near)
+                gain += outward(a1)
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
@@ -1126,10 +1138,10 @@ def decide(game_state, player_state, history):
                 return value(p)
             crowd_ = len([1 for o in them if dist(o[0], p) < 8.0])
             use_ = min(1.0, 0.3 + 0.35 * arriving) * max(0.15, 1.0 - 0.4 * max(0, crowd_ - 1))
-            return value(p) - T["wing"] * min(1.0, (a_ - 0.62) / 0.14) * (1.0 - use_) - 0.4 * max(0.0, a_ - 0.87) * (1.5 - use_)
+            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - 0.4 * max(0.0, a_ - 0.87) * (1.5 - use_)
 
         here_ = worth(pos)
-        few = max(0.0, 1.0 - left / 5.0)      # hardly anybody left in front of him: every second counts
+        few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
         back_up = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba])
         alone_ = 1.0 if back_up > 1 else 1.4        # nobody behind him: a ball lost here is a chance for them
         ax, ay = axis
@@ -1144,25 +1156,30 @@ def decide(game_state, player_state, history):
             if not (0.8 < t[1] < H - 0.8 and 0.005 < adv(t) < 0.985):
                 continue
             a1, wide_ = adv(t), abs(t[1] - gy)
-            risk, room_, beat = 0.0, 12.0, None
+            safe, room_, beat = 1.0, 12.0, None
             for o, w, m, comes, him in them:
                 r = dist((o[0] + 5.0 * w[0], o[1] + 5.0 * w[1]), t) - 1.6 * comes
                 r = max(0.3, min(r, 0.6 + dist((o[0] + 4.0 * w[0], o[1] + 4.0 * w[1]), ((pos[0] + t[0]) / 2.0, (pos[1] + t[1]) / 2.0))))
                 into = max(0.0, ((o[0] - pos[0]) * x + (o[1] - pos[1]) * y) / (m + 0.1)) * min(1.0, pace / 0.4)      # who runs at a man shows him the ball
-                room_, risk = min(room_, r), max(risk, RISKY * 2.718 ** (-0.5 * r) * (0.6 + 0.8 * into))
+                room_, safe = min(room_, r), safe * (1.0 - RISKY * 2.718 ** (-0.5 * r) * (0.6 + 0.8 * into))
                 if into > 0.75 and m < 6.5 and pace > 0.6 and x * d > 0.2 and (beat is None or m < beat[0]):
                     beat = (m, him)
-            risk *= (1.75 - 0.055 * dribbler) * T["caution"] / 1.2
-            gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba)
-            gain *= (0.0 if quiet else 1.0 - 0.6 * block + 0.8 * few) * (1.0 + 0.6 * hurry) if gain > 0.0 else 1.0
+            risk = min(0.8, (1.0 - safe) * (1.75 - 0.055 * dribbler) * T["caution"] / 1.2)
+            gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba) + outward(a1)
+            joined = 0.2 + 0.4 * min(2, arriving) if wide_ > 16.0 and a1 > 0.8 else 1.0      # down there he needs somebody to play it to
+            gain *= (0.0 if quiet else 1.0 - 0.6 * block + 0.8 * few) * joined if gain > 0.0 else 1.0
+            gain += 0.1 * hurry * (a1 - ba)
             if beat is not None:
                 him, mine = beat[1], ((dribbler + player_state["speed"]) / 2.0) ** 2.5
                 duel = mine / (mine + (0.4 * (him["strength"] + him["skill"] + him["positioning"])) ** 2.5)
                 spot = him["position"]
                 cover = [1 for o, w, m, comes, z in them if z is not him and dist(o, spot) < 9.0 and adv(o) > adv(spot) - 0.01]
                 # Past him there is room, or the next man. In their half a dribbler goes at a man who is alone.
-                risk = max(0.35 * risk, 0.5 * (1.0 - duel))
-                gain += ((0.018 * max(0.0, dribbler - 10.0) / 8.0 * (1.0 if line in ("WG", "WM", "AM", "ST") else 0.5) if ba > 0.45 else 0.0) + 0.03 * (T["dribble"] - 1.0)) * (0.3 if cover else 1.0)
+                risk = max(0.35 * risk, 0.2 * (1.0 - duel) * T["caution"] / 1.2)
+                beyond = (spot[0] + 5.0 * x, max(1.0, min(H - 1.0, spot[1] + 5.0 * y)))
+                free_ = (0.3 if cover else 1.0) * joined
+                gain = max(gain, duel * (worth(beyond) - here_ + 2.0 * T["out"]) * free_)
+                gain += ((0.04 * max(0.0, dribbler - 10.0) / 8.0 * (1.0 if line in ("WG", "WM", "AM", "ST") else 0.5) if ba > 0.45 else 0.0) + 0.03 * (T["dribble"] - 1.0)) * free_
             elif x * d > 0.5 and pace > 0.3:
                 gain += 0.012 * (T["dribble"] - 1.0)
                 if line in ("CB", "FB", "WB", "DM", "CM") and room_ > 4.0 and ba < 0.62:
@@ -1174,7 +1191,9 @@ def decide(game_state, player_state, history):
             u = (1.0 - risk) * (here_ + gain + 0.85 * hold) - risk * cost(t) * alone_ - 0.4 * peril(t)
             u += 0.3 * max(-0.04, min(0.04, best - now)) - 0.006 * max(0.0, 1.0 - edge_ / 5.0) - 0.004 * max(0, len([1 for o in them if dist(o[0], t) < 7.0]) - 1)
             turn = ((run_ * x - v[0]) ** 2 + (run_ * y - v[1]) ** 2) ** 0.5
-            u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0018 * turn * (1.5 - 0.035 * touch_) + 0.011 * pace * pace * (1.0 if player_state["sprint_energy"] > 30.0 else 2.5) * (1.0 - 0.7 * few)
+            u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0018 * turn * (1.5 - 0.035 * touch_)
+            # He runs when it brings something: away from few defenders or past a man. Otherwise he jogs, with the ball under control.
+            u -= (0.036 if beat is None else 0.012) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
             u += slip(950 + k) * 0.7 + (0.005 if FEET[2] and FEET[2][2] == k else 0.0)
             out.append((u, (x, y), pace, name, k, room_))
         return sorted(out, key=lambda z: -z[0])
@@ -1185,12 +1204,6 @@ def decide(game_state, player_state, history):
             return own
         press = press_me
         here = xg(pos)
-        lead = 0
-        for name, goals in game_state["score"].items():
-            lead += goals if name == team else -goals
-        end_ = max(0.0, tick / max(1.0, tick + game_state["ticks_remaining"]) - 0.8) * 5.0
-        hurry = end_ * max(-1.0, min(1.0, -lead))        # behind near the end: forward; ahead: keep it
-        hold *= 1.0 - 0.25 * hurry
         arriving = len([1 for q, p in mates if adv(p["position"]) > 0.82 and abs(p["position"][1] - gy) < 17.0])
 
         def feet(now, slow=1.0, most=1.0):
@@ -1290,14 +1303,15 @@ def decide(game_state, player_state, history):
                     return set_for(Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0), 2.0)
             carry, what = feet(u)
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"])      # somebody comes: he plays it before the other is there
+            carry -= 0.0012 * max(0.0, 1.0 - ba / 0.36) * min(40, tick - MEM[12])      # and near his own goal he does not wait for that
             # Near their goal nobody runs on alone against three men or more while a team-mate can be played.
             if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0:
                 in_way = len([1 for x in opps if x["role"] != "GK" and adv(x["position"]) > adv(pos) and abs(x["position"][1] - (pos[1] + gy) / 2.0) < 14.0])
                 carry -= (0.012 + 0.0012 * min(30.0, tick - MEM[12])) * max(0.0, min(1.0, (in_way - 1.0) / 2.0)) * (1.4 - 0.04 * player_state["dribbling"])
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
-                away = clearance()
-                if away[0] > max(u, carry):
-                    return away[1]
+                rid = clearance()
+                if rid[0] > max(u, carry):
+                    return rid[1]
             # Take the ball, look up, then play it: with room around him a man does not pass at the first touch.
             settled = T["look"] * (0.5 + MEM[6]) * (0.7 + 0.8 * block) * min(1.0, max(0.0, press - 1.5) / 3.0)
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
