@@ -2114,6 +2114,25 @@ def decide(game_state, player_state, history):
         if after is not None:
             return after
 
+    def stops_him(back_, came_, goal_):
+        """He is past me, or has just taken the ball off me. Do I pull him back? It costs a free kick and perhaps a card, and it stops them:
+        worth it in midfield with nobody behind me, never in front of our goal, and not for a man who is booked."""
+        cp, v = P[cid]["position"], P[cid]["velocity"]
+        if player_state["yellow_cards"] > 0 or goal_ < 24.0 or ba < 0.165 and abs(cp[1] - gy) < 21.0:
+            return False
+        fast = -10.0 * v[0] * d
+        beaten_ = adv(pos) > adv(cp) + 0.003 and fast > 2.5
+        lost_it = MEM[10] == me_id and since < 20       # I had it a moment ago
+        if not beaten_ and not lost_it:
+            return False
+        # A break: they come fast, and there are hardly more of us behind the ball than of them.
+        breaks_ = beaten_ and fast > 3.5 and len(back_) <= max(3, len(came_) + 1)
+        want = (0.55 if breaks_ else 0.16) + (0.12 if lost_it else 0.0)
+        want *= 0.5 if goal_ < 32.0 else 1.0
+        # His temper, and how hard the coach wants them to go in.
+        want *= player_state["offensive"] / 11.0 * (1.0 + 0.08 * (13 - player_state["discipline"])) * T["tackle"] * T["force"]
+        return scatter(MEM[12] * 7919 + idx * 104729 + tick // 12) < want
+
     def forward_waits(cp):
         """A forward while they have the ball and he is not the one who closes it down: the man we find when we win it, the
         shadow on whoever they would turn to, or one more man who keeps the block short."""
@@ -2251,6 +2270,8 @@ def decide(game_state, player_state, history):
             covered = [1 for m in back_ if dist(m, cp) < 10.0]
             came_ = [o for o in opps if o["role"] != "GK" and o["player_id"] != cid and adv(o["position"]) < adv(cp) + 0.06]
             few = their_ball and not chase and len(back_) < 4 and len(came_) >= len(back_) + 1
+            if their_ball and mine < 2.1 and rank < 2 and ready and stops_him(back_, came_, goal_):
+                return Tackle(target_player_id=cid, force=1.3 if T["force"] >= 1.0 else 1.0)
             if rank == 0 and few and goal_ > 25.0 and mine > 1.5 and adv(pos) < adv(cp) + 0.02:
                 # They are more. Nobody can win the ball here: he drops, keeps the pass to the next man in his shadow, and gains time.
                 other_ = min(came_, key=lambda o: dist(o["position"], (own_x, gy)) + 0.5 * abs(dist(o["position"], cp) - 12.0))["position"]
