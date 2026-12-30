@@ -74,7 +74,7 @@ def _struck(build, touch, pass_=(0.0, 9.0), height=0.0, seeds=60, rating=14, spo
     for seed in range(seeds):
         gsm, are, sandbox = build(seed=seed)
         _place(gsm, **{PLAYER: spot, "team_a_3": (90.0, 12.0)})
-        gsm.state.players[PLAYER].update(shooting=rating, skill=rating)
+        gsm.state.players[PLAYER].update(shooting=rating, passing=rating, skill=rating)
         for pid in gsm.state.players:
             sandbox.actions[pid] = Hold()
         sandbox.actions[PLAYER] = Move(1.0, 0.0, 0.01, touch=touch)
@@ -96,9 +96,96 @@ def test_he_hits_a_low_ball_first_time(build):  # noqa: F811
 
 
 def test_without_the_wish_he_controls_it(build):  # noqa: F811
-    for touch in (None, Pass(target_pos=(80.0, 30.0), power=8)):
+    found, controlled = _struck(build, None)
+    assert not found and controlled > 40
+
+
+# ---- passes and clearances without a touch before them
+BACK = Pass(target_pos=(90.0, 14.0), power=12, loft=0.0)       # where it came from
+SQUARE = Pass(target_pos=(74.0, 30.0), power=12, loft=0.0)
+ONWARD = Pass(target_pos=(90.0, 46.0), power=12, loft=0.0)     # behind him
+
+
+def test_he_passes_a_low_ball_first_time(build):  # noqa: F811
+    for touch, angle in ((BACK, -90.0), (ONWARD, 90.0)):
         found, controlled = _struck(build, touch)
-        assert not found and controlled > 40
+        assert len(found) > 40 and not controlled
+        assert {r["action"] for r, _ in found} == {"Pass"} and all(r["result"] == "ok" and r["landing_pos"] for r, _ in found)
+        assert _mean(found) == pytest.approx(angle, abs=8.0)
+
+
+def _astray(found, target):
+    return sum(math.dist(r["landing_pos"], target) for r, _ in found) / len(found)
+
+
+def test_the_further_it_goes_on_behind_him_the_worse(build):  # noqa: F811
+    back, square, onward = (_astray(_struck(build, touch, seeds=150)[0], touch.target_pos) for touch in (BACK, SQUARE, ONWARD))
+    assert back < square < onward
+
+
+def test_ability_pace_and_height_decide_how_well_he_passes_it(build):  # noqa: F811
+    usual = _astray(_struck(build, SQUARE, seeds=150)[0], SQUARE.target_pos)
+    assert 1.5 * _astray(_struck(build, SQUARE, seeds=150, rating=18)[0], SQUARE.target_pos) < usual < _astray(_struck(build, SQUARE, seeds=150, rating=9)[0], SQUARE.target_pos)
+    hard, _ = _struck(build, SQUARE, seeds=150, pass_=(0.0, 18.0), height=0.6)
+    assert _astray(hard, SQUARE.target_pos) > usual
+    assert len(hard) < len(_struck(build, SQUARE, seeds=150)[0])
+
+
+def test_a_first_time_pass_is_harder_than_one_after_control(build):  # noqa: F811
+    landed = []
+    for seed in range(150):
+        gsm, are, sandbox = build(seed=seed)
+        _place(gsm, **{PLAYER: (90.0, 30.0), "team_a_3": (90.0, 12.0)})
+        gsm.state.players[PLAYER].update(passing=14, skill=14)
+        gsm.transfer_possession(None, PLAYER)
+        gsm.update_ball_position((90.0, 30.0))
+        sandbox.actions[PLAYER] = BACK
+        landed.append((are.resolve_tick(1, [])[PLAYER], 0.0))
+    assert _astray(_struck(build, BACK, seeds=150)[0], BACK.target_pos) > 1.15 * _astray(landed, BACK.target_pos)
+
+
+def test_a_ball_he_does_not_hit_cleanly_runs_on(build):  # noqa: F811
+    found, controlled = _struck(build, SQUARE, pass_=(0.0, 22.0), height=0.9, rating=8, seeds=80)
+    assert len(found) < 60 and controlled == 0
+
+
+def test_a_clearance_first_time_goes_where_he_wants(build):  # noqa: F811
+    found, _ = _struck(build, Clear(angle=0.0, power=18), spot=(20.0, 30.0))
+    assert {r["action"] for r, _ in found} == {"Clear"} and _mean(found) == pytest.approx(0.0, abs=8.0)
+    assert all(r["landing_pos"][0] > 40.0 for r, _ in found)
+
+
+def test_offside_is_judged_when_he_plays_it_on(build):  # noqa: F811
+    gsm, are, sandbox = build()
+    _place(gsm, **{PLAYER: (80.0, 30.0), "team_a_3": (95.0, 40.0), "team_a_2": (70.0, 40.0)}, **{f"team_b_{i}": (85.0, 10.0 + 5.0 * i) for i in range(1, 5)})
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    sandbox.actions[PLAYER] = Move(1.0, 0.0, 0.01, touch=Pass(target_pos=(95.0, 40.0), power=14))
+    _loose_ball(gsm, are, (80.0, 29.2), (0.0, 6.0), by="team_a_2")
+    record = next(r for r in (are.resolve_tick(tick, [])[PLAYER] for tick in range(1, 4)) if r.get("first_time"))
+    assert record["receiver"] == "team_a_3" and are._offside_pids_at_pass == {"team_a_3"}
+
+
+def test_the_keeper_may_not_pick_up_a_ball_played_back_to_him_first_time(build):  # noqa: F811
+    gsm, are, sandbox = build()
+    _place(gsm, **{PLAYER: (20.0, 30.0), "team_a_0": (3.0, 30.0)})
+    for pid in gsm.state.players:
+        sandbox.actions[pid] = Hold()
+    sandbox.actions[PLAYER] = Move(1.0, 0.0, 0.01, touch=Pass(target_pos=(3.0, 30.0), power=10, loft=0.0))
+    _loose_ball(gsm, are, (20.0, 29.2), (0.0, 6.0), by="team_b_3")
+    for tick in range(1, 40):
+        played = are.resolve_tick(tick, [])[PLAYER].get("first_time")
+        if played:
+            break
+        _loose_ball(gsm, are, (20.0, 29.2), (0.0, 6.0), by="team_b_3")
+    snap = gsm.build_tick_snapshot()
+    assert played and not are._may_use_hands("team_a_0", snap)
+
+
+@pytest.mark.parametrize("loft", [float("nan"), "high"])
+def test_a_nonsense_loft_is_left_to_the_engine(build, loft):  # noqa: F811
+    found, _ = _struck(build, Pass(target_pos=(74.0, 30.0), power=12, loft=loft))
+    assert len(found) > 30
 
 
 def _scatter(found):
@@ -154,5 +241,7 @@ def test_nonsense_is_ignored(build, touch):  # noqa: F811
 def test_other_languages_say_it_too():
     move = Action.from_tagged({"type": "Move", "dx": 1, "dy": 0, "speed": 1, "touch": {"type": "Shoot", "angle": 5, "power": 12, "height": 0.4}})
     assert move == Move(1.0, 0.0, 1.0, touch=Shoot(angle=5.0, power=12, height=0.4))
+    wall = Action.from_tagged({"type": "Move", "dx": 1, "dy": 0, "speed": 1, "touch": {"type": "Pass", "target_pos": [40, 20], "power": 9}})
+    assert wall == Move(1.0, 0.0, 1.0, touch=Pass(target_pos=(40.0, 20.0), power=9))
     assert Action.from_tagged({"type": "Move", "dx": 1, "dy": 0, "speed": 1, "touch": None}).touch is None
     assert Action.from_tagged({"type": "Move", "dx": 1, "dy": 0, "speed": 1, "touch": {"type": "Move"}}).touch is None

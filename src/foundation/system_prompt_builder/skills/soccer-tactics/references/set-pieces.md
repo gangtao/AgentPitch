@@ -8,7 +8,7 @@ In Agent Pitch `game_state["restart_kicker"]` names the taker and the ball is de
 Aliases: corner, corners, 角球
 
 - In the box: the four best headers (height, `heading`, `jumping`) at the near post, centre, far post and penalty spot, starting 6-10 out and running in as the kick is taken. One in front of the keeper.
-- Heading: `Move(..., touch=Shoot(angle, power, height=0.6))` aims at the corner away from the keeper; from a poor angle at the far post head it back across the goal with `touch=Pass(...)`.
+- Heading: `Move(..., touch=Shoot(angle, power, height=0.6))` aims at the corner away from the keeper; from a poor angle at the far post head it back across the goal with `touch=Pass(...)`. A low ball is cut back the same way, first time.
 - One at the edge of the box for the second ball, one near the taker for a short corner.
 - Two or three stay back, one more than their forwards.
 - Let one good passer ask for all corners with `Take()`. He plays it lofted (28-34) to the header with most space; short if the box is full and nobody is free.

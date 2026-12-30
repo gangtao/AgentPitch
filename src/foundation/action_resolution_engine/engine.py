@@ -42,6 +42,9 @@ OFFENSIVE_TACKLE_WEIGHT = 0.15
 FIRST_TOUCH_SECONDS = 0.5
 # Even the best do not place a ball they hit without controlling it to the centimetre.
 FIRST_TIME_LEAST = 0.06
+# How much harder it is to pass a ball as it comes: always, per 10 m/s of its pace, per metre of its height, and when it
+# has to go on behind him instead of back to where it came from. For the best it counts half, for a poor player one and a half times.
+FIRST_TIME_HARDER, FIRST_TIME_PACE, FIRST_TIME_HEIGHT, FIRST_TIME_TURN = 0.15, 0.3, 0.4, 0.35
 
 # Issue #30 — opponents' minimum distance at restarts that had no exclusion
 # zone before walk-in restarts (Law 17 corners, Law 15 throw-ins).
@@ -2716,8 +2719,10 @@ class ActionResolutionEngine:
         return record
 
     def _commit_first_time(self, pid: str, outcome: dict, snap: dict, tick: int) -> dict:
-        """A low ball hit at goal without controlling it: a shot like any other, only harder to place."""
+        """A low ball hit without controlling it: a kick like any other, only harder to place."""
         player = {**snap["players"][pid], "position": outcome["spot"]}
+        if not isinstance(outcome["wish"], Shoot):
+            return self._first_time_pass(player, outcome, snap, tick)
         shot = self._possible_shot(outcome["wish"], player["strength"])
         self._last_touching_team = player["team"]
         self._last_ball_action_pid = pid
@@ -2729,6 +2734,52 @@ class ActionResolutionEngine:
         self.physics.launch(pid, self.physics.from_height(launch, outcome["contact"], aim["distance"]), tick)
         return {**self._shot_record(aim), "effective_power": shot.power, "aim_height": launch["aim_height"],
                 "first_time": True, "contact_height": round(outcome["contact"], 2)}
+
+    def _first_time_pass(self, player: dict, outcome: dict, snap: dict, tick: int) -> dict:
+        """A pass or a clearance without a touch before it. Offside and the keeper's hands follow from it as from any other."""
+        pid, wish, (x, y), (cx, cy) = player["player_id"], outcome["wish"], outcome["spot"], outcome["came"]
+        self._last_shot_distance = None
+        self._last_touching_team = player["team"]
+        self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
+        self.gsm.record_action_cooldown(pid, tick)
+        self._capture_offside_at_pass(player, snap)
+        skill = player["skill"]
+        rating = min(20.0, (2.0 * player.get("passing", skill) + skill) / 3.0 * self._health_factor(player) * self._composure_factor(player, snap))
+        if isinstance(wish, Clear):
+            ahead = snap["field"]["team_b_goal_x"] if player["team"] == "team_a" else snap["field"]["team_a_goal_x"]
+            heading = math.radians(wish.angle) if ahead > x else math.pi - math.radians(wish.angle)
+        else:
+            heading = math.atan2(wish.target_pos[1] - y, wish.target_pos[0] - x)
+        pace = math.hypot(cx, cy)
+        # Back to where it came from he sees the ball and the man. The more it goes on behind him, the blinder the kick.
+        onward = 0.5 + 0.5 * (cx * math.cos(heading) + cy * math.sin(heading)) / pace if pace > 1e-6 else 0.0
+        harder = 1.0 + (1.5 - rating / 20.0) * (FIRST_TIME_HARDER + FIRST_TIME_PACE * pace + FIRST_TIME_HEIGHT * outcome["contact"]
+                                                + FIRST_TIME_TURN * onward)
+        record = {"result": "ok", "first_time": True, "contact_height": round(outcome["contact"], 2)}
+        if isinstance(wish, Clear):
+            wild = max(FIRST_TIME_LEAST, 1.0 - rating / 20.0) ** 0.7 * CLEAR_MAX_ANGLE_SPREAD * harder
+            heading += (hash_01(self.gsm.seed, tick, pid, "clear_dev_angle") - 0.5) * 2.0 * wild
+            power = max(1.0, min(20.0, wish.power))
+            reach = CLEAR_BASE_DISTANCE + CLEAR_DISTANCE_PER_POWER * power
+            record.update(action="Clear", landing_pos=(x + math.cos(heading) * reach, y + math.sin(heading) * reach))
+            launch = self.physics.clear_velocity(heading, reach, power)
+        else:
+            target = (float(wish.target_pos[0]), float(wish.target_pos[1]))
+            power = max(1.0, min(20.0, wish.power))
+            loft = wish.loft if _is_finite_number(wish.loft) else self.physics.choose_loft(player, snap, target)
+            astray = max(FIRST_TIME_LEAST, kick_spread(rating)) * pass_miss(hash_01(self.gsm.seed, tick, pid, "pass_dev_mag"))
+            astray *= self._pass_max_deviation() * self._pass_error_scale(player, snap, target) * harder
+            astray *= self.physics.kick_error(pid, heading, rating)
+            turn = hash_01(self.gsm.seed, tick, pid, "pass_dev_angle") * 2.0 * math.pi
+            landing = (target[0] + math.cos(turn) * astray, target[1] + math.sin(turn) * astray)
+            record.update(action="Pass", landing_pos=landing)
+            launch = self.physics.pass_velocity(player, landing, power, loft)
+            receiver = self.physics.intended_receiver(player, snap, target, power, loft)
+            if receiver is not None:
+                launch, record["receiver"] = {**launch, "receiver": receiver}, receiver
+        self.physics.launch(pid, {**launch, "height": outcome["contact"]}, tick)
+        return self._kick_off_ground(record, launch)
 
     def _snap_ball_to_carrier(self, carrier_id: str) -> None:
         """Snap ball position to the named carrier's LIVE position. No-op if
