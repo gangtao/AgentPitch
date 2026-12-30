@@ -4339,6 +4339,8 @@ window.Motion3D = (function () {
         // He leans into the other. Whoever has the ball holds him off with an arm, the other has a hand on him.
         const front = Math.cos(angle(st.heading, st.dir)), side = Math.sin(angle(st.heading, st.dir));
         out.sway += (0.2 + 0.05 * run) * st.touch * side; out.twist += 0.18 * run * st.touch * side;
+        // Only as far as the other one's shoulder: each half of the gap between them.
+        if (close) { const most_ = clamp((Math.hypot(close.x - m.x, close.y - m.y) - 0.44) / 2.7, 0, 0.4); out.sway = side > 0 ? Math.min(out.sway, mix(0.5, most_, Math.abs(side) * st.touch)) : Math.max(out.sway, -mix(0.5, most_, Math.abs(side) * st.touch)); }
         out.lean += (front > 0 ? 0.16 : 0.2) * st.touch * front;
         const fight = away < 6 ? st.touch : 0.4 * st.touch;
         for (const i of [0, 1]) {
@@ -4905,11 +4907,11 @@ window.Motion3D = (function () {
         const tips = Math.abs(p.tipSide || 0) + Math.abs(p.tipAhead || 0), down = p.low > 0.6 && tips > 0.45 ? joints(players[pid]) : null;
         const lying = down && [["head", REST.head], ["pelvis", REST.pelvis], ["footL", REST.footL], ["footR", REST.footR]].map(([bone, v]) => point(down, bone, v));
         if (p.low > 0.2 && tips > 0.2) falls.push({ pid, lying: lying || [[x, y], [x, y], [x, y], [x, y]] });
-        return { lying, fallen: p.tipSide || p.tipAhead, runs: clamp((Math.hypot(players[pid].vx, players[pid].vy) - 2) / 2, 0, 1), head: p.heading, face: p.heading + 0.6 * p.twist,
+        return { lying, broad: Math.max(state[pid].low || 0, clamp(state[pid].touch || 0, 0, 1) * 0.6), fallen: p.tipSide || p.tipAhead, runs: clamp((Math.hypot(players[pid].vx, players[pid].vy) - 0.8) / 2.6, 0, 1), head: p.heading, face: p.heading + 0.6 * p.twist,
                  parts: [trunk(0.35 * Math.sin(p.lean), 1.3 * sway + shift), trunk(0, 0.95 * sway + shift)] };
       });
       // Half the depth and width of a trunk, seen from the way the other one is.
-      const thick = (a, dir, runs) => Math.hypot((0.14 + 0.32 * runs) * Math.cos(dir - a.face), (0.215 + 0.04 * runs) * Math.sin(dir - a.face));
+      const thick = (a, dir, runs) => Math.hypot((0.14 + 0.32 * runs + 0.09 * a.broad) * Math.cos(dir - a.face), (0.215 + 0.04 * runs + 0.09 * a.broad) * Math.sin(dir - a.face));
       downs = falls;
       for (let i = 0; i < ids.length; i++) {
         for (let k = i + 1; k < ids.length; k++) {
@@ -4942,7 +4944,7 @@ window.Motion3D = (function () {
         const m = spots[pid], pose_ = pose(pid, now, m, ball, rival(pid, spots), ticks[idx].ball_possession);
         // Not into the other man: his leg goes past him, his body does not.
         let step = pose_.step || [0, 0];
-        const free = (k) => Object.keys(spots).every((id) => id === pid || Math.hypot(m.x + k * step[0] - spots[id].x, m.y + k * step[1] - spots[id].y) > 0.62);
+        const free = (k) => Object.keys(spots).every((id) => { const o = players[id] || spots[id]; return id === pid || Math.hypot(m.x + k * step[0] - o.x, m.y + k * step[1] - o.y) > 0.62; });
         if (step[0] || step[1]) step = [1, 0.75, 0.5, 0.25].filter(free).concat(0).slice(0, 1).flatMap((k) => [k * step[0], k * step[1]]);
         players[pid] = { x: m.x + step[0], y: m.y + step[1], vx: m.vx, vy: m.vy, pose: pose_ };
       }

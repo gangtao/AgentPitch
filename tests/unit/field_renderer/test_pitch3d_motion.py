@@ -674,3 +674,10 @@ def test_the_officials_show_how_play_goes_on(restart, spot, who, way):
     for part, sign in zip(best, way):
         if sign:
             assert part * sign > 0.3
+
+
+def test_shoulder_to_shoulder_they_do_not_lean_into_each_other():
+    ticks = [{**_tick(n, 40.0), "ball_position": [40.4 + 0.1 * n, 30.1], "ball_possession": "team_a",
+              "player_positions": {"team_a_9": [40.0 + 0.1 * n, 30.0], "team_b_4": [40.0 + 0.1 * n, 30.62]}} for n in range(50)]
+    gaps = _played(ticks, 10, 45, "(t) => [40.4 + 0.1 * t, 30.1, 0]", """(f, bone) => { const [a, b] = ["team_a_9", "team_b_4"].map((id) => bone(id, "chest", [0, 0, 1.38])); return Math.hypot(a[0] - b[0], a[1] - b[1]); }""", carrier="team_a_9")
+    assert min(gaps[20:]) > 0.40, "metres between the middles of their chests"
