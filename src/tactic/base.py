@@ -470,7 +470,7 @@ def decide(game_state, player_state, history):
     composure = player_state.get("composure", (player_state["skill"] + player_state["discipline"]) / 2.0)
     vision = player_state.get("vision", player_state["passing"])
     flair = player_state.get("flair", player_state["dribbling"])
-    rush = 2.4 * max(0.0, 1.0 - press_me / 5.0) * max(0.0, 1.5 - composure / 13.0)       # with a man near only a calm player still sees it as it is
+    rush = 1.7 * max(0.0, 1.0 - press_me / 5.0) * max(0.0, 1.5 - composure / 13.0)       # with a man near only a calm player still sees it as it is
 
     def slip(k):
         """Error in the judgement of option `k`: mostly small, now and then large."""
@@ -1878,9 +1878,9 @@ def decide(game_state, player_state, history):
                 if arriving < 2 and late_ and press > 2.8 and tick - MEM[12] < 35 and not T["early"]:
                     bs *= 0.4
                 # With free grass to the goal line he goes there first: a ball pulled back from it finds its man twice as often as a high one.
-                line_free = not T["early"] and 0.8 < adv(pos) < 0.935 and best is not None and best[1] is not None and near_opp((pos[0] + d * 5.0, pos[1])) > 3.2 and press > 2.0 and tick - MEM[12] < 16
+                line_free = not T["early"] and 0.8 < adv(pos) < 0.935 and best is not None and best[1] is not None and near_opp((pos[0] + d * 5.0, pos[1])) > 3.2 and press > 2.0 and tick - MEM[12] < 12
                 if line_free:
-                    bs *= 0.5
+                    bs *= 0.75
                 # They are there and he has room to kick: it gets no better by waiting.
                 if best is not None and not line_free and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > 0.045 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
