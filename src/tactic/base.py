@@ -30,6 +30,7 @@ ASIDE = [0.0, 0.0, None]      # how far he stands from his place in the block, a
 SHARE = {"due": -9, "cid": None, "who": {}}      # who takes whom without the ball: when we look again, who had the ball then, {id: opponent, "cover" or None}
 TAKER = {"seen": -99, "since": 0}      # how long he has been standing over a dead ball
 THROWN = [-99]      # last tick of a throw-in, ours or theirs
+DEAD = [-99, 0]      # the ball is dead: last tick of it, since when
 WATCHES = [False]      # he is about where he should be: he stands and watches
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
 AUTO = []      # SLOTS, or the line-up found in the squad
@@ -272,9 +273,15 @@ def decide(game_state, player_state, history):
         speed = max(0.15, min(speed, m / 4.0))
         return keep_in(dx / m, dy / m, speed) if player_state["has_ball"] and kicker is None else Move(dx=dx / m, dy=dy / m, speed=speed)
 
+    def in_good_time(t, seconds):
+        """How fast he has to go to be there when the ball is played, so many seconds after it went dead: he sets out at once and walks, or jogs when it is far."""
+        if kicker is not None:
+            seconds = max(1.2, seconds - (tick - DEAD[1]) / 10.0)
+        return max(0.0, dist(pos, t) - 0.7) / (seconds * 6.8)
+
     def stroll(t, seconds=5.0):
         """Walk or jog there in good time for a kick that is still some seconds away."""
-        return go(t, max(0.2, min(1.0, dist(pos, t) / (seconds * top(player_state)))))
+        return go(t, max(0.15, min(1.0, in_good_time(t, seconds))))
 
     def run(t, speed=1.0):
         """Run there, but not shoulder to shoulder with a team-mate: both keep off each other."""
@@ -434,7 +441,11 @@ def decide(game_state, player_state, history):
     # Just after a throw-in all of them are awake, on this side and goal side of it. The way out of there is back and across.
     if game_state.get("restart") is not None and game_state["restart"]["type"] == "throw_in":
         THROWN[0] = tick
-    packed = max(0.0, min(1.0, (90 - tick + THROWN[0]) / 40.0)) * block * min(1.0, ba / 0.35) * max(0.0, min(1.5, 1.8 - T["direct"])) if attacking and THROWN[0] >= 0 else 0.0
+    if kicker is not None:
+        if tick - DEAD[0] > 5:
+            DEAD[1] = tick
+        DEAD[0] = tick
+    packed = max(0.0, min(1.0, (110 - tick + THROWN[0]) / 50.0)) * block * min(1.0, ba / 0.35) * max(0.0, min(1.5, 1.8 - T["direct"])) if attacking and THROWN[0] >= 0 else 0.0
     block *= max(0.3, min(1.0, (ba - 0.12) / 0.28))      # near our own goal everybody is always in front of the ball: that is no wall, it is room behind them
     # The ball near their box is worth something because it leads to something. They look for the gap for a while, longer if the
     # coach likes the ball; then somebody has to try it.
@@ -682,7 +693,7 @@ def decide(game_state, player_state, history):
                 u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0) * (1.0 - packed))
                 if packed:
                     # he gets it with his back to their goal and has to turn first, while behind him somebody sees the whole pitch
-                    u += prob * packed * (0.014 * min(1.0, max(0.0, ba - a1) * 12.0) * min(1.0, r / 8.0) - 0.022 * min(1.0, max(0.0, a1 - ba) * 10.0))
+                    u += prob * packed * ((0.016 * min(1.0, max(0.0, ba - a1) * 12.0) + 0.01 * min(1.0, abs(lead[1] - pos[1]) / 20.0)) * min(1.0, r / 8.0) - 0.04 * min(1.0, max(0.0, a1 - ba) * 10.0))
                 if q == giver and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
                 elif q == giver and a1 > ba and v[0] * d > 0.35 and (cid is None or tick - MEM[12] < 15):
@@ -1538,7 +1549,7 @@ def decide(game_state, player_state, history):
     if restart is not None and restart["type"] == "throw_in" and idx and kicker != me_id:
         place = at_throw(restart["spot"])
         if place is not None:
-            return go(place[0], min(0.5, place[1]) if 0.2 < ba < 0.8 else min(0.95, 1.7 * place[1]))       # the taker waits for them; near a goal it is half a corner
+            return go(place[0], max(0.15, min(0.5, in_good_time(place[0], 3.5))) if 0.2 < ba < 0.8 and dist(pos, place[0]) > 1.5 else min(0.95, 1.7 * place[1]))       # the taker waits for them; near a goal it is half a corner
 
     # ---------- keeper ----------
     if idx == 0:
@@ -2608,7 +2619,7 @@ def decide(game_state, player_state, history):
             hurry_ = min(hurry_, 0.6 if back_line else 0.4)
         if kicker is not None:
             HASTE[0] = 0.42      # the ball is dead: he has seen it coming and walks or jogs there
-            hurry_ = min(hurry_, 0.38)
+            hurry_ = max(0.15, min(HASTE[0], in_good_time(back_to, 3.5 if restart is not None and restart["type"] == "throw_in" else 4.5)))
         HASTE[0] = max(HASTE[0], hurry_)
         if job != "home" and job in jobs and not asleep:
             worth, spot, way = jobs[job]
@@ -2624,13 +2635,17 @@ def decide(game_state, player_state, history):
             if m < (2.0 if kicker is not None and adv(spot) > 0.2 else 0.8) or not comes_fast and not runs_mine and worth < 0.03 and m < (2.5 if worth < 0.012 and way > 12.0 else 0.8 + 0.05 * way):
                 return Hold()       # near enough: he watches, and moves when it matters
             # He is there when the ball can be there, no sooner; the more it matters the less he leaves to chance.
-            soon_ = max(6.0, (way / 1.5 + 3.0) * (0.6 if all_hunt else 1.0))
+            soon_ = max(7.0, (way / 1.4 + 4.0) * (0.6 if all_hunt else 1.0))
             serious = 1.0 if all_hunt and way < 22.0 else min(1.0, worth / 0.03)
-            return go(spot, max(0.18, hurry_, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.1) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
+            if kicker is not None:
+                return go(spot, hurry_)
+            return go(spot, max(0.18, hurry_, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.07) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
         # His place in the team.
         def homeward(speed):
             """Back to his place; two who run home next to each other keep a few metres between them."""
             beside_ = [1 for q, p in mates if p["role"] != "GK" and dist(p["position"], pos) < 3.5]
+            if kicker is not None:
+                speed = hurry_
             return run(apart(home), speed) if beside_ else go(apart(home), speed)
 
         late = (adv(pos) - adv(home)) * W
