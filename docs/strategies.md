@@ -188,7 +188,7 @@ When `restart_kicker` is your own ID and you have the ball, play it with `Pass`,
 `restart["type"]` is `kick_off`, `free_kick`, `corner_kick`, `throw_in`, `goal_kick`, `penalty` or `dropped_ball`.
 
 - **Who takes it:** the nearest player, the keeper at goal kicks, the highest `penalty` rating at penalties. If somebody of the team returns `Take()` while the ball waits, he takes it instead; of several the nearest.
-- **Free kicks within 42 m of the goal** are taken after about 8 seconds, so that both teams can take up positions: get your players back and give each attacker a marker. Opponents must stay 9.15 m away. The engine builds no wall: a strategy that wants one sends players there. Tactics that are described do it by themselves.
+- **Free kicks within 42 m of the goal** are taken after about 8 seconds, so that both teams can take up positions: get your players back and give each attacker a marker. Opponents must stay 9.15 m away. Whoever stands nearer and is not already leaving is led out towards his own side of the ball. The engine builds no wall: a strategy that wants one sends players there. Tactics that are described do it by themselves.
 - **Penalties:** everyone else but the keeper waits outside the area. The taker chooses a side with the angle of `Shoot`: more than about 5 degrees is a side, less is the middle. The keeper dives with a `Move` along his line (`dy` 1 or -1, at least half speed) or waits with `Hold()`. Ratings give the chance to score. It falls by 0.18 when the keeper guesses the side and rises by 0.18 when he goes the wrong way. Into the middle it falls by 0.25 if he waits. A taker who does not shoot within 2 seconds gets a side by chance. After a save the ball can be loose.
 
 ### Substitutions
