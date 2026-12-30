@@ -126,8 +126,8 @@ html, body {
 /* The controls on the picture: line-ups, statistics, map, camera, flat or 3D (issue #129) */
 .view-controls {
   position: absolute; top: 20px; right: 20px; z-index: 7;
-  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
-  max-width: calc(100% - 330px);
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 6px;
+  max-width: calc(100% - 312px);
   transition: opacity 240ms;
 }
 /* Map, names and replays stand together; what changes the picture means nothing over the line-ups. */
@@ -164,7 +164,7 @@ html, body {
 :is(.scrub-btn, .speed-pill button, .events-head .filter-pills.seg button, .events-collapse-btn):hover:enabled { background: var(--panel-3); color: var(--ink); }
 .scrub-btn { display: grid; place-items: center; width: 44px; height: 36px; border: 1px solid var(--line-2); color: var(--ink); font-size: 15px; }
 .speed-pill { display: flex; border: 1px solid var(--line-2); }
-.speed-pill button { height: 30px; min-width: 34px; padding: 0 10px; border-right: 1px solid var(--line-2); }
+.speed-pill button { height: 30px; min-width: 34px; padding: 0 9px; border-right: 1px solid var(--line-2); }
 .speed-pill button:last-child { border-right: none; }
 .speed-pill button.active, .speed-pill button[aria-pressed="true"], .events-head .filter-pills.seg button.active,
 .speed-pill button.active:hover:enabled { background: var(--ink); color: #0a0d10; }
