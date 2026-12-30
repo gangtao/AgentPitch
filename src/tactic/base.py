@@ -38,7 +38,7 @@ WAYS = ((1.0, 0.0, 0.15, "hold"), (1.0, 0.0, 0.42, "on"), (0.7, 0.7, 0.42, "on")
         (0.0, 1.0, 0.65, "across"), (0.0, -1.0, 0.65, "across"), (1.0, 0.0, 1.0, "on"), (0.75, 0.66, 1.0, "on"), (0.75, -0.66, 1.0, "on"))
 OUT = 0.1     # what it is worth to bring the ball out of the own third, over its whole length
 TAKES_ON = {"WG": 1.0, "WM": 1.0, "AM": 1.0, "ST": 0.8, "FB": 0.6, "WB": 0.7, "CM": 0.5}      # whose job it is to beat a man
-HASTY = 0.012  # what it is worth to play a ball on at once instead of taking it first
+HASTY = 0.01  # what it is worth to play a ball on at once instead of taking it first
 RISKY = 0.45    # how likely he loses it within a moment with a man right on him
 RUN = 24   # ticks of one run in behind
 GAP = 2.4   # how open the way and the gap must be for it, in metres
@@ -415,6 +415,21 @@ def decide(game_state, player_state, history):
             worst = min(worst, abs(ox * uy - oy * ux) - 0.2 * s)
         return worst
 
+    def way_open(a, b):
+        """How much room a pass along the grass has, in metres, by where they will be when it comes past them."""
+        L = dist(a, b) + 0.01
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        worst = 9.0
+        for o in opps:
+            (ox, oy), v = o["position"], o["velocity"]
+            ox, oy = ox - a[0], oy - a[1]
+            late = 10.0 * max(0.0, min(1.0, (ox * ux + oy * uy) / 13.0))
+            ox, oy = ox + late * v[0], oy + late * v[1]
+            s = ox * ux + oy * uy
+            if o["role"] != "GK" and 0.5 < s < L + 1.0:
+                worst = min(worst, abs(ox * uy - oy * ux) - 0.12 * s)
+        return worst
+
     def chance(z):
         return 1.0 / (1.0 + 2.718 ** (-z))
 
@@ -532,7 +547,8 @@ def decide(game_state, player_state, history):
                 if k and theirs < his:
                     continue
                 keeper = 0.4 + dist(goalie, lead) / 5.0 if goalie else 9.0
-                m = lane(pos, lead)
+                m = way_open(pos, lead)
+                shut = min(0.0, (m - 1.5) / 2.0)       # somebody will be in the way
                 r = min(12.0, near_opp(lead))
                 fly, high = 0.2 + 0.12 * D if k else 0.4 + 0.045 * D, 0.9 + 0.035 * D
 
@@ -547,13 +563,15 @@ def decide(game_state, player_state, history):
                 lead_, gap, late = race(fly)
                 if k:
                     # over a short way he plays it to his feet, unless the space is clearly his; next to the line it soon runs out
-                    prob, power = chance(-1.8 - 0.5 * max(0.0, 1.0 - D / 18.0) - 0.15 * max(0.0, 5.0 - min(lead[1], H - lead[1])) + 0.1 * m + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
+                    prob, power = chance(-1.8 - 0.5 * max(0.0, 1.0 - D / 18.0) - 0.15 * max(0.0, 5.0 - min(lead[1], H - lead[1])) + 0.3 + 0.03 * m + 1.0 * shut + 0.07 * D + 1.7 * lead_ + 0.7 * gap - 1.1 * late - behind), 3.4 + 0.18 * D
                 else:
-                    prob = chance(0.0 + 0.04 * player_state["passing"] + 0.18 * m + 0.1 * press + 0.66 * lead_ + 0.26 * gap - 2.0 * late
+                    prob = chance(0.0 + 0.04 * player_state["passing"] + 0.6 + 0.05 * m + 1.5 * shut + 0.1 * press + 0.66 * lead_ + 0.26 * gap - 2.0 * late
                                   - behind - 0.05 * n * (v[0] * v[0] + v[1] * v[1]) ** 0.5 + (1.0 - 0.6 * near) * (0.06 * (r - 6.0) - 0.025 * (D - 12.0)))
+                prob *= 1.0 - 0.35 * smothered(lead)        # it does not get past a man who stands right in front of him
                 if D > 14.0:
+                    # Over them. It hangs in the air: who has a man beside him seldom gets it.
                     lead_, gap, late = race(high)
-                    pl = chance(-2.1 + 0.11 * m + 0.01 * D + 0.12 * lead_ + 0.32 * gap - 2.0 * late - behind + 0.05 * (r - 5.0))
+                    pl = chance(-2.1 + 0.05 * m + 0.01 * D + 0.12 * lead_ + 0.32 * gap - 2.0 * late - behind + 0.12 * (min(r, 11.0) - 5.0))
                     if adv(lead) > 0.84 and abs(lead[1] - gy) < 11:
                         pl = min(pl, 0.42) + 0.012 * (p.get("heading", 10) - 10)      # in the air among them it is a lottery
                     pl *= 1.0 - 0.7 * smothered(lead)
@@ -573,7 +591,7 @@ def decide(game_state, player_state, history):
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
                 loss = cost(lead) * (1.0 - 0.5 * max(0.0, 1.0 - min(lead[1], H - lead[1]) / 10.0)) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
-                u = prob * (gain * (1.0 - (0.75 - 0.3 * near) * block) + 0.05 * (T["direct"] - 0.5) * block * max(0.0, a1 - ba) + hold * (1.0 + 0.4 * (a1 - ba))) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
+                u = prob * (gain * (1.0 - (0.75 - 0.3 * near) * block) + 0.05 * (T["direct"] - 0.5) * block * max(0.0, a1 - ba) + hold * (1.0 + 0.4 * (a1 - ba)) * (1.0 - 0.2 * max(0.0, 1.0 - r / 4.0))) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (1.8 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
                 # Unpressed he does not go back without need, and a set defence is moved from side to side, not to and fro.
                 u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0))
@@ -716,14 +734,14 @@ def decide(game_state, player_state, history):
                 continue
             onward = 0.5 + 0.5 * ((t[0] - spot[0]) * bv[0] + (t[1] - spot[1]) * bv[1]) / (dist(t, spot) * pace / 10.0 + 0.01)
             harder = (1.5 - foot / 20.0) * (0.15 + 0.03 * pace + 0.4 * high + 0.35 * onward)
-            fails = min(0.6, 0.25 * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
+            fails = min(0.6, 0.1 * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
             if prob * (1.0 - fails) < 0.6:
                 continue
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
             haste = HASTY * (0.35 + 2.4 * max(0.0, 1.0 - room_ / 5.0) - 0.6 * max(0.0, room_ - 6.0) / 3.0) * (0.55 + 0.45 * 26.0 / T["look"])
             who = min([(dist(p["position"], t), q, p) for q, p in mates])
             if who[2]["velocity"][0] * d > 0.35 and adv(t) > ba:
-                haste += 0.6 * HASTY * (2.0 if who[1] == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
+                haste += HASTY * (2.0 if who[1] == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
             gain = haste + score - prob * fails * (hold + cost(t))
             if gain - top_ > bs:
                 best, bs = x, gain - top_
@@ -1854,7 +1872,7 @@ def decide(game_state, player_state, history):
             # What does he wait for? While he gains ground himself they have to come out to him. Otherwise it is enough to have looked
             # up once, and near his own goal the ball does not stay with one man for long.
             onwards = what is not None and what[3] in ("on", "at him")
-            settled = min(settled, 42.0 * T["look"] / 26.0) * (1.0 if ba > 0.36 else 0.6)
+            settled = min(settled + (6.0 if press > 2.0 else 0.0), 46.0 * T["look"] / 26.0) * (1.0 if ba > 0.36 else 0.6)
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
