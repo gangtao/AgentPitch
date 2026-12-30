@@ -887,7 +887,7 @@ def decide(game_state, player_state, history):
     def settled(metres=99.0, who=None):
         """How many of his men around him have arrived, 0 to 1. When a dead ball is played three of four stand or walk."""
         speeds = [p["velocity"][0] ** 2 + p["velocity"][1] ** 2 for q, p in mates if p["role"] != "GK" and q != kicker and dist(p["position"], bp) < metres and (who is None or q in who)]
-        return len([1 for v in speeds if v < 0.05]) / len(speeds) if speeds else 1.0
+        return len([1 for v in speeds if v < 0.03]) / len(speeds) if speeds else 1.0
 
     def free_kick_waits():
         """An ordinary free kick: quick when somebody is free behind several of them, for they are not ordered yet; else he waits until his men have shown."""
@@ -2549,6 +2549,7 @@ def decide(game_state, player_state, history):
         return (t[0] + look * v[0], t[1] + look * v[1])
 
     foes = [soon(o) for o in opps]
+    eye = max(0.0, min(1.0, (player_state["off_ball"] - 7.0) / 11.0))       # how well he moves without the ball: 0.55 for an ordinary player
     men = [(q, soon(p)) for q, p in mates if q != man and p["role"] != "GK"]
     later = [(p["position"][0] + 20.0 * p["velocity"][0], p["position"][1] + 20.0 * p["velocity"][1]) for q, p in mates if q != man and p["role"] != "GK"]       # where they are going
     asked = sorted([(dist(p["position"], hub) - 7.0 * HUB.get(int(q.split("_")[-1]), 0.0), q) for q, p in mates + [(me_id, player_state)] if q != man and p["role"] != "GK"])
@@ -2634,6 +2635,17 @@ def decide(game_state, player_state, history):
                 s = offers(t, spot, reins)
                 if s > bs:
                     best, bs = t, s
+        # An eye for space: a good one feels where the gap is and drifts into it, a poor one stands on his spot next to his marker.
+        step, spare = 1.0 + 4.0 * eye, min([dist(best, o) for o in foes] or [9.0])
+        if spare < 7.0 and eye > 0.2:
+            finer, most = best, 0.0
+            for x, z in RING:
+                t = (best[0] + step * x, best[1] + step * z)
+                if 1.5 <= t[1] <= H - 1.5 and adv(t) <= max(edge, adv(best)):
+                    gain = min(7.0, min([dist(t, o) for o in foes] or [9.0])) - spare + 0.3 * min(0.0, lane(hub, t) - 1.0)
+                    if gain > most:
+                        finer, most = t, gain
+            best = finer
         return bs, best
 
     # Where their line will be in a second: he does not run after it, he moves with it.
@@ -2809,7 +2821,7 @@ def decide(game_state, player_state, history):
                         gap, y_ = s, t[1]
                 t = at(off + 0.08, y_)
                 able = head_up * max(0.0, min(1.0, (gap - 1.0) / 6.0)) * (0.1 + 0.012 * (P[man]["passing"] if man in P else 12.0))
-                worth = able * (80.0 * max(0.0, value(t) - value(hub)) + 4.0) * (0.4 + 1.1 * T["behind"]) - 1.8 - tired - 8.0 * (1.0 - fresh) ** 0.7
+                worth = able * (0.6 + 0.73 * eye) * (80.0 * max(0.0, value(t) - value(hub)) + 4.0) * (0.4 + 1.1 * T["behind"]) - 1.8 - tired - 8.0 * (1.0 - fresh) ** 0.7
                 for q, p in mates:
                     if p["velocity"][0] * d > 0.4 and adv(p["position"]) > off - 0.14:
                         worth -= 3.0        # somebody is on his way already
@@ -2862,7 +2874,7 @@ def decide(game_state, player_state, history):
         MEM[5] = tick + 8 + int(8.0 * luck)      # how soon he looks around again
         MEM[27] = tick + {"behind": RUN, "past him": 36, "into the gap": 26, "on": 20, "come short": 22}.get(best, 0)
         if best in ("behind", "past him", "into the gap", "come short"):
-            MEM[2] = MEM[27] + T["rest"] * (1.0 if line == "ST" else 0.8) * min(1.0, 0.1 + tempo)
+            MEM[2] = MEM[27] + T["rest"] * (1.4 - 0.73 * eye) * (1.0 if line == "ST" else 0.8) * min(1.0, 0.1 + tempo)
         if best == "behind":
             MEM[3] = MEM[28][1]
     does, spot = MEM[26], MEM[28] or home
@@ -2870,12 +2882,25 @@ def decide(game_state, player_state, history):
     if then and now_:
         spot = at(adv(spot) + adv(now_) - adv(then), spot[1] + now_[1] - then[1])
 
+    # A marked man gets away before the ball can come: a quick step or two, now to this side, now to that. That is what a good eye without
+    # the ball is for; a poor one waits next to his marker and is not played.
+    if own_ball and does in ("place", "between", "last line", "show") and head_up > 0.5 and near_opp(pos) < 3.2 and 6.0 < dist(pos, hub) < 28.0 and dist(pos, spot) < 6.0:
+        beat = tick // 12
+        if scatter(beat * 7919 + idx * 104729) < 1.1 * eye - 0.3:
+            close = min(opos, key=lambda o: dist(o, pos))
+            m = dist(close, pos) + 0.1
+            ux, uy = (pos[0] - close[0]) / m, (pos[1] - close[1]) / m
+            turn = 0.7 if scatter(beat * 31 + idx) < 0.5 else -0.7
+            t = (pos[0] + 5.0 * (ux - turn * uy), max(1.5, min(H - 1.5, pos[1] + 5.0 * (uy + turn * ux))))
+            if adv(t) < level - 0.004:
+                HASTE[0] = max(HASTE[0], 0.62)
+                return go(t, 0.62)
     # He does it, with the pace it needs.
     if does == "behind" and tick < MEM[27]:
         HASTE[0] = 1.0
         if own_ball and adv(pos) > off + 0.012 or adv(pos) > ba + 0.42 or adv(pos) > max(0.92, ba):
             MEM[27] = MEM[5] = 0      # the pass has not come: back onside
-        elif not (cid is None and bv[0] * d > 0.5) and adv(pos) + 5.0 * player_state["velocity"][0] * d / W > off - 0.004:
+        elif not (cid is None and bv[0] * d > 0.5) and adv(pos) + (2.8 + 4.0 * eye) * player_state["velocity"][0] * d / W > off - 0.004:       # a poor one goes a step too soon and is offside
             # The pass is not on its way yet: he bends his run along the line of the defenders, and goes when it is played.
             return go(at(off - 0.012, pos[1] + (7.0 if MEM[3] > pos[1] or MEM[3] == pos[1] and pos[1] < gy else -7.0)), 0.75)
         else:

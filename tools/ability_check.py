@@ -48,7 +48,7 @@ PROMISES = {
     "decisions": (("shots", ">"),),
     "composure": (("completion_pressed", ">"),),
     "anticipation": (("intercepted", ">"),),
-    "off_ball": (("runs", ">"),),
+    "off_ball": (("free", ">"), ("behind_midfield", ">")),       # not the number of runs: a man who is free has no need to run
     "positioning": (("take_ons_won", ">"),),
     "flair": (("take_ons_won", ">"),),
 }
@@ -95,17 +95,30 @@ def play(job: tuple) -> dict[str, dict]:
     return {"better": measure(ticks, better), "other": measure(ticks, other)}
 
 
+def _open(a: tuple, b: tuple, others) -> bool:
+    """Is nobody in the way of a pass from `a` to `b`?"""
+    long = _far(a, b)
+    ux, uy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
+    for o in others:
+        along = (o[0] - a[0]) * ux + (o[1] - a[1]) * uy
+        if 1.0 < along < long and abs((o[0] - a[0]) * uy - (o[1] - a[1]) * ux) < 0.8 + 0.1 * along:
+            return False
+    return True
+
+
 def measure(ticks: list[dict], me: str) -> dict[str, float]:
     """What a side did. Shares count only what there was a chance for."""
     end = len(ticks)
     half = max(range(1, end), key=lambda i: sum(_far(p, ticks[i - 1]["player_positions"].get(q, p)) for q, p in ticks[i]["player_positions"].items()))
     count: dict[str, float] = dict.fromkeys(("passes", "good", "pressed", "pressed_good", "headed", "headed_good", "behind_line", "shots", "xg", "target",
                                              "shots_against", "saved", "goals", "goals_against", "take_ons", "take_ons_won", "fouls", "cards", "headers",
-                                             "their_passes", "intercepted", "forward_far", "loose", "loose_won", "runs", "knocked_over", "tackles", "ball_won", "heavy"), 0.0)
+                                             "their_passes", "intercepted", "forward_far", "loose", "loose_won", "runs", "knocked_over", "tackles", "ball_won", "heavy", "behind_midfield"), 0.0)
     speeds: list[float] = []
     quarter: list[float] = []
     whole: list[float] = []
     marks: list[float] = []
+    room: list[float] = []      # metres to the nearest opponent of those who could be played now
+    free: list[float] = []      # is he free and the way to him open, when a pass could reach him?
     ran: dict[str, int] = {}
     owner = None
     owners = [t["ball_possession"] for t in ticks]
@@ -175,6 +188,10 @@ def measure(ticks: list[dict], me: str) -> dict[str, float]:
                 count["goals" if team == me else "goals_against"] += goals - ticks[n - 1]["score"][team]
         if n and owners[n] and not owners[n - 1] and not any(a["details"].get("restart_type") for t in ticks[max(0, n - 20):n + 1] for a in t["actions"]):
             count["loose"] += 1
+            # Who got it, and where: behind their midfield, between the lines or beyond the last of them?
+            who = min(mine.values(), key=lambda p: _far(p, ball))
+            midfield = sorted((p[0] for p in others.values()), reverse=True)[4:8]
+            count["behind_midfield"] += owners[n] == me and _far(who, ball) < 3 and ball[0] > 45 and ball[0] > sum(midfield) / len(midfield) + 1
             count["loose_won"] += owners[n] == me
         owner = owners[n] or owner
         if n >= 10 and n % 5 == 0:
@@ -190,6 +207,12 @@ def measure(ticks: list[dict], me: str) -> dict[str, float]:
                 if owner == me and fast and p[0] > line - 1 and ball[0] < p[0] - 5 and n - ran.get(q, -99) > 40:
                     count["runs"] += 1
                     ran[q] = n
+            if owners[n] == me and 25 < ball[0] < 90:
+                for p in mine.values():
+                    if 5 < _far(p, ball) < 30 and p[0] > ball[0] - 3:
+                        near = min(_far(p, o) for o in others.values())
+                        room.append(near)
+                        free.append(float(near > 3.0 and _open(ball, p, others.values())))
             if owner != me and 20 < ball[0] < 70:
                 marks.append(st.median(min(_far(p, o) for o in mine.values()) for p in others.values() if p[0] < ball[0] + 20) if any(p[0] < ball[0] + 20 for p in others.values()) else 0.0)
     c = count
@@ -200,8 +223,8 @@ def measure(ticks: list[dict], me: str) -> dict[str, float]:
         "saved": 1.0 - c["goals_against"] / max(1, c["shots_against"]), "take_ons_won": c["take_ons_won"] / max(1, c["take_ons"]),
         "intercepted": c["intercepted"] / max(1, c["their_passes"]), "loose_won": c["loose_won"] / max(1, c["loose"]),
         "goals_per_shot": c["goals"] / max(1, c["shots"]), "ball_won": c["ball_won"] / max(1, c["tackles"]), "xg_per_shot": c["xg"] / max(1, c["shots"]),
-        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "marker_distance": st.mean(marks),
-        **{k: c[k] for k in ("passes", "forward_far", "behind_line", "shots", "xg", "goals", "take_ons", "fouls", "cards", "headers", "runs", "knocked_over", "tackles", "heavy")},
+        "sprint_speed": fast[int(0.995 * len(fast))], "running": st.mean(whole) * 60, "last_quarter": st.mean(quarter) * 60, "marker_distance": st.mean(marks), "room": st.mean(room), "free": st.mean(free),
+        **{k: c[k] for k in ("passes", "forward_far", "behind_line", "shots", "xg", "goals", "take_ons", "fouls", "cards", "headers", "runs", "knocked_over", "tackles", "heavy", "behind_midfield")},
     }
 
 
