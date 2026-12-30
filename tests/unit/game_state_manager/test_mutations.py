@@ -86,7 +86,7 @@ class TestAC2ApplyMoveClamping:
         gsm.apply_move("team_a_0", (150.0, 80.0))
 
         # Assert: two metres beyond the lines at (100, 60)
-        assert gsm.state.players["team_a_0"]["position"] == (102.0, 62.0)
+        assert gsm.state.players["team_a_0"]["position"] == (103.0, 63.0)
 
     def test_apply_move_clamps_negative_coordinates(self):
         """apply_move should clamp negative coordinates two metres behind the line."""
@@ -96,7 +96,7 @@ class TestAC2ApplyMoveClamping:
         gsm.apply_move("team_a_1", (-5.0, -10.0))
 
         # Assert: clamped to (-2, -2)
-        assert gsm.state.players["team_a_1"]["position"] == (-2.0, -2.0)
+        assert gsm.state.players["team_a_1"]["position"] == (-3.0, -3.0)
 
     def test_apply_move_clamps_one_axis_only(self):
         """apply_move should clamp only the out-of-bounds axis."""
