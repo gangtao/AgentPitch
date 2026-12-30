@@ -485,7 +485,7 @@ def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
     assert type(stands_in).__name__ == "Move" and stands_in.dx < -0.3 and stands_in.dy > 0.3, "the nearest goes back and to the right"
     before = in_place[7]
     assert type(before).__name__ != "Move" or not (before.dx < -0.3 and before.dy > 0.3)
-    assert type(forward[5]).__name__ != "Move" or forward[5].dy < 0.5, "only one of them goes"
+    assert type(forward[5]).__name__ != "Move" or not (forward[5].dx < -0.3 and forward[5].dy > 0.3), "only one of them goes"
 
 
 @pytest.mark.parametrize("marking", ["zonal", "mixed", "man_to_man"])
