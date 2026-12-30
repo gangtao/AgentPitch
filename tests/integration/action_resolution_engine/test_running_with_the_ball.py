@@ -65,11 +65,11 @@ def test_a_fast_run_sometimes_ends_with_a_heavy_touch(build):
             gsm, are, sandbox = build(seed=seed)
             _give_ball(gsm, "team_a_4", (20.0, 30.0), speed=17, dribbling=technique, skill=technique)
             sandbox.actions["team_a_4"] = Move(dx=1.0, dy=0.0, speed=effort)
-            for tick in range(1, 31):
+            for tick in range(1, 56):
                 record = are.resolve_tick(tick, [])
                 if record["team_a_4"].get("heavy_touch"):
                     assert gsm.state.ball["carrier_id"] is None
-                    assert gsm.state.ball["velocity"][0] > gsm.state.players["team_a_4"]["velocity"][0]
+                    assert gsm.state.ball["velocity"][0] > 0.0 and gsm.state.ball["position"][0] > gsm.state.players["team_a_4"]["position"][0] + 1.5
                     n += 1
                     break
         return n

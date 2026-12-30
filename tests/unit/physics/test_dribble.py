@@ -57,3 +57,67 @@ def test_a_high_ball_drops_to_his_feet():
 def test_out_of_his_reach_he_cannot_play_it():
     feet = dribble.Feet("a", 7.0, 0.0)
     assert not dribble.touch((1.4, 0.0), 0.0, feet, (0.0, 0.0), (5.0, 0.0))
+
+
+def _touches(style, run, seconds=6.0):
+    """He runs straight on. How often he touches the ball, and how far in front of him it is at most."""
+    place, height, man, feet = (0.5, 0.0), 0.0, (0.0, 0.0), dribble.Feet("a", *run)
+    n, far = 0, 0.0
+    for _ in range(round(seconds / DT)):
+        n += dribble.touch(place, height, feet, man, run, to=run, how=style)
+        place, height = dribble.roll(place, height, feet, DT)
+        man = (man[0] + run[0] * DT, man[1] + run[1] * DT)
+        far = max(far, math.dist(place, man))
+    return n, far
+
+
+def test_long_touches_into_open_grass_and_short_ones_in_a_crowd():
+    free, crowd = dribble.style(8.0, 16, 30.0, (20.0, 0.0)), dribble.style(3.0, 16, 2.0, (1.0, 0.5))
+    assert free.stride > 2.5 * crowd.stride and crowd.share < 0.85
+    (few, far), (many, near) = _touches(free, (8.0, 0.0)), _touches(crowd, (3.0, 0.0))
+    assert few < 0.7 * many and near < 0.7 and far < 1.2
+    clumsy = dribble.style(3.0, 6, 2.0, (1.0, 0.5))
+    assert crowd.stride < clumsy.stride and crowd.share < clumsy.share, "who has the technique keeps it closer"
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0])
+def test_it_is_on_the_foot_away_from_the_man_beside_him(side):
+    place, man, feet = (0.5, 0.0), (0.0, 0.0), dribble.Feet("a", 4.0, 0.0)
+    for _ in range(12):
+        dribble.touch(place, 0.0, feet, man, (4.0, 0.0), how=dribble.style(4.0, 17, 9.0, (0.3, side)))
+        place, _ = dribble.roll(place, 0.0, feet, DT)
+        man = (man[0] + 0.4, 0.0)
+    assert -0.45 < side * place[1] < -0.12
+
+
+def test_who_stands_turns_the_ball_away_from_a_man_and_not_through_his_own_legs():
+    place, feet, way = (0.4, 0.0), dribble.Feet("a", 0.0, 0.0), []
+    for _ in range(25):
+        dribble.touch(place, 0.0, feet, (0.0, 0.0), (0.0, 0.0), how=dribble.style(0.0, 16, 9.0, (1.2, 0.0)))
+        place, _ = dribble.roll(place, 0.0, feet, DT)
+        way.append(math.hypot(*place))
+    assert place[0] < -0.1 and min(way) > 0.15 and max(way) < 0.9
+
+
+def test_at_a_cut_the_ball_goes_first():
+    """He runs and wants to go to his left: the ball turns before he does."""
+    feet = dribble.Feet("a", 5.0, 0.0)
+    assert dribble.touch((0.6, 0.0), 0.0, feet, (0.0, 0.0), (5.0, 0.0), to=(0.0, 5.0))
+    assert feet.vy > 1.0
+
+
+def test_he_stays_with_the_ball_he_has_pushed():
+    feet = dribble.Feet("a", 8.0, 0.0, since=0.0, stride=1.0)
+    stops = dribble.after_it((1.0, 0.0), feet, (0.0, 0.0), (6.0, 0.0), (0.0, 0.0))
+    assert stops[0] > 5.0                       # he cannot stop before he has it again
+    feet = dribble.Feet("a", 1.0, 0.0, since=0.4)
+    assert dribble.after_it((0.4, 0.0), feet, (0.0, 0.0), (1.0, 0.0), (0.0, 0.0)) == (0.0, 0.0)
+
+
+def test_towards_a_line_he_plays_it_so_that_he_can_still_turn():
+    def keep_in(spot):
+        return min(9.0, spot[0]), spot[1]
+    feet = dribble.Feet("a", 7.0, 0.0)
+    dribble.touch((6.8, 0.0), 0.0, feet, (6.0, 0.0), (7.0, 0.0), to=(5.0, 4.0), keep_in=keep_in)
+    place, _ = dribble.roll((6.8, 0.0), 0.0, feet, 0.4)
+    assert place[0] < 9.0
