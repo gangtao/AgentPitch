@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from src.core.physics.trace import BallTrace
 from src.foundation.player_attribute import ROLE_HEIGHT_CM
 from src.foundation.config_models import MatchConfig
 from src.core.game_state_manager import GameStateManager
@@ -102,6 +103,7 @@ class TickEngine:
         self._conceding_team = None
         self._second_half_kickoff_team = None
         self._period = "regulation"
+        self._trace = BallTrace()
         self._et_half_end_tick = None
         self._break_taken = False       # half-time of the current period
         self._regulation_score = None
@@ -229,6 +231,7 @@ class TickEngine:
         # regulation path behave exactly as before (the ET branches below are
         # all guarded on self._period == "extra_time").
         self._period = "regulation"
+        self._trace = BallTrace()
         self._et_half_end_tick = None
         self._break_taken = False       # half-time of the current period
         self._regulation_score = None
@@ -621,6 +624,11 @@ class TickEngine:
         out_of_play = are.ball_out_of_play() if hasattr(are, "ball_out_of_play") else None
         if isinstance(out_of_play, tuple):
             ball_position, ball_height = out_of_play
+            self._trace.reset()
+        elif isinstance(ball_height, float):
+            if any(isinstance(record, dict) and "restart_type" in record for record in action_records.values()):
+                self._trace.reset()
+            ball_position, ball_height = self._trace.follow(ball_position, ball_height, snap_after["ball"].get("carrier_id"))
 
         event_type = self._classify_event(action_records, fallback_events, score_before, score_after)
         if event_type is None and substitutions:
