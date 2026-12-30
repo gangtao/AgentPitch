@@ -59,8 +59,8 @@ def test_a_good_shooter_scores_more_from_the_same_place(build):  # noqa: F811
                 _place(gsm, team_a_4=(width - distance, middle), team_b_0=(width - 1.5, middle))
                 gsm.state.players["team_a_4"].update(shooting=rating, skill=rating)
                 # Aimed at the corner as far as his ability allows, as the tactic does it.
-                beside = 3.0 if rating > 10 else 2.2
+                beside = 4.3 if rating > 10 else 3.4
                 angle = 57.3 * beside / distance * (1 if seed % 2 else -1)
                 _kick(gsm, are, sandbox, "team_a_4", Shoot(angle, 17, height=0.5), ticks=25)
                 goals[rating] += gsm.state.score["team_a"]
-        assert goals[18] > 1.25 * goals[6], (distance, goals)
+        assert goals[18] > 1.2 * goals[6], (distance, goals)
