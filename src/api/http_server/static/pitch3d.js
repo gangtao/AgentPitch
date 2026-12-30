@@ -253,7 +253,7 @@ window.Pitch3D = (function () {
       for (const x of [-0.9, field.width]) ctx.fillRect(X(x), Y((field.height - field.goalWidth) / 2), Math.max(2, 0.9 * k), field.goalWidth * k);
       // Players, the man on the ball last
       const r = Math.max(2.6, 1.35 * k);
-      for (const p of [...players].sort((a, b) => a.carrier - b.carrier)) {
+      for (const p of players.filter((p) => p.team !== "official").sort((a, b) => a.carrier - b.carrier)) {
         ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, 2 * Math.PI);
         ctx.fillStyle = p.shirt; ctx.fill();
         ctx.strokeStyle = p.outline; ctx.lineWidth = 1; ctx.stroke();
@@ -286,7 +286,7 @@ window.Pitch3D = (function () {
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        labelOf(p);
+        if (p.team !== "official") labelOf(p);
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);

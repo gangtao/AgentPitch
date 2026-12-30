@@ -3429,6 +3429,9 @@ window.Motion3D = (function () {
       return corners[corners.length - 1][1];
     }
 
+    // The referee and his assistants, see _addCrew() in app.js.
+    const OFFICIALS = "official_", official = (pid) => String(pid).startsWith(OFFICIALS);
+
     function index(ticks) {
       if (ticks === source && ticks.length === count) return;
       if (ticks !== source) state = {};
@@ -3440,6 +3443,13 @@ window.Motion3D = (function () {
         const t = ticks[i], at = t.player_positions || {};
         for (const a of t.actions || []) {
           const d = a.details || {}, pid = a.player_id, tick = t.tick;
+          if (d.restart_type && (d.foul || d.offside) && at[OFFICIALS + 0]) {
+            // The whistle: he points to where the free kick goes, or holds up the card; the assistant has seen the offside.
+            const spot_ = d.restart_spot || d.position || t.ball_position, right_ = spot_[0] > at[OFFICIALS + 0][0] ? 1 : -1;
+            add(OFFICIALS + 0, d.card ? { kind: "card", tick: tick + 26, to: 18, card: d.card === "yellow" ? 1 : 2 } : { kind: "point", tick: tick + 5, to: 14, right: right_ });
+            const flag = [1, 2].map((k) => OFFICIALS + k).filter((id) => at[id]).sort((a, b) => Math.abs(at[a][0] - spot_[0]) - Math.abs(at[b][0] - spot_[0]))[0];
+            if (d.offside && flag) add(flag, { kind: "card", tick: tick + 2, to: 24 });
+          }
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
           if (d.fouled_player) add(d.fouled_player, { kind: "fall", tick, to: 26 });
           if (d.knocked) {
@@ -3452,6 +3462,7 @@ window.Motion3D = (function () {
           if (d.goal_scored) {
             // Arms up for the scorer, his team-mates a little later, hanging heads for the others.
             for (const other of Object.keys(at)) {
+              if (official(other)) continue;
               add(other, side(other) !== d.goal_scored ? { kind: "gloom", tick: tick + (other === pid ? 17 : 4), to: other === pid ? 29 : 42 }
                 : { kind: "joy", tick: tick + (other === d.scored_by ? 1 : 3 + (other.charCodeAt(other.length - 1) % 5)), to: 42,
                     scorer: other === d.scored_by });
@@ -3570,7 +3581,7 @@ window.Motion3D = (function () {
       const me = spots[pid], team = String(pid).slice(0, 6);
       let near = 1.05, other = null;
       for (const id in spots) {
-        if (id.slice(0, 6) === team) continue;
+        if (id.slice(0, 6) === team || official(id) || official(pid)) continue;
         const d = Math.hypot(spots[id].x - me.x, spots[id].y - me.y);
         if (d < near) { near = d; other = spots[id]; }
       }
@@ -3595,7 +3606,7 @@ window.Motion3D = (function () {
       const side = String(pid).slice(0, 6), theirs = owner && owner !== side;
       // Who stands in the way of a man with the ball never takes his eyes off it: he goes sideways and backwards.
       // A keeper does so whenever the ball can come at his goal.
-      const goalie = keeper(pid), watches = goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
+      const goalie = keeper(pid), watches = official(pid) ? speed < 4.5 : goalie ? away < 32 && owner !== side : theirs && away < 9 && away > 1.3;
       let want = looking + angle(looking, moving) * clamp((speed - (watches ? 3 : 1.6)) / 1.8, 0, 1);
       if (act && act.aim && off > -6 && off < 3 && (act.kind === "kick" || act.kind === "throw")) {
         want = Math.atan2(act.aim[1] - m.y, act.aim[0] - m.x);
@@ -3753,6 +3764,8 @@ window.Motion3D = (function () {
         tumble: () => curve([[0, 0], [3.5, 1], [11, 1], [18, 0]], off),
         stumble: () => curve([[-0.5, 0], [1.8, 1], [4, 0.8], [8, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
+        point: () => curve([[-3, 0], [0, 1], [9, 1], [14, 0]], off),
+        card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         joy: () => curve([[0, 0], [4, 1], [36, 1], [42, 0]], off),
         gloom: () => curve([[0, 0], [8, 1], [act.to - 6, 1], [act.to, 0]], off),
       }[act.kind]();
@@ -3878,6 +3891,11 @@ window.Motion3D = (function () {
         for (const i of [0, 1]) limbs(legs, i, w * (1 - hop), { thigh: 0.3, knee: 0.6 });
         out.lift = (act.scorer ? 0.3 : 0.16) * hop * w * (1 - walk);
         blend(out, "lean", -0.08, w);
+      } else if (act.kind === "point") {
+        limbs(arms, act.right * Math.cos(st.heading) > 0 ? 0 : 1, w, { up: 1.35, elbow: 0.05, out: 0.55 });
+      } else if (act.kind === "card") {
+        limbs(arms, 1, w, { up: 3.0, elbow: 0.05, out: 0 });
+        if (w > 0.2) out.card = act.card;
       } else if (act.kind === "gloom") {
         for (const i of [0, 1]) limbs(arms, i, w * (1 - run), { up: -0.35, elbow: 1.5, out: 0.55 });      // hands on his hips
         out.nod = 0.8 * w;
@@ -4573,8 +4591,9 @@ window.Scene3D = (function () {
     function shape(parts, index) {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
+      const kept = parts.map(() => gl.createBuffer());
       parts.forEach(([data, size, whole], i) => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bindBuffer(gl.ARRAY_BUFFER, kept[i]);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         gl.enableVertexAttribArray(i);
         if (whole) gl.vertexAttribIPointer(i, size, gl.UNSIGNED_BYTE, 0, 0);
@@ -4582,7 +4601,7 @@ window.Scene3D = (function () {
       });
       if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); }
       gl.bindVertexArray(null);
-      return { vao, count: index ? index.length : parts[0][0].length / parts[0][1] };
+      return { vao, parts: kept, count: index ? index.length : parts[0][0].length / parts[0][1] };
     }
 
     function picture(unit, width, height) {
@@ -4798,6 +4817,31 @@ window.Scene3D = (function () {
       };
       const things = (what, how) => { gl.bindVertexArray(what.vao); gl.drawArrays(gl.TRIANGLES, 0, what.count); void how; };
       const skeletons = players.map((p) => skeleton(p, new Float32Array(bones.length)));
+      // The flags the assistants hold: a stick and a cloth that move with the right hand.
+      const cloth = [], grip = BONES.indexOf("handR") * 12;
+      players.forEach((one, i) => {
+        if (!one.flag && !one.pose.card) return;
+        const b = skeletons[i], at = ([x, y, z]) => [0, 1, 2].map((r) => b[grip + r * 4] * x + b[grip + r * 4 + 1] * y + b[grip + r * 4 + 2] * z + b[grip + r * 4 + 3]);
+        const [hx, hy, hz] = REST.handR, piece = (list, kind) => {
+          for (const c of [0, 1, 2, 0, 2, 3]) cloth.push(...at(list[c][0]), 0, 0.3, 0.95, list[c][1], 0, kind);
+        };
+        if (!one.flag) {      // the referee's card, 8 x 11 cm, a little larger so that it can be seen from the stand
+          piece([[hx, hy - 0.06, hz - 0.09], [hx, hy + 0.06, hz - 0.09], [hx, hy + 0.06, hz - 0.25], [hx, hy - 0.06, hz - 0.25]].map((p) => [p, one.pose.card - 1]), 6);
+          return;
+        }
+        const low = hz - 0.04, end = hz - 0.62, w = 0.012;
+        piece([[[hx - w, hy, low]], [[hx + w, hy, low]], [[hx + w, hy, end]], [[hx - w, hy, end]]].map(([p]) => [p, 0]), 4);
+        piece([[[hx, hy - w, low]], [[hx, hy + w, low]], [[hx, hy + w, end]], [[hx, hy - w, end]]].map(([p]) => [p, 0]), 4);
+        for (const [from, to, tone] of [[0, 0.19, 0], [0.19, 0.38, 1]]) {
+          piece([[hx + from, hy, end], [hx + to, hy + 0.05 * to, end], [hx + to, hy + 0.05 * to, end + 0.32], [hx + from, hy, end + 0.32]].map((p) => [p, tone]), 6);
+        }
+      });
+      if (cloth.length) {
+        ready.flags = ready.flags || shape([[new Float32Array(9), 3], [new Float32Array(9), 3], [new Float32Array(9), 3]]);
+        const cut = (from) => new Float32Array(cloth.length / 3).map((_, k) => cloth[Math.floor(k / 3) * 9 + from + k % 3]);
+        [0, 3, 6].forEach((from, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, ready.flags.parts[i]); gl.bufferData(gl.ARRAY_BUFFER, cut(from), gl.DYNAMIC_DRAW); });
+        ready.flags.count = cloth.length / 9;
+      }
       const men = (p, looks) => {
         gl.bindVertexArray(ready.man.vao);
         players.forEach((one, i) => {
@@ -4845,6 +4889,7 @@ window.Scene3D = (function () {
       gl.uniform1f(ready.thing.at.uTime, time); gl.uniform1f(ready.thing.at.uJoy, joy); gl.uniform1i(ready.thing.at.uBoards, 2);
       gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
       things(ready.things);
+      if (cloth.length) things(ready.flags);
       for (const { drawn, side } of ready.stands) {
         // The camera looks over or through the stand it is in.
         const out = (eye[0] - side.from[0]) * side.out[0] + (eye[1] - side.from[1]) * side.out[1];
@@ -5125,7 +5170,7 @@ window.Pitch3D = (function () {
       for (const x of [-0.9, field.width]) ctx.fillRect(X(x), Y((field.height - field.goalWidth) / 2), Math.max(2, 0.9 * k), field.goalWidth * k);
       // Players, the man on the ball last
       const r = Math.max(2.6, 1.35 * k);
-      for (const p of [...players].sort((a, b) => a.carrier - b.carrier)) {
+      for (const p of players.filter((p) => p.team !== "official").sort((a, b) => a.carrier - b.carrier)) {
         ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), r, 0, 2 * Math.PI);
         ctx.fillStyle = p.shirt; ctx.fill();
         ctx.strokeStyle = p.outline; ctx.lineWidth = 1; ctx.stroke();
@@ -5158,7 +5203,7 @@ window.Pitch3D = (function () {
       drawTrail(ctx, scene.trail);
       drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
-        labelOf(p);
+        if (p.team !== "official") labelOf(p);
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
@@ -5522,7 +5567,7 @@ function paintTick(tickIdx, fraction = 0) {
     ? _motion.frame(_scene, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
   for (const playerId of Object.keys(positions)) {
     const pos = positions[playerId];
-    if (!pos) continue;
+    if (!pos || playerId.startsWith("official")) continue;
     const team = playerId.startsWith("team_a") ? "team_a" : "team_b";
     const cx = (pos[0] / FIELD_W) * cssW;
     const cy = (pos[1] / FIELD_H) * cssH;
@@ -5780,7 +5825,14 @@ function _paint3D(tickIdx, fraction) {
   }
   const moved = _motion.frame(_scene, tickIdx, fraction, ball3, carrier);
   const players = [];
+  const crewShirt = _crewShirt();
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
+    if (pid.startsWith("official")) {
+      const dark = crewShirt === "#16191d";
+      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: 1.8, ink: dark ? "#ffffff" : "#16191d", carrier: false,
+        shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", hair: HAIR[+pid.slice(-1) % HAIR.length], number: "", name: "" });
+      continue;
+    }
     const team = pid.startsWith("team_a") ? "team_a" : "team_b";
     const gk = _slotRoles[pid.split("~")[0]] === "GK";
     const shirt = gk ? _kits[team].gk : _kits[team].shirt;
@@ -6390,10 +6442,92 @@ function _occupant(pid, tick) {
 let _scene = [];
 let _sceneOf = null;
 
+// ── The officials ───────────────────────────────────────────────────
+// A referee and two assistants, drawn in the 3D view only: the engine knows no such men. The referee runs
+// after play on his diagonal and keeps out of the way; each assistant keeps level with the last defender
+// but one, or with the ball, in his half.
+let _crew = [];                 // where the three are after the last tick of the scene
+const CREW = ["official_0", "official_1", "official_2"];
+
+function _crewTargets(t, men, before) {
+  const ball = t.ball_position;
+  const mean = (team) => { const own = men.filter(([pid]) => pid.startsWith(team) && _slotRoles[pid] === "GK"); return own.length ? own[0][1][0] : null; };
+  const right = (mean("team_a") ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
+  const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
+  let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
+  // At a foul he goes there, and nearer still when he has a card to show.
+  const call = before.call;
+  if (call && t.tick - call.tick < (call.card ? 45 : 25)) {
+    const from = _crew.length ? _crew[0].at : [x, y], off = Math.hypot(from[0] - call.spot[0], from[1] - call.spot[1]) || 1, stop = call.card ? 3.5 : 9;
+    x = call.spot[0] + (from[0] - call.spot[0]) / off * Math.min(off, stop); y = call.spot[1] + (from[1] - call.spot[1]) / off * Math.min(off, stop);
+  }
+  // Never on top of the ball, and not in anybody's way.
+  const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
+  if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
+  for (const [, p] of men) {
+    const d = Math.hypot(x - p[0], y - p[1]);
+    if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
+  }
+  const line = (side) => {
+    const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
+    const last = men.filter(([pid]) => pid.startsWith(team)).map(([, p]) => deep(p[0])).sort((a, b) => b - a);
+    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, last[1] ?? 0, deep(ball[0])));
+    return side > 0 ? at : FIELD_W - at;
+  };
+  return { way: attacks, at: [[Math.max(3, Math.min(FIELD_W - 3, x)), Math.max(3, Math.min(FIELD_H - 3, y))], [line(1), -0.9], [line(-1), FIELD_H + 0.9]] };
+}
+
+// Adds the three to the ticks from `from` on. They start late, speed up gently and stop: nobody is always exactly in place.
+function _addCrew(from) {
+  if (FIELD_W < 80) return;                 // small-sided games have none
+  if (!from) _crew = [];
+  for (let i = from; i < _scene.length; i++) {
+    const t = _scene[i], men = t.player_positions;       // unpacked once, not at every use
+    if (!t.ball_position || !men) continue;
+    for (const { details: d } of t.actions || []) {
+      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
+    }
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, Object.entries(men), _crew.length ? _crew : { way: 1 });
+    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
+    _crew.way = goal.way;
+    const places = {};
+    _crew.forEach((man, k) => {
+      const to = goal.at[k], dx = to[0] - man.at[0], dy = to[1] - man.at[1], far = Math.hypot(dx, dy);
+      if (k && _crew.call && _crew.call.offside && t.tick - _crew.call.tick < 26) man.goes = false;      // he stands with his flag up
+      else if (far > (k ? 1.2 : 5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
+      const pace = man.goes ? Math.min(k ? 7 : 6.2, 1.2 + far * (k ? 0.9 : 0.35)) / 10 : 0;
+      for (const j of [0, 1]) {
+        const want = far > 0.01 ? [dx, dy][j] / far * pace : 0;
+        man.v[j] += Math.max(-0.045, Math.min(0.045, want - man.v[j]));
+        man.at[j] += man.v[j] * Math.min(passed, 3);
+      }
+      // He steps out of the way of whoever comes near.
+      if (!k) for (const p of [t.ball_position, ...Object.values(men)]) {
+        const d = Math.hypot(man.at[0] - p[0], man.at[1] - p[1]);
+        if (d < 2.2) for (const j of [0, 1]) man.at[j] += (man.at[j] - p[j] || 0.1) / Math.max(d, 0.4) * 0.22 * (2.2 - d);
+      }
+      if (k) man.at[1] = to[1];
+      places[CREW[k]] = [...man.at];
+    });
+    // Still unpacked only when somebody asks, see recording.js.
+    _scene[i] = Object.defineProperty({ ...t }, "player_positions", { configurable: true, get: () => ({ ...t.player_positions, ...places }) });
+  }
+}
+
+// A colour neither team nor goalkeeper wears.
+function _crewShirt() {
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const worn = ["team_a", "team_b"].flatMap((side) => [_kits[side].shirt, _kits[side].gk]).map(rgb);
+  const gap = (hex) => Math.min(...worn.map((w) => Math.hypot(...rgb(hex).map((v, i) => v - w[i]))));
+  return ["#f0e14a", "#16191d", "#4fb7e8", "#f07f9a"].reduce((best, hex) => (gap(hex) > gap(best) + 15 ? hex : best));
+}
+// ── End of the officials ────────────────────────────────────────────
+
 function _setStage() {
   if (_sceneOf !== allTicks || _scene.length > allTicks.length) { _scene = []; _sceneOf = allTicks; }
   const known = _scene.length;
   for (let i = known; i < allTicks.length; i++) _scene.push(allTicks[i]);
+  _addCrew(known);
   const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;
