@@ -23,13 +23,15 @@ window.Scene3D = (function () {
   const { BONES, REST, mul, skeleton } = window.Motion3D;
   const B = Object.fromEntries(BONES.map((name, i) => [name, i]));
 
-  function bodyMesh() {
+  // `coarse`: about a quarter of the corners, for men who are small in the picture.
+  function bodyMesh(coarse = false) {
     const pos = [], bone = [], weight = [], kind = [], index = [];
     // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back,
     // slope: how much lower the front is, wave: folds of loose cloth }.
     // `axis` "z": rings lie flat; "x": they stand upright, as along a shoe. Between two rings
     // `fine` more are put in on a smooth curve.
     function tube(rings, around, fine, { axis = "z", square = 2, caps = [true, true], hard = false } = {}) {
+      if (coarse) { around = Math.max(6, Math.round(around * 0.3) * 2); fine = 1; }
       const list = [];
       const cat = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3);
       for (let i = 0; i < rings.length - 1; i++) {
@@ -287,20 +289,24 @@ window.Scene3D = (function () {
     return { pos: new Float32Array(pos), normal: new Float32Array(normal), bone: new Uint8Array(bone), index: new Uint16Array(index) };
   }
 
+  const COLOURS = BONES.length * 3;       // after the bones, see BODY_V
+
   // ── Shaders ──────────────────────────────────────────────────────
   const COMMON = `#version 300 es
     precision highp float; precision highp int;`;
   const NOISE = `
     float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    // Random numbers at whole places, smooth between them. The graphics card does the mixing: one look instead of four random numbers.
+    uniform sampler2D uNoise;
+    float noise(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 512.0, 0.0).r; }
     float fbm(vec2 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.1 + 7.0) + 0.2 * noise(p * 4.3 + 19.0); }`;
   // An evening match: white floodlights (uSun is the strongest of them), a dark sky, a little green from below.
   // Masts around the ground: where the light comes from, and its part of all light. The first is the strongest.
   const LAMPS = [[-0.55, 0.62, 0.80, 0.34], [0.78, 0.46, 0.86, 0.28], [-0.66, -0.62, 0.88, 0.20], [0.52, -0.76, 0.84, 0.18]]
     .map(([x, y, z, much]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l, much]; });
   const LIGHT = `
-    uniform vec3 uSun; uniform vec3 uEye; uniform vec4 uLamp[4]; uniform mat4 uShade[4]; uniform highp sampler2DShadow uShadow; uniform float uSoft;
+    uniform vec3 uSun; uniform vec3 uEye; uniform vec4 uLamp[4]; uniform mat4 uShade[4]; uniform int uMany;      // so many lamps throw shadows
+    uniform highp sampler2DShadow uShadow; uniform float uSoft;
     const vec3 SUN = vec3(1.92, 1.94, 1.90), SKY = vec3(0.47, 0.50, 0.55), GRASS = vec3(0.13, 0.16, 0.09);
     // How much of lamp i arrives. The shadow map holds the view of each lamp in a quarter of its own.
     float lit(int i, vec3 p, float bias) {
@@ -316,6 +322,8 @@ window.Scene3D = (function () {
       for (int i = 0; i < 4; i++) sum += uLamp[i].w * max(0.0, (dot(n, uLamp[i].xyz) + soft) / (1.0 + soft)) * (i == 0 ? day : 1.0);
       return 1.25 * sum;
     }
+    // Colours that are worked out once and kept in a texture: dark ones need the finer steps.
+    vec3 kept(vec3 c) { return c * c * 0.25; }
     vec3 paint(vec3 c) { return pow(c, vec3(2.2)); }
     vec3 show(vec3 c) { c *= 0.80; c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
     vec3 haze(vec3 c, float far) { return mix(c, vec3(0.13, 0.16, 0.19), 0.40 * (1.0 - exp(-max(0.0, far - 60.0) / 260.0))); }`;
@@ -330,23 +338,29 @@ window.Scene3D = (function () {
   const BODY_V = `${COMMON}
     layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec2 aBone;
     layout(location = 3) in vec2 aWeight; layout(location = 4) in uint aKind;
-    uniform mat4 uView; uniform vec4 uBones[${BONES.length * 3}]; uniform float uHair; uniform float uTime; uniform float uSpeed;
-    uniform float uHairline;
+    uniform mat4 uView; uniform highp sampler2D uMen; uniform int uFirst; uniform float uTime;
     out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind;
+    flat out vec3 vColour; flat out vec3 vHair; flat out vec3 vSkin; flat out vec3 vInk; flat out vec4 vOwn;       // hairline, beard, place of his number in the picture
     ${HAIRLINE}
+    // A row of the texture for each man: his bones, then a colour for each material and beside it something about him.
+    vec4 his(int i) { return texelFetch(uMen, ivec2(i, uFirst + gl_InstanceID), 0); }
     void main() {
+      vec4 hair = his(${COLOURS} + ${HAIR}), skin = his(${COLOURS} + ${SKIN}), ink = his(${COLOURS} + ${TRIM}), shirt = his(${COLOURS} + ${SHIRT});
+      float uHair = hair.w, uHairline = skin.w, uSpeed = shirt.w;
+      vColour = his(${COLOURS} + int(aKind)).rgb; vHair = hair.rgb; vSkin = skin.rgb; vInk = ink.rgb;
+      vOwn = vec4(skin.w, his(${COLOURS} + ${SHORTS}).w, floor(mod(ink.w, 4.0)) / 4.0, floor(ink.w / 4.0) / 8.0);
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
       if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
       // Loose cloth moves with the speed.
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
         float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
-        p += n * loose * (0.004 + 0.0022 * uSpeed) * sin(uTime * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
+        p += n * loose * (0.004 + 0.0022 * uSpeed) * sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
         p.x -= loose * 0.0022 * uSpeed;
       }
       int a = int(aBone.x) * 3, b = int(aBone.y) * 3;
-      vec4 r0 = uBones[a] * aWeight.x + uBones[b] * aWeight.y, r1 = uBones[a + 1] * aWeight.x + uBones[b + 1] * aWeight.y;
-      vec4 r2 = uBones[a + 2] * aWeight.x + uBones[b + 2] * aWeight.y, h = vec4(p, 1.0);
+      vec4 r0 = his(a) * aWeight.x + his(b) * aWeight.y, r1 = his(a + 1) * aWeight.x + his(b + 1) * aWeight.y;
+      vec4 r2 = his(a + 2) * aWeight.x + his(b + 2) * aWeight.y, h = vec4(p, 1.0);
       vPos = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
       vNormal = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
       // Under a lifted thigh the shorts hang away from it.
@@ -356,11 +370,12 @@ window.Scene3D = (function () {
     }`;
   const BODY_F = `${COMMON}
     in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind;
-    uniform vec3 uColour[10]; uniform sampler2D uPrint; uniform vec4 uCell; uniform vec3 uInk; uniform float uHairline; uniform float uBeard;
+    flat in vec3 vColour; flat in vec3 vHair; flat in vec3 vSkin; flat in vec3 vInk; flat in vec4 vOwn; uniform sampler2D uPrint;
     out vec4 colour;
     ${NOISE}${LIGHT}${HAIRLINE}
     void main() {
-      vec3 base = paint(uColour[vKind]), n = normalize(vNormal), look = normalize(uEye - vPos);
+      float uHairline = vOwn.x, uBeard = vOwn.y;
+      vec3 base = vColour, n = normalize(vNormal), look = normalize(uEye - vPos);
       if (dot(n, look) < 0.0) n = -n;
       float gloss = 0.06, rough = 18.0, cloth = 0.0, soft = 0.0;
       if (vKind == ${SHIRT}u || vKind == ${SHORTS}u || vKind == ${TRIM}u) {
@@ -378,14 +393,14 @@ window.Scene3D = (function () {
         bool back = vRestN.x < -0.15, trunk = abs(vRest.y) < 0.17 && vRest.z > 0.9;
         vec2 uv = back ? vec2(0.5 + vRest.y / 0.36, (1.47 - vRest.z) / 0.40) : vec2(0.5 - (vRest.y + 0.0) / 0.36, (1.47 - vRest.z) / 0.40);
         if (trunk && (back || vRestN.x > 0.3) && all(greaterThan(uv, vec2(0.01))) && all(lessThan(uv, vec2(0.99)))) {
-          vec2 at = uCell.xy + vec2((uv.x + (back ? 0.0 : 1.0)) * 0.5, uv.y) * uCell.zw;
-          base = mix(base, paint(uInk), texture(uPrint, at).r);
+          vec2 at = vOwn.zw + vec2((uv.x + (back ? 0.0 : 1.0)) * 0.5, uv.y) * vec2(0.25, 0.125);
+          base = mix(base, vInk, texture(uPrint, at).r);
         }
       }
       if (vKind == ${SKIN}u) {
         soft = 0.35; gloss = 0.07; rough = 22.0;
         if (vRest.z > 1.555 && vRestN.x > -0.2) {
-          vec3 hair = paint(uColour[${HAIR}]);
+          vec3 hair = vHair;
           float s = abs(vRest.y), z = vRest.z;
           float brow = smoothstep(0.0045, 0.002, abs(z - 1.7055 + 6.0 * (s - 0.032) * (s - 0.032))) * step(0.014, s) * step(s, 0.050);
           base = mix(base, hair, 0.8 * brow);
@@ -403,17 +418,17 @@ window.Scene3D = (function () {
         // Beard: along the jaw, round the mouth and up to the ears.
         if (vRest.z < 1.665 && vRest.z > 1.555 && vRest.x > -0.015 && length(vRest.xy + vec2(0.008, 0.0)) > 0.0655) {
           float s = abs(vRest.y), jaw = smoothstep(0.012, -0.016, vRest.z - 1.612 - 0.85 * max(0.0, s - 0.022)), lip = smoothstep(0.0055, 0.003, abs(vRest.z - 1.6310)) * smoothstep(0.030, 0.022, s);
-          base = mix(base, paint(uColour[${HAIR}]), uBeard * max(jaw * smoothstep(0.0045, 0.0075, abs(vRest.z - 1.6195) + 0.35 * max(0.0, s - 0.018)), 0.8 * lip) * (0.75 + 0.5 * noise(vRest.yz * 700.0)));
+          base = mix(base, vHair, uBeard * max(jaw * smoothstep(0.0045, 0.0075, abs(vRest.z - 1.6195) + 0.35 * max(0.0, s - 0.018)), 0.8 * lip) * (0.75 + 0.5 * noise(vRest.yz * 700.0)));
         }
         // Short hair starts here, before the longer hair above it.
         float over = vRest.z - hairline(vRest, uHairline);
-        if (vRest.z > 1.60) base = mix(base, paint(uColour[${HAIR}]), 0.85 * smoothstep(-0.006, 0.010, over));
+        if (vRest.z > 1.60) base = mix(base, vHair, 0.85 * smoothstep(-0.006, 0.010, over));
       }
       if (vKind == ${HAIR}u) {
         float over = vRest.z - hairline(vRest, uHairline);
         if (over < 0.006 * noise(vRest.xy * 260.0)) discard;
         // Shorn at the sides, so that the skin shows through
-        base = mix(paint(uColour[${SKIN}]), base, clamp(0.55 + over / 0.035, 0.0, 1.0));
+        base = mix(vSkin, base, clamp(0.55 + over / 0.035, 0.0, 1.0));
         n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(vRest.xz * 420.0), noise(vRest.xy * 420.0)) - 0.5));
         gloss = 0.05; rough = 10.0;
       }
@@ -435,12 +450,16 @@ window.Scene3D = (function () {
       colour = vec4(show(haze(c, length(uEye - vPos))), 1.0);
     }`;
   // Shadows: everything is drawn once for each lamp, into the quarter of the map that belongs to it.
-  const cast = (more, at) => `${COMMON} layout(location = 0) in vec3 aPos; ${more} uniform mat4 uShade[4]; out vec2 vIn;
-    void main() { vec4 q = uShade[gl_InstanceID] * vec4(${at}, 1.0); vIn = q.xy;
-      gl_Position = vec4(q.xy * 0.5 + vec2(gl_InstanceID & 1, gl_InstanceID >> 1) - 0.5, q.z, 1.0); }`;
+  const cast = (more, at) => `${COMMON} layout(location = 0) in vec3 aPos; uniform mat4 uShade[4]; uniform int uMany; out vec2 vIn; ${more}
+    void main() { int lamp = gl_InstanceID % uMany; vec4 q = uShade[lamp] * vec4(${at}, 1.0); vIn = q.xy;
+      gl_Position = vec4(q.xy * 0.5 + vec2(lamp & 1, lamp >> 1) - 0.5, q.z, 1.0); }`;
   const CAST_F = `${COMMON} in vec2 vIn; void main() { if (max(abs(vIn.x), abs(vIn.y)) > 0.995) discard; }`;
-  const BODY_CAST_V = cast(`layout(location = 2) in uvec2 aBone; uniform vec4 uBones[${BONES.length * 3}];
-    vec3 moved() { int a = int(aBone.x) * 3; vec4 h = vec4(aPos, 1.0); return vec3(dot(uBones[a], h), dot(uBones[a + 1], h), dot(uBones[a + 2], h)); }`, "moved()");
+  const BODY_CAST_V = cast(`layout(location = 2) in uvec2 aBone; uniform highp sampler2D uMen;
+    vec4 his(int i) { return texelFetch(uMen, ivec2(i, gl_InstanceID / uMany), 0); }
+    vec3 moved() { int a = int(aBone.x) * 3; vec4 h = vec4(aPos, 1.0); return vec3(dot(his(a), h), dot(his(a + 1), h), dot(his(a + 2), h)); }`, "moved()");
+  // The grass that a shadow can reach: only there it is worth looking one up.
+  const MARK_V = `${COMMON} layout(location = 0) in vec2 aPos; uniform mat4 uView; void main() { gl_Position = uView * vec4(aPos, 0.0, 1.0); }`;
+  const MARK_F = `${COMMON} out vec4 colour; void main() { colour = vec4(0.0); }`;
   const THING_CAST_V = cast("", "aPos"), BALL_CAST_V = cast("uniform vec3 uAt; uniform float uSize;", "uAt + aPos * uSize");
 
   // Where a boot or the ball is close to the grass no lamp reaches: [x, y, radius, how dark] for each spot.
@@ -458,10 +477,37 @@ window.Scene3D = (function () {
     // A row of people (kind 8) needs more room when they stand up.
     void main() { vPos = aPos; vNormal = aNormal; vAt = aAt; if (aAt.z > 7.5) vPos.z += fract(aAt.y * 0.5) * 2.0 * uTall; gl_Position = uView * vec4(vPos, 1.0); }`;
 
+  // The colour of the grass, for the pitch and AROUND metres on each side of it. It is the same in every picture, so it is
+  // worked out once: strips, large dull and fresh areas, worn places, the strip of artificial grass and the floor.
+  const AROUND = 7.5;
+  const ONCE_V = `${COMMON} out vec2 vAt; void main() { vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0; gl_Position = vec4(vAt * 2.0 - 1.0, 0.0, 1.0); }`;
+  const GROUND_F = `${COMMON} in vec2 vAt; out vec4 colour; uniform vec4 uField; ${NOISE}
+    float box(vec2 p, vec2 at, vec2 half_) { vec2 q = abs(p - at) - half_; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
+    void main() {
+      vec2 size = uField.xy, p = vAt * (size + ${(2 * AROUND).toFixed(1)}) - ${AROUND.toFixed(1)}; float k = uField.w, edge = box(p, size * 0.5, size * 0.5);
+      float saw = abs(fract(p.x / size.x * 9.0) - 0.5) * 2.0, way = smoothstep(0.48, 0.52, saw) * 2.0 - 1.0;
+      vec3 grass = mix(vec3(0.044, 0.075, 0.024), vec3(0.050, 0.084, 0.027), 0.5 + 0.5 * way);
+      float area = fbm(p * 0.16 + 3.0) - 0.5, patch_ = fbm(p * 0.9) - 0.5;
+      grass *= 1.0 + 0.34 * area + 0.20 * patch_;
+      grass = mix(grass, grass * vec3(1.30, 1.06, 0.95), clamp(0.5 + 2.2 * area + 1.5 * patch_, 0.0, 1.0) * 0.55);
+      // Worn in front of the goals and in the middle
+      float g = min(length((p - vec2(3.5, size.y * 0.5)) / vec2(3.0, 4.5)), length((p - vec2(size.x - 3.5, size.y * 0.5)) / vec2(3.0, 4.5)));
+      float middle = length(p - size * 0.5) / 2.5, spot_ = length((vec2(min(p.x, size.x - p.x), p.y) - vec2(11.0 * k, size.y * 0.5)) / vec2(3.0, 6.0));
+      if (min(min(g / 1.3, middle), spot_ / 1.1) < 1.0) {
+        float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, middle)) * (0.25 + 0.75 * smoothstep(0.30, 0.70, fbm(p * 1.7)));
+        worn = max(worn, 0.30 * smoothstep(1.1, 0.2, spot_) * smoothstep(0.45, 0.75, fbm(p * 1.3 + 5.0)));
+        grass = mix(grass, vec3(0.125, 0.115, 0.054), 0.50 * worn);
+      }
+      if (edge > 0.0) grass = mix(grass, vec3(0.040, 0.078, 0.022) * (0.9 + 0.2 * fbm(p)), 0.7);
+      // Around it a strip of artificial grass, then the dark floor in front of the stands
+      if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.056, 0.026), vec3(0.022, 0.025, 0.028), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0));
+      colour = vec4(sqrt(grass * 4.0), 1.0);
+    }`;
+
   const PITCH_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform vec4 uField;         // length, width, goal width, size of the markings
-    uniform sampler2D uBoards; uniform float uTime;
+    uniform sampler2D uBoards; uniform sampler2D uGround; uniform float uTime;
     // Light of the boards on the grass in front of them: far metres away, along as they are read.
     vec3 glow(float far, float along) {
       return far > 7.2 || far < 0.0 ? vec3(0.0) : pow(textureLod(uBoards, vec2(fract(along / 24.0 + uTime * 0.012), 0.5), 6.0).rgb, vec3(2.2)) * exp(-far / 1.5);
@@ -480,25 +526,16 @@ window.Scene3D = (function () {
       float across = floor(p.y / (size.y / 12.0));
       vec3 look = normalize(uEye - vPos);
       float sheen = way * (0.020 + 0.030 * abs(look.x)) + 0.010 * (mod(across, 2.0) * 2.0 - 1.0);
-      vec3 grass = mix(vec3(0.044, 0.075, 0.024), vec3(0.050, 0.084, 0.027), 0.5 + 0.5 * way);
-      // Never one even green: large dull and fresh areas, tufts, and blades close up. What is finer than a point of the picture is left out.
+      // The colour of the grass comes from a texture, see GROUND_F; what is too fine for it is put in here:
+      // tufts, and blades close up. What is finer than a point of the picture is left out.
       float dot_ = max(fwidth(p.x), fwidth(p.y)), tuft = clamp(1.2 - dot_ / 0.16, 0.0, 1.0), blade = clamp(1.2 - dot_ / 0.035, 0.0, 1.0);
-      float area = fbm(p * 0.16 + 3.0) - 0.5, patch_ = fbm(p * 0.9) - 0.5;
-      grass *= 1.0 + 0.34 * area + 0.20 * patch_ + sheen;
-      grass = mix(grass, grass * vec3(1.30, 1.06, 0.95), clamp(0.5 + 2.2 * area + 1.5 * patch_, 0.0, 1.0) * 0.55);
-      if (tuft > 0.0) grass *= 1.0 + tuft * (0.10 * (noise(p * vec2(5.3, 4.1)) - 0.5) + 0.17 * (noise(vec2(p.x + 0.4 * p.y, p.y - 0.4 * p.x) * 11.0) - 0.5));
-      if (blade > 0.0) grass *= 1.0 + blade * (0.45 * (noise(p * vec2(38.0, 30.0)) - 0.5) + 0.45 * (noise(p * vec2(140.0, 90.0)) - 0.5));
-      // Worn in front of the goals and in the middle
-      float g = min(length((p - vec2(3.5, size.y * 0.5)) / vec2(3.0, 4.5)), length((p - vec2(size.x - 3.5, size.y * 0.5)) / vec2(3.0, 4.5)));
-      float middle = length(p - size * 0.5) / 2.5, spot_ = length((vec2(min(p.x, size.x - p.x), p.y) - vec2(11.0 * k, size.y * 0.5)) / vec2(3.0, 6.0));
-      if (min(min(g / 1.3, middle), spot_ / 1.1) < 1.0) {
-        float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, middle)) * (0.25 + 0.75 * smoothstep(0.30, 0.70, fbm(p * 1.7)));
-        worn = max(worn, 0.30 * smoothstep(1.1, 0.2, spot_) * smoothstep(0.45, 0.75, fbm(p * 1.3 + 5.0)));
-        grass = mix(grass, vec3(0.125, 0.115, 0.054), 0.50 * worn);
+      vec3 grass = kept(texture(uGround, (p + ${AROUND.toFixed(1)}) / (size + ${(2 * AROUND).toFixed(1)})).rgb);
+      if (edge > ${(AROUND - 0.1).toFixed(1)}) grass = vec3(0.022, 0.025, 0.028);
+      else if (edge < 3.4 * max(0.5, k)) {
+        grass *= 1.0 + sheen;
+        if (tuft > 0.0) grass *= 1.0 + tuft * (0.10 * (noise(p * vec2(5.3, 4.1)) - 0.5) + 0.17 * (noise(vec2(p.x + 0.4 * p.y, p.y - 0.4 * p.x) * 11.0) - 0.5));
+        if (blade > 0.0) grass *= 1.0 + blade * (0.45 * (noise(p * vec2(38.0, 30.0)) - 0.5) + 0.45 * (noise(p * vec2(140.0, 90.0)) - 0.5));
       }
-      if (edge > 0.0) grass = mix(grass, vec3(0.040, 0.078, 0.022) * (0.9 + 0.2 * fbm(p)), 0.7);
-      // Around it a strip of artificial grass, then the dark floor in front of the stands
-      if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.056, 0.026), vec3(0.022, 0.025, 0.028), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0) * tuft);
       if (inside) {
         vec2 q = vec2(min(p.x, size.x - p.x), p.y - size.y * 0.5); float half_ = uField.z * 0.5, w = 0.06, m = 0.0;
         m = max(m, line(edge + 0.06, w));
@@ -512,8 +549,9 @@ window.Scene3D = (function () {
         m = max(m, line(length(vec2(q.x, min(p.y, size.y - p.y))) - 1.0 * k, w));
         grass = mix(grass, vec3(0.70, 0.73, 0.69), 0.90 * m);
       }
-      float day = 0.0;
-      for (int i = 0; i < 4; i++) day += uLamp[i].w * lit(i, vPos, 0.0003);
+      float day = 1.0;
+      if (uMany == 1) day = 0.45 + 0.55 * lit(0, vPos, 0.0003);
+      else if (uMany > 1) { day = 0.0; for (int i = 0; i < 4; i++) day += uLamp[i].w * lit(i, vPos, 0.0003); }
       vec3 c = grass * (SUN * 0.92 * day + SKY * 0.35);
       c += grass * SUN * day * 0.18 * pow(max(0.0, dot(normalize(vec3(look.xy, look.z * 0.6)), normalize(vec3(-uSun.xy, uSun.z * 0.6)))), 6.0);
       float m_ = 5.2 * max(0.6, k);
@@ -524,11 +562,32 @@ window.Scene3D = (function () {
       colour = vec4(show(haze(c, away)), 1.0);
     }`;
 
+  // Who sits on which seat does not change either: one point of a texture for each. [four random numbers], [what he wears, a seat
+  // that is taken], [how he looks from far away, a fan of the away team]. SEATS across, 64 rows for each side.
+  const SEATS = 512;
+  const SEATS_F = `${COMMON} layout(location = 0) out vec4 seats; layout(location = 1) out vec4 wears; layout(location = 2) out vec4 far;
+    uniform vec3 uHome; uniform vec3 uAway; uniform float uLong; ${NOISE}
+    vec3 paint(vec3 c) { return pow(c, vec3(2.2)); }
+    void main() {
+      vec2 cell = floor(gl_FragCoord.xy) - vec2(${SEATS / 4}.0, 0.0); float row = cell.y, side = floor(row / 64.0);
+        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0), pick = hash(cell + 53.3);
+        // The fans of the away team have the corner at the far right.
+        float block = (floor(cell.x * 0.52 / 14.0) + 0.5) * 14.0; bool guests = side < 0.5 ? block > uLong - 26.0 : side > 2.5 && block < 26.0;
+        float group = noise(cell * vec2(0.10, 0.22)), share = guests ? 0.42 : 0.06 + 0.36 * group * group;
+        vec3 fans = guests ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.32 / (1.0 + 1.3 * much);
+        vec3 dark = mix(vec3(0.016, 0.018, 0.024), vec3(0.060, 0.058, 0.062), id2 * id2) * mix(vec3(1.15, 1.0, 0.85), vec3(0.85, 1.0, 1.35), id3);
+        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.09 + 0.10 * vec3(id2, id3, id4);
+        vec3 mean = (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31));
+        bool empty = id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(row / 7.0)));
+        seats = vec4(id, id2, id3, id4); wears = vec4(sqrt(wear * 4.0), empty ? 0.0 : 1.0); far = vec4(sqrt(mean * 4.0), guests ? 1.0 : 0.0);
+    }`;
+
   // Floor of the stands (kind 0), concrete (1), roof (2), boards (3), posts (4), net (5), flags (6), people and dugouts beside the pitch (7), rows of the crowd (8)
   const THING_F = `${COMMON}
     in vec3 vPos; in vec3 vNormal; in vec3 vAt; out vec4 colour;
     uniform float uTime; uniform vec3 uHome; uniform vec3 uAway; uniform sampler2D uBoards;
-    uniform vec4 uJoy; uniform float uTall; uniform float uLong;      // how much the fans of each team are on their feet, and what for: a place; length of the pitch
+    uniform vec4 uJoy; uniform float uTall; uniform float uPlain;      // how much the fans of each team are on their feet, and where it happened; 1: nobody has a face
+    uniform sampler2D uSeats; uniform sampler2D uWear; uniform sampler2D uFar; uniform vec3 uSeat;
     ${NOISE}${LIGHT}
     void main() {
       vec3 n = normalize(vNormal), c = vec3(0.3); float away = length(uEye - vPos), day = 1.0, alpha = 1.0; int kind = int(vAt.z + 0.5);
@@ -540,36 +599,39 @@ window.Scene3D = (function () {
         float h = fract(vAt.y * 0.5) * 2.0 * (1.22 + uTall), stairs = step(0.972, fract(vAt.x / 14.0 + 0.014));
         if (kind == 8 && stairs > 0.5) discard;
         float q = vAt.x / 0.52 + 0.7 * hash(vec2(row, 5.0)); vec2 cell = vec2(floor(q), row);
-        float id = hash(cell), id2 = hash(cell + 31.7), id3 = hash(cell + 77.1), id4 = hash(cell + 9.0), pick = hash(cell + 53.3);
-        float blur = clamp(fwidth(vAt.x) / 0.52 * 1.3 - 0.35, 0.0, 1.0);
-        // The fans of the away team have the corner at the far right.
-        float block = (floor(vAt.x / 14.0) + 0.5) * 14.0; bool guests = side < 0.5 ? block > uLong - 26.0 : side > 2.5 && block < 26.0;
-        float group = noise(cell * vec2(0.10, 0.22)), share = guests ? 0.42 : 0.06 + 0.36 * group * group;
-        vec3 fans = guests ? paint(uAway) : paint(uHome); float much = dot(fans, vec3(0.3, 0.6, 0.1)); fans = mix(vec3(much), fans, 0.70) * 0.32 / (1.0 + 1.3 * much);
+        vec4 ids = texelFetch(uSeats, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0), far = texelFetch(uFar, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0);
+        float id = ids.x, id2 = ids.y, id3 = ids.z, id4 = ids.w;
+        float blur = max(uPlain, clamp(fwidth(vAt.x) / 0.52 * 1.3 - 0.35, 0.0, 1.0));
+        vec3 mean = kept(far.rgb);
         // On their feet: first those near the place where it happened, then nearly everybody.
-        float joy = (guests ? uJoy.y : uJoy.x) * (0.62 + 0.55 * exp(-distance(vPos.xy, uJoy.zw) / 40.0)), up = smoothstep(0.0, 0.22, joy * 1.15 - id);
-        float hop = up * (0.50 + 0.17 * abs(sin(uTime * (6.0 + 2.0 * id3) + id * 6.0)));
-        vec3 dark = mix(vec3(0.016, 0.018, 0.024), vec3(0.060, 0.058, 0.062), id2 * id2) * mix(vec3(1.15, 1.0, 0.85), vec3(0.85, 1.0, 1.35), id3);
-        vec3 wear = pick < share ? fans * (0.6 + 0.6 * id2) : pick < 0.84 ? dark : pick < 0.93 ? vec3(0.13 + 0.10 * id2) : pick < 0.955 ? vec3(0.24, 0.24, 0.25) : 0.09 + 0.10 * vec3(id2, id3, id4);
-        vec3 skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4)), seat = mix(paint(uHome) * 0.10, vec3(0.020), 0.5);
-        vec3 mean = blur > 0.0 || kind == 0 ? (mix(vec3(0.050, 0.047, 0.050), fans, 0.8 * share) + 0.010) * (0.55 + 0.45 * id + 0.45 * noise(cell * 0.31)) : vec3(0.0);
+        float joy = far.w > 0.5 ? uJoy.y : uJoy.x, hop = 0.0, up = 0.0;
+        if (joy > 0.002) {
+          up = smoothstep(0.0, 0.22, joy * (0.62 + 0.55 * exp(-distance(vPos.xy, uJoy.zw) / 40.0)) * 1.15 - id);
+          hop = up * (0.50 + 0.17 * abs(sin(uTime * (6.0 + 2.0 * id3) + id * 6.0)));
+        }
         if (kind == 0) c = mix(mean * 0.55, vec3(0.055, 0.056, 0.060), stairs);
         else {
-          bool empty = id3 > 0.95 - 0.10 * hash(vec2(floor(cell.x / 9.0), floor(row / 7.0)));
-          float tall = 0.93 + 0.14 * id2; vec2 r = vec2((fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52 - 0.02 * sin(uTime * (0.6 + id4) + id * 20.0), h / tall - hop);
-          float soft = max(fwidth(h), 0.012), back = smoothstep(0.76 + soft, 0.76 - soft, h);
-          float body = smoothstep(soft, -soft, length(max(abs(r - vec2(0.0, 0.62)) - vec2(0.135 - 0.10 * max(0.0, r.y - 0.80), 0.28), 0.0)) - 0.08);
-          float head = smoothstep(soft, -soft, length((r - vec2(0.03 * (id - 0.5), 1.10)) * vec2(1.12, 0.92)) - 0.105);
-          // Both arms up, and they wave.
-          float wave = 0.10 * sin(uTime * 5.0 + id * 9.0), rise = clamp(r.y - 0.86, 0.0, 0.62);
-          float arms = step(id2, 0.62) * up * smoothstep(soft, -soft, abs(abs(r.x - wave * rise * 2.0) - 0.17 - 0.10 * rise) - 0.035) * step(0.80, r.y) * step(r.y, 1.45);
-          if (empty) body = head = arms = 0.0;
-          vec3 one = mix(seat * (0.5 + 0.6 * h), wear * (0.55 + 0.55 * min(r.y, 1.0)), max(body, up * step(abs(r.x), 0.17) * step(r.y, 0.6)));
-          one = mix(one, mix(wear, skin, step(1.12, r.y + 0.3 * id4)), arms);
-          one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(1.12 + 0.05 * id, r.y)), head);
-          alpha = max(max(back, body), max(head, arms));
           // From far away single people melt into a restless dark surface.
-          alpha = mix(alpha, smoothstep(0.1, -0.1, h - 0.88 - 0.28 * id - 0.55 * hop), blur); c = mix(one, mean, blur);
+          c = mean; alpha = smoothstep(0.1, -0.1, h - 0.88 - 0.28 * id - 0.55 * hop);
+          if (blur < 1.0) {
+            vec4 worn = texelFetch(uWear, ivec2(cell) + ivec2(${SEATS / 4}, 0), 0);
+            vec3 wear = kept(worn.rgb), skin = mix(vec3(0.24, 0.145, 0.10), vec3(0.075, 0.042, 0.028), step(0.72, id4));
+            float tall = 0.93 + 0.14 * id2; vec2 r = vec2((fract(q) - 0.5 - 0.22 * (id2 - 0.5)) * 0.52 - 0.02 * sin(uTime * (0.6 + id4) + id * 20.0), h / tall - hop);
+            float soft = max(fwidth(h), 0.012), back = smoothstep(0.76 + soft, 0.76 - soft, h), body = 0.0, head = 0.0, arms = 0.0;
+            if (worn.w > 0.5) {
+              body = smoothstep(soft, -soft, length(max(abs(r - vec2(0.0, 0.62)) - vec2(0.135 - 0.10 * max(0.0, r.y - 0.80), 0.28), 0.0)) - 0.08);
+              head = smoothstep(soft, -soft, length((r - vec2(0.03 * (id - 0.5), 1.10)) * vec2(1.12, 0.92)) - 0.105);
+              // Both arms up, and they wave.
+              if (up > 0.0 && id2 < 0.62 && r.y > 0.80 && r.y < 1.45) {
+                float wave = 0.10 * sin(uTime * 5.0 + id * 9.0), rise = clamp(r.y - 0.86, 0.0, 0.62);
+                arms = up * smoothstep(soft, -soft, abs(abs(r.x - wave * rise * 2.0) - 0.17 - 0.10 * rise) - 0.035);
+              }
+            }
+            vec3 one = mix(uSeat * (0.5 + 0.6 * h), wear * (0.55 + 0.55 * min(r.y, 1.0)), max(body, up * step(abs(r.x), 0.17) * step(r.y, 0.6)));
+            one = mix(one, mix(wear, skin, step(1.12, r.y + 0.3 * id4)), arms);
+            one = mix(one, mix(skin, vec3(0.022, 0.016, 0.013) * (1.0 + 4.0 * step(0.8, id2)), step(1.12 + 0.05 * id, r.y)), head);
+            alpha = mix(max(max(back, body), max(head, arms)), alpha, blur); c = mix(one, mean, blur);
+          }
           if (alpha < 0.35) discard;
         }
         // The lamps are meant for the pitch: the first rows get some of it, the upper ones hardly any.
@@ -627,10 +689,12 @@ window.Scene3D = (function () {
     let gl = null, ready = null;
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = null; });
     canvas.addEventListener("webglcontextrestored", () => { ready = null; });
-    const bones = new Float32Array(BONES.length * 12);
     const roll = { at: null, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
-    let printed = "", boarded = "", built = "";
+    let printed = "", boarded = "", built = "", seated = "";
     const joy = [0, 0, 0, 0];      // home fans, away fans, and where it happened
+
+    // Which texture is where
+    const UNITS = { uShadow: 0, uPrint: 1, uBoards: 2, uMen: 3, uNoise: 4, uGround: 5, uSeats: 6, uWear: 7, uFar: 8 };
 
     function program(vertex, fragment) {
       const made = gl.createProgram();
@@ -647,6 +711,11 @@ window.Scene3D = (function () {
         const name = gl.getActiveUniform(made, i).name.replace("[0]", "");
         at[name] = gl.getUniformLocation(made, name);
       }
+      // What never changes is said once.
+      gl.useProgram(made);
+      for (const [name, unit] of Object.entries(UNITS)) if (at[name]) gl.uniform1i(at[name], unit);
+      if (at.uLamp) gl.uniform4fv(at.uLamp, LAMPS.flat());
+      if (at.uSun) gl.uniform3fv(at.uSun, LAMPS[0].slice(0, 3));
       return { made, at };
     }
 
@@ -681,10 +750,33 @@ window.Scene3D = (function () {
       gl.generateMipmap(gl.TEXTURE_2D);
     }
 
+    // An empty texture to read point by point, or smoothly.
+    function table(unit, format, width, height, smooth) {
+      const made = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, made);
+      gl.texStorage2D(gl.TEXTURE_2D, smooth > 1 ? smooth : 1, format, width, height);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smooth > 1 ? gl.LINEAR_MIPMAP_LINEAR : smooth ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST);
+      if (smooth !== 1) for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+      return { made, unit, width, height };
+    }
+
+    // Fill textures once with what a shader works out.
+    function workOut(p, tables, say) {
+      const frame = gl.createFramebuffer(), places = tables.map((_, i) => gl.COLOR_ATTACHMENT0 + i);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      tables.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, places[i], gl.TEXTURE_2D, t.made, 0));
+      gl.drawBuffers(places); gl.viewport(0, 0, tables[0].width, tables[0].height);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+      gl.useProgram(p.made); say(p.at);
+      gl.bindVertexArray(ready.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame);
+    }
+
     function start() {
-      gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+      gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" });
       if (!gl || gl.isContextLost()) return null;
-      const mesh = bodyMesh(), shape_ = castMesh();
+      const mesh = bodyMesh(), small = bodyMesh(true), shape_ = castMesh();
       const ball = [], corner = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
       for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) {
         const [a, b, c, d] = [i / 10 * Math.PI, (i + 1) / 10 * Math.PI, (j / 12 - 0.5) * Math.PI, ((j + 1) / 12 - 0.5) * Math.PI];
@@ -698,14 +790,21 @@ window.Scene3D = (function () {
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadow, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      printed = boarded = built = "";
+      printed = boarded = built = seated = "";
+      // Random numbers for noise(), always the same ones
+      const noise = table(UNITS.uNoise, gl.R8, 512, 512, 1), dice = new Uint8Array(512 * 512);
+      for (let i = 0, n = 1; i < dice.length; i++) { n = Math.imul(n, 1664525) + 1013904223 | 0; dice[i] = n >>> 24; }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 512, gl.RED, gl.UNSIGNED_BYTE, dice); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      const wears = (m) => shape([[m.pos, 3], [m.normal, 3], [m.bone, 2, true], [m.weight, 2], [m.kind, 1, true]], m.index);
       return {
+        noise, groundOnce: program(ONCE_V, GROUND_F), seatsOnce: program(ONCE_V, SEATS_F), mark: program(MARK_V, MARK_F),
+        his: table(UNITS.uMen, gl.RGBA32F, ROW, MEN, 0), seats: [UNITS.uSeats, UNITS.uWear, UNITS.uFar].map((unit) => table(unit, gl.RGBA8, SEATS, 256, 0)),
         body: program(BODY_V, BODY_F), bodyDepth: program(BODY_CAST_V, CAST_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
         thingDepth: program(THING_CAST_V, CAST_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_CAST_V, CAST_F), spot: program(SPOT_V, SPOT_F),
-        man: shape([[mesh.pos, 3], [mesh.normal, 3], [mesh.bone, 2, true], [mesh.weight, 2], [mesh.kind, 1, true]], mesh.index),
+        man: wears(mesh), smallMan: wears(small),
         caster: shape([[shape_.pos, 3], [shape_.normal, 3], [shape_.bone, 2, true]], shape_.index),
         sphere: shape([[new Float32Array(ball), 3]]), empty: gl.createVertexArray(), shadow, frame, size,
-        print: picture(1, 2048, 1024), boards: picture(2, 2048, 128), things: null, net: null, grass: null,
+        print: picture(1, 2048, 1024), boards: picture(2, 2048, 128), things: null, net: null, grass: null, ground: null, marks: null,
       };
     }
 
@@ -886,13 +985,99 @@ window.Scene3D = (function () {
           quad(solid, [[x, y, 1.5], [x - out * 0.32, y, 1.42], [x - out * 0.32, y, 1.24], [x, y, 1.16]], [0, 1, 0], [[0, 0], [0, 0], [1, 1], [1, 1]], 6);
         }
       }
+      // 6 cm to a point: what is finer comes from the shader.
+      const wide = 2048, high = Math.min(2048, Math.round(wide * (H + 2 * AROUND) / (W + 2 * AROUND)));
+      if (ready.ground) gl.deleteTexture(ready.ground.made);
+      ready.ground = table(UNITS.uGround, gl.RGBA8, wide, high, 1 + Math.floor(Math.log2(Math.max(wide, high))));
+      const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      workOut(ready.groundOnce, [ready.ground], (at) => gl.uniform4f(at.uField, W, H, field.goalWidth, k));
+      gl.activeTexture(gl.TEXTURE0 + UNITS.uGround); gl.generateMipmap(gl.TEXTURE_2D);
+      // Where the goals and the corner flags throw shadows
+      const marks = [];
+      for (const [x, out] of [[0, -1], [W, 1]]) {
+        const far = 2.9, [x1, x2] = [x + out * (GOAL_DEPTH + far), x - out * far];
+        marks.push([x1, y1 - far], [x2, y1 - far], [x2, y2 + far], [x1, y1 - far], [x2, y2 + far], [x1, y2 + far]);
+        for (const y of [0, H]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) marks.push([x + a * 2, y + b * 2]);
+      }
+      ready.still = marks.flat(); ready.marks = shape([[new Float32Array(2), 2]]);
       ready.grass = make(ground); ready.stands = stands; ready.things = make(solid); ready.net = make(net);
+    }
+
+    // Everybody's row in the texture: bones, colours, and what belongs to him.
+    const MEN = 40, ROW = 64, rows_ = new Float32Array(MEN * ROW * 4), bones = Array.from({ length: MEN }, (_, i) => rows_.subarray(i * ROW * 4, i * ROW * 4 + COLOURS * 4));
+    const shades = new Float32Array(64), view = new Float32Array(16), spots = new Float32Array(SPOTS * 4), painted = {};
+    let marked = new Float32Array(4096);
+    // A colour as the light needs it, worked out once
+    const linear = (hex) => painted[hex] || (painted[hex] = rgb(hex).map((v) => v ** 2.2));
+    const HAIR_LONG = [0.006, 0.009, 0.015, 0.022, 0.011], HAIR_LOW = [1.703, 1.698, 1.692, 1.690, 1.706], BEARD = [0, 0.45, 0.12, 0, 0.65, 0.22, 0], GLOVE = [0.93, 0.95, 0.96].map((v) => v ** 2.2), SOLES = [0.12, 0.13, 0.14].map((v) => v ** 2.2);
+    function dress(one, i, row) {
+      const own = +one.number || i, skin = linear(one.skin || "#c08a68"), shirt = linear(one.shirt), at = (row * ROW + COLOURS) * 4;
+      const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(one.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin];
+      for (let k = 0; k < 10; k++) for (let c = 0; c < 3; c++) rows_[at + k * 4 + c] = colours[k][c];
+      rows_[at + SKIN * 4 + 3] = HAIR_LOW[own % 5]; rows_[at + SHIRT * 4 + 3] = one.pose.speed || 0; rows_[at + SHORTS * 4 + 3] = BEARD[own % 7];
+      rows_[at + HAIR * 4 + 3] = HAIR_LONG[own % 5]; rows_[at + TRIM * 4 + 3] = i % 32; rows_[at + SOCKS * 4 + 3] = i * 1.7;
     }
 
     const rgb = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
     // The picture of the scene as the camera sees it, on a canvas of this many pixels; null without WebGL 2.
-    function draw(cam, scene, width, height) {
+    const FEET = [["footL", "toeL"], ["footR", "toeR"]];
+    // Where the joint of a bone is on the pitch
+    const joint = (s, name) => {
+      const o = B[name] * 12, [x, y, z] = REST[name];
+      return [s[o] * x + s[o + 1] * y + s[o + 2] * z + s[o + 3], s[o + 4] * x + s[o + 5] * y + s[o + 6] * z + s[o + 7], s[o + 8] * x + s[o + 9] * y + s[o + 10] * z + s[o + 11]];
+    };
+
+    // The grass that a shadow of a man, the ball or a goal can reach, as triangles in `marked`; returns how many numbers there are.
+    function mark(skeletons, ball, many) {
+      let n = ready.still.length;
+      if (marked.length < n + 12 * many * (skeletons.length + 1)) marked = new Float32Array(n + 12 * many * (skeletons.length + 8));
+      marked.set(ready.still);
+      const box = (x, y, r, low, high) => {
+        for (let i = 0; i < many; i++) {
+          const [lx, ly, lz] = LAMPS[i], flat = Math.hypot(lx, ly), ux = -lx / flat, uy = -ly / flat, a = low * flat / lz - r, b = high * flat / lz + r;
+          for (let c = 0; c < 6; c++) {
+            const long = c === 1 || c === 2 || c === 4 ? b : a, wide = c === 2 || c > 3 ? r : -r;
+            marked[n++] = x + ux * long - uy * wide; marked[n++] = y + uy * long + ux * wide;
+          }
+        }
+      };
+      for (const s of skeletons) {
+        let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9, top = 0;
+        for (const { o, at: [a, b, c] } of ENDS) {
+          const x = s[o] * a + s[o + 1] * b + s[o + 2] * c + s[o + 3], y = s[o + 4] * a + s[o + 5] * b + s[o + 6] * c + s[o + 7];
+          x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y);
+          top = Math.max(top, s[o + 8] * a + s[o + 9] * b + s[o + 10] * c + s[o + 11]);
+        }
+        box((x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(x2 - x1, y2 - y1) / 2 + 0.32, 0, top + 0.35);
+      }
+      box(ball.x, ball.y, 0.3, ball.z, ball.z + 0.25);
+      return n;
+    }
+    const ENDS = BONES.filter((name) => !/pelvis|spine/.test(name)).map((name) => ({ o: B[name] * 12, at: REST[name] }));
+
+    // Does the camera see anything of this stand? Asked for pieces of it, front and top.
+    function inPicture(side, field, seen) {
+      const from = -45, to = side.long + 45;
+      for (let a = from; a <= to; a += 15) for (const [o, z] of [[6, 1], [18, 8], [32, 18], [42, 30]]) {
+        if (seen(side.from[0] + side.along[0] * a + side.out[0] * o, side.from[1] + side.along[1] * a + side.out[1] * o, z, 13)) return true;
+      }
+      return false;
+    }
+
+    // Who sits where: anew for other teams or another pitch.
+    function seat(field, home, away) {
+      const key = [field.width, home, away].join();
+      if (key === seated) return;
+      seated = key;
+      workOut(ready.seatsOnce, ready.seats, (at) => { gl.uniform3fv(at.uHome, rgb(home)); gl.uniform3fv(at.uAway, rgb(away)); gl.uniform1f(at.uLong, field.width); });
+    }
+
+    // Men who are fewer points high than this get the simpler figure.
+    const SMALL = 170;
+
+    function draw(cam, scene, width, height, plain = false) {
       ready = ready || start();
       if (!ready || gl.isContextLost()) return null;
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -900,7 +1085,8 @@ window.Scene3D = (function () {
       build(field); printShirts(players);
       const team = (side) => (players.find((p) => p.team === side && !p.gk) || players.find((p) => p.team === side) || { shirt: "#33506b" }).shirt;
       printBoards(team("team_a"), team("team_b"));
-      const time = scene.time || 0;
+      seat(field, team("team_a"), team("team_b"));
+      const time = scene.time || 0, many = plain ? 1 : LAMPS.length;
       ["team_a", "team_b"].forEach((side, i) => {
         const want = scene.joy && scene.joy.team === side ? scene.joy.much : 0;
         joy[i] += (want - joy[i]) * (1 - Math.exp(-(want > joy[i] ? 3.5 : 1.2) * Math.min(0.2, scene.dt || 0)));
@@ -912,11 +1098,11 @@ window.Scene3D = (function () {
       const { eye, f, right, up, w, h, zoom } = cam, sx = 2 * zoom / w, sy = 2 * zoom / h, mid = 0.08;
       const A = (FAR + NEAR) / (FAR - NEAR), Z = -2 * FAR * NEAR / (FAR - NEAR);
       const against = (v) => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]);
-      const dr = against(right), du = against(up), df = against(f), view = new Float32Array(16);
+      const dr = against(right), du = against(up), df = against(f);
       for (let i = 0; i < 3; i++) { view[i * 4] = sx * right[i]; view[i * 4 + 1] = sy * up[i] + mid * f[i]; view[i * 4 + 2] = A * f[i]; view[i * 4 + 3] = f[i]; }
       view[12] = sx * dr; view[13] = sy * du + mid * df; view[14] = A * df + Z; view[15] = df;
-      const focus = cam.focus || [field.width / 2, field.height / 2], reach = clamp(cam.reach || 45, 14, 75), sun = LAMPS[0].slice(0, 3);
-      const shades = new Float32Array(64), point = 4 * reach / ready.size;
+      const focus = cam.focus || [field.width / 2, field.height / 2], reach = clamp(cam.reach || 45, 14, 75);
+      const point = 4 * reach / ready.size;
       LAMPS.forEach((lamp, n) => {
         const l1 = Math.hypot(lamp[0], lamp[1]), a1 = [lamp[1] / l1, -lamp[0] / l1, 0];
         const a2 = [lamp[1] * a1[2] - lamp[2] * a1[1], lamp[2] * a1[0] - lamp[0] * a1[2], lamp[0] * a1[1] - lamp[1] * a1[0]];
@@ -940,12 +1126,27 @@ window.Scene3D = (function () {
 
       const use = (p, matrix) => { gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uView, false, matrix); };
       const light = (p) => {
-        gl.uniform3fv(p.at.uSun, sun); gl.uniform3fv(p.at.uEye, eye); gl.uniformMatrix4fv(p.at.uShade, false, shades); gl.uniform1i(p.at.uShadow, 0);
+        gl.uniform3fv(p.at.uEye, eye); gl.uniformMatrix4fv(p.at.uShade, false, shades); gl.uniform1i(p.at.uMany, many);
         // The edge of a shadow is some 7 cm wide, and never finer than the map.
-        gl.uniform4fv(p.at.uLamp, LAMPS.flat()); gl.uniform1f(p.at.uSoft, Math.max(1.1 / ready.size, 0.07 / (4 * reach)));
+        gl.uniform1f(p.at.uSoft, Math.max(1.1 / ready.size, 0.07 / (4 * reach)));
       };
-      const things = (what, how) => { gl.bindVertexArray(what.vao); gl.drawArrays(gl.TRIANGLES, 0, what.count); void how; };
-      const skeletons = players.map((p) => skeleton(p, new Float32Array(bones.length)));
+      const things = (what) => { gl.bindVertexArray(what.vao); gl.drawArrays(gl.TRIANGLES, 0, what.count); };
+      // Is a ball of this size around the point in the picture?
+      const seen = (x, y, z, r) => {
+        const dx = x - eye[0], dy = y - eye[1], dz = z - eye[2], d = dx * f[0] + dy * f[1] + dz * f[2];
+        const a = sx * (dx * right[0] + dy * right[1] + dz * right[2]), b = sy * (dx * up[0] + dy * up[1] + dz * up[2]) + mid * d;
+        return d > -r && Math.abs(a) - d < r * (1 + sx) && Math.abs(b) - d < r * (1.1 + sy);
+      };
+      // First the men who are near, then those who are small in the picture, then those outside it: only their shadows can be seen.
+      const small = 0.5 * sy * height * 1.8 / SMALL, row = [], order = [[], [], []];
+      players.slice(0, MEN).forEach((p, i) => {
+        const d = (p.x - eye[0]) * f[0] + (p.y - eye[1]) * f[1] + (1 - eye[2]) * f[2];
+        order[!seen(p.x, p.y, 1, 1.7) ? 2 : d < small ? 0 : 1].push(i);
+      });
+      const [near, far_] = [order[0].length, order[1].length], skeletons = [];
+      order.flat().forEach((i, n) => { row[i] = n; skeletons[i] = skeleton(players[i], bones[n]); dress(players[i], i, n); });
+      gl.activeTexture(gl.TEXTURE0 + UNITS.uMen);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, row.length, gl.RGBA, gl.FLOAT, rows_);
       // The flags the assistants hold: a stick and a cloth that move with the right hand.
       const cloth = [], grip = BONES.indexOf("handR") * 12;
       players.forEach((one, i) => {
@@ -971,22 +1172,12 @@ window.Scene3D = (function () {
         [0, 3, 6].forEach((from, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, ready.flags.parts[i]); gl.bufferData(gl.ARRAY_BUFFER, cut(from), gl.DYNAMIC_DRAW); });
         ready.flags.count = cloth.length / 9;
       }
-      const men = (p, looks) => {
-        gl.bindVertexArray(ready.man.vao);
-        players.forEach((one, i) => {
-          gl.uniform4fv(p.at.uBones, skeletons[i]);
-          gl.uniform1f(p.at.uTime, time + i * 1.7); gl.uniform1f(p.at.uSpeed, one.pose.speed || 0);
-          gl.uniform1f(p.at.uHair, [0.006, 0.009, 0.015, 0.022, 0.011][(+one.number || i) % 5]);
-          gl.uniform1f(p.at.uHairline, [1.703, 1.698, 1.692, 1.690, 1.706][(+one.number || i) % 5]);
-          if (looks) {
-            const skin = rgb(one.skin || "#c08a68"), shirt = rgb(one.shirt), ink = rgb(one.ink), glove = one.gk ? [0.93, 0.95, 0.96] : skin;
-            const colours = [skin, shirt, rgb(one.shorts), rgb(one.socks), rgb(one.boots), rgb(one.hair), glove, ink, [0.12, 0.13, 0.14], one.gk ? shirt : skin];
-            gl.uniform3fv(p.at.uColour, colours.flat()); gl.uniform3fv(p.at.uInk, ink);
-            gl.uniform1f(p.at.uBeard, [0, 0.45, 0.12, 0, 0.65, 0.22, 0][(+one.number || i) % 7]);
-            gl.uniform4f(p.at.uCell, (i % 4) / 4, Math.floor(i / 4) / 8, 1 / 4, 1 / 8);
-          }
-          gl.drawElements(gl.TRIANGLES, ready.man.count, gl.UNSIGNED_SHORT, 0);
-        });
+      const men = (p) => {
+        for (const [what, from, count] of [[ready.man, 0, near], [ready.smallMan, near, far_]]) {
+          if (!count) continue;
+          gl.bindVertexArray(what.vao); gl.uniform1i(p.at.uFirst, from);
+          gl.drawElementsInstanced(gl.TRIANGLES, what.count, gl.UNSIGNED_SHORT, 0, count);
+        }
       };
       const football = (p) => {
         gl.uniform3f(p.at.uAt, ball.x, ball.y, ball.z + 0.11); gl.uniform1f(p.at.uSize, 0.112);
@@ -994,8 +1185,8 @@ window.Scene3D = (function () {
       };
       const shadows = (p, what) => {
         gl.bindVertexArray(what.vao);
-        if (what === ready.caster) for (const s of skeletons) { gl.uniform4fv(p.at.uBones, s); gl.drawElementsInstanced(gl.TRIANGLES, what.count, gl.UNSIGNED_SHORT, 0, LAMPS.length); }
-        else gl.drawArraysInstanced(gl.TRIANGLES, 0, what.count, LAMPS.length);
+        if (what === ready.caster) gl.drawElementsInstanced(gl.TRIANGLES, what.count, gl.UNSIGNED_SHORT, 0, many * row.length);
+        else gl.drawArraysInstanced(gl.TRIANGLES, 0, what.count, many);
       };
 
       // Shadows
@@ -1005,26 +1196,23 @@ window.Scene3D = (function () {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       for (const [p, what] of [[ready.bodyDepth, ready.caster], [ready.ballDepth, ready.sphere], [ready.thingDepth, ready.things]]) {
-        gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uShade, false, shades);
+        gl.useProgram(p.made); gl.uniformMatrix4fv(p.at.uShade, false, shades); gl.uniform1i(p.at.uMany, many);
         if (what === ready.sphere) football(p);
         shadows(p, what);
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, width, height);
-      gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+      gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
       gl.bindTexture(gl.TEXTURE_2D, ready.shadow);
-      gl.depthMask(false);
-      gl.useProgram(ready.sky.made);
-      gl.uniform3fv(ready.sky.at.uF, f); gl.uniform3fv(ready.sky.at.uRight, right); gl.uniform3fv(ready.sky.at.uUp, up); gl.uniform3f(ready.sky.at.uLens, sx, sy, mid);
-      gl.bindVertexArray(ready.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.depthMask(true);
-      use(ready.body, view); light(ready.body); gl.uniform1i(ready.body.at.uPrint, 1); men(ready.body, true);
+      use(ready.body, view); light(ready.body); gl.uniform1f(ready.body.at.uTime, time); men(ready.body);
       use(ready.ball, view); light(ready.ball); football(ready.ball); things(ready.sphere);
       use(ready.thing, view); light(ready.thing);
-      gl.uniform1f(ready.thing.at.uTime, time); gl.uniform4fv(ready.thing.at.uJoy, joy); gl.uniform1f(ready.thing.at.uLong, field.width);
-      gl.uniform1f(ready.thing.at.uTall, 0); gl.uniform1i(ready.thing.at.uBoards, 2);
-      gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
+      gl.uniform1f(ready.thing.at.uTime, time); gl.uniform4fv(ready.thing.at.uJoy, joy); gl.uniform1f(ready.thing.at.uPlain, plain ? 1 : 0);
+      gl.uniform1f(ready.thing.at.uTall, 0);
+      const home = rgb(team("team_a"));
+      gl.uniform3fv(ready.thing.at.uSeat, linear(team("team_a")).map((v) => 0.05 * v + 0.01));
+      gl.uniform3fv(ready.thing.at.uHome, home); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
       things(ready.things);
       if (cloth.length) things(ready.flags);
       gl.uniform1f(ready.thing.at.uTall, tall);
@@ -1032,29 +1220,44 @@ window.Scene3D = (function () {
       for (const { drawn, side } of ready.stands) {
         // The camera looks over or through the stand it is in.
         const out = (eye[0] - side.from[0]) * side.out[0] + (eye[1] - side.from[1]) * side.out[1];
-        if (out < 4) things(drawn);
+        if (out < 4 && inPicture(side, field, seen)) things(drawn);
       }
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       use(ready.pitch, view); light(ready.pitch);
-      gl.uniform1i(ready.pitch.at.uBoards, 2); gl.uniform1f(ready.pitch.at.uTime, time);
+      gl.uniform1f(ready.pitch.at.uTime, time);
       gl.uniform4f(ready.pitch.at.uField, field.width, field.height, field.goalWidth, Math.min(1, field.width / 90));
-      things(ready.grass);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      const spots = [[ball.x, ball.y, 0.17, 0.55 * Math.exp(-6 * Math.max(0, ball.z))]];
-      for (const s of skeletons) {
-        const at = (name) => [0, 1, 2].map((r) => s[B[name] * 12 + r * 4 + 3] + REST[name].reduce((n, v, c) => n + v * s[B[name] * 12 + r * 4 + c], 0));
-        const hip = at("pelvis");
-        spots.push([hip[0], hip[1], 0.60, 0.36 * clamp(1.6 - hip[2] * 0.7, 0, 1)]);
-        for (const [foot, toe] of [["footL", "toeL"], ["footR", "toeR"]]) {
-          const [a, b] = [at(foot), at(toe)];
-          spots.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.24, 0.62 * Math.exp(-7 * Math.max(0, Math.min(a[2] - 0.08, b[2] - 0.03)))]);
+      // Most of the grass lies in no shadow. Where one can be is marked first, and only there the four lamps are looked up.
+      const marks = mark(skeletons, ball, many);
+      gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.depthMask(false);
+      gl.stencilFunc(gl.ALWAYS, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      use(ready.mark, view); gl.bindVertexArray(ready.marks.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ready.marks.parts[0]); gl.bufferData(gl.ARRAY_BUFFER, marked, gl.DYNAMIC_DRAW, 0, marks);
+      gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, marks / 2); gl.enable(gl.DEPTH_TEST);
+      gl.colorMask(true, true, true, true); gl.depthMask(true); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      gl.useProgram(ready.pitch.made);
+      gl.stencilFunc(gl.EQUAL, 1, 1); things(ready.grass);
+      gl.uniform1i(ready.pitch.at.uMany, 0);
+      gl.stencilFunc(gl.EQUAL, 0, 1); things(ready.grass);
+      gl.disable(gl.STENCIL_TEST);
+      // The sky last, where nothing else is
+      gl.depthMask(false);
+      gl.useProgram(ready.sky.made);
+      gl.uniform3fv(ready.sky.at.uF, f); gl.uniform3fv(ready.sky.at.uRight, right); gl.uniform3fv(ready.sky.at.uUp, up); gl.uniform3f(ready.sky.at.uLens, sx, sy, mid);
+      gl.bindVertexArray(ready.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      let count = 0;
+      const spot = (x, y, size, dark) => { if (count < SPOTS && dark > 0.004) { spots.set([x, y, size, dark], 4 * count); count++; } };
+      spot(ball.x, ball.y, 0.17, 0.55 * Math.exp(-6 * Math.max(0, ball.z)));
+      for (const i of order[0].concat(order[1])) {
+        const s = skeletons[i], [hx, hy, hz] = joint(s, "pelvis");
+        spot(hx, hy, 0.60, 0.36 * clamp(1.6 - hz * 0.7, 0, 1));
+        for (const [foot, toe] of FEET) {
+          const [ax, ay, az] = joint(s, foot), [bx, by, bz] = joint(s, toe);
+          spot((ax + bx) / 2, (ay + by) / 2, 0.24, 0.62 * Math.exp(-7 * Math.max(0, Math.min(az - 0.08, bz - 0.03))));
         }
       }
       use(ready.spot, view); gl.bindVertexArray(ready.empty);
-      for (let i = 0; i < spots.length; i += SPOTS) {
-        const some = spots.slice(i, i + SPOTS);
-        gl.uniform4fv(ready.spot.at.uSpot, some.flat()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, some.length);
-      }
+      gl.uniform4fv(ready.spot.at.uSpot, spots); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       use(ready.thing, view);
       things(ready.net);
       gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
@@ -1064,5 +1267,5 @@ window.Scene3D = (function () {
     return { draw };
   }
 
-  return { create, bodyMesh, skeleton, BONES };
+  return { create, bodyMesh, skeleton, BONES, LAMPS };
 })();

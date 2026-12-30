@@ -1410,7 +1410,7 @@ function _addCrew(from) {
       places[CREW[k]] = [...man.at];
     });
     // Still unpacked only when somebody asks, see recording.js.
-    _scene[i] = Object.defineProperty({ ...t }, "player_positions", { configurable: true, get: () => ({ ...t.player_positions, ...places }) });
+    _scene[i] = new MatchRecording.FullerTick(t, places);
   }
 }
 
