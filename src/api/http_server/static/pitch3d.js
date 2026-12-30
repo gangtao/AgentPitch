@@ -106,12 +106,23 @@ window.Pitch3D = (function () {
 
   // Where a replay is filmed from: { eye, side }, in metres. From behind the goal, over the net, on the side the shot
   // did not come from; or low from the near touchline, level with the edge of the box.
-  function angleOf(replay, field) {
+  // `men`: where they are at the shot; the camera moves along until nobody stands right in front of it.
+  function angleOf(replay, field, men = []) {
     const goal = replay.side ? field.width : 0, out = replay.side ? 1 : -1, mid = field.height / 2;
     const behind = Math.abs(goal - replay.at[0]) > 15 || replay.tick % 2 === 0;
     const away = replay.at[1] > mid ? -1 : 1;
-    return behind ? { kind: "behind", side: replay.side, eye: [goal + out * 13, mid + away * 5, 4.6] }
-      : { kind: "side", side: replay.side, eye: [goal - out * Math.min(17, field.width * 0.2), field.height + 5, 2.3] };
+    if (behind) return { kind: "behind", side: replay.side, eye: [goal + out * 13, mid + away * 5, 4.6] };
+    const place = (x) => [x, field.height + 5, 2.6], first = goal - out * Math.min(17, field.width * 0.2);
+    // How much of the way to the shot and to the goal men hide: the nearer to the camera, the bigger they are.
+    const hidden = (eye) => [replay.at, [goal, mid]].reduce((sum, to) => {
+      const dx = to[0] - eye[0], dy = to[1] - eye[1], long = Math.hypot(dx, dy);
+      return sum + men.reduce((more, p) => {
+        const along = ((p[0] - eye[0]) * dx + (p[1] - eye[1]) * dy) / long, off = Math.abs((p[0] - eye[0]) * dy - (p[1] - eye[1]) * dx) / long;
+        return along > 0.5 && along < 0.8 * long && off < 0.6 + 0.12 * along ? more + 6 / along : more;
+      }, 0);
+    }, 0);
+    const eyes = [0, 3, -3, 6, -6, 9].map((step) => place(first - out * step));
+    return { kind: "side", side: replay.side, eye: eyes.reduce((best, eye) => (hidden(eye) < hidden(best) - 0.3 ? eye : best)) };
   }
 
   function create() {
@@ -147,7 +158,7 @@ window.Pitch3D = (function () {
       const want = [ball.x + (goal[0] - ball.x) * 0.3, ball.y + (goal[1] - ball.y) * 0.3, 1.5 + ball.z * 0.4];
       const away = Math.hypot(want[0] - eye[0], want[1] - eye[1]);
       // How many metres the picture shows across, there where it looks; from behind both posts stay in it.
-      want.push(Math.max(angle.kind === "behind" ? Math.min(20, 9.5 * away / Math.max(1, Math.abs(goal[0] - eye[0]))) : 0, Math.min(22, 10 + 0.45 * far)));
+      want.push(Math.max(angle.kind === "behind" ? Math.min(17, 9.2 * away / Math.max(1, Math.abs(goal[0] - eye[0]))) : 0, Math.min(15, 7 + 0.4 * far)));
       const ease = look ? 1 - Math.exp(-4.5 * Math.max(0, Math.min(0.3, time - look.time))) : 1;
       look = { time, at: want.map((v, i) => (look ? look.at[i] + (v - look.at[i]) * ease : v)) };
       const f = look.at.slice(0, 3).map((v, i) => v - eye[i]), len = Math.hypot(...f), flat = Math.hypot(f[0], f[1]) / len;

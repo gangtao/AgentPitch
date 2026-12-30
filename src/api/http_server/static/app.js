@@ -1124,7 +1124,8 @@ function _runReplay(ts) {
   if (ts < r.begin) return;
   if (!r.on) {
     r.on = true;
-    _pitch3D.film(window.Pitch3D.angleOf(r.what, { width: FIELD_W, height: FIELD_H }));
+    const shot = _scene[realTickToIdx.get(r.what.shot)], men = Object.values((shot && shot.player_positions) || {});
+    _pitch3D.film(window.Pitch3D.angleOf(r.what, { width: FIELD_W, height: FIELD_H }, men));
     replayMark.hidden = false;
   }
   if (r.end && ts >= r.end) { _endReplay(false); return; }
