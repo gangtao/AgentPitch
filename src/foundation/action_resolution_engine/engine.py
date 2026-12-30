@@ -114,6 +114,7 @@ CLEAR_MAX_ANGLE_SPREAD = 0.35
 CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
 # Whoever keeps his head commits a tenth of the fouls less for every point above this.
 ORDINARY_DISCIPLINE = 13
+CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -1953,8 +1954,13 @@ class ActionResolutionEngine:
         Judged like a tackle: from behind and at speed more often, shoulder to shoulder seldom.
         One who runs into the man he tackles is judged for the tackle, not twice.
         """
+        climbs, self.physics.climbs = self.physics.climbs, []
         if not self._fouls_enabled() or self._pending_kick is not None or self._restart_walk is not None:
             return
+        for by, on, way in climbs:
+            if self._pending_kick is None and self._restart_walk is None and hash_01(self.gsm.seed, tick, by, "foul_air") < self._foul_probability(CLIMBS, by, way):
+                self._resolve_foul(by, on, snap, tick, records)
+                records[by]["in_the_air"] = True
         ball = snap["ball"]["position"]
         for hit in self.physics.hits:
             victim, hitter = snap["players"][hit["player"]], snap["players"][hit["by"]]
