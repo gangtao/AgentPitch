@@ -113,6 +113,7 @@ AERIAL_DEFENCE = 1.25
 KEEPER_CLAIM = 2.2
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
+BOARD_HEIGHT = 1.0          # metres: a higher ball flies over them
 BOARDS = 4.0
 NET_DEPTH = 1.9
 STANDS = 9.0
@@ -554,6 +555,24 @@ class Physics3D:
     def advance_ball(self, snap: dict, tick: int, excluded: set[str]) -> dict:
         """Fly the ball through one tick, stopping at the first thing that
         happens to it. The caller applies the outcome to the match."""
+        outcome, path = self._advance(snap, tick, excluded)
+        if outcome["event"] in ("deflected", "parried", "header"):
+            self._fly_on(path)
+        return outcome
+
+    def _fly_on(self, path: list[BallState]) -> None:
+        """A ball that glances off somebody in the middle of a tick does not wait there for the next one."""
+        ball, pitch, surface = self._load_ball(), self._pitch(), self._surface
+        met = min(range(len(path)), key=lambda k: (path[k].x - ball.x) ** 2 + (path[k].y - ball.y) ** 2 + (path[k].z - ball.z) ** 2)
+        for _ in range(len(path) - 1 - met):
+            before = ball.copy()
+            step(ball, STEP, surface)
+            if near_frame(ball, pitch) or self._left_pitch(before, ball, pitch):
+                ball = before       # the lines and the posts are for the next tick, with everybody watching
+                break
+        self._store_ball(ball)
+
+    def _advance(self, snap: dict, tick: int, excluded: set[str]) -> tuple[dict, list[BallState]]:
         ball = self._load_ball()
         pitch = self._pitch()
         live = self.gsm.state.players
@@ -586,17 +605,17 @@ class Physics3D:
                 continue
             outcome = self._ground_contact(at, pid, on_pitch, distance, tick)
             if outcome is not None:
-                return outcome
+                return outcome, path
         if airborne:
             outcome = self._aerial_duel(path, airborne, on_pitch, tick)
             if outcome is not None:
-                return outcome
+                return outcome, path
 
         if save_at is not None:
             outcome = self._keeper_save(path[save_at], keeper, on_pitch[keeper], tick,
                                         crossing=leaves is not None and save_at == len(path) - 1)
             if outcome is not None:
-                return outcome
+                return outcome, path
         self._store_ball(ball)
         if leaves:
             self._dead, self._dead_in_net = ball.copy(), leaves == "goal"
@@ -609,7 +628,7 @@ class Physics3D:
         if frame_hit:
             result["frame_hit"] = frame_hit
             self._touched(tick)
-        return result
+        return result, path
 
     # ── ball out of play ─────────────────────────────────────────────
 
@@ -628,11 +647,12 @@ class Physics3D:
             return
         pitch, surface = self._pitch(), self._surface
         for _ in range(max(1, round(self._dt / STEP))):
+            before = ball.copy()
             step(ball, STEP, surface)
             if self._dead_in_net:
                 self._catch_in_net(ball, pitch)
             else:
-                self._hit_boards(ball, pitch)
+                self._hit_boards(ball, before, pitch)
 
     @staticmethod
     def _catch_in_net(ball: BallState, pitch: Pitch) -> None:
@@ -648,17 +668,26 @@ class Physics3D:
             ball.z, ball.vz = pitch.crossbar - 0.3, min(0.0, ball.vz)
 
     @staticmethod
-    def _hit_boards(ball: BallState, pitch: Pitch) -> None:
+    def _hit_boards(ball: BallState, before: BallState, pitch: Pitch) -> None:
+        """The boards stop a low ball. One that has flown over them stays behind them, in front of the stands."""
         for axis, size in (("x", pitch.width), ("y", pitch.height)):
-            at, speed = getattr(ball, axis), getattr(ball, "v" + axis)
-            side = -1.0 if at < size / 2.0 else 1.0
-            beyond = (at - (0.0 if side < 0.0 else size)) * side
-            if beyond > STANDS or beyond > BOARDS and ball.z < 1.0:
-                limit = STANDS if beyond > STANDS else BOARDS
-                setattr(ball, axis, (0.0 if side < 0.0 else size) + side * limit)
-                if speed * side > 0.0:
-                    ball.vx, ball.vy = 0.3 * ball.vx, 0.3 * ball.vy
-                    setattr(ball, "v" + axis, -0.25 * speed)
+            speed = getattr(ball, "v" + axis)
+            side = -1.0 if getattr(ball, axis) < size / 2.0 else 1.0
+            line = 0.0 if side < 0.0 else size
+            beyond, was = ((getattr(b, axis) - line) * side for b in (ball, before))
+            behind = was > BOARDS
+            if beyond > STANDS:
+                limit = STANDS
+            elif not behind and beyond > BOARDS and ball.z < BOARD_HEIGHT:
+                limit = BOARDS
+            elif behind and beyond <= BOARDS and ball.z < BOARD_HEIGHT:
+                limit = BOARDS + 0.01
+            else:
+                continue
+            setattr(ball, axis, line + side * limit)
+            if speed * side > 0.0 or limit > BOARDS and limit < STANDS:
+                ball.vx, ball.vy = 0.3 * ball.vx, 0.3 * ball.vy
+                setattr(ball, "v" + axis, -0.25 * speed)
 
     def _fly(self, ball: BallState, pitch: Pitch) -> tuple[list[BallState], str | None, str | None]:
         """Integrate one tick. Returns the path, a goal-frame hit and how the

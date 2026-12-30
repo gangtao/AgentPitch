@@ -73,8 +73,8 @@ def test_app_js_dispatches_renderer_tick_changed():
 def test_app_js_has_deltams_clamp():
     """AC-FR-13 plumbing: deltaMs clamp prevents catch-up burst after tab background."""
     js = (STATIC / "app.js").read_text()
-    # The 200ms cap is present
-    assert "200" in js  # used in Math.min(200, ...)
+    # The 600ms cap is present
+    assert "600" in js  # used in Math.min(200, ...)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")

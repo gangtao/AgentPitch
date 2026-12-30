@@ -228,6 +228,7 @@ class ActionResolutionEngine:
         self._restart_walk: dict[str, Any] | None = None
         # Issue #30: (spot, team that must retreat, radius), active from the
         # award of a restart until the kick is taken.
+        self._blocked_by: tuple[str | None, str | None] = (None, None)      # whose kick was blocked last, and by whom
         self._restart_exclusion: tuple[tuple[float, float], str, float] | None = None
         # Issue #169: defender -> spot in the wall, until the free kick is taken.
         # What the waiting restart is: type, team, spot. Strategies see it as `restart`.
@@ -815,10 +816,10 @@ class ActionResolutionEngine:
         return self._sim_float("tackle_blocked_floor", 0.15)
 
     def _tackle_block_speed_min(self) -> float:
-        return self._sim_float("tackle_block_speed_min", 1.0)
+        return self._sim_float("tackle_block_speed_min", 0.4)
 
     def _tackle_block_speed_max(self) -> float:
-        return self._sim_float("tackle_block_speed_max", 3.0)
+        return self._sim_float("tackle_block_speed_max", 1.2)
 
     def _gk_block_speed_factor(self) -> float:
         return self._sim_float("gk_block_speed_factor", 0.4)
@@ -1127,7 +1128,7 @@ class ActionResolutionEngine:
                 if (isinstance(own, Move) and all(map(_is_finite_number, (own.dx, own.dy, own.speed))) and own.speed >= 0.5
                         and own.dx * dx + own.dy * dy > 0.3 * math.hypot(dx, dy) * math.hypot(own.dx, own.dy)):
                     continue      # he is leaving already, and he chooses where to
-                dx, dy = set_pieces.way_out(dx, dy, 1.0 if snap["field"][f"{team}_goal_x"] > spot[0] else -1.0)
+                dx, dy = set_pieces.way_out(dx, dy, (snap["field"][f"{team}_goal_x"] - spot[0], (snap["field"]["goal_top"] + snap["field"]["goal_bottom"]) / 2.0 - spot[1]))
                 moves[pid] = (Move(dx=dx, dy=dy, speed=0.8), "restart_retreat")
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap))
@@ -1601,6 +1602,7 @@ class ActionResolutionEngine:
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
             self._last_ball_action_pid = current_carrier
+            self._blocked_by = (None, None)
 
             # Issue #38 (Law 13): the kick puts the ball in play.
             if self._pending_kick is not None and current_carrier == self._pending_kick[0]:
@@ -1662,6 +1664,7 @@ class ActionResolutionEngine:
         self._ball_just_passed = True
         self._last_touching_team = passer["team"]
         self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
 
         # Issue #38 (Law 13): the kick puts the ball in play.
         if self._pending_kick is not None and pid == self._pending_kick[0]:
@@ -1825,7 +1828,7 @@ class ActionResolutionEngine:
                 else:
                     tackle_records[tackler_id] = {"action": "Tackle", "result": "no_op_carrier_changed"}
             elif draw < controlled_prob + blocked_prob:
-                # BLOCKED: ball squirts loose with random velocity. Skip if
+                # BLOCKED: he gets a foot to it and it rolls away, at 4 to 12 m/s. Skip if
                 # the target no longer has the ball.
                 if self.gsm.state.ball["carrier_id"] == target_id:
                     self.gsm.transfer_possession(target_id, None)
@@ -1834,10 +1837,13 @@ class ActionResolutionEngine:
                     speed_draw = hash_01(self.gsm.seed, tick, tackler_id, "tackle_block_speed")
                     angle_draw = hash_01(self.gsm.seed, tick, tackler_id, "tackle_block_angle")
                     speed = speed_min + speed_draw * (speed_max - speed_min)
-                    angle = angle_draw * 2.0 * 3.14159265358979
-                    import math as _m
+                    # The ball goes where the foot was going, more or less, not back through the man.
+                    way = tackler.get("velocity") or (0.0, 0.0)
+                    if math.hypot(*way) < 0.1:
+                        way = (target_pos[0] - tackler["position"][0], target_pos[1] - tackler["position"][1])
+                    angle = math.atan2(way[1], way[0]) + math.radians(160.0) * (angle_draw - 0.5)
                     angle = self.physics.deflection(target_pos, angle, tackler_id, tick)
-                    self.gsm.update_ball_velocity((_m.cos(angle) * speed, _m.sin(angle) * speed))
+                    self.gsm.update_ball_velocity((math.cos(angle) * speed, math.sin(angle) * speed))
                     # Tackler deflected the ball — they're the last toucher
                     # for OOB-restart attribution.
                     self._last_touching_team = tackler["team"]
@@ -2455,6 +2461,13 @@ class ActionResolutionEngine:
         outcome = self.physics.advance_ball(snap, tick, excluded)
         event, by = outcome["event"], outcome.get("by")
 
+        # Who blocks an opponent's pass or clearance and sends it into that opponent's goal has scored.
+        kicker, blocker = self._blocked_by
+        if event == "goal" and None not in (kicker, blocker) and kicker == shooter:
+            defends = self._get_defending_team(outcome["position"], snap)
+            if snap["players"][kicker]["team"] == defends != snap["players"][blocker]["team"]:
+                shooter = blocker
+
         if outcome.get("frame_hit"):
             records["system"] = {"goal_frame": outcome["frame_hit"], "shot_by": shooter}
 
@@ -2468,6 +2481,7 @@ class ActionResolutionEngine:
             records[by] = self._commit_first_time(by, outcome, snap, tick)
         elif event == "deflected":
             self._last_touching_team = snap["players"][by]["team"]
+            self._blocked_by = (shooter, by)
             self.gsm.record_action_cooldown(by, tick)
             self._offside_pids_at_pass.clear()
             records[by] = {"shot_deflection": True, "deflected_from": shooter,
@@ -2525,6 +2539,7 @@ class ActionResolutionEngine:
         player = snap["players"][pid]
         self._last_touching_team = player["team"]
         self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
         self._last_shot_distance = None
         self.gsm.record_action_cooldown(pid, tick)
         record = {"action": outcome["kind"], "result": "ok", "header": True,

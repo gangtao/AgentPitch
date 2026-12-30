@@ -1,0 +1,91 @@
+"""Whole matches are looked through: the recorded ball never does what no ball does."""
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from src.foundation.config_models import MatchConfig, MatchParams, OutputConfig
+from src.match_recording import read_ticks
+from src.orchestration.tick_engine import TickEngine
+from tests.integration.action_resolution_engine.test_realism_issue_30 import _team
+
+quickjs = pytest.importorskip("quickjs")
+KICKS = ("Pass", "Shoot", "Clear")
+MOTION = Path("src/api/http_server/static/motion3d.js").read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module", params=[5, 11])
+def ticks(request, tmp_path_factory):
+    folder = tmp_path_factory.mktemp("match")
+    config = MatchConfig(
+        match=MatchParams(seed=request.param, tick_rate=10, duration_minutes=8, field_width=105.0, field_height=68.0, match_id="ball"),
+        output=OutputConfig(log_dir=str(folder)), team_a=_team("team_a"), team_b=_team("team_b"))
+    code = Path("tests/fixtures/simple_strategy.py").read_text(encoding="utf-8")
+    TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
+    return list(read_ticks(next(folder.iterdir())))
+
+
+def _restarts(ticks):
+    """Places in the list at which another ball may come into play."""
+    new_ball, waits = set(), False
+    for n, tick in enumerate(ticks):
+        for action in tick["actions"]:
+            details = action["details"]
+            if details.get("restart_type") or details.get("goal_scored"):
+                waits = True
+            elif action["action"] in KICKS and action["result"] == "ok" and waits:
+                waits = False
+                new_ball |= {n, n + 1}
+        if waits:
+            new_ball.add(n)
+    return new_ball
+
+
+def _in_play(ticks):
+    """Three ticks in a row without a restart, a goal or a new half: there the ball is one and the same."""
+    new_ball = _restarts(ticks)
+    for n in range(2, len(ticks)):
+        if ticks[n]["tick"] - ticks[n - 2]["tick"] == 2 and not {n - 2, n - 1, n} & new_ball:
+            yield ticks[n - 2], ticks[n - 1], ticks[n]
+
+
+def test_it_does_not_jump_when_somebody_takes_it(ticks):
+    seen = 0
+    for a, b, c in _in_play(ticks):
+        if not c["ball_possession"]:
+            continue
+        before, now = math.dist(a["ball_position"], b["ball_position"]), math.dist(b["ball_position"], c["ball_position"])
+        assert now < before + 1.3, c["tick"]
+        falls, fell = b["ball_height"] - c["ball_height"], a["ball_height"] - b["ball_height"]
+        assert falls < max(fell, 0.0) + 0.5, c["tick"]
+        seen += 1
+    assert seen > 500
+
+
+def test_it_is_not_faster_without_a_kick(ticks):
+    for a, b, c in _in_play(ticks):
+        if any(x["action"] in (*KICKS, "Tackle") or set(x["details"]) & {"shot_deflection", "goalkeeper_save", "dribble_result", "header", "goal_frame"}
+               for t in (b, c) for x in t["actions"]):
+            continue
+        if not (a["ball_possession"] or b["ball_possession"] or c["ball_possession"]):
+            before, now = math.dist(a["ball_position"], b["ball_position"]), math.dist(b["ball_position"], c["ball_position"])
+            assert now < before + 0.35, c["tick"]
+
+
+def test_nobody_sees_it_fly_faster_than_a_shot(ticks):
+    """The same for the drawn ball, six pictures to a tick."""
+    part = [{k: t[k] for k in ("tick", "ball_position", "ball_height", "ball_possession", "player_positions", "actions")} for t in ticks[:900]]
+    context = quickjs.Context()
+    context.eval("var window = {};" + MOTION + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    steps = json.loads(context.eval(f"""(() => {{ const T = {json.dumps(part)}, out = [];
+      for (let i = 0; i < T.length - 1; i++) for (let f = 0; f < 6; f++) {{
+        const t = T[i], u = T[i + 1], w = f / 6, far = Math.hypot(u.ball_position[0] - t.ball_position[0], u.ball_position[1] - t.ball_position[1]) > 6;
+        const mix = (a, b) => far ? a : a + (b - a) * w; let carrier = null, best = 0.25;
+        if (t.ball_possession) for (const [id, p] of Object.entries(t.player_positions)) {{
+          const d = (p[0] - t.ball_position[0]) ** 2 + (p[1] - t.ball_position[1]) ** 2; if (id.startsWith(t.ball_possession) && d < best) {{ best = d; carrier = id; }} }}
+        out.push(motion.frame(T, i, w, [mix(t.ball_position[0], u.ball_position[0]), mix(t.ball_position[1], u.ball_position[1]), mix(t.ball_height || 0, u.ball_height || 0)], carrier).ball);
+      }} return JSON.stringify(out); }})()"""))
+    new_ball = _restarts(ticks)
+    ways = [(math.dist(a[:2], b[:2]) * 60, n // 6) for n, (a, b) in enumerate(zip(steps, steps[1:]))]
+    assert not [(way, tick) for way, tick in ways if way > 34.0 and not {tick, tick + 1} & new_ball]

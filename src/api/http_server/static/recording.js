@@ -8,9 +8,20 @@
   const isRoutine = (a) => (a.action === 'Move' || a.action === 'Hold') && a.result === 'ok'
     && Object.keys(a.details || {}).every((key) => ROUTINE.has(key));
 
+  // What was unpacked last stays so for a while: one picture asks for the same dozen ticks hundreds of times.
+  const lately = new Array(128).fill(null);
+  let turn = 0;
+  function keep(cell, value) {
+    if (lately[turn]) lately[turn].value = null;
+    lately[turn] = cell;
+    turn = (turn + 1) % lately.length;
+    return (cell.value = value);
+  }
+
   // A tick with the keys of version 1. The places stay the numbers of the file
   // until somebody asks: a match of 90 minutes has more than a million of them.
   class Tick {
+    #open = null;
     constructor(line, players) {
       const [x, y, height] = line.ball;
       this.tick = line.tick;
@@ -26,10 +37,24 @@
     }
 
     get player_positions() {
-      const positions = {};
-      this._players.forEach((pid, i) => { positions[pid] = [this._places[2 * i] / 1000, this._places[2 * i + 1] / 1000]; });
-      return positions;
+      this.#open = this.#open || { value: null };
+      if (this.#open.value) return this.#open.value;
+      const positions = {}, players = this._players, places = this._places;
+      for (let i = 0; i < players.length; i++) positions[players[i]] = [places[2 * i] / 1000, places[2 * i + 1] / 1000];
+      return keep(this.#open, positions);
     }
+  }
+
+  /** The same tick with more men in it: their places are put to the others when somebody asks. */
+  class FullerTick {
+    #tick; #more; #open = { value: null };
+    constructor(tick, more) {
+      for (const key of Object.keys(tick)) if (key !== 'player_positions') this[key] = tick[key];
+      this.#tick = tick;
+      this.#more = more;
+    }
+
+    get player_positions() { return this.#open.value || keep(this.#open, { ...this.#tick.player_positions, ...this.#more }); }
   }
 
   class Recording {
@@ -64,7 +89,20 @@
       this.lines += count;
       return count;
     }
+
+    /** The same for a whole match: a part at a time, so that the page can draw and answer in between. */
+    async take(text) {
+      let count = 0;
+      for (let from = 0; from < text.length;) {
+        const to = text.length - from < 4e5 ? text.length : text.indexOf('\n', from + 2e5) + 1 || text.length;
+        count += this.add(text.slice(from, to));
+        from = to;
+        if (from < text.length) await new Promise((done) => setTimeout(done));
+      }
+      return count;
+    }
   }
 
+  Recording.FullerTick = FullerTick;
   window.MatchRecording = Recording;
 }());

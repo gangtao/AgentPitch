@@ -35,8 +35,8 @@ const GAME_FIELDS = {
       { key: 'duel_contrast', min: 0, max: 8, step: 0.1 },
       { key: 'tackle_clean_share', min: 0, max: 1, step: 0.01 },
       { key: 'tackle_blocked_floor', min: 0, max: 1, step: 0.01 },
-      { key: 'tackle_block_speed_min', min: 0, max: 10 },
-      { key: 'tackle_block_speed_max', min: 0, max: 10 },
+      { key: 'tackle_block_speed_min', min: 0, max: 10, step: 0.1 },
+      { key: 'tackle_block_speed_max', min: 0, max: 10, step: 0.1 },
       { key: 'tackle_range', min: 0, max: 10 }
     ]
   },
@@ -369,8 +369,8 @@ function _getDefaultValue(key) {
     duel_contrast: 2.5,
     tackle_clean_share: 0.55,
     tackle_blocked_floor: 0.15,
-    tackle_block_speed_min: 1.0,
-    tackle_block_speed_max: 3.0,
+    tackle_block_speed_min: 0.4,
+    tackle_block_speed_max: 1.2,
     tackle_range: 2.0,
     gk_caught_share: 0.60,
     gk_block_speed_factor: 0.4,

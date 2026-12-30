@@ -43,6 +43,7 @@ LEAVE = 0.012      # how far a defender leaves his line to stay with a man
 HURRY = 0.34       # how fast they get back into their lines
 GOALSIDE = {"CB": 3.0, "FB": 3.0, "WB": 3.0, "DM": 2.0, "CM": 1.0, "WM": 1.0, "AM": -4.0, "WG": -4.0, "ST": -30.0}   # how far behind the ball they get when we do not have it, in metres
 DEPTH = (0.093, 0.129, 0.177, 0.234, 0.297, 0.359, 0.423, 0.483, 0.522, 0.525)   # the back line by where the ball is, own goal to theirs
+TUCKED = 11.0      # metres to either side of its middle that the back line covers in front of its own goal
 LINES = {"DM": 0.055, "CM": 0.075, "WM": 0.075, "WG": 0.10, "AM": 0.12}   # how far in front of the back line they defend
 RING = ((1.0, 0.0), (0.7, 0.7), (0.7, -0.7), (0.0, 1.0), (0.0, -1.0), (-0.7, 0.7), (-0.7, -0.7), (-1.0, 0.0))
 RUNNERS = {"ST": 0.08, "WG": 0.12, "WM": 0.14, "AM": 0.16}   # who runs, and from how far behind the line
@@ -1111,16 +1112,17 @@ def decide(game_state, player_state, history):
                     return play(bold[0])   # unorthodox
                 return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # unorthodox
             outside = abs(opp_x - pos[0]) > 16.5 or abs(pos[1] - gy) > 20
+            told = max(0.0, min(0.6, 1.0 - T["shoot"] / 0.014))        # to shoot at once rather than wait
             far = 1.75 - T["long"] - 0.5 * max(0.0, min(1.0, (player_state["shooting"] - 13.0) / 4.0))
             if line == "ST":
-                far = 2.9 - T["long"]       # his place is in the box, others shoot from distance
+                far = 2.9 - T["long"] - 1.4 * told      # his place is in the box, others shoot from distance
             far = max(0.45, far)
-            need = 1.3 * T["shoot"] * far * (2.0 if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and men == 0 else 1.5) if outside else T["shoot"]
+            need = 1.3 * T["shoot"] * far * (2.0 - 1.2 * told if line == "ST" else 1.3 if player_state["shooting"] >= 16 and press > 2.5 and men == 0 else 1.5) if outside else T["shoot"]
             if outside:
                 need *= max(0.4, min(1.4, T["shoot"] / 0.014)) ** 0.8       # who is told to shoot tries it from there as well
             need *= CHOOSY * (1.0 + (0.5 if outside else 0.2) * block)      # with all of them in the way there will be a better chance
             need = max(need, 0.029 - 0.013 * T["long"])     # however fond of it he is: nobody shoots from the halfway line
-            tight = not outside and here < 0.09       # in the box but far out on the side: is somebody better placed?
+            tight = not outside and here < (0.09 if T["shoot"] < 0.02 else 0.15)       # in the box but far out on the side, or told to wait: is somebody better placed?
             if tight and line == "ST":
                 need *= 2.0
             if q > need and not (quiet and outside) and (not (outside or tight) or o is None or q > (1.25 if line == "ST" else 1.0) * (max(0.3, 1.7 - 0.9 * T["long"]) if outside else 1.0) * T["patience"] * (u - hold * o[5])):
@@ -1199,6 +1201,9 @@ def decide(game_state, player_state, history):
                 return go((pos[0] + d * 1.0, pos[1] + (cy - pos[1]) * 0.1), 0.2)     # nobody attacks the ball: no hurry
             # Take the ball, look up, then play it: with room around him a man does not pass at the first touch.
             settled = T["look"] * (0.5 + MEM[6]) * (0.7 + 0.8 * block) * min(1.0, max(0.0, press - 1.5) / 3.0)
+            # A free man often brings the ball forward himself, until somebody has to leave his place to meet him.
+            if press > 7.0 and ahead > 7.0 and adv(pos) < 0.72 and tick - MEM[12] < 55 and luck_of(MEM[12]) < 0.42 + 0.3 * (T["dribble"] - 1.0) and u < carry + 0.12:
+                return go(step, 0.45 + 0.02 * min(10.0, ahead - 7.0))
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
@@ -1209,7 +1214,7 @@ def decide(game_state, player_state, history):
                         if [1 for r in runners if 1.0 < (x[2][0] - r[0]) * d < 22.0 and abs(x[2][1] - r[1]) < 9.0]:
                             return play(x)
             if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + 0.07 + 0.03 * max(0.0, min(5.0, press - 3.0)):
-                return go(step, 0.35)
+                return go(step, 0.32 + 0.03 * min(8.0, press))
             # a man who is no dribbler lays the ball off when somebody is on his back
             if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5):
                 return play(o)
@@ -1220,7 +1225,7 @@ def decide(game_state, player_state, history):
                 return go((pos[0], pos[1] + (cy - pos[1]) * 0.1), 0.25)
             if adv(pos) < 0.72 and press > 4.0:
                 # nobody attacks the ball: a possession side takes its time
-                pace *= (1.0 - 0.4 * block) * max(0.3 + 0.25 * free, 1.0 - 0.8 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
+                pace *= (1.0 - 0.4 * block) * max(0.5 + 0.2 * free, 1.0 - 0.6 * T["keep"] ** 2 * (1.0 - 0.5 * T["direct"]))
             return past(step, pace)
         # not allowed to kick yet: protect the ball and turn towards space
         if press > 6.0:
@@ -1300,6 +1305,11 @@ def decide(game_state, player_state, history):
     elif line == "ST" and not attacking:
         a = min(a, back + 0.24)     # his partner drops off, in front of their holding midfielders
     y = cy + d * H * side * wide + (bp[1] - cy) * slide
+    if line in ("CB", "FB", "WB") and not attacking and ba < 0.28:
+        # In front of their own goal the back line stands together, 16 to 22 m broad and shifted towards the ball: nobody
+        # guards an empty wing there.
+        middle = gy + 0.45 * (bp[1] - gy)
+        y += min(1.0, (0.28 - ba) / 0.1) * (max(middle - TUCKED, min(middle + TUCKED, y)) - y)
     if line == "ST" and not attacking:
         # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
         near_it = max(-0.3, min(0.5, T["press"] - 0.4))
@@ -1461,11 +1471,12 @@ def decide(game_state, player_state, history):
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
             back_line, comes = line in ("CB", "FB", "WB"), ba * W - ball_next
             thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
-            if comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
-                rush = 0.95 if player_state["sprint_energy"] > 20 else 0.72
+            if chase and mine < 16.0 or comes > 2.0 and thin and mine < (28.0 if back_line else 20.0):
+                rush = min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + 0.07 * beaten)      # he does not run past his place
             else:
                 rush = 0.5 if comes > 1.8 or back_line else 0.38
-            return run(apart(at(min(a, adv(pos) - 0.02 - beaten / W), y)), rush)
+            # But not on to the goal line, where he guards nothing and plays everybody onside.
+            return run(apart(at(min(a, max(0.055, adv(pos) - 0.02 - beaten / W)), y)), rush)
         if line in ("CB", "FB", "WB") and T["man"] == 0.0:
             # They move as one line: who is behind the others waits for them, who is ahead of them hurries back.
             row = []
@@ -1549,7 +1560,7 @@ def decide(game_state, player_state, history):
                 if late > (1.5 if line in ("CB", "FB", "WB") else 3.0):
                     return run(spot, min(0.6, HURRY + 0.03 * late))
                 # stay with a man who is running away, or who could be played in
-                return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01)
+                return shift(spot, dist(spot, pos) > 6.0 and adv(pos) > adv(best) - 0.01 or line in ("CB", "FB", "WB") and ba < 0.3 and dist(spot, pos) > 4.0)
         if line in ("CB", "FB", "WB") and T["man"] > 0.0 and ba > 0.17:
             # Nobody to mark: he goes with the others at the back, and not far behind them where he plays everybody onside.
             row = [adv(pos)]
@@ -1563,7 +1574,9 @@ def decide(game_state, player_state, history):
         late = (adv(pos) - adv(home)) * W
         if late > (1.5 if line in ("CB", "FB", "WB") else 3.0) and line != "ST":
             return run(apart(home), min(0.55, HURRY + 0.02 * late))
-        return shift(apart(home), adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
+        # Out on the wing or on the goal line there is nothing to guard: he hurries back to the others.
+        astray = line in ("CB", "FB", "WB") and ba < 0.3 and (adv(pos) < a - 0.025 or abs(pos[1] - home[1]) > 5.0)
+        return shift(apart(home), astray or adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
     # While the ball is far away he keeps a little more distance: the line can step up at any moment.

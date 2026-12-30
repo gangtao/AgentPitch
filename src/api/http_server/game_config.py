@@ -68,10 +68,10 @@ class GameConfig(BaseModel):
     tackle_blocked_floor: float = Field(default=0.15, ge=0.0, le=1.0, description="Minimum deflection probability on failed tackles")
 
     # Source: SimulationConfig.tackle_block_speed_min
-    tackle_block_speed_min: float = Field(default=1.0, ge=0.0, le=10.0, description="Minimum deflection speed on blocked tackles")
+    tackle_block_speed_min: float = Field(default=0.4, ge=0.0, le=10.0, description="Minimum deflection speed on blocked tackles")
 
     # Source: SimulationConfig.tackle_block_speed_max
-    tackle_block_speed_max: float = Field(default=3.0, ge=0.0, le=10.0, description="Maximum deflection speed on blocked tackles")
+    tackle_block_speed_max: float = Field(default=1.2, ge=0.0, le=10.0, description="Maximum deflection speed on blocked tackles")
 
     # Source: SimulationConfig.tackle_range
     tackle_range: float = Field(default=2.0, ge=0.0, le=10.0, description="Maximum tackle reach distance")
