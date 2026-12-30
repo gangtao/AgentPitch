@@ -1451,7 +1451,7 @@ def decide(game_state, player_state, history):
             s = min(2.5, (x - ox) * toward[0] + (y - oy) * toward[1]) + 0.3 * min(2.5, dist((x, y), (ox, oy))) - 0.5 * max(0.0, 3.0 - next_) + (0.02 + 0.5 * T["inside"]) * (abs(pos[1] - gy) - abs(y - gy))
             s += 0.05 * (20.0 - player_state["dribbling"]) * dice(970 + int(9.0 * c + 4.0 * z))
             if s > bs:
-                best, bs = (wx / most, wy / most), s
+                best, bs = (wx / most, wy / most, 1.0), s
         if best is None:
             return past((pos[0] + 6.0 * toward[0], pos[1] + 6.0 * toward[1]), 0.8)
         MEM[20], MEM[21] = tick + 7, best
@@ -1501,7 +1501,7 @@ def decide(game_state, player_state, history):
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
         back_up = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba])
         alone_ = 1.0 if back_up > 1 else 1.4        # nobody behind him: a ball lost here is a chance for them
-        tries = ba > 0.45 and TAKES_ON.get(line, 0.0) * T["dribble"] ** 0.5 * (dribbler - 9.0) > 2.0 + 2.5 * dice(960)      # whose job it is, who can do it, and who feels like it now
+        tries = ba > 0.45 and TAKES_ON.get(line, 0.0) * T["dribble"] ** 0.5 * (dribbler - 9.0) > 2.6 + 3.2 * dice(960)      # whose job it is, who can do it, and who feels like it now
         ax, ay = axis
         out = []
         for k, (c, s, pace, name) in enumerate(WAYS):
@@ -1525,7 +1525,7 @@ def decide(game_state, player_state, history):
             risk = min(0.8, (1.0 - safe) * (1.75 - 0.055 * dribbler) * T["caution"] / 1.2)
             gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba) + outward(a1)
             joined = 0.1 + 0.45 * min(2, arriving) if wide_ > 16.0 and a1 > 0.8 else 1.0      # down there he needs somebody to play it to
-            gain *= (0.0 if quiet else 1.0 - 0.6 * block + 0.8 * few) * joined if gain > 0.0 else 1.0
+            gain *= (0.0 if quiet else 1.0 - 0.8 * block + 0.8 * few) * joined if gain > 0.0 else 1.0
             gain += 0.1 * hurry * (a1 - ba)
             if beat is not None:
                 him, mine = beat[1], ((dribbler + player_state["speed"]) / 2.0) ** 2.5
@@ -1674,6 +1674,7 @@ def decide(game_state, player_state, history):
             carry, what = feet(u)
             # Somebody comes: he plays it before the other is there, unless he has chosen to go at him.
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0)
+            carry += 0.01 * max(0.0, min(1.0, (press - 4.0) / 4.0)) * min(1.0, T["look"] / 26.0) * (ba > 0.36)      # nobody near him: he has time, and they have to come out to him
             carry -= 0.0012 * max(0.0, 1.0 - ba / 0.36) * min(40, tick - MEM[12])      # and near his own goal he does not wait for that
             if what is not None and what[3] in ("back", "across", "hold"):
                 # He gains nothing himself, and with every second they are better placed: somebody else should have the ball.
