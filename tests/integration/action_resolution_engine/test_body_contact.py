@@ -52,12 +52,14 @@ def test_a_run_into_a_mans_back_is_often_a_foul_and_shoulder_to_shoulder_is_not(
 def test_a_stronger_body_shields_the_ball_better(build):
     gsm, are, _ = build()
     _place(gsm, team_a_4=(50.0, 30.0), team_b_2=(49.0, 30.0))
+    gsm.transfer_possession(None, "team_a_4")
+    gsm.update_ball_position((50.5, 30.0))
     snap = gsm.build_tick_snapshot()["players"]
     man, other = {**snap["team_a_4"], "velocity": (0.1, 0.0)}, snap["team_b_2"]
     worth = [are.physics.shielding({**man, "strength": s}, other) for s in (5, 12, 19)]
     assert 1.0 < worth[0] < worth[1] < worth[2]
-    front = {**other, "position": (51.0, 30.0)}
-    assert are.physics.shielding({**man, "velocity": (0.5, 0.0)}, front) == 1.0
+    _place(gsm, team_b_2=(51.0, 30.0))
+    assert are.physics.shielding(man, other) == 1.0         # in front of him the ball lies open
 
 
 def _won(build, spot, seeds=300):
@@ -68,9 +70,11 @@ def _won(build, spot, seeds=300):
         _place(gsm, team_a_4=(50.0, 30.0), team_b_2=spot)
         gsm.state.players["team_a_4"]["velocity"] = (0.3, 0.0)
         gsm.transfer_possession(None, "team_a_4")
-        gsm.update_ball_position((50.0, 30.0))
+        gsm.update_ball_position((50.5, 30.0))
+        sandbox.actions["team_a_4"] = Move(dx=1.0, dy=0.0, speed=0.35)
         sandbox.actions["team_b_2"] = Tackle("team_a_4")
-        won += are.resolve_tick(50, [])["team_b_2"].get("result") in ("controlled", "blocked")
+        are.resolve_tick(50, [])
+        won += gsm.state.ball["carrier_id"] != "team_a_4"
     return won / seeds
 
 

@@ -82,7 +82,8 @@ def _challenge(build, spot, run, carrier_run=(0.0, 0.0), minutes=18, seeds=400):
         gsm.state.players["team_b_2"].update(offensive=10, velocity=(run[0] / 10, run[1] / 10))
         gsm.state.players["team_a_4"]["velocity"] = (carrier_run[0] / 10, carrier_run[1] / 10)
         gsm.transfer_possession(None, "team_a_4")
-        gsm.update_ball_position((50.0, 30.0))
+        gsm.update_ball_position((50.6, 30.0))
+        sandbox.actions["team_a_4"] = Move(dx=1.0, dy=0.0, speed=0.5)
         sandbox.actions["team_b_2"] = Tackle("team_a_4")
         fouls += are.resolve_tick(50, [])["team_b_2"].get("result") == "foul"
     return fouls / seeds

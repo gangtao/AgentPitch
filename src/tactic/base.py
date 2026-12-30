@@ -242,19 +242,18 @@ def decide(game_state, player_state, history):
     def keep_in(dx, dy, speed):
         """Run on with the ball, but not over the line with it: he takes the pace off in time and turns along it or back inside.
 
-        The ball is ahead of him. How late he can brake he judges by his feel for the ball: a clumsy man thinks he can do it later.
+        The ball is ahead of him, and only his next touch can hold it up. How late he can brake he judges by his feel for the ball:
+        a clumsy man thinks he can do it later.
         """
         v = [10.0 * x for x in player_state["velocity"]]
-        pace = (v[0] * v[0] + v[1] * v[1]) ** 0.5
-        ahead = 0.4 * min(1.0, pace / 1.5) + 0.5 * max(0.0, min(1.0, (pace - 1.5) / 6.0))
         way, brakes = [dx, dy], 7.2 - 0.16 * player_state["dribbling"]
         for k, size in enumerate((W, H)):
             side = -1.0 if pos[k] < size / 2.0 else 1.0
-            room = (size - pos[k] if side > 0.0 else pos[k]) - 0.25
             out = v[k] * side
+            room = min(size - x if side > 0.0 else x for x in (pos[k], bp[k])) - 0.25 - 0.3 * max(0.0, out)
             if way[k] * side > 0.0 and room < 9.0:
                 # What he may still have towards the line if he is to stop, ball and all, before it.
-                most = (2.0 * brakes * max(0.0, room - ahead * max(0.0, out) / max(pace, 0.1))) ** 0.5
+                most = (2.0 * brakes * max(0.0, room)) ** 0.5
                 if most < max(out, way[k] * side * speed * top(player_state)):
                     way[k] = side * most / (speed * top(player_state)) if most > 1.0 else -0.25 * side
         m = (way[0] * way[0] + way[1] * way[1]) ** 0.5
@@ -566,12 +565,17 @@ def decide(game_state, player_state, history):
         m = dist(o["position"], p) + 0.1
         return max(0.0, min(1.0, 10.0 * ((p[0] - o["position"][0]) * o["velocity"][0] + (p[1] - o["position"][1]) * o["velocity"][1]) / m / 3.0))
 
+    def foot_at():
+        """Where he plays the ball from: it is in front of him, not under him."""
+        return bp if cid == me_id and dist(bp, pos) < 2.0 else pos
+
     def smothered(t):
         """0 to 1: a man standing right in front of a kick towards `t` blocks it."""
-        L, worst = dist(pos, t) + 0.01, 0.0
+        f = foot_at()
+        L, worst = dist(f, t) + 0.01, 0.0
         for o in opos:
-            r = dist(pos, o) + 0.01
-            if r < 4.0 and (o[0] - pos[0]) * (t[0] - pos[0]) + (o[1] - pos[1]) * (t[1] - pos[1]) > 0.75 * r * L:
+            r = dist(f, o) + 0.01
+            if r < 4.0 and (o[0] - f[0]) * (t[0] - f[0]) + (o[1] - f[1]) * (t[1] - f[1]) > 0.75 * r * L:
                 worst = max(worst, 1.0 - r / 4.0)
         return worst
 
@@ -643,7 +647,7 @@ def decide(game_state, player_state, history):
                 if k and theirs < his:
                     continue
                 keeper = 0.4 + dist(goalie, lead) / 5.0 if goalie else 9.0
-                m = way_open(pos, lead)
+                m = way_open(foot_at(), lead)
                 shut = min(0.0, (m - 1.5) / 2.0)       # somebody will be in the way
                 r = min(12.0, near_opp(lead))
                 fly, high = 0.2 + 0.12 * D if k else 0.4 + 0.045 * D, 0.9 + 0.035 * D
@@ -2350,6 +2354,9 @@ def decide(game_state, player_state, history):
         if tick >= SHARE["due"] or SHARE["cid"] != cid:
             SHARE.update({"who": share_out(SHARE["who"]), "due": tick - tick % 10 + 10, "cid": cid})
         mine = dist(pos, cp)
+        # The ball is what he wants, and it is in front of the man, not in him: how far has his foot to go, round the man if he is in the way?
+        between_ = max(0.0, min(1.0, 0.5 - ((bp[0] - cp[0]) * (pos[0] - cp[0]) + (bp[1] - cp[1]) * (pos[1] - cp[1])) / (0.7 * mine + 0.01)))
+        foot_ = dist(pos, bp) + 0.6 * between_
         rank = 0
         for q, p in mates:
             if p["role"] != "GK" and to_ball(p["position"]) < to_ball(pos) - 0.2:
@@ -2386,7 +2393,7 @@ def decide(game_state, player_state, history):
             covered = [1 for m in back_ if dist(m, cp) < 10.0]
             came_ = [o for o in opps if o["role"] != "GK" and o["player_id"] != cid and adv(o["position"]) < adv(cp) + 0.06]
             few = their_ball and not chase and len(back_) < 4 and len(came_) >= len(back_) + 1
-            if their_ball and mine < 2.1 and rank < 2 and ready and stops_him(back_, came_, goal_):
+            if their_ball and mine < 2.1 and foot_ < 2.0 and rank < 2 and ready and stops_him(back_, came_, goal_):
                 return Tackle(target_player_id=cid, force=1.3 if T["force"] >= 1.0 else 1.0)
             if rank == 0 and few and goal_ > 25.0 and mine > 1.5 and adv(pos) < adv(cp) + 0.02:
                 # They are more. Nobody can win the ball here: he drops, keeps the pass to the next man in his shadow, and gains time.
@@ -2398,12 +2405,12 @@ def decide(game_state, player_state, history):
             if rank == 0:
                 # He does not dive in: he gets in the way, waits for his moment, and goes when the ball is there to be won.
                 carrier = P[cid] if their_ball else player_state
-                loose = game_state["tick"] - MEM[12] < 6 or (carrier["velocity"][0] ** 2 + carrier["velocity"][1] ** 2) ** 0.5 > 0.55
+                loose = game_state["tick"] - MEM[12] < 6 or (carrier["velocity"][0] ** 2 + carrier["velocity"][1] ** 2) ** 0.5 > 0.55 or their_ball and dist(cp, bp) > 0.8
                 moment = scatter((tick // 10) * 7919 + idx * 104729) < (0.16 + (0.22 if loose else 0.0) + (0.25 if chase else 0.0)) * T["tackle"] * (1.1 if covered else 0.8 + 0.02 * (13 - player_state.get("decisions", player_state["skill"])))
-                if their_ball and mine < 1.85 * T["tackle"] and ready and moment:
+                if their_ball and foot_ < 1.8 * T["tackle"] and ready and moment:
                     booked = player_state["yellow_cards"] > 0
                     goalside = adv(pos) <= adv(cp) + 0.005
-                    if (goalside or mine < 1.2 * T["tackle"]) and not ((booked or in_box) and not goalside) and not (booked and mine > 0.9) and (not in_box or mine < 1.2):
+                    if (goalside or foot_ < 1.2 * T["tackle"]) and not ((booked or in_box) and not goalside) and not (booked and foot_ > 0.9) and (not in_box or foot_ < 1.2):
                         # careful in his own box and with a card, harder where the tactic asks for it
                         return Tackle(target_player_id=cid, force=0.2 if in_box else min(0.7, T["force"]) if booked else T["force"])
                 # Between him and the goal, on the inside: outwards he may go. Without cover he keeps a metre more.
@@ -2423,6 +2430,8 @@ def decide(game_state, player_state, history):
                 keep_ = 0.6 if mine < 3.8 and moment else 1.2 if chase or goal_ < 13.0 else max(1.3, keep_)
                 side_ = (1.0 if gy > to_[1] else -1.0) * wing_ * (0.6 if covered else 1.3) * min(1.0, keep_ / 2.0)
                 spot = (to_[0] + (own_x - to_[0]) / goal_ * keep_, to_[1] + (gy - to_[1]) / goal_ * keep_ + side_)
+                if their_ball and moment and mine < 3.8:
+                    spot = (bp[0] + 2.0 * P[cid]["velocity"][0], bp[1] + 2.0 * P[cid]["velocity"][1])       # now he goes for the ball itself
                 if mine < 8.0 and not moment and not chase and their_ball and adv(pos) < adv(cp) + 0.01:
                     # Near him he slows down and moves as he moves, instead of running past.
                     quick_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5

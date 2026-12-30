@@ -10,6 +10,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, call
 import pytest
 
+from src.foundation.action_resolution_engine.engine import DUEL_RANGE
 from src.foundation.action_resolution_engine.engine import ActionResolutionEngine
 from src.foundation.action import Move, Hold, Pass, Tackle
 
@@ -105,10 +106,10 @@ def test_ac_are_04_compute_all_then_commit_ordering(mock_dependencies, sample_sn
     expected_move_pms_calls = [
         call("team_a_0", {"type": "move", "dx": 1.0, "dy": 0.0, "speed": 0.5},
              mock_dependencies["gsm"].build_player_state.return_value, sample_snap,
-             field_width=100.0, field_height=60.0),
+             field_width=100.0, field_height=60.0, dribble_range=DUEL_RANGE),
         call("team_a_1", {"type": "move", "dx": 0.0, "dy": 1.0, "speed": 0.8},
              mock_dependencies["gsm"].build_player_state.return_value, sample_snap,
-             field_width=100.0, field_height=60.0)
+             field_width=100.0, field_height=60.0, dribble_range=DUEL_RANGE)
     ]
     assert move_pms_calls == expected_move_pms_calls
 
