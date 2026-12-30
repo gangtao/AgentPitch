@@ -14,6 +14,7 @@ TOP_SPEED_PER_POINT = 0.225
 # Elite players reach roughly 5-7 m/s² off the mark and brake a little harder.
 BASE_ACCELERATION = 4.0
 ACCELERATION_PER_SPEED_POINT = 0.15
+OVERRUN = 2.0                    # m a man may run over a line before he turns
 BRAKING = 8.5
 # Grass slows a man who has gone down.
 SLIDING = 5.0
@@ -115,6 +116,14 @@ def running_control(speed: float, ball_technique: float) -> float:
     return 1.0 - pace * (0.5 - 0.02 * ball_technique)
 
 
+def ball_ahead(speed: float) -> float:
+    """How far in front of a man (m) the ball at his feet is while he runs at `speed` (m/s).
+
+    Under his sole when he stands, 40 cm ahead at a walk, 90 cm at a sprint; `motion3d.js` draws the touches around it.
+    """
+    return 0.4 * min(1.0, speed / 1.5) + 0.5 * max(0.0, min(1.0, (speed - 1.5) / 6.0))
+
+
 def heavy_touch_share(speed: float, ball_technique: float) -> float:
     """Relative chance of pushing the ball too far, 0 up to 4 m/s."""
     return max(0.0, min(1.5, (speed - 4.0) / 4.0)) * (1.3 - ball_technique / 20.0)
@@ -189,9 +198,10 @@ def _move(bodies: dict[str, Body], dt: float, width: float, height: float) -> No
 
 
 def _keep_on_pitch(b: Body, width: float, height: float) -> None:
-    if not 0.0 <= b.x <= width:
-        b.x = max(0.0, min(width, b.x))
+    """The lines are paint, not walls: who comes too fast runs over them, up to the boards."""
+    if not -OVERRUN <= b.x <= width + OVERRUN:
+        b.x = max(-OVERRUN, min(width + OVERRUN, b.x))
         b.vx = 0.0
-    if not 0.0 <= b.y <= height:
-        b.y = max(0.0, min(height, b.y))
+    if not -OVERRUN <= b.y <= height + OVERRUN:
+        b.y = max(-OVERRUN, min(height + OVERRUN, b.y))
         b.vy = 0.0

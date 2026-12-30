@@ -12,6 +12,7 @@ import logging
 from typing import TYPE_CHECKING, Literal
 
 from src.core.injury_model import KNOCK, NONE, SEVERITY_ORDER
+from src.core.physics.players import OVERRUN
 from src.foundation.simulation_utils import hash_01
 from src.foundation.player_attribute import ROLE_HEIGHT_CM
 from src.foundation.formation_and_role_system import (
@@ -586,10 +587,10 @@ class GameStateManager:
         return self.state.half_1_end_tick
 
     def apply_move(self, player_id: str, new_pos: tuple[float, float]) -> None:
-        """Apply a single player's new position. Clamps to field boundaries silently."""
+        """Apply a single player's new position. He may be a step over the line, no further."""
         x, y = new_pos
-        clamped_x = max(0.0, min(self.state.field_width, x))
-        clamped_y = max(0.0, min(self.state.field_height, y))
+        clamped_x = max(-OVERRUN, min(self.state.field_width + OVERRUN, x))
+        clamped_y = max(-OVERRUN, min(self.state.field_height + OVERRUN, y))
         self.state.players[player_id]["position"] = (clamped_x, clamped_y)
 
     def stop_player(self, player_id: str) -> None:
