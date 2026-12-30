@@ -1691,6 +1691,35 @@ def decide(game_state, player_state, history):
         # offside he is of no use to anybody: back at once, in an arc across the line of the defenders
         HASTE[0] = 1.0
         return run(at(level - 0.02, pos[1] + (4.0 if pos[1] < bp[1] else -4.0)), min(0.9, 0.45 + 0.06 * late_))
+    # The ball is wide near their goal: two or three men attack it at different places, the others keep back for the second ball. They
+    # wait a few metres out, where they have a start on their markers, and go when the man out there is about to play it.
+    if ba > 0.74 and abs(bp[1] - gy) > 14 and cid != me_id and not quiet and T["forward"] > -0.09:
+        far = 1.0 if bp[1] < gy else -1.0
+        coming = [(q, p) for q, p in mates + [(me_id, player_state)] if q != cid and p["role"] != "GK" and int(q.split("_")[-1]) < len(shape or S)
+                  and (shape or S)[int(q.split("_")[-1])][0] in ("ST", "WG", "WM", "AM", "CM") and adv(p["position"]) > ba - 0.3]
+        near_him = sorted([(dist(p["position"], bp), q) for q, p in coming])[:1]
+        if near_him and near_him[0][0] < 13.0 and len(coming) > 2:
+            coming = [x for x in coming if x[0] != near_him[0][1]]      # he stays close for a short pass
+        places_ = ((0.945, -3.4), (0.935, 5.6), (0.89, 0.8), (0.85, -5.0))[:4 if T["commit"] > 0.7 else 3 if T["commit"] > 0.25 else 2]
+        for k in range(len(places_)):
+            if not coming:
+                break
+            deep, across = places_[k]
+            t = at(deep, gy + far * across)
+            who = min(coming, key=lambda x: (dist(x[1]["position"], t) - (5.0 if k < 2 and x[1]["role"] == "FWD" else 0.0), x[0]))
+            coming = [x for x in coming if x[0] != who[0]]
+            if who[0] == me_id and T["wider"] < 1.3:       # who has been told to hug the line all the time does
+                inside = abs(bp[1] + 12.0 * bv[1] - gy) < abs(bp[1] - gy) - 4.0
+                now_ = inside if cid is None else own_ball and (near_opp(bp) < 4.0 or ba > 0.9 or tick - MEM[12] > 9 + 5 * k)
+                line_ = max(off, ba) - 0.004
+                wait = at(min(deep - (0.07 if k < 2 else 0.04), line_), gy + far * (across + (3.0 if k == 1 else 0.0)))
+                HASTE[0] = 1.0
+                if now_:
+                    t = at(deep if inside and cid is None else min(deep, line_), gy + far * across)
+                    if dist(pos, t) > 1.0:
+                        return go(t, 1.0 if k < 2 else 0.8)
+                elif dist(pos, wait) > 1.5:
+                    return go(wait, 0.8 if dist(pos, wait) > 6.0 else 0.4)
     if tick < MEM[27] and cid != me_id:
         if dist(pos, MEM[28]) > 1.2:
             HASTE[0] = 1.0
