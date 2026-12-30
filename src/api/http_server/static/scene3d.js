@@ -526,12 +526,16 @@ window.Scene3D = (function () {
       float area = fbm(p * 0.16 + 3.0) - 0.5, patch_ = fbm(p * 0.9) - 0.5;
       grass *= 1.0 + 0.34 * area + 0.20 * patch_ + sheen;
       grass = mix(grass, grass * vec3(1.30, 1.06, 0.95), clamp(0.5 + 2.2 * area + 1.5 * patch_, 0.0, 1.0) * 0.55);
-      grass *= 1.0 + tuft * (0.10 * (noise(p * vec2(5.3, 4.1)) - 0.5) + 0.17 * (noise(vec2(p.x + 0.4 * p.y, p.y - 0.4 * p.x) * 11.0) - 0.5)) + blade * (0.45 * (noise(p * vec2(38.0, 30.0)) - 0.5) + 0.45 * (noise(p * vec2(140.0, 90.0)) - 0.5));
+      if (tuft > 0.0) grass *= 1.0 + tuft * (0.10 * (noise(p * vec2(5.3, 4.1)) - 0.5) + 0.17 * (noise(vec2(p.x + 0.4 * p.y, p.y - 0.4 * p.x) * 11.0) - 0.5));
+      if (blade > 0.0) grass *= 1.0 + blade * (0.45 * (noise(p * vec2(38.0, 30.0)) - 0.5) + 0.45 * (noise(p * vec2(140.0, 90.0)) - 0.5));
       // Worn in front of the goals and in the middle
       float g = min(length((p - vec2(3.5, size.y * 0.5)) / vec2(3.0, 4.5)), length((p - vec2(size.x - 3.5, size.y * 0.5)) / vec2(3.0, 4.5)));
-      float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, length(p - size * 0.5) / 2.5)) * (0.25 + 0.75 * smoothstep(0.30, 0.70, fbm(p * 1.7)));
-      worn = max(worn, 0.30 * smoothstep(1.1, 0.2, length((vec2(min(p.x, size.x - p.x), p.y) - vec2(11.0 * k, size.y * 0.5)) / vec2(3.0, 6.0))) * smoothstep(0.45, 0.75, fbm(p * 1.3 + 5.0)));
-      grass = mix(grass, vec3(0.125, 0.115, 0.054), 0.50 * worn);
+      float middle = length(p - size * 0.5) / 2.5, spot_ = length((vec2(min(p.x, size.x - p.x), p.y) - vec2(11.0 * k, size.y * 0.5)) / vec2(3.0, 6.0));
+      if (min(min(g / 1.3, middle), spot_ / 1.1) < 1.0) {
+        float worn = max(smoothstep(1.3, 0.3, g), 0.35 * smoothstep(1.0, 0.2, middle)) * (0.25 + 0.75 * smoothstep(0.30, 0.70, fbm(p * 1.7)));
+        worn = max(worn, 0.30 * smoothstep(1.1, 0.2, spot_) * smoothstep(0.45, 0.75, fbm(p * 1.3 + 5.0)));
+        grass = mix(grass, vec3(0.125, 0.115, 0.054), 0.50 * worn);
+      }
       if (edge > 0.0) grass = mix(grass, vec3(0.040, 0.078, 0.022) * (0.9 + 0.2 * fbm(p)), 0.7);
       // Around it a strip of artificial grass, then the dark floor in front of the stands
       if (edge > 3.4 * max(0.5, k)) grass = mix(vec3(0.030, 0.056, 0.026), vec3(0.022, 0.025, 0.028), smoothstep(7.0, 7.2, edge)) * (0.9 + 0.2 * noise(p * 9.0) * tuft);
@@ -585,7 +589,7 @@ window.Scene3D = (function () {
         c = mix(one, mean, blur);
         c = mix(c, vec3(0.055, 0.056, 0.060), stairs);
         // The lamps are meant for the pitch: the first rows get some of it, the upper ones hardly any.
-        c *= SUN * (0.10 + 0.40 * smoothstep(16.0, 1.0, vAt.y)) + SKY * 0.45;
+        c *= SUN * (0.09 + 0.34 * smoothstep(16.0, 1.0, vAt.y)) + SKY * 0.38;
       } else if (kind == 1 || kind == 2) {
         c = (kind == 1 ? vec3(0.055, 0.060, 0.070) : vec3(0.10, 0.11, 0.12)) * (0.9 + 0.2 * noise(vAt.xy * 0.7));
         c *= SUN * 0.5 * max(0.0, dot(n, uSun)) + SKY * (0.45 + 0.35 * n.z);
