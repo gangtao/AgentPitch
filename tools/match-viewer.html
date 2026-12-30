@@ -3864,7 +3864,7 @@ window.Motion3D = (function () {
       if (act && act.kind === "joy" && act.scorer) want = speed > 0.8 ? moving : st ? st.heading : moving;
       if (act && act.kind === "header" && off < 1 && away > 0.6) want = looking;
       if (act && (act.kind === "lunge" || act.kind === "slide") && act.ball && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
-      const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [0, 1].map(() => ({ on: false, gap: [0, 0, 0, 0], lag: [0, 0, 0, 0] })), phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
+      const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [0, 1].map(() => ({ on: false, gap: [0, 0, 0, 0], lag: [0, 0, 0, 0], above: [0, 0] })), phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
                              ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], aim: want, backs: -99,  speed });
       st = st || (state[pid] = fresh());
       st.back = back;
@@ -4321,6 +4321,7 @@ window.Motion3D = (function () {
 
     // Feet on the ground stay where they came down, however the body above them moves, turns or leans: the leg is
     // worked out again for the place on the grass. When it is lifted the foot comes back to its own path.
+    const NEARLY = 0.83;
     function plant(st, out, x, y, size) {
       const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate;
       const sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
@@ -4345,9 +4346,12 @@ window.Motion3D = (function () {
           g.gap = g.gap.map((v, k) => { const c = g.lag[k] + 15 * v; g.lag[k] = (g.lag[k] - 15 * c * seconds) * e; return (v + c * seconds) * e; });
         }
         if (on) {
-          if (!g.on) { g.at = now.map((v, k) => v + g.gap[k]); g.on = true; }
+          // A foot that is still above the grass comes down to it, it does not drop.
+          if (!g.on) { g.at = now.map((v, k) => v + g.gap[k]); g.above = [Math.max(0, wz + g.gap[3] - high), 0]; g.on = true; }
+          const e = Math.exp(-40 * seconds), c = g.above[1] + 40 * g.above[0];
+          g.above = [(g.above[0] + c * seconds) * e, (g.above[1] - 40 * c * seconds) * e];
           const dx = g.at[0] - now[0], dy = g.at[1] - now[1], far = Math.hypot(dx, dy), keep = far > 0.30 ? 0.30 / far : 1;
-          g.gap = [dx * keep, dy * keep, clamp(angle(yaw, g.at[2]), -0.55, 0.55), high - wz];
+          g.gap = [dx * keep, dy * keep, clamp(angle(yaw, g.at[2]), -0.55, 0.55), high + g.above[0] - wz];
           g.at = [now[0] + g.gap[0], now[1] + g.gap[1], yaw + g.gap[2]];
           g.lag = [0, 0, 0, 0];
         } else g.on = false;
@@ -4357,13 +4361,16 @@ window.Motion3D = (function () {
         const dips = !on && wz + g.gap[3] < clears;
         if (dips) g.gap[3] = clears - wz;
         // A leg that swings high goes its own way.
-        const [gx, gy, round, gz] = on ? g.gap : g.gap.map((v, k) => (k === 3 && dips ? v : v * clamp((hz - az - 0.35) / 0.2, 0, 1)));
+        const [gx, gy, round, gz] = on ? g.gap : g.gap.map((v, k) => (k === 3 && dips ? v : v * clamp((hz - az - 0.35) / 0.4, 0, 1)));
         leg.turn = round + toes + (leg.open || 0); leg.flat = on ? 1 : 0;
-        if (Math.abs(gx) + Math.abs(gy) + Math.abs(gz) + Math.abs(round) < 1e-4) return;
+        if (hz - az < 0.35 && !on && !dips) return;
         // Turning the foot round its ball moves the ankle.
         const tx = now[0] + gx - ball * Math.cos(yaw + round) - x / size, ty = now[1] + gy - ball * Math.sin(yaw + round) - y / size, tz = wz + gz - base;
         const bx = tx * ch + ty * sh, by = -tx * sh + ty * ch;
-        Object.assign(leg, reach(bx - hx, by * cs - tz * ss - hy, hz - (by * ss + tz * cs)));
+        // A leg that is nearly straight gives way little by little: at its full length the knee would snap.
+        const to = [bx - hx, by * cs - tz * ss - hy, hz - (by * ss + tz * cs)], far = Math.hypot(...to), rest = THIGH + SHIN - 0.004 - NEARLY;
+        const less = far > NEARLY ? (NEARLY + rest * (1 - Math.exp((NEARLY - far) / rest))) / far : 1;
+        Object.assign(leg, reach(to[0] * less, to[1] * less, to[2] * less));
       });
     }
 
