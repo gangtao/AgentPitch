@@ -346,16 +346,19 @@ window.Scene3D = (function () {
     vec4 his(int i) { return texelFetch(uMen, ivec2(i, uFirst + gl_InstanceID), 0); }
     void main() {
       vec4 hair = his(${COLOURS} + ${HAIR}), skin = his(${COLOURS} + ${SKIN}), ink = his(${COLOURS} + ${TRIM}), shirt = his(${COLOURS} + ${SHIRT});
-      float uHair = hair.w, uHairline = skin.w, uSpeed = shirt.w;
+      float uHair = hair.w, uHairline = skin.w, uSpeed = shirt.w; vec2 uBuild = vec2(his(${COLOURS} + ${BOOTS}).w, his(${COLOURS} + ${SLEEVE}).w);
       vColour = his(${COLOURS} + int(aKind)).rgb; vHair = hair.rgb; vSkin = skin.rgb; vInk = ink.rgb;
       vOwn = vec4(skin.w, his(${COLOURS} + ${SHORTS}).w, floor(mod(ink.w, 4.0)) / 4.0, floor(ink.w / 4.0) / 8.0);
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
       if (aKind == ${HAIR}u) p += n * (0.0015 + uHair * smoothstep(-0.004, 0.045, p.z - hairline(p, uHairline)) * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0)));
+      // Slender or strong: limbs and trunk are thinner or thicker, the shoulders further apart.
+      if (aKind != ${HAIR}u && aKind != ${BOOTS}u && aKind != ${SOLE}u && aKind != ${GLOVES}u) p += n * uBuild.x * smoothstep(1.50, 1.40, aPos.z) * (abs(aPos.y) < 0.165 && aPos.z > 0.88 ? 1.7 : 1.0);
+      if (aPos.z > 1.1 && aPos.z < 1.5 && (aBone.x == 2u || aBone.y == 2u)) p.y *= 1.0 + 5.4 * uBuild.y * smoothstep(1.1, 1.35, aPos.z);
       // Loose cloth moves with the speed.
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
         float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
-        p += n * loose * (0.004 + 0.0022 * uSpeed) * sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0);
+        p += n * loose * (0.004 + 0.0022 * uSpeed) * max(-0.25, sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0));   // never into the leg
         p.x -= loose * 0.0022 * uSpeed;
       }
       int a = int(aBone.x) * 3, b = int(aBone.y) * 3;
@@ -1028,13 +1031,14 @@ window.Scene3D = (function () {
     let marked = new Float32Array(4096);
     // A colour as the light needs it, worked out once
     const linear = (hex) => painted[hex] || (painted[hex] = rgb(hex).map((v) => v ** 2.2));
-    const HAIR_LONG = [0.006, 0.009, 0.015, 0.022, 0.011], HAIR_LOW = [1.703, 1.698, 1.692, 1.690, 1.706], BEARD = [0, 0.45, 0.12, 0, 0.65, 0.22, 0], GLOVE = [0.93, 0.95, 0.96].map((v) => v ** 2.2), SOLES = [0.12, 0.13, 0.14].map((v) => v ** 2.2);
+    const HAIR_LONG = [0.006, 0.009, 0.015, 0.022, 0.011], HAIR_LOW = [1.703, 1.698, 1.692, 1.690, 1.706], GLOVE = [0.93, 0.95, 0.96].map((v) => v ** 2.2), SOLES = [0.12, 0.13, 0.14].map((v) => v ** 2.2);
     function dress(one, i, row) {
-      const own = +one.number || i, skin = linear(one.skin || "#c08a68"), shirt = linear(one.shirt), at = (row * ROW + COLOURS) * 4;
-      const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(one.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin];
+      const man = one.pose.man || { skin: one.skin, hair: one.hair, long: i % 5, beard: 0, heavy: 0 }, skin = linear(man.skin || "#c08a68"), shirt = linear(one.shirt), at = (row * ROW + COLOURS) * 4;
+      const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(man.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin];
       for (let k = 0; k < 10; k++) for (let c = 0; c < 3; c++) rows_[at + k * 4 + c] = colours[k][c];
-      rows_[at + SKIN * 4 + 3] = HAIR_LOW[own % 5]; rows_[at + SHIRT * 4 + 3] = one.pose.speed || 0; rows_[at + SHORTS * 4 + 3] = BEARD[own % 7];
-      rows_[at + HAIR * 4 + 3] = HAIR_LONG[own % 5]; rows_[at + TRIM * 4 + 3] = i % 32; rows_[at + SOCKS * 4 + 3] = i * 1.7;
+      rows_[at + SKIN * 4 + 3] = HAIR_LOW[man.long]; rows_[at + SHIRT * 4 + 3] = one.pose.speed || 0; rows_[at + SHORTS * 4 + 3] = man.beard;
+      rows_[at + HAIR * 4 + 3] = HAIR_LONG[man.long]; rows_[at + TRIM * 4 + 3] = i % 32; rows_[at + SOCKS * 4 + 3] = i * 1.7;
+      rows_[at + BOOTS * 4 + 3] = 0.002 + 0.007 * man.heavy; rows_[at + SLEEVE * 4 + 3] = one.pose.broad || 0;
     }
 
     const rgb = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
