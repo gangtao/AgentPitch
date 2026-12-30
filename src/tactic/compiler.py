@@ -342,6 +342,21 @@ def compile_tactic(text: str) -> str:
     return source
 
 
+# What a line-up on the screen says about the way a team plays.
+_SHOWN = ("mentality", "defensive_line", "pressing")
+
+
+def outline(text: str) -> dict:
+    """The tactic in a few words, for the recording: formation, style, the main settings, and the place of every
+    starter in roster order as [line, side]. Only what the description names itself."""
+    data = read_tactic(text)
+    team = _mapping(data.get("team"), "team")
+    places = _formation(data.get("formation"), "formation")
+    found = {"formation": data.get("formation"), "style": data.get("style"), "settings": {key: team[key] for key in _SHOWN if key in team},
+             "places": [list(place) for place in places.values()] if places else None}
+    return {key: value for key, value in found.items() if value}
+
+
 class _Text(yaml.SafeDumper):
     """Writes code as a block, the way people write it."""
 

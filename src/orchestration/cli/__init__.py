@@ -137,6 +137,7 @@ def _load_team_baseline(team_id: str, baseline_path: str) -> tuple[str, dict]:
         )
         sidecar = UNKNOWN_META
 
+    tactic: dict = {}
     # Language: prefer file extension (always present), fall back to sidecar
     # (which itself defaults to python). The extension is the source of truth
     # because the file with that extension is what the LLM produced and what
@@ -149,8 +150,9 @@ def _load_team_baseline(team_id: str, baseline_path: str) -> tuple[str, dict]:
         language = "python"
     elif src_path.suffix == ".yaml":
         # a described tactic (src/tactic): the match plays the Python it stands for
-        from src.tactic import TacticError, compile_tactic
+        from src.tactic import TacticError, compile_tactic, outline
         try:
+            tactic = outline(code)
             code = compile_tactic(code)
         except TacticError as error:
             raise SystemExit(f"The tactic {name} cannot be played: {error}") from error
@@ -165,6 +167,8 @@ def _load_team_baseline(team_id: str, baseline_path: str) -> tuple[str, dict]:
         "version":  0,
         "language": language,
     }
+    if tactic:
+        meta["tactic"] = tactic          # for the line-ups in the viewer
     print(
         f"  [BASELINE] {team_id}: loaded {baseline_path} "
         f"(provider={meta['provider']}, model={meta['model']}, language={language})",

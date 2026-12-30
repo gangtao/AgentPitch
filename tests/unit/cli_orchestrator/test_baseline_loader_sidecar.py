@@ -124,3 +124,13 @@ def test_baseline_loader_logs_provider_in_status_line(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "provider=openai" in out
     assert "model=gpt-4o" in out
+
+
+def test_a_described_tactic_goes_into_the_recording_in_a_few_words(tmp_path):
+    """The line-ups in the viewer show it."""
+    path = tmp_path / "strategies" / "press.yaml"
+    path.parent.mkdir()
+    path.write_text("formation: 4-3-3\nstyle: high_press\n", encoding="utf-8")
+    _code, meta, language = _load_team_baseline("team_a", str(path))
+    assert language == "python" and (meta["tactic"]["formation"], meta["tactic"]["style"]) == ("4-3-3", "high_press")
+    assert len(meta["tactic"]["places"]) == 11
