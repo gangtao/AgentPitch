@@ -24,6 +24,7 @@ NOTES = {}      # what that code wants to remember
 # what I have decided to do without the ball in attack, until when I do not think again, where, what that place moves with
 MEM = [None, 0, 0, 0, None, 0, 0.5, 0, None, None, None, 0, 0, -9, -9, False, -9999, None, 0, 0, 0, None, 0, 0, None, 0, None, 0, None, 0, 0, "home", None]
 CALM = [0.0, 0.0, -99]      # the ball as the block follows it: not every touch, but where the game goes
+ASIDE = [0.0, 0.0, None]      # how far he stands from his place in the block, and for whom
 SHARE = {"due": -9, "cid": None, "who": {}}      # who takes whom without the ball: when we look again, who had the ball then, {id: opponent, "cover" or None}
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
 AUTO = []      # SLOTS, or the line-up found in the squad
@@ -2166,7 +2167,7 @@ def decide(game_state, player_state, history):
             # There is nothing to guard behind their last man: the line goes up to him, and he can go no further without being offside.
             last_ = min([min(adv(o["position"]), adv(o["position"]) + 8.0 * o["velocity"][0] * d / W) for o in opps if o["role"] != "GK"] or [a])
             if not comes_fast and ba > 0.2:
-                a = max(a, min(last_ - 0.012, a + 0.075, ba - 0.075 - 0.05 * (free_ + 0.5)))
+                a = max(a, min(last_ - 0.012, a + 0.045, ba - 0.075 - 0.05 * (free_ + 0.5)))
             home = at(a, y)
         elif line != "ST" and ba > 0.17:
             # The midfield stays in front of them: behind the line there is nobody whom they do not see better.
@@ -2242,7 +2243,7 @@ def decide(game_state, player_state, history):
                     if q in out:
                         continue
                     l_, m = men[q]
-                    c = dist(m, t) - (4.0 if before.get(q) == k else 0.0)
+                    c = dist(m, t) - (6.0 if before.get(q) == k else 0.0)
                     if l_ in ("CB", "FB", "WB"):
                         c += 0.8 * max(0.0, (adv(t) - height) * W - 7.0)       # in front of the line he is the midfield's man
                         c += 0.5 * max(0.0, abs(t[1] - gy) - 16.0) if l_ == "CB" else 0.0
@@ -2257,7 +2258,7 @@ def decide(game_state, player_state, history):
             return out
 
         if tick >= SHARE["due"] or SHARE["cid"] != cid:
-            SHARE.update({"who": share_out(SHARE["who"]), "due": tick - tick % 6 + 6, "cid": cid})
+            SHARE.update({"who": share_out(SHARE["who"]), "due": tick - tick % 10 + 10, "cid": cid})
         whose = SHARE["who"].get(me_id)
 
         others = [(p["position"][0] + 4.0 * p["velocity"][0], p["position"][1] + 4.0 * p["velocity"][1]) for q, p in mates if p["role"] != "GK"]
@@ -2349,9 +2350,15 @@ def decide(game_state, player_state, history):
         HASTE[0] = max(HASTE[0], hurry_)
         if job != "home" and job in jobs and not asleep:
             worth, spot, way = jobs[job]
+            # He moves with the block. For the man he looks after he shifts within it, but not for every step of one who cannot have the
+            # ball yet: the nearer the ball can be, the closer he watches.
+            slack_ = 0.0 if way < 9.0 or runs_mine or adv(spot) < 0.17 else min(3.0, 0.6 + 0.09 * way)
+            if ASIDE[2] != job or dist((spot[0] - home[0], spot[1] - home[1]), ASIDE[:2]) > slack_:
+                ASIDE[0], ASIDE[1], ASIDE[2] = spot[0] - home[0], spot[1] - home[1], job
+            spot = (home[0] + ASIDE[0], home[1] + ASIDE[1])
             m = dist(pos, spot)
-            if m < 0.8 + 0.05 * max(0.0, min(30.0, way - 8.0)):
-                return Hold()       # near enough: he does not follow every step of a man who cannot have the ball yet
+            if m < 0.8:
+                return Hold()
             # He is there when the ball can be there, no sooner; the more it matters the less he leaves to chance.
             soon_ = max(6.0, (way / 1.5 + 3.0) * (0.6 if chase else 1.0))
             serious = 1.0 if chase and way < 22.0 else min(1.0, worth / 0.03)
@@ -2364,19 +2371,19 @@ def decide(game_state, player_state, history):
             coming_ = ba * W - ball_next
             thin = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba]) < 7
             if chase and mine < 16.0 or coming_ > 2.0 and thin and mine < (28.0 if back_line else 20.0):
-                return run(apart(home), min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + 0.07 * beaten))
+                return go(apart(home, 4.0), min(0.95 if player_state["sprint_energy"] > 20 else 0.72, 0.45 + 0.07 * beaten))
             if back_line and coming_ > 1.8:
                 # The line goes back as fast as the ball comes at it, facing it as long as it can.
-                return run(apart(home), max(0.5, min(1.0, (coming_ / 0.6 + 0.5 * beaten) / top(player_state))))
-            return run(apart(home), max(hurry_, 0.5 if coming_ > 1.8 or back_line else 0.38))
+                return go(apart(home, 4.0), max(0.5, min(1.0, (coming_ / 0.6 + 0.5 * beaten) / top(player_state))))
+            return go(apart(home, 4.0), max(hurry_, 0.5 if coming_ > 1.8 or back_line else 0.38))
         if back_line and late > 1.0 and comes_fast:
-            return run(apart(home), max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
+            return go(apart(home, 4.0), max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
         if late > (1.5 if back_line else 3.0) and line != "ST":
-            return run(apart(home), max(hurry_, min(0.55, HURRY + 0.02 * late)))
+            return go(apart(home, 4.0), max(hurry_, min(0.55, HURRY + 0.02 * late)))
         if back_line and late < -2.0 and ba > 0.25 and (cid is None or P[cid]["velocity"][0] * d > -0.15):
-            return run(apart(home), min(0.75, 0.25 + 0.05 * -late))         # the others have stepped up: he does not stay behind them
+            return go(apart(home, 4.0), min(0.75, 0.25 + 0.05 * -late))         # the others have stepped up: he does not stay behind them
         astray = back_line and ba < 0.3 and (adv(pos) < a - 0.025 or abs(pos[1] - home[1]) > 5.0)
-        return shift(apart(home), astray or adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
+        return shift(apart(home, 4.0), astray or adv(pos) > ba + 0.03 and a < adv(pos) - 0.05)
 
     # ---------- support in attack ----------
     # He looks, lists what he could do now, and does what brings most that nobody else already brings (docs/thinking.md).
