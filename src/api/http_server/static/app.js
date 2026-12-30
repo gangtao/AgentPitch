@@ -1717,7 +1717,7 @@ function extractEventRows(allTicksData) {
         const offender = details.offender_id;
         const restartTeam = details.restart_team;
         const kicker = details.kicker_id;
-        rows.push({ tick: t.tick, team: restartTeam, icon: "🚫",
+        rows.push({ tick: t.tick, team: restartTeam, cardTeam: String(offender).slice(0, 6), icon: "🚫",
           label: _joined(tr("event.offside", { who: _label(offender) }),
             kicker ? tr("event.free_kick_by", { who: _label(kicker) }) : tr("event.free_kick_to", { team: _teamName(restartTeam) })), cls: "ev-offside" });
         continue;
@@ -1907,7 +1907,7 @@ function _filterRow(ev) {
   if (teamFilter === "all") return true;
   // Always show team-agnostic phase / OOB rows so users keep their bearings.
   if (!ev.team) return ev.cls && (ev.cls.startsWith("ev-phase") || ev.cls === "ev-oob");
-  return ev.team === teamFilter;
+  return (ev.cardTeam || ev.team) === teamFilter;
 }
 
 /** Marks the shots whose end is an event of its own. */
@@ -1942,7 +1942,7 @@ function renderEventRows() {
     const row = document.createElement("div");
     row.className = `evt ${ev.cls || ""} ${ev.kind || ""}`;
     row.dataset.tick = ev.tick;
-    row.dataset.team = ev.team || "";
+    row.dataset.team = ev.cardTeam || ev.team || "";       // a foul belongs to him who made it
 
     const tEl = document.createElement("span"); tEl.className = "t";
     // The whistle at half-time is no event of the 46th minute.
@@ -2060,7 +2060,15 @@ function _showGoal(goal) {
     kind: "goal", man: _man(goal.scorer, his, goal.slot),
     what: tr(goal.own ? "goal.own" : goal.penalty ? "goal.penalty" : "goal.scored", { minute: _matchMinute(goal.tick) }),
     more: goal.assist && tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }),
+    facts: goal.own ? "" : _hisMatch(goal.scorer, goal.tick, (man) => man.goals > 1 || man.shots > 1 || man.passes > 3),
   }, GOAL_SHOW_MS);
+}
+
+/** What a man has done until a tick, in words; nothing when `worth` says that there is nothing to tell. */
+function _hisMatch(who, tick, worth = () => true, most = 3) {
+  const man = MatchReport.menOf(allTicks, tick, _occupant)[who];
+  if (!man || !worth(man)) return "";
+  return MatchReport.deedsOf(man, most).map(([key, values]) => tr(key, values)).join(tr("list.comma"));
 }
 
 // ── Stoppage notices (issue #246) ───────────────────────────────────
@@ -2143,6 +2151,7 @@ function _showStop(stop) {
     man: stop.who && _kits[team] ? _man(stop.who, team, stop.slot) : null,
     what: stop.what, more: stop.more,
     cards: stop.cards.map((color) => ({ color, text: tr(`stop.card.${color}`) })),
+    facts: stop.cards.length ? tr("stop.fouls_so_far", { n: Math.max(1, MatchReport.menOf(allTicks, stop.tick, _occupant)[stop.who]?.fouls || 0) }) : "",
     next: { text: tr(stop.next), team: _teamName(stop.team), kit: _kits[stop.team] },
   }, STOP_SHOW_MS, stop.spot);
 }
@@ -2179,7 +2188,8 @@ function _showSubs(made) {
   captions.classList.toggle("beside-map", _radar);
   Broadcast.changes(subNotice, ["team_a", "team_b"].map((team) => ({
     title: tr("stop.substitution"), team: _teamName(team), kit: _kits[team],
-    men: made.filter((s) => s.team === team).map((s) => ({ on: _man(s.on, team), off: _man(s.off, team) })),
+    men: made.filter((s) => s.team === team).map((s) => ({ on: _man(s.on, team),
+      off: { ..._man(s.off, team), did: _hisMatch(s.off, s.tick, (man) => man.goals || man.assists || man.saves > 2, 1) } })),
   })).filter(({ men }) => men.length));
   _subTimer = setTimeout(() => { subNotice.hidden = true; }, SUB_SHOW_MS);
 }
@@ -2335,7 +2345,9 @@ function _showLineup(byItself) {
     teams: ["team_a", "team_b"].map((side, i) => {
       const players = rosters[i].map((p) => ({ name: _playerNames[p.player_id] || "", no: p.number, role: p.role }));
       const { name: formation, places } = Broadcast.formationOf(players, _strategies?.[side]?.tactic);
+      const bench = (_teams?.[side]?.bench || []).map((p) => _playerNames[p.player_id]).filter(Boolean);
       return { name: _teamName(side), formation, note: _howTheyPlay(_strategies?.[side]), places, players,
+        bench: bench.length ? tr("lineup.bench", { men: bench.join(tr("list.comma")) }) : "",
         kit: _kits[side], keeper: { shirt: _kits[side].gk, ink: _inkOn(_kits[side].gk) } };
     }),
   });
@@ -2397,6 +2409,40 @@ const EVENT_ICONS = {
 EVENT_ICONS["ev-save-blocked"] = EVENT_ICONS["ev-save"];
 const LEAD_IN = { goal: 50, yellow: 30, red: 30 };      // ticks: a click on a mark starts a little before it
 
+/** Behind the timeline: who was near the other goal, minute by minute, the home team above it. */
+let _pressure = { ticks: 0, parts: [] };
+function _pressureStrip() {
+  const NS = "http://www.w3.org/2000/svg", total = Math.max(_totalTicks || 0, lastRealTick + 1);
+  if (_pressure.ticks !== allTicks.length) _pressure = { ticks: allTicks.length, parts: MatchReport.pressureOf(allTicks, _phaseTransitions, FIELD_W, total, 90) };
+  const pic = document.createElementNS(NS, "svg");
+  pic.setAttribute("class", "scrub-pressure");
+  pic.setAttribute("viewBox", "0 0 90 40");
+  pic.setAttribute("preserveAspectRatio", "none");
+  pic.setAttribute("aria-hidden", "true");
+  _pressure.parts.forEach((part, i) => {
+    for (const [team, cls] of [["team_a", "a"], ["team_b", "b"]]) {
+      if (part[team] < 0.05) continue;
+      const bar = document.createElementNS(NS, "rect"), h = 14 * Math.min(1, part[team] * 1.2);
+      for (const [key, value] of Object.entries({ class: cls, x: i + 0.1, width: 0.8, y: team === "team_a" ? 18 - h : 22, height: h })) bar.setAttribute(key, value);
+      pic.append(bar);
+    }
+  });
+  return pic;
+}
+
+// The minute under the pointer
+const scrubTime = document.createElement("div");
+scrubTime.className = "scrub-time";
+scrubTime.hidden = true;
+scrub.after(scrubTime);
+scrub.addEventListener("pointermove", (e) => {
+  const box = scrub.getBoundingClientRect(), at = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+  scrubTime.hidden = !allTicks.length || e.pointerType === "touch";
+  scrubTime.style.left = `${at * 100}%`;
+  scrubTime.textContent = _matchMinute(Math.round(firstRealTick + at * (lastRealTick - firstRealTick)));
+});
+scrub.addEventListener("pointerleave", () => { scrubTime.hidden = true; });
+
 function renderScrubMarkers() {
   scrubMarkers.innerHTML = "";
   for (const [side, name] of [["a", teamAName], ["b", teamBName]]) document.querySelector(`#scrub-teams .${side}`).textContent = name.textContent;
@@ -2407,6 +2453,7 @@ function renderScrubMarkers() {
     scrubMarkers.appendChild(el);
     return el;
   };
+  scrubMarkers.append(_pressureStrip());
   for (const [from, to] of _clips) {
     put(document.createElement("div"), "part", from).style.width = `max(2px, ${((to - from) / span) * 100}%)`;
   }

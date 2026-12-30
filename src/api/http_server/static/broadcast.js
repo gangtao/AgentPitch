@@ -151,7 +151,7 @@
   }
 
   // Where a line stands in its own half: 0 is the goal line, 1 the halfway line.
-  const DEPTH = { GK: 0.085, CB: 0.27, FB: 0.31, WB: 0.4, DM: 0.47, CM: 0.55, WM: 0.62, AM: 0.7, WG: 0.8, ST: 0.91,
+  const DEPTH = { GK: 0.1, CB: 0.27, FB: 0.31, WB: 0.4, DM: 0.47, CM: 0.55, WM: 0.62, AM: 0.7, WG: 0.8, ST: 0.91,
     DEF: 0.3, MID: 0.58, FWD: 0.86 };
 
   /** Formation and the place of every starter: `depth` as above, `side` from 0 (his left) to 1.
@@ -202,8 +202,8 @@
 
   /** A caption in the lower third.
       man: { name, no, kit }, or null; what: first line; card: { color, text }; more: second line;
-      next: { text, team, kit }: what follows, and for whom. */
-  function caption(host, { man, what, cards = [], more, next, kind = '' }) {
+      facts: his match so far; next: { text, team, kit }: what follows, and for whom. */
+  function caption(host, { man, what, cards = [], more, facts, next, kind = '' }) {
     host.className = `caption ${kind}`;
     host.replaceChildren();
     if (man) {
@@ -215,6 +215,7 @@
       plate.append(number(man.kit, man.no), words);
       host.append(plate);
     }
+    if (facts) host.append(el('div', 'facts', facts));
     if (next) {
       const strip = el('div', 'strip');
       if (!man) strip.append(el('span', 'cause', what));
@@ -226,7 +227,7 @@
     host.hidden = false;
   }
 
-  /** Who comes on and who goes off, a plate for each team: [{ team, title, kit, men: [{ on, off }] }]. */
+  /** Who comes on and who goes off, a plate for each team: [{ team, title, kit, men: [{ on, off }] }]; `off.did`: his match in short. */
   function changes(host, teams) {
     host.replaceChildren(...teams.map(({ title, team, kit, men }) => {
       const plate = el('div', 'subs'), head = el('div', 'strip'), mark = el('i', 'kit');
@@ -238,6 +239,7 @@
         for (const [cls, sign, man] of [['on', '▲', on], ['off', '▼', off]]) {
           const one = el('span', cls);
           one.append(el('i', '', sign), el('b', '', man.no ?? ''), el('span', '', man.name));
+          if (man.did) one.lastChild.append(el('small', '', man.did));
           row.append(one);
         }
         plate.append(row);
@@ -257,7 +259,7 @@
       + `${MARKINGS.map(box).join('')}<circle cx="${w / 2}" cy="${h / 2}" r="9.15"/></svg>`;
   }
 
-  /** Both teams on one pitch: teams = [{ name, note, formation, kit, keeper, players: [{ name, no, role }], places }].
+  /** Both teams on one pitch: teams = [{ name, note, bench, formation, kit, keeper, players: [{ name, no, role }], places }].
       The home team stands on the left, or at the top where the screen is narrow (broadcast.css turns the pitch). */
   function lineup(host, { title, subtitle, play, close, teams }) {
     const head = el('div', 'lineup-title');
@@ -274,6 +276,7 @@
       const how = el('div', 'how');
       how.append(el('b', '', team.formation), ...team.note.map((text) => el('span', '', text)));
       about.append(name, how);
+      if (team.bench) about.append(el('div', 'bench', team.bench));
       host.append(about);
       const list = el('ol', side);
       team.players.forEach((p, i) => {

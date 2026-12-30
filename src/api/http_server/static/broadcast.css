@@ -100,6 +100,8 @@
 .strip b { font-weight: 600; }
 .strip .team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip .kit { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.facts { padding: 5px 20px 0 14px; background: var(--paint); color: var(--on-paint); font-size: 15px; line-height: 1.3; }
+.facts:last-child { padding-bottom: 6px; }
 .strip .cause { color: var(--on-paint); }
 .caption.goal .shirt-no { min-width: 78px; font-size: 42px; }
 .caption.goal .words { padding: 12px 26px 13px 18px; }
@@ -116,6 +118,7 @@
 .change i { font-style: normal; font-size: 11px; }
 .change b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--paint-soft); }
 .change span span { overflow: hidden; text-overflow: ellipsis; }
+.change small { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--paint); }
 .change .on { font-weight: 600; }
 .change .on i { color: #0b7a3e; }
 .change .off i { color: var(--red); }
@@ -204,6 +207,10 @@
 .lineup-team.away .name { flex-direction: row-reverse; }
 .lineup-team .how { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--on-paint); }
 .lineup-team.away .how { justify-content: flex-end; }
+.lineup-team .bench {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--on-paint); opacity: 0.8;
+}
 .lineup-team .how b { color: #fff; font-weight: 600; }
 .lineup-field { grid-area: field; position: relative; min-height: 0; }
 .lineup-field .lines-upright { display: none; }
@@ -225,9 +232,6 @@
 .lineup-foot .lineup-play:hover { background: #fff; }
 @keyframes manIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* The controls take two rows here. */
-@media (min-width: 761px) and (max-width: 1240px) { .lineup-title { min-height: 80px; } }
-
 /* ── A narrow picture ──────────────────────────────────────── */
 @media (max-width: 760px) {
   :root { --edge: 10px; --arc: 10px; }
@@ -247,6 +251,7 @@
   .caption .words { padding: 6px 14px 7px 10px; }
   .caption .who { font-size: 18px; }
   .caption .what, .strip, .change { font-size: 14px; }
+  .facts { padding: 4px 14px 0 10px; font-size: 13px; }
   .strip { padding: 4px 14px 5px 10px; }
   .change { padding: 3px 14px 4px 10px; gap: 0 12px; }
   .caption.goal .shirt-no { min-width: 58px; font-size: 32px; }
@@ -274,7 +279,7 @@
 
   /* The pitch stands upright: home at the top, away at the bottom, each name on its side. */
   .lineup { grid-template: "home" auto "field" minmax(0, 1fr) "away" auto "foot" auto / minmax(0, 1fr); padding: 8px var(--edge); }
-  .lineup-title { display: none; }
+  .lineup :is(.lineup-title, .bench) { display: none; }
   .lineup-team:is(.home, .away) { display: flex; align-items: baseline; gap: 10px; padding: 0 0 7px; text-align: left; }
   .lineup-team.away { padding: 7px 0 0; }
   .lineup-team:is(.home, .away) .name { flex: none; flex-direction: row; gap: 7px; font-size: 15px; }

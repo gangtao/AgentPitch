@@ -149,9 +149,9 @@ html, body {
   max-width: calc(100% - 330px);
   transition: opacity 240ms;
 }
-/* Map, names and replays stand together; the last two mean nothing over the line-ups. */
+/* Map, names and replays stand together; what changes the picture means nothing over the line-ups. */
 .view-controls :is(#names-switch, #replay-switch) { margin-left: -9px; }
-.pitch-wrap:has(.lineup:not([hidden])) :is(#names-switch, #replay-switch) { display: none; }
+.pitch-wrap:has(.lineup:not([hidden])) :is(#camera-switch, #radar-switch, #names-switch, #replay-switch, #view-switch) { display: none; }
 @media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
 .pitch-stage:has(.view-3d) { padding: 0; }
 #field-canvas.view-3d { cursor: grab; touch-action: none; }
@@ -244,6 +244,13 @@ html, body {
 .scrub-marker:is(.yellow, .red).a::after { top: 4px; }
 .scrub-marker:is(.yellow, .red).b::after { bottom: 4px; }
 .scrub-marker:hover { z-index: 6; }
+.scrub-pressure { position: absolute; left: 0; top: -13px; width: 100%; height: 40px; opacity: 0.5; }
+.scrub-pressure .a { fill: var(--a); }
+.scrub-pressure .b { fill: var(--b); }
+.scrub-time {
+  position: absolute; bottom: 30px; transform: translateX(-50%); padding: 3px 8px; background: #000; color: #fff; border: 1px solid var(--line-2);
+  font: 600 13px/1.3 var(--font-disp); font-variant-numeric: tabular-nums; pointer-events: none; z-index: 7;
+}
 .scrub-marker.half { top: 0; width: 2px; height: 14px; margin-left: -1px; background: var(--ink-dim); }
 .scrub-tip {
   position: absolute; bottom: 36px; max-width: min(420px, 80vw);
@@ -425,19 +432,9 @@ html, body {
   .pitch-wrap { grid-template-rows: minmax(0, 1fr) auto auto; }
   .pitch-stage { min-height: 0; padding: 72px 0 8px; }
 
-  /* A row of its own under the picture; it goes sideways when it does not fit. */
-  .view-controls {
-    position: static; order: 1; flex-wrap: nowrap; justify-content: flex-start; max-width: none;
-    padding: 8px 0 0 10px; background: var(--panel); overflow-x: auto; scrollbar-width: none;
-  }
-  /* Faded at the end: there is more. */
-  .view-controls::after {
-    content: ""; position: sticky; right: 0; flex: 0 0 34px; margin-left: -8px; height: 32px;
-    background: linear-gradient(to left, var(--panel) 20%, transparent); pointer-events: none;
-  }
-  .view-controls::-webkit-scrollbar { display: none; }
-  .view-controls .speed-pill { flex: none; }
-  .view-controls .speed-pill button { padding: 0 10px; }
+  /* Under the picture, all of them in sight. */
+  .view-controls { position: static; order: 1; justify-content: flex-start; gap: 6px; max-width: none; padding: 8px 10px 0; background: var(--panel); }
+  .view-controls .speed-pill button { height: 32px; min-width: 0; padding: 0 7px; font-size: 12.5px; }
   .pitch-wrap .scrub { order: 2; border-top: none; }
 
   /* The timeline has the whole width */
@@ -445,12 +442,15 @@ html, body {
   .scrub-teams { display: none; }
   .scrub .scrub-track { grid-column: 1 / -1; grid-row: 1; margin: 20px 9px; }
   .scrub #level-pill { grid-column: 2; }
-  .scrub .speed-pill button { min-width: 0; padding: 0 7px; }
+  .scrub .speed-pill button { min-width: 0; padding: 0 6px; font-size: 12.5px; }
   .scrub .scrub-btn { height: 32px; width: 36px; }
 
   #tick-display { display: none; }
   #sb-ball { min-width: 0; }
 
+  .events-head { gap: 6px; padding: 8px 10px; }
+  .events-head-label { display: none; }
+  .events-head #feed-pills.seg { grid-column: 1; grid-row: 1; }
   .events { border-left: none; border-top: 1px solid var(--line); }
   .events-collapse-btn .chevron { display: inline-block; transform: rotate(90deg); }
   .events.collapsed .events-collapse-btn { flex-direction: row; justify-content: center; padding: 0; }
