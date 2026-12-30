@@ -631,7 +631,10 @@ class TickEngine:
         elif isinstance(ball_height, float):
             if any(isinstance(record, dict) and "restart_type" in record for record in action_records.values()):
                 self._trace.reset()
-            ball_position, ball_height = self._trace.follow(ball_position, ball_height, snap_after["ball"].get("carrier_id"))
+            if snap_after["ball"].get("carrier_id") is not None and not snap_after["ball"].get("in_hands"):
+                self._trace.reset()             # the ball at his feet is a real one
+            else:
+                ball_position, ball_height = self._trace.follow(ball_position, ball_height, snap_after["ball"].get("carrier_id"))
 
         event_type = self._classify_event(action_records, fallback_events, score_before, score_after)
         if event_type is None and substitutions:

@@ -8,7 +8,7 @@ from src.orchestration.cli.generate_strategy import _smoke_situations
 from src.tactic import compile_tactic
 
 ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
-OURS = [(4, 34), (24, 52), (22, 40), (22, 28), (24, 16), (34, 44), (32, 34), (34, 24), (44, 50), (48, 34), (44, 18)]      # we defend the goal at x = 0
+OURS = [(4, 34), (24, 16), (22, 28), (22, 40), (24, 52), (34, 24), (32, 34), (34, 44), (44, 18), (48, 34), (44, 50)]      # we defend the goal at x = 0
 THEIRS = [(101, 34), (60, 58), (66, 42), (66, 26), (60, 10), (52, 44), (46, 34), (52, 24), (36, 58), (30, 34), (36, 10)]
 
 
@@ -129,7 +129,7 @@ def test_the_coach_still_decides_how_high_they_stand(coach, higher):
 def test_who_is_in_front_goes_to_the_man_who_runs_at_us():
     """A colleague runs after him, nearer to the ball than the last defender. That stops nobody: the last defender meets him, not head over
     heels, but he is in the way and between him and the goal."""
-    ours = [(4, 34), (52, 60), (26, 36), (60, 26), (52, 10), (46, 34), (60, 40), (60, 30), (70, 50), (72, 34), (70, 18)]
+    ours = [(4, 34), (52, 10), (26, 32), (60, 42), (52, 60), (46, 34), (60, 30), (60, 40), (70, 18), (72, 34), (70, 50)]
     theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 44), (40, 34), (70, 24), (72, 60), (74, 38), (72, 8)]
     side = Side(ours, theirs)
     side.P["team_a_5"]["position"] = (42.5, 34.0)
@@ -143,7 +143,7 @@ def test_who_is_in_front_goes_to_the_man_who_runs_at_us():
 
 def test_one_against_two_he_stands_in_the_pass():
     """Nobody can win the ball there. He goes back slowly in front of them, nearer to the second man than he would alone, and gains time."""
-    ours = [(4, 34), (62, 60), (30, 34), (70, 26), (62, 10), (66, 34), (70, 40), (70, 30), (80, 50), (82, 34), (80, 18)]
+    ours = [(4, 34), (62, 10), (30, 34), (70, 42), (62, 60), (66, 26), (70, 34), (70, 44), (80, 18), (82, 34), (80, 50)]
     theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 44), (44, 30), (70, 24), (82, 60), (43, 44), (82, 8)]
     alone, two = Side(ours, [*theirs[:9], (90, 44), theirs[10]]), Side(ours, theirs)
     for side in (alone, two):
@@ -152,3 +152,47 @@ def test_one_against_two_he_stands_in_the_pass():
     ball = two.P["team_b_6"]["position"]
     assert b[1] > a[1] + 0.5, "towards the second man"
     assert 3.0 < math.dist(b, ball) < 11.0 and b[0] < ball[0]
+
+
+def test_two_whose_ways_cross_swap_places():
+    """After an attack the full-backs are on the wrong sides: each takes the place that is nearer."""
+    usual = Side()
+    usual.play(5)
+    assert all(scope["SWAP"]["shape"] is None for scope in usual.scopes.values()), "in order: nobody swaps"
+    ours = list(OURS)
+    ours[1], ours[4] = (40, 54), (40, 14)
+    side = Side(ours=ours)
+    side.play(50)
+    shapes = [scope["SWAP"]["shape"] for scope in side.scopes.values()]
+    assert shapes[0] is not None and all(shape == shapes[0] for shape in shapes)
+    assert side.P["team_a_1"]["position"][1] > side.P["team_a_4"]["position"][1] + 15, "nobody has run across the pitch"
+
+
+def test_who_is_near_closes_the_last_metres():
+    """From 5 m he is within 4 m a second later when the man comes, and nearer when he has turned his back."""
+    def gap(step):
+        ours = [(4, 34), (30, 12), (39, 33), (30, 44), (30, 56), (52, 24), (52, 34), (52, 44), (60, 18), (62, 34), (60, 50)]
+        side = Side(ours, [*THEIRS[:6], (44, 34), *THEIRS[7:]])
+        side.play(14, moving={"team_b_6": (step, 0.0)})
+        return min(math.dist(side.P[f"team_a_{i}"]["position"], side.P["team_b_6"]["position"]) for i in range(1, 11))
+    comes, turned = gap(-0.3), gap(0.2)
+    assert comes < 4.2 and turned < 3.2
+
+
+def test_they_go_up_together_when_he_turns_back():
+    side = Side()
+    side.play(60)
+    before = [side.P[f"team_a_{i}"]["position"][0] for i in (1, 2, 3, 4)]
+    side.play(20, moving={"team_b_6": (0.35, 0.0)})
+    after = [side.P[f"team_a_{i}"]["position"][0] for i in (1, 2, 3, 4)]
+    assert sum(after) / 4 - sum(before) / 4 > 1.2
+    assert max(after) - min(after) < 6.5
+
+
+def test_he_goes_up_to_a_man_who_turns_his_back_wherever_it_is():
+    """Far up the pitch, where a side that stands deep does not press: the man next to him goes all the same."""
+    ours = [(4, 34), (40, 12), (42, 28), (42, 40), (40, 56), (60, 24), (61, 34), (60, 44), (66, 14), (80, 14), (66, 54)]
+    theirs = [(101, 34), (84, 58), (88, 42), (88, 26), (84, 10), (76, 44), (66.5, 34), (76, 24), (56, 60), (50, 34), (56, 8)]
+    side = Side(ours, theirs, tactic="formation: 4-3-3\nteam: {pressing: own_half}")
+    side.play(12, moving={"team_b_6": (0.2, 0.0)})
+    assert math.dist(side.P["team_a_6"]["position"], side.P["team_b_6"]["position"]) < 3.5

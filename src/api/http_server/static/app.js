@@ -303,25 +303,8 @@ function paintTick(tickIdx, fraction = 0) {
   // About two metres across: larger than a man, so that the number can be read, but no more than needed.
   const PLAYER_RADIUS = Math.max(8, Math.min(16, 1.05 * cssW / FIELD_W));
   // `ball_possession` is the TEAM id ("team_a"/"team_b"), not a player id.
-  // The carrying player is the one whose position equals ball_position
-  // (while carried, the ball is where its carrier is).
-  // Identify them by scanning that team's players for the closest match.
   const possessingTeam = t.ball_possession;
-  let carrier = null;
-  if (possessingTeam && t.ball_position) {
-    const [bx, by] = t.ball_position;
-    let bestDistSq = Infinity;
-    for (const pid of Object.keys(positions)) {
-      if (!pid.startsWith(possessingTeam) || pid.includes("~")) continue;
-      const p = positions[pid];
-      const d = (p[0] - bx) ** 2 + (p[1] - by) ** 2;
-      if (d < bestDistSq) { bestDistSq = d; carrier = pid; }
-    }
-    // Only treat as carrier when the player is essentially ON the ball
-    // (≤0.5u). A team in possession but with the ball mid-pass should
-    // NOT highlight any player as the carrier.
-    if (bestDistSq > 0.25) carrier = null;
-  }
+  const carrier = _carrierOf(t), beside = _motion.real(_scene);
   const poses = t.ball_position
     ? _motion.frame(_scene, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
   for (const playerId of Object.keys(positions)) {
@@ -389,18 +372,20 @@ function paintTick(tickIdx, fraction = 0) {
     }
   }
 
-  // Ball — when carried, on the side the carrier faces, so that his number stays visible.
+  // Ball — when carried, at the edge of the carrier's dot, so that his number stays visible: where it is, or in recordings
+  // that have it in the middle of him on the side he faces.
   if (t.ball_position) {
     let [bx, by] = t.ball_position;
     if (carrier && positions[carrier]) {
       const carrierPos = positions[carrier];
-      const heading = poses[carrier] ? poses[carrier].pose.heading : 0;
+      const heading = beside ? Math.atan2(by - carrierPos[1], bx - carrierPos[0]) : poses[carrier] ? poses[carrier].pose.heading : 0;
       const dx = Math.cos(heading), dy = Math.sin(heading);
       // Offset by ~PLAYER_RADIUS in field units. PLAYER_RADIUS is in
       // pixels, so convert back: radius_units = PLAYER_RADIUS * FIELD_W / cssW.
       const offsetUnits = (PLAYER_RADIUS + 4) * FIELD_W / cssW;
-      bx = carrierPos[0] + dx * offsetUnits;
-      by = carrierPos[1] + dy * offsetUnits;
+      const away = Math.max(offsetUnits, beside ? Math.hypot(bx - carrierPos[0], by - carrierPos[1]) : 0);
+      bx = carrierPos[0] + dx * away;
+      by = carrierPos[1] + dy * away;
     }
     let bcx = (bx / FIELD_W) * cssW;
     const bcy = (by / FIELD_H) * cssH;
@@ -410,7 +395,7 @@ function paintTick(tickIdx, fraction = 0) {
       bcx = t.ball_position[0] < FIELD_W / 2 ? inNet : cssW - inNet;
     }
     // Issue #129: a ball in the air rises off its shadow and looks bigger.
-    const lift = carrier ? 0 : Math.min(15, _ballHeight(t));
+    const lift = carrier && !beside ? 0 : Math.min(15, _ballHeight(t));
     if (lift > 0.3) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
       ctx.beginPath(); ctx.ellipse(bcx, bcy, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -603,6 +588,18 @@ function _joyAt(tick) {
   return _excitement.findLast((e) => tick >= e.from && tick <= e.to) || null;
 }
 
+// Who has the ball: the nearest man of the side that does. A ball at his feet is up to two metres away from the middle of him;
+// older recordings have it right there, and one that is on its way is nobody's.
+function _carrierOf(t) {
+  if (!t.ball_possession || !t.ball_position) return null;
+  let carrier = null, best = _motion.real(_scene) ? 2 : 0.5;
+  for (const [pid, p] of Object.entries(t.player_positions || {})) {
+    const d = Math.hypot(p[0] - t.ball_position[0], p[1] - t.ball_position[1]);
+    if (pid.startsWith(t.ball_possession) && !pid.includes("~") && d < best) { best = d; carrier = pid; }
+  }
+  return carrier;
+}
+
 function _paint3D(tickIdx, fraction, again = false) {
   const t = _scene[tickIdx];
   if (!t || !t.ball_position || _replay?.on && !again) return;
@@ -617,13 +614,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const ball3 = [...between(t.ball_position, live && live.ball_position, 6),
                  live ? mix(_ballHeight(t), _ballHeight(live)) : _ballHeight(t)];
   const positions = t.player_positions || {};
-  let carrier = null, best = 0.5;
-  if (t.ball_possession) {
-    for (const [pid, p] of Object.entries(positions)) {
-      const d = Math.hypot(p[0] - t.ball_position[0], p[1] - t.ball_position[1]);
-      if (pid.startsWith(t.ball_possession) && !pid.includes("~") && d < best) { best = d; carrier = pid; }
-    }
-  }
+  const carrier = _carrierOf(t);
   const moved = _motion.frame(_scene, tickIdx, fraction, ball3, carrier);
   const players = [];
   const crewShirt = _crewShirt();

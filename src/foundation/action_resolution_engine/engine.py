@@ -116,6 +116,8 @@ CLEAR_MAX_ANGLE_SPREAD = 0.35
 CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
 # Whoever keeps his head commits a tenth of the fouls less for every point above this.
 ORDINARY_DISCIPLINE = 13
+CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
+IN_HIS_OWN_BOX = 0.15  # there a defender keeps his arms down, and the referee wants to be sure
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -901,8 +903,8 @@ class ActionResolutionEngine:
         kind = (self._restart or {}).get("type")
         if kind == "free_kick" and self._live_set_pieces():
             ticks += set_pieces.FREE_KICK_TICKS - set_pieces.QUICK_FREE_KICK_TICKS      # what he did not wait before he had the ball
-        elif kind == "throw_in":
-            ticks += set_pieces.THROW_IN_TICKS
+        else:
+            ticks += set_pieces.MAY_WAIT_TICKS.get(kind, 0)
         return round(ticks * max(1.0, 1.0 / self._match_scale()))      # a longer match has more time, as in reality
 
     def _arm_kickoff_restart(self, snap: dict, tick: int) -> None:
@@ -1458,7 +1460,6 @@ class ActionResolutionEngine:
 
         self._heavy_touch(validated_actions, players_by_id, dribble_consumed, tick)
         self._lose_ball_in_fall(players_by_id, tick)
-        self._run_out(players_by_id, tick)
 
         # Store for Story 006 (Phase 6) to read
         self.dribble_consumed = dribble_consumed
@@ -1498,23 +1499,22 @@ class ActionResolutionEngine:
             self._last_ball_action_pid = None
             self._dribble_records[pid] = {"heavy_touch": True}
 
-    def _run_out(self, players: dict, tick: int) -> None:
+    def _run_out(self, pid: str, tick: int) -> bool:
         """Whoever takes the ball over a line has put it out of play: the line decides, not his body."""
-        pid = self.gsm.state.ball["carrier_id"]
-        if (pid not in players or self._pending_kick is not None or self._restart_kick_pid is not None or self._restart_walk is not None
-                or self.gsm.state.ball.get("in_hands") is True or not self.physics.run_out(pid, tick)):
-            return
+        if self._restart_kick_pid is not None or self._restart_walk is not None or not self.physics.run_out(pid, tick):
+            return False
         self.gsm.transfer_possession(pid, None)
+        self.physics.let_go()
         self.gsm.record_action_cooldown(pid, tick)
-        self._last_touching_team = players[pid]["team"]
+        self._last_touching_team = self.gsm.state.players[pid]["team"]
         self._last_ball_action_pid = pid
         self._last_shot_distance = None
-        self._dribble_records.setdefault(pid, {})["ran_out"] = True
+        return True
 
     def _lose_ball_in_fall(self, players: dict, tick: int) -> None:
         """A carrier who is knocked down leaves the ball: it rolls on the way he was going (issue #329)."""
         pid = self.gsm.state.ball["carrier_id"]
-        if pid is None or self._pending_kick is not None or not self.physics.is_down(pid):
+        if pid is None or self._pending_kick is not None or not self.physics.is_down(pid) or self.gsm.state.ball.get("in_hands") is True:
             return
         self.gsm.transfer_possession(pid, None)
         self.gsm.record_action_cooldown(pid, tick)
@@ -1576,6 +1576,9 @@ class ActionResolutionEngine:
             return {}
 
         passer = next(p for p in snap["players"].values() if p["player_id"] == current_carrier)
+        if self._at_his_feet(current_carrier):
+            # The kick starts where the ball is, not where he is.
+            passer = {**passer, "position": self.physics.before_the_kick(current_carrier)}
         seed = self.gsm.seed
         skill = passer["skill"]
         # Specialised attributes (added 2026-04-23). Falls back to skill
@@ -1958,8 +1961,15 @@ class ActionResolutionEngine:
         Judged like a tackle: from behind and at speed more often, shoulder to shoulder seldom.
         One who runs into the man he tackles is judged for the tackle, not twice.
         """
+        climbs, self.physics.climbs = self.physics.climbs, []
         if not self._fouls_enabled() or self._pending_kick is not None or self._restart_walk is not None:
             return
+        for by, on, way in climbs:
+            if self._is_in_penalty_area(tuple(snap["players"][by]["position"]), snap["players"][by]["team"], snap):
+                way *= IN_HIS_OWN_BOX
+            if self._pending_kick is None and self._restart_walk is None and hash_01(self.gsm.seed, tick, by, "foul_air") < self._foul_probability(CLIMBS, by, way):
+                self._resolve_foul(by, on, snap, tick, records)
+                records[by]["in_the_air"] = True
         ball = snap["ball"]["position"]
         for hit in self.physics.hits:
             victim, hitter = snap["players"][hit["player"]], snap["players"][hit["by"]]
@@ -2457,6 +2467,16 @@ class ActionResolutionEngine:
                 carrier_state = self.gsm.state.players.get(live_carrier_id, {})
                 if isinstance(carrier_state, dict):
                     carrier_pos = carrier_state.get("position")
+            if self._at_his_feet(live_carrier_id):
+                self.physics.carry(live_carrier_id)
+                carrier_pos = self.gsm.state.ball["position"]
+                if self._run_out(live_carrier_id, tick):
+                    return {live_carrier_id: {"ran_out": True}}, {}
+                if self.physics.out_of_reach(live_carrier_id):
+                    # It has got away from him: whoever gets there first has it.
+                    self.physics.let_go()
+                    self.gsm.transfer_possession(live_carrier_id, None)
+                    return {live_carrier_id: {"ball_lost": "out of reach"}}, {}
             if carrier_pos is None:
                 snap_carrier = snap.get("players", {}).get(live_carrier_id, {})
                 carrier_pos = snap_carrier.get("position") if isinstance(snap_carrier, dict) else None
@@ -2464,7 +2484,8 @@ class ActionResolutionEngine:
                 if "field" in snap:         # his body may be over the line while the ball at his feet is not
                     carrier_pos = (max(0.0, min(snap["field"]["width"], carrier_pos[0])),
                                    max(0.0, min(snap["field"]["height"], carrier_pos[1])))
-                self.gsm.update_ball_position(carrier_pos)
+                if not self._at_his_feet(live_carrier_id):
+                    self.gsm.update_ball_position(carrier_pos)
                 # Bugfix #22: a ball *carried* over the goal line within the
                 # goal mouth is a goal. The shot/pass physics path below has
                 # its own _is_goal_line_crossed check, but a carried ball
@@ -2640,6 +2661,10 @@ class ActionResolutionEngine:
             self._commit_pickup(by, snap, tick, records)
         elif event == "controlled":
             self._commit_pickup(by, snap, tick, records)
+            if self._at_his_feet(by) and self.gsm.state.ball["carrier_id"] == by:
+                self.physics.take_down(by, outcome["ball"], outcome["left"])
+                if outcome["ball"].z > 0.3 and by in records:
+                    records[by]["contact_height"] = round(outcome["ball"].z, 2)       # with his thigh, his chest or his head
         elif event == "header":
             records[by] = self._commit_header(by, outcome, snap, tick)
         elif event == "struck":
@@ -2785,6 +2810,12 @@ class ActionResolutionEngine:
                 launch, record["receiver"] = {**launch, "receiver": receiver}, receiver
         self.physics.launch(pid, {**launch, "height": outcome["contact"]}, tick)
         return self._kick_off_ground(record, launch)
+
+    def _at_his_feet(self, pid: str) -> bool:
+        """Is the ball in play and rolls in front of him? Not in a keeper's hands, and not on the spot of a restart."""
+        ball = self.gsm.state.ball
+        return (isinstance(ball, dict) and isinstance(self.gsm.state.players, dict) and "spin" in ball and ball.get("in_hands") is not True
+                and self._pending_kick is None and pid in self.gsm.state.players)
 
     def _snap_ball_to_carrier(self, carrier_id: str) -> None:
         """Snap ball position to the named carrier's LIVE position. No-op if

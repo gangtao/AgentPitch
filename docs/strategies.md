@@ -120,7 +120,7 @@ A dict with the following structure:
 | `half` | `int` | Current half (`1` or `2`). |
 | `ticks_remaining` | `int` | Ticks left in the match. |
 | `score` | `{"team_a": int, "team_b": int}` | Current score. |
-| `ball.position` | `(float, float)` | Ball coordinates on the field. |
+| `ball.position` | `(float, float)` | Ball coordinates on the field. At a player's feet the ball is a real one: it rolls 0.3 to 1 m from him, and his touches keep it there. |
 | `ball.velocity` | `(float, float)` | Ball motion per tick. |
 | `ball.height` | `float` | Metres above the grass, `0.0` = on the ground. |
 | `ball.vertical_velocity` | `float` | Climb per tick; negative = coming down. |
@@ -188,7 +188,7 @@ When `restart_kicker` is your own ID and you have the ball, play it with `Pass`,
 `restart["type"]` is `kick_off`, `free_kick`, `corner_kick`, `throw_in`, `goal_kick`, `penalty` or `dropped_ball`.
 
 - **Who takes it:** the nearest player, the keeper at goal kicks, the highest `penalty` rating at penalties. If somebody of the team returns `Take()` while the ball waits, he takes it instead; of several the nearest.
-- **Dead balls take time**, about a fifth of what they take in reality: a throw-in 1.5 seconds, a goal kick 5, a corner 5.5, a free kick after an offside 4.5, a penalty 7. Use it to get back into shape. After a foul the taker may play it after 2 seconds, before the others are in order. If he would rather wait until somebody is free, he returns `Hold()`: up to 4.5 seconds at a free kick, 3 at a throw-in, 2 at the others, and longer in a match of more than 18 minutes. After that the ball is played for him.
+- **Dead balls take time**, about a fifth of what they take in reality: a throw-in 1.5 seconds, a goal kick 5, a corner 5.5, a free kick after an offside 4.5, a penalty 7. Use it to get back into shape. After a foul the taker may play it after 2 seconds, before the others are in order. If he would rather wait until somebody is free, he returns `Hold()`: up to 4.5 seconds at a free kick or a goal kick, 5 at a throw-in or a corner, 2 at the others, and longer in a match of more than 18 minutes. After that the ball is played for him.
 - **Free kicks within 42 m of the goal** are taken after about 8 seconds, so that both teams can take up positions: get your players back and give each attacker a marker. Opponents must stay 9.15 m away. Whoever stands nearer and is not already leaving is led out towards his own side of the ball. The engine builds no wall: a strategy that wants one sends players there. Tactics that are described do it by themselves.
 - **Penalties:** everyone else but the keeper waits outside the area. The taker chooses a side with the angle of `Shoot`: more than about 5 degrees is a side, less is the middle. The keeper dives with a `Move` along his line (`dy` 1 or -1, at least half speed) or waits with `Hold()`. Ratings give the chance to score. It falls by 0.18 when the keeper guesses the side and rises by 0.18 when he goes the wrong way. Into the middle it falls by 0.25 if he waits. A taker who does not shoot within 2 seconds gets a side by chance. After a save the ball can be loose.
 

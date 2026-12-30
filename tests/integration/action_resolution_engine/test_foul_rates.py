@@ -1,6 +1,6 @@
 """Issue #145 — where fouls come from and how often they happen."""
 from src.foundation.action import Move, Tackle
-from tests.integration.action_resolution_engine.test_physics_3d import _place, build  # noqa: F401
+from tests.integration.action_resolution_engine.test_physics_3d import _loose_ball, _place, build  # noqa: F401
 
 
 def _dribble_past(build, spot, seeds=300, force=1.0, **sim):
@@ -98,3 +98,25 @@ def test_a_foul_follows_from_the_way_he_goes_in(build):
 
 def test_the_length_of_the_match_makes_no_foul(build):
     assert len({_challenge(build, (49.0, 30.0), (6.0, 0.0), (4.0, 0.0), minutes=m, seeds=100) for m in (5, 18, 90)}) == 1
+
+
+def _in_the_air(build, second, seeds=250, **sim):
+    """Fouls when a high ball comes down on two men who both want it, one at (50, 30), the other at `second`."""
+    fouls = []
+    for seed in range(seeds):
+        gsm, are, _ = build(seed=seed, **sim)
+        _place(gsm, team_a_3=(50.0, 30.0), team_b_3=second)
+        for pid in ("team_a_3", "team_b_3"):
+            gsm.state.players[pid].update(height_cm=185, jumping=13, heading=13, offensive=10, discipline=13)
+        _loose_ball(gsm, are, (48.6, 30.0), (6.0, 0.0), height=2.1, by="team_a_4")
+        for tick in range(1, 4):
+            record = are.resolve_tick(tick, [])
+            fouls += [pid for pid in ("team_a_3", "team_b_3") if record.get(pid, {}).get("in_the_air")]
+    return fouls
+
+
+def test_who_climbs_over_another_in_the_air_may_be_whistled(build):
+    behind, beside = _in_the_air(build, (50.8, 30.0)), _in_the_air(build, (50.0, 31.0))
+    assert 10 < len(behind) < 120 and set(behind) == {"team_b_3"}, "the ball comes from in front: he goes up over the back of the other"
+    assert len(beside) < 0.3 * len(behind), "side by side both may go for it"
+    assert not _in_the_air(build, (50.8, 30.0), seeds=40, fouls_enabled=False)
