@@ -1105,3 +1105,38 @@ def test_who_waits_over_a_placed_ball_stands_behind_it_and_runs_up():
     at = lambda t: math.dist(seen[4 * (t - 24)][:2], (50.0, 30.0))
     assert 0.3 < at(34) < 0.55 and at(50) > 1.5 and at(60) < 0.6
     assert seen[4 * (34 - 24)][2] == 50.0
+
+
+@pytest.mark.parametrize("jump", [0, 61])
+def test_a_ball_above_his_shoulders_is_taken_down_with_the_head(jump):
+    """The engine tells how high he took it. The numbers of the ticks jump at half-time: that changes nothing."""
+    ticks = _alone([0.0] * 50)
+    for n, t in enumerate(ticks):
+        after = n - 30
+        t["player_positions"] = {"team_a_9": [60.0, 30.0], "team_b_4": [90.0, 30.0]}
+        t["ball_position"] = [60.2 - 1.1 * min(0, after) if after < 0 else 60.2 + 0.04 * min(after, 8), 30.1]
+        t["ball_height"] = 2.05 - 0.35 * after - 0.05 * after ** 2 if after < 0 else max(0.0, 2.05 - 0.05 * after - 0.05 * after ** 2)
+        t["ball_possession"] = "team_a" if after >= 0 else None
+        t["tick"] = n + (jump if n >= 5 else 0)
+    ticks[30]["actions"] = [_act("team_a_9", "Move", ball_pickup="success", contact_height=2.05)]
+    rest = [{**t, "tick": 50 + jump + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [0, 1, 2].map((k) => T[i][k] + (T[i + 1][k] - T[i][k]) * u); }" % json.dumps([[*t["ball_position"], t["ball_height"]] for t in ticks])
+    seen = _played(ticks + rest, 20, 40, ball, """(f, bone) => { const brow = bone('team_a_9', 'head', [0.09, 0, 1.69]), b = f.ball;
+        return [Math.hypot(brow[0] - b[0], brow[1] - b[1], brow[2] - b[2] - 0.11), f.players.team_a_9.pose.lift]; }""", step=1 / 6)
+    assert min(gap for gap, _ in seen[57:66]) < 0.24, "metres from his forehead to the middle of the ball, which has a radius of 0.11"
+    assert 0.1 < max(lift for _, lift in seen) < 0.6
+
+
+def test_men_with_nothing_to_do_do_not_stand_alike():
+    """Hands on the hips, folded arms, hanging: every man has his own ways, keeps them a while, and none near the ball."""
+    arms = "(f) => Object.values(f.players).map((p) => p.pose.arms.flatMap((a) => [a.up, a.elbow, a.out || 0, a.inward || 0]))"
+    apart = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+    def seen(ball):
+        ticks = _alone([0.0] * 400)
+        for t in ticks:
+            t["player_positions"], t["ball_position"] = {f"team_a_{n}": [20.0 + 5 * n, 20.0] for n in range(1, 11)}, list(ball)
+        return _played(ticks, 100, 390, f"() => [{ball[0]}, {ball[1]}, 0]", arms, step=5)
+    men = list(zip(*seen((95.0, 60.0))))
+    alike = sum(apart(a[20], b[20]) < 0.15 for n, a in enumerate(men) for b in men[:n])
+    assert alike <= 20, "pairs of 45"
+    assert sum(max(apart(way[0], w) for w in way) > 0.5 for way in men) >= 5, "nobody stands the same way for half a minute"
