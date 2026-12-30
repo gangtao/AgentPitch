@@ -939,3 +939,17 @@ def test_a_pass_is_judged_by_where_the_defender_will_be():
         return sum(a.angle for a in _one_man(5, ours, theirs, (50.0, 34.0), "team_a_5", ticks=10, more=tell, moving={"team_b_9": (0.0, vy)})) / 1000.0
     into, still, out = chance(0.35), chance(0.0), chance(-0.35)
     assert into < still - 0.05 and into < out - 0.1
+
+
+def test_the_switch_goes_to_the_free_man_not_to_the_marked_one():
+    """The winger over there has a man beside him, the full-back outside him has nobody within 15 m."""
+    ours = [(23, 32), (51, 2), (44, 16), (41, 42), (60, 66), (41, 26), (49, 23), (61, 25), (71, 2), (72, 22), (70.5, 52)]
+    theirs = [(95, 32), (71, 50), (71, 30), (72, 21), (71, 6), (57, 15), (55, 24), (61, 23), (49, 3), (48, 20), (44, 17)]
+    tell = """code: |
+  def on_ball(g):
+      free = max([x[1] for x in g['options']() if x[2][1] > 58.0] + [0.0])
+      marked = max([x[1] for x in g['options']() if 44.0 < x[2][1] <= 58.0 and x[2][0] > 64.0] + [0.0])
+      return Clear(angle=1000.0 * (free - marked), power=1)
+"""
+    better = [a.angle for start in range(100, 6000, 500) for a in _one_man(6, ours, theirs, (49.0, 23.0), "team_a_6", ticks=2, start=start, more=tell)]
+    assert min(better) >= 0.0 and sum(b > 5.0 for b in better) > 0.5 * len(better), better      # now and then he does not look over there at all

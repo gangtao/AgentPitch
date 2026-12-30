@@ -738,7 +738,7 @@ def decide(game_state, player_state, history):
             if prob * (1.0 - fails) < 0.6:
                 continue
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
-            haste = HASTY * (0.35 + 2.4 * max(0.0, 1.0 - room_ / 5.0) - 0.6 * max(0.0, room_ - 6.0) / 3.0) * (0.55 + 0.45 * 26.0 / T["look"])
+            haste = HASTY * (3.4 * max(0.0, 1.0 - room_ / 5.5) - 0.8 * max(0.0, room_ - 5.0) / 4.0) * (0.55 + 0.45 * 26.0 / T["look"])
             if P[q]["velocity"][0] * d > 0.35 and adv(t) > ba - 0.03:
                 haste += HASTY * (2.5 if q == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
             gain = haste + score - prob * fails * (hold + cost(t))
@@ -1853,7 +1853,7 @@ def decide(game_state, player_state, history):
             carry, what = feet(u)
             # Somebody comes: he plays it before the other is there, unless he has chosen to go at him.
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0)
-            carry += 0.01 * max(0.0, min(1.0, (press - 4.0) / 4.0)) * min(1.0, T["look"] / 26.0) * (ba > 0.36)      # nobody near him: he has time, and they have to come out to him
+            carry += 0.016 * max(0.0, min(1.0, (press - 3.5) / 4.0)) * min(1.0, T["look"] / 26.0) * (ba > 0.36)      # nobody near him: he has time, and they have to come out to him
             carry -= 0.0012 * max(0.0, 1.0 - ba / 0.36) * min(40, tick - MEM[12])      # and near his own goal he does not wait for that
             if what is not None and what[3] in ("back", "across", "hold"):
                 # He gains nothing himself, and with every second they are better placed: somebody else should have the ball.
@@ -1871,7 +1871,7 @@ def decide(game_state, player_state, history):
             # What does he wait for? While he gains ground himself they have to come out to him. Otherwise it is enough to have looked
             # up once, and near his own goal the ball does not stay with one man for long.
             onwards = what is not None and what[3] in ("on", "at him")
-            settled = min(settled + (6.0 if press > 2.0 else 0.0), 46.0 * T["look"] / 26.0) * (1.0 if ba > 0.36 else 0.6)
+            settled = min(settled, 46.0 * T["look"] / 26.0) * (1.0 if ba > 0.36 else 0.6)
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
@@ -1881,6 +1881,9 @@ def decide(game_state, player_state, history):
                     if x[5] > 0.45 and adv(x[2]) > off - 0.02 and x[0] > max(u, carry) - eye:
                         if [1 for r in runners if 1.0 < (x[2][0] - r[0]) * d < 22.0 and abs(x[2][1] - r[1]) < 9.0]:
                             return play(x)
+            # Who did not play it on at once has taken it: he sets the ball, lifts his head, and moves them for a moment.
+            if tick - MEM[12] < (7.0 + 8.0 * MEM[6]) * min(1.5, T["look"] / 26.0) and press > 2.2 and what is not None and alarm < 0.1:
+                return carry_on(what, 0.32 + 0.05 * min(8.0, press))
             if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + (0.07 if onwards else 0.04) + 0.03 * max(0.0, min(5.0, press - 3.0)):
                 return carry_on(what, 0.32 + 0.03 * min(8.0, press))
             # a man who is no dribbler lays the ball off when somebody is on his back
