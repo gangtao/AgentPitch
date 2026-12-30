@@ -90,6 +90,20 @@
     return chosen;
   }
 
+  /** From when until when the ball lies ready for a corner, free kick or penalty and is played: [from, to] in ticks. */
+  function setPiecesOf(ticks) {
+    const found = [], kinds = /^(corner_kick|free_kick|penalty)/;
+    let open = null;
+    for (const t of ticks) {
+      for (const a of t.actions || []) {
+        const d = a.details || {};
+        if (open && t.tick > open[0] && (/^(pass|shoot|clear)$/i.test(a.action) && a.result === 'ok' || d.restart_type)) { open[1] = t.tick + 12; open = null; }
+        if (kinds.test(d.restart_type || '')) found.push(open = [t.tick, t.tick + 100]);
+      }
+    }
+    return found;
+  }
+
   /** How fast it runs at a tick, 1 being the speed of the match: slower and slower until the shot. */
   function replayPace(replay, tick) {
     return 0.8 - 0.42 * Math.max(0, Math.min(1, (tick - replay.shot + 12) / 10));
@@ -266,5 +280,5 @@
     host.append(field, foot);
   }
 
-  window.Broadcast = { goalsOf, replaysOf, replayPace, periodAt, formationOf, caption, changes, dismissals, lineup };
+  window.Broadcast = { goalsOf, replaysOf, replayPace, setPiecesOf, periodAt, formationOf, caption, changes, dismissals, lineup };
 }());

@@ -588,6 +588,11 @@ function _onPitch(p) {
   return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
 }
 
+// A corner, free kick or penalty: from the moment the ball lies on its spot until a second after it was taken.
+function _isSetPiece(tick) {
+  return _setPieces.some(([from, to]) => tick >= from && tick <= to);
+}
+
 // The crowd is on its feet for some seconds after a goal.
 function _celebrating(tick) {
   for (let i = tick; i > tick - 60; i -= 1) if (_goalTicks.has(i)) return true;
@@ -657,7 +662,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
@@ -1930,12 +1935,14 @@ const RESTART_NAMES = {
   dropped_ball: "stop.dropped_ball",
 };
 let _stops = [];
+let _setPieces = [];           // [from, to] for each corner, free kick and penalty, for the camera
 let _stopTimer = 0;
 let _captionUntil = 0;         // substitutions wait for the end of the caption before them
 let _lastStopTick = -1;
 
 function _indexStops(ticks) {
   _stops = [];
+  _setPieces = Broadcast.setPiecesOf(ticks);
   for (const t of ticks) {
     const actions = t.actions || [];
     for (const a of actions) {

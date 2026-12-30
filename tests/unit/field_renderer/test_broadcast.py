@@ -136,3 +136,13 @@ def test_no_two_men_of_a_formation_cover_each_other(formation):
 
 def test_an_outline_says_only_what_the_description_says():
     assert outline("name: x") == {}
+
+
+# ── Set pieces ───────────────────────────────────────────────────────
+
+
+def test_a_set_piece_lasts_until_just_after_the_kick():
+    ticks = [{"tick": 10, "actions": [_act("team_a_1", restart_type="corner_kick")]}, {"tick": 40, "actions": [_act("team_a_2", "Pass")]},
+             {"tick": 60, "actions": [_act("system", restart_type="throw_in")]}, {"tick": 70, "actions": [_act("team_a_2", "Pass")]},
+             {"tick": 200, "actions": [_act("system", restart_type="free_kick_foul")]}]
+    assert _call("setPiecesOf", ticks) == [[10, 52], [200, 300]]

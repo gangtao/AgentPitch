@@ -69,3 +69,24 @@ def test_ball_and_goal_are_in_the_picture_when_somebody_scores(camera, size):
                 ball: {{ x: 52.5 + ({goal} - 52.5) * Math.min(1, i / 60), y: 34, z: 0.1 }}, time: i / 60 }});      // 50 m in a second
             return JSON.stringify([view.project({goal}, 34, 0.1), view.project({goal}, 34, 2.44)]); }})()"""))
         assert all(p and 0.03 * w < p[0] < 0.97 * w and 0 < p[1] < h for p in seen), seen
+
+
+def test_the_television_camera_comes_nearer_when_it_matters():
+    """Tighter near a goal and for a corner than in midfield, and never at once."""
+    quickjs = pytest.importorskip("quickjs")
+    context = quickjs.Context()
+    context.eval("""var window = {}, tr = (k) => k;
+        const any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 1 : any, apply: () => any, set: () => true });
+        window.Scene3D = { create: () => any };""" + (STATIC / "pitch3d.js").read_text(encoding="utf-8"))
+    sizes = json.loads(context.eval("""(() => { const out = {}, field = { width: 105, height: 68, goalWidth: 7.32, crossbar: 2.44 };
+        const metre = (v, x, y) => v.project(x + 0.5, y, 0)[0] - v.project(x - 0.5, y, 0)[0];
+        const at = (x, y, setPiece) => { const v = window.Pitch3D.create(); v.render(any, 1000, 660, { field, players: [], trail: [], ball: { x, y, z: 0 }, time: 0, setPiece }); return metre(v, x, 34); };
+        out.middle = at(52, 34, false); out.box = at(92, 34, false); out.wide = at(75, 60, false); out.kick = at(75, 60, true);
+        const v = window.Pitch3D.create(); let last = 0; out.step = 0;
+        for (let i = 0; i <= 300; i++) {
+          v.render(any, 1000, 660, { field, players: [], trail: [], dt: 1 / 60, ball: { x: Math.min(92, 52 + i / 4), y: 34, z: 0 }, time: i / 60 });
+          const now = metre(v, 85, 34); if (last) out.step = Math.max(out.step, Math.abs(now / last - 1)); last = now;
+        }
+        return JSON.stringify(out); })()"""))
+    assert sizes["box"] > 1.2 * sizes["middle"] and sizes["kick"] > 1.08 * sizes["wide"], sizes
+    assert sizes["step"] < 0.01, "a hundredth from one picture to the next at most"

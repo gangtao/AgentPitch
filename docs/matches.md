@@ -89,7 +89,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 | Control | Function |
 |---------|----------|
-| TV / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from high up in the stand, as broadcasts do; Close shows the movements of the players. |
+| TV / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from up in the stand, as broadcasts do, and comes a little nearer when play is close to a goal and for corners and free kicks; Close shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
 | Map (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |

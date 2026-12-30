@@ -5131,6 +5131,7 @@ window.Pitch3D = (function () {
     let preset = DEFAULT_PRESET;
     let view = { ...PRESETS[preset] };
     let focus = null;                 // smoothed point the camera looks at
+    let tight = 1, tighten = 0;       // how far the television camera has zoomed in, and how fast it does
     let pan = [0, 0], play = null;    // how fast that point moves; the ball: where, how fast, when
     let cam = null;
     const stage = window.Scene3D.create();
@@ -5191,24 +5192,32 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const lens = 1.15 * view.lens * Math.max(h, w * 0.5), d = view.distance * scale;
-      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
-      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
-      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
       const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      // The television camera comes nearer when play does come near a goal, and for a corner or a free kick.
+      const goal = [ball.x < width / 2 ? 0 : width, height / 2], far = Math.hypot(ball.x - goal[0], (ball.y - goal[1]) * 0.7) / scale;
+      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
+      if (cut) { tight = close; tighten = 0; }
+      for (let i = 0; i < steps; i++) { tighten += (1.6 * 1.6 * (close - tight) - 2 * 1.6 * tighten) * step; tight += tighten * step; }
+      const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
+      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
+      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
+      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
       play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-past / 0.4)) };
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
+      // At a corner or a free kick near the goal, what counts is in front of it.
+      const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
       const want = view.follow
-        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead)),
-           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8)]
+        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
+           height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]
         : [width / 2, height / 2];
       if (cut) { focus = want; pan = [0, 0]; }
       // An operator's hand: it starts and stops gently, and small touches of the ball leave it still.
-      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3, steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
+      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3;
       for (let i = 0; i < steps; i++) {
         focus = focus.map((at, c) => {
           const off = want[c] - at, pull = off * off * off / (off * off + still * still);
@@ -5568,6 +5577,20 @@ window.Pitch3D = (function () {
     return chosen;
   }
 
+  /** From when until when the ball lies ready for a corner, free kick or penalty and is played: [from, to] in ticks. */
+  function setPiecesOf(ticks) {
+    const found = [], kinds = /^(corner_kick|free_kick|penalty)/;
+    let open = null;
+    for (const t of ticks) {
+      for (const a of t.actions || []) {
+        const d = a.details || {};
+        if (open && t.tick > open[0] && (/^(pass|shoot|clear)$/i.test(a.action) && a.result === 'ok' || d.restart_type)) { open[1] = t.tick + 12; open = null; }
+        if (kinds.test(d.restart_type || '')) found.push(open = [t.tick, t.tick + 100]);
+      }
+    }
+    return found;
+  }
+
   /** How fast it runs at a tick, 1 being the speed of the match: slower and slower until the shot. */
   function replayPace(replay, tick) {
     return 0.8 - 0.42 * Math.max(0, Math.min(1, (tick - replay.shot + 12) / 10));
@@ -5744,7 +5767,7 @@ window.Pitch3D = (function () {
     host.append(field, foot);
   }
 
-  window.Broadcast = { goalsOf, replaysOf, replayPace, periodAt, formationOf, caption, changes, dismissals, lineup };
+  window.Broadcast = { goalsOf, replaysOf, replayPace, setPiecesOf, periodAt, formationOf, caption, changes, dismissals, lineup };
 }());
 </script>
 <!-- END broadcast.js -->
@@ -6340,6 +6363,11 @@ function _onPitch(p) {
   return p[0] >= 0 && p[0] <= FIELD_W && p[1] >= 0 && p[1] <= FIELD_H;
 }
 
+// A corner, free kick or penalty: from the moment the ball lies on its spot until a second after it was taken.
+function _isSetPiece(tick) {
+  return _setPieces.some(([from, to]) => tick >= from && tick <= to);
+}
+
 // The crowd is on its feet for some seconds after a goal.
 function _celebrating(tick) {
   for (let i = tick; i > tick - 60; i -= 1) if (_goalTicks.has(i)) return true;
@@ -6409,7 +6437,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _celebrating(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5,
   });
@@ -7680,12 +7708,14 @@ const RESTART_NAMES = {
   dropped_ball: "stop.dropped_ball",
 };
 let _stops = [];
+let _setPieces = [];           // [from, to] for each corner, free kick and penalty, for the camera
 let _stopTimer = 0;
 let _captionUntil = 0;         // substitutions wait for the end of the caption before them
 let _lastStopTick = -1;
 
 function _indexStops(ticks) {
   _stops = [];
+  _setPieces = Broadcast.setPiecesOf(ticks);
   for (const t of ticks) {
     const actions = t.actions || [];
     for (const a of actions) {
