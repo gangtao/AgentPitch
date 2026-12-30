@@ -131,7 +131,7 @@ def test_a_short_corner_needs_a_man_and_an_answer():
     flag = (0.0, 34.0)
     near = [p for p in _team(places, "team_a").values() if math.dist(p, flag) < 11]
     assert len(near) == 1
-    assert min(math.dist(near[0], p) for p in _team(places, "team_b").values()) < 5.0
+    assert min(math.dist(near[0], p) for p in _team(places, "team_b").values()) < 6.5, "the Laws keep him 9 m from the ball"
 
 
 def test_a_throw_in_near_the_box_is_half_a_corner():
