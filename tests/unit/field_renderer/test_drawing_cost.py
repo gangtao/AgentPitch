@@ -107,3 +107,18 @@ def test_places_are_unpacked_once_and_not_kept_for_ever():
 def test_the_officials_are_added_to_ticks_of_both_formats(tick):
     seen = _run(f"(() => {{ const t = {tick}, more = new MatchRecording.FullerTick(t, {{ official_0: [1, 1] }}); return [more.tick, more.player_positions, Object.keys(t.player_positions).length]; }})()")
     assert seen == [5, {"team_a_0": [0.005, 0.002], "team_b_0": [0.003, 0.004], "official_0": [1, 1]}, 2], "and the recording stays as it is"
+
+
+def test_a_long_recording_is_read_in_parts():
+    """The page can draw and answer in between, and gets the same ticks."""
+    quickjs = pytest.importorskip("quickjs")
+    context = quickjs.Context()
+    context.eval("var window = globalThis, pauses = 0, setTimeout = (go) => { pauses++; go(); };" + (STATIC / "recording.js").read_text(encoding="utf-8"))
+    text = RECORDING.replace("\\n", "\n") + "\n" + "\n".join(json.dumps({"tick": n, "ball": [0, 0, 0], "score": [0, 0], "pos": [n, 2, 3, 4], "own": "team_a"}) for n in range(400, 12000))
+    context.set("text", text)
+    context.eval("var whole = new MatchRecording(), parts = new MatchRecording(), count = 0; whole.add(text); parts.take(text).then((n) => { count = n; });")
+    while context.execute_pending_job():
+        pass
+    seen = json.loads(context.eval("JSON.stringify({ pauses, count, same: JSON.stringify(whole.ticks) === JSON.stringify(parts.ticks), lines: [whole.lines, parts.lines, whole.ticks.length] })"))
+    assert seen["same"] and seen["lines"] == [12001, 12001, 12000] and seen["count"] == 12001
+    assert seen["pauses"] >= len(text) // 400000

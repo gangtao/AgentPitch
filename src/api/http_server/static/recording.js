@@ -89,6 +89,18 @@
       this.lines += count;
       return count;
     }
+
+    /** The same for a whole match: a part at a time, so that the page can draw and answer in between. */
+    async take(text) {
+      let count = 0;
+      for (let from = 0; from < text.length;) {
+        const to = text.length - from < 4e5 ? text.length : text.indexOf('\n', from + 2e5) + 1 || text.length;
+        count += this.add(text.slice(from, to));
+        from = to;
+        if (from < text.length) await new Promise((done) => setTimeout(done));
+      }
+      return count;
+    }
   }
 
   Recording.FullerTick = FullerTick;

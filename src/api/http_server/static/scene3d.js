@@ -688,8 +688,8 @@ window.Scene3D = (function () {
   function create() {
     const canvas = document.createElement("canvas");
     let gl = null, ready = null;
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = null; });
-    canvas.addEventListener("webglcontextrestored", () => { ready = null; });
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = building = null; });
+    canvas.addEventListener("webglcontextrestored", () => { ready = building = null; });
     const roll = { at: null, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
     let printed = "", boarded = "", built = "", seated = "";
     const joy = [0, 0, 0, 0];      // home fans, away fans, and where it happened
@@ -697,16 +697,33 @@ window.Scene3D = (function () {
     // Which texture is where
     const UNITS = { uShadow: 0, uPrint: 1, uBoards: 2, uMen: 3, uNoise: 4, uGround: 5, uSeats: 6, uWear: 7, uFar: 8 };
 
-    function program(vertex, fragment) {
-      const made = gl.createProgram();
-      for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source); gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
-        gl.attachShader(made, shader);
+    const SOURCES = {
+      body: [BODY_V, BODY_F], bodyDepth: [BODY_CAST_V, CAST_F], pitch: [THING_V, PITCH_F], thing: [THING_V, THING_F], thingDepth: [THING_CAST_V, CAST_F],
+      sky: [SKY_V, SKY_F], ball: [BALL_V, BALL_F], ballDepth: [BALL_CAST_V, CAST_F], spot: [SPOT_V, SPOT_F], mark: [MARK_V, MARK_F],
+      groundOnce: [ONCE_V, GROUND_F], seatsOnce: [ONCE_V, SEATS_F],
+    };
+    let building = null;
+
+    // Hands all programs to the driver and does not ask for them yet: it builds them side by side while the page goes on.
+    function warm() {
+      if (building || ready) return;
+      gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" });
+      if (!gl || gl.isContextLost()) return;
+      building = Object.entries(SOURCES).map(([name, sources]) => {
+        const made = gl.createProgram(), shaders = sources.map((source, i) => {
+          const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+          gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(made, shader);
+          return shader;
+        });
+        gl.linkProgram(made);
+        return { name, made, shaders };
+      });
+    }
+
+    function program({ made, shaders }) {
+      if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) {
+        throw new Error(shaders.map((shader) => gl.getShaderInfoLog(shader)).join("") + gl.getProgramInfoLog(made));
       }
-      gl.linkProgram(made);
-      if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(made));
       const at = {};
       for (let i = 0; i < gl.getProgramParameter(made, gl.ACTIVE_UNIFORMS); i++) {
         const name = gl.getActiveUniform(made, i).name.replace("[0]", "");
@@ -775,8 +792,10 @@ window.Scene3D = (function () {
     }
 
     function start() {
-      gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" });
-      if (!gl || gl.isContextLost()) return null;
+      warm();
+      if (!building || gl.isContextLost()) return null;
+      const programs = Object.fromEntries(building.map((one) => [one.name, program(one)]));
+      building = null;
       const mesh = bodyMesh(), small = bodyMesh(true), shape_ = castMesh();
       const ball = [], corner = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
       for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) {
@@ -798,10 +817,8 @@ window.Scene3D = (function () {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 512, gl.RED, gl.UNSIGNED_BYTE, dice); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       const wears = (m) => shape([[m.pos, 3], [m.normal, 3], [m.bone, 2, true], [m.weight, 2], [m.kind, 1, true]], m.index);
       return {
-        noise, groundOnce: program(ONCE_V, GROUND_F), seatsOnce: program(ONCE_V, SEATS_F), mark: program(MARK_V, MARK_F),
+        noise, ...programs,
         his: table(UNITS.uMen, gl.RGBA32F, ROW, MEN, 0), seats: [UNITS.uSeats, UNITS.uWear, UNITS.uFar].map((unit) => table(unit, gl.RGBA8, SEATS, 256, 0)),
-        body: program(BODY_V, BODY_F), bodyDepth: program(BODY_CAST_V, CAST_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
-        thingDepth: program(THING_CAST_V, CAST_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_CAST_V, CAST_F), spot: program(SPOT_V, SPOT_F),
         man: wears(mesh), smallMan: wears(small),
         caster: shape([[shape_.pos, 3], [shape_.normal, 3], [shape_.bone, 2, true]], shape_.index),
         sphere: shape([[new Float32Array(ball), 3]]), empty: gl.createVertexArray(), shadow, frame, size,
@@ -1265,7 +1282,7 @@ window.Scene3D = (function () {
       return canvas;
     }
 
-    return { draw };
+    return { draw, warm };
   }
 
   return { create, bodyMesh, skeleton, BONES, LAMPS };

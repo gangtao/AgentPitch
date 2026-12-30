@@ -2621,8 +2621,8 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
       _hidePanel();
       _statsCache = null;
       _visible = false;
-      // Compute stats synchronously from loaded data
-      _statsCache = computeMatchStats(ticks, meta);
+      // Counted when somebody asks for them: it goes through the whole match.
+      const count = () => (_statsCache = _statsCache || computeMatchStats(ticks, meta));
       _showButton('__local__');
       // Re-wire button to show cached data (no fetch needed)
       const btn = document.getElementById('stats-toggle');
@@ -2642,7 +2642,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
               panel.classList.add('stats-fullview');
               const body = _fieldBody();
               if (body) body.style.display = 'none';
-              _renderStats(panel, _statsCache);
+              _renderStats(panel, count());
             }
           }
         };
@@ -3028,6 +3028,18 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
         }
       }
       this.lines += count;
+      return count;
+    }
+
+    /** The same for a whole match: a part at a time, so that the page can draw and answer in between. */
+    async take(text) {
+      let count = 0;
+      for (let from = 0; from < text.length;) {
+        const to = text.length - from < 4e5 ? text.length : text.indexOf('\n', from + 2e5) + 1 || text.length;
+        count += this.add(text.slice(from, to));
+        from = to;
+        if (from < text.length) await new Promise((done) => setTimeout(done));
+      }
       return count;
     }
   }
@@ -5159,8 +5171,8 @@ window.Scene3D = (function () {
   function create() {
     const canvas = document.createElement("canvas");
     let gl = null, ready = null;
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = null; });
-    canvas.addEventListener("webglcontextrestored", () => { ready = null; });
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = building = null; });
+    canvas.addEventListener("webglcontextrestored", () => { ready = building = null; });
     const roll = { at: null, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
     let printed = "", boarded = "", built = "", seated = "";
     const joy = [0, 0, 0, 0];      // home fans, away fans, and where it happened
@@ -5168,16 +5180,33 @@ window.Scene3D = (function () {
     // Which texture is where
     const UNITS = { uShadow: 0, uPrint: 1, uBoards: 2, uMen: 3, uNoise: 4, uGround: 5, uSeats: 6, uWear: 7, uFar: 8 };
 
-    function program(vertex, fragment) {
-      const made = gl.createProgram();
-      for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source); gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
-        gl.attachShader(made, shader);
+    const SOURCES = {
+      body: [BODY_V, BODY_F], bodyDepth: [BODY_CAST_V, CAST_F], pitch: [THING_V, PITCH_F], thing: [THING_V, THING_F], thingDepth: [THING_CAST_V, CAST_F],
+      sky: [SKY_V, SKY_F], ball: [BALL_V, BALL_F], ballDepth: [BALL_CAST_V, CAST_F], spot: [SPOT_V, SPOT_F], mark: [MARK_V, MARK_F],
+      groundOnce: [ONCE_V, GROUND_F], seatsOnce: [ONCE_V, SEATS_F],
+    };
+    let building = null;
+
+    // Hands all programs to the driver and does not ask for them yet: it builds them side by side while the page goes on.
+    function warm() {
+      if (building || ready) return;
+      gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" });
+      if (!gl || gl.isContextLost()) return;
+      building = Object.entries(SOURCES).map(([name, sources]) => {
+        const made = gl.createProgram(), shaders = sources.map((source, i) => {
+          const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+          gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(made, shader);
+          return shader;
+        });
+        gl.linkProgram(made);
+        return { name, made, shaders };
+      });
+    }
+
+    function program({ made, shaders }) {
+      if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) {
+        throw new Error(shaders.map((shader) => gl.getShaderInfoLog(shader)).join("") + gl.getProgramInfoLog(made));
       }
-      gl.linkProgram(made);
-      if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(made));
       const at = {};
       for (let i = 0; i < gl.getProgramParameter(made, gl.ACTIVE_UNIFORMS); i++) {
         const name = gl.getActiveUniform(made, i).name.replace("[0]", "");
@@ -5246,8 +5275,10 @@ window.Scene3D = (function () {
     }
 
     function start() {
-      gl = gl || canvas.getContext("webgl2", { antialias: true, alpha: false, stencil: true, powerPreference: "high-performance" });
-      if (!gl || gl.isContextLost()) return null;
+      warm();
+      if (!building || gl.isContextLost()) return null;
+      const programs = Object.fromEntries(building.map((one) => [one.name, program(one)]));
+      building = null;
       const mesh = bodyMesh(), small = bodyMesh(true), shape_ = castMesh();
       const ball = [], corner = (a, b) => [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
       for (let i = 0; i < 20; i++) for (let j = 0; j < 12; j++) {
@@ -5269,10 +5300,8 @@ window.Scene3D = (function () {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 512, gl.RED, gl.UNSIGNED_BYTE, dice); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       const wears = (m) => shape([[m.pos, 3], [m.normal, 3], [m.bone, 2, true], [m.weight, 2], [m.kind, 1, true]], m.index);
       return {
-        noise, groundOnce: program(ONCE_V, GROUND_F), seatsOnce: program(ONCE_V, SEATS_F), mark: program(MARK_V, MARK_F),
+        noise, ...programs,
         his: table(UNITS.uMen, gl.RGBA32F, ROW, MEN, 0), seats: [UNITS.uSeats, UNITS.uWear, UNITS.uFar].map((unit) => table(unit, gl.RGBA8, SEATS, 256, 0)),
-        body: program(BODY_V, BODY_F), bodyDepth: program(BODY_CAST_V, CAST_F), pitch: program(THING_V, PITCH_F), thing: program(THING_V, THING_F),
-        thingDepth: program(THING_CAST_V, CAST_F), sky: program(SKY_V, SKY_F), ball: program(BALL_V, BALL_F), ballDepth: program(BALL_CAST_V, CAST_F), spot: program(SPOT_V, SPOT_F),
         man: wears(mesh), smallMan: wears(small),
         caster: shape([[shape_.pos, 3], [shape_.normal, 3], [shape_.bone, 2, true]], shape_.index),
         sphere: shape([[new Float32Array(ball), 3]]), empty: gl.createVertexArray(), shadow, frame, size,
@@ -5736,7 +5765,7 @@ window.Scene3D = (function () {
       return canvas;
     }
 
-    return { draw };
+    return { draw, warm };
   }
 
   return { create, bodyMesh, skeleton, BONES, LAMPS };
@@ -6200,7 +6229,7 @@ window.Pitch3D = (function () {
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; }, get quality() { return quality; } };
+    return { render, warm: () => stage.warm(), orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; }, get quality() { return quality; } };
   }
 
 
@@ -7875,8 +7904,16 @@ const CREW = ["official_0", "official_1", "official_2"];
 
 function _crewTargets(t, men, before) {
   const ball = t.ball_position;
-  const mean = (team) => { const own = men.filter(([pid]) => pid.startsWith(team) && _slotRoles[pid] === "GK"); return own.length ? own[0][1][0] : null; };
-  const right = (mean("team_a") ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
+  // One look at everybody: where the keeper of the first team is, and of each team the two farthest to either side.
+  let keeper = null;
+  const ends = { team_a: [-1e9, -1e9, 1e9, 1e9], team_b: [-1e9, -1e9, 1e9, 1e9] };
+  for (const pid in men) {
+    const at = men[pid][0], far = pid.startsWith("team_b") ? ends.team_b : ends.team_a;
+    if (keeper === null && far === ends.team_a && _slotRoles[pid] === "GK") keeper = at;
+    if (at > far[0]) { far[1] = far[0]; far[0] = at; } else if (at > far[1]) far[1] = at;
+    if (at < far[2]) { far[3] = far[2]; far[2] = at; } else if (at < far[3]) far[3] = at;
+  }
+  const right = (keeper ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
   const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
   let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
   // At a foul he goes there, and nearer still when he has a card to show.
@@ -7888,14 +7925,15 @@ function _crewTargets(t, men, before) {
   // Never on top of the ball, and not in anybody's way.
   const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
   if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
-  for (const [, p] of men) {
+  for (const pid in men) {
+    const p = men[pid];
+    if (Math.abs(x - p[0]) > 2.5 || Math.abs(y - p[1]) > 2.5) continue;
     const d = Math.hypot(x - p[0], y - p[1]);
     if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
   }
   const line = (side) => {
     const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
-    const last = men.filter(([pid]) => pid.startsWith(team)).map(([, p]) => deep(p[0])).sort((a, b) => b - a);
-    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, last[1] ?? 0, deep(ball[0])));
+    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, deep(ends[team][side > 0 ? 1 : 3]), deep(ball[0])));
     return side > 0 ? at : FIELD_W - at;
   };
   return { way: attacks, at: [[Math.max(3, Math.min(FIELD_W - 3, x)), Math.max(3, Math.min(FIELD_H - 3, y))], [line(1), -0.9], [line(-1), FIELD_H + 0.9]] };
@@ -7911,7 +7949,7 @@ function _addCrew(from) {
     for (const { details: d } of t.actions || []) {
       if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
-    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, Object.entries(men), _crew.length ? _crew : { way: 1 });
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 });
     if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
     _crew.way = goal.way;
     const places = {};
@@ -7926,10 +7964,12 @@ function _addCrew(from) {
         man.at[j] += man.v[j] * Math.min(passed, 3);
       }
       // He steps out of the way of whoever comes near.
-      if (!k) for (const p of [t.ball_position, ...Object.values(men)]) {
+      const avoid = (p) => {
+        if (Math.abs(man.at[0] - p[0]) > 2.2 || Math.abs(man.at[1] - p[1]) > 2.2) return;
         const d = Math.hypot(man.at[0] - p[0], man.at[1] - p[1]);
         if (d < 2.2) for (const j of [0, 1]) man.at[j] += (man.at[j] - p[j] || 0.1) / Math.max(d, 0.4) * 0.22 * (2.2 - d);
-      }
+      };
+      if (!k) { avoid(t.ball_position); for (const pid in men) avoid(men[pid]); }
       if (k) man.at[1] = to[1];
       places[CREW[k]] = [...man.at];
     });
@@ -7954,6 +7994,7 @@ function _setStage() {
   _addCrew(known);
   const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
+    if (allTicks[i]._players && allTicks[i]._players === allTicks[i - 1]._players) continue;      // the same men, see recording.js
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;
     if (!now || !before || Object.keys(now).length >= Object.keys(before).length) continue;
     for (const pid of Object.keys(before)) if (!now[pid]) leaves.push({ slot: pid, who: _occupant(pid, allTicks[i].tick), idx: i });
@@ -8858,9 +8899,9 @@ function startFromData(meta, ticks) {
   if (loaderScreen) loaderScreen.classList.add('hidden');
 }
 
-function readTicks(text) {
+async function readTicks(text) {
   const recording = new MatchRecording();
-  recording.add(text);
+  await recording.take(text);
   return recording.ticks;
 }
 
@@ -8870,12 +8911,13 @@ async function readBundle(element) {
   element.remove();
   const plain = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   const { meta, recording } = await new Response(plain).json();
-  return { meta, ticks: readTicks(recording) };
+  return { meta, ticks: await readTicks(recording) };
 }
 
 async function bootstrap() {
   const element = document.getElementById('bundled-match');
   if (!element) return;   // the loader screen stays; the file loader calls startFromData()
+  if (_view3D) _pitch3D.warm();
   const pick = document.getElementById('loader-drop-zone');
   pick.style.display = 'none';
   try {
@@ -8950,7 +8992,7 @@ async function loadMatchFromFiles(fileList) {
       readFileText(metaFile),
       eventsFile.name.endsWith('.gz') ? new Response(eventsFile.stream().pipeThrough(new DecompressionStream('gzip'))).text() : readFileText(eventsFile),
     ]);
-    window.startFromData(JSON.parse(metaText), readTicks(eventsText));
+    window.startFromData(JSON.parse(metaText), await readTicks(eventsText));
   } catch (err) {
     showLoaderError(tr('viewer.load_error', { error: err.message }));
   }

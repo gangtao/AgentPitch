@@ -452,7 +452,7 @@ window.Pitch3D = (function () {
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; }, get quality() { return quality; } };
+    return { render, warm: () => stage.warm(), orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; }, get quality() { return quality; } };
   }
 
 
