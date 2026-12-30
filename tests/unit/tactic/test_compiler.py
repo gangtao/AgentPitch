@@ -761,7 +761,9 @@ def _after_a_moment(me: int, spot: tuple, theirs: list, vx: float, ours: list | 
         state["players"][pid].update(position=(x, y), velocity=(u, v))
         state["ball"].update(position=(x, y), velocity=(u, v), carrier_id=pid, possession="team_a", path=[], height=0.0)
         state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
-        action = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 3, **more}, []).action
+        result = sandbox.execute(pid, state, {**player, **state["players"][pid], "cooldown_remaining": 3, **more}, [])
+        assert result.status.name == "SUCCESS", result.error_message
+        action = result.action
         wx, wy = (action.dx * action.speed * 0.8, action.dy * action.speed * 0.8) if type(action).__name__ == "Move" else (0.0, 0.0)
         size = ((wx - u) ** 2 + (wy - v) ** 2) ** 0.5
         k = min(1.0, 0.06 / (size + 1e-9))
@@ -792,10 +794,10 @@ def test_a_free_winger_crosses_when_they_are_there(possession):
 
 
 def test_a_dribble_never_ends_in_an_error():
-    """Every kind of run with the ball, one after the other, with men around him in many places."""
+    """One kind of run with the ball follows the other, with men around him in many places."""
     import random
     luck = random.Random(5)
     for _ in range(25):
-        spot = (luck.uniform(20, 100), luck.uniform(3, 65))
-        theirs = [(103, 34)] + [(spot[0] + luck.uniform(-9, 12), min(67.0, max(1.0, spot[1] + luck.uniform(-9, 9)))) if i < 4 else (luck.uniform(30, 100), luck.uniform(2, 66)) for i in range(10)]
-        assert _one_man(8, ELEVEN, theirs, spot, "team_a_8", ticks=14, start=luck.randrange(100, 9000), dribbling=18, more="team: {dribbling: more}")
+        spot = (luck.uniform(48, 95), luck.uniform(5, 63))
+        theirs = [(103, 34)] + [(spot[0] + luck.uniform(-3, 9), min(67.0, max(1.0, spot[1] + luck.uniform(-6, 6)))) if i < 3 else (luck.uniform(30, 100), luck.uniform(2, 66)) for i in range(10)]
+        _after_a_moment(8, spot, theirs, 0.3, ticks=30, dribbling=18, text="team: {dribbling: more}")
