@@ -36,7 +36,10 @@ MAX_CURVE_SPIN = 60.0            # rad/s at curve = ±1 (about 10 turns per seco
 # How high players play the ball (m, lowest point of the ball).
 # Reach in the air comes from the player's height and jump (issue #131).
 CHEST_SHARE = 0.72               # of body height; above it, use your head
-AERIAL_RANGE = 1.2
+# How far beside him (m) the ball may be: chest and forehead get this far with a
+# lean, and less far the higher he has to jump for it.
+AERIAL_RANGE = 0.75
+AERIAL_RANGE_TOP = 0.5
 CLIMB_RANGE = 1.1                 # so close he is on the other's back
 # Reach to spare (m) at which a player heads the ball at full strength.
 COMFORTABLE_MARGIN = 0.5
@@ -124,7 +127,7 @@ HEADER_DUEL_RADIUS = 2.5
 # ... and there he has the better place in the air: goal-side, facing the ball.
 AERIAL_DEFENCE = 1.25
 # How far a keeper reaches for a high ball, arms up.
-KEEPER_CLAIM = 2.2
+KEEPER_CLAIM = 1.9
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
 BOARD_HEIGHT = 1.0          # metres: a higher ball flies over them
@@ -771,7 +774,7 @@ class Physics3D:
         ball = self._load_ball()
         pitch = self._pitch()
         live = self.gsm.state.players
-        on_pitch = {pid: {**p, "position": live[pid]["position"]}
+        on_pitch = {pid: {**p, "position": live[pid]["position"], "velocity": live[pid]["velocity"]}
                     for pid, p in snap["players"].items()}
 
         keeper = self._keeper_facing(ball, pitch, on_pitch)
@@ -945,7 +948,8 @@ class Physics3D:
         for pid, p in on_pitch.items():
             if pid in excluded:
                 continue
-            px, py = p["position"]
+            # `position` is where he is at the end of the tick: on the way there he moves, as the ball does.
+            (px, py), (vx, vy) = p["position"], p["velocity"]
             keeper = p["role"] == "GK"
             blocks = self._is_shot and p["team"] != self.are._last_touching_team
             low = max(ground, BLOCK_RANGE) if blocks else ground
@@ -955,8 +959,9 @@ class Physics3D:
                 continue
             best = None
             for i, b in enumerate(path):
-                d = math.hypot(b.x - px, b.y - py)
-                limit = (KEEPER_CLAIM if b.z > chest else hands) if keeper else (AERIAL_RANGE if b.z > chest else low)
+                left = 1.0 - i / max(1, len(path) - 1)
+                d = math.hypot(b.x - px + left * vx, b.y - py + left * vy)
+                limit = (KEEPER_CLAIM if b.z > chest else hands) if keeper else self.reaches_aside(b.z, chest, highest, low)
                 if d > limit or b.z > highest:
                     continue
                 if best is None or d < best[1] - 1e-9:
@@ -965,6 +970,15 @@ class Physics3D:
                 found.append(best)
         found.sort()
         return found
+
+    @staticmethod
+    def reaches_aside(height: float, chest: float, highest: float, low: float) -> float:
+        """How far beside him a ball at this height may be: a leg gets further than a chest, a chest further than a jump."""
+        if height <= 0.3:
+            return low
+        if height <= chest:
+            return low + (AERIAL_RANGE - low) * (height - 0.3) / max(0.1, chest - 0.3)
+        return AERIAL_RANGE + (AERIAL_RANGE_TOP - AERIAL_RANGE) * min(1.0, (height - chest) / max(0.1, highest - chest))
 
     def _alertness(self, tick: int, player: dict) -> float:
         """Share of a player's skill that counts this soon after the touch.
