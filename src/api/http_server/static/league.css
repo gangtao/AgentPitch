@@ -36,8 +36,6 @@
 .league-detail-header { padding: 18px 0 14px; }
 .league-detail-title { font: 600 18px var(--font-disp); margin-bottom: 8px; }
 .league-detail-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
-.league-result-banner { padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--ok); background: var(--panel); margin-bottom: 8px; }
-.league-champion-text { font-size: 14px; font-weight: 600; }
 .league-section-heading { font: 600 15px var(--font-disp); color: var(--ink); margin: 20px 0 8px; }
 
 /* Table */
@@ -57,7 +55,7 @@
 .league-matchday-status { font-size: 13px; color: var(--ink-dim); }
 .league-matchday[data-status="running"] .league-matchday-status { color: var(--warn); }
 .league-matchday-matches { padding: 2px 14px 10px; }
-.league-match-row { display: grid; grid-template-columns: 1fr 60px 1fr 70px; align-items: center; gap: 12px; font-size: 13px; padding: 5px 0; color: var(--ink-dim); }
+.league-match-row { display: grid; grid-template-columns: 1fr 10px 60px 10px 1fr 70px; align-items: center; gap: 12px; font-size: 13px; padding: 5px 0; color: var(--ink-dim); }
 .league-match-row[data-status="complete"] { color: var(--ink); }
 .league-match-team.is-a { text-align: right; }
 .league-match-row[data-result="team_a"] .is-a, .league-match-row[data-result="team_b"] .is-b { font-weight: 700; }
@@ -85,5 +83,9 @@
   .league-standings-table th, .league-standings-table td { padding: 8px 5px; }
   .league-standings-table th:nth-child(7), .league-standings-table td:nth-child(7),
   .league-standings-table th:nth-child(8), .league-standings-table td:nth-child(8) { display: none; }
-  .league-match-row { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr) 46px; gap: 8px; }
+  .league-match-row { grid-template-columns: minmax(0, 1fr) 8px 34px 8px minmax(0, 1fr) 46px; gap: 8px; }
 }
+
+#league-result-banner { margin: 16px 0 6px; }
+.league-match-row .kit { width: 100%; height: 16px; }
+.league-team-name .kit, .league-team-checkbox .kit { display: inline-block; height: 16px; margin-right: 10px; vertical-align: -3px; }

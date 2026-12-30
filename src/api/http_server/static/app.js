@@ -468,11 +468,13 @@ try {
   if (NAMES.includes(saved)) _names = saved;
 } catch { /* private mode */ }
 try { _replaysOn = localStorage.getItem("agentpitch.replays") !== "off"; } catch { /* private mode */ }
-let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom
+let _radar = true, _radarAt = null;      // open or folded, and where: null is at the bottom, or where a phone held sideways has room
+const _sideways = window.matchMedia("(orientation: landscape) and (max-height: 500px)");
+const _radarPlace = () => _radarAt || (_sideways.matches ? [1, 0] : null);
 try {
   // On a phone the map hides too much of the pitch, so it starts folded there.
   const saved = localStorage.getItem("agentpitch.radar");
-  _radar = saved ? saved !== "off" : window.innerWidth > 760;
+  _radar = saved ? saved !== "off" : Math.min(window.innerWidth, window.innerHeight) > 500 && window.innerWidth > 760;
   const at = JSON.parse(localStorage.getItem("agentpitch.radar-at"));
   if (Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) _radarAt = at;
 } catch { /* private mode */ }
@@ -563,7 +565,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
   const dx = e.clientX - _drag[0], dy = e.clientY - _drag[1];
   _dragged += Math.abs(dx) + Math.abs(dy);
-  if (_grip) _radarAt = _pitch3D.radarMove(_radarAt, dx, dy);
+  if (_grip) _radarAt = _pitch3D.radarMove(_radarPlace(), dx, dy);
   else _pitch3D.orbit(dx, dy);
   _drag = [e.clientX, e.clientY];
   _repaint3D();
@@ -664,7 +666,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarAt, folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
+    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] },
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
@@ -680,7 +682,7 @@ _setNames(_names);
 try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
-function _setFeedCollapsed(collapsed) {
+function _setFeedCollapsed(collapsed, keep = !_sideways.matches) {
   const sidebar = document.getElementById("event-log-sidebar");
   const btn = document.getElementById("event-feed-toggle");
   if (!sidebar || !btn) return;
@@ -689,13 +691,23 @@ function _setFeedCollapsed(collapsed) {
   btn.setAttribute("aria-expanded", String(!collapsed));
   btn.title = tr(collapsed ? "match.feed_show" : "match.feed_hide");
   btn.setAttribute("aria-label", btn.title);
+  if (!collapsed) eventList.querySelector(".evt.proximity")?.scrollIntoView({ block: "center" });
+  if (!keep) return;
   try { localStorage.setItem("ap:event-feed-collapsed", collapsed ? "1" : "0"); } catch { /* private mode */ }
 }
 function _toggleFeed() {
   _setFeedCollapsed(!document.getElementById("event-log-sidebar")?.classList.contains("collapsed"));
 }
 document.getElementById("event-feed-toggle")?.addEventListener("click", _toggleFeed);
-try { if (localStorage.getItem("ap:event-feed-collapsed") === "1") _setFeedCollapsed(true); } catch { /* private mode */ }
+document.getElementById("feed-open").addEventListener("click", _toggleFeed);
+// On a phone held sideways the picture has the whole screen, and the list opens over it when somebody asks.
+function _placeFeed() {
+  let folded = _sideways.matches;
+  try { folded ||= localStorage.getItem("ap:event-feed-collapsed") === "1"; } catch { /* private mode */ }
+  _setFeedCollapsed(folded, false);
+}
+_sideways.addEventListener("change", _placeFeed);
+_placeFeed();
 
 // Seek to a REAL tick number.
 function seekToTick(realTick) {
@@ -716,6 +728,7 @@ function seekToTick(realTick) {
     if (idx === undefined) return;
   }
   currentTick = resolvedTick;
+  _reveal(currentTick);
   _syncFxQueue(currentTick);
   paintTick(idx);
   _showTick();
@@ -981,6 +994,13 @@ function _nextTick(clips, tick, roaming) {
 // ── End of level of detail ──────────────────────────────────────────
 
 let _level = "all";
+// Nobody is told what has not happened yet: list, timeline and report know the match up to the farthest moment somebody
+// has watched. Whoever wants to know more switches it on.
+let _known = 0;
+let _ahead = false;
+try { _ahead = localStorage.getItem("agentpitch.ahead") === "on"; } catch { /* private mode */ }
+const _seenAll = () => lastRealTick > 0 && _known >= lastRealTick && !_following;
+const _tellAll = () => _ahead || _seenAll();
 let _clips = [];
 let _roaming = false;
 const levelPill = document.getElementById("level-pill");
@@ -991,20 +1011,29 @@ function _inClip(tick) { return _clips.some(([from, to]) => tick >= from && tick
 function _applyLevel(level) {
   _level = level;
   _clips = _clipsFor(_eventRows, level, firstRealTick, lastRealTick);
-  for (const b of levelPill.querySelectorAll("button")) {
-    const on = b.dataset.level === level, parts = _clipsFor(_eventRows, b.dataset.level, firstRealTick, lastRealTick);
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-pressed", String(on));
-    b.disabled = b.dataset.level !== "all" && allTicks.length > 0 && parts.length === 0;
-    const ticks = b.dataset.level === "all" ? lastRealTick - firstRealTick : parts.reduce((n, [from, to]) => n + to - from, 0);
-    const help = tr(`match.level_help.${b.dataset.level}`);
-    b.title = b.disabled ? tr("match.level_none") : ticks > 0 ? tr("match.level_length", { help, time: _formatMMSS(ticks) }) : help;
-  }
+  _levelButtons();
   renderEventRows();
   renderScrubMarkers();
 }
 
+// How long a level takes, or that it has nothing, would say how many goals there will be.
+function _levelButtons() {
+  for (const b of levelPill.querySelectorAll("button")) {
+    const on = b.dataset.level === _level, parts = _clipsFor(_eventRows, b.dataset.level, firstRealTick, lastRealTick);
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.disabled = _tellAll() && b.dataset.level !== "all" && allTicks.length > 0 && parts.length === 0;
+    const ticks = b.dataset.level === "all" ? lastRealTick - firstRealTick : parts.reduce((n, [from, to]) => n + to - from, 0);
+    const help = tr(`match.level_help.${b.dataset.level}`);
+    b.title = b.disabled ? tr("match.level_none") : _tellAll() && ticks > 0 ? tr("match.level_length", { help, time: _formatMMSS(ticks) }) : help;
+  }
+}
+
 function _setLevel(level) {
+  if (level !== "all" && allTicks.length && !_clipsFor(_eventRows, level, firstRealTick, lastRealTick).length) {
+    _showCaption({ what: tr("match.level_none") }, STOP_SHOW_MS);
+    return;
+  }
   _applyLevel(level);
   _roaming = false;
   if (_clips.length > 0 && !_inClip(currentTick)) seekToTick((_clips.find(([from]) => from > currentTick) || _clips[0])[0]);
@@ -1070,6 +1099,7 @@ function loop(ts) {
         _showBreak("full_time", lastRealTick);
         playing = false;
         playPauseBtn.textContent = "▶";
+        _wakeControls();
       } else {
         const from = currentTick;
         seekToTick(next);
@@ -1234,17 +1264,19 @@ const KEYS = {
   Minus: () => _nextSpeed(-1), Equal: () => _nextSpeed(1),
   Digit1: _camera(0), Digit2: _camera(1), Digit3: _camera(2), Digit4: _camera(3),
   KeyV: () => _setView(!_view3D), KeyM: _in3D(() => _setRadar(!_radar)), KeyN: _in3D(_nextNames), KeyR: _in3D(() => _setReplays(!_replaysOn)),
-  KeyE: _toggleFeed, KeyL: () => lineupButton.click(), KeyS: () => document.getElementById("stats-toggle").click(),
-  KeyF: () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else canvas.closest(".pitch-wrap").requestFullscreen?.().catch(() => { /* not allowed here */ });
-  },
+  KeyA: () => { if (!aheadButton.hidden) _setAhead(!_ahead); }, KeyE: _toggleFeed, KeyL: () => lineupButton.click(), KeyS: () => document.getElementById("stats-toggle").click(),
+  KeyF: _fullScreen,
 };
+
+function _fullScreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else canvas.closest(".pitch-wrap").requestFullscreen?.().catch(() => { /* not allowed here */ });
+}
 
 // A small list of the keys, over the picture.
 const keysHelp = document.getElementById("keys-help"), keysButton = document.getElementById("keys-toggle");
 const KEY_LIST = [["Space", "play"], ["← →", "five"], [", .", "tick"], ["[ ]", "event"], ["− +", "speed"], ["1 2 3 4", "camera"], ["V", "view"], ["F", "full"],
-  ["S", "stats"], ["L", "lineup"], ["E", "feed"], ["M", "map"], ["N", "names"], ["R", "replays"], ["?", "help"]];
+  ["S", "stats"], ["L", "lineup"], ["E", "feed"], ["A", "ahead"], ["M", "map"], ["N", "names"], ["R", "replays"], ["?", "help"]];
 function _toggleKeys() {
   if (keysHelp.hidden) {
     const title = document.createElement("h2"), list = document.createElement("dl");
@@ -1613,7 +1645,7 @@ function ingestRosters(teams) {
 function _strategyText(s) {
   if (!s || !s.name || s.name === "unknown") return "";
   const byHand = !s.model || s.provider === "pack" || ["unknown", "hand-written", "baseline"].includes(s.model) || s.name.includes(s.model);
-  const name = Lang.strategy(s.name).name || Lang.text(s.name);
+  const name = Lang.strategy(s.name).name || s.title || Lang.text(s.name);
   return byHand ? name : `${name} · ${s.model}`;
 }
 
@@ -1954,19 +1986,47 @@ function _settleShots(rows) {
   return rows;
 }
 
-const _feedRows = [];        // { tick, el } of what is in the list, in order
+// Rows of the list and marks of the timeline, { tick, el } in order; those after _known wait hidden.
+const _feedRows = [], _marks = [];
+let _shownRows = 0, _shownMarks = 0;
+const aheadButton = document.getElementById("ahead-toggle");
+
+/** The match is known up to `tick`: shows what has happened by then. */
+function _reveal(tick) {
+  const before = _seenAll();
+  _known = Math.max(_known, tick);
+  const until = _tellAll() ? Infinity : _known;
+  while (_shownRows < _feedRows.length && _feedRows[_shownRows].tick <= until) _feedRows[_shownRows++].el.hidden = false;
+  while (_shownMarks < _marks.length && _marks[_shownMarks].tick <= until) _marks[_shownMarks++].el.removeAttribute("hidden");      // drawings know no .hidden
+  const none = eventList.querySelector(".placeholder");
+  if (none) {
+    none.hidden = _shownRows > 0;
+    none.textContent = tr(_tellAll() ? "match.nothing" : "match.none_yet");
+  }
+  if (before === _seenAll()) return;
+  _levelButtons();
+  aheadButton.hidden = _seenAll();
+}
+
+function _setAhead(on) {
+  _ahead = on;
+  aheadButton.setAttribute("aria-pressed", String(on));
+  aheadButton.querySelector("span").textContent = tr(on ? "match.ahead_on" : "match.ahead_off");
+  aheadButton.querySelector("b").textContent = tr(on ? "match.ahead_hide" : "match.ahead_show");
+  aheadButton.hidden = _seenAll();
+  try { localStorage.setItem("agentpitch.ahead", on ? "on" : "off"); } catch { /* private mode */ }
+  if (allTicks.length) { _applyLevel(_level); seekToTick(currentTick); }
+}
+aheadButton.addEventListener("click", () => _setAhead(!_ahead));
+
 function renderEventRows() {
   eventList.replaceChildren();
-  _feedRows.length = 0;
+  _feedRows.length = _shownRows = 0;
   _nearRow = null;
   const visible = _eventRows.filter(_filterRow);
-  if (visible.length === 0) {
-    const placeholder = document.createElement("div");
-    placeholder.className = "evt placeholder";
-    placeholder.textContent = tr("match.nothing");
-    eventList.appendChild(placeholder);
-    return;
-  }
+  const placeholder = document.createElement("div");
+  placeholder.className = "evt placeholder";
+  eventList.appendChild(placeholder);
   const score = { team_a: 0, team_b: 0 }, after = new Map();
   for (const g of _goals) { score[g.team]++; after.set(g.tick, { ...g, score: `${score.team_a}–${score.team_b}` }); }
   for (const ev of visible) {
@@ -2002,15 +2062,17 @@ function renderEventRows() {
         detail: { tick: ev.tick, team: ev.team }
       }));
     });
+    row.hidden = true;
     eventList.appendChild(row);
     _feedRows.push({ tick: ev.tick, el: row });
   }
+  _reveal(_known);
 }
 
 // Up and down go from event to event, as a click on them does.
 eventList.addEventListener("keydown", (e) => {
   const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
-  const rows = step ? [...eventList.querySelectorAll(".evt[data-tick]")] : [];
+  const rows = step ? [...eventList.querySelectorAll(".evt[data-tick]:not([hidden])")] : [];
   if (rows.length === 0) return;
   e.preventDefault();
   const at = rows.indexOf(eventList.querySelector(".evt.selected") || eventList.querySelector(".evt.proximity"));
@@ -2043,13 +2105,14 @@ feedPills.addEventListener("click", (e) => {
   seekToTick(currentTick);
 });
 _setFeed(_feed);
+_setAhead(_ahead);
 
 let _nearRow = null;
 window.addEventListener("renderer:tickChanged", (e) => {
   const t = e.detail.tick;
-  if (_feedRows.length === 0) return;
+  if (_shownRows === 0) return;
   // The list is in order: halve it until the nearest is left.
-  let from = 0, to = _feedRows.length - 1;
+  let from = 0, to = _shownRows - 1;
   while (from < to) { const mid = (from + to) >> 1; if (_feedRows[mid].tick < t) from = mid + 1; else to = mid; }
   if (from > 0 && t - _feedRows[from - 1].tick < _feedRows[from].tick - t) from--;
   const closest = _feedRows[from].el;
@@ -2251,9 +2314,11 @@ function _figureRows(tick, short) {
   ].filter(([, , always]) => always || !short).map(([key, row]) => ({ label: tr(`stats.${key}`), ...row }));
 }
 
+const _ticksUntil = (tick) => (tick >= lastRealTick ? allTicks : allTicks.slice(0, allTicks.findLastIndex((t) => t.tick <= tick) + 1));
+
 /** Every shot until a tick, with what to say about it. */
 function _shotsUntil(tick) {
-  return MatchReport.shotsOf(allTicks, FIELD_W, FIELD_H).filter((s) => s.tick <= tick).map((s) => {
+  return MatchReport.shotsOf(_ticksUntil(tick), FIELD_W, FIELD_H).map((s) => {
     const who = _playerNames[_occupant(s.by, s.tick)] || _teamName(s.team), xg = s.xg === null ? "" : tr("report.chance", { n: Math.round(100 * s.xg) });
     return { ...s, text: [`${_matchMinute(s.tick)} ${who}`, tr(`report.shot.${s.end}`), xg].filter(Boolean).join(tr("list.comma")), go: () => _watchFrom(s.tick - 50) };
   });
@@ -2280,6 +2345,8 @@ function _showBreak(kind, tick) {
     breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
     breakNotice.querySelector(`.scorers.${side}`).textContent = _scorers(team, tick);
   }
+  const kicks = kind === "full_time" && _shootout();
+  breakNotice.querySelector(".after").replaceChildren(...(kicks ? [MatchReport.shootout(kicks)] : []));
   breakNotice.querySelector(".sums").replaceChildren(MatchReport.figures(_figureRows(tick, true)));
   breakNotice.querySelector(".map").replaceChildren(MatchReport.shotMap(_shotsUntil(tick), [FIELD_W, FIELD_H]));
   breakNotice.querySelector(".report-actions").replaceChildren(...(kind !== "full_time" ? [] : [
@@ -2302,6 +2369,7 @@ window.addEventListener("renderer:tickChanged", () => {
 // What the Statistics button opens, and the first thing to look at after the final whistle.
 function _watchFrom(tick) {
   const stats = document.getElementById("stats-toggle");
+  _resume = false;
   if (stats.classList.contains("active")) stats.click();
   _goTo(Math.max(firstRealTick, tick));
   if (!playing) playPauseBtn.click();
@@ -2312,35 +2380,75 @@ function _watchGoals() {
   _watchFrom(_clips.length ? _clips[0][0] : firstRealTick);
 }
 
+// The report stands at the moment on the screen. Of a match that is over it can also show the whole.
+let _whole = false;
+const _reportTick = () => (_whole ? lastRealTick : currentTick);
+function _reportWhole(on) {
+  _whole = on;
+  window.matchStats.refresh();
+  document.getElementById("match-stats-panel").scrollTop = 0;
+}
+
+/** The figures of every player for the tables below the report, see match-count.js. */
+window.matchFigures = () => (allTicks.length ? computeMatchStats(_ticksUntil(_reportTick()), { teams: _teams || {}, match_id: _matchId }) : null);
+
+// The match rests while somebody reads, and goes on where it was.
+let _resume = false;
+window.addEventListener("matchStats:toggled", ({ detail: { open } }) => {
+  if (open) {
+    _resume = playing;
+    _whole = _seenAll() && !_cutOff;
+  }
+  if (open ? playing : _resume && !playing) playPauseBtn.click();
+});
+
+// How it ended when 90 minutes were not enough: { decided_by, shootout } as in meta.json.
+let _ending = null;
+
+/** The penalties as MatchReport.shootout() wants them, or null. */
+function _shootout() {
+  const s = _ending?.shootout;
+  if (!s) return null;
+  return {
+    said: tr("report.shootout", { team: _teamName(s.winner), score: s.winner === "team_a" ? `${s.team_a}–${s.team_b}` : `${s.team_b}–${s.team_a}` }),
+    teams: ["team_a", "team_b"].map((team) => ({ name: _teamName(team), side: team === "team_a" ? "a" : "b", goals: s[team],
+      kicks: (s.kicks || []).filter((k) => k.team === team).map((k) => ({ scored: k.scored,
+        text: tr(k.scored ? "report.kick_in" : "report.kick_out", { who: _playerNames[_occupant(k.taker_id, lastRealTick)] || _teamName(team) }) })) })),
+  };
+}
+
 /** Fills the page: result, goals, pressure, shots, figures and the best man. match-stats.js puts the players below. */
 window.matchReport = function matchReport(host) {
   if (!allTicks.length) return;
-  const total = Math.max(_totalTicks || 0, lastRealTick + 1), last = allTicks[allTicks.length - 1], score = last.score || { team_a: 0, team_b: 0 };
-  const men = MatchReport.menOf(allTicks, last.tick, _occupant), best = MatchReport.bestOf(men, score);
+  const total = Math.max(_totalTicks || 0, lastRealTick + 1), now = _reportTick(), ticks = _ticksUntil(now), score = ticks.at(-1)?.score || { team_a: 0, team_b: 0 };
+  const men = MatchReport.menOf(ticks, now, _occupant), best = MatchReport.bestOf(men, score);
   const half = _phaseTransitions.find((t) => t.new_phase === "half_time"), minutes = _totalTicks ? Math.round(total / _totalTicks * 90) : 90;
   const count = { team_a: 0, team_b: 0 };
-  const goals = _goals.map((g) => {
+  const goals = _goals.filter((g) => g.tick <= now).map((g) => {
     count[g.team]++;
     const minute = _matchMinute(g.tick), name = _playerNames[g.scorer] || _playerLabels[g.scorer] || _teamName(g.team);
     const more = g.own ? tr("report.own") : g.penalty ? tr("report.penalty") : g.assist ? tr("goal.assist", { who: _playerNames[g.assist] || _playerLabels[g.assist] }) : "";
     return { ...g, minute, name, more, score: `${count.team_a}–${count.team_b}`, go: () => _watchFrom(g.tick - LEAD_IN.goal) };
   });
-  const reds = _stops.filter((s) => s.sentOff).map((s) => ({ kind: "red", tick: s.tick, team: String(s.slot).slice(0, 6), name: _man(s.who, String(s.slot).slice(0, 6)).name }));
+  const reds = _stops.filter((s) => s.sentOff && s.tick <= now).map((s) => ({ kind: "red", tick: s.tick, team: String(s.slot).slice(0, 6), name: _man(s.who, String(s.slot).slice(0, 6)).name }));
   const share = (n) => `${Math.round(100 * n)}%`;
   MatchReport.page(host, {
-    title: [tr("bug.full_time"), _matchTitle(_matchId) === _matchId ? "" : _matchTitle(_matchId)].filter(Boolean).join(tr("list.comma")),
+    shootout: _whole ? _shootout() : null,
+    title: [_whole ? tr(_ending?.decided_by && _ending.decided_by !== "regulation" ? "report.after_extra_time" : "bug.full_time") : tr("report.until", { minute: _matchMinute(now) }), _matchTitle(_matchId) === _matchId ? "" : _matchTitle(_matchId)].filter(Boolean).join(tr("list.comma")),
     teams: ["team_a", "team_b"].map((team) => ({ name: _teamName(team), goals: score[team] })), goals,
-    pressure: MatchReport.pressure(MatchReport.pressureOf(allTicks, _phaseTransitions, FIELD_W, total, 45), {
+    pressure: MatchReport.pressure(MatchReport.pressureOf(ticks, _phaseTransitions, FIELD_W, total, 45), {
+      until: _whole ? Infinity : now,
       half: half ? half.tick / total : null, go: _watchFrom,
       axis: Array.from({ length: Math.floor(minutes / 15) + 1 }, (_, i) => ({ at: i * 15 / minutes, text: `${i * 15}'` })),
       text: (p) => tr("report.pressure_at", { from: _matchMinute(p.from), to: _matchMinute(p.to - 1), a: _teamName("team_a"), b: _teamName("team_b"), n: share(p.team_a), m: share(p.team_b) }),
       marks: [...goals.map((g) => ({ ...g, kind: "goal" })), ...reds].map((m) => ({ at: m.tick / total, team: m.team, kind: m.kind,
         text: `${_matchMinute(m.tick)} ${m.name}${m.score ? ` ${m.score}` : ""}`, go: () => _watchFrom(m.tick - LEAD_IN[m.kind]) })),
     }),
-    shots: _shotsUntil(last.tick), field: [FIELD_W, FIELD_H], rows: _figureRows(last.tick),
-    best: best && { man: _man(best, men[best].team), team: _teamName(men[best].team), deeds: MatchReport.deedsOf(men[best]).map(([key, values]) => tr(key, values)) },
-    words: Object.fromEntries(["watch", "pressure", "pressure_note", "shots", "goal", "saved", "off", "blocked", "size", "figures", "best"].map((key) => [key, tr(`report.${key}`)])),
-    actions: [...(goals.length ? [{ text: tr("report.goals_again"), go: _watchGoals, first: true }] : []), { text: tr("report.from_start"), go: () => _watchFrom(firstRealTick) }],
+    shots: _shotsUntil(now), field: [FIELD_W, FIELD_H], rows: _figureRows(now),
+    best: best && MatchReport.deedsOf(men[best]).length > 0 && { man: _man(best, men[best].team), team: _teamName(men[best].team), deeds: MatchReport.deedsOf(men[best]).map(([key, values]) => tr(key, values)) },
+    words: Object.fromEntries(["watch", "pressure", "pressure_note", "shots", "goal", "saved", "off", "blocked", "size", "figures", "best"].map((key) => [key, tr(`report.${key}`)]).concat(_whole ? [] : [["best", tr("report.best_so_far")]])),
+    actions: [...(_whole && goals.length ? [{ text: tr("report.goals_again"), go: _watchGoals, first: true }] : []),
+      ...(_following || _cutOff || currentTick >= lastRealTick ? [] : [{ text: _whole ? tr("report.only_until", { minute: _matchMinute(currentTick) }) : tr("report.whole"), go: () => _reportWhole(!_whole) }]), { text: tr("report.from_start"), go: () => _watchFrom(firstRealTick) }],
   });
 };
 
@@ -2422,6 +2530,20 @@ function _wakeControls() {
 }
 for (const kind of ["pointermove", "pointerdown", "focusin"]) pitchWrap.addEventListener(kind, _wakeControls);
 
+// A phone has room for the play button and the timeline; the rest waits behind one button.
+const moreButton = document.getElementById("more-toggle");
+function _showMore(on) {
+  pitchWrap.classList.toggle("more", on);
+  moreButton.setAttribute("aria-expanded", String(on));
+}
+moreButton.addEventListener("click", () => _showMore(!pitchWrap.classList.contains("more")));
+canvas.addEventListener("pointerdown", () => { if (_sideways.matches) _showMore(false); });
+for (const button of [lineupButton, document.getElementById("stats-toggle")]) button.addEventListener("click", () => _showMore(false));
+
+const fullButton = document.getElementById("full-toggle");
+document.getElementById("full-pill").hidden = !document.fullscreenEnabled;
+fullButton.addEventListener("click", _fullScreen);
+
 // ── Marks on the timeline ───────────────────────────────────────────
 // Goals and cards of the home team above the bar, of the away team below it, and half-time.
 const BALL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#fff" stroke="#000" stroke-width="1.2"/>'
@@ -2442,7 +2564,7 @@ const LEAD_IN = { goal: 50, yellow: 30, red: 30 };      // ticks: a click on a m
 
 /** Behind the timeline: who was near the other goal, minute by minute, the home team above it. */
 let _pressure = { ticks: 0, parts: [] };
-function _pressureStrip() {
+function _pressureStrip(known) {
   const NS = "http://www.w3.org/2000/svg", total = Math.max(_totalTicks || 0, lastRealTick + 1);
   if (_pressure.ticks !== allTicks.length) _pressure = { ticks: allTicks.length, parts: MatchReport.pressureOf(allTicks, _phaseTransitions, FIELD_W, total, 90) };
   const pic = document.createElementNS(NS, "svg");
@@ -2455,7 +2577,7 @@ function _pressureStrip() {
       if (part[team] < 0.05) continue;
       const bar = document.createElementNS(NS, "rect"), h = 14 * Math.min(1, part[team] * 1.2);
       for (const [key, value] of Object.entries({ class: cls, x: i + 0.1, width: 0.8, y: team === "team_a" ? 18 - h : 22, height: h })) bar.setAttribute(key, value);
-      pic.append(bar);
+      pic.append(known(bar, part.to));
     }
   });
   return pic;
@@ -2476,6 +2598,8 @@ scrub.addEventListener("pointerleave", () => { scrubTime.hidden = true; });
 
 function renderScrubMarkers() {
   scrubMarkers.innerHTML = "";
+  _marks.length = _shownMarks = 0;
+  const known = (el, tick) => { el.setAttribute("hidden", ""); _marks.push({ tick, el }); return el; };
   for (const [side, name] of [["a", teamAName], ["b", teamBName]]) document.querySelector(`#scrub-teams .${side}`).textContent = name.textContent;
   const span = lastRealTick - firstRealTick || 1;
   const put = (el, cls, tick) => {
@@ -2484,9 +2608,9 @@ function renderScrubMarkers() {
     scrubMarkers.appendChild(el);
     return el;
   };
-  scrubMarkers.append(_pressureStrip());
+  scrubMarkers.append(_pressureStrip(known));
   for (const [from, to] of _clips) {
-    put(document.createElement("div"), "part", from).style.width = `max(2px, ${((to - from) / span) * 100}%)`;
+    known(put(document.createElement("div"), "part", from), from).style.width = `max(2px, ${((to - from) / span) * 100}%)`;
   }
   const half = _phaseTransitions.find((t) => t.new_phase === "half_time");
   if (half) put(document.createElement("div"), "half", half.tick);
@@ -2496,7 +2620,7 @@ function renderScrubMarkers() {
     const kind = ev.cls === "ev-goal" ? "goal" : ev.card;
     if (!kind) continue;
     const team = kind === "goal" ? ev.team : ev.cardTeam;
-    const m = put(document.createElement("button"), `${kind} ${team === "team_a" ? "a" : "b"}`, ev.tick);
+    const m = known(put(document.createElement("button"), `${kind} ${team === "team_a" ? "a" : "b"}`, ev.tick), ev.tick);
     m.type = "button";
     m.tabIndex = -1;                    // the event feed has the same moments for the keyboard
     if (kind === "goal") m.innerHTML = BALL_ICON;
@@ -2511,6 +2635,8 @@ function renderScrubMarkers() {
     m.addEventListener("click", () => _goTo(Math.max(firstRealTick, ev.tick - LEAD_IN[kind])));
   }
   scrubMarkers.appendChild(tip);
+  _marks.sort((a, b) => a.tick - b.tick);
+  _reveal(_known);
 }
 // ── End of the marks on the timeline ───────────────────────────────
 
@@ -2614,13 +2740,13 @@ function _showState(key) { document.getElementById("match-state").textContent = 
 
 // The rest of a match that is being played. The viewer may be anywhere in it: playback,
 // place and feed stay as they are, only the end of the timeline moves.
-let _following = false;
+let _following = false, _cutOff = false;        // … or it broke off
 
 async function _follow(matchId, recording, more) {
   const myGen = window._pollGen;
   const id = encodeURIComponent(matchId);
-  document.getElementById("stats-toggle").disabled = true;
   _following = true;
+  let over = false;
   for (let silent = 0; silent < 3;) {
     await new Promise((r) => setTimeout(r, 1000));
     if (window._pollGen !== myGen) return;
@@ -2639,13 +2765,16 @@ async function _follow(matchId, recording, more) {
       seekToTick(currentTick);
     }
     if (meta) {
-      document.getElementById("stats-toggle").disabled = false;
+      over = true;
       break;
     }
     silent = grown || state === "running" ? 0 : silent + 1;
   }
   _following = false;
-  _showState(document.getElementById("stats-toggle").disabled ? "match.cut_off" : null);
+  _cutOff = !over;
+  _showState(over ? null : "match.cut_off");
+  _reveal(_known);
+  _levelButtons();
 }
 
 // Timeline and events of the ticks read so far; `meta` is there when the match is over.
@@ -2655,6 +2784,7 @@ function _indexTicks(recording, meta) {
   for (let i = realTickToIdx.size; i < allTicks.length; i++) realTickToIdx.set(allTicks[i].tick, i);
   firstRealTick = allTicks[0].tick;
   lastRealTick = Math.max(allTicks[allTicks.length - 1].tick, meta?.final_tick ?? 0);
+  _ending = meta;
   scrub.min = firstRealTick;
   scrub.max = lastRealTick;
   _phaseTransitions = meta?.phase_transitions || recording.phases;
@@ -2699,10 +2829,6 @@ async function bootstrap() {
       matchTitle.textContent = _matchTitle(_matchId);
       matchTitle.title = _matchId;
       _showState(meta.final_score ? null : "match.live");
-      if (meta.final_score) {
-        scoreTeamA.textContent = meta.final_score.team_a;
-        scoreTeamB.textContent = meta.final_score.team_b;
-      }
       _setTeamDisplayNames(meta.teams);
       ingestRosters(meta.teams);
       if (typeof meta.tick_rate === "number") _tickRate = meta.tick_rate;
@@ -2807,7 +2933,8 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   // (carrier-over from `playing=true` or a stale playhead).
   currentTick = 0;
   playing = false;
-  _following = false;
+  _following = _cutOff = _whole = _resume = false;
+  _known = 0;
   if (playPauseBtn) playPauseBtn.textContent = "▶";
   // Cancel a stale resize debounce from the previous match. Without this,
   // a queued _resizeCanvas + paintTick can fire after we've cleared
@@ -2842,7 +2969,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _lastSubTick = _lastStopTick = _lastGoalTick = -1;
   _goals = [];
   _stops = [];
-  _teams = _strategies = null;
+  _teams = _strategies = _ending = null;
   subNotice.hidden = stopNotice.hidden = true;
   _endGoal();
   _showReds(-1);

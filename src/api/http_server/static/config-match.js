@@ -167,6 +167,7 @@ async function renderEditorSubView(configName) {
     const { simulation: _s, output: _o, team_a: _a, team_b: _b, ...clean } = config;
     currentFormData = clean;
     savedForm = JSON.stringify(clean);
+    window.shell?.updateSubtitle(`${tr('setup.match')} · ${configName}`);
 
     rootElement.innerHTML = `
       <div class="match-editor-view">
