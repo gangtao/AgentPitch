@@ -95,11 +95,11 @@ def test_the_plan_holds_when_one_goes_to_the_ball():
 
 
 def test_a_pass_across_midfield_hardly_moves_the_line():
-    side = Side()
-    side.play(60)
+    side = Side(carrier=5)
+    side.play(80)
     before, seen = side.line(), []
     for turn in range(6):
-        side.give("team_b_5" if turn % 2 else "team_b_7")
+        side.give("team_b_5" if turn % 2 else "team_b_7")      # 20 m apart, as far from our goal
         side.play(10)
         seen.append(side.line())
     assert max(abs(x - before) for x in seen) < 2.5
