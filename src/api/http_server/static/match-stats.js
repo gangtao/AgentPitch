@@ -122,12 +122,21 @@
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
+  // The button that opened the panel is on the picture, which is away now: the way back is in the panel.
+  const _back = () => `<button type="button" class="stats-back">${tr('stats.back')}</button>`;
+  document.getElementById('match-stats-panel')?.addEventListener('click', (e) => {
+    if (!e.target.closest('.stats-back')) return;
+    const btn = document.getElementById('stats-toggle');
+    btn?.click();
+    btn?.focus();
+  });
+
   function _renderLoading(panel) {
-    panel.innerHTML = `<div class="stats-loading">${tr('stats.computing')}</div>`;
+    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-loading">${tr('stats.computing')}</div>`;
   }
 
   function _renderError(panel, msg) {
-    panel.innerHTML = `<div class="stats-error">${_esc(msg)}</div>`;
+    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-error">${_esc(msg)}</div>`;
   }
 
   function _renderStats(panel, stats) {
@@ -139,6 +148,7 @@
     panel.innerHTML = `
       <div class="stats-panel-header">
         <span>${tr('stats.title')}</span>
+        ${_back()}
       </div>
       <div class="stats-panel-body">
         ${_teamSummaryHtml(ta, tb)}

@@ -519,6 +519,8 @@ The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_b
 
 Without WebGL 2 the view says so; the flat view always works.
 
+**Graphics over the picture.** `static/broadcast.js` holds what they say and how they are built (goals with assists, the part of the match, formations), `static/broadcast.css` their look, `app.js` decides when they are shown. `match-viewer.html` contains exact copies of the first two, checked by a test. The formation, style and settings in the line-ups come from `strategies.<side>.tactic` in `meta.json`, which `src/tactic` (`outline`) writes for described tactics.
+
 ---
 
 ## Testing

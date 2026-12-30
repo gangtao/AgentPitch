@@ -43,11 +43,11 @@ A team without a strategy, or whose strategy has been deleted, cannot play. The 
 
 ![Waiting for result](imgs/match/match_waiting_results.png)
 
-The match opens as soon as it has begun, after a second or two, and is marked **LIVE**. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and LIVE becomes REPLAY. If you go to the end of the timeline before that, playback waits there for more. The statistics open when the match is over. Matches of a cup, a league or the arena can be watched the same way while they are played.
+The match opens as soon as it has begun, after a second or two, and is marked **Live** under the clock. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and the mark goes away. If you go to the end of the timeline before that, playback waits there for more. The statistics open when the match is over. Matches of a cup, a league or the arena can be watched the same way while they are played.
 
 You can leave the page in the meantime: the match goes on, and it is at the top of the list under **Matches**.
 
-If the engine stops before the end, the page says so; the reason is in the window where the server runs. What was played until then is marked **CUT OFF** and can still be watched at its address, `#/matches/<match-id>`, but it is not in the list. A match in progress ends with the server.
+If the engine stops before the end, the page says so; the reason is in the window where the server runs. What was played until then is marked **Cut off** and can still be watched at its address, `#/matches/<match-id>`, but it is not in the list. A match in progress ends with the server.
 
 ---
 
@@ -57,24 +57,27 @@ If the engine stops before the end, the page says so; the reason is in the windo
 
 The live view plays a match, finished or in progress, on a top-down pitch or in 3D.
 
-### Scoreboard header
+### The score and the bar at the bottom
 
-| Element | Description |
-|---------|-------------|
-| Match, seed | The name of the match, or its place in a cup, league or series (point at it for the ID), and the random seed. |
-| Score | Current score for the two teams, under their names and the strategies they play. |
-| Possession | Which team currently holds the ball. |
-| On the ball | The player who has it. |
-| Clock | Elapsed match time and full time. |
-| STATS button | Switch to the statistics view (see below). |
+The score hangs over the upper left of the picture, as on television: the clock with the part of the match, and for each team the colour of its shirt, its name, a red card for every player sent off, and its goals. If a half runs over, because a penalty still has to be taken or a goal is being celebrated, the minutes added stand beside it, e.g. **+1**. When a team scores, its row takes the colour of its shirt for five seconds. Under the clock, **Live** marks a match that is still being played, and **Cut off** one that never ended.
 
-In windows under 1240 pixels the match, the seed and the player on the ball are left out. The bar at the bottom of the page shows seed, pitch size and tick rate.
+The bar at the very bottom has the rest: the name of the match, or its place in a cup, league or series (point at it for the ID), seed, pitch size and tick rate, who is on the ball, and the tick. On a phone the app leaves this bar out.
+
+The buttons on the picture fade away while the match plays and the mouse rests. Move the mouse and they are back. In windows under 760 pixels they have a row of their own under the picture, which can be pushed sideways.
+
+### Line-ups
+
+![Line-ups](imgs/match/match_lineups.png)
+
+A match opens with both teams on a pitch: numbers, names and formation. For a [described tactic](tactics.md) there are also the style of play and, if the description sets them, mentality, defensive line and where the press starts; the name of the strategy comes last. For other strategies, and in recordings from before this was noted, the formation is taken from the roles in the squad.
+
+**Play match** starts the replay. A click anywhere, the play button, the space bar or a jump along the timeline closes the line-ups too, and after a quarter of a minute they go by themselves. The **Line-ups** button or the `L` key brings them back.
 
 ### Pitch
 
 Players are shown as numbered circles in their team's shirt color (see [Teams](config.md#teams)); goalkeepers wear their own. On a small screen only the player on the ball has his name above him. The pitch renders goals at each end, the centre circle, and penalty areas.
 
-**Substitutions** are captioned in the lower left corner for five seconds: who comes on (▲) and who goes off (▼). The one who goes off walks to the halfway line, where the other has come on. A player who is sent off walks as well. Most changes are made after about an hour of the match clock; a team without a bench makes none.
+**Substitutions** are captioned in the lower left corner for five seconds: who comes on (▲) and who goes off (▼). If another caption is there, they wait for it. The one who goes off walks to the halfway line, where the other has come on. A player who is sent off walks as well. Most changes are made after about an hour of the match clock; a team without a bench makes none.
 
 ### 3D view
 
@@ -86,20 +89,20 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 | Control | Function |
 |---------|----------|
-| TV / CLOSE / BEHIND GOAL / HIGH | Camera presets. All but HIGH follow the ball. TV looks from high up in the stand, as broadcasts do; CLOSE shows the movements of the players. |
+| TV / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from high up in the stand, as broadcasts do; Close shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
-| MAP (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |
+| Map (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |
 
 In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 
-### Stoppage notices
+### Captions
 
-When play stops, a notice on the pitch says what happened, then what follows. The lower part has the colour of the team that takes the restart.
+Captions stand at the lower left, one at a time. A goal names the scorer with his number, the minute, and who gave the last pass; an own goal shows the shirt of the man who scored it. When play stops, the caption says who did what, and the dark line under it what follows and for whom.
 
-![Notice for a foul](imgs/match/match_stoppage.png)
+![Caption for a foul](imgs/match/match_stoppage.png)
 
-| Notice | Followed by |
+| Caption | Followed by |
 |--------|-------------|
 | Foul, with both players and any card | Free kick or penalty |
 | Offside, with the player | Free kick |
@@ -116,10 +119,11 @@ The control bar at the bottom lets you scrub through the match timeline. Space p
 |---------|-------------|
 | Play / Pause | Start or pause playback. |
 | Scrubber | Drag to jump to any point in the recorded timeline. Goals (a ball) and cards of the home team are above the bar, those of the away team below it; a line marks half-time. Point at a mark to see who and when, click it to watch the moment. |
-| Tick counter | Shows the current tick and total ticks (e.g. `T0207 / 2999`). |
 | Speed buttons | **0.5×**, **1×**, **2×**, **4×** — playback speed multipliers. |
 
-At half-time the replay rests for a few seconds and shows the score with possession, shots, corners, and fouls so far. It does the same at the end of the match.
+At half-time the replay rests for a few seconds and shows the score and the scorers with possession, shots, corners, and fouls so far. It does the same at the end of the match.
+
+![Half-time](imgs/match/match_half_time.png)
 
 ### What to watch
 
@@ -127,9 +131,9 @@ The switch next to the timeline chooses how much of a match is played. It works 
 
 | Level | Plays |
 |-------|-------|
-| ALL | The whole match. |
-| KEY MOMENTS | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides, substitutions and injuries, each with the seconds around it. |
-| GOALS | Every goal with the 12 seconds that led to it, and the celebration. |
+| All | The whole match. |
+| Key moments | Shots, saves, goals, fouls, cards, penalties, free kicks, corners, offsides, substitutions and injuries, each with the seconds around it. |
+| Goals | Every goal with the 12 seconds that led to it, and the celebration. |
 
 The timeline shows the parts that will be played, and the event feed lists only what belongs to the level. Point at a button to see how long it takes. Dragging the timeline or clicking an event still goes anywhere; the match then plays on from there and returns to the chosen parts at the next one. When the last part is over, the replay goes to the final whistle.
 
@@ -160,7 +164,7 @@ Each entry shows the minute (point at it for the tick), the acting team and play
 | `Hillcrest #1 held the ball for more than eight seconds — CORNER (Riverside)` | A goalkeeper kept the ball in his hands for too long. |
 | `GOAL KICK by Hillcrest #1` | Goal kick taken by Hillcrest's goalkeeper. |
 
-The filter buttons at the top of the feed (**ALL** and the names of the two teams) let you focus on events for one team only. The counter shows how many events are loaded out of the total (e.g. `1157 / 1157`).
+The filter buttons at the top of the feed (**All** and the names of the two teams) let you focus on events for one team only. The counter shows how many events are loaded out of the total (e.g. `1157 / 1157`).
 
 ---
 
@@ -168,7 +172,7 @@ The filter buttons at the top of the feed (**ALL** and the names of the two team
 
 ![Match stats](imgs/match/match_stats.png)
 
-Click the **STATS** button in the header to switch from the live view to the statistics panel.
+The **Statistics** button on the picture switches from the live view to the statistics, **Back to the match** returns.
 
 ### Team summary
 

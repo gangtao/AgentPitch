@@ -976,194 +976,9 @@
     /* ── App shell ──────────────────────────────────────────── */
     .app {
       display: grid;
-      /* Chyron 80px gives the team-ident's three lines (badge / name / model)
-         room to breathe without the model line clipping. */
-      grid-template-rows: 80px minmax(0, 1fr) 22px;
+      grid-template-rows: minmax(0, 1fr) 24px;
       height: 100vh;
       width: 100vw;
-    }
-
-    /* ── Top scoreboard chyron ──────────────────────────────── */
-    .chyron {
-      display: grid;
-      /* brand | score | live stats (POSS / CARRIER) | clock | stats toggle */
-      grid-template-columns: 220px minmax(0, 1fr) auto auto auto;
-      align-items: stretch;
-      background: #000;
-      border-bottom: 1px solid var(--line);
-      min-width: 0;
-      min-height: 72px;
-      flex: none;
-    }
-    .chyron-brand {
-      display: flex; align-items: center; gap: 10px;
-      padding: 0 18px;
-      border-right: 1px solid var(--line);
-      background: linear-gradient(180deg, #0d1216, #05080a);
-    }
-    .brand-mark {
-      font-family: var(--font-disp);
-      font-weight: 900; font-style: italic;
-      font-size: 26px;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-      position: relative;
-      line-height: 1;
-      display: inline-flex; align-items: center; gap: 3px;
-    }
-    .brand-mark .dot {
-      display: inline-block;
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      background: var(--a);
-      box-shadow: 0 0 10px var(--a);
-      transform: translateY(5px);
-    }
-    .brand-meta {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ink-dim);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      line-height: 1.35;
-      min-width: 0;
-    }
-    .brand-meta b { color: var(--ink); font-weight: 600; }
-    .brand-meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* Match-id line is the dominant identifier in the chyron now (no logo+wordmark
-       competing for attention). Bump it slightly so the eye lands here first. */
-    .chyron .match-title-line { font-size: 12px; letter-spacing: 0.04em; text-transform: none; }
-    .chyron .match-title-line b { color: var(--ink); }
-
-    /* Center score block */
-    .score-bar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      align-items: center;
-    }
-    .team-block {
-      display: flex; align-items: center; gap: 14px;
-      padding: 0 18px;
-      height: 100%;
-      min-width: 0;
-    }
-    .team-block.home { justify-content: flex-end; }
-    /* row-reverse mirrors the home block (swatch sits adjacent to the
-       score, ident on the outside). With row-reverse the main axis is
-       reversed, so flex-end packs items at the visual LEFT of the column
-       — i.e. snug against the score plate, mirroring the home side. */
-    .team-block.away { justify-content: flex-end; flex-direction: row-reverse; }
-    .team-swatch {
-      flex: none; width: 6px; height: 36px; border-radius: 1px;
-    }
-    .team-swatch.a { background: var(--a); box-shadow: 0 0 18px -4px var(--a); }
-    .team-swatch.b { background: var(--b); box-shadow: 0 0 18px -4px var(--b); }
-    .team-ident {
-      display: flex; flex-direction: column; gap: 1px;
-      text-align: right;
-      align-items: flex-end;  /* prevent badge box from stretching to column width */
-      min-width: 0;            /* allow long .model text to shrink/wrap inside flex */
-    }
-    .team-block.away .team-ident {
-      text-align: left;
-      align-items: flex-start;
-    }
-    .team-ident .badge {
-      padding: 0; border: 0; background: none;
-      font-family: var(--font-disp);
-      font-weight: 700; font-size: 11px;
-      letter-spacing: 0.12em;
-      color: var(--ink-dim);
-      text-transform: uppercase;
-    }
-    .team-ident .name {
-      font-family: var(--font-disp);
-      font-weight: 700; font-size: 19px;
-      letter-spacing: -0.01em;
-      color: var(--ink);
-      line-height: 1.1;
-      max-width: 100%;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .team-ident .model {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ink-dimer);
-      letter-spacing: 0.04em;
-      /* long generated-strategy file stems (e.g. anthropic-claude-sonnet-...
-         -<timestamp>) otherwise blow out the chyron column. */
-      max-width: 240px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .score-plate {
-      display: grid;
-      grid-template-columns: auto auto auto;
-      align-items: center;
-      gap: 14px;
-      padding: 0 16px;
-      height: 100%;
-      background: #000;
-      position: relative;
-    }
-    .score-num {
-      font-family: var(--font-disp);
-      font-weight: 700;
-      font-size: 36px;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      min-width: 28px;
-      text-align: center;
-      letter-spacing: -0.02em;
-    }
-    .score-num.a { color: var(--a); text-shadow: 0 0 24px rgba(242,164,75,0.35); }
-    .score-num.b { color: var(--b); text-shadow: 0 0 24px rgba(176,140,255,0.35); }
-    .score-sep {
-      color: var(--ink-dimer);
-      font-family: var(--font-disp);
-      font-weight: 400;
-      font-size: 26px;
-    }
-    .clock-bar {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-      gap: 12px;
-      padding: 0 18px;
-      border-left: 1px solid var(--line);
-      background: linear-gradient(180deg, #0d1216, #05080a);
-    }
-    .clock {
-      font-family: var(--font-disp);
-      font-weight: 700;
-      font-size: 24px;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.02em;
-      text-align: right;
-      color: var(--ink);
-      white-space: nowrap;
-    }
-    .clock .total { color: var(--ink-dimer); font-size: 14px; font-weight: 500; }
-    .live-pip {
-      display: flex; align-items: center; gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.22em;
-      color: var(--live);
-      text-transform: uppercase;
-      font-weight: 700;
-    }
-    .live-pip .dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      background: var(--live);
-      box-shadow: 0 0 12px var(--live);
-      animation: pulse 1.2s ease-in-out infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50%      { opacity: 0.35; transform: scale(0.75); }
     }
 
     /* ── Body grid: pitch | events ──────────────────────────── */
@@ -1172,8 +987,7 @@
       grid-template-columns: minmax(0, 1fr) 320px;
       transition: grid-template-columns 180ms ease;
       /* `flex: 1` + `min-height: 0` makes .body fill the remaining vertical
-         space inside #section-matches (a flex column with the 80px chyron
-         above + the 22px status-bar below). Without this, .body sizes to its
+         space inside #section-matches (a flex column). Without this, .body sizes to its
          content (the canvas + scrub) — and since the canvas's aspect-ratio
          wants to grow huge on wide viewports, the content overflowed and got
          clipped by `overflow: hidden`, hiding the bottom of the field. */
@@ -1183,6 +997,7 @@
       overflow: hidden;
     }
     .pitch-wrap {
+      position: relative;
       display: grid;
       grid-template-rows: minmax(0, 1fr) auto;
       min-height: 0;
@@ -1194,11 +1009,8 @@
       background: #17291f;   /* the grass around the flat pitch */
       display: grid;
       place-items: center;
-      /* Explicit padding so the canvas (centered via place-items) physically
-         can't reach the bottom edge — guarantees a visible gap to the scrub
-         bar below regardless of viewport size or pitch aspect-ratio. The
-         canvas's own max-height further constrains this. */
-      padding: 16px 0 24px;
+      /* The flat pitch stays clear of the score and the controls above it, and of the timeline below. */
+      padding: 76px 0 8px;
     }
 
     /* "Waiting for match result" overlay — covers the canvas while the engine
@@ -1269,253 +1081,49 @@
          sizes (the constraints could pick a height larger than fit). */
     }
 
-    /* Flat / 3D switch and camera presets (issue #129) */
+    /* The controls on the picture: line-ups, statistics, map, camera, flat or 3D (issue #129) */
     .view-controls {
-      position: absolute; top: 24px; right: 16px; z-index: 5;
-      display: flex; gap: 8px;
+      position: absolute; top: 20px; right: 20px; z-index: 7;
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+      max-width: calc(100% - 330px);
+      transition: opacity 240ms;
     }
-    .view-controls [hidden] { display: none; }
+    @media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
     .pitch-stage:has(.view-3d) { padding: 0; }
-#field-canvas.view-3d { cursor: grab; touch-action: none; }
+    #field-canvas.view-3d { cursor: grab; touch-action: none; }
     #field-canvas.view-3d:active { cursor: grabbing; }
 
-    /* Live-stats column inside the chyron — POSSESSION + CARRIER. */
-    .chyron-stats {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 0 18px;
-      border-left: 1px solid var(--line);
-      background: linear-gradient(180deg, #0d1216, #05080a);
-    }
-    .chyron-stats .stat-cell {
-      display: flex; flex-direction: column; gap: 2px;
-      text-align: left;
-      width: 118px;
-    }
-    /* A fixed width: the score must not jump whenever the ball changes hands. */
-    .chyron-stats .stat-cell:first-child { width: 128px; }
-    .chyron-stats .stat-cell label {
-      font-family: var(--font-mono);
-      font-size: 9px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--ink-dimer);
-    }
-    .chyron-stats .stat-cell .big {
-      font-family: var(--font-disp);
-      font-weight: 700;
-      font-size: 18px;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-      line-height: 1.1;
-      letter-spacing: -0.01em;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-
-    /* Goal flash + chyron */
-    .goal-flash {
-      position: absolute; inset: 0;
-      background:
-        radial-gradient(circle at var(--fx, 50%) 50%,
-          rgba(242,164,75,0.35) 0%,
-          rgba(242,164,75,0) 45%);
-      pointer-events: none;
-      animation: flash 1.8s ease-out;
-      z-index: 3;
-    }
-    .goal-flash.b {
-      background:
-        radial-gradient(circle at var(--fx, 50%) 50%,
-          rgba(176,140,255,0.35) 0%,
-          rgba(176,140,255,0) 45%);
-    }
-    @keyframes flash {
-      0%   { opacity: 0; }
-      15%  { opacity: 1; }
-      100% { opacity: 0; }
-    }
-    .goal-chyron {
-      position: absolute;
-      left: 50%;
-      top: 38%;
-      transform: translate(-50%, -50%);
-      padding: 18px 32px;
-      background: #000;
-      border: 1px solid var(--line-2);
-      pointer-events: none;
-      animation: goalPop 1.8s cubic-bezier(0.22, 1.0, 0.36, 1.0);
-      font-family: var(--font-disp);
-      z-index: 4;
-    }
-    .goal-chyron .word {
-      font-weight: 700;
-      font-size: 56px;
-      letter-spacing: 0.04em;
-      line-height: 1;
-    }
-    .goal-chyron .word.a { color: var(--a); }
-    .goal-chyron .word.b { color: var(--b); }
-    .goal-chyron .sub {
-      margin-top: 6px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--ink-dim);
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-    @keyframes goalPop {
-      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
-      15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
-      85%  { opacity: 1; transform: translate(-50%, -50%) scale(1.0); }
-      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.0); }
-    }
-
-    /* Stoppage notice: the cause first, then the restart in the colour of the team that takes it */
-    .stop-notice {
-      position: absolute;
-      left: 50%;
-      top: 16%;
-      transform: translateX(-50%);
-      max-width: 90%;
-      pointer-events: none;
-      font-family: var(--font-disp);
-      text-align: center;
-      z-index: 4;
-      animation: stopFade 2.6s ease-out both;
-    }
-    .stop-notice.low { top: auto; bottom: 16%; }
-    .stop-notice[hidden], .stop-notice .card[hidden] { display: none; }
-    .stop-notice .cause {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      padding: 10px 22px;
-      background: #000;
-      color: #fff;
-    }
-    .stop-notice .what { font-weight: 700; font-size: 30px; line-height: 1.1; white-space: nowrap; }
-    .stop-notice .who { font-size: 16px; line-height: 1.2; color: #d5dae2; }
-    .stop-notice .who:empty { display: none; }
-    .stop-notice .card { width: 16px; height: 23px; border-radius: 2px; transform: rotate(8deg); flex: none; }
-    .stop-notice .card.yellow { background: #ffd60a; }
-    .stop-notice .card.red { background: #e5202b; }
-    .stop-notice .next {
-      display: flex;
-      align-items: baseline;
-      justify-content: center;
-      gap: 10px;
-      padding: 7px 22px;
-      color: #000;
-      font-size: 18px;
-      animation: stopNext 2.6s ease-out both;
-    }
-    .stop-notice .next.a { background: var(--a); }
-    .stop-notice .next.b { background: var(--b); }
-    .stop-notice .restart { font-weight: 700; }
-    @keyframes stopFade {
-      0%   { opacity: 0; }
-      6%   { opacity: 1; }
-      90%  { opacity: 1; }
-      100% { opacity: 0; }
-    }
-    @keyframes stopNext {
-      0%, 24% { clip-path: inset(0 50%); }
-      34%, 100% { clip-path: inset(0); }
-    }
-    @media (max-width: 700px) {
-      .stop-notice .what { font-size: 20px; }
-      .stop-notice .who { font-size: 13px; }
-      .stop-notice .next { font-size: 14px; }
-      .stop-notice .cause, .stop-notice .next { padding-left: 14px; padding-right: 14px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .stop-notice, .stop-notice .next { animation: none; }
-    }
-
-    /* Half-time and full-time: the score and the figures so far */
-.break-notice {
-  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
-  min-width: min(440px, 92%); max-width: 92%; padding: 18px 26px 16px;
-  background: #000; color: #fff; border-top: 4px solid var(--ink);
-  font-family: var(--font-disp); text-align: center; pointer-events: none; z-index: 5;
-  animation: breakIn 260ms ease-out;
-}
-.break-notice[hidden] { display: none; }
-.break-notice .what { font-size: 17px; font-weight: 600; color: #d5dae2; }
-.break-notice .result { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 14px; margin: 8px 0 12px; }
-.break-notice .team { font-size: 19px; font-weight: 700; line-height: 1.15; }
-.break-notice .team.a { text-align: right; }
-.break-notice .team.b { text-align: left; }
-.break-notice .goals { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.break-notice .colon { font-size: 26px; color: #6b7480; }
-    .break-notice .goals.a { color: var(--a); }
-.break-notice .goals.b { color: var(--b); }
-.break-notice .figures { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-.break-notice .figures th { font-weight: 400; color: #aab2bf; }
-.break-notice .figures td { width: 25%; font-weight: 600; }
-.break-notice .figures :is(td, th) { padding: 4px 0; border-top: 1px solid #23282f; }
-@keyframes breakIn { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 700px) {
-  .break-notice { padding: 10px 14px; }
-  .break-notice .goals { font-size: 30px; }
-  .break-notice .team { font-size: 15px; }
-  .break-notice .figures { font-size: 13px; }
-  .break-notice .figures :is(td, th) { padding: 2px 0; }
-}
-@media (prefers-reduced-motion: reduce) { .break-notice { animation: none; } }
-
-/* Substitutions, in the lower corner like a caption on television */
-.sub-notice {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  pointer-events: none;
-  font-family: var(--font-disp);
-  z-index: 4;
-}
-.sub-notice[hidden] { display: none; }
-.sub-notice .subs { background: #000; color: #fff; padding: 0 14px 9px; min-width: 190px; border-top: 4px solid var(--a); }
-.sub-notice .subs.b { border-color: var(--b); }
-.sub-notice .team { padding: 7px 0 5px; font-size: 13px; color: #d5dae2; }
-.sub-notice .on, .sub-notice .off { font-size: 16px; line-height: 1.4; white-space: nowrap; }
-.sub-notice .on { font-weight: 700; color: #5be08a; }
-.sub-notice .off { color: #ff8a80; }
-.sub-notice .off + .on { margin-top: 5px; }
-@media (max-width: 700px) {
-  .sub-notice .subs { padding: 0 9px 6px; min-width: 0; }
-  .sub-notice .on, .sub-notice .off { font-size: 13px; }
-}
-
-/* ── Scrubber ────────────────────────────────────────────── */
+    /* ── Scrubber ────────────────────────────────────────────── */
     .scrub {
       display: grid;
-      grid-template-columns: auto auto 1fr auto auto auto;
+      grid-template-columns: auto auto 1fr auto auto;
       align-items: center;
       gap: 14px;
       padding: 10px 20px;
       background: var(--panel);
       border-top: 1px solid var(--line);
     }
-    /* Scrubber's play/pause icon button. Distinct from the design-system
-       .btn (uppercase action button) — this one is a 32px square icon. */
-    .scrub-btn {
-      width: 32px; height: 32px;
-      border: 1px solid var(--line-2);
+    /* Every button around the picture: the same height, type and states */
+    .scrub-btn, .speed-pill button, .events-head .filter-pills.seg button, .events-collapse-btn {
+      height: 32px;
+      border: 0;
       background: var(--panel-2);
-      color: var(--ink);
-      display: grid; place-items: center;
+      color: #b4bdc5;
+      font: 500 13px/1 var(--font-disp);
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: nowrap;
       cursor: pointer;
-      font-family: var(--font-disp);
-      font-size: 14px;
-      transition: background 120ms;
+      transition: background 120ms, color 120ms;
     }
-    .scrub-btn:hover { background: var(--panel-3); }
-    .scrub-btn.play { width: 38px; height: 38px; }
+    :is(.scrub-btn, .speed-pill button, .events-head .filter-pills.seg button, .events-collapse-btn):hover:enabled { background: var(--panel-3); color: var(--ink); }
+    .scrub-btn { display: grid; place-items: center; width: 44px; height: 36px; border: 1px solid var(--line-2); color: var(--ink); font-size: 15px; }
+    .speed-pill { display: flex; border: 1px solid var(--line-2); }
+    .speed-pill button { height: 30px; min-width: 36px; padding: 0 11px; border-right: 1px solid var(--line-2); }
+    .speed-pill button:last-child { border-right: none; }
+    .speed-pill button.active, .speed-pill button[aria-pressed="true"], .events-head .filter-pills.seg button.active,
+    .speed-pill button.active:hover:enabled { background: var(--ink); color: #0a0d10; }
+    .speed-pill button:disabled { opacity: 0.4; cursor: default; }
     /* Whose goals and cards are above the bar and whose below it */
     .scrub-teams { display: grid; gap: 4px; max-width: 130px; font-family: var(--font-disp); font-size: 12px; line-height: 1.25; text-align: right; }
     .scrub-teams span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1607,35 +1215,7 @@
       cursor: grab;
     }
 
-    .tick-count {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--ink-dim);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.06em;
-      min-width: 110px;
-      text-align: right;
-    }
-    .speed-pill {
-      display: flex; gap: 0;
-      border: 1px solid var(--line-2);
-      height: 32px;
-    }
-    .speed-pill button {
-      background: var(--panel-2);
-      border: none;
-      border-right: 1px solid var(--line-2);
-      color: var(--ink-dim);
-      padding: 0 10px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      cursor: pointer;
-      min-width: 36px;
-    }
-    .speed-pill button:last-child { border-right: none; }
-    .speed-pill button.active { background: var(--ink); color: #000; }
     .scrub-marker.part { top: 4px; height: 6px; background: var(--ink); opacity: 0.38; }
-    .speed-pill button:disabled { opacity: 0.4; cursor: default; }
     /* The cut from one part of the match to the next */
     .stage-cut { animation: stage-cut 320ms ease-out; }
     @keyframes stage-cut { from { opacity: 0.15; } to { opacity: 1; } }
@@ -1648,40 +1228,28 @@
       display: grid;
       grid-template-rows: auto 1fr;
       min-height: 0;
-      overflow: hidden;
+      overflow: clip;      /* not hidden: following the match would scroll the head away */
     }
     .events-head {
       display: grid;
       grid-template-columns: 1fr auto;
       align-items: center;
       gap: 8px;
-      padding: 10px 14px;
+      padding: 8px 12px 10px 14px;
       border-bottom: 1px solid var(--line);
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
+      font-family: var(--font-disp);
+      font-size: 14px;
       color: var(--ink-dim);
     }
+    .events-head-label > :first-child { color: var(--ink); font-weight: 600; }
     .events-head-label {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    /* Toggle button — sits between the label and filter pills */
-    .events-collapse-btn {
-      background: none;
-      border: 1px solid var(--line);
-      color: var(--ink-dim);
-      min-width: 26px;
-      height: 22px;
-      cursor: pointer;
-      flex-shrink: 0;
-      font-family: var(--font-mono);
-    }
-    .events-collapse-btn .chevron { font-size: 16px; line-height: 1; }
+    .events-collapse-btn { width: 32px; border: 1px solid var(--line-2); flex-shrink: 0; }
+    .events-collapse-btn .chevron { font-size: 18px; line-height: 1; }
     .events-collapse-btn .when-collapsed { display: none; }
-    .events-collapse-btn:hover { color: var(--ink); border-color: var(--ink-dim); }
 
     /* ── Collapsed state: a strip that is one big button ─────── */
     .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr) 32px; }
@@ -1704,14 +1272,12 @@
     .events.collapsed .when-collapsed {
       display: block;
       writing-mode: vertical-rl;
-      font-size: 10px;
-      letter-spacing: 0.18em;
     }
     /* Event-feed segmented filter — sized down to fit the 320px column.
        Inherits chrome from .seg in design-system.css. */
     /* A line of their own: team names can be long. */
     .events-head .filter-pills.seg { grid-column: 1 / -1; display: flex; }
-    .events-head .filter-pills.seg button { padding: 3px 8px; font-size: 9px; letter-spacing: 0.12em; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .events-head .filter-pills.seg button { height: 30px; padding: 0 8px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
     .events-list {
       overflow-y: auto;
@@ -1723,8 +1289,7 @@
     .events-list::-webkit-scrollbar-thumb { background: var(--line-2); }
 
     /* Reached with the keyboard: the same amber frame everywhere in the viewer. */
-    .speed-pill button:focus-visible, .scrub-btn:focus-visible, .events-list:focus-visible, .events-collapse-btn:focus-visible,
-    .filter-pills button:focus-visible, #stats-toggle:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; }
+    :is(.body, #match-stats-panel) button:focus-visible, .events-list:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; box-shadow: inset 0 0 0 4px #000; }
     .scrub-track:has(#scrub-bar:focus-visible) { outline: 1px solid var(--a); outline-offset: 4px; }
 
     .evt {
@@ -1733,8 +1298,8 @@
       gap: 8px;
       align-items: baseline;
       padding: 5px 14px;
-      font-family: var(--font-mono);
-      font-size: 12px;
+      font-family: var(--font-disp);
+      font-size: 13px;
       border-left: 2px solid transparent;
       cursor: pointer;
       transition: background 100ms;
@@ -1743,9 +1308,8 @@
     .evt.selected, .evt.current { background: var(--panel-3); border-left-color: var(--live); }
     .evt.proximity { border-left-color: var(--ink-dim); }
     .evt .t {
-      color: var(--ink-dimer);
-      font-size: 10px;
-      letter-spacing: 0.04em;
+      color: var(--ink-dim);
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
@@ -1811,29 +1375,6 @@
     .evt .team-tag.team_a { background: var(--a); }
     .evt .team-tag.team_b { background: var(--b); }
 
-    /* ── Status bar ─────────────────────────────────────────── */
-    .statusbar {
-      background: #000;
-      border-top: 1px solid var(--line);
-      padding: 0 16px;
-      display: flex;
-      align-items: center;
-      gap: 22px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ink-dimer);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
-    .statusbar .dot {
-      display: inline-block;
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--ok);
-      margin-right: 6px;
-    }
-    .statusbar .spacer { flex: 1; }
-
     /* ── Small utilities ────────────────────────────────────── */
     .mono { font-family: var(--font-mono); }
     .disp { font-family: var(--font-disp); }
@@ -1845,37 +1386,6 @@
        Agent Pitch — Match Statistics Panel
        Uses design-system.css tokens exclusively. No new custom properties.
        ───────────────────────────────────────────────────────────────── */
-
-    /* ── Trigger button (in chyron, persistent toggle) ── */
-    .chyron-stats-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 16px;
-      border-left: 1px solid var(--line);
-      background: linear-gradient(180deg, #0d1216, #05080a);
-    }
-    #stats-toggle {
-      height: 28px;
-      padding: 0 12px;
-      background: transparent;
-      border: 1px solid var(--line);
-      color: var(--ink-dim);
-      font-family: var(--font);
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      cursor: pointer;
-      transition: border-color 0.15s, color 0.15s;
-      white-space: nowrap;
-    }
-    #stats-toggle:hover {
-      color: var(--ink);
-      border-color: var(--line-2);
-    }
-    #stats-toggle.active {
-      color: var(--a);
-      border-color: var(--a);
-    }
 
     /* ── Panel container ── */
     #match-stats-panel {
@@ -1900,19 +1410,25 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      min-height: 48px;
       padding: 6px 14px;
       border-bottom: 1px solid var(--line);
-      font-size: 10px;
-      letter-spacing: 0.16em;
-      color: var(--ink-dim);
-      text-transform: uppercase;
+      color: var(--ink);
+      font: 600 16px/1.3 var(--font-disp);
       position: sticky;
       top: 0;
       background: var(--panel);
       z-index: 1;
     }
 
-    /* ── Panel body ── */
+    .stats-back {
+  height: 32px; padding: 0 14px; margin-left: auto;
+  border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink);
+  font: 500 13px/1 var(--font-disp); cursor: pointer;
+}
+.stats-back:hover { background: var(--panel-3); }
+
+/* ── Panel body ── */
     .stats-panel-body {
       display: grid;
       grid-template-columns: auto 1fr;
@@ -2068,12 +1584,17 @@
       letter-spacing: 0.08em; white-space: nowrap; overflow: hidden;
     }
     .status-bar .spacer { flex: 1; }
-    .status-bar b { color: var(--ink); }
+    .status-bar b { font-weight: 600; color: var(--ink); }
+    .status-bar > span { flex: none; }
+    .status-bar > .sb-shrink { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #sb-ball { display: inline-block; min-width: 130px; }
+    #sb-ball.team_a { color: var(--a); }
+    #sb-ball.team_b { color: var(--b); }
     /* Above the loader too, which covers the rest. */
     .language-choice { position: fixed; right: 0; bottom: 0; height: 22px; z-index: 101; display: flex; align-items: center; padding: 0 6px; background: var(--panel); }
     .language-choice .sel { width: auto; padding: 0 22px 0 6px; border: 0; background-color: transparent; font-size: 11px; line-height: 20px; }
     .language-choice .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-    .status-bar > span:last-of-type { margin-right: 84px; }
+    .status-bar { padding-right: 104px; }
 
     /* ── Loader overlay ── */
     #loader-screen {
@@ -2120,13 +1641,6 @@
     #loader-error.visible { display: block; }
     /* ── Smaller windows: the score comes first ── */
     @media (max-width: 1240px) {
-      .chyron { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-      .chyron-brand, .live-pip { display: none; }
-      .clock-bar { grid-template-columns: auto; }
-      .team-block { padding: 0 12px; gap: 10px; }
-      .score-plate { gap: 8px; padding: 0 8px; }
-      .chyron-stats, .clock-bar { padding: 0 12px; }
-  .chyron-stats .stat-cell + .stat-cell { display: none; }
       .scrub { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 14px; }
       .scrub #level-pill { grid-column: 1 / 4; justify-self: start; }
       .scrub #speed-pill { justify-self: end; }
@@ -2134,36 +1648,38 @@
 
     /* ── Narrow windows and phones: the pitch on top, the event feed below ── */
     @media (max-width: 760px) {
-      .app { grid-template-rows: auto minmax(0, 1fr) 22px; }
-      .chyron { grid-template-columns: minmax(0, 1fr) auto auto; }
-      .chyron-brand, .chyron-stats { display: none; }
-      .live-pip { display: flex; }
-      .clock-bar { grid-template-columns: 1fr auto; }
-      .score-bar { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 52px; border-bottom: 1px solid var(--line); }
-      .team-block { gap: 8px; padding: 0 10px; min-width: 0; }
-      .team-ident .badge, .team-ident .model { display: none; }
-      .team-ident .name { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
-      .team-swatch { flex: none; width: 4px; height: 24px; }
-      .score-plate { gap: 8px; padding: 0 8px; }
-      .score-num { min-width: 20px; font-size: 28px; }
-      .clock-bar { grid-column: 1; height: 36px; padding: 0 12px; border-left: none; }
-      .clock { font-size: 18px; }
-      .chyron-stats-toggle { padding: 0 12px; }
+      .app { grid-template-rows: minmax(0, 1fr) 24px; }
+      .body, .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(330px, 3fr) minmax(0, 2fr); }
+      .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 40px; }
+      .body:has(.lineup:not([hidden])) { grid-template-rows: minmax(330px, 5fr) minmax(0, 1fr); }
+      .pitch-wrap { grid-template-rows: minmax(0, 1fr) auto auto; }
+      .pitch-stage { min-height: 0; padding: 72px 0 8px; }
 
-      .body, .body.event-feed-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(300px, 3fr) minmax(0, 2fr); }
-      .body.event-feed-collapsed { grid-template-rows: minmax(0, 1fr) 36px; }
-      .pitch-stage { min-height: 0; padding: 48px 0 8px; }
-      .view-controls { top: 8px; left: 8px; right: 8px; justify-content: flex-end; }
-      .view-controls .speed-pill button { padding: 0 8px; font-size: 10px; }
-      .goal-chyron { padding: 12px 20px; }
-      .goal-chyron .word { font-size: 36px; }
+      /* A row of its own under the picture; it goes sideways when it does not fit. */
+      .view-controls {
+        position: static; order: 1; flex-wrap: nowrap; justify-content: flex-start; max-width: none;
+        padding: 8px 0 0 10px; background: var(--panel); overflow-x: auto; scrollbar-width: none;
+      }
+      /* Faded at the end: there is more. */
+      .view-controls::after {
+        content: ""; position: sticky; right: 0; flex: 0 0 34px; margin-left: -8px; height: 32px;
+        background: linear-gradient(to left, var(--panel) 20%, transparent); pointer-events: none;
+      }
+      .view-controls::-webkit-scrollbar { display: none; }
+      .view-controls .speed-pill { flex: none; }
+      .view-controls .speed-pill button { padding: 0 10px; }
+      .pitch-wrap .scrub { order: 2; border-top: none; }
 
-      .scrub { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 10px; padding: 8px 10px; }
-  .scrub-teams { max-width: 64px; font-size: 10px; }
-      .scrub .tick-count { min-width: 0; }
-      .scrub #level-pill { grid-column: 1 / 4; justify-self: start; }
-      .scrub #speed-pill { justify-self: end; }
-      .scrub .speed-pill button { min-width: 0; padding: 0 8px; font-size: 10px; }
+      /* The timeline has the whole width */
+      .scrub { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 6px; padding: 8px 10px; }
+      .scrub-teams { display: none; }
+      .scrub .scrub-track { grid-column: 1 / -1; grid-row: 1; margin: 20px 9px; }
+      .scrub #level-pill { grid-column: 2; }
+      .scrub .speed-pill button { min-width: 0; padding: 0 7px; }
+      .scrub .scrub-btn { height: 32px; width: 36px; }
+
+      #tick-display { display: none; }
+      #sb-ball { min-width: 0; }
 
       .events { border-left: none; border-top: 1px solid var(--line); }
       .events-collapse-btn .chevron { display: inline-block; transform: rotate(90deg); }
@@ -2183,6 +1699,261 @@
       .stats-players-section { overflow-x: auto; }
     }
   </style>
+  <!-- BEGIN broadcast.css (an exact copy, checked by a test) -->
+  <style>
+/* The graphics over the match picture: score, captions, half-time, line-ups (built by app.js and broadcast.js).
+
+   They look painted, like the lines on the grass: chalk plates with dark ink, and the colours of the two
+   shirts as they are. The only curve is the corner arc at the lower right. Everything on the left hangs from one
+   edge, --edge. The controls around the picture belong to the page and keep its dark look (app.css).
+   tools/match-viewer.html holds an exact copy of this file. */
+
+:root {
+  --chalk: #f4f6f1;
+  --chalk-2: #dfe5dd;
+  --paint: #12241c;          /* ink on chalk, and the dark parts */
+  --paint-soft: #4c5d54;     /* less important words on chalk */
+  --on-paint: #b9c8bf;       /* … and on the dark parts */
+  --yellow: #ffd60a;
+  --red: #d91e2a;
+  --edge: 20px;
+  --arc: 14px;
+}
+
+/* The page writes 0 and 1 for code: with a stroke and a foot. */
+.score-bug, .captions, .break-notice, .lineup { font-feature-settings: normal; }
+
+.kit { flex: none; width: 10px; height: 10px; box-shadow: inset 0 0 0 1px rgba(128, 140, 133, 0.55); }
+
+/* ── Score: clock, teams, goals, red cards ─────────────────── */
+.score-bug {
+  position: absolute; left: var(--edge); top: 20px; z-index: 4;
+  display: grid; grid-template-columns: auto minmax(0, auto);
+  color: var(--paint); font-family: var(--font-disp);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28));
+}
+.bug-teams { border-bottom-right-radius: var(--arc); overflow: hidden; }
+.bug-time {
+  display: grid; align-content: center; justify-items: center; gap: 3px;
+  min-width: 84px; padding: 0 10px;
+  background: var(--paint); color: #fff; text-align: center;
+}
+.bug-time .clock { font-size: 21px; font-weight: 700; line-height: 1; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.bug-period { font-size: 12px; line-height: 1.1; color: var(--on-paint); white-space: nowrap; }
+.bug-added { margin-left: 5px; padding: 0 4px; background: var(--chalk); color: var(--paint); font-weight: 700; }
+.bug-row {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 10px minmax(92px, 1fr) auto 34px; align-items: center;
+  height: 28px; background: var(--chalk);
+}
+.bug-row.a { --shirt: var(--a-shirt); --number: var(--a-ink); }
+.bug-row.b { --shirt: var(--b-shirt); --number: var(--b-ink); }
+.bug-row + .bug-row { border-top: 1px solid var(--chalk-2); }
+.bug-row .kit { position: relative; z-index: 1; height: 100%; background: var(--shirt); }
+.bug-row .name {
+  position: relative; max-width: 168px; padding: 0 10px;
+  font-size: 16px; font-weight: 600; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bug-row .reds { position: relative; display: flex; gap: 3px; padding-right: 8px; }
+.bug-row .reds:empty { display: none; }
+.bug-row .goals {
+  position: relative; grid-column: 4; align-self: stretch; display: grid; place-items: center;
+  background: var(--paint); color: #fff;
+  font-size: 19px; font-weight: 700;
+}
+.bug-row + .bug-row .goals { box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.22); }
+/* A goal: the colour of the shirt runs across the name and goes back. */
+.bug-row::before { content: ""; position: absolute; inset: 0; background: var(--shirt); transform: scaleX(0); transform-origin: left; }
+.bug-row.scored::before { animation: bugFill 5s cubic-bezier(0.3, 0, 0.1, 1); }
+.bug-row.scored .name { animation: bugName 5s linear; }
+@keyframes bugFill { 0% { transform: scaleX(0); } 12%, 88% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes bugName { 0%, 100% { color: inherit; } 8%, 92% { color: var(--number); } }
+/* While a match is still being played: live, or cut off */
+.bug-state { padding: 3px 6px 4px; background: var(--red); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; }
+.bug-state:empty { display: none; }
+
+.card-mark { display: inline-block; flex: none; width: 10px; height: 14px; border-radius: 1px; vertical-align: -2px; }
+.card-mark.yellow { background: var(--yellow); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.card-mark.red { background: var(--red); }
+
+/* ── Captions in the lower third ───────────────────────────── */
+.captions {
+  position: absolute; left: var(--edge); bottom: 20px; z-index: 4;
+  display: grid; justify-items: start; gap: 8px;
+  max-width: min(480px, calc(100% - 2 * var(--edge)));
+  color: var(--paint); font-family: var(--font-disp); pointer-events: none;
+}
+/* The small map stands in the middle at the bottom. */
+.pitch-stage:has(.view-3d) .captions.beside-map { max-width: min(480px, calc(50% - 118px)); }
+.captions.right { left: auto; right: var(--edge); }
+.caption, .subs { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); border-bottom-right-radius: var(--arc); overflow: hidden; animation: captionIn 260ms cubic-bezier(0.2, 0, 0, 1); }
+.caption { max-width: 100%; }
+.caption .plate { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--chalk); }
+.shirt-no {
+  display: grid; place-items: center; min-width: 58px; padding: 0 6px;
+  font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.12);
+}
+.caption .words { min-width: 150px; padding: 8px 20px 9px 14px; }
+.caption .who { font-size: 22px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.caption .what { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.caption .more { font-weight: 400; color: var(--paint-soft); }
+.strip { display: flex; align-items: center; gap: 8px; padding: 5px 20px 6px 14px; background: var(--paint); color: #fff; font-size: 15px; line-height: 1.3; }
+.strip b { font-weight: 600; }
+.strip .team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip .kit { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.strip .cause { color: var(--on-paint); }
+.caption.goal .shirt-no { min-width: 78px; font-size: 42px; }
+.caption.goal .words { padding: 12px 26px 13px 18px; }
+.caption.goal .who { font-size: 29px; }
+.caption.goal .what { margin-top: 4px; font-size: 19px; }
+.caption.goal .more { font-size: 16px; }
+@keyframes captionIn { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 -12px -12px 0); } }
+
+.sub-notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.subs { background: var(--chalk); }
+.change { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); justify-content: start; gap: 0 18px; padding: 5px 20px 5px 14px; font-size: 15px; line-height: 1.3; }
+.change + .change { border-top: 1px solid var(--chalk-2); }
+.change > span { display: grid; grid-template-columns: 14px 24px minmax(0, 1fr); align-items: baseline; white-space: nowrap; }
+.change i { font-style: normal; font-size: 11px; }
+.change b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--paint-soft); }
+.change span span { overflow: hidden; text-overflow: ellipsis; }
+.change .on { font-weight: 600; }
+.change .on i { color: #0b7a3e; }
+.change .off i { color: var(--red); }
+.change .off { color: var(--paint-soft); }
+
+/* ── Half-time and full time: result, scorers and figures ──── */
+.break-notice {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: min(520px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: hidden;
+  background: var(--chalk); color: var(--paint); border-bottom-right-radius: 24px;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-disp); text-align: center; pointer-events: none;
+  animation: breakIn 260ms ease-out;
+}
+.break-notice .headline { padding: 7px 20px 8px; background: var(--paint); color: #fff; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.break-notice .result { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 16px 22px 0; }
+.break-notice .team { font-size: 20px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.break-notice .team::after { content: ""; display: block; height: 5px; margin-top: 7px; background: var(--shirt); box-shadow: inset 0 0 0 1px rgba(128, 140, 133, 0.55); }
+.break-notice .team.a { --shirt: var(--a-shirt); text-align: right; }
+.break-notice .team.b { --shirt: var(--b-shirt); text-align: left; }
+.break-notice .goals { min-width: 46px; padding: 6px 8px 8px; background: var(--paint); color: #fff; font-size: 42px; font-weight: 700; line-height: 1; }
+.break-notice .goals.a { margin-right: -12px; }
+.break-notice .scorers { align-self: start; min-height: 12px; padding: 10px 0 12px; font-size: 14px; line-height: 1.4; color: var(--paint-soft); }
+.break-notice .scorers.a { grid-column: 1; text-align: right; }
+.break-notice .scorers.b { grid-column: 4; text-align: left; }
+.break-notice .figures { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.break-notice .figures th { font-weight: 400; color: var(--paint-soft); }
+.break-notice .figures td { width: 28%; font-weight: 600; }
+.break-notice .figures :is(td, th) { padding: 5px 0; border-top: 1px solid var(--chalk-2); }
+@keyframes breakIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Line-ups before the kick-off ──────────────────────────── */
+.lineup {
+  position: absolute; inset: 0; z-index: 6;
+  display: grid; grid-template: "title title" auto "home away" auto "field field" minmax(0, 1fr) "foot foot" auto / 1fr 1fr;
+  gap: 0 24px; padding: 20px var(--edge);
+  background: #1c3b2b; color: #fff; font-family: var(--font-disp);
+  cursor: pointer;
+}
+.lineup-title { grid-area: title; display: flex; align-items: baseline; gap: 14px; min-height: 40px; }
+.lineup-title h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.lineup-title span { font-size: 14px; color: var(--on-paint); }
+.lineup-team { min-width: 0; padding: 4px 0 12px; }
+.lineup-team.home { grid-area: home; }
+.lineup-team.away { grid-area: away; text-align: right; }
+.lineup-team .name { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.lineup-team .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineup-team .name .kit { width: 14px; height: 20px; }
+.lineup-team.away .name { flex-direction: row-reverse; }
+.lineup-team .how { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--on-paint); }
+.lineup-team.away .how { justify-content: flex-end; }
+.lineup-team .how b { color: #fff; font-weight: 600; }
+.lineup-field { grid-area: field; position: relative; min-height: 0; }
+.lineup-field .lines-upright { display: none; }
+.lineup-field > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: rgba(244, 246, 241, 0.3); stroke-width: 1.5; }
+.lineup-field > svg * { vector-effect: non-scaling-stroke; }
+.lineup-field ol { list-style: none; margin: 0; padding: 0; }
+.lineup-field li {
+  position: absolute; left: calc(100% * var(--depth)); top: calc(100% * var(--across));
+  display: grid; justify-items: center; width: 104px; margin-left: -52px; margin-top: -26px;
+  animation: manIn 320ms ease-out both; animation-delay: calc(var(--order) * 500ms);
+}
+.lineup-field li svg { width: 40px; height: 36px; fill: var(--shirt); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1.2; stroke-linejoin: round; }
+.lineup-field li b { position: absolute; top: 9px; color: var(--number); font-size: 16px; font-weight: 700; line-height: 20px; }
+.lineup-field li span { max-width: 100%; margin-top: 1px; font-size: 14px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineup-foot { grid-area: foot; display: flex; justify-content: center; gap: 10px; padding-top: 16px; }
+.lineup-foot button { height: 36px; padding: 0 20px; border: 1px solid rgba(244, 246, 241, 0.5); background: none; color: #fff; font: 600 15px/1 var(--font-disp); cursor: pointer; }
+.lineup-foot .lineup-play { border-color: var(--chalk); background: var(--chalk); color: var(--paint); border-bottom-right-radius: var(--arc); }
+.lineup-foot button:hover { background: rgba(244, 246, 241, 0.14); }
+.lineup-foot .lineup-play:hover { background: #fff; }
+@keyframes manIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* The controls take two rows here. */
+@media (min-width: 761px) and (max-width: 1240px) { .lineup-title { min-height: 80px; } }
+
+/* ── A narrow picture ──────────────────────────────────────── */
+@media (max-width: 760px) {
+  :root { --edge: 10px; --arc: 10px; }
+  .score-bug { top: 10px; }
+  .bug-time { min-width: 66px; padding: 0 8px; }
+  .bug-time .clock { font-size: 17px; }
+  .bug-period { font-size: 11px; }
+  .bug-row { height: 24px; grid-template-columns: 8px minmax(72px, 1fr) auto 28px; }
+  .bug-row .kit { width: 8px; }
+  .bug-row .name { max-width: 136px; padding: 0 8px; font-size: 14px; }
+  .bug-row .goals { font-size: 16px; }
+
+  /* Above the folded map */
+  .captions { bottom: 12px; }
+  .pitch-stage:has(.view-3d) :is(.captions, .captions.beside-map) { bottom: 46px; max-width: calc(100% - 2 * var(--edge)); }
+  .shirt-no { min-width: 44px; font-size: 24px; }
+  .caption .words { padding: 6px 14px 7px 10px; }
+  .caption .who { font-size: 18px; }
+  .caption .what, .strip, .change { font-size: 14px; }
+  .strip { padding: 4px 14px 5px 10px; }
+  .change { padding: 3px 14px 4px 10px; gap: 0 12px; }
+  .caption.goal .shirt-no { min-width: 58px; font-size: 32px; }
+  .caption.goal .words { padding: 8px 18px 9px 13px; }
+  .caption.goal .who { font-size: 22px; }
+  .caption.goal .what { font-size: 16px; }
+  .caption.goal .more { font-size: 14px; }
+
+  .break-notice { top: calc(50% + 20px); }           /* clear of the score */
+  .break-notice .headline { padding: 4px 14px 5px; font-size: 14px; }
+  .break-notice .result { padding: 10px 14px 0; gap: 0 10px; }
+  .break-notice .team { font-size: 16px; }
+  .break-notice .goals { min-width: 36px; padding: 4px 6px 6px; font-size: 30px; }
+  .break-notice .goals.a { margin-right: -8px; }
+  .break-notice .scorers { padding: 6px 0; font-size: 12px; }
+  .break-notice .figures { font-size: 13px; }
+  .break-notice .figures :is(td, th) { padding: 2px 0; }
+
+  /* The pitch stands upright: home at the top, away at the bottom, each name on its side. */
+  .lineup { grid-template: "home" auto "field" minmax(0, 1fr) "away" auto "foot" auto / minmax(0, 1fr); padding: 8px var(--edge); }
+  .lineup-title { display: none; }
+  .lineup-team:is(.home, .away) { display: flex; align-items: baseline; gap: 10px; padding: 0 0 7px; text-align: left; }
+  .lineup-team.away { padding: 7px 0 0; }
+  .lineup-team:is(.home, .away) .name { flex: none; flex-direction: row; gap: 7px; font-size: 15px; }
+  .lineup-team .name .kit { width: 8px; height: 14px; }
+  .lineup-team:is(.home, .away) .how { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; margin: 0; overflow: hidden; font-size: 12px; white-space: nowrap; }
+  .lineup-field .lines { display: none; }
+  .lineup-field .lines-upright { display: block; }
+  .lineup-field li { left: calc(100% * var(--across)); top: calc(100% * var(--depth)); width: 82px; margin-left: -41px; margin-top: -17px; }
+  .lineup-field li svg { width: 26px; height: 23px; }
+  .lineup-field li b { top: 4px; font-size: 11px; line-height: 14px; }
+  .lineup-field li span { margin-top: 0; font-size: 11px; }
+  .lineup-foot { padding-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caption, .subs, .break-notice, .lineup-field li { animation: none; }
+  .bug-row.scored::before { animation-timing-function: step-end; }
+}
+</style>
+  <!-- END broadcast.css -->
 </head>
 <body>
 
@@ -2200,93 +1971,51 @@
 
 <!-- ── Match Viewer (same DOM structure as index.html #section-matches) ── -->
 <div class="app">
-  <div class="chyron">
-    <div class="chyron-brand">
-      <div class="brand-meta">
-        <div class="match-title-line"><b id="match-title" data-t="match.loading">loading…</b></div>
-        <div><span class="dimer" data-t="match.seed">SEED</span> <b id="bug-seed">—</b></div>
-      </div>
-    </div>
-    <div class="score-bar">
-      <div class="team-block home">
-        <div class="team-ident">
-          <div class="badge" data-t="match.home">HOME</div>
-          <div class="name" id="team-a-name">—</div>
-          <div class="model" id="team-a-model"></div>
-        </div>
-        <div class="team-swatch a"></div>
-      </div>
-      <div class="score-plate">
-        <div class="score-num a" id="score-team-a">—</div>
-        <div class="score-sep">:</div>
-        <div class="score-num b" id="score-team-b">—</div>
-      </div>
-      <div class="team-block away">
-        <div class="team-ident">
-          <div class="badge" data-t="match.away">AWAY</div>
-          <div class="name" id="team-b-name">—</div>
-          <div class="model" id="team-b-model"></div>
-        </div>
-        <div class="team-swatch b"></div>
-      </div>
-    </div>
-    <div class="chyron-stats">
-      <div class="stat-cell">
-        <label data-t="match.possession">POSSESSION</label>
-        <div class="big" id="bug-possession">—</div>
-      </div>
-      <div class="stat-cell">
-        <label data-t="match.carrier">ON THE BALL</label>
-        <div class="big" id="bug-carrier">—</div>
-      </div>
-    </div>
-    <div class="clock-bar">
-      <div class="live-pip"><span class="dot"></span> <span data-t="match.replay">REPLAY</span></div>
-      <div class="clock">
-        <span id="clock-cur">00:00</span>
-        <span class="total"> / <span id="clock-tot">00:00</span></span>
-      </div>
-    </div>
-    <div class="chyron-stats-toggle">
-      <button id="stats-toggle" title="Toggle match statistics" data-t-title="match.stats_help" hidden data-t="match.stats">STATS</button>
-    </div>
-  </div>
-
   <div class="body">
     <div class="pitch-wrap">
       <div class="pitch-stage">
         <canvas id="field-canvas" width="800" height="480"></canvas>
-        <div class="view-controls">
-          <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" data-t-title="match.map_help" hidden>
-            <button type="button" class="active" aria-pressed="true" data-t="match.map">MAP</button>
+        <div class="score-bug" id="score-bug">
+          <div class="bug-time">
+            <span class="clock" id="clock-cur">00:00</span>
+            <span class="bug-period"><span id="bug-period"></span><b class="bug-added" id="bug-added" hidden></b></span>
           </div>
-          <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" data-t-title="match.camera_help" hidden>
-            <button data-camera="tv" class="active" data-t="match.camera.tv">TV</button>
-            <button data-camera="close" data-t="match.camera.close">CLOSE</button>
-            <button data-camera="behind" data-t="match.camera.behind">BEHIND GOAL</button>
-            <button data-camera="high" data-t="match.camera.high">HIGH</button>
+          <div class="bug-teams">
+            <div class="bug-row a"><i class="kit"></i><span class="name" id="team-a-name">—</span><span class="reds"></span><span class="goals" id="score-team-a">—</span></div>
+            <div class="bug-row b"><i class="kit"></i><span class="name" id="team-b-name">—</span><span class="reds"></span><span class="goals" id="score-team-b">—</span></div>
           </div>
-          <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)" data-t-title="match.view_help">
-            <button data-view="2d" class="active">2D</button>
-            <button data-view="3d">3D</button>
-          </div>
+          <div class="bug-state" id="match-state" role="status"></div>
         </div>
-        <div id="goal-flash" class="goal-flash" hidden></div>
-        <div id="goal-chyron" class="goal-chyron" hidden>
-          <div class="word"></div>
-          <div class="sub"></div>
+        <div class="captions" id="captions">
+          <div id="stop-notice" class="caption" role="status" hidden></div>
+          <div id="sub-notice" class="sub-notice" role="status" hidden></div>
         </div>
-        <div id="stop-notice" class="stop-notice" role="status" hidden>
-          <div class="cause"><span class="card" role="img" hidden></span><span class="what"></span><span class="who"></span></div>
-          <div class="next"><span class="restart"></span><span class="team"></span></div>
-        </div>
-        <div id="sub-notice" class="sub-notice" role="status" hidden></div>
         <div id="break-notice" class="break-notice" role="status" hidden>
-          <div class="what"></div>
-          <div class="result"><span class="team a"></span><span class="goals a"></span><span class="colon">:</span><span class="goals b"></span><span class="team b"></span></div>
+          <div class="headline"></div>
+          <div class="result"><span class="team a"></span><span class="goals a"></span><span class="goals b"></span><span class="team b"></span><span class="scorers a"></span><span class="scorers b"></span></div>
           <table class="figures"></table>
         </div>
+        <section id="lineup" class="lineup" aria-label="Line-ups" data-t-aria-label="lineup.title" hidden></section>
         <div id="match-waiting-overlay" class="match-waiting-overlay" hidden></div>
+      </div>
+      <div class="view-controls">
+        <div class="speed-pill" id="camera-switch" title="Camera (drag to turn, wheel to zoom)" data-t-title="match.camera_help" hidden>
+          <button data-camera="tv" class="active" data-t="match.camera.tv">TV</button>
+          <button data-camera="close" data-t="match.camera.close">Close</button>
+          <button data-camera="behind" data-t="match.camera.behind">Behind goal</button>
+          <button data-camera="high" data-t="match.camera.high">High</button>
+        </div>
+        <div class="speed-pill" id="radar-switch" title="The whole pitch from above in a small window (M)" data-t-title="match.map_help" hidden>
+          <button type="button" class="active" aria-pressed="true" data-t="match.map">Map</button>
+        </div>
+        <div class="speed-pill" id="view-switch" title="Flat or 3D view (V)" data-t-title="match.view_help">
+          <button data-view="2d" class="active">2D</button>
+          <button data-view="3d">3D</button>
+        </div>
+        <div class="speed-pill">
+          <button type="button" id="lineup-toggle" title="Show or hide the line-ups (L)" data-t-title="lineup.help" aria-pressed="false" hidden data-t="lineup.title">Line-ups</button>
+          <button type="button" id="stats-toggle" title="Show the statistics of the match" data-t-title="match.stats_help" hidden data-t="match.stats">Statistics</button>
+        </div>
       </div>
       <div class="scrub">
         <button class="scrub-btn play" id="play-pause" title="Play or pause (Space)" data-t-title="match.play_help" aria-label="Play or pause (Space)" data-t-aria-label="match.play_help">▶</button>
@@ -2296,11 +2025,10 @@
           <div class="scrub-markers" id="scrub-markers"></div>
           <input type="range" id="scrub-bar" min="0" max="0" value="0" aria-label="Timeline" data-t-aria-label="match.timeline">
         </div>
-        <div class="tick-count" id="tick-display">T0000 / 0000</div>
         <div class="speed-pill" id="level-pill" role="group" aria-label="What to watch" data-t-aria-label="match.level">
-          <button data-level="all" class="active" aria-pressed="true" title="The whole match" data-t-title="match.level_help.all" data-t="match.level.all">ALL</button>
-          <button data-level="key" aria-pressed="false" data-t="match.level.key">KEY MOMENTS</button>
-          <button data-level="goals" aria-pressed="false" data-t="match.level.goals">GOALS</button>
+          <button data-level="all" class="active" aria-pressed="true" title="The whole match" data-t-title="match.level_help.all" data-t="match.level.all">All</button>
+          <button data-level="key" aria-pressed="false" data-t="match.level.key">Key moments</button>
+          <button data-level="goals" aria-pressed="false" data-t="match.level.goals">Goals</button>
         </div>
         <div class="speed-pill" id="speed-pill">
           <button data-speed="0.5">0.5x</button>
@@ -2312,10 +2040,10 @@
     </div>
     <div class="events" id="event-log-sidebar">
       <div class="events-head">
-        <div class="events-head-label"><span data-t="match.feed">EVENT FEED</span> · <span id="events-count">0/0</span></div>
-        <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">EVENT FEED</span></button>
+        <div class="events-head-label"><span data-t="match.feed">Event feed</span> · <span id="events-count">0/0</span></div>
+        <button class="events-collapse-btn" id="event-feed-toggle" title="Hide the event feed (E)" data-t-title="match.feed_hide" aria-label="Hide the event feed (E)" data-t-aria-label="match.feed_hide" aria-expanded="true"><span class="chevron">›</span><span class="when-collapsed" data-t="match.feed">Event feed</span></button>
         <div class="seg filter-pills" id="filter-pills">
-          <button data-filter="all" class="active" data-t="match.level.all">ALL</button>
+          <button data-filter="all" class="active" data-t="match.level.all">All</button>
           <button data-filter="team_a" data-t="common.home">Home</button>
           <button data-filter="team_b" data-t="common.away">Away</button>
         </div>
@@ -2329,16 +2057,17 @@
   <div id="match-stats-panel" hidden></div>
 
   <footer class="status-bar" id="status-bar">
-    <span id="sb-match" class="sb-shrink"></span>
+    <span class="sb-viewer sb-shrink"><b id="match-title"></b> <span id="sb-match"></span></span>
     <span class="spacer"></span>
-    <span>Agent Pitch</span>
+    <span class="sb-viewer"><span data-t="match.carrier">On the ball:</span> <b id="sb-ball"></b></span>
+    <span class="sb-viewer" id="tick-display">T0000 / 0000</span>
     <label class="language-choice"><span class="sr-only" data-t="language.choose">Language</span><select class="sel" id="language-select"></select></label>
   </footer>
 </div>
 
 <!-- languages: written by tools/languages.py -->
 <script>
-var AP_LANGUAGES = {"en":{"common.away":"Away","common.home":"Home","event.action":"{action} by {who}","event.and":"{before} — {after}","event.block":"BLOCK by {who}","event.block_pass":"BLOCK by {who} from {from}’s pass","event.block_shot":"BLOCK by {who} from {from}’s shot","event.challenge_kept":"CHALLENGE by {by}: {who} keeps the ball","event.challenge_won":"CHALLENGE by {by} wins the ball from {who}","event.clearance":"CLEARANCE by {who}","event.corner_by":"CORNER by {who}","event.corner_to":"CORNER ({team})","event.crossbar":"OFF THE CROSSBAR","event.dribble_lost":"DRIBBLE by {who} stolen by {by}","event.dribble_past":"DRIBBLE by {who} past {by} ✓","event.dropped_ball":"DROPPED BALL — play stopped for {who}","event.foul":"FOUL by {who}","event.foul_on":"FOUL by {who} on {on}","event.free_kick_by":"free kick by {who}","event.free_kick_to":"free kick to {team}","event.from":"{what} from {place}","event.full_time":"FULL-TIME","event.goal":"GOAL by {who} ({team})","event.goal_kick_by":"GOAL KICK by {who}","event.goal_kick_to":"GOAL KICK ({team})","event.goal_penalty":"GOAL by {who} — penalty ({team})","event.half_time":"HALF-TIME","event.headed_clearance":"HEADED CLEARANCE by {who}","event.headed_pass":"HEADED PASS by {who}","event.headed_pass_to":"HEADED PASS by {who} to {to}","event.header":"HEADER by {who}","event.held_too_long":"{who} held the ball for more than eight seconds","event.how_far":"{what}, {metres} m","event.injury":"INJURY {who} — {how}","event.injury_by":"INJURY {who} — {how} in a challenge by {by}","event.injury_kind.knock":"knock","event.injury_kind.major":"major","event.injury_kind.minor":"minor","event.intercepted":"INTERCEPTION by {who} from {from}’s pass","event.kick_off":"KICK-OFF","event.last_touch":"last touched by {who}","event.lofted_pass":"LOFTED PASS by {who}","event.lofted_pass_to":"LOFTED PASS by {who} to {to}","event.not_ready":"{what} (not ready yet)","event.off_injured":"OFF INJURED {who} — no replacement","event.offside":"OFFSIDE on {who}","event.out":"OUT OF BOUNDS","event.out_end":"OUT OF BOUNDS (end line)","event.out_side":"OUT OF BOUNDS (side line)","event.over_bar":"{what} (over the bar)","event.parry":"PARRY by {who} from {from} (loose ball)","event.pass":"PASS by {who}","event.pass_to":"PASS by {who} to {to}","event.penalty":"PENALTY by {who}","event.penalty_goal":"PENALTY: ⚽ GOAL by {who}","event.penalty_saved":"PENALTY: saved ({who})","event.penalty_to_take":"PENALTY: {who} to take","event.pickup":"PICKUP by {who}","event.pickup_failed":"PICKUP failed by {who} ({reason})","event.post":"OFF THE POST","event.power":"power {power}","event.red_card":"RED CARD","event.restart_by":"RESTART ({what}) by {who}","event.restart_to":"RESTART ({what}) ({team})","event.save":"SAVE by {who} from {from}","event.sent_off":"SENT OFF","event.shot":"SHOT by {who}","event.shot_was_by":"shot by {who}","event.side.bottom":"bottom side","event.side.bottom_left":"bottom-left","event.side.bottom_right":"bottom-right","event.side.top":"top side","event.side.top_left":"top-left","event.side.top_right":"top-right","event.sub":"SUB {on} on for {off}","event.sub_reason.fatigue":"fatigue","event.sub_reason.injury":"injury","event.sub_reason.tactical":"tactical","event.sub_why":"SUB {on} on for {off} ({reason})","event.tackle":"TACKLE by {who}","event.tackle_foul":"TACKLE by {who}: foul","event.tackle_foul_on":"TACKLE by {who}: foul on {on}","event.tackle_late":"TACKLE by {who} (too late)","event.tackle_loose":"TACKLE by {who} (loose ball)","event.tackle_short":"TACKLE by {who} (out of range)","event.tackle_won":"TACKLE by {who} wins the ball","event.throw_in_by":"THROW-IN by {who}","event.throw_in_to":"THROW-IN ({team})","event.with":"{what} ({info})","event.xg":"xG {xg}, {metres} m","event.yellow_card":"YELLOW CARD","language.choose":"Language","language.locale":"en-GB","language.name":"English","list.semicolon":"; ","match.away":"AWAY","match.camera.behind":"BEHIND GOAL","match.camera.close":"CLOSE","match.camera.high":"HIGH","match.camera.tv":"TV","match.camera_help":"Camera (drag to turn, wheel to zoom)","match.carrier":"ON THE BALL","match.conditions":"Seed {seed} · pitch {length} × {width} m · {rate} ticks per second","match.feed":"EVENT FEED","match.feed_help":"Events of the match, up and down keys go through them","match.feed_hide":"Hide the event feed (E)","match.feed_show":"Show the event feed (E)","match.goal":"GOAL","match.home":"HOME","match.level":"What to watch","match.level.all":"ALL","match.level.goals":"GOALS","match.level.key":"KEY MOMENTS","match.level_help.all":"The whole match","match.level_help.goals":"Goals with their build-up","match.level_help.key":"Shots, goals, fouls, cards, set pieces and offsides","match.level_length":"{help}, {time}","match.level_none":"Nothing to show in this match","match.loading":"loading…","match.loose_ball":"Loose ball","match.map":"MAP","match.map_help":"The whole pitch from above in a small window (M)","match.no_3d":"The 3D view needs WebGL 2, which this browser does not offer.","match.no_events":"No events yet","match.nothing":"Nothing of this kind happened.","match.of_cup":"Cup, round {stage}, match {match}","match.of_league":"League, matchday {stage}, match {match}","match.of_series":"Series, match {match}","match.only_team":"Only {team}","match.play_help":"Play or pause (Space)","match.possession":"POSSESSION","match.replay":"REPLAY","match.seed":"SEED","match.simulated":"{time} simulated","match.stats":"STATS","match.stats_help":"Toggle match statistics","match.tick":"Tick {n}","match.timeline":"Timeline","match.view_help":"Flat or 3D view (V)","nav.teams":"Teams","squad.role_short.DEF":"DEF","squad.role_short.FWD":"FWD","squad.role_short.GK":"GK","squad.role_short.MID":"MID","stats.assists":"Assists","stats.clearances":"Clearances","stats.column.assists":"A","stats.column.cards":"Cards","stats.column.distance":"Dist","stats.column.dribbles":"Drb","stats.column.errors":"Err","stats.column.fouls":"Fls","stats.column.goals":"G","stats.column.minutes":"Min","stats.column.on_target":"SoT","stats.column.passes":"Pass","stats.column.saves":"Sav","stats.column.shots":"Sh","stats.column.tackles":"Tkl","stats.computing":"Computing statistics…","stats.corners":"Corners","stats.dribbles":"Dribbles","stats.dribbles_won":"Dribbles won","stats.errors":"Errors in the strategy","stats.failed":"Could not load match statistics.","stats.fouls":"Fouls","stats.goal_kicks":"Goal kicks","stats.goals":"Goals","stats.in_progress":"Match still in progress — stats available after completion.","stats.injuries":"Injuries","stats.meaning.assists":"Assists","stats.meaning.cards":"Yellow and red cards","stats.meaning.distance":"Distance run","stats.meaning.dribbles":"Dribbles: won / all","stats.meaning.errors":"Errors in the strategy: the player stood still instead","stats.meaning.fouls":"Fouls","stats.meaning.goals":"Goals","stats.meaning.minutes":"Minutes played, for a match of 90 (↑ came on)","stats.meaning.on_target":"Shots on target","stats.meaning.passes":"Passes","stats.meaning.saves":"Saves: held / all","stats.meaning.shots":"Shots","stats.meaning.tackles":"Tackles: won / all","stats.metres":"{n} m","stats.offsides":"Offsides","stats.on_target":"Shots on target","stats.passes":"Passes","stats.penalties":"Penalties (scored)","stats.player":"Player","stats.players":"Players","stats.players_of":"Players of {team}","stats.possession":"Possession","stats.red_cards":"Red cards","stats.role":"Role","stats.saves_held":"Saves held","stats.saves_parried":"Saves parried","stats.shots":"Shots","stats.substitutions":"Substitutions","stats.tackles":"Tackles","stats.tackles_won":"Tackles won","stats.team_table":"Team statistics","stats.throw_ins":"Throw-ins","stats.title":"MATCH STATISTICS","stats.xg":"Expected goals (xG)","stats.yellow_cards":"Yellow cards","stop.corner":"Corner","stop.dropped_ball":"Dropped ball","stop.foul":"Foul","stop.free_kick":"Free kick","stop.goal_kick":"Goal kick","stop.held_too_long":"Ball held too long","stop.injury":"Injury","stop.offside":"Offside","stop.on":"{who} on {on}","stop.out":"Out of play","stop.over_bar":"Over the bar","stop.penalty":"Penalty","stop.sent_off":"{who}, sent off","stop.substitution":"Substitution","stop.throw_in":"Throw-in","viewer.drop":"— or drag and drop the match folder here —","viewer.empty_folder":"No files found in dropped folder","viewer.file_failed":"Failed to read {file}","viewer.heading":"Match Viewer","viewer.load_error":"Error loading match: {error}","viewer.not_in_folder":"{file} not found in selected folder","viewer.old_browser":"This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.","viewer.pick":"▶ Select Match Folder","viewer.title":"Agent Pitch · Match Viewer","viewer.unreadable":"This replay could not be read: {error}"},"zh":{"common.away":"客队","common.home":"主队","event.action":"{who} {action}","event.and":"{before}，{after}","event.block":"{who} 封堵","event.block_pass":"{who} 挡下 {from} 的传球","event.block_shot":"{who} 封堵 {from} 的射门","event.challenge_kept":"{by} 上抢，{who} 护住了球","event.challenge_won":"{by} 上抢，从 {who} 脚下断球","event.clearance":"{who} 大脚解围","event.corner_by":"{who} 主罚角球","event.corner_to":"{team} 角球","event.crossbar":"击中横梁","event.dribble_lost":"{who} 过人被 {by} 断下","event.dribble_past":"{who} 过掉了 {by} ✓","event.dropped_ball":"坠球恢复比赛，此前因 {who} 受伤暂停","event.foul":"{who} 犯规","event.foul_on":"{who} 对 {on} 犯规","event.free_kick_by":"{who} 主罚任意球","event.free_kick_to":"{team} 获得任意球","event.from":"{what}（{place}）","event.full_time":"全场结束","event.goal":"{who} 进球！（{team}）","event.goal_kick_by":"{who} 开球门球","event.goal_kick_to":"{team} 球门球","event.goal_penalty":"{who} 点球破门！（{team}）","event.half_time":"中场休息","event.headed_clearance":"{who} 头球解围","event.headed_pass":"{who} 头球摆渡","event.headed_pass_to":"{who} 头球摆渡给 {to}","event.header":"{who} 头球攻门","event.held_too_long":"{who} 手持球超过 8 秒","event.how_far":"{what}，{metres} 米","event.injury":"{who} 受伤（{how}）","event.injury_by":"{who} 与 {by} 拼抢时受伤（{how}）","event.injury_kind.knock":"轻微磕碰","event.injury_kind.major":"重伤","event.injury_kind.minor":"轻伤","event.intercepted":"{who} 断下 {from} 的传球","event.kick_off":"开球","event.last_touch":"最后触球 {who}","event.lofted_pass":"{who} 挑传","event.lofted_pass_to":"{who} 挑传找 {to}","event.not_ready":"{what}（动作还没恢复）","event.off_injured":"{who} 伤退，已无换人名额","event.offside":"{who} 越位","event.out":"皮球出界","event.out_end":"皮球出底线","event.out_side":"皮球出边线","event.over_bar":"{what}（射门高出横梁）","event.parry":"{who} 扑出 {from} 的射门（球未控住）","event.pass":"{who} 传球","event.pass_to":"{who} 传给 {to}","event.penalty":"{who} 主罚点球","event.penalty_goal":"点球：⚽ {who} 罚进","event.penalty_saved":"点球：被扑出（{who} 主罚）","event.penalty_to_take":"点球：{who} 主罚","event.pickup":"{who} 拿到球","event.pickup_failed":"{who} 没停住球（{reason}）","event.post":"击中立柱","event.power":"力量 {power}","event.red_card":"红牌","event.restart_by":"{who} 恢复比赛（{what}）","event.restart_to":"{team} 恢复比赛（{what}）","event.save":"{who} 没收 {from} 的射门","event.sent_off":"被罚下场","event.shot":"{who} 射门","event.shot_was_by":"射门的是 {who}","event.side.bottom":"下方边线","event.side.bottom_left":"左下角","event.side.bottom_right":"右下角","event.side.top":"上方边线","event.side.top_left":"左上角","event.side.top_right":"右上角","event.sub":"换人：{on} 换下 {off}","event.sub_reason.fatigue":"体能不足","event.sub_reason.injury":"受伤","event.sub_reason.tactical":"战术调整","event.sub_why":"换人：{on} 换下 {off}（{reason}）","event.tackle":"{who} 抢断","event.tackle_foul":"{who} 抢断犯规","event.tackle_foul_on":"{who} 抢断时对 {on} 犯规","event.tackle_late":"{who} 抢断慢了一步","event.tackle_loose":"{who} 破坏掉了球","event.tackle_short":"{who} 抢断够不着球","event.tackle_won":"{who} 抢断成功","event.throw_in_by":"{who} 掷界外球","event.throw_in_to":"{team} 界外球","event.with":"{what}（{info}）","event.xg":"xG {xg}，{metres} 米","event.yellow_card":"黄牌","language.choose":"语言","language.locale":"zh-CN","language.name":"中文","list.semicolon":"；","match.away":"客队","match.camera.behind":"门后","match.camera.close":"近景","match.camera.high":"高空","match.camera.tv":"转播","match.camera_help":"镜头（拖动旋转，滚轮缩放）","match.carrier":"持球","match.conditions":"种子 {seed} · 球场 {length} × {width} 米 · 每秒 {rate} 帧","match.feed":"比赛事件","match.feed_help":"比赛事件，用上下键逐条查看","match.feed_hide":"收起比赛事件（E）","match.feed_show":"展开比赛事件（E）","match.goal":"进球","match.home":"主队","match.level":"看什么","match.level.all":"全部","match.level.goals":"进球","match.level.key":"关键时刻","match.level_help.all":"整场比赛","match.level_help.goals":"进球及其组织过程","match.level_help.key":"射门、进球、犯规、红黄牌、定位球和越位","match.level_length":"{help}，{time}","match.level_none":"这场比赛没有可看的","match.loading":"加载中…","match.loose_ball":"无人控球","match.map":"地图","match.map_help":"小地图：俯视整个球场（M）","match.no_3d":"3D 视图需要 WebGL 2，当前浏览器不支持。","match.no_events":"还没有事件","match.nothing":"没有这类事件。","match.of_cup":"杯赛第 {stage} 轮第 {match} 场","match.of_league":"联赛第 {stage} 轮第 {match} 场","match.of_series":"系列赛第 {match} 场","match.only_team":"只看 {team}","match.play_help":"播放或暂停（空格）","match.possession":"控球","match.replay":"回放","match.seed":"随机种子","match.simulated":"模拟时长 {time}","match.stats":"统计","match.stats_help":"显示或隐藏技术统计","match.tick":"第 {n} 帧","match.timeline":"时间轴","match.view_help":"平面或 3D 视角（V）","nav.teams":"球队","squad.role_short.DEF":"后卫","squad.role_short.FWD":"前锋","squad.role_short.GK":"门将","squad.role_short.MID":"中场","stats.assists":"助攻","stats.clearances":"解围","stats.column.assists":"助攻","stats.column.cards":"牌","stats.column.distance":"跑动","stats.column.dribbles":"过人","stats.column.errors":"出错","stats.column.fouls":"犯规","stats.column.goals":"进球","stats.column.minutes":"时间","stats.column.on_target":"射正","stats.column.passes":"传球","stats.column.saves":"扑救","stats.column.shots":"射门","stats.column.tackles":"抢断","stats.computing":"正在统计…","stats.corners":"角球","stats.dribbles":"过人","stats.dribbles_won":"过人成功","stats.errors":"战术代码出错","stats.failed":"技术统计加载失败。","stats.fouls":"犯规","stats.goal_kicks":"球门球","stats.goals":"进球","stats.in_progress":"比赛还没结束，踢完后才有统计。","stats.injuries":"受伤","stats.meaning.assists":"助攻","stats.meaning.cards":"黄牌和红牌","stats.meaning.distance":"跑动距离","stats.meaning.dribbles":"过人：成功 / 总数","stats.meaning.errors":"战术代码出错，球员原地不动","stats.meaning.fouls":"犯规","stats.meaning.goals":"进球","stats.meaning.minutes":"上场时间，按 90 分钟计（↑ 替补上场）","stats.meaning.on_target":"射正","stats.meaning.passes":"传球","stats.meaning.saves":"扑救：没收 / 总数","stats.meaning.shots":"射门","stats.meaning.tackles":"抢断：成功 / 总数","stats.metres":"{n} 米","stats.offsides":"越位","stats.on_target":"射正","stats.passes":"传球","stats.penalties":"点球（罚进/总数）","stats.player":"球员","stats.players":"球员","stats.players_of":"{team} 球员","stats.possession":"控球率","stats.red_cards":"红牌","stats.role":"位置","stats.saves_held":"没收","stats.saves_parried":"扑出","stats.shots":"射门","stats.substitutions":"换人","stats.tackles":"抢断","stats.tackles_won":"抢断成功","stats.team_table":"球队统计","stats.throw_ins":"界外球","stats.title":"技术统计","stats.xg":"预期进球（xG）","stats.yellow_cards":"黄牌","stop.corner":"角球","stop.dropped_ball":"坠球","stop.foul":"犯规","stop.free_kick":"任意球","stop.goal_kick":"球门球","stop.held_too_long":"持球超时","stop.injury":"受伤","stop.offside":"越位","stop.on":"{who} 对 {on}","stop.out":"出界","stop.over_bar":"高出横梁","stop.penalty":"点球","stop.sent_off":"{who}，被罚下","stop.substitution":"换人","stop.throw_in":"界外球","viewer.drop":"— 或者把比赛文件夹拖到这里 —","viewer.empty_folder":"拖入的文件夹里没有文件","viewer.file_failed":"读取 {file} 失败","viewer.heading":"比赛回放","viewer.load_error":"加载比赛出错：{error}","viewer.not_in_folder":"所选文件夹里没有 {file}","viewer.old_browser":"浏览器版本太旧，无法播放。请使用新版 Chrome、Edge、Firefox 或 Safari。","viewer.pick":"▶ 选择比赛文件夹","viewer.title":"Agent Pitch · 比赛回放","viewer.unreadable":"无法读取这个回放：{error}"}};
+var AP_LANGUAGES = {"en":{"bug.extra_time":"Extra time","bug.first_half":"1st half","bug.full_time":"Full time","bug.half_time":"Half-time","bug.second_half":"2nd half","bug.sent_off":"Sent off: {n}","bug.shootout":"Penalties","common.away":"Away","common.home":"Home","event.action":"{action} by {who}","event.and":"{before} — {after}","event.block":"BLOCK by {who}","event.block_pass":"BLOCK by {who} from {from}’s pass","event.block_shot":"BLOCK by {who} from {from}’s shot","event.challenge_kept":"CHALLENGE by {by}: {who} keeps the ball","event.challenge_won":"CHALLENGE by {by} wins the ball from {who}","event.clearance":"CLEARANCE by {who}","event.corner_by":"CORNER by {who}","event.corner_to":"CORNER ({team})","event.crossbar":"OFF THE CROSSBAR","event.dribble_lost":"DRIBBLE by {who} stolen by {by}","event.dribble_past":"DRIBBLE by {who} past {by} ✓","event.dropped_ball":"DROPPED BALL — play stopped for {who}","event.foul":"FOUL by {who}","event.foul_on":"FOUL by {who} on {on}","event.free_kick_by":"free kick by {who}","event.free_kick_to":"free kick to {team}","event.from":"{what} from {place}","event.full_time":"FULL-TIME","event.goal":"GOAL by {who} ({team})","event.goal_kick_by":"GOAL KICK by {who}","event.goal_kick_to":"GOAL KICK ({team})","event.goal_penalty":"GOAL by {who} — penalty ({team})","event.half_time":"HALF-TIME","event.headed_clearance":"HEADED CLEARANCE by {who}","event.headed_pass":"HEADED PASS by {who}","event.headed_pass_to":"HEADED PASS by {who} to {to}","event.header":"HEADER by {who}","event.held_too_long":"{who} held the ball for more than eight seconds","event.how_far":"{what}, {metres} m","event.injury":"INJURY {who} — {how}","event.injury_by":"INJURY {who} — {how} in a challenge by {by}","event.injury_kind.knock":"knock","event.injury_kind.major":"major","event.injury_kind.minor":"minor","event.intercepted":"INTERCEPTION by {who} from {from}’s pass","event.kick_off":"KICK-OFF","event.last_touch":"last touched by {who}","event.lofted_pass":"LOFTED PASS by {who}","event.lofted_pass_to":"LOFTED PASS by {who} to {to}","event.not_ready":"{what} (not ready yet)","event.off_injured":"OFF INJURED {who} — no replacement","event.offside":"OFFSIDE on {who}","event.out":"OUT OF BOUNDS","event.out_end":"OUT OF BOUNDS (end line)","event.out_side":"OUT OF BOUNDS (side line)","event.over_bar":"{what} (over the bar)","event.parry":"PARRY by {who} from {from} (loose ball)","event.pass":"PASS by {who}","event.pass_to":"PASS by {who} to {to}","event.penalty":"PENALTY by {who}","event.penalty_goal":"PENALTY: ⚽ GOAL by {who}","event.penalty_saved":"PENALTY: saved ({who})","event.penalty_to_take":"PENALTY: {who} to take","event.pickup":"PICKUP by {who}","event.pickup_failed":"PICKUP failed by {who} ({reason})","event.post":"OFF THE POST","event.power":"power {power}","event.red_card":"RED CARD","event.restart_by":"RESTART ({what}) by {who}","event.restart_to":"RESTART ({what}) ({team})","event.save":"SAVE by {who} from {from}","event.sent_off":"SENT OFF","event.shot":"SHOT by {who}","event.shot_was_by":"shot by {who}","event.side.bottom":"bottom side","event.side.bottom_left":"bottom-left","event.side.bottom_right":"bottom-right","event.side.top":"top side","event.side.top_left":"top-left","event.side.top_right":"top-right","event.sub":"SUB {on} on for {off}","event.sub_reason.fatigue":"fatigue","event.sub_reason.injury":"injury","event.sub_reason.tactical":"tactical","event.sub_why":"SUB {on} on for {off} ({reason})","event.tackle":"TACKLE by {who}","event.tackle_foul":"TACKLE by {who}: foul","event.tackle_foul_on":"TACKLE by {who}: foul on {on}","event.tackle_late":"TACKLE by {who} (too late)","event.tackle_loose":"TACKLE by {who} (loose ball)","event.tackle_short":"TACKLE by {who} (out of range)","event.tackle_won":"TACKLE by {who} wins the ball","event.throw_in_by":"THROW-IN by {who}","event.throw_in_to":"THROW-IN ({team})","event.with":"{what} ({info})","event.xg":"xG {xg}, {metres} m","event.yellow_card":"YELLOW CARD","goal.assist":"Assist: {who}","goal.own":"Own goal, {minute}","goal.own_short":"{minute} (o.g.)","goal.penalty":"Goal from a penalty, {minute}","goal.scored":"Goal, {minute}","language.choose":"Language","language.locale":"en-GB","language.name":"English","lineup.close":"Close","lineup.help":"Show or hide the line-ups (L)","lineup.play":"Play match","lineup.setting":"{name}: {value}","lineup.title":"Line-ups","list.semicolon":"; ","match.away":"AWAY","match.camera.behind":"Behind goal","match.camera.close":"Close","match.camera.high":"High","match.camera.tv":"TV","match.camera_help":"Camera (drag to turn, wheel to zoom)","match.carrier":"On the ball:","match.conditions":"Seed {seed} · pitch {length} × {width} m · {rate} ticks per second","match.feed":"Event feed","match.feed_help":"Events of the match, up and down keys go through them","match.feed_hide":"Hide the event feed (E)","match.feed_show":"Show the event feed (E)","match.home":"HOME","match.level":"What to watch","match.level.all":"All","match.level.goals":"Goals","match.level.key":"Key moments","match.level_help.all":"The whole match","match.level_help.goals":"Goals with their build-up","match.level_help.key":"Shots, goals, fouls, cards, set pieces and offsides","match.level_length":"{help}, {time}","match.level_none":"Nothing to show in this match","match.loose_ball":"nobody","match.map":"Map","match.map_help":"The whole pitch from above in a small window (M)","match.no_3d":"The 3D view needs WebGL 2, which this browser does not offer.","match.no_events":"No events yet","match.nothing":"Nothing of this kind happened.","match.of_cup":"Cup, round {stage}, match {match}","match.of_league":"League, matchday {stage}, match {match}","match.of_series":"Series, match {match}","match.only_team":"Only {team}","match.play_help":"Play or pause (Space)","match.simulated":"{time} simulated","match.stats":"Statistics","match.stats_help":"Show the statistics of the match","match.tick":"Tick {n}","match.timeline":"Timeline","match.view_help":"Flat or 3D view (V)","nav.teams":"Teams","squad.role_short.DEF":"DEF","squad.role_short.FWD":"FWD","squad.role_short.GK":"GK","squad.role_short.MID":"MID","stats.assists":"Assists","stats.back":"Back to the match","stats.clearances":"Clearances","stats.column.assists":"A","stats.column.cards":"Cards","stats.column.distance":"Dist","stats.column.dribbles":"Drb","stats.column.errors":"Err","stats.column.fouls":"Fls","stats.column.goals":"G","stats.column.minutes":"Min","stats.column.on_target":"SoT","stats.column.passes":"Pass","stats.column.saves":"Sav","stats.column.shots":"Sh","stats.column.tackles":"Tkl","stats.computing":"Computing statistics…","stats.corners":"Corners","stats.dribbles":"Dribbles","stats.dribbles_won":"Dribbles won","stats.errors":"Errors in the strategy","stats.failed":"Could not load match statistics.","stats.fouls":"Fouls","stats.goal_kicks":"Goal kicks","stats.goals":"Goals","stats.in_progress":"Match still in progress — stats available after completion.","stats.injuries":"Injuries","stats.meaning.assists":"Assists","stats.meaning.cards":"Yellow and red cards","stats.meaning.distance":"Distance run","stats.meaning.dribbles":"Dribbles: won / all","stats.meaning.errors":"Errors in the strategy: the player stood still instead","stats.meaning.fouls":"Fouls","stats.meaning.goals":"Goals","stats.meaning.minutes":"Minutes played, for a match of 90 (↑ came on)","stats.meaning.on_target":"Shots on target","stats.meaning.passes":"Passes","stats.meaning.saves":"Saves: held / all","stats.meaning.shots":"Shots","stats.meaning.tackles":"Tackles: won / all","stats.metres":"{n} m","stats.offsides":"Offsides","stats.on_target":"Shots on target","stats.passes":"Passes","stats.penalties":"Penalties (scored)","stats.player":"Player","stats.players":"Players","stats.players_of":"Players of {team}","stats.possession":"Possession","stats.red_cards":"Red cards","stats.role":"Role","stats.saves_held":"Saves held","stats.saves_parried":"Saves parried","stats.shots":"Shots","stats.substitutions":"Substitutions","stats.tackles":"Tackles","stats.tackles_won":"Tackles won","stats.team_table":"Team statistics","stats.throw_ins":"Throw-ins","stats.title":"Match statistics","stats.xg":"Expected goals (xG)","stats.yellow_cards":"Yellow cards","stop.card.red":"Red card","stop.card.yellow":"Yellow card","stop.corner":"Corner","stop.dropped_ball":"Dropped ball","stop.foul":"Foul","stop.foul_on":"Foul on {on}","stop.free_kick":"Free kick","stop.goal_kick":"Goal kick","stop.held_too_long":"Ball held too long","stop.injury":"Injury","stop.offside":"Offside","stop.out":"Out of play","stop.over_bar":"Over the bar","stop.penalty":"Penalty","stop.sent_off":"Sent off","stop.substitution":"Substitution","stop.throw_in":"Throw-in","viewer.drop":"— or drag and drop the match folder here —","viewer.empty_folder":"No files found in dropped folder","viewer.file_failed":"Failed to read {file}","viewer.heading":"Match Viewer","viewer.load_error":"Error loading match: {error}","viewer.not_in_folder":"{file} not found in selected folder","viewer.old_browser":"This browser is too old for this replay. Use a current version of Chrome, Edge, Firefox or Safari.","viewer.pick":"▶ Select Match Folder","viewer.title":"Agent Pitch · Match Viewer","viewer.unreadable":"This replay could not be read: {error}"},"zh":{"bug.extra_time":"加时赛","bug.first_half":"上半场","bug.full_time":"全场结束","bug.half_time":"中场休息","bug.second_half":"下半场","bug.sent_off":"罚下 {n} 人","bug.shootout":"点球大战","common.away":"客队","common.home":"主队","event.action":"{who} {action}","event.and":"{before}，{after}","event.block":"{who} 封堵","event.block_pass":"{who} 挡下 {from} 的传球","event.block_shot":"{who} 封堵 {from} 的射门","event.challenge_kept":"{by} 上抢，{who} 护住了球","event.challenge_won":"{by} 上抢，从 {who} 脚下断球","event.clearance":"{who} 大脚解围","event.corner_by":"{who} 主罚角球","event.corner_to":"{team} 角球","event.crossbar":"击中横梁","event.dribble_lost":"{who} 过人被 {by} 断下","event.dribble_past":"{who} 过掉了 {by} ✓","event.dropped_ball":"坠球恢复比赛，此前因 {who} 受伤暂停","event.foul":"{who} 犯规","event.foul_on":"{who} 对 {on} 犯规","event.free_kick_by":"{who} 主罚任意球","event.free_kick_to":"{team} 获得任意球","event.from":"{what}（{place}）","event.full_time":"全场结束","event.goal":"{who} 进球！（{team}）","event.goal_kick_by":"{who} 开球门球","event.goal_kick_to":"{team} 球门球","event.goal_penalty":"{who} 点球破门！（{team}）","event.half_time":"中场休息","event.headed_clearance":"{who} 头球解围","event.headed_pass":"{who} 头球摆渡","event.headed_pass_to":"{who} 头球摆渡给 {to}","event.header":"{who} 头球攻门","event.held_too_long":"{who} 手持球超过 8 秒","event.how_far":"{what}，{metres} 米","event.injury":"{who} 受伤（{how}）","event.injury_by":"{who} 与 {by} 拼抢时受伤（{how}）","event.injury_kind.knock":"轻微磕碰","event.injury_kind.major":"重伤","event.injury_kind.minor":"轻伤","event.intercepted":"{who} 断下 {from} 的传球","event.kick_off":"开球","event.last_touch":"最后触球 {who}","event.lofted_pass":"{who} 挑传","event.lofted_pass_to":"{who} 挑传找 {to}","event.not_ready":"{what}（动作还没恢复）","event.off_injured":"{who} 伤退，已无换人名额","event.offside":"{who} 越位","event.out":"皮球出界","event.out_end":"皮球出底线","event.out_side":"皮球出边线","event.over_bar":"{what}（射门高出横梁）","event.parry":"{who} 扑出 {from} 的射门（球未控住）","event.pass":"{who} 传球","event.pass_to":"{who} 传给 {to}","event.penalty":"{who} 主罚点球","event.penalty_goal":"点球：⚽ {who} 罚进","event.penalty_saved":"点球：被扑出（{who} 主罚）","event.penalty_to_take":"点球：{who} 主罚","event.pickup":"{who} 拿到球","event.pickup_failed":"{who} 没停住球（{reason}）","event.post":"击中立柱","event.power":"力量 {power}","event.red_card":"红牌","event.restart_by":"{who} 恢复比赛（{what}）","event.restart_to":"{team} 恢复比赛（{what}）","event.save":"{who} 没收 {from} 的射门","event.sent_off":"被罚下场","event.shot":"{who} 射门","event.shot_was_by":"射门的是 {who}","event.side.bottom":"下方边线","event.side.bottom_left":"左下角","event.side.bottom_right":"右下角","event.side.top":"上方边线","event.side.top_left":"左上角","event.side.top_right":"右上角","event.sub":"换人：{on} 换下 {off}","event.sub_reason.fatigue":"体能不足","event.sub_reason.injury":"受伤","event.sub_reason.tactical":"战术调整","event.sub_why":"换人：{on} 换下 {off}（{reason}）","event.tackle":"{who} 抢断","event.tackle_foul":"{who} 抢断犯规","event.tackle_foul_on":"{who} 抢断时对 {on} 犯规","event.tackle_late":"{who} 抢断慢了一步","event.tackle_loose":"{who} 破坏掉了球","event.tackle_short":"{who} 抢断够不着球","event.tackle_won":"{who} 抢断成功","event.throw_in_by":"{who} 掷界外球","event.throw_in_to":"{team} 界外球","event.with":"{what}（{info}）","event.xg":"xG {xg}，{metres} 米","event.yellow_card":"黄牌","goal.assist":"助攻：{who}","goal.own":"乌龙球，{minute}","goal.own_short":"{minute}（乌龙）","goal.penalty":"点球破门，{minute}","goal.scored":"进球，{minute}","language.choose":"语言","language.locale":"zh-CN","language.name":"中文","lineup.close":"关闭","lineup.help":"显示或隐藏首发阵容（L）","lineup.play":"播放比赛","lineup.setting":"{name}：{value}","lineup.title":"首发阵容","list.semicolon":"；","match.away":"客队","match.camera.behind":"门后","match.camera.close":"近景","match.camera.high":"高空","match.camera.tv":"转播","match.camera_help":"镜头（拖动旋转，滚轮缩放）","match.carrier":"持球：","match.conditions":"种子 {seed} · 球场 {length} × {width} 米 · 每秒 {rate} 帧","match.feed":"比赛事件","match.feed_help":"比赛事件，用上下键逐条查看","match.feed_hide":"收起比赛事件（E）","match.feed_show":"展开比赛事件（E）","match.home":"主队","match.level":"看什么","match.level.all":"全部","match.level.goals":"进球","match.level.key":"关键时刻","match.level_help.all":"整场比赛","match.level_help.goals":"进球及其组织过程","match.level_help.key":"射门、进球、犯规、红黄牌、定位球和越位","match.level_length":"{help}，{time}","match.level_none":"这场比赛没有可看的","match.loose_ball":"无人","match.map":"地图","match.map_help":"小地图：俯视整个球场（M）","match.no_3d":"3D 视图需要 WebGL 2，当前浏览器不支持。","match.no_events":"还没有事件","match.nothing":"没有这类事件。","match.of_cup":"杯赛第 {stage} 轮第 {match} 场","match.of_league":"联赛第 {stage} 轮第 {match} 场","match.of_series":"系列赛第 {match} 场","match.only_team":"只看 {team}","match.play_help":"播放或暂停（空格）","match.simulated":"模拟时长 {time}","match.stats":"统计","match.stats_help":"显示比赛的技术统计","match.tick":"第 {n} 帧","match.timeline":"时间轴","match.view_help":"平面或 3D 视角（V）","nav.teams":"球队","squad.role_short.DEF":"后卫","squad.role_short.FWD":"前锋","squad.role_short.GK":"门将","squad.role_short.MID":"中场","stats.assists":"助攻","stats.back":"回到比赛","stats.clearances":"解围","stats.column.assists":"助攻","stats.column.cards":"牌","stats.column.distance":"跑动","stats.column.dribbles":"过人","stats.column.errors":"出错","stats.column.fouls":"犯规","stats.column.goals":"进球","stats.column.minutes":"时间","stats.column.on_target":"射正","stats.column.passes":"传球","stats.column.saves":"扑救","stats.column.shots":"射门","stats.column.tackles":"抢断","stats.computing":"正在统计…","stats.corners":"角球","stats.dribbles":"过人","stats.dribbles_won":"过人成功","stats.errors":"战术代码出错","stats.failed":"技术统计加载失败。","stats.fouls":"犯规","stats.goal_kicks":"球门球","stats.goals":"进球","stats.in_progress":"比赛还没结束，踢完后才有统计。","stats.injuries":"受伤","stats.meaning.assists":"助攻","stats.meaning.cards":"黄牌和红牌","stats.meaning.distance":"跑动距离","stats.meaning.dribbles":"过人：成功 / 总数","stats.meaning.errors":"战术代码出错，球员原地不动","stats.meaning.fouls":"犯规","stats.meaning.goals":"进球","stats.meaning.minutes":"上场时间，按 90 分钟计（↑ 替补上场）","stats.meaning.on_target":"射正","stats.meaning.passes":"传球","stats.meaning.saves":"扑救：没收 / 总数","stats.meaning.shots":"射门","stats.meaning.tackles":"抢断：成功 / 总数","stats.metres":"{n} 米","stats.offsides":"越位","stats.on_target":"射正","stats.passes":"传球","stats.penalties":"点球（罚进/总数）","stats.player":"球员","stats.players":"球员","stats.players_of":"{team} 球员","stats.possession":"控球率","stats.red_cards":"红牌","stats.role":"位置","stats.saves_held":"没收","stats.saves_parried":"扑出","stats.shots":"射门","stats.substitutions":"换人","stats.tackles":"抢断","stats.tackles_won":"抢断成功","stats.team_table":"球队统计","stats.throw_ins":"界外球","stats.title":"技术统计","stats.xg":"预期进球（xG）","stats.yellow_cards":"黄牌","stop.card.red":"红牌","stop.card.yellow":"黄牌","stop.corner":"角球","stop.dropped_ball":"坠球","stop.foul":"犯规","stop.foul_on":"对 {on} 犯规","stop.free_kick":"任意球","stop.goal_kick":"球门球","stop.held_too_long":"持球超时","stop.injury":"受伤","stop.offside":"越位","stop.out":"出界","stop.over_bar":"高出横梁","stop.penalty":"点球","stop.sent_off":"被罚下","stop.substitution":"换人","stop.throw_in":"界外球","tactic.style.balanced":"均衡","tactic.style.catenaccio":"链式防守","tactic.style.direct_play":"长传直接打法","tactic.style.high_press":"高位逼抢","tactic.style.low_block_counter":"防守反击","tactic.style.mid_block":"中位防守","tactic.style.positional_possession":"传控","tactic.style.relational_play":"自由换位","tactic.style.wing_play":"边路进攻","tactic.team.after_losing_the_ball.help":"立刻反抢，还是先回撤落位。","tactic.team.after_losing_the_ball.label":"丢球之后","tactic.team.after_losing_the_ball.option.counter_press":"就地反抢","tactic.team.after_losing_the_ball.option.normal":"正常","tactic.team.after_losing_the_ball.option.regroup":"回撤落位","tactic.team.after_winning_the_ball.help":"趁对方没落位向前打，还是先控住球再组织。","tactic.team.after_winning_the_ball.label":"夺回球权后","tactic.team.after_winning_the_ball.option.counter":"快速反击","tactic.team.after_winning_the_ball.option.keep_it":"先控住","tactic.team.after_winning_the_ball.option.normal":"正常","tactic.team.attack_down.help":"主要从哪里进攻。","tactic.team.attack_down.label":"进攻方向","tactic.team.attack_down.option.both_sides":"两侧","tactic.team.attack_down.option.left":"左路","tactic.team.attack_down.option.middle":"中路","tactic.team.attack_down.option.right":"右路","tactic.team.attack_down.option.wings":"边路","tactic.team.block_width.help":"收窄封中路，拉开封边路。","tactic.team.block_width.label":"防守宽度","tactic.team.block_width.option.narrow":"收窄","tactic.team.block_width.option.normal":"正常","tactic.team.block_width.option.wide":"拉开","tactic.team.corner_defence.help":"一人盯一个，还是一人守一片。","tactic.team.corner_defence.label":"防守角球","tactic.team.corner_defence.option.man_to_man":"人盯人","tactic.team.corner_defence.option.zonal":"区域","tactic.team.corners.help":"角球开到哪里。","tactic.team.corners.label":"角球落点","tactic.team.corners.option.far_post":"后点","tactic.team.corners.option.middle":"中路","tactic.team.corners.option.mixed":"变化","tactic.team.corners.option.near_post":"前点","tactic.team.corners.option.penalty_spot":"点球点","tactic.team.corners.option.short":"短角球","tactic.team.crossing.help":"从边路传中；提前传中不等下到底线。","tactic.team.crossing.label":"传中","tactic.team.crossing.option.early":"提前传中","tactic.team.crossing.option.normal":"正常","tactic.team.crossing.option.often":"多","tactic.team.crossing.option.rarely":"少","tactic.team.defensive_line.help":"后防线离本方球门多远。","tactic.team.defensive_line.label":"防线位置","tactic.team.defensive_line.option.deeper":"偏深","tactic.team.defensive_line.option.higher":"偏高","tactic.team.defensive_line.option.much_deeper":"极深","tactic.team.defensive_line.option.much_higher":"极高","tactic.team.defensive_line.option.normal":"正常","tactic.team.dribbling.help":"球员多愿意带球过人。","tactic.team.dribbling.label":"盘带","tactic.team.dribbling.option.less":"少","tactic.team.dribbling.option.more":"多","tactic.team.dribbling.option.normal":"正常","tactic.team.full_backs.help":"边后卫留守、跟进还是套边。","tactic.team.full_backs.label":"边后卫","tactic.team.full_backs.option.normal":"正常","tactic.team.full_backs.option.overlap":"套边插上","tactic.team.full_backs.option.stay_back":"留守","tactic.team.long_shots.help":"禁区外的射门。","tactic.team.long_shots.label":"远射","tactic.team.long_shots.option.normal":"正常","tactic.team.long_shots.option.often":"多","tactic.team.long_shots.option.rarely":"少","tactic.team.marking.help":"区域：各守一片，谁进来盯谁。人盯人：各自跟住自己的对手。","tactic.team.marking.label":"盯防方式","tactic.team.marking.option.man_to_man":"人盯人","tactic.team.marking.option.mixed":"混合","tactic.team.marking.option.zonal":"区域","tactic.team.men_forward.help":"多少人参与进攻，其余的人留在球的后方。","tactic.team.men_forward.label":"压上人数","tactic.team.men_forward.option.few":"少","tactic.team.men_forward.option.many":"多","tactic.team.men_forward.option.normal":"正常","tactic.team.mentality.help":"球队为了进球愿意冒多大风险。它会小幅带动许多其他设置，但你自己选的设置优先。","tactic.team.mentality.label":"心态","tactic.team.mentality.option.attacking":"进攻","tactic.team.mentality.option.balanced":"均衡","tactic.team.mentality.option.defensive":"防守","tactic.team.mentality.option.very_attacking":"极度进攻","tactic.team.mentality.option.very_defensive":"极度防守","tactic.team.passing.help":"稳妥的短传脚下球，还是尽早往前送。","tactic.team.passing.label":"传球方式","tactic.team.passing.option.mixed":"混合","tactic.team.passing.option.more_direct":"偏直接","tactic.team.passing.option.much_more_direct":"非常直接","tactic.team.passing.option.much_shorter":"极短","tactic.team.passing.option.shorter":"偏短","tactic.team.possession.help":"没有好机会时，球队有多看重球权。","tactic.team.possession.label":"控球意愿","tactic.team.possession.option.keep_it":"控住球","tactic.team.possession.option.normal":"正常","tactic.team.possession.option.take_risks":"敢于冒险","tactic.team.pressers.help":"几个人去逼持球人。","tactic.team.pressers.label":"逼抢强度","tactic.team.pressers.option.one":"一人","tactic.team.pressers.option.three":"三人","tactic.team.pressers.option.two":"两人","tactic.team.pressing.help":"球到什么位置开始上抢。","tactic.team.pressing.label":"逼抢起点","tactic.team.pressing.option.everywhere":"全场","tactic.team.pressing.option.midfield":"中场","tactic.team.pressing.option.own_box":"本方禁区","tactic.team.pressing.option.own_half":"本方半场","tactic.team.pressing.option.their_half":"对方半场","tactic.team.runs_in_behind.help":"前锋多久插一次对方防线身后。","tactic.team.runs_in_behind.label":"前插身后","tactic.team.runs_in_behind.option.normal":"正常","tactic.team.runs_in_behind.option.often":"多","tactic.team.runs_in_behind.option.rarely":"少","tactic.team.shooting.help":"把球做进禁区再打，还是有机会就射。","tactic.team.shooting.label":"门前耐心","tactic.team.shooting.option.normal":"正常","tactic.team.shooting.option.shoot_early":"早打门","tactic.team.shooting.option.work_it_in":"做进禁区","tactic.team.substitutions.help":"什么时候换人：60 分钟后换两个，70 分钟后再换两个，临近结束换一个，体力耗尽的随时换下。可以整体提前或推迟 15 分钟，也可以只换受伤的人。","tactic.team.substitutions.label":"换人时机","tactic.team.substitutions.option.early":"提前","tactic.team.substitutions.option.late":"推迟","tactic.team.substitutions.option.normal":"正常","tactic.team.substitutions.option.only_when_hurt":"只换伤员","tactic.team.tackling.help":"不轻易下脚，还是凶狠上抢：抢下更多球，犯规也更多。","tactic.team.tackling.label":"抢断力度","tactic.team.tackling.option.hard":"凶狠","tactic.team.tackling.option.normal":"正常","tactic.team.tackling.option.stay_on_feet":"不轻易下脚","tactic.team.tempo.help":"球员身边有空间时，拿球多久才出球。","tactic.team.tempo.label":"节奏","tactic.team.tempo.option.fast":"快","tactic.team.tempo.option.normal":"正常","tactic.team.tempo.option.slow":"慢","tactic.team.through_balls.help":"打对方最后一名后卫身后的传球。","tactic.team.through_balls.label":"直塞球","tactic.team.through_balls.option.normal":"正常","tactic.team.through_balls.option.often":"多用","tactic.team.through_balls.option.rarely":"少用","tactic.team.tightness.help":"防守人离对手多近，多远就开始盯。","tactic.team.tightness.label":"盯人松紧","tactic.team.tightness.option.loose":"放松","tactic.team.tightness.option.normal":"正常","tactic.team.tightness.option.tight":"贴身","tactic.team.width.help":"有球时全队拉开多宽。","tactic.team.width.label":"进攻宽度","tactic.team.width.option.narrow":"收窄","tactic.team.width.option.normal":"正常","tactic.team.width.option.wide":"拉开","viewer.drop":"— 或者把比赛文件夹拖到这里 —","viewer.empty_folder":"拖入的文件夹里没有文件","viewer.file_failed":"读取 {file} 失败","viewer.heading":"比赛回放","viewer.load_error":"加载比赛出错：{error}","viewer.not_in_folder":"所选文件夹里没有 {file}","viewer.old_browser":"浏览器版本太旧，无法播放。请使用新版 Chrome、Edge、Firefox 或 Safari。","viewer.pick":"▶ 选择比赛文件夹","viewer.title":"Agent Pitch · 比赛回放","viewer.unreadable":"无法读取这个回放：{error}"}};
 </script>
 <script>
 // lang.js: the texts of the interface in the reader's language (issue #321).
@@ -3001,12 +2730,21 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
+  // The button that opened the panel is on the picture, which is away now: the way back is in the panel.
+  const _back = () => `<button type="button" class="stats-back">${tr('stats.back')}</button>`;
+  document.getElementById('match-stats-panel')?.addEventListener('click', (e) => {
+    if (!e.target.closest('.stats-back')) return;
+    const btn = document.getElementById('stats-toggle');
+    btn?.click();
+    btn?.focus();
+  });
+
   function _renderLoading(panel) {
-    panel.innerHTML = `<div class="stats-loading">${tr('stats.computing')}</div>`;
+    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-loading">${tr('stats.computing')}</div>`;
   }
 
   function _renderError(panel, msg) {
-    panel.innerHTML = `<div class="stats-error">${_esc(msg)}</div>`;
+    panel.innerHTML = `<div class="stats-panel-header">${_back()}</div><div class="stats-error">${_esc(msg)}</div>`;
   }
 
   function _renderStats(panel, stats) {
@@ -3018,6 +2756,7 @@ function _processAction(rec, teamStats, playerStats, roster, assistState) {
     panel.innerHTML = `
       <div class="stats-panel-header">
         <span>${tr('stats.title')}</span>
+        ${_back()}
       </div>
       <div class="stats-panel-body">
         ${_teamSummaryHtml(ta, tb)}
@@ -6036,15 +5775,237 @@ window.Pitch3D = (function () {
 </script>
 <!-- END pitch3d.js -->
 
+<!-- BEGIN broadcast.js (an exact copy, checked by a test) -->
+<script>
+// The graphics over the match picture: what they say and how they are built.
+//
+// app.js decides when something is shown; the look is in broadcast.css. The functions at the
+// top only calculate, from the recorded ticks. tools/match-viewer.html holds an exact copy.
+
+'use strict';
+
+(function () {
+  // ── What happened ─────────────────────────────────────────────────
+  // Tackles that never reached the ball: they do not come between a pass and a goal.
+  const MISSED = new Set(['out_of_range', 'no_op_settled', 'no_op_carrier_changed', 'no_op_restart_pending']);
+
+  /** Every goal: { tick, team, scorer, assist, penalty, own }; `team` is the one that gets it. Assists as in src/api/http_server/match_stats.py. */
+  function goalsOf(ticks) {
+    const goals = [];
+    let pass = null, armed = null;          // a pass on its way or received; the shot that followed it
+    for (const t of ticks) {
+      for (const a of t.actions || []) {
+        const d = a.details || {}, action = String(a.action || '').toLowerCase();
+        if (d.offside || d.out_of_bounds || d.foul) {
+          if (d.penalty_outcome === 'goal') goals.push({ tick: t.tick, team: d.restart_team, scorer: d.scored_by || d.kicker_id, assist: null, penalty: true, own: false });
+          pass = armed = null;
+        } else if (d.goal_scored) {
+          const made = armed && armed.team === d.goal_scored && armed.shooter === d.scored_by;
+          goals.push({ tick: t.tick, team: d.goal_scored, scorer: d.scored_by || null, assist: made ? armed.passer : null, penalty: !!d.penalty,
+            own: !!d.scored_by && !d.scored_by.startsWith(d.goal_scored) });
+          pass = armed = null;
+        } else if (d.goalkeeper_save === 'success' || d.goalkeeper_save === 'blocked') {
+          pass = armed = null;
+        } else if (action === 'pass') {
+          pass = { by: a.player_id, team: a.team };
+          armed = null;
+        } else if (action === 'shoot') {
+          armed = pass && pass.team === a.team && pass.by !== a.player_id ? { shooter: a.player_id, passer: pass.by, team: a.team } : null;
+          pass = null;
+        } else if (action === 'clear' || action === 'tackle' && !MISSED.has(a.result)
+                   || action === 'move' && d.dribble_result != null && !(d.first_touch && d.dribble_result === 'success')) {
+          pass = armed = null;
+        }
+      }
+    }
+    return goals;
+  }
+
+  const AFTER = {
+    half_time: 'half_time', full_time: 'full_time', et_first_half: 'extra_time', et_half_time: 'half_time',
+    et_second_half: 'extra_time', et_full_time: 'full_time', shootout: 'shootout',
+  };
+
+  /** The part of the match at a tick, and the minutes it has already run over: { name, added }.
+      Recordings do not note the final whistle: a match is over at its `last` tick, if it got that far. */
+  function periodAt(phases, tick, total, last) {
+    if (total && tick >= last && tick >= total - 1) return { name: 'full_time', added: 0 };
+    let name = 'first_half', began = 0;
+    for (const p of phases) {
+      if (p.tick > tick) break;
+      if (p.new_phase === 'kick_off' && p.old_phase === 'half_time') name = 'second_half';
+      else if (AFTER[p.new_phase]) name = AFTER[p.new_phase];
+      else continue;
+      began = p.tick;
+    }
+    const end = { first_half: total / 2, second_half: total }[name];
+    const over = total && end !== undefined && began <= end ? tick - end : -1;
+    return { name, added: over >= 0 ? Math.floor(over / total * 90) + 1 : 0 };
+  }
+
+  // Where a line stands in its own half: 0 is the goal line, 1 the halfway line.
+  const DEPTH = { GK: 0.085, CB: 0.27, FB: 0.31, WB: 0.4, DM: 0.47, CM: 0.55, WM: 0.62, AM: 0.7, WG: 0.8, ST: 0.91,
+    DEF: 0.3, MID: 0.58, FWD: 0.86 };
+
+  /** Formation and the place of every starter: `depth` as above, `side` from 0 (his left) to 1.
+      From the tactic if the recording has it; otherwise from the squad, whose order is left to right. */
+  function formationOf(players, tactic) {
+    const places = tactic && tactic.places;
+    if (places && places.length === players.length) {
+      return { name: tactic.formation || '', places: places.map(([line, side]) => ({ depth: DEPTH[line] || 0.5, side: 0.5 - side * 0.95 })) };
+    }
+    const lines = {};
+    players.forEach((p, i) => (lines[p.role] = lines[p.role] || []).push(i));
+    const at = [];
+    for (const [role, men] of Object.entries(lines)) {
+      men.forEach((i, n) => { at[i] = { depth: DEPTH[role] || 0.5, side: (n + 1) / (men.length + 1) }; });
+    }
+    return { name: ['DEF', 'MID', 'FWD'].map((role) => (lines[role] || []).length).filter(Boolean).join('-'), places: at };
+  }
+
+  // ── Building blocks ───────────────────────────────────────────────
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  /** The back of a shirt: his number on the colour of the team. */
+  function number(kit, no) {
+    const block = el('span', 'shirt-no', no === undefined || no === null ? '' : String(no));
+    block.style.background = kit.shirt;
+    block.style.color = kit.ink;
+    return block;
+  }
+
+  function card(color, text) {
+    const mark = el('span', `card-mark ${color}`);
+    mark.setAttribute('role', 'img');
+    mark.setAttribute('aria-label', text);
+    return mark;
+  }
+
+  /** A small red card for every man a team has lost. */
+  function dismissals(host, count, text) {
+    if (host.children.length === count) return;
+    host.replaceChildren(...Array.from({ length: count }, () => card('red', text)));
+    host.title = count ? text : '';
+  }
+
+  /** A caption in the lower third.
+      man: { name, no, kit }, or null; what: first line; card: { color, text }; more: second line;
+      next: { text, team, kit }: what follows, and for whom. */
+  function caption(host, { man, what, cards = [], more, next, kind = '' }) {
+    host.className = `caption ${kind}`;
+    host.replaceChildren();
+    if (man) {
+      const plate = el('div', 'plate'), words = el('div', 'words'), line = el('div', 'what');
+      for (const c of cards) line.append(card(c.color, c.text));
+      line.append(el('span', '', what));
+      if (more) line.append(el('span', 'more', more));
+      words.append(el('div', 'who', man.name), line);
+      plate.append(number(man.kit, man.no), words);
+      host.append(plate);
+    }
+    if (next) {
+      const strip = el('div', 'strip');
+      if (!man) strip.append(el('span', 'cause', what));
+      const kit = el('i', 'kit');
+      kit.style.background = next.kit.shirt;
+      strip.append(el('b', '', next.text), kit, el('span', 'team', next.team));
+      host.append(strip);
+    }
+    host.hidden = false;
+  }
+
+  /** Who comes on and who goes off, a plate for each team: [{ team, title, kit, men: [{ on, off }] }]. */
+  function changes(host, teams) {
+    host.replaceChildren(...teams.map(({ title, team, kit, men }) => {
+      const plate = el('div', 'subs'), head = el('div', 'strip'), mark = el('i', 'kit');
+      mark.style.background = kit.shirt;
+      head.append(el('b', '', title), mark, el('span', 'team', team));
+      plate.append(head);
+      for (const { on, off } of men) {
+        const row = el('div', 'change');
+        for (const [cls, sign, man] of [['on', '▲', on], ['off', '▼', off]]) {
+          const one = el('span', cls);
+          one.append(el('i', '', sign), el('b', '', man.no ?? ''), el('span', '', man.name));
+          row.append(one);
+        }
+        plate.append(row);
+      }
+      return plate;
+    }));
+    host.hidden = false;
+  }
+
+  const SHIRT = '<svg viewBox="0 0 44 40" aria-hidden="true"><path d="M15 2 3 8.5 7.5 18 12 16V38H32V16L36.5 18 41 8.5 29 2Q22 9 15 2Z"/></svg>';
+  // The markings as rectangles in metres. `upright`: the same pitch turned by a quarter.
+  const MARKINGS = [[0, 0, 105, 68], [52.5, 0, 0.001, 68], [0, 13.8, 16.5, 40.4], [88.5, 13.8, 16.5, 40.4], [0, 24.8, 5.5, 18.4], [99.5, 24.8, 5.5, 18.4]];
+  function pitch(upright) {
+    const box = ([x, y, w, h]) => (upright ? `<rect x="${y}" y="${x}" width="${h}" height="${w}"/>` : `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`);
+    const [w, h] = upright ? [68, 105] : [105, 68];
+    return `<svg class="${upright ? 'lines-upright' : 'lines'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">`
+      + `${MARKINGS.map(box).join('')}<circle cx="${w / 2}" cy="${h / 2}" r="9.15"/></svg>`;
+  }
+
+  /** Both teams on one pitch: teams = [{ name, note, formation, kit, keeper, players: [{ name, no, role }], places }].
+      The home team stands on the left, or at the top where the screen is narrow (broadcast.css turns the pitch). */
+  function lineup(host, { title, subtitle, play, close, teams }) {
+    const head = el('div', 'lineup-title');
+    head.append(el('h2', '', title));
+    if (subtitle) head.append(el('span', '', subtitle));
+    const field = el('div', 'lineup-field');
+    field.innerHTML = pitch(false) + pitch(true);
+    teams.forEach((team, n) => {
+      const side = n === 0 ? 'home' : 'away';
+      const about = el('div', `lineup-team ${side}`), mark = el('i', 'kit');
+      mark.style.background = team.kit.shirt;
+      const name = el('div', 'name');
+      name.append(mark, el('span', '', team.name));
+      const how = el('div', 'how');
+      how.append(el('b', '', team.formation), ...team.note.map((text) => el('span', '', text)));
+      about.append(name, how);
+      host.append(about);
+      const list = el('ol', side);
+      team.players.forEach((p, i) => {
+        const { depth, side: across } = team.places[i], man = el('li'), kit = p.role === 'GK' ? team.keeper : team.kit;
+        man.style.setProperty('--depth', (n === 0 ? depth : 2 - depth) / 2);
+        man.style.setProperty('--across', n === 0 ? across : 1 - across);
+        man.style.setProperty('--order', depth);
+        man.style.setProperty('--shirt', kit.shirt);
+        man.style.setProperty('--number', kit.ink);
+        man.innerHTML = SHIRT;
+        man.append(el('b', '', p.no ?? ''), el('span', '', p.name));
+        list.append(man);
+      });
+      field.append(list);
+    });
+    const foot = el('div', 'lineup-foot');
+    for (const [cls, text] of [['lineup-play', play], ['lineup-close', close]]) {
+      const button = el('button', cls, text);
+      button.type = 'button';
+      foot.append(button);
+    }
+    host.prepend(head);
+    host.append(field, foot);
+  }
+
+  window.Broadcast = { goalsOf, periodAt, formationOf, caption, changes, dismissals, lineup };
+}());
+</script>
+<!-- END broadcast.js -->
+
 <script>
 // agent_pitch browser frontend — broadcast viewer.
 // Adapted from prototypes/ui/viewer.jsx to vanilla DOM (per ADR-0010,
 // no framework). Keeps all production data sources: /api/match,
 // /api/match/ticks, /api/match/key-events, /api/strategy/{team_id}.
 //
-// Field is rendered to <canvas> with the broadcast palette; chyron,
-// statbug, seasonbug, goal flash, scrubber, event ticker, code panel
-// and status bar are HTML overlays.
+// Field is rendered to <canvas> with the broadcast palette; score, captions,
+// line-ups (broadcast.js, broadcast.css), scrubber, event ticker and status bar
+// are HTML around and over it.
 
 // Field dimensions — start at the most-common 100×60 default, but get
 // overwritten from meta.field_width / meta.field_height on first
@@ -6169,17 +6130,13 @@ if (typeof ResizeObserver !== "undefined") {
 const matchTitle = document.getElementById("match-title");
 const teamAName = document.getElementById("team-a-name");
 const teamBName = document.getElementById("team-b-name");
-const teamAModel = document.getElementById("team-a-model");
-const teamBModel = document.getElementById("team-b-model");
 const scoreTeamA = document.getElementById("score-team-a");
 const scoreTeamB = document.getElementById("score-team-b");
 const clockCur = document.getElementById("clock-cur");
-const clockTot = document.getElementById("clock-tot");
-const bugSeed = document.getElementById("bug-seed");
-const bugPossession = document.getElementById("bug-possession");
-const bugCarrier = document.getElementById("bug-carrier");
-const goalFlash = document.getElementById("goal-flash");
-const goalChyron = document.getElementById("goal-chyron");
+const bugPeriod = document.getElementById("bug-period");
+const bugAdded = document.getElementById("bug-added");
+const onTheBall = document.getElementById("sb-ball");
+const captions = document.getElementById("captions");
 const stopNotice = document.getElementById("stop-notice");
 const scrub = document.getElementById("scrub-bar");
 const scrubFill = document.getElementById("scrub-fill");
@@ -6474,15 +6431,10 @@ function paintTick(tickIdx, fraction = 0) {
     scoreTeamB.textContent = sb;
   }
 
-  // Statbug — possession (team) + carrier (player, if anyone is on the ball)
-  const possText = possessingTeam
-    ? (possessingTeam === "team_a" ? _teamADisplay : _teamBDisplay)
-    : tr("match.loose_ball");
-  bugPossession.textContent = possText;
-  bugPossession.style.color = possessingTeam
-    ? (possessingTeam === "team_a" ? "var(--a)" : "var(--b)")
-    : "var(--ink-dim)";
-  bugCarrier.textContent = carrier ? _playerLabels[_occupant(carrier, currentTick)] || "—" : "—";
+  // Who has the ball, in the status bar: the man, or the team while it is on its way
+  onTheBall.textContent = carrier && _playerLabels[_occupant(carrier, currentTick)]
+    || (possessingTeam ? _teamName(possessingTeam) : tr("match.loose_ball"));
+  onTheBall.className = possessingTeam || "";
   if (_view3D) _paint3D(tickIdx, 0);
 }
 
@@ -6723,9 +6675,11 @@ function seekToTick(realTick) {
   scrubFill.style.width = `${pct}%`;
   // Match clock: always 90 minutes, whatever the simulated length; extra time runs on from there.
   clockCur.textContent = _matchClock(currentTick);
-  const end = Math.max(_totalTicks, lastRealTick + 1);
-  clockTot.textContent = _matchClock(end);
-  clockTot.title = tr("match.simulated", { time: _formatMMSS(end) });
+  const { name, added } = Broadcast.periodAt(_phaseTransitions, currentTick, _totalTicks, lastRealTick);
+  bugPeriod.textContent = tr(`bug.${name}`);
+  bugAdded.textContent = added ? `+${added}` : "";
+  bugAdded.hidden = !added;
+  tickDisplay.title = tr("match.simulated", { time: _formatMMSS(Math.max(_totalTicks, lastRealTick + 1)) });
   window.dispatchEvent(new CustomEvent("renderer:tickChanged", { detail: { tick: currentTick } }));
 }
 
@@ -7057,6 +7011,8 @@ playPauseBtn.addEventListener("click", () => {
   if (playing && currentTick >= lastRealTick && allTicks.length > 0) { _roaming = false; seekToTick(_clips.length ? _clips[0][0] : firstRealTick); }
   playPauseBtn.textContent = playing ? "❚❚" : "▶";
   if (playing) lastTimestamp = performance.now();
+  if (playing) _hideLineup();
+  _wakeControls();
 });
 
 scrub.addEventListener("input", () => _goTo(parseInt(scrub.value)));
@@ -7093,6 +7049,10 @@ window.addEventListener("keydown", (e) => {
     _setRadar(!_radar);
   } else if (e.code === "KeyE" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     _toggleFeed();
+  } else if (e.code === "KeyL" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    lineupButton.click();
+  } else if (e.code === "Escape") {
+    _hideLineup();
   }
 });
 
@@ -7144,14 +7104,18 @@ function _applyKits(teams) {
       if (p.height_cm) _bodyHeights[p.player_id] = p.height_cm / 100;
     }
   }
+  for (const kit of Object.values(kits)) kit.ink = _inkOn(kit.shirt);
   _kits = kits;
   // Only the match widgets take the team colours; --a is also the app accent.
-  for (const sel of [".score-bar", ".chyron-stats", "#event-log-list", "#goal-chyron", "#goal-flash", "#stop-notice", "#sub-notice",
-                     "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
+  // --a and --b are light enough for text on the dark page, --a-shirt and --b-shirt the colours as they are.
+  for (const sel of ["#score-bug", "#event-log-list", "#sb-ball", "#scrub-markers", "#scrub-teams", "#break-notice", "#match-stats-panel"]) {
     const el = document.querySelector(sel);
     if (!el) continue;
-    el.style.setProperty("--a", _readable(kits.team_a.shirt));
-    el.style.setProperty("--b", _readable(kits.team_b.shirt));
+    for (const [v, kit] of [["--a", kits.team_a], ["--b", kits.team_b]]) {
+      el.style.setProperty(v, _readable(kit.shirt));
+      el.style.setProperty(`${v}-shirt`, kit.shirt);
+      el.style.setProperty(`${v}-ink`, kit.ink);
+    }
   }
 }
 
@@ -7175,6 +7139,8 @@ function _indexGoals(ticks) {
     }
     if (s) prev = s;
   }
+  const who = (slot, tick) => slot && _occupant(slot, tick);
+  _goals = Broadcast.goalsOf(ticks).map((g) => ({ ...g, slot: g.scorer, scorer: who(g.scorer, g.tick), assist: who(g.assist, g.tick) }));
 }
 
 function _holdAfterAdvance(from, to, now) {
@@ -7350,6 +7316,13 @@ function _setStage() {
       _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [`${slot}~${who}`]: at } };
     }
   }
+}
+
+/** A man for a caption: name, number and shirt. `who` is his id in the squad. */
+function _man(who, team, slot = who) {
+  const role = _slotRoles[who] || _slotRoles[slot];
+  const kit = role === "GK" ? { shirt: _kits[team].gk, ink: _inkOn(_kits[team].gk) } : _kits[team];
+  return { name: _playerNames[who] || _teamName(team), no: _playerNumbers[who], kit };
 }
 
 function _label(pid) {
@@ -7791,36 +7764,39 @@ window.addEventListener("renderer:tickChanged", (e) => {
   closest.scrollIntoView({ block: "nearest", behavior: playing ? "smooth" : "instant" });
 });
 
-// ── Goal flash overlay ──────────────────────────────────────────────
+// ── Goals ───────────────────────────────────────────────────────────
+// The team in the score takes the colour of its shirt for some seconds, and a caption names the scorer.
+const GOAL_SHOW_MS = 5500;
+let _goals = [];             // Broadcast.goalsOf(), with the men by their id in the squad
 let _lastGoalTick = -1;
 window.addEventListener("renderer:tickChanged", () => {
   const intTick = Math.floor(currentTick);
   // Goals that a jump along the timeline skips are not celebrated afterwards.
   const since = Math.max(_lastGoalTick, intTick - 20);
-  const goal = _eventRows.find((ev) => ev.cls === "ev-goal" && ev.tick <= intTick && ev.tick > since);
-  if (goal) _showGoalFx(goal);
+  const goal = _goals.find((g) => g.tick <= intTick && g.tick > since);
+  if (goal) _showGoal(goal);
+  else if (intTick < _lastGoalTick || intTick > _lastGoalTick + 20) _endGoal();
   _lastGoalTick = intTick;
 });
 
-function _showGoalFx(ev) {
-  const side = ev.team === "team_a" ? "a" : "b";
-  goalFlash.className = `goal-flash ${side}`;
-  goalFlash.style.setProperty("--fx", side === "a" ? "82%" : "18%");
-  goalFlash.hidden = false;
-  // Re-trigger the CSS animation by removing+adding the class.
-  goalFlash.style.animation = "none"; void goalFlash.offsetWidth;
-  goalFlash.style.animation = "";
-  goalChyron.hidden = false;
-  goalChyron.querySelector(".word").className = `word ${side}`;
-  goalChyron.querySelector(".word").textContent = tr("match.goal");
-  goalChyron.querySelector(".sub").textContent = ev.label;
-  goalChyron.style.animation = "none"; void goalChyron.offsetWidth;
-  goalChyron.style.animation = "";
-  setTimeout(() => { goalFlash.hidden = true; goalChyron.hidden = true; }, 1900);
+const _bugRow = (team) => document.querySelector(`#score-bug .bug-row.${team === "team_a" ? "a" : "b"}`);
+function _endGoal() { for (const team of ["team_a", "team_b"]) _bugRow(team).classList.remove("scored"); }
+
+function _showGoal(goal) {
+  _endGoal();
+  void _bugRow(goal.team).offsetWidth;      // start the change again
+  _bugRow(goal.team).classList.add("scored");
+  setTimeout(_endGoal, 5000);
+  const his = goal.own ? { team_a: "team_b", team_b: "team_a" }[goal.team] : goal.team;
+  _showCaption({
+    kind: "goal", man: _man(goal.scorer, his, goal.slot),
+    what: tr(goal.own ? "goal.own" : goal.penalty ? "goal.penalty" : "goal.scored", { minute: _matchMinute(goal.tick) }),
+    more: goal.assist && tr("goal.assist", { who: _playerNames[goal.assist] || _playerLabels[goal.assist] }),
+  }, GOAL_SHOW_MS);
 }
 
 // ── Stoppage notices (issue #246) ───────────────────────────────────
-// What stopped play, then what follows and for whom, on the pitch itself.
+// What stopped play, then what follows and for whom. Goals use the same place: one caption at a time.
 const STOP_SHOW_MS = 2600;
 const WHISTLE_HOLD_MS = 900;   // the taker is quick: hold so the notice is read
 const RESTART_NAMES = {
@@ -7830,6 +7806,7 @@ const RESTART_NAMES = {
 };
 let _stops = [];
 let _stopTimer = 0;
+let _captionUntil = 0;         // substitutions wait for the end of the caption before them
 let _lastStopTick = -1;
 
 function _indexStops(ticks) {
@@ -7840,27 +7817,31 @@ function _indexStops(ticks) {
       const d = a.details || {};
       const next = RESTART_NAMES[d.restart_type];
       if (!next || !d.restart_team) continue;
-      const stop = { tick: t.tick, team: d.restart_team, next, what: "", who: "", card: null, whistle: true,
+      const stop = { tick: t.tick, team: d.restart_team, next, what: "", more: "", who: null, cards: [], whistle: true,
         spot: d.restart_spot || d.position };
+      const about = (slot) => { stop.slot = slot; stop.who = slot && _occupant(slot, t.tick); };
       _labelTick = t.tick;
       if (d.foul) {
+        about(d.offender_id);
         const offence = actions.find((o) => o.player_id === d.offender_id && (o.details || {}).fouled_player);
-        stop.what = tr("stop.foul");
-        stop.who = offence ? tr("stop.on", { who: _label(d.offender_id), on: _label(offence.details.fouled_player) }) : _label(d.offender_id);
-        stop.card = d.card || null;
-        if (d.sent_off) stop.who = tr("stop.sent_off", { who: stop.who });
+        stop.what = offence ? tr("stop.foul_on", { on: _playerNames[_occupant(offence.details.fouled_player, t.tick)] || _label(offence.details.fouled_player) }) : tr("stop.foul");
+        stop.sentOff = !!d.sent_off || d.card === "red";
+        // Sent off with a yellow card: it was his second.
+        if (d.card === "yellow") stop.cards.push("yellow");
+        if (stop.sentOff) stop.cards.push("red");
+        if (stop.sentOff) stop.more = tr("stop.sent_off");
       } else if (d.offside) {
         stop.what = tr("stop.offside");
-        stop.who = _label(d.offender_id);
+        about(d.offender_id);
       } else if (d.out_of_bounds) {
         stop.what = tr(d.over_bar ? "stop.over_bar" : "stop.out");
         stop.whistle = false;
       } else if (d.held_too_long) {
         stop.what = tr("stop.held_too_long");
-        stop.who = _label(d.held_too_long);
+        about(d.held_too_long);
       } else if (d.injury_stoppage) {
         stop.what = tr("stop.injury");
-        stop.who = _label(d.injured_player);
+        about(d.injured_player);
       } else continue;
       _stops.push(stop);
     }
@@ -7871,29 +7852,40 @@ window.addEventListener("renderer:tickChanged", () => {
   const now = Math.floor(currentTick);
   // As with goals, stoppages that a jump along the timeline skips stay silent.
   const since = Math.max(_lastStopTick, now - 20);
-  const stop = _stops.findLast((s) => s.tick <= now && s.tick > since);
+  const stop = _stops.findLast((s) => s.tick <= now && s.tick > since && !_goalTicks.has(s.tick));
   if (stop) _showStop(stop);
   else if (now < _lastStopTick || now > _lastStopTick + 20) stopNotice.hidden = true;
+  if (now !== _lastStopTick) _showReds(now);
   _lastStopTick = now;
 });
 
+/** A small red card beside a team for every man it has lost. */
+function _showReds(now) {
+  for (const team of ["team_a", "team_b"]) {
+    const off = _stops.filter((s) => s.sentOff && s.tick <= now && String(s.slot).startsWith(team)).length;
+    Broadcast.dismissals(_bugRow(team).querySelector(".reds"), off, tr("bug.sent_off", { n: off }));
+  }
+}
+
 function _showStop(stop) {
-  const side = stop.team === "team_a" ? "a" : "b";
-  stopNotice.querySelector(".what").textContent = stop.what;
-  stopNotice.querySelector(".who").textContent = stop.who;
-  const card = stopNotice.querySelector(".card");
-  card.hidden = !stop.card;
-  card.className = `card ${stop.card || ""}`;
-  card.setAttribute("aria-label", stop.card ? tr(stop.card === "red" ? "event.red_card" : "event.yellow_card") : "");
-  stopNotice.querySelector(".next").className = `next ${side}`;
-  stopNotice.querySelector(".restart").textContent = tr(stop.next);
-  stopNotice.querySelector(".team").textContent = (side === "a" ? teamAName : teamBName).textContent;
-  // Flat view: stay off the half of the pitch where play stopped.
-  stopNotice.classList.toggle("low", !_view3D && !!stop.spot && stop.spot[1] < FIELD_H / 2);
-  stopNotice.hidden = false;
-  stopNotice.getAnimations({ subtree: true }).forEach((an) => { an.cancel(); an.play(); });
+  const team = String(stop.slot).slice(0, 6);
+  _showCaption({
+    man: stop.who && _kits[team] ? _man(stop.who, team, stop.slot) : null,
+    what: stop.what, more: stop.more,
+    cards: stop.cards.map((color) => ({ color, text: tr(`stop.card.${color}`) })),
+    next: { text: tr(stop.next), team: _teamName(stop.team), kit: _kits[stop.team] },
+  }, STOP_SHOW_MS, stop.spot);
+}
+
+function _showCaption(content, ms, spot) {
+  // Flat view: stay off the corner of the pitch where play stopped.
+  captions.classList.toggle("right", !_view3D && !!spot && spot[1] > FIELD_H / 2 && spot[0] < FIELD_W / 2);
+  captions.classList.toggle("beside-map", _radar);
+  Broadcast.caption(stopNotice, content);
+  _captionUntil = performance.now() + ms;
+  stopNotice.getAnimations().forEach((an) => { an.cancel(); an.play(); });
   clearTimeout(_stopTimer);
-  _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, STOP_SHOW_MS);
+  _stopTimer = setTimeout(() => { stopNotice.hidden = true; }, ms);
 }
 
 // ── Substitutions: who goes and who comes ───────────────────────────
@@ -7906,24 +7898,19 @@ window.addEventListener("renderer:tickChanged", () => {
   const now = Math.floor(currentTick), since = Math.max(_lastSubTick, now - 20);
   const made = _substitutions.filter((s) => s.tick <= now && s.tick > since);
   if (made.length) _showSubs(made);
-  else if (now < _lastSubTick || now > _lastSubTick + 20) subNotice.hidden = true;
+  else if (now < _lastSubTick || now > _lastSubTick + 20) { clearTimeout(_subTimer); subNotice.hidden = true; }
   _lastSubTick = now;
 });
 
 function _showSubs(made) {
-  subNotice.replaceChildren();
-  for (const team of ["team_a", "team_b"]) {
-    const his = made.filter((s) => s.team === team);
-    if (!his.length) continue;
-    const card = document.createElement("div");
-    card.className = `subs ${team === "team_a" ? "a" : "b"}`;
-    const add = (cls, text) => { const el = document.createElement("div"); el.className = cls; el.textContent = text; card.appendChild(el); };
-    add("team", `${tr("stop.substitution")} · ${(team === "team_a" ? teamAName : teamBName).textContent}`);
-    for (const s of his) { add("on", `▲ ${_playerLabels[s.on] || s.on}`); add("off", `▼ ${_playerLabels[s.off] || s.off}`); }
-    subNotice.appendChild(card);
-  }
-  subNotice.hidden = false;
   clearTimeout(_subTimer);
+  const wait = stopNotice.hidden ? 0 : _captionUntil - performance.now();
+  if (wait > 0) { _subTimer = setTimeout(() => _showSubs(made), wait + 50); return; }
+  captions.classList.toggle("beside-map", _radar);
+  Broadcast.changes(subNotice, ["team_a", "team_b"].map((team) => ({
+    title: tr("stop.substitution"), team: _teamName(team), kit: _kits[team],
+    men: made.filter((s) => s.team === team).map((s) => ({ on: _man(s.on, team), off: _man(s.off, team) })),
+  })).filter(({ men }) => men.length));
   _subTimer = setTimeout(() => { subNotice.hidden = true; }, SUB_SHOW_MS);
 }
 
@@ -7967,13 +7954,26 @@ function _figuresUntil(tick) {
   return sum;
 }
 
+/** "Rex 23', 61'; Leo 80'", with a mark behind an own goal */
+function _scorers(team, tick) {
+  const men = new Map();
+  for (const g of _goals) {
+    if (g.team !== team || g.tick > tick) continue;
+    const minute = _matchMinute(g.tick);
+    men.set(g.scorer, [...(men.get(g.scorer) || []), g.own ? tr("goal.own_short", { minute }) : minute]);
+  }
+  // A man and his minutes stay on one line.
+  return [...men].map(([who, minutes]) => `${_playerNames[who] || _playerLabels[who] || ""} ${minutes.join(", ")}`.replace(/ /g, "\u00a0")).join("; ");
+}
+
 function _showBreak(kind, tick) {
   const at = realTickToIdx.get(tick) ?? allTicks.findLastIndex((t) => t.tick <= tick);
   const score = allTicks[at]?.score || { team_a: 0, team_b: 0 }, sum = _figuresUntil(tick);
-  breakNotice.querySelector(".what").textContent = tr(`event.${kind}`);
+  breakNotice.querySelector(".headline").textContent = tr(`bug.${kind}`);
   for (const [side, team, name] of [["a", "team_a", teamAName], ["b", "team_b", teamBName]]) {
     breakNotice.querySelector(`.team.${side}`).textContent = name.textContent;
     breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
+    breakNotice.querySelector(`.scorers.${side}`).textContent = _scorers(team, tick);
   }
   const rows = breakNotice.querySelector(".figures");
   rows.replaceChildren();
@@ -7991,6 +7991,82 @@ function _showBreak(kind, tick) {
 window.addEventListener("renderer:tickChanged", () => {
   if (Math.floor(currentTick) !== _breakAt) { breakNotice.hidden = true; _breakAt = -1; }
 });
+
+// ── Line-ups before the kick-off ────────────────────────────────────
+// Shown when a match opens. They go away with a click, as soon as the match is played or somebody
+// goes to another moment, and by themselves; the button brings them back at any time.
+const LINEUP_SHOW_MS = 15000;
+const lineup = document.getElementById("lineup");
+const lineupButton = document.getElementById("lineup-toggle");
+let _teams = null, _strategies = null;       // as in meta.json
+let _lineupTimer = 0;
+let _lineupAt = null;        // the tick it opened at by itself; null: somebody asked for it
+
+/** What the coach chose, where the recording says it: style of play and up to three settings. */
+function _howTheyPlay(strategy) {
+  const tactic = strategy?.tactic || {}, plain = (word) => String(word).replace(/_/g, " ");
+  return [
+    ...(tactic.style ? [Lang.or(`tactic.style.${tactic.style}`, plain(tactic.style))] : []),
+    ...Object.entries(tactic.settings || {}).map(([name, value]) => tr("lineup.setting", {
+      name: Lang.or(`tactic.team.${name}.label`, plain(name)), value: Lang.or(`tactic.team.${name}.option.${value}`, plain(value)) })),
+    _strategyText(strategy),
+  ].filter(Boolean);
+}
+
+function _showLineup(byItself) {
+  const rosters = ["team_a", "team_b"].map((side) => { const t = _teams?.[side]; return Array.isArray(t) ? t : t?.roster || []; });
+  lineupButton.hidden = !rosters.every((roster) => roster.length);
+  if (lineupButton.hidden || byItself && playing) return;
+  const title = _matchTitle(_matchId);
+  lineup.replaceChildren();
+  Broadcast.lineup(lineup, {
+    title: tr("lineup.title"), subtitle: title === _matchId ? "" : title, play: tr("lineup.play"), close: tr("lineup.close"),
+    teams: ["team_a", "team_b"].map((side, i) => {
+      const players = rosters[i].map((p) => ({ name: _playerNames[p.player_id] || "", no: p.number, role: p.role }));
+      const { name: formation, places } = Broadcast.formationOf(players, _strategies?.[side]?.tactic);
+      return { name: _teamName(side), formation, note: _howTheyPlay(_strategies?.[side]), places, players,
+        kit: _kits[side], keeper: { shirt: _kits[side].gk, ink: _inkOn(_kits[side].gk) } };
+    }),
+  });
+  lineup.hidden = false;
+  lineupButton.setAttribute("aria-pressed", "true");
+  _lineupAt = byItself ? currentTick : null;
+  clearTimeout(_lineupTimer);
+  if (byItself) _lineupTimer = setTimeout(_lineupOver, LINEUP_SHOW_MS);
+}
+
+// Somebody is still reading it: stay.
+function _lineupOver() {
+  if (lineup.matches(":hover, :focus-within")) _lineupTimer = setTimeout(_lineupOver, 3000);
+  else _hideLineup();
+}
+
+function _hideLineup() {
+  if (lineup.hidden) return;
+  clearTimeout(_lineupTimer);
+  const back = !!lineup.querySelector(":focus-visible");     // for the keyboard only
+  lineup.hidden = true;
+  lineupButton.setAttribute("aria-pressed", "false");
+  if (back) playPauseBtn.focus();
+}
+
+lineup.addEventListener("click", (e) => {
+  _hideLineup();
+  if (e.target.closest(".lineup-play") && !playing) playPauseBtn.click();
+});
+lineupButton.addEventListener("click", () => (lineup.hidden ? _showLineup(false) : _hideLineup()));
+window.addEventListener("renderer:tickChanged", () => { if (_lineupAt !== null && currentTick !== _lineupAt) _hideLineup(); });
+
+// ── The controls on the picture ─────────────────────────────────────
+// While the match plays and the pointer rests they fade, so that nothing covers the picture.
+const pitchWrap = document.querySelector(".pitch-wrap");
+let _controlsTimer = 0;
+function _wakeControls() {
+  pitchWrap.classList.remove("quiet");
+  clearTimeout(_controlsTimer);
+  _controlsTimer = setTimeout(() => { if (playing) pitchWrap.classList.add("quiet"); }, 3500);
+}
+for (const kind of ["pointermove", "pointerdown", "focusin"]) pitchWrap.addEventListener(kind, _wakeControls);
 
 // ── Marks on the timeline ───────────────────────────────────────────
 // Goals and cards of the home team above the bar, of the away team below it, and half-time.
@@ -8069,7 +8145,7 @@ function startFromData(meta, ticks) {
     : _deriveSeed(_matchId);
   matchTitle.textContent = _matchTitle(_matchId);
   matchTitle.title = _matchId;
-  bugSeed.textContent = _seed;
+
 
   if (meta.final_score) {
     scoreTeamA.textContent = meta.final_score.team_a;
@@ -8091,9 +8167,7 @@ function startFromData(meta, ticks) {
   canvas.style.visibility = 'visible';
   _showConditions();
 
-  for (const [el, side] of [[teamAModel, 'team_a'], [teamBModel, 'team_b']]) {
-    el.textContent = el.title = _strategyText(meta.strategies?.[side]);
-  }
+  [_teams, _strategies] = [meta.teams, meta.strategies];
 
   // ── Ticks ─────────────────────────────────────────────────────────────
   allTicks = ticks;
@@ -8114,6 +8188,7 @@ function startFromData(meta, ticks) {
     _setStage();
     _setLevel("all");
     seekToTick(firstRealTick);
+    _showLineup(true);
   }
 
   // ── Match stats ───────────────────────────────────────────────────────
