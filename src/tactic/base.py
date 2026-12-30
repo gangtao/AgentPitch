@@ -1565,11 +1565,13 @@ def decide(game_state, player_state, history):
                 comes *= 0.35       # he is offside
             if adv(t) < 0.17 and abs(t[1] - gy) < 20.0:
                 comes = max(comes, 0.45)        # in front of the goal everybody has his man, wherever the ball is
+            if T["man"] and (dist(o["position"], pos) < 14.0 or MEM[31] == o["player_id"]):
+                comes = max(comes, (0.8 if MEM[31] == o["player_id"] else 0.5) * T["man"])         # told to follow a man: he stays his, wherever the ball is
             runs = -v[0] * d > 0.4 and dist(o["position"], pos) < 6.0        # he starts, and I am with him: I go along
-            worth = comes * hurts(t) * (1.0 if not runs else 1.8 if back_line else 1.3) * (1.0 + 0.2 * star(o)) * (1.6 if hunt and way < 22.0 else 1.0)
+            worth = comes * hurts(t) * (1.0 if not runs else 1.8 if back_line else 1.3) * (1.0 + 0.2 * star(o)) * ((2.6 if chase else 1.6) if hunt and way < 22.0 else 1.0)
             worth *= 1.0 + (scatter(idx * 104729 + int(o["player_id"].split("_")[-1]) * 7919 + (tick + 3 * idx) // 40) - 0.5) * max(0.0, 1.2 - 0.055 * wise)      # he may misjudge it
             # Close to him in front of the goal; further out near enough to be there when the ball comes, and to see it.
-            gap = T["gap"] * (0.7 if adv(t) < 0.17 else 1.0 if hunt else 1.0 + 1.4 * max(0.0, 1.0 - 1.5 * (T["mark"] - 0.55)) * max(0.0, min(1.0, (adv(t) - 0.2) * 6.0)))
+            gap = T["gap"] * (1.0 - 0.35 * T["man"]) * (0.7 if adv(t) < 0.17 else 1.0 if hunt else 1.0 + 1.4 * max(0.0, 1.0 - 1.5 * (T["mark"] - 0.55)) * max(0.0, min(1.0, (adv(t) - 0.2) * 6.0)))
             m, w = dist(t, (own_x, gy)) + 0.1, way + 0.1
             spot = (t[0] + gap * (0.85 * (own_x - t[0]) / m + 0.35 * (cp[0] - t[0]) / w), t[1] + gap * (0.85 * (gy - t[1]) / m + 0.35 * (cp[1] - t[1]) / w))
             if not back_line and adv(spot) < behind_us - 0.015 and not (runs and MEM[31] == o["player_id"]):
@@ -1619,8 +1621,8 @@ def decide(game_state, player_state, history):
             if m < 0.8:
                 return Hold()
             # He is there when the ball can be there, no sooner; the more it matters the less he leaves to chance.
-            soon_ = max(6.0, way / 1.5 + 3.0)
-            serious = min(1.0, worth / 0.03)
+            soon_ = max(6.0, (way / 1.5 + 3.0) * (0.6 if chase else 1.0))
+            serious = 1.0 if chase and way < 22.0 else min(1.0, worth / 0.03)
             return go(spot, max(0.18, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.1) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
         # His place in the team.
         late = (adv(pos) - adv(home)) * W
