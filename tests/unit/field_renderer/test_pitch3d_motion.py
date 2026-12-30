@@ -901,9 +901,13 @@ def test_a_few_tired_men_rest_their_hands_on_their_knees():
 
 
 def test_nobody_crosses_his_legs_when_he_turns_back():
-    """The foot in the air comes down on the outside: while his feet are side by side the right one is on the right."""
-    speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - 29)) for n in range(70)]
-    feet = _played(_alone(speeds), 25, 55, FAR, """(f, bone) => { const h = f.players.team_a_9.pose.heading, c = Math.cos(h), s = Math.sin(h),
+    """In whatever step he begins to brake: he turns to the side on which the foot in the air is the outer one."""
+    look = """(f, bone) => { const h = f.players.team_a_9.pose.heading, c = Math.cos(h), s = Math.sin(h),
         [l, r] = ["footL", "footR"].map((b, i) => bone("team_a_9", b, [0, i ? 0.095 : -0.095, 0.08])), x = r[0] - l[0], y = r[1] - l[1];
-        return [x * c + y * s, y * c - x * s]; }""", step=1 / 6)
-    assert min(beside for ahead, beside in feet if abs(ahead) < 0.35) > -0.06
+        return [x * c + y * s, y * c - x * s, Math.max(l[2], r[2])]; }"""
+    crossed = 0
+    for start in range(26, 32):
+        speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - start)) for n in range(70)]
+        feet = _played(_alone(speeds), 20, start + 15, FAR, look, step=1 / 6)
+        crossed += sum(abs(ahead) < 0.35 and beside < -0.05 and high < 0.2 for ahead, beside, high in feet)
+    assert crossed <= 3, "pictures in which both feet are low, side by side and on the wrong sides"

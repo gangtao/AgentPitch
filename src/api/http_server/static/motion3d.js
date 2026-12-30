@@ -1223,7 +1223,7 @@ window.Motion3D = (function () {
       if (quicker) want = moving + clamp(gap, -0.35, 0.35);
       // Who is about to go back the way he came turns side-on while he still brakes.
       const goes = st && st.brake > 0.2 && !watches && !official(pid) && faces <= 0.4 && hypot(...m.will) > 1.5 ? angle(moving, Math.atan2(m.will[1], m.will[0])) : 0;
-      if (Math.abs(goes) > 1.3 && speed > 0.5) { if (now > st.rounds + 6) st.round = Math.sign(goes); st.rounds = now; want = moving + st.round * 1.25; }
+      if (Math.abs(goes) > 1.3 && speed > 0.5) { if (now > st.rounds + 8) st.round = Math.sign(goes); st.rounds = now; want = moving + st.round * 1.25; }
       // Standing he looks round before he turns his feet.
       if (speed < 0.35 && faces <= 0.4) want = st && Math.abs(angle(st.heading, looking)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : looking;
       // About to set off he turns that way first.
@@ -1333,7 +1333,13 @@ window.Motion3D = (function () {
       const ahead = st.ax * cos + st.ay * sin, beside = st.ay * cos - st.ax * sin, pull = hypot(ahead, beside);
       // A sharp stop, start or cut: one foot is planted far out against the way he wants to go, the body drops and leans away from it.
       const plants = clamp((pull - 3) / 3.5, 0, 1) * clamp((3.4 - v) / 1.6, 0, 1);
-      if (st.plant < 0.05 && plants > 0.05) st.foot = Math.abs(beside) > 0.35 * pull ? (beside < 0 ? 1 : 0) : (st.phase < 0.5 ? 1 : 0);      // the one in the air comes down there
+      if (st.plant < 0.05 && plants > 0.05) {
+        // The foot in the air comes down there. Whoever will be on his way back in a second turns to the side that has it outside.
+        const free = st.phase < 0.5 ? 1 : 0, p = put_(source, m.idx + 9, pid), q = put_(source, m.idx + 13, pid), away_ = p && q ? [q[0] - p[0], q[1] - p[1]] : [0, 0];
+        const returns = !watches && !official(pid) && hypot(...away_) > 0.4 && Math.abs(angle(moving, Math.atan2(away_[1], away_[0]))) > 2;
+        if (returns) { st.foot = free; st.round = free ? -1 : 1; st.rounds = now; }
+        else st.foot = Math.abs(beside) > 0.35 * pull ? (beside < 0 ? 1 : 0) : free;
+      }
       if (!jumped && passed > 0) st.plant += (plants - st.plant) * (1 - Math.exp(-passed / 1.3));
       // Low when he is ready, brakes, turns hard or has the ball at his feet.
       const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * hypot(Math.max(0.3 * ahead, ahead, -0.4 * ahead), beside) * walk, 0, 0.09) + 0.11 * st.low;
