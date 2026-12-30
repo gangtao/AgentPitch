@@ -480,8 +480,9 @@ def test_the_number_ten_waits_between_the_lines():
     assert 74.0 < x < 82.0
 
 
-def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100, more: str = "") -> list:
-    """What player `me` of team_a does. We attack larger x."""
+def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, formation: str = "4-3-3", ticks: int = 1, start: int = 100, more: str = "",
+             score: tuple = (0, 0), **his) -> list:
+    """What player `me` of team_a does. We attack larger x. `his`: what is special about him."""
     from src.orchestration.cli.generate_strategy import _smoke_situations
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
@@ -493,8 +494,9 @@ def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, forma
     pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
     sandbox.compile(pid, compile_tactic(f"formation: {formation}\n{more}"))
     for tick in range(start, start + ticks):
-        state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
-        result = sandbox.execute(pid, state, {**player, **state["players"][pid]}, [])
+        state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None,
+                     score={"team_a": score[0], "team_b": score[1]})
+        result = sandbox.execute(pid, state, {**player, **state["players"][pid], **his}, [])
         assert result.status.name == "SUCCESS", result.error_message
         out.append(result.action)
     return out
@@ -521,15 +523,48 @@ def test_the_full_back_takes_the_throw_in_and_others_come():
     assert towards >= 3
 
 
-def test_one_man_comes_short_now_and_then():
-    """The nearest man in front of the ball comes towards it when a team-mate has just got it: now and then, not every time."""
-    ours = [(10, 34), (45, 8), (32, 26), (32, 42), (45, 60), (62, 38), (44, 34), (58, 50), (72, 10), (76, 36), (72, 58)]
-    theirs = [(100, 34), (78, 52), (78, 40), (78, 28), (78, 14), (66, 52), (66, 42), (67, 32), (66, 14), (52, 28), (52, 44)]
-    came = 0
-    for start in range(100, 2500, 60):
-        moves = [a for a in _one_man(5, ours, theirs, (44.0, 34.0), "team_a_6", ticks=3, start=start) if type(a).__name__ == "Move"]
-        came += any(a.dx < -0.8 and a.speed > 0.6 for a in moves)
-    assert 3 <= came <= 20
+def _share(actions: list, way) -> float:
+    """How often he moves the way `way(dx, dy)` asks for, faster than a walk."""
+    return sum(type(a).__name__ == "Move" and a.speed > 0.35 and way(a.dx, a.dy) for a in actions) / len(actions)
+
+
+# Settled play in the middle of the pitch: team_a (4-3-3) attacks to the right, everybody in his place.
+OURS = [(10, 34), (48, 8), (36, 26), (36, 42), (48, 60), (60, 24), (46, 34), (58, 46), (70, 10), (75, 34), (70, 58)]
+THEIRS = [(100, 34), (78, 54), (78, 40), (78, 28), (78, 14), (64, 50), (62, 38), (62, 26), (64, 12), (50, 28), (50, 42)]
+
+
+def test_a_marked_man_comes_short_now_and_then():
+    """With a marker at his back he comes towards the ball when a team-mate has just got it, so that somebody can be played: not every time."""
+    theirs = [*THEIRS[:7], (62.5, 24.5), *THEIRS[8:]]
+    came = [_share(_one_man(5, OURS, theirs, (46.0, 34.0), "team_a_6", ticks=12, start=start), lambda dx, dy: dx < -0.4) > 0.3 for start in range(100, 2500, 100)]
+    assert 2 <= sum(came) <= 20
+
+
+def test_somebody_keeps_their_last_line_busy():
+    """The wingers have come back to the ball: the striker stays on the shoulder of the last defenders. Without him all four could step out."""
+    ours = [*OURS[:8], (56, 14), (74, 34), (56, 54)]
+    away = [_share(_one_man(9, ours, THEIRS, (46.0, 34.0), "team_a_6", ticks=30, start=start), lambda dx, dy: dx < -0.5) for start in range(100, 1300, 100)]
+    assert sum(away) / len(away) < 0.15
+
+
+def test_a_full_back_goes_past_his_winger_only_if_others_are_back():
+    """The winger has the ball inside on the left. With both centre-backs and the holding man behind the ball the left-back goes past him;
+    when they are all in front of it he is the one who stays."""
+    ball, theirs = (64.0, 14.0), [(100, 34), (82, 54), (82, 40), (82, 28), (70, 16), (74, 50), (72, 38), (72, 26), (84, 10), (46, 28), (46, 42)]
+    behind = [(10, 34), (58, 7), (44, 26), (44, 42), (56, 60), (68, 28), (54, 32), (66, 44), ball, (80, 34), (76, 58)]
+    gone = [(10, 34), (58, 7), (76, 22), (76, 42), (74, 60), (68, 28), (72, 32), (72, 48), ball, (80, 34), (76, 58)]
+    runs = [sum(_share(_one_man(1, ours, theirs, ball, "team_a_8", ticks=30, start=start, more="team: {full_backs: overlap}"), lambda dx, dy: dx > 0.6)
+                for start in range(400, 1600, 100)) for ours in (behind, gone)]
+    assert runs[0] > 3.0 and runs[1] < 0.5 * runs[0]
+
+
+def test_nobody_runs_in_behind_while_the_ball_cannot_come():
+    """The striker starts when the man on the ball has time to look up, not when a defender is on top of him."""
+    ours, more = [*OURS[:9], (76, 30), OURS[10]], "players: {ST: {runs_in_behind: often}}"
+    free, pressed = ([*THEIRS[:9], one, THEIRS[10]] for one in ((40.0, 20.0), (59.0, 45.2)))
+    runs = [sum(_share(_one_man(9, ours, theirs, (58.0, 46.0), "team_a_7", ticks=20, start=start, more=more), lambda dx, dy: dx > 0.6 or abs(dy) > 0.9)
+                for start in range(400, 1600, 100)) for theirs in (free, pressed)]
+    assert runs[0] > 2.0 * runs[1] and runs[0] > 1.0
 
 
 def test_two_men_attack_the_posts_when_the_ball_is_wide():
@@ -630,3 +665,81 @@ def _carrier_near_a_line(spot, velocity, dribbling=12):
 def test_a_man_running_at_a_line_does_not_take_the_ball_over_it(spot, velocity, axis):
     action = _carrier_near_a_line(spot, velocity)
     assert type(action).__name__ != "Move" or getattr(action, axis) <= 0.05
+
+
+# ---- the man on the ball: he looks at what is in front of him, not only at the goal
+ELEVEN = [(5, 34), (38, 8), (30, 26), (30, 42), (38, 60), (40, 34), (52, 20), (52, 48), (66, 8), (70, 34), (66, 60)]
+BLOCK = [(100, 34), (78, 56), (78, 42), (78, 28), (78, 12), (68, 48), (68, 36), (68, 22), (62, 10), (58, 32), (62, 56)]      # all behind the ball
+
+
+def _takes_it(me: int, spot: tuple, theirs: list, ours: list = ELEVEN, start: int = 100, **more) -> tuple[float, float]:
+    """Where he takes the ball while he may not kick yet, many times: metres forward and to the side per metre he runs."""
+    ours = [spot if i == me else xy for i, xy in enumerate(ours)]
+    moves = [a for a in _one_man(me, ours, theirs, spot, f"team_a_{me}", ticks=150, start=start, cooldown_remaining=3, **more) if type(a).__name__ == "Move"]
+    way = sum(a.speed for a in moves) + 1e-9
+    return sum(a.dx * a.speed for a in moves) / way, sum(a.dy * a.speed for a in moves) / way
+
+
+def test_a_free_man_with_room_brings_the_ball_forward():
+    forward, _ = _takes_it(2, (32.0, 28.0), BLOCK)
+    assert forward > 0.4
+
+
+def test_he_does_not_run_into_the_man_in_front_of_him():
+    """With a whole team behind the ball and a man 3 m away he turns to the side or back; nobody in his way, and he goes on."""
+    met = [(63.0, 34.0) if xy == (58, 32) else xy for xy in BLOCK]
+    against, _ = _takes_it(5, (60.0, 34.0), met)
+    open_, _ = _takes_it(5, (60.0, 34.0), [(66 if i else 100, 10 + 0.5 * i) for i in range(11)])
+    assert against < 0.2 < open_
+
+
+def test_he_takes_the_ball_away_from_the_man_beside_him():
+    for y, sign in ((37.0, -1.0), (31.0, 1.0)):
+        _, aside = _takes_it(5, (50.0, 34.0), [(50.5, y) if xy == (58, 32) else xy for xy in BLOCK])
+        assert aside * sign > 0.1, (y, aside)
+
+
+def test_against_few_defenders_he_goes_at_the_goal():
+    """Three of us against three: every second counts. Against ten the same man looks for another way."""
+    few = [(100, 34), (72, 26), (72, 42), (74, 34), (48, 10), (46, 30), (44, 40), (45, 55), (40, 20), (42, 48), (38, 34)]
+    ours = [*ELEVEN[:9], (62, 46), (62, 22)]
+    many, _ = _takes_it(8, (56.0, 34.0), BLOCK, ours)
+    break_, _ = _takes_it(8, (56.0, 34.0), few, ours)
+    assert break_ > 0.5 and break_ > many + 0.3
+
+
+def test_a_winger_alone_on_the_wing_waits_for_the_others():
+    """Nobody is in the box yet: he does not run down to the goal line for its own sake."""
+    theirs = [(103, 34), (92, 14), (90, 28), (91, 40), (88, 50), (78, 38), (77, 28), (76, 46), (70, 14), (62, 30), (62, 44)]
+    alone, _ = _takes_it(8, (88.0, 8.0), theirs)
+    company = [*ELEVEN[:6], (80, 26), (90, 32), (66, 8), (94, 36), (92, 44)]
+    joined, _ = _takes_it(8, (88.0, 8.0), theirs, company)
+    assert alone < 0.5 and joined > alone + 0.2
+
+
+def test_the_score_near_the_end_changes_what_he_does():
+    late = 10500
+    ahead, _ = _takes_it(5, (60.0, 34.0), BLOCK, start=late, score=(1, 0))
+    behind, _ = _takes_it(5, (60.0, 34.0), BLOCK, start=late, score=(0, 1))
+    assert behind > ahead
+
+
+def test_a_dribbler_goes_at_a_man_who_is_alone_not_at_two():
+    def goes_at_him(theirs):
+        moves = [a for a in _one_man(8, ELEVEN, theirs, (75.0, 12.0), "team_a_8", ticks=150, cooldown_remaining=3, dribbling=18, more="players: {LW: {dribbling: more}}")
+                 if type(a).__name__ == "Move"]
+        return sum(a.speed > 0.55 for a in moves) / len(moves)
+    others = [(104, 34), (84, 40), (84, 50), (82, 60), (70, 40), (70, 50), (66, 36), (64, 44), (60, 34)]
+    one, two = goes_at_him([*others, (80, 13), (62, 56)]), goes_at_him([*others, (80, 13), (83, 15)])
+    assert one > 0.5 and one > two
+
+
+@pytest.mark.parametrize("setting, little, much, way", [
+    ("players: {{LW: {{run_with_ball: {}}}}}", "outside", "inside", 1), ("team: {{passing: {}}}", "much_shorter", "much_more_direct", 0),
+    ("team: {{possession: {}}}", "keep_it", "take_risks", 0)])
+def test_the_coach_changes_where_he_takes_it(setting, little, much, way):
+    """Inside or outside; to the side and out of trouble, or forward."""
+    wing = [(103, 34), (80, 13), (88, 28), (88, 40), (84, 50), (76, 38), (75, 28), (74, 46), (66, 14), (62, 30), (62, 44)]
+    where = (8, (75.0, 10.0), wing) if way else (5, (50.0, 34.0), BLOCK)
+    less, more = (_takes_it(*where, more=setting.format(option))[way] for option in (little, much))
+    assert more > less + 0.1
