@@ -119,11 +119,28 @@ def test_a_ball_over_the_top_does():
     assert before - side.line() > 3.0
 
 
-@pytest.mark.parametrize("coach, higher", [("much_deeper", False), ("much_higher", True)])
+@pytest.mark.parametrize("coach, higher", [("much_deeper", False), ("deeper", False), ("much_higher", True)])
 def test_the_coach_still_decides_how_high_they_stand(coach, higher):
     usual, told = Side(), Side(tactic=f"formation: 4-3-3\nteam: {{defensive_line: {coach}}}")
     usual.play(80), told.play(80)
     assert (told.line() - usual.line() > 1.5) if higher else (usual.line() - told.line() > 1.5)
+
+
+@pytest.mark.parametrize("ball, off_it", [(38, (8, 16)), (46, (13, 21)), (60, (20, 31))])
+def test_the_line_keeps_its_distance_to_the_ball(ball, off_it):
+    """The further away the man on the ball is, the more room he needs behind them, and they leave it to their keeper and themselves."""
+    side = Side(theirs=[*THEIRS[:6], (ball, 34), *THEIRS[7:]])
+    side.play(90)
+    assert off_it[0] < ball - side.line() < off_it[1]
+
+
+def test_the_midfield_goes_down_with_the_line():
+    deep, high = (Side(tactic=f"formation: 4-3-3\nteam: {{defensive_line: {how}}}") for how in ("much_deeper", "much_higher"))
+    for side in (deep, high):
+        side.play(90, frozen=("team_a_9",))
+    middle = [sum(side.P[f"team_a_{i}"]["position"][0] for i in (5, 6, 7)) / 3 for side in (deep, high)]
+    assert middle[1] - middle[0] > 2.0
+    assert middle[0] - deep.line() < 17.0
 
 
 def test_who_is_in_front_goes_to_the_man_who_runs_at_us():

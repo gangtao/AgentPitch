@@ -2028,7 +2028,7 @@ def decide(game_state, player_state, history):
         a += T["forward"] * ba      # told to go forward, or to stay
         if line in ("FB", "WB", "DM", "CM", "WM", "AM") and ba > 0.3:
             # A side that drops leaves room in front of it: they move up into that, or the forwards are alone up there.
-            a += min(0.06, max(0.0, off - 0.963 + 0.65 * (1.0 - ba))) * (0.4 if line == "DM" else 0.7)
+            a += min(0.07, max(0.0, off - 0.963 + 0.65 * (1.0 - ba))) * (0.5 if line == "DM" else 1.0)
         if quiet:
             a = 0.2 * 0.5 + 0.8 * a
         wide = {"CB": 1.1, "FB": 1.05, "WB": 1.05}.get(line, 1.0) * T["width"] * T["wider"]
@@ -2058,7 +2058,7 @@ def decide(game_state, player_state, history):
             a = back - 0.02 * max(0.0, 1.0 - abs(ba - 0.5) * 4.0)
         elif line in LINES:
             # The midfield stands 7 m in front of them while the ball is far in our half, 8 m at the halfway line, 11 m beyond.
-            a = back + LINES[line] - 0.028 * max(0.0, 1.0 - abs(ba - 0.47) * 3.6) + ba * (0.07 + 0.2 * (T["press"] - 0.5))
+            a = back + LINES[line] - 0.028 * max(0.0, 1.0 - abs(ba - 0.47) * 3.6) + ba * (0.04 + 0.2 * (T["press"] - 0.5))
         ba = now_
     # How far ahead of the ball a forward still helps: further up nobody finds him when it is won, and the side falls apart.
     within_reach = max(2.0, 4.0 + 5.0 * (T["behind"] - 0.55) + 0.7 * (50.0 - ba * W) - 12.0 * (T["press"] - 0.4))
@@ -2433,7 +2433,7 @@ def decide(game_state, player_state, history):
             # A new man on the ball has to look up first, and pressure is there and gone: they judge it over a second, not by the touch.
             CALM[3] = CALM[3] + (0.3 if free_ < CALM[3] and free_ == -0.5 else 0.1) * (free_ - CALM[3])
             free_ = CALM[3]
-            comes_down = min(ba, adv(path[-1])) if cid is None else min(ba, ball_next / W + 0.02)      # a ball in the air counts from where it lands
+            comes_down = min(ba, adv(path[-1])) if cid is None else min(ba, ball_next / W + 0.005)      # a ball in the air counts from where it lands
             safe = max(4.0, 0.42 * comes_down * W - 1.3) + 5.5 * free_ * min(1.0, 2.5 * ba)
             if their_ball:
                 safe += 0.12 * (P[cid]["passing"] - 13.0) * (free_ + 0.5)       # how far and how well he can play it
@@ -2488,7 +2488,7 @@ def decide(game_state, player_state, history):
                     stand_ = min(ba - safe / W, sum(stand_) / len(stand_))
                     a, PLACE[0] = max(a, min(stand_ + 0.02, ba - safe / W)), max(PLACE[0], stand_)
                 early_ = free_ > 0.0 and (their_ball and -P[cid]["velocity"][0] * d > 0.12 or cid is None and adv(path[-1]) < ba - 0.03)
-                down_, up_ = (0.6 if deep_ball else 0.36 if early_ else 0.24) / W, (0.16 if back_line and up_now else 0.13 if back_line else 0.4) / W
+                down_, up_ = (0.6 if deep_ball else 0.42 if early_ else 0.3) / W, (0.16 if back_line and up_now else 0.13 if back_line else 0.4) / W
                 a = max(PLACE[0] - down_, min(PLACE[0] + up_, a))
                 y = max(PLACE[1] - 0.4, min(PLACE[1] + 0.4, y))
             PLACE[0], PLACE[1], PLACE[2] = a, y, tick
