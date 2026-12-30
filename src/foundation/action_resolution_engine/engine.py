@@ -1933,7 +1933,9 @@ class ActionResolutionEngine:
             return False
         discipline = self.gsm.build_player_state(tackler["player_id"]).get("discipline", ORDINARY_DISCIPLINE)
         discipline = discipline if isinstance(discipline, (int, float)) else ORDINARY_DISCIPLINE
-        pulls_out = max(0.1, min(0.95, 1.0 - _force(action) ** 2 * (0.4 + 0.03 * (ORDINARY_DISCIPLINE - discipline))))
+        (ax, ay), (bx, by) = tackler.get("velocity") or (0.0, 0.0), target.get("velocity") or (0.0, 0.0)
+        faster = min(9.0, math.hypot(ax - bx, ay - by) * self._ticks_per_second())        # who arrives at speed cannot pull out
+        pulls_out = max(0.1, min(0.95, 1.0 - _force(action) ** 2 * 0.1 * faster * (1.0 + 0.08 * (ORDINARY_DISCIPLINE - discipline))))
         return hash_01(self.gsm.seed, tick, tackler["player_id"], "only_the_man") >= pulls_out
 
     def _foul_probability(self, base: float, pid: str, force: float) -> float:

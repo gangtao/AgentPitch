@@ -58,7 +58,7 @@ ATTACK = {"CB": (0.2, 0.32, 0.445, 0.53, 0.55), "DM": (0.26, 0.35, 0.465, 0.57, 
           "WB": (0.32, 0.41, 0.53, 0.66, 0.77), "CM": (0.35, 0.43, 0.547, 0.67, 0.75), "WM": (0.42, 0.485, 0.595, 0.715, 0.82),
           "AM": (0.45, 0.51, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
 BACK = 0.015
-LAY_OFF = 0.35   # how often a man in front of the goal who is played at finds the one who comes from behind him
+LAY_OFF = 0.6   # how often a man in front of the goal who is played at finds the one who comes from behind him
 CHOOSY = 2.8    # how much better than the bare minimum a chance has to be
 JOG, STRIDE = 0.36, 0.02      # how they keep their place in the team
 LEAVE = 0.012      # how far a defender leaves his line to stay with a man
@@ -906,7 +906,7 @@ def decide(game_state, player_state, history):
             # In front of their goal a lost ball costs little and time is on his side: he takes it, turns or holds the man off. He plays it on when
             # somebody comes at him, or when it opens something: for a man who runs, into the box, round the corner.
             if adv(spot) > 0.64 and not (P[q]["velocity"][0] * d > 0.35 or adv(t) > 0.84 and abs(t[1] - gy) < 16.0):
-                haste = haste * 0.5 - 0.012 * min(1.0, (adv(spot) - 0.64) / 0.06) * (1.0 - comes(spot))
+                haste = haste * 0.5 - 0.018 * min(1.0, (adv(spot) - 0.64) / 0.06) * (1.0 - comes(spot))
             gain = haste + score - prob * fails * (hold + cost(t))
             if gain - top_ > bs:
                 best, bs = x, gain - top_
@@ -2002,6 +2002,8 @@ def decide(game_state, player_state, history):
                 need *= max(0.4, min(1.4, T["shoot"] / 0.014)) ** 0.8       # who is told to shoot tries it from there as well
             need *= CHOOSY * (1.0 + (0.5 if outside else 0.2) * block)      # with all of them in the way there will be a better chance
             need = max(need, 0.029 - 0.013 * T["long"])     # however fond of it he is: nobody shoots from the halfway line
+            if r > 22.0:
+                need *= 1.0 + 0.04 * (r - 22.0)      # from there one in fifty goes in
             tight = not outside and here < (0.09 if T["shoot"] < 0.02 else 0.15)       # in the box but far out on the side, or told to wait: is somebody better placed?
             if tight and line == "ST":
                 need *= 2.0
@@ -2038,7 +2040,7 @@ def decide(game_state, player_state, history):
                     flat = (flat[0] + d * (1.5 if run_in else 0.0), flat[1])
                     m = lane(pos, flat)
                     low = chance(0.7 + 0.25 * min(5.0, m) - 0.05 * dist(pos, flat) + 0.079 * near_opp(flat) + 0.05 * press) if m > 0.3 else 0.0
-                    for s, t, loft in ((0.6 * high, fly, 26.0), (low, flat, None)):      # a header is worth less than a shot, and four high ones in five are headed away
+                    for s, t, loft in ((0.5 * high, fly, 26.0), (low, flat, None)):      # a header is worth less than a shot, and four high ones in five are headed away
                         s = s * xg(t) * T["serve"] * (1.0 - 0.8 * smothered(t)) * (1.0 if ba > 0.8 or T["early"] else 0.75)      # from far out they have time to turn and see it
                         if s > bs:
                             best, bs = (t, loft), s
@@ -2049,7 +2051,7 @@ def decide(game_state, player_state, history):
                 # They are there and he has room to kick: it gets no better by waiting.
                 if best is not None and arriving > 1 and press > 2.5 and tick - MEM[12] > 10 and bs > 0.045 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
-                if best is not None and bs + (0.1 if best[1] else 0.4) * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.08 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
+                if best is not None and bs + (0.1 if best[1] else 0.4) * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.08 * T["early"] and (tick - MEM[12] > 7 or press < 3.0 or T["early"]) and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
             if launch > 0.25 and dice(907) < 0.2 + 0.5 * launch and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):
