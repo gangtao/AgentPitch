@@ -1130,11 +1130,27 @@ class ActionResolutionEngine:
                     continue      # he is leaving already, and he chooses where to
                 dx, dy = set_pieces.way_out(dx, dy, (snap["field"][f"{team}_goal_x"] - spot[0], (snap["field"]["goal_top"] + snap["field"]["goal_bottom"]) / 2.0 - spot[1]))
                 moves[pid] = (Move(dx=dx, dy=dy, speed=0.8), "restart_retreat")
+        if self._restart is not None and self._restart["type"] == "goal_kick":
+            moves.update({pid: (move, "restart_retreat") for pid, move in self._out_of_the_area(snap, self._restart["team"]).items()})
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap))
         if self._restart_walk is not None:
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
+        return moves
+
+    def _out_of_the_area(self, snap: dict, team: str) -> dict[str, Any]:
+        """Law 16: until a goal kick of `team` is in play its opponents are outside the penalty area. They leave it the shortest way."""
+        goal_x, moves = snap["field"][f"{team}_goal_x"], {}
+        middle = (snap["field"]["goal_top"] + snap["field"]["goal_bottom"]) / 2.0
+        upfield = 1.0 if goal_x < snap["field"]["width"] / 2.0 else -1.0
+        for pid, p in snap["players"].items():
+            x, y = p["position"]
+            if p["team"] == team or not self._is_in_penalty_area((x, y), team, snap):
+                continue
+            aside = 1.0 if y > middle else -1.0
+            sideways = not self._is_in_penalty_area((x, y + aside * (PENALTY_AREA_DEPTH - abs(x - goal_x))), team, snap)
+            moves[pid] = Move(dx=0.0, dy=aside, speed=0.8) if sideways else Move(dx=upfield, dy=0.0, speed=0.8)
         return moves
 
     def _taker_move(self, taker: dict, field: dict, tick: int) -> Any:
