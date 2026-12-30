@@ -239,6 +239,7 @@ async function loadLeagueDetail(leagueId) {
       throw new Error(`${response.status}`);
     }
     currentLeagueData = await response.json();
+    updateSubtitle(`${tr('page.league')} · ${Lang.text(currentLeagueData.name) || tr('page.detail')}`);
     renderLeagueDetail(currentLeagueData);
     if (['running', 'pending'].includes(currentLeagueData.status) && !sseSource) {
       openSseSource(leagueId);
