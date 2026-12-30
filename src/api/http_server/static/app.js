@@ -331,7 +331,7 @@ function paintTick(tickIdx, fraction = 0) {
     ? _motion.frame(_scene, tickIdx, fraction, [...t.ball_position, _ballHeight(t)], carrier).players : {};
   for (const playerId of Object.keys(positions)) {
     const pos = positions[playerId];
-    if (!pos) continue;
+    if (!pos || playerId.startsWith("official")) continue;
     const team = playerId.startsWith("team_a") ? "team_a" : "team_b";
     const cx = (pos[0] / FIELD_W) * cssW;
     const cy = (pos[1] / FIELD_H) * cssH;
@@ -589,7 +589,14 @@ function _paint3D(tickIdx, fraction) {
   }
   const moved = _motion.frame(_scene, tickIdx, fraction, ball3, carrier);
   const players = [];
+  const crewShirt = _crewShirt();
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
+    if (pid.startsWith("official")) {
+      const dark = crewShirt === "#16191d";
+      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: 1.8, ink: dark ? "#ffffff" : "#16191d", carrier: false,
+        shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", hair: HAIR[+pid.slice(-1) % HAIR.length], number: "", name: "" });
+      continue;
+    }
     const team = pid.startsWith("team_a") ? "team_a" : "team_b";
     const gk = _slotRoles[pid.split("~")[0]] === "GK";
     const shirt = gk ? _kits[team].gk : _kits[team].shirt;
@@ -1201,10 +1208,92 @@ function _occupant(pid, tick) {
 let _scene = [];
 let _sceneOf = null;
 
+// ── The officials ───────────────────────────────────────────────────
+// A referee and two assistants, drawn in the 3D view only: the engine knows no such men. The referee runs
+// after play on his diagonal and keeps out of the way; each assistant keeps level with the last defender
+// but one, or with the ball, in his half.
+let _crew = [];                 // where the three are after the last tick of the scene
+const CREW = ["official_0", "official_1", "official_2"];
+
+function _crewTargets(t, men, before) {
+  const ball = t.ball_position;
+  const mean = (team) => { const own = men.filter(([pid]) => pid.startsWith(team) && _slotRoles[pid] === "GK"); return own.length ? own[0][1][0] : null; };
+  const right = (mean("team_a") ?? 0) > FIELD_W / 2 ? "team_a" : "team_b";      // who defends the goal on the right
+  const attacks = t.ball_possession === right ? -1 : t.ball_possession ? 1 : before.way;
+  let x = ball[0] - attacks * 9, y = FIELD_H / 2 + (ball[1] - FIELD_H / 2) * 0.5 + attacks * 6;
+  // At a foul he goes there, and nearer still when he has a card to show.
+  const call = before.call;
+  if (call && t.tick - call.tick < (call.card ? 45 : 25)) {
+    const from = _crew.length ? _crew[0].at : [x, y], off = Math.hypot(from[0] - call.spot[0], from[1] - call.spot[1]) || 1, stop = call.card ? 3.5 : 9;
+    x = call.spot[0] + (from[0] - call.spot[0]) / off * Math.min(off, stop); y = call.spot[1] + (from[1] - call.spot[1]) / off * Math.min(off, stop);
+  }
+  // Never on top of the ball, and not in anybody's way.
+  const near = call && call.card && t.tick - call.tick < 45 ? 8 : Math.hypot(x - ball[0], y - ball[1]);
+  if (near < 8) { x = ball[0] - attacks * 8; y += y < FIELD_H / 2 ? 6 : -6; }
+  for (const [, p] of men) {
+    const d = Math.hypot(x - p[0], y - p[1]);
+    if (d < 2.5) { x += (x - p[0] || 0.5) / Math.max(d, 0.3) * (2.5 - d); y += (y - p[1] || 0.5) / Math.max(d, 0.3) * (2.5 - d); }
+  }
+  const line = (side) => {
+    const team = side > 0 ? right : right === "team_a" ? "team_b" : "team_a", deep = (v) => (side > 0 ? v : FIELD_W - v);
+    const last = men.filter(([pid]) => pid.startsWith(team)).map(([, p]) => deep(p[0])).sort((a, b) => b - a);
+    const at = Math.min(FIELD_W, Math.max(FIELD_W / 2, last[1] ?? 0, deep(ball[0])));
+    return side > 0 ? at : FIELD_W - at;
+  };
+  return { way: attacks, at: [[Math.max(3, Math.min(FIELD_W - 3, x)), Math.max(3, Math.min(FIELD_H - 3, y))], [line(1), -0.9], [line(-1), FIELD_H + 0.9]] };
+}
+
+// Adds the three to the ticks from `from` on. They start late, speed up gently and stop: nobody is always exactly in place.
+function _addCrew(from) {
+  if (FIELD_W < 80) return;                 // small-sided games have none
+  if (!from) _crew = [];
+  for (let i = from; i < _scene.length; i++) {
+    const t = _scene[i], men = t.player_positions;       // unpacked once, not at every use
+    if (!t.ball_position || !men) continue;
+    for (const { details: d } of t.actions || []) {
+      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
+    }
+    const passed = i ? t.tick - _scene[i - 1].tick : 1, goal = _crewTargets(t, Object.entries(men), _crew.length ? _crew : { way: 1 });
+    if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call });
+    _crew.way = goal.way;
+    const places = {};
+    _crew.forEach((man, k) => {
+      const to = goal.at[k], dx = to[0] - man.at[0], dy = to[1] - man.at[1], far = Math.hypot(dx, dy);
+      if (k && _crew.call && _crew.call.offside && t.tick - _crew.call.tick < 26) man.goes = false;      // he stands with his flag up
+      else if (far > (k ? 1.2 : 5)) man.goes = true; else if (far < (k ? 0.3 : 1.5)) man.goes = false;
+      const pace = man.goes ? Math.min(k ? 7 : 6.2, 1.2 + far * (k ? 0.9 : 0.35)) / 10 : 0;
+      for (const j of [0, 1]) {
+        const want = far > 0.01 ? [dx, dy][j] / far * pace : 0;
+        man.v[j] += Math.max(-0.045, Math.min(0.045, want - man.v[j]));
+        man.at[j] += man.v[j] * Math.min(passed, 3);
+      }
+      // He steps out of the way of whoever comes near.
+      if (!k) for (const p of [t.ball_position, ...Object.values(men)]) {
+        const d = Math.hypot(man.at[0] - p[0], man.at[1] - p[1]);
+        if (d < 2.2) for (const j of [0, 1]) man.at[j] += (man.at[j] - p[j] || 0.1) / Math.max(d, 0.4) * 0.22 * (2.2 - d);
+      }
+      if (k) man.at[1] = to[1];
+      places[CREW[k]] = [...man.at];
+    });
+    // Still unpacked only when somebody asks, see recording.js.
+    _scene[i] = Object.defineProperty({ ...t }, "player_positions", { configurable: true, get: () => ({ ...t.player_positions, ...places }) });
+  }
+}
+
+// A colour neither team nor goalkeeper wears.
+function _crewShirt() {
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const worn = ["team_a", "team_b"].flatMap((side) => [_kits[side].shirt, _kits[side].gk]).map(rgb);
+  const gap = (hex) => Math.min(...worn.map((w) => Math.hypot(...rgb(hex).map((v, i) => v - w[i]))));
+  return ["#f0e14a", "#16191d", "#4fb7e8", "#f07f9a"].reduce((best, hex) => (gap(hex) > gap(best) + 15 ? hex : best));
+}
+// ── End of the officials ────────────────────────────────────────────
+
 function _setStage() {
   if (_sceneOf !== allTicks || _scene.length > allTicks.length) { _scene = []; _sceneOf = allTicks; }
   const known = _scene.length;
   for (let i = known; i < allTicks.length; i++) _scene.push(allTicks[i]);
+  _addCrew(known);
   const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;

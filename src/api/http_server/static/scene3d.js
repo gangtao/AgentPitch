@@ -631,8 +631,9 @@ window.Scene3D = (function () {
     function shape(parts, index) {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
+      const kept = parts.map(() => gl.createBuffer());
       parts.forEach(([data, size, whole], i) => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bindBuffer(gl.ARRAY_BUFFER, kept[i]);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         gl.enableVertexAttribArray(i);
         if (whole) gl.vertexAttribIPointer(i, size, gl.UNSIGNED_BYTE, 0, 0);
@@ -640,7 +641,7 @@ window.Scene3D = (function () {
       });
       if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); }
       gl.bindVertexArray(null);
-      return { vao, count: index ? index.length : parts[0][0].length / parts[0][1] };
+      return { vao, parts: kept, count: index ? index.length : parts[0][0].length / parts[0][1] };
     }
 
     function picture(unit, width, height) {
@@ -856,6 +857,31 @@ window.Scene3D = (function () {
       };
       const things = (what, how) => { gl.bindVertexArray(what.vao); gl.drawArrays(gl.TRIANGLES, 0, what.count); void how; };
       const skeletons = players.map((p) => skeleton(p, new Float32Array(bones.length)));
+      // The flags the assistants hold: a stick and a cloth that move with the right hand.
+      const cloth = [], grip = BONES.indexOf("handR") * 12;
+      players.forEach((one, i) => {
+        if (!one.flag && !one.pose.card) return;
+        const b = skeletons[i], at = ([x, y, z]) => [0, 1, 2].map((r) => b[grip + r * 4] * x + b[grip + r * 4 + 1] * y + b[grip + r * 4 + 2] * z + b[grip + r * 4 + 3]);
+        const [hx, hy, hz] = REST.handR, piece = (list, kind) => {
+          for (const c of [0, 1, 2, 0, 2, 3]) cloth.push(...at(list[c][0]), 0, 0.3, 0.95, list[c][1], 0, kind);
+        };
+        if (!one.flag) {      // the referee's card, 8 x 11 cm, a little larger so that it can be seen from the stand
+          piece([[hx, hy - 0.06, hz - 0.09], [hx, hy + 0.06, hz - 0.09], [hx, hy + 0.06, hz - 0.25], [hx, hy - 0.06, hz - 0.25]].map((p) => [p, one.pose.card - 1]), 6);
+          return;
+        }
+        const low = hz - 0.04, end = hz - 0.62, w = 0.012;
+        piece([[[hx - w, hy, low]], [[hx + w, hy, low]], [[hx + w, hy, end]], [[hx - w, hy, end]]].map(([p]) => [p, 0]), 4);
+        piece([[[hx, hy - w, low]], [[hx, hy + w, low]], [[hx, hy + w, end]], [[hx, hy - w, end]]].map(([p]) => [p, 0]), 4);
+        for (const [from, to, tone] of [[0, 0.19, 0], [0.19, 0.38, 1]]) {
+          piece([[hx + from, hy, end], [hx + to, hy + 0.05 * to, end], [hx + to, hy + 0.05 * to, end + 0.32], [hx + from, hy, end + 0.32]].map((p) => [p, tone]), 6);
+        }
+      });
+      if (cloth.length) {
+        ready.flags = ready.flags || shape([[new Float32Array(9), 3], [new Float32Array(9), 3], [new Float32Array(9), 3]]);
+        const cut = (from) => new Float32Array(cloth.length / 3).map((_, k) => cloth[Math.floor(k / 3) * 9 + from + k % 3]);
+        [0, 3, 6].forEach((from, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, ready.flags.parts[i]); gl.bufferData(gl.ARRAY_BUFFER, cut(from), gl.DYNAMIC_DRAW); });
+        ready.flags.count = cloth.length / 9;
+      }
       const men = (p, looks) => {
         gl.bindVertexArray(ready.man.vao);
         players.forEach((one, i) => {
@@ -904,6 +930,7 @@ window.Scene3D = (function () {
       gl.uniform1f(ready.thing.at.uTime, time); gl.uniform1f(ready.thing.at.uJoy, joy); gl.uniform1i(ready.thing.at.uBoards, 2);
       gl.uniform3fv(ready.thing.at.uHome, rgb(team("team_a"))); gl.uniform3fv(ready.thing.at.uAway, rgb(team("team_b")));
       things(ready.things);
+      if (cloth.length) things(ready.flags);
       for (const { drawn, side } of ready.stands) {
         // The camera looks over or through the stand it is in.
         const out = (eye[0] - side.from[0]) * side.out[0] + (eye[1] - side.from[1]) * side.out[1];
