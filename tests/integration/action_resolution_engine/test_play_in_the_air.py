@@ -129,3 +129,21 @@ def test_two_team_mates_do_not_head_the_same_ball_at_once(build):  # noqa: F811
             sandbox.actions[pid] = Clear(angle=20.0, power=18)
         heads = [tick for tick in range(1, 8) for pid, r in are.resolve_tick(tick, []).items() if pid.startswith("team_b") and r.get("header")]
         assert len(heads) < 2 or heads[1] - heads[0] > 2, (seed, heads)
+
+
+@pytest.mark.parametrize("kicker, blocker, scorer", [
+    ("team_b_0", "team_a_4", "team_a_4"),        # a goalkeeper's pass off a forward into the net: the forward has scored
+    ("team_a_4", "team_b_3", "team_a_4"),        # a shot off a defender is still the shooter's goal
+    ("team_b_4", "team_b_3", "team_b_4"),        # off a team-mate: an own goal
+])
+def test_whose_goal_it_is_after_a_block(build, kicker, blocker, scorer):
+    gsm, are, _ = build()
+    field = gsm.state.field
+    goal_x = field["team_b_goal_x"]
+    way = 1.0 if goal_x > field["width"] / 2 else -1.0
+    _loose_ball(gsm, are, (goal_x - 1.0 * way, (field["goal_top"] + field["goal_bottom"]) / 2.0), (20.0 * way, 0.0), by=kicker)
+    are._blocked_by = (kicker, blocker)
+    for pid, player in gsm.state.players.items():
+        player["position"] = (field["width"] / 2, 2.0 + 2.0 * int(pid.rsplit("_", 1)[1]))
+    goals = [r["scored_by"] for tick in range(1, 6) for r in are.resolve_tick(tick, []).values() if r.get("goal_scored") == "team_a"]
+    assert goals[:1] == [scorer]

@@ -226,6 +226,7 @@ class ActionResolutionEngine:
         self._restart_walk: dict[str, Any] | None = None
         # Issue #30: (spot, team that must retreat, radius), active from the
         # award of a restart until the kick is taken.
+        self._blocked_by: tuple[str | None, str | None] = (None, None)      # whose kick was blocked last, and by whom
         self._restart_exclusion: tuple[tuple[float, float], str, float] | None = None
         # Issue #169: defender -> spot in the wall, until the free kick is taken.
         # What the waiting restart is: type, team, spot. Strategies see it as `restart`.
@@ -1631,6 +1632,7 @@ class ActionResolutionEngine:
             self._ball_just_passed = True
             self._last_touching_team = passer["team"]
             self._last_ball_action_pid = current_carrier
+            self._blocked_by = (None, None)
 
             # Issue #38 (Law 13): the kick puts the ball in play.
             if self._pending_kick is not None and current_carrier == self._pending_kick[0]:
@@ -1672,6 +1674,7 @@ class ActionResolutionEngine:
         self._ball_just_passed = True
         self._last_touching_team = passer["team"]
         self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
 
         # Issue #38 (Law 13): the kick puts the ball in play.
         if self._pending_kick is not None and pid == self._pending_kick[0]:
@@ -2458,6 +2461,13 @@ class ActionResolutionEngine:
         outcome = self.physics.advance_ball(snap, tick, excluded)
         event, by = outcome["event"], outcome.get("by")
 
+        # Who blocks an opponent's pass or clearance and sends it into that opponent's goal has scored.
+        kicker, blocker = self._blocked_by
+        if event == "goal" and None not in (kicker, blocker) and kicker == shooter:
+            defends = self._get_defending_team(outcome["position"], snap)
+            if snap["players"][kicker]["team"] == defends != snap["players"][blocker]["team"]:
+                shooter = blocker
+
         if outcome.get("frame_hit"):
             records["system"] = {"goal_frame": outcome["frame_hit"], "shot_by": shooter}
 
@@ -2469,6 +2479,7 @@ class ActionResolutionEngine:
             records[by] = self._commit_header(by, outcome, snap, tick)
         elif event == "deflected":
             self._last_touching_team = snap["players"][by]["team"]
+            self._blocked_by = (shooter, by)
             self.gsm.record_action_cooldown(by, tick)
             self._offside_pids_at_pass.clear()
             records[by] = {"shot_deflection": True, "deflected_from": shooter,
@@ -2526,6 +2537,7 @@ class ActionResolutionEngine:
         player = snap["players"][pid]
         self._last_touching_team = player["team"]
         self._last_ball_action_pid = pid
+        self._blocked_by = (None, None)
         self._last_shot_distance = None
         self.gsm.record_action_cooldown(pid, tick)
         record = {"action": outcome["kind"], "result": "ok", "header": True,
