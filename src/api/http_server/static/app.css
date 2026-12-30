@@ -149,6 +149,9 @@ html, body {
   max-width: calc(100% - 330px);
   transition: opacity 240ms;
 }
+/* Map, names and replays stand together; the last two mean nothing over the line-ups. */
+.view-controls :is(#names-switch, #replay-switch) { margin-left: -9px; }
+.pitch-wrap:has(.lineup:not([hidden])) :is(#names-switch, #replay-switch) { display: none; }
 @media (min-width: 761px) { .pitch-wrap.quiet .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
 .pitch-stage:has(.view-3d) { padding: 0; }
 #field-canvas.view-3d { cursor: grab; touch-action: none; }

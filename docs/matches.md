@@ -81,7 +81,7 @@ Players are shown as numbered circles in their team's shirt color (see [Teams](c
 
 ### 3D view
 
-The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view; a match opens in 3D, or in the view you chose last. The 3D view shows the ball's height and what the players do: their steps follow the distance they cover from a walk to a sprint, and they kick, jump for headers together with their opponent, tackle, slide, take throw-ins over the head, dive, catch, fall after a foul and celebrate. Name and number are on their shirts. A referee and two assistants are on the pitch as well: he follows play and shows the cards, they keep level with the last defenders and raise the flag for offside. They belong to the picture only; no recording contains them and no player can run into them. It works the same way in bundled replays. The browser needs WebGL 2, which all current ones have.
+The **2D / 3D** switch at the top right of the pitch (or the `V` key) changes the view; a match opens in 3D, or in the view you chose last. The 3D view shows the ball's height and what the players do: their steps follow the distance they cover from a walk to a sprint, and they kick, jump for headers together with their opponent, tackle, slide, take throw-ins over the head, dive, catch, fall after a foul and celebrate. Name and number are on their shirts. A referee and two assistants are on the pitch as well: he follows play and shows the cards, they keep level with the last defenders and raise the flag for offside. They belong to the picture only; no recording contains them and no player can run into them. The crowd wears the colours of the home team, with the visitors in the corner at the far right; the fans of a team get up when it scores, and some of them when it comes close. It works the same way in bundled replays. The browser needs WebGL 2, which all current ones have.
 
 The event feed on the right folds away with its **›** button or the `E` key, which gives the pitch the whole width. The strip that remains opens it again.
 
@@ -89,10 +89,15 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 | Control | Function |
 |---------|----------|
-| TV / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from high up in the stand, as broadcasts do; Close shows the movements of the players. |
+| TV / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from up in the stand, as broadcasts do, and comes a little nearer when play is close to a goal and for corners and free kicks; Close shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
 | Map (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |
+
+| Names (or the `N` key) | Over whom his name stands: **Names** (the man on the ball and up to three near it), **All names** or **No names**. The choice is remembered. The High view names everybody unless you choose none. |
+| Replays (or the `R` key) | Turns the replays on or off; the choice is remembered. |
+
+**Replays.** When a goal has been celebrated, playback rests and shows it once more in slow motion from another place: from behind the goal, or low from the side. The same happens after a save or a shot against the frame, but only if play stops, and not one after the other. Any key, a click on the picture, the play button or a jump along the timeline ends it at once. The clock stands still meanwhile. There are none at **4×**, in the 2D view, or in a match that is still being played.
 
 In the 2D view a small point shows which way each player faces. A ball in the air is drawn larger and lifted off its shadow. Matches recorded before 3D physics play in both views with the ball on the ground.
 
