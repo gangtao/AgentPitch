@@ -276,12 +276,12 @@ def decide(game_state, player_state, history):
     def in_good_time(t, seconds):
         """How fast he has to go to be there when the ball is played, so many seconds after it went dead: he sets out at once and walks, or jogs when it is far."""
         if kicker is not None:
-            seconds = max(1.2, seconds - (tick - DEAD[1]) / 10.0)
+            seconds = max(2.0, seconds - (tick - DEAD[1]) / 10.0)      # who is late jogs, he does not sprint
         return max(0.0, dist(pos, t) - 0.7) / (seconds * 6.8)
 
-    def stroll(t, seconds=5.0):
+    def stroll(t, seconds=5.0, most=1.0):
         """Walk or jog there in good time for a kick that is still some seconds away."""
-        return go(t, max(0.15, min(1.0, in_good_time(t, seconds))))
+        return go(t, max(0.15, min(most, in_good_time(t, seconds))))
 
     def run(t, speed=1.0):
         """Run there, but not shoulder to shoulder with a team-mate: both keep off each other."""
@@ -1549,7 +1549,7 @@ def decide(game_state, player_state, history):
     if restart is not None and restart["type"] == "throw_in" and idx and kicker != me_id:
         place = at_throw(restart["spot"])
         if place is not None:
-            return go(place[0], max(0.15, min(0.5, in_good_time(place[0], 3.5))) if 0.2 < ba < 0.8 and dist(pos, place[0]) > 1.5 else min(0.95, 1.7 * place[1]))       # the taker waits for them; near a goal it is half a corner
+            return go(place[0], max(0.15, min(0.5, in_good_time(place[0], 3.5))) if 0.2 < ba < 0.8 and dist(pos, place[0]) > 6.0 else min(0.5, place[1]) if 0.2 < ba < 0.8 else min(0.95, 1.7 * place[1]))       # the taker waits for them; near a goal it is half a corner
 
     # ---------- keeper ----------
     if idx == 0:
@@ -2177,13 +2177,13 @@ def decide(game_state, player_state, history):
                 out_ = 1.0 if y > cy else -1.0
                 spread_ = {"CB": (0.1, 14.0 if abs(y - cy) > 3.0 else 0.0), "FB": (0.24, H * 0.42), "WB": (0.27, H * 0.43), "DM": (0.23, min(6.0, abs(y - cy)))}.get(line)
                 if spread_ is not None:
-                    return stroll(at(spread_[0] + (0.08 if line == "CB" and spread_[1] == 0.0 else 0.0), cy + out_ * spread_[1]), 6.0)
+                    return stroll(at(spread_[0] + (0.08 if line == "CB" and spread_[1] == 0.0 else 0.0), cy + out_ * spread_[1]), 6.0, 0.5)
                 return shift(apart(at(max(a, {"CM": 0.36, "AM": 0.46}.get(line, 0.52)), y)))
             if attacking:
                 # The keeper kicks it long: nobody waits for it in front of him. All go up to where it comes down, close together.
                 there_ = [p["position"] for q, p in mates if p["role"] == "FWD"]
                 y_ = there_[0][1] if there_ else cy
-                return stroll(apart(at(a + 0.08, y + (y_ - y) * 0.2)), 7.5)
+                return stroll(apart(at(a + 0.08, y + (y_ - y) * 0.2)), 7.5, 0.45)
             if not attacking and line in ("CB", "FB", "WB"):
                 # There is no offside from a goal kick: somebody has to be behind their last man.
                 deep = min([adv(o["position"]) for o in opps if o["role"] != "GK"] or [1.0])
