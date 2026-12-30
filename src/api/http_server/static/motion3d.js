@@ -26,6 +26,8 @@ window.Motion3D = (function () {
   // Math.hypot guards against numbers no pitch has, and takes several times as long.
   const hypot = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // Where the ball boys sit along a side, in metres; scene3d.js draws them there.
+  const boys = (long) => Array.from({ length: Math.max(1, Math.floor((long - 8) / 13) + 1) }, (_, n) => 7 + 13 * n);
   // Which picture of a recording belongs to a moment, with fractions. The numbers jump at half-time, so it is not simply the
   // distance from the first one.
   const placeOf = (ticks, time) => {
@@ -375,6 +377,22 @@ window.Motion3D = (function () {
   const armed = (arm, s, bend) => [points(arm.up - bend, (arm.out || 0) * s),
     turned(yaw(-s * (arm.across || 0)), points(arm.up + arm.elbow - bend, (arm.fore !== undefined ? arm.fore : (arm.out || 0) * 0.6) * s))];
   // The arm on this side reaches for a place on the pitch with the palm of the hand; `w` from 0 to 1.
+  // The ball of a throw-in: through the air from the ball boy, caught in front of the chest, and up over the head between the
+  // hands, which the arms of the throw take there.
+  function throwIn(t, p, now, rate) {
+    const frame = joints(p), chest = point(frame, "chest", [0.31, 0, 1.24]), c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading);
+    const holds = (at, w) => { for (const i of [0, 1]) grab(p, i, [at[0] - d * (i ? 0.115 : -0.115), at[1] + c * (i ? 0.115 : -0.115), at[2] + 0.10], w); };
+    chest[2] -= 0.11;
+    if (now < t.gets) {
+      const long = Math.max(0.1, t.gets - t.from), u = clamp((now - t.from) / long, 0, 1);
+      holds(chest, ease((now - t.gets + 3.6) / 3.2));
+      return chest.map((v, k) => mix(t.boy[k], v, u) + (k === 2 ? 4.9 * (long / rate) ** 2 * u * (1 - u) : 0));
+    }
+    const w = ease((now - t.lifts) / 2.4), palm = (i) => point(frame, i ? "handR" : "handL", [0.02, (i ? 1 : -1) * SHOULDER, 0.82]), l = palm(0), r = palm(1);
+    const at = chest.map((v, k) => mix(v, (l[k] + r[k]) / 2 + (k === 2 ? -0.04 : 0), w));
+    if (w < 1) holds(at, 1 - w);
+    return at;
+  }
   function grab(p, i, to, w) {
     const frame = joints(p), { all, ground, place, size } = frame, pose = p.pose, arm = pose.arms[i], s = i ? 1 : -1, palm = FORE + 0.07;
     const from = place["arm" + (i ? "R" : "L")], b = to.map((v, k) => (v - ground[k]) / size);
@@ -796,6 +814,16 @@ window.Motion3D = (function () {
         falls.push({ pid, tick, until: tick + Math.max(1, long), long: Math.max(1, long), up, from: high(0) > 0.3 ? null : [...from, high(-1)], at });
         return { tick, high: then, meet: at };
       };
+      // The ball for a throw-in comes from the nearest ball boy in front of the boards, who throws it to him while the old one
+      // stays where it rolled to. In the recording it is at his feet from one tick to the next.
+      const given = (i, out) => {
+        const [long, wide] = fieldOf() || [105, 68], spot = ticks[i].ball_position, there = (k) => ticks[k] && hypot(ticks[k].ball_position[0] - spot[0], ticks[k].ball_position[1] - spot[1]) < 0.15;
+        let j = i;
+        while (there(j - 1)) j--;
+        const tick = ticks[i].tick, far = spot[1] > wide / 2 ? 1 : -1, boy = [boys(long).reduce((a, b) => (Math.abs(b - spot[0]) < Math.abs(a - spot[0]) ? b : a), 1e9), (far > 0 ? wide : 0) + far * (5.2 * Math.max(0.6, Math.min(1, long / 90)) - 1), 0.6];
+        const takes = 5 + 0.55 * hypot(boy[0] - spot[0], boy[1] - spot[1]), gets = Math.max(Math.min(ticks[j].tick + 3, tick - 11), Math.min(out + takes + 1, tick - 7)), old = ticks[Math.max(0, j - 1)].ball_position;
+        return { boy, gets, from: Math.max(out + 1, gets - takes), lifts: Math.max(gets + 1, tick - 10), leaves: ticks[j].tick, old: [old[0], old[1], 0] };
+      };
       // He gets a ball under control: with foot, thigh or chest, and one that is higher than that with his head, softly.
       const takes = (i, pid) => {
         const act = { kind: "touch", tick: ticks[i].tick, to: 5, ...taken_(i, pid), ...drops(i, pid) }, got = (ticks[i].actions || []).find((a) => a.player_id === pid && a.details && a.details.ball_pickup && a.details.contact_height), high = got && got.details.contact_height;
@@ -982,7 +1010,7 @@ window.Motion3D = (function () {
             if (thrower && thrower.pid !== pid) thrower = null;       // somebody else took it
             if (thrower && thrower.pid === pid) {
               add(pid, { kind: "throw", tick, to: 5, aim });
-              throws.push({ pid, from: Math.max(thrower.tick + 1, tick - 9), tick });
+              throws.push({ pid, from: Math.max(thrower.tick + 1, tick - 9), tick, aim, ...(real ? given(i, thrower.tick) : NONE) });
               thrower = null;
             } else if (held && held.pid === pid && far < 30) {
               add(pid, { kind: "hurl", tick, to: 6, aim, rolls: ((ticks[Math.min(ticks.length - 1, i + 2)] || t).ball_height || 0) < 0.7 });      // the keeper throws or rolls it out
@@ -1416,6 +1444,9 @@ window.Motion3D = (function () {
 
     function pose(pid, now, m, ball, close, owner) {
       const speed = hypot(m.vx, m.vy);
+      // Who takes a throw-in looks at the ball boy until he has the ball, and then where he will throw it.
+      const thrown = throws.length && real ? throws.find((t) => t.pid === pid && now > t.from - 6 && now < t.tick) : undefined;
+      if (thrown) ball = now < thrown.gets + 0.5 ? thrown.boy : thrown.aim ? [thrown.aim[0], thrown.aim[1], 0] : ball;
       const mine = around.acts[pid] || NONE, self = himself(pid, now), own = self.own;
       const since = (a) => Math.abs(now - a.tick) + (a.kind === "touch" || a.much ? 2 : (a.kind === "fall" && now > a.tick) || (a.kind === "dive" && now > a.tick) || (a.kind === "slide" && now > a.tick - 4 && now < a.tick + 10) ? -20 : 0);
       const act = mine === NONE ? undefined : mine.filter((a) => now > a.tick - 9 && now < a.tick + a.to)
@@ -1945,7 +1976,9 @@ window.Motion3D = (function () {
         });
       } else if (act.kind === "throw") {
         for (const i of [0, 1]) {
-          limbs(arms, i, w, { up: curve([[-3, 3.0], [0, 2.7], [2, 1.7]], off), elbow: curve([[-4, 0.3], [-2, 0.9], [0, 0.1]], off), out: 0 });
+          // Up over his head, back behind it with bent elbows, and over the top: the arms follow the ball.
+          if (real) limbs(arms, i, w, { up: curve([[-9, 1.0], [-7.6, 1.9], [-6, 2.65], [-3.8, 2.9], [-2, 3.1], [0, 2.85], [1.4, 1.9], [5, 0.7]], off), elbow: curve([[-9, 1.1], [-7.6, 1.0], [-6, 0.75], [-3.8, 0.8], [-2, 1.2], [0, 0.3], [2, 0.12], [5, 0.4]], off), out: 0 });
+          else limbs(arms, i, w, { up: curve([[-3, 3.0], [0, 2.7], [2, 1.7]], off), elbow: curve([[-4, 0.3], [-2, 0.9], [0, 0.1]], off), out: 0 });
           arms[i].inward = 0.15 * w;
         }
         limbs(legs, 0, w, { thigh: 0.35, knee: 0.25 }); limbs(legs, 1, w, { thigh: -0.3, knee: 0.2 });
@@ -2547,16 +2580,12 @@ window.Motion3D = (function () {
         if (!down.off) down.off = [down.at[0] - under.x, down.at[1] - under.y];
         at = [0, 1].map((k) => mix((k ? under.y : under.x) + down.off[k], foot[k], ease(t))).concat(Math.max(0, mix(down.at[2] + down.up * s - 4.9 * s * s, 0, ease((t - 0.6) / 0.4))));
       }
+      else if (throwing && players[throwing.pid] && real) at = throwIn(throwing, players[throwing.pid], now, rate);
       else if (throwing && players[throwing.pid]) {
         // He has it at his chest and lifts it over his head.
         const up = ease((now - throwing.from) / 4);
         const p_ = players[throwing.pid], stands = clamp((p_.pose.hip + (p_.pose.lift || 0)) / HIP_STANDING, 0.3, 1.2) * clamp(1 - (p_.pose.low || 0) * 0.4, 0, 1);
         at = put(throwing.pid, mix(0.3, 0.05, up), mix(1.15, 2.12, up) * stands * p_.tall / BODY);
-        if (real) {
-          // Between his palms, wherever they are.
-          const frame_ = joints(p_), palm = (i) => point(frame_, i ? "handR" : "handL", [0.02, (i ? 1 : -1) * SHOULDER, 0.82]), l = palm(0), r = palm(1), w = ease((now - throwing.from - 2) / 3);
-          at = at.map((v, k) => mix(v, (l[k] + r[k]) / 2 + (k === 2 ? -0.04 : 0), w));
-        }
       }
       else if (hold && players[hold.pid]) {
         // First where he got it, then with his hands, then he takes it to his chest and gets up with it.
@@ -2626,7 +2655,7 @@ window.Motion3D = (function () {
       }
       if (real && at !== ball && !lay) {
         // It leaves his hands where the recording has it then.
-        const until = throwing ? throwing.tick : hold.until, there = rolls(until), w = hold && hold.lays ? 0 : ease((now - until + 2.5) / 2.4);
+        const until = throwing ? throwing.tick : hold.until, there = rolls(until), w = hold && hold.lays ? 0 : throwing ? ease((now - until + 1.5) / 1.4) : ease((now - until + 2.5) / 2.4);
         if (w > 0 && hypot(there[0] - at[0], there[1] - at[1]) < 3) at = at.map((v, k) => mix(v, there[k], w));
       }
       // Drawn at his foot and recorded under his body: once he has kicked it, it comes back to its path in a moment.
@@ -2724,7 +2753,9 @@ window.Motion3D = (function () {
         shown.at = at;
         break;
       }
-      return { players, ball: at, held: !!(hold || throwing || lay) };       // in somebody's hands, or put there by hand
+      // The ball that went out lies where it is until play has gone on.
+      const out = real && throws.length ? throws.find((t) => t.old && now >= t.from && now < t.tick + 25) : null, spare = !out ? null : now < out.leaves - 1 ? ball : out.old;
+      return { players, ball: at, held: !!(hold || throwing || lay), spare };       // in somebody's hands, or put there by hand
     }
 
     // Is the ball at a man's feet recorded where it is? Older recordings have it in the middle of him.

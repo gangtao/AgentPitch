@@ -1140,3 +1140,31 @@ def test_men_with_nothing_to_do_do_not_stand_alike():
     alike = sum(apart(a[20], b[20]) < 0.15 for n, a in enumerate(men) for b in men[:n])
     assert alike <= 20, "pairs of 45"
     assert sum(max(apart(way[0], w) for w in way) > 0.5 for way in men) >= 5, "nobody stands the same way for half a minute"
+
+
+def test_the_ball_for_a_throw_in_comes_from_a_ball_boy():
+    """In the recording it is out by the boards in one tick and at his feet in the next. The old one stays where it is."""
+    ticks = _alone([0.0] * 60)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [60.0, 0.5], "team_b_4": [66.0, 8.0]}
+        t["ball_position"] = [64.0, -3.5] if n < 20 else [60.0, 0.5] if n <= 45 else [60.0 + 0.6 * (n - 45), 0.5 + 0.9 * (n - 45)]
+        t["ball_height"] = max(0.0, 2.0 + 0.1 * (n - 45) - 0.05 * (n - 45) ** 2) if n >= 45 else 0.0
+        t["ball_possession"] = "team_a" if 20 <= n <= 45 else None
+    ticks[5]["actions"] = [_act("system", "Hold", restart_type="throw_in", kicker_id="team_a_9", restart_spot=[60.0, 0.5], restart_team="team_a")]
+    ticks[45]["actions"] = [_act("team_a_9", "Pass", landing_pos=[66.0, 9.0])]
+    rest = [{**t, "tick": 60 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => { const T = %s; return T[Math.round(t)]; }" % json.dumps([[*t["ball_position"], t["ball_height"]] for t in ticks])
+    seen = _played(ticks + rest, 6, 45.4, ball, """(f, bone) => [f.ball, f.spare || null, f.players.team_a_9.pose.heading, ["footL", "footR"].map((b, i) => bone("team_a_9", b, [0, i ? 0.095 : -0.095, 0.0])[2])]""", step=1 / 6)
+    first = next(n for n, f in enumerate(seen) if f[1])
+    assert seen[first][0][1] < -3.0, "from in front of the boards"
+    assert max(math.dist(a[0], b[0]) for a, b in zip(seen[first:], seen[first + 1:])) < 0.35, "metres in a sixtieth of a second"
+    assert all(f[1] == [64.0, -3.5, 0.0] for f in seen[first:])
+    held = [f for n, f in enumerate(seen) if 6 + n / 6 > 24 and 6 + n / 6 < 45]
+    assert min(f[0][2] for f in held) > 0.8, "in his hands and not on the grass"
+    assert max(f[0][2] for f in held) > 1.9 and max(min(f[3]) for f in held) < 0.05, "over his head, and he stays on the ground"
+
+
+def test_the_ball_boys_sit_where_the_ball_comes_from():
+    motion, scene = SOURCE, FIGURE
+    assert "7 + 13 * n" in motion and "5.2 * Math.max(0.6, Math.min(1, long / 90)) - 1)" in motion
+    assert "let a = 7, n = which + 40; a <= Math.max(7, side.long - 1); a += 13" in scene and "const m = 5.2 * Math.max(0.6, k);" in scene and "k = Math.min(1, W / 90)" in scene
