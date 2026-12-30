@@ -69,9 +69,16 @@ RESTART_GRACE_TICKS = 100
 # A man on the ball who moves slower than this (m/s) shields it: he does not take anybody on.
 TAKE_ON_SPEED = 2.0
 # Getting a toe to the ball is easier than keeping it: half of all real take-ons fail.
-POKE = 1.2
+POKE = 0.92
 # An opponent this close puts the player on the ball under pressure.
 PRESSURE_RADIUS = 3.0
+# What a point of composure above his other skills is worth with an opponent on him: when he passes, and when he shoots.
+CALM_PASS = 0.09
+CALM_SHOT = 0.03
+# So close (m) to the man with the ball it is worth asking whether somebody gets a foot to it.
+DUEL_RANGE = 2.6
+# Who tackles throws himself into it: so much further (m) his foot gets than that of one who only pokes at the ball.
+LUNGE = 0.5
 # Issue #135 — a pass of this length has the full error, and
 # an opponent closer than this to the passer adds to it.
 PASS_ERROR_REFERENCE = 25.0
@@ -126,12 +133,12 @@ def _force(tackle: Any) -> float:
     return max(0.2, min(1.5, tackle.force)) if _is_finite_number(tackle.force) else 1.0
 
 
-def _challenge_risk(defender: dict, carrier: dict, rate: float) -> float:
+def _challenge_risk(defender: dict, carrier: dict, rate: float, cover: float | None = None) -> float:
     """How easily a challenge becomes a foul, 1.0 on average.
 
     From behind the man is between the defender and the ball; from the front the
-    ball comes first. Whoever arrives fast cannot pull out, and nobody can who is
-    still a step away.
+    ball comes first. `cover` says how far the man is in between, 0 to 1, if he has the ball.
+    Whoever arrives fast cannot pull out, and nobody can who is still a step away.
     """
     v, w = ([rate * c for c in p.get("velocity") or (0.0, 0.0)] for p in (carrier, defender))      # m/s
     away = (defender["position"][0] - carrier["position"][0], defender["position"][1] - carrier["position"][1])
@@ -139,6 +146,8 @@ def _challenge_risk(defender: dict, carrier: dict, rate: float) -> float:
     front = 0.0
     if speed > 0.5 and reach > 0.05:
         front = (away[0] * v[0] + away[1] * v[1]) / (speed * reach) * min(1.0, speed / 3.0)
+    if cover is not None:
+        front = 0.75 - 1.5 * cover
     lunge = math.hypot(w[0] - v[0], w[1] - v[1])
     return (1.0 - 0.6 * front) * (0.7 + 0.1 * min(lunge, 9.0)) * (0.75 + 0.2 * min(reach, 2.5))
 
@@ -331,6 +340,7 @@ class ActionResolutionEngine:
         if any(card["sent_off"] for card in cards):
             snap = self.gsm.build_tick_snapshot()
 
+        self.physics.now = tick
         snap["ball"]["path"] = self.physics.ball_path(snap)
 
         # Phase 2: callback invocation + fallback routing
@@ -1354,7 +1364,7 @@ class ActionResolutionEngine:
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
 
     @staticmethod
-    def _composure_factor(player: dict, snap: dict) -> float:
+    def _composure_factor(player: dict, snap: dict, point: float = CALM_SHOT) -> float:
         """Accuracy under pressure compared with a player of ordinary nerves."""
         usual = (player["skill"] + player.get("discipline", player["skill"])) / 2.0
         calm = player.get("composure")
@@ -1364,7 +1374,7 @@ class ActionResolutionEngine:
         nearest = min((math.hypot(p["position"][0] - x, p["position"][1] - y)
                        for p in snap["players"].values() if p["team"] != player["team"]), default=99.0)
         close = max(0.0, 1.0 - nearest / PRESSURE_RADIUS)
-        return 1.0 + 0.03 * close * (calm - usual) if abs(calm - usual) >= 1.0 else 1.0
+        return max(0.4, 1.0 + point * close * (calm - usual)) if abs(calm - usual) >= 1.0 else 1.0
 
     def _resolve_phase4(self, validated_actions: dict[str, Any], snap: dict, tick: int) -> set[str]:
         """Phase 4: Movement compute-all-then-commit + dribble contest.
@@ -1398,7 +1408,7 @@ class ActionResolutionEngine:
                 player_state = self._movement_state(pid)
                 final_pos, dribble_target = self.pms.resolve_movement(
                     pid, action_dict, player_state, snap,
-                    field_width=pitch_w, field_height=pitch_h)
+                    field_width=pitch_w, field_height=pitch_h, dribble_range=DUEL_RANGE)
                 move_results[pid] = (final_pos, dribble_target)
 
         self._move_with_momentum(validated_actions, move_results, snap)
@@ -1414,20 +1424,18 @@ class ActionResolutionEngine:
         seed = self.gsm.seed  # Get seed from GameStateManager
 
         for pid, (_, dribble_target) in move_results.items():
-            if dribble_target is None:
-                continue
-            if self.physics.recovering(pid, dribble_target, tick):
-                continue
-            if self.physics.is_down(pid) or self.physics.is_down(dribble_target):
-                continue
-            if self.gsm.state.ball.get("in_hands") is True:
+            if dribble_target is None or self.physics.is_down(pid) or self.gsm.state.ball.get("in_hands") is True:
                 continue
             carrier = players_by_id[pid]
+            # Somebody is near. Does he, or another of them, get a foot to the ball?
+            dribble_target = self.physics.nearest_to_ball(carrier, players_by_id, tick)
+            if dribble_target is None:
+                continue
             defender = players_by_id[dribble_target]
             attacker_power = ((carrier["dribbling"] + carrier["speed"]) / 2
                               * self._injury_factor(carrier))
             attacker_power *= self.physics.running_control(pid, carrier)
-            attacker_power *= self.physics.shielding(carrier, defender) * self.physics.balance(pid)
+            attacker_power *= self.physics.shielding(carrier, defender) * self.physics.hold(carrier, defender) * self.physics.balance(pid)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
             defender_power = (self._defending(defender) * self._injury_factor(defender)
@@ -1435,7 +1443,7 @@ class ActionResolutionEngine:
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
-                poked = self.physics.poked_out(self.gsm.state.players[pid]["position"], dribble_target, tick)
+                poked = self.physics.poked_out(self.gsm.state.ball["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
                 # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
                 self.physics.beat(dribble_target, pid, tick)
@@ -1458,7 +1466,6 @@ class ActionResolutionEngine:
                 self._dribble_records[pid]["first_touch"] = True
             dribble_consumed.add(dribble_target)
 
-        self._heavy_touch(validated_actions, players_by_id, dribble_consumed, tick)
         self._lose_ball_in_fall(players_by_id, tick)
 
         # Store for Story 006 (Phase 6) to read
@@ -1484,20 +1491,6 @@ class ActionResolutionEngine:
         speed = math.hypot(vx, vy)
         return (speed > TAKE_ON_SPEED and vx * ahead > 0.4 * speed
                 and (defender["position"][0] - carrier["position"][0]) * ahead > -0.3)
-
-    def _heavy_touch(self, actions: dict, players: dict, contested: set[str], tick: int) -> None:
-        """The faster a player runs with the ball, the easier he loses it on his own."""
-        pid = self.gsm.state.ball["carrier_id"]
-        if (contested or self._pending_kick is not None
-                or pid not in players or players[pid]["role"] == "GK"
-                or type(actions.get(pid)).__name__ != "Move"):
-            return
-        if self.physics.heavy_touch(pid, players[pid], tick):
-            self.gsm.transfer_possession(pid, None)
-            self.gsm.record_action_cooldown(pid, tick)
-            self._last_touching_team = players[pid]["team"]
-            self._last_ball_action_pid = None
-            self._dribble_records[pid] = {"heavy_touch": True}
 
     def _run_out(self, pid: str, tick: int) -> bool:
         """Whoever takes the ball over a line has put it out of play: the line decides, not his body."""
@@ -1595,7 +1588,7 @@ class ActionResolutionEngine:
         h_factor = self._health_factor(passer)
         pass_eff_skill *= h_factor
         # Issue #216: with an opponent close, a calm player loses less of it.
-        calm = self._composure_factor(passer, snap)
+        calm = self._composure_factor(passer, snap, CALM_PASS)
         pass_eff_skill = min(20.0, pass_eff_skill * calm)
 
         # Per ADR-0018 (2026-04-22): continuous skill-based deviation. The
@@ -1803,8 +1796,10 @@ class ActionResolutionEngine:
             else:
                 target_pos = players_by_id[target_id].get("position", (0.0, 0.0))
 
-            # Calculate distance
-            dist = ((tackler_pos[0] - target_pos[0])**2 + (tackler_pos[1] - target_pos[1])**2) ** 0.5
+            # He goes for the ball: how far is it for his foot, round the man if he has to?
+            dist = math.dist(tackler_pos, target_pos)
+            if self.gsm.state.ball["carrier_id"] == target_id and self.gsm.state.ball.get("in_hands") is not True:
+                dist = self.physics.way_to_ball(players_by_id[target_id], players_by_id[tackler_id])
 
             if dist > TACKLE_RANGE:
                 tackle_records[tackler_id] = {"action": "Tackle", "result": "out_of_range"}
@@ -1833,7 +1828,8 @@ class ActionResolutionEngine:
             if self._fouls_enabled():
                 foul_prob = self._foul_probability(
                     self._tackle_foul_base(), tackler_id,
-                    _force(action) ** 2 * _challenge_risk(players_by_id[tackler_id], players_by_id[target_id], self._ticks_per_second()))
+                    _force(action) ** 2 * _challenge_risk(players_by_id[tackler_id], players_by_id[target_id], self._ticks_per_second(),
+                                                          self.physics.cover(players_by_id[target_id], players_by_id[tackler_id])))
                 foul_draw = hash_01(self.gsm.seed, tick, tackler_id, "foul")
                 if foul_draw < foul_prob:
                     self._resolve_foul(tackler_id, target_id, snap, tick,
@@ -1853,7 +1849,7 @@ class ActionResolutionEngine:
             target_strength *= self.physics.running_control(target_id, target)
             # Who comes from behind has the man between himself and the ball: he has to go round him (issue #329).
             body_between = self.physics.shielding(target, tackler)
-            target_strength *= body_between
+            target_strength *= body_between * self.physics.hold(target, tackler, lunge=LUNGE)
             # Issue #38: offensive rating weights tackle effectiveness —
             # the other half of the aggression trade-off (more fouls, but
             # stronger challenges).
@@ -1910,7 +1906,7 @@ class ActionResolutionEngine:
                     if math.hypot(*way) < 0.1:
                         way = (target_pos[0] - tackler["position"][0], target_pos[1] - tackler["position"][1])
                     angle = math.atan2(way[1], way[0]) + math.radians(160.0) * (angle_draw - 0.5)
-                    angle = self.physics.deflection(target_pos, angle, tackler_id, tick)
+                    angle = self.physics.deflection(self.gsm.state.ball.get("position", target_pos), angle, tackler_id, tick)
                     self.gsm.update_ball_velocity((math.cos(angle) * speed, math.sin(angle) * speed))
                     # Tackler deflected the ball — they're the last toucher
                     # for OOB-restart attribution.
@@ -2474,9 +2470,11 @@ class ActionResolutionEngine:
                     return {live_carrier_id: {"ran_out": True}}, {}
                 if self.physics.out_of_reach(live_carrier_id):
                     # It has got away from him: whoever gets there first has it.
+                    record = {"heavy_touch": True} if self.physics.pushed_too_far() else {"ball_lost": "out of reach"}
                     self.physics.let_go()
                     self.gsm.transfer_possession(live_carrier_id, None)
-                    return {live_carrier_id: {"ball_lost": "out of reach"}}, {}
+                    self._last_touching_team, self._last_ball_action_pid = live_carrier_id[:6], None
+                    return {live_carrier_id: record}, {}
             if carrier_pos is None:
                 snap_carrier = snap.get("players", {}).get(live_carrier_id, {})
                 carrier_pos = snap_carrier.get("position") if isinstance(snap_carrier, dict) else None
@@ -2663,6 +2661,8 @@ class ActionResolutionEngine:
             self._commit_pickup(by, snap, tick, records)
             if self._at_his_feet(by) and self.gsm.state.ball["carrier_id"] == by:
                 self.physics.take_down(by, outcome["ball"], outcome["left"])
+                if self._run_out(by, tick):
+                    records[by] = {**records.get(by, {}), "ran_out": True}
         elif event == "header":
             records[by] = self._commit_header(by, outcome, snap, tick)
         elif event == "struck":
@@ -2773,7 +2773,7 @@ class ActionResolutionEngine:
         self.gsm.record_action_cooldown(pid, tick)
         self._capture_offside_at_pass(player, snap)
         skill = player["skill"]
-        rating = min(20.0, (2.0 * player.get("passing", skill) + skill) / 3.0 * self._health_factor(player) * self._composure_factor(player, snap))
+        rating = min(20.0, (2.0 * player.get("passing", skill) + skill) / 3.0 * self._health_factor(player) * self._composure_factor(player, snap, CALM_PASS))
         if isinstance(wish, Clear):
             ahead = snap["field"]["team_b_goal_x"] if player["team"] == "team_a" else snap["field"]["team_a_goal_x"]
             heading = math.radians(wish.angle) if ahead > x else math.pi - math.radians(wish.angle)
