@@ -178,6 +178,7 @@
                 <div id="break-notice" class="break-notice" role="status" hidden>
                   <div class="headline"></div>
                   <div class="result"><span class="team a"></span><span class="goals a"></span><span class="goals b"></span><span class="team b"></span><span class="scorers a"></span><span class="scorers b"></span></div>
+                  <div class="after"></div>
                   <div class="sums"></div>
                   <div class="map"></div>
                   <div class="report-actions"></div>
@@ -348,11 +349,14 @@
 
                 <div class="form-section field-help"><div data-t="arena.help">A series compares two teams, each with its players and its strategy. To compare two strategies with the same players, <a href="#/config/teams" data-slot="link" data-t="play.try_link">duplicate the team in Design</a> and give the copy the other strategy.</div></div>
 
+                <details class="form-more">
+                  <summary data-t="play.more">More options</summary>
                 <div class="form-section">
                   <label class="section-label" for="arena-seed" data-t="play.seed">Seed (optional)</label>
                   <input id="arena-seed" class="ipt" type="number" min="0" step="1" placeholder="from the config" data-t-placeholder="play.from_config">
                   <div class="field-help" data-t="arena.seed_help">Every match gets its own seed: this one, then the numbers after it. The same seeds give the same series again.</div>
                 </div>
+                </details>
 
                 <div id="arena-form-error" class="form-error" hidden role="alert"></div>
 

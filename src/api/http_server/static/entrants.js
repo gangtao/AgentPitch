@@ -31,6 +31,24 @@ export const packName = (id) => library?.packs.find((p) => p.id === id)?.name ||
 
 export const findTeam = (slug) => library.teams.find((t) => t.slug === slug);
 
+/** The shirt of a team by its file name; without a colour when it is gone or not known yet. */
+export const shirtOf = (slug) => shirt(library?.teams.find((t) => t.slug === slug)?.color);
+
+/** `count` teams for a new competition: those that were wanted, then others that can play; twice the same name only at the end. */
+export function suggestTeams(count, players, wanted = []) {
+  const able = (slug) => { const t = findTeam(slug); return t && fits(t, players) && !problemOf(t.tactics); };
+  const chosen = Array.from({ length: count }, (_, i) => (able(wanted[i]) ? wanted[i] : ''));
+  const free = library.teams.filter((t) => able(t.slug) && !chosen.includes(t.slug));
+  const names = new Set(chosen.filter(Boolean).map((slug) => findTeam(slug).name));
+  const order = [];
+  for (const t of free) if (!names.has(t.name)) { names.add(t.name); order.push(t); }
+  order.push(...free.filter((t) => !order.includes(t)));
+  return chosen.map((slug) => slug || order.shift()?.slug || '');
+}
+
+/** "Cup, 30 Dec": a name to begin with. */
+export const datedName = (kind) => tr('play.dated_name', { kind, date: new Date().toLocaleDateString(Lang.locale(), { day: 'numeric', month: 'short' }) });
+
 /** Teams that play a strategy. */
 export const teamsWith = (strategy) => library.teams.filter((t) => !problemOf(t.tactics) && t.tactics.strategy === strategy);
 

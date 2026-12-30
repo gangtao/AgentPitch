@@ -131,7 +131,7 @@ html, body {
   transition: opacity 240ms;
 }
 /* Map, names and replays stand together; what changes the picture means nothing over the line-ups. */
-.view-controls :is(#names-switch, #replay-switch) { margin-left: -9px; }
+.view-controls :is(#names-switch, #replay-switch, #full-pill:not([hidden]) + .keys-pill) { margin-left: -9px; }
 .pitch-wrap:has(.lineup:not([hidden])) :is(#camera-switch, #radar-switch, #names-switch, #replay-switch, #view-switch) { display: none; }
 @media (min-width: 761px), (orientation: landscape) and (max-height: 500px) { .pitch-wrap.quiet:not(.more) .view-controls:not(:hover, :has(:focus-visible)) { opacity: 0; } }
 .pitch-stage:has(.view-3d) { padding: 0; }
@@ -164,7 +164,7 @@ html, body {
 :is(.scrub-btn, .speed-pill button, .events-head .filter-pills.seg button, .events-collapse-btn):hover:enabled { background: var(--panel-3); color: var(--ink); }
 .scrub-btn { display: grid; place-items: center; width: 44px; height: 36px; border: 1px solid var(--line-2); color: var(--ink); font-size: 15px; }
 .speed-pill { display: flex; border: 1px solid var(--line-2); }
-.speed-pill button { height: 30px; min-width: 36px; padding: 0 11px; border-right: 1px solid var(--line-2); }
+.speed-pill button { height: 30px; min-width: 34px; padding: 0 10px; border-right: 1px solid var(--line-2); }
 .speed-pill button:last-child { border-right: none; }
 .speed-pill button.active, .speed-pill button[aria-pressed="true"], .events-head .filter-pills.seg button.active,
 .speed-pill button.active:hover:enabled { background: var(--ink); color: #0a0d10; }

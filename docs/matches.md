@@ -43,7 +43,7 @@ A team without a strategy, or whose strategy has been deleted, cannot play. The 
 
 ![Waiting for result](imgs/match/match_waiting_results.png)
 
-The match opens as soon as it has begun, after a second or two, and is marked **Live** under the clock. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and the mark goes away. If you go to the end of the timeline before that, playback waits there for more. The statistics open when the match is over. Matches of a cup, a league or a series can be watched the same way while they are played.
+The match opens as soon as it has begun, after a second or two, and is marked **Live** under the clock. The engine is much faster than the clock of the replay: while you watch the first minutes, the timeline and the event feed grow until the whole match is there, and the mark goes away. If you go to the end of the timeline before that, playback waits there for more. Matches of a cup, a league or a series can be watched the same way while they are played.
 
 You can leave the page in the meantime: the match goes on, and it is at the top of the list under **Matches**.
 
@@ -63,7 +63,9 @@ The score hangs over the upper left of the picture, as on television: the clock 
 
 The bar at the very bottom has the rest: the name of the match, or its place in a cup, league or series (point at it for the ID), seed, pitch size and tick rate, who is on the ball, and the tick. On a phone the app leaves this bar out.
 
-The buttons on the picture fade away while the match plays and the mouse rests. Move the mouse and they are back. In windows under 760 pixels they stand under the picture.
+The buttons on the picture fade away while the match plays and the mouse rests. Move the mouse and they are back. 
+
+On a phone held upright, play, the timeline and what to watch stand under the picture; the button **⋯** opens cameras, line-ups, statistics and full screen, where the browser has it. Held sideways, the picture has the whole screen: play and the timeline lie on it and fade while the match plays, a tap brings them back, and **☰** opens the list of events over it.
 
 ### Line-ups
 
@@ -132,6 +134,7 @@ The control bar at the bottom lets you scrub through the match timeline. `?` or 
 | 1 2 3 4 | Camera |
 | V, F | Flat or 3D, full screen |
 | S, L, E | Match report, line-ups, list of events |
+| A | Show or hide what is to come |
 | M, N, R | Small map, names, replays |
 
 | Control | Description |
@@ -162,7 +165,11 @@ The timeline shows the parts that will be played, and the event feed lists only 
 
 ![Event feed](imgs/match/match_live_events_feeds.png)
 
-The list next to the pitch has two settings. **Key events**, the usual one, holds goals with the score, shots, saves, cards, fouls, corners, offsides and substitutions; a shot that was saved or went in has one row. **Every touch** adds passes, tackles and everything else. The choice is remembered. The list follows the playback, unless you point at it. Click an event to go there, or walk through the list with the up and down keys.
+The list next to the pitch has two settings. **Key events**, the usual one, holds goals with the score, shots, saves, cards, fouls, corners, offsides and substitutions; a shot that was saved or went in has one row. **Every touch** adds passes, tackles and everything else. The choice is remembered.
+
+**Nothing is told in advance.** List, timeline and pressure show the match up to the farthest moment you have watched, and grow with it. The line at the end of the list, or the `A` key, shows what is to come; that is remembered too. **Highlights** and **Goals** can be chosen at any time, without a word about how many there are.
+
+The list follows the playback, unless you point at it. Click an event to go there, or walk through the list with the up and down keys.
 
 Each entry shows the minute (point at it for the tick), the player, the action taken, and any notable outcome. Players without a name appear as team and number. Example events:
 
@@ -191,7 +198,7 @@ The colour at the left says whose event it is; a foul belongs to the team that m
 
 ![Match report](imgs/match/match_stats.png)
 
-The **Statistics** button on the picture, the `S` key, or **Match report** after the final whistle open one page about the match. **Back to the match** returns.
+The **Statistics** button on the picture, the `S` key, or **Match report** after the final whistle open one page about the match, up to the minute on the screen, also while the match is still being played. Playback rests while you read and goes on when **Back to the match** is clicked. **The whole match** shows everything, for whoever wants to know. When you have seen the end, the page has the whole match at once.
 
 | Part | What it shows |
 |------|---------------|
@@ -199,6 +206,7 @@ The **Statistics** button on the picture, the `S` key, or **Match report** after
 | Who was on top | For every two minutes, how long the ball was in the last third before a goal while the defenders did not have it: upward for attacks of the home team, downward for the away team. Goals and red cards are marked. Click to watch from there. |
 | Shots | Where every shot was taken; both teams shoot towards their own side of the drawing, whatever half it was. The larger the mark, the better the chance (expected goals). Goals have a ring, shots on target are filled, blocked ones dashed. Click a shot to watch it. |
 | In figures | Possession, shots, expected goals, passes and how many arrived, corners, fouls, offsides, saves and cards. |
+| Penalties | After a shoot-out: who won it, and every kick; point at one for the taker. The panel at full time has it too. |
 | Player of the match | Who did most: goals count for the most, then assists, saves, shots on target, balls won, dribbles and good passes; fouls, cards and own goals count against him, and the winners have a small advantage. The page says what he did, not how many points that is. |
 
 A pass has arrived when a team-mate has the ball next.

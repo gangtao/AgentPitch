@@ -166,7 +166,7 @@ function fieldHtml(field) {
         data-field="${key}" aria-describedby="help-${key}">`;
   const words = field.type === 'checkbox' ? tr(usual ? 'rules.on' : 'rules.off') : plain(usual);
   return `
-    <div class="rule" data-field="${key}">
+    <div class="game-rule" data-field="${key}">
       <div class="rule-text"><label for="${id}">${tr(`rule.${key}`)}</label><p id="help-${key}">${tr(`rule.${key}.help`)}</p></div>
       <div class="rule-value">${control}<span class="unit-label">${unitText(field)}</span></div>
       <button type="button" class="btn-link rule-usual" data-field="${key}">${tr('rules.usual', { value: words })}</button>
@@ -196,7 +196,7 @@ function showChanged() {
   for (const section of rootElement.querySelectorAll('.rules')) {
     let changed = 0;
     for (const { key, ...field } of GAME_FIELDS[section.dataset.section].fields) {
-      const own = !same(currentValues[key], _getDefaultValue(key)), row = section.querySelector(`.rule[data-field="${key}"]`);
+      const own = !same(currentValues[key], _getDefaultValue(key)), row = section.querySelector(`.game-rule[data-field="${key}"]`);
       row.classList.toggle('is-own', own);
       row.querySelector('.rule-usual').disabled = !own;
       row.querySelector('.unit-label').textContent = unitText({ key, ...field });

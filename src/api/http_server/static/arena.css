@@ -79,6 +79,8 @@
   font-size: 13px;
 }
 
+.arena-header-score .tie { font-size: 20px; }
+.arena-header-score .tie .score { background: #f4f6f1; color: #12241c; font-weight: 700; text-align: center; }
 .arena-header-score {
   font-size: 14px;
   font-weight: 600;
@@ -167,15 +169,8 @@
   color: var(--ink-dimer, #5b6872);
 }
 
-.arena-progress-seg[data-state="team_a"] {
-  background: rgba(242,164,75,0.12);
-  color: var(--a, #f2a44b);
-}
-
-.arena-progress-seg[data-state="team_b"] {
-  background: rgba(176,140,255,0.12);
-  color: var(--b, #b08cff);
-}
+.arena-progress-seg:is([data-state="team_a"], [data-state="team_b"]) { gap: 10px; background: var(--panel-3); font-weight: 700; }
+.arena-progress-seg .kit { height: 16px; }
 
 .arena-progress-seg[data-state="tie"] {
   background: var(--panel, #11161b);

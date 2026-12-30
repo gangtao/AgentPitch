@@ -80,8 +80,8 @@ def _described(path: Path, _changed: int) -> dict:
         return {}
     # "auto", like no formation at all, leaves the places to the roles in the squad
     formation, text = str(data.get("formation") or "auto"), str(data.get("description") or "").strip()
-    return {"title": " ".join(str(data.get("name") or "").split())[:120],
-            "formation": formation, "description": text.splitlines()[0][:300] if text else ""}
+    title = " ".join(str(data.get("name") or "").split())[:120]
+    return {"formation": formation, "description": text.splitlines()[0][:300] if text else "", **({"title": title} if title else {})}
 
 
 def strategy_titles(data_home: Path | str) -> dict[str, str]:

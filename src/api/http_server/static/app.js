@@ -2345,6 +2345,8 @@ function _showBreak(kind, tick) {
     breakNotice.querySelector(`.goals.${side}`).textContent = score[team];
     breakNotice.querySelector(`.scorers.${side}`).textContent = _scorers(team, tick);
   }
+  const kicks = kind === "full_time" && _shootout();
+  breakNotice.querySelector(".after").replaceChildren(...(kicks ? [MatchReport.shootout(kicks)] : []));
   breakNotice.querySelector(".sums").replaceChildren(MatchReport.figures(_figureRows(tick, true)));
   breakNotice.querySelector(".map").replaceChildren(MatchReport.shotMap(_shotsUntil(tick), [FIELD_W, FIELD_H]));
   breakNotice.querySelector(".report-actions").replaceChildren(...(kind !== "full_time" ? [] : [
@@ -2400,6 +2402,21 @@ window.addEventListener("matchStats:toggled", ({ detail: { open } }) => {
   if (open ? playing : _resume && !playing) playPauseBtn.click();
 });
 
+// How it ended when 90 minutes were not enough: { decided_by, shootout } as in meta.json.
+let _ending = null;
+
+/** The penalties as MatchReport.shootout() wants them, or null. */
+function _shootout() {
+  const s = _ending?.shootout;
+  if (!s) return null;
+  return {
+    said: tr("report.shootout", { team: _teamName(s.winner), score: s.winner === "team_a" ? `${s.team_a}–${s.team_b}` : `${s.team_b}–${s.team_a}` }),
+    teams: ["team_a", "team_b"].map((team) => ({ name: _teamName(team), side: team === "team_a" ? "a" : "b", goals: s[team],
+      kicks: (s.kicks || []).filter((k) => k.team === team).map((k) => ({ scored: k.scored,
+        text: tr(k.scored ? "report.kick_in" : "report.kick_out", { who: _playerNames[_occupant(k.taker_id, lastRealTick)] || _teamName(team) }) })) })),
+  };
+}
+
 /** Fills the page: result, goals, pressure, shots, figures and the best man. match-stats.js puts the players below. */
 window.matchReport = function matchReport(host) {
   if (!allTicks.length) return;
@@ -2416,7 +2433,8 @@ window.matchReport = function matchReport(host) {
   const reds = _stops.filter((s) => s.sentOff && s.tick <= now).map((s) => ({ kind: "red", tick: s.tick, team: String(s.slot).slice(0, 6), name: _man(s.who, String(s.slot).slice(0, 6)).name }));
   const share = (n) => `${Math.round(100 * n)}%`;
   MatchReport.page(host, {
-    title: [_whole ? tr("bug.full_time") : tr("report.until", { minute: _matchMinute(now) }), _matchTitle(_matchId) === _matchId ? "" : _matchTitle(_matchId)].filter(Boolean).join(tr("list.comma")),
+    shootout: _whole ? _shootout() : null,
+    title: [_whole ? tr(_ending?.decided_by && _ending.decided_by !== "regulation" ? "report.after_extra_time" : "bug.full_time") : tr("report.until", { minute: _matchMinute(now) }), _matchTitle(_matchId) === _matchId ? "" : _matchTitle(_matchId)].filter(Boolean).join(tr("list.comma")),
     teams: ["team_a", "team_b"].map((team) => ({ name: _teamName(team), goals: score[team] })), goals,
     pressure: MatchReport.pressure(MatchReport.pressureOf(ticks, _phaseTransitions, FIELD_W, total, 45), {
       until: _whole ? Infinity : now,
@@ -2766,6 +2784,7 @@ function _indexTicks(recording, meta) {
   for (let i = realTickToIdx.size; i < allTicks.length; i++) realTickToIdx.set(allTicks[i].tick, i);
   firstRealTick = allTicks[0].tick;
   lastRealTick = Math.max(allTicks[allTicks.length - 1].tick, meta?.final_tick ?? 0);
+  _ending = meta;
   scrub.min = firstRealTick;
   scrub.max = lastRealTick;
   _phaseTransitions = meta?.phase_transitions || recording.phases;
@@ -2950,7 +2969,7 @@ window.reloadLiveViewer = function reloadLiveViewer() {
   _lastSubTick = _lastStopTick = _lastGoalTick = -1;
   _goals = [];
   _stops = [];
-  _teams = _strategies = null;
+  _teams = _strategies = _ending = null;
   subNotice.hidden = stopNotice.hidden = true;
   _endGoal();
   _showReds(-1);
