@@ -953,3 +953,16 @@ def test_the_switch_goes_to_the_free_man_not_to_the_marked_one():
 """
     better = [a.angle for start in range(100, 6000, 500) for a in _one_man(6, ours, theirs, (49.0, 23.0), "team_a_6", ticks=2, start=start, more=tell)]
     assert min(better) >= 0.0 and sum(b > 5.0 for b in better) > 0.5 * len(better), better      # now and then he does not look over there at all
+
+
+def test_he_keeps_a_man_off_who_only_stands_there_and_plays_it_when_he_comes():
+    """The striker with his back to goal: with a man standing behind him he shields the ball, with one running at him he lays it off."""
+    ours = [(5, 34), (55, 8), (45, 26), (45, 42), (55, 60), (52, 34), (62, 24), (62, 44), (74, 10), (78, 34), (74, 58)]
+
+    def lays_it_off(there, velocity, **his):
+        theirs = [(103, 34), (84, 54), (84, 24), there, (84, 12), (72, 50), (70, 28), (72, 18), (66, 8), (60, 34), (66, 58)]
+        actions = [a for start in range(100, 9000, 700) for a in _one_man(9, ours, theirs, (78.0, 34.0), "team_a_9", ticks=20, start=start, moving={"team_b_3": velocity}, **his)[14:]]
+        return sum(type(a).__name__ == "Pass" for a in actions) / len(actions)
+    stands, runs = lays_it_off((80.2, 34.5), (0.0, 0.0), strength=13, dribbling=13), lays_it_off((80.2, 34.5), (-0.45, 0.0), strength=13, dribbling=13)
+    weak = lays_it_off((80.2, 34.5), (0.0, 0.0), strength=7, dribbling=8)
+    assert runs > stands + 0.1 and weak > stands

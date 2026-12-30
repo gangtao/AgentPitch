@@ -493,6 +493,12 @@ def decide(game_state, player_state, history):
         """What it costs to lose the ball at `p`."""
         return (0.010 + 0.09 * (1.0 - adv(p)) ** 2) * (0.6 + T["keep"] * (1.0 - 0.2 * near)) * fear
 
+    def comes(p):
+        """0 to 1: does the nearest of them come at `p`, or does he only stand there? A man who waits is no reason to hurry."""
+        o = min([z for z in opps if z["role"] != "GK"] or opps, key=lambda z: dist(z["position"], p))
+        m = dist(o["position"], p) + 0.1
+        return max(0.0, min(1.0, 10.0 * ((p[0] - o["position"][0]) * o["velocity"][0] + (p[1] - o["position"][1]) * o["velocity"][1]) / m / 3.0))
+
     def smothered(t):
         """0 to 1: a man standing right in front of a kick towards `t` blocks it."""
         L, worst = dist(pos, t) + 0.01, 0.0
@@ -741,7 +747,7 @@ def decide(game_state, player_state, history):
             if prob * (1.0 - fails) < 0.6:
                 continue
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
-            haste = HASTY * (3.4 * max(0.0, 1.0 - room_ / 5.5) - 0.8 * max(0.0, room_ - 5.0) / 4.0) * (0.55 + 0.45 * 26.0 / T["look"])
+            haste = HASTY * (3.4 * max(0.0, 1.0 - room_ / 5.5) * (0.4 + 0.6 * comes(spot)) - 0.8 * max(0.0, room_ - 5.0) / 4.0) * (0.55 + 0.45 * 26.0 / T["look"])
             if P[q]["velocity"][0] * d > 0.35 and adv(t) > ba - 0.03:
                 haste += HASTY * (2.5 if q == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
             gain = haste + score - prob * fails * (hold + cost(t))
@@ -1854,15 +1860,19 @@ def decide(game_state, player_state, history):
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
                     return set_for(Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0), 2.0)
             carry, what = feet(u)
-            # Somebody comes: he plays it before the other is there, unless he has chosen to go at him.
-            carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0)
+            dribbler_ = player_state["dribbling"]
+            # Somebody comes: he plays it before the other is there, unless he has chosen to go at him. Who only stands beside him or
+            # at his back is kept off with the body: the stronger and the better on the ball, the longer.
+            hurried = comes(pos)
+            hurried += (1.0 - hurried) * max(0.35, min(1.0, 1.4 - 0.03 * (player_state["strength"] + dribbler_) + 0.25 * max(0.0, 1.5 - press)))
+            carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0) * hurried
             carry += 0.016 * max(0.0, min(1.0, (press - 3.5) / 4.0)) * min(1.0, T["look"] / 26.0) * (ba > 0.36)      # nobody near him: he has time, and they have to come out to him
             carry -= 0.0012 * max(0.0, 1.0 - ba / 0.36) * min(40, tick - MEM[12])      # and near his own goal he does not wait for that
             if what is not None and what[3] in ("back", "across", "hold"):
                 # He gains nothing himself, and with every second they are better placed: somebody else should have the ball.
                 carry -= 0.0008 * min(40.0, max(0.0, tick - MEM[12] - 12.0)) * min(2.0, 26.0 / T["look"])
             # Near their goal nobody runs on alone against three men or more while a team-mate can be played.
-            if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0:
+            if adv(pos) > 0.6 and found and found[0][5] > 0.6 and press < 5.0 and what is not None and what[3] in ("on", "at him"):
                 in_way = len([1 for x in opps if x["role"] != "GK" and adv(x["position"]) > adv(pos) and abs(x["position"][1] - (pos[1] + gy) / 2.0) < 14.0])
                 carry -= (0.012 + 0.0012 * min(30.0, tick - MEM[12])) * max(0.0, min(1.0, (in_way - 1.0) / 2.0)) * (1.4 - 0.04 * player_state["dribbling"])
             if adv(pos) < 0.33 and (press < 4.5 or alarm > 0.2) or press < 2.6 and abs(pos[1] - cy) > H / 2.0 - 8.0:
@@ -1887,10 +1897,10 @@ def decide(game_state, player_state, history):
             # Who did not play it on at once has taken it: he sets the ball, lifts his head, and moves them for a moment.
             if tick - MEM[12] < (7.0 + 8.0 * MEM[6]) * min(1.5, T["look"] / 26.0) and press > 2.2 and what is not None and alarm < 0.1:
                 return carry_on(what, 0.32 + 0.05 * min(8.0, press))
-            if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.75 and u < carry + (0.07 if onwards else 0.04) + 0.03 * max(0.0, min(5.0, press - 3.0)):
+            if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.88 and u < carry + (0.07 if onwards else 0.04) + 0.03 * max(0.0, min(5.0, press - 3.0)):
                 return carry_on(what, 0.32 + 0.03 * min(8.0, press))
             # a man who is no dribbler lays the ball off when somebody is on his back
-            if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5):
+            if o is not None and (u > carry or player_state["dribbling"] < 14 and press < 3.0 and o[5] > 0.5 and hurried > 0.8):
                 return play(o)
             return carry_on(what)
         # Not allowed to kick yet: he takes the ball where there is room for it.
