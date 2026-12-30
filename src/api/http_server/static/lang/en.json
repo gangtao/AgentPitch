@@ -447,6 +447,7 @@
  "match.looking": "Looking for the match",
  "match.loose_ball": "nobody",
  "match.map": "Map",
+ "match.pictures": "{n} pictures/s",
  "match.no_3d": "The 3D view needs WebGL 2, which this browser does not offer.",
  "match.map_help": "The whole pitch from above in a small window (M)",
  "match.min_s": "{m} min {s} s",

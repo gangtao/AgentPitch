@@ -22,6 +22,65 @@ window.Pitch3D = (function () {
   };
   const DEFAULT_PRESET = "tv";
 
+  // How good the picture is, best first: how many of the canvas's points are drawn, and whether shadows and crowd are
+  // `plain` (one lamp instead of four, people without faces). `dots`: points of the canvas for each point of the page. On a
+  // fine screen fewer points hardly show, so they go first; below one for each point of the page the picture gets blurry.
+  function qualities(dots) {
+    const list = [];
+    for (const [points, plain] of [[2, false], [1.5, false], [1.5, true], [1, true], [0.75, true], [0.5, true]]) {
+      const sharp = Math.min(1, points / dots), before = list[list.length - 1];
+      if (!before || before.sharp !== sharp || before.plain !== plain) list.push({ sharp, plain });
+    }
+    return list;
+  }
+
+  // Chooses one of `count` qualities (0 is the best) from the time between pictures: call it with the milliseconds since the
+  // last one, or with 0 when playback was interrupted. A slow machine is noticed within a second. Nobody can see here how
+  // busy the graphics card is, so going back up is a try: if it fails, the next one comes later and later. And if even
+  // the cheapest picture comes no faster, drawing is not what takes the time (a browser that saves power shows 30 pictures a
+  // second whatever they cost): then the picture stays good.
+  function pacer(count) {
+    const SLOW = 24, FINE = 19, WAIT = 6000, LONGEST = 240000;
+    let level = 0, times = [], sum = 0, gap = false, skip = 0;
+    let usual = 0, fell = null, calm = 0, wait = WAIT, tried = -1;       // tried: for how long it has held out since it went up, -1: it did not
+    const go = (to) => { level = Math.max(0, Math.min(count - 1, to)); skip = 2; calm = 0; };
+    function judge(ms, long) {
+      const slow = ms > Math.max(SLOW, usual * 1.2);
+      if (usual && ms < usual * 0.75) usual = 0;
+      if (!slow) {
+        fell = null;
+        if (tried >= 0) { tried += long; if (tried > 5000) tried = -1; }
+        calm = ms <= Math.max(FINE, usual * 1.1) ? calm + long : 0;
+        if (level && calm >= wait) { go(level - 1); tried = 0; }
+      } else if (tried >= 0) {
+        tried = -1; wait = Math.min(LONGEST, wait * 2);
+        go(level + 1);
+      } else if (level < count - 1) {
+        fell = fell || { level, ms };
+        go(level + (ms > 400 ? 3 : ms > 90 ? 2 : 1));
+      } else {
+        usual = ms;
+        if (fell && ms > fell.ms * 0.8) go(fell.level);
+        fell = null;
+      }
+    }
+    return (ms) => {
+      // A long gap is a hidden page or a computer that was busy, unless they come one after the other.
+      const long = ms > 1000, broken = !(ms > 0) || long && !gap;
+      gap = long;
+      if (broken) { times = []; sum = 0; return level; }
+      if (skip > 0) { skip--; return level; }
+      times.push(ms); sum += ms;
+      if (times.length >= 8 && sum >= 600 || times.length >= 2 && sum >= 1200) {
+        // The one in the middle: single slow pictures say nothing.
+        const middle = times.sort((a, b) => a - b)[(times.length - 1) >> 1], long_ = sum;
+        times = []; sum = 0;
+        judge(middle, long_);
+      }
+      return level;
+    };
+  }
+
   // Who is named over his head: "all", "few" (the man on the ball and up to three near it) or "none". Names come and
   // go softly: somebody keeps his for a moment, and one who has it already is preferred, so that they do not flicker.
   function namesOver() {
@@ -64,17 +123,7 @@ window.Pitch3D = (function () {
     let cam = null;
     const stage = window.Scene3D.create();
     let works = false;                // a picture came out of it
-    let sharp = 1, slow = 0, fast = 0;          // points of the picture per point of the screen; frames in a row that came late or early
-
-    // A computer without a fast graphics card gets a coarser picture instead of a slide show. It becomes
-    // sharp again when the frames come quickly: dragging the timeline looks slow as well.
-    function pace(dt) {
-      if (!(dt > 0) || dt > 0.5) return;
-      slow = dt > 0.055 ? slow + 1 : Math.max(0, slow - 1);
-      fast = dt < 0.022 ? fast + 1 : 0;
-      if (slow > 12 && sharp > 0.4) { sharp *= 0.7; slow = 0; }
-      if (fast > 90 && sharp < 1) { sharp = Math.min(1, sharp / 0.7); fast = 0; }
-    }
+    let pace = null, choice = [], dots = 0, quality = { sharp: 1, plain: false };        // see pacer()
 
     function setPreset(name) {
       if (!PRESETS[name]) return;
@@ -362,10 +411,11 @@ window.Pitch3D = (function () {
       ctx.lineJoin = "round";
       if (!angle) cam.focus = view.lens > 1.8 ? [focus[0], scene.field.height / 2] : focus;
       if (!angle) cam.reach = Math.max(18, 0.62 * view.distance * scene.field.width / 100 / Math.max(1, 0.62 * view.lens));
-      pace(scene.dt);
+      if (ctx.canvas.width / w !== dots) { dots = ctx.canvas.width / w; choice = qualities(dots); pace = pacer(choice.length); }
+      quality = choice[pace(scene.flow || 0)];
       // Nobody stands in front of a low camera.
       if (angle) scene = { ...scene, players: scene.players.filter((p) => Math.hypot(p.x - cam.eye[0], p.y - cam.eye[1]) > 9) };
-      const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * sharp), Math.round(ctx.canvas.height * sharp));
+      const picture = stage.draw(cam, scene, Math.round(ctx.canvas.width * quality.sharp), Math.round(ctx.canvas.height * quality.sharp), quality.plain);
       works = !!picture;
       if (!picture) {
         ctx.fillStyle = "#16211b"; ctx.fillRect(0, 0, w, h);
@@ -402,9 +452,9 @@ window.Pitch3D = (function () {
       ctx.restore();
     }
 
-    return { render, orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; } };
+    return { render, warm: () => stage.warm(), orbit, zoom, setPreset, film, radarHit, radarMove, project, get preset() { return preset; }, get works() { return works; }, get quality() { return quality; } };
   }
 
 
-  return { create, angleOf, namesOver, PRESETS, DEFAULT_PRESET };
+  return { create, angleOf, namesOver, qualities, pacer, PRESETS, DEFAULT_PRESET };
 })();
