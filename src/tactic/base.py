@@ -2914,7 +2914,7 @@ def decide(game_state, player_state, history):
                     eager, across = 5.0, gy + d * H * side * 0.42       # he comes inside, the full-back has the wing
                 elif settled_ and line == "ST" and T["forward"] < -0.05:
                     eager, across = 6.0, gy + (bp[1] - gy) * 0.3
-                if eager > 0.0:
+                if eager > 0.0 and not called:
                     spot = at(share_ * last_ + (1.0 - share_) * mid_, across)
                     worth, t = best_of([spot] + [(spot[0] + x * d, spot[1] + z) for x in (-2.0, 1.5) for z in (-8.0, -4.0, 0.0, 4.0, 8.0)], spot, 0.12, 12.0)
                     there = len([1 for q, o in men if mid_ - 0.01 < adv(o) < last_ and dist(o, t) < 18.0])
@@ -3007,6 +3007,8 @@ def decide(game_state, player_state, history):
         # He does not see everything, and misjudges what he sees: the less, the better his eye without the ball.
         # He sticks to what he has begun, unless something is clearly better.
         best, bs, n = "place", stay + (2.0 if MEM[26] == "place" else 0.0), 0
+        if called and "last line" in could:
+            best, bs = "last line", could["last line"][0] + 2.0      # somebody has to, and it is him
         for k in sorted(could):
             n += 1
             draw = scatter((tick // 30) * 7919 + idx * 104729 + n * 1299709)
