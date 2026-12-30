@@ -880,7 +880,13 @@ class ActionResolutionEngine:
         if sim is None:
             return 20
         v = getattr(sim, "restart_auto_kick_ticks", 20)
-        return v if isinstance(v, int) and not isinstance(v, bool) else 20
+        ticks = v if isinstance(v, int) and not isinstance(v, bool) else 20
+        kind = (self._restart or {}).get("type")
+        if kind == "free_kick" and self._live_set_pieces():
+            ticks += set_pieces.FREE_KICK_TICKS - set_pieces.QUICK_FREE_KICK_TICKS      # what he did not wait before he had the ball
+        elif kind == "throw_in":
+            ticks += set_pieces.THROW_IN_TICKS
+        return round(ticks * max(1.0, 1.0 / self._match_scale()))      # a longer match has more time, as in reality
 
     def _arm_kickoff_restart(self, snap: dict, tick: int) -> None:
         """Issue #38 (Law 8): arm the must-kick rule for the kickoff kicker.
@@ -1140,7 +1146,7 @@ class ActionResolutionEngine:
         if self._restart is not None and self._restart["type"] == "goal_kick":
             moves.update({pid: (move, "restart_retreat") for pid, move in self._out_of_the_area(snap, self._restart["team"]).items()})
         if self._penalty is not None:
-            moves.update(self._penalty_moves(snap))
+            moves.update(self._penalty_moves(snap, actions))
         if self._restart_walk is not None:
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
@@ -1185,7 +1191,7 @@ class ActionResolutionEngine:
         away = math.hypot(dx, dy)
         return Hold() if away < 0.3 else Move(dx=dx, dy=dy, speed=max(0.15, min(1.0, math.sqrt(away) / 3.0)))      # he brakes evenly, from 9 m on
 
-    def _penalty_moves(self, snap: dict) -> dict[str, tuple[Any, str]]:
+    def _penalty_moves(self, snap: dict, actions: dict[str, Any]) -> dict[str, tuple[Any, str]]:
         """Law 14: everyone but the taker and the keeper stays out of the area."""
         goal_x, mark = self._penalty["goal_x"], self._penalty["mark"]
         upfield = 1.0 if mark[0] > goal_x else -1.0
@@ -1199,8 +1205,8 @@ class ActionResolutionEngine:
             depth = abs(p["position"][0] - goal_x)
             if depth < set_pieces.PENALTY_CLEAR_DEPTH or math.dist(p["position"], mark) < 9.15:
                 moves[pid] = (Move(dx=upfield, dy=0.0, speed=1.0), "penalty")
-            elif depth < set_pieces.PENALTY_CLEAR_DEPTH + 3.0:
-                moves[pid] = (Hold(), "penalty")
+            elif depth < set_pieces.PENALTY_CLEAR_DEPTH + 1.0 and isinstance(actions.get(pid), Move) and _is_finite_number(actions[pid].dx) and actions[pid].dx * upfield < 0:
+                moves[pid] = (Hold(), "penalty")      # not a step further; along the line he may go where he likes
         return moves
 
     def dead_ball(self) -> tuple[int, str] | None:
@@ -2066,7 +2072,7 @@ class ActionResolutionEngine:
         radius = self._free_kick_exclusion_radius()
         wait = 0
         if self._live_set_pieces():
-            wait = set_pieces.FREE_KICK_TICKS
+            wait = set_pieces.QUICK_FREE_KICK_TICKS
             goal_x = field[f"{fouling_team}_goal_x"]
             goal_y = (field["goal_top"] + field["goal_bottom"]) / 2.0
             if math.dist(restart_spot, (goal_x, goal_y)) <= set_pieces.SET_PIECE_RANGE:

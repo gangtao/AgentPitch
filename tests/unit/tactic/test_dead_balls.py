@@ -203,3 +203,41 @@ def test_somebody_shows_for_every_throw_in(where, near):
 def test_five_go_into_the_box_for_a_free_kick_from_the_side():
     places = _wait("free_kick", (75.0, 14.0), seconds=7.0)
     assert sum(p[0] < 20.0 and abs(p[1]) < 20.2 for p in _team(places, "team_a").values()) >= 5
+
+
+def test_a_penalty_is_awaited_along_the_edge_of_the_area():
+    """Both sides by turns at the area and the arc, ready for the rebound; some stay behind. Nobody waits on the wing."""
+    places = _wait("penalty", (94.0, 34.0), seconds=8.0)
+    ours, theirs = _team(places, "team_a"), _team(places, "team_b")
+    for men, least in ((ours, 5), (theirs, 6)):
+        assert sum(17.0 <= p[0] < 25.0 and abs(p[1]) < 19.0 for p in men.values()) >= least
+        assert min(p[0] for p in men.values()) >= 16.5 and max(p[0] for p in men.values()) > 35.0
+
+
+@pytest.mark.parametrize("coach", ["", "team: {corner_defence: man_to_man}"])
+def test_somebody_guards_the_far_post(coach):
+    places = _wait("corner_kick", (105.0, 0.0), theirs=coach, seconds=7.0)
+    assert [p for p in _team(places, "team_b").values() if p[0] < 9.0 and -9.0 < p[1] < -1.5]
+
+
+def test_nobody_stands_in_front_of_a_keeper_with_the_ball():
+    """He cannot be tackled. A forward who is next to him goes back to where he is needed, at a walk or a jog."""
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": role, "has_ball": False, "velocity": (0.0, 0.0),
+                                     "position": (3.0 if t == "team_a" else 97.0, 34.0) if i == 0 else (40.0 + 5 * i if t == "team_a" else 60.0, 6.0 * i)}
+                        for t in ("team_a", "team_b") for i, role in enumerate(ROLES)}
+    P = state["players"]
+    P["team_a_9"]["position"], P["team_b_0"]["has_ball"] = (95.5, 34.0), True
+    state["ball"].update(position=(97.0, 34.0), velocity=(0.0, 0.0), carrier_id="team_b_0", possession="team_b", path=[], height=0.0, in_hands=True)
+    scope = make_restricted_globals()
+    exec(compile(compile_tactic("formation: 4-3-3\nteam: {pressing: everywhere}"), "<tactic>", "exec"), scope)  # noqa: S102
+    for tick in range(1000, 1030):
+        state.update(my_team="team_a", my_player_id="team_a_9", tick=tick, ticks_remaining=9000, restart_kicker=None, restart=None, substitutions=None)
+        move = scope["decide"](state, {**player, **P["team_a_9"]}, [])
+        assert move.speed < 0.75
+        x, y = P["team_a_9"]["position"]
+        long = math.hypot(move.dx, move.dy) or 1.0
+        P["team_a_9"]["position"] = (x + 0.8 * move.speed * move.dx / long, y + 0.8 * move.speed * move.dy / long)
+    assert math.dist(P["team_a_9"]["position"], (97.0, 34.0)) > 9.0
