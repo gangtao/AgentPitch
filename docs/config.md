@@ -261,8 +261,23 @@ Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribu
 | Mental | Vision, Decisions, Composure, Anticipation, Off the ball, Positioning, Flair | See [mental attributes](strategies.md). | another attribute |
 | | Discipline (`discipline`) | Keeps his place in the back line and commits fewer fouls. | position |
 | | Aggression (`offensive`) | Wins more tackles, and commits more fouls. | 10 |
+| Looks | Skin (`look.skin`) | 1 (lightest) to 6 (darkest). | by chance |
+| | Hair (`look.hair`) | `black`, `dark_brown`, `brown`, `blond`, `red`, `grey` or `none`. | by chance |
+| | Beard (`look.beard`) | `true` or `false`. | by chance |
+| | Build (`look.build`) | `slim`, `normal` or `strong`: only how wide he is drawn. | by chance |
 
 "Position" means the usual value for a goalkeeper, defender, midfielder or forward (`ROLE_DEFAULTS`). The bundled teams have only a name and a position per player and rely on these.
+
+The looks are only for the 3D view: the match, the strategies and the AI that writes them do not know them. They are stored with the recording, so a replay shows them too. A player without them looks as chance has it, always the same for the same name. In the team file:
+
+```yaml
+players:
+  - name: Nova
+    role: FWD
+    look: {skin: 4, hair: none, beard: true, build: strong}
+```
+
+The bundled teams have no looks filled in. Fill them in only for players whose looks you know.
 
 Click **Save** to write the team to disk. Click **Back to list** (top-right) to return without saving.
 

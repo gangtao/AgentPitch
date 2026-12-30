@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from src.api.http_server.team_config_payload import TeamPlayerPayload
+from src.api.http_server.team_config_payload import PlayerLookPayload, TeamPlayerPayload
+from src.foundation.config_models import PlayerLook
 from src.foundation.player_attribute import ROLE_DEFAULTS, ROLE_HEIGHT_CM
 from tests.integration.action_resolution_engine.test_physics_3d import build  # noqa: F401
 
@@ -38,7 +39,23 @@ def effective(tmp_path_factory):
 
 def test_every_attribute_of_the_api_can_be_edited(effective):
     shown = set(effective({"role": "GK"})[0])
-    assert shown == set(TeamPlayerPayload.model_fields) - {"player_id", "name", "number", "role"}
+    assert shown == set(TeamPlayerPayload.model_fields) - {"player_id", "name", "number", "role", "look"}
+
+
+def test_looks_offered_are_the_ones_a_team_file_may_have(tmp_path):
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    (tmp_path / "squad.mjs").write_text(SCRIPT.read_text())
+    (tmp_path / "run.mjs").write_text('import { LOOKS } from "./squad.mjs"; console.log(JSON.stringify(LOOKS));')
+    looks = json.loads(subprocess.run(["node", str(tmp_path / "run.mjs")], capture_output=True, text=True, check=True).stdout)
+    assert set(looks) == set(PlayerLook.model_fields) == set(PlayerLookPayload.model_fields)
+    for model in (PlayerLook, PlayerLookPayload):
+        for key, values in looks.items():
+            for value in values:
+                assert getattr(model(**{key: value}), key) == value
+    for lang in ("en", "zh"):
+        texts = json.loads((SCRIPT.parent / "lang" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert all(f"squad.look.{k}.{str(v).lower()}" in texts for k, values in looks.items() for v in values)
 
 
 def test_blank_values_match_the_engine(effective, build):  # noqa: F811
@@ -54,3 +71,8 @@ def test_blank_values_match_the_engine(effective, build):  # noqa: F811
             "stamina": 10, "offensive": 10})
         engine = gsm._player_record(attr, "team_a", "team_a_1", slot["formation_position"], 100.0)
         assert {k: engine[k] for k in values} == values
+
+
+def test_the_team_page_saves_the_looks():
+    """It copies the players field by field."""
+    assert "out.look = p.look" in (SCRIPT.parent / "config-teams.js").read_text(encoding="utf-8")

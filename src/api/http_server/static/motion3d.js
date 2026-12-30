@@ -476,10 +476,12 @@ window.Motion3D = (function () {
   // picture to picture and from match to match; nothing is known about how he really looks.
   const TALL = { GK: 1.88, DEF: 1.84, MID: 1.79, FWD: 1.81 };         // as in the engine, for whom no height is given
   const SKINS = ["#d9a886", "#cf9a76", "#c08a68", "#a87350", "#7d5238", "#5c3b28"];
+  // What a team file can say about him, see docs/config.md.
+  const HAIR_COLOURS = { black: "#17120f", dark_brown: "#2b1d14", brown: "#4a3222", blond: "#a88a5c", red: "#7a4227", grey: "#8b8884" }, BUILDS = { slim: -0.8, normal: 0, strong: 0.8 }, BALD = 5;
   const HAIRS = ["#17120f", "#2b1d14", "#1a1a1a", "#4a3222", "#6b4a2b", "#8a6a3a"];
   const known = new Map();
-  function man(who, role, metres) {
-    const key = `${who}|${role}|${metres}`;
+  function man(who, role, metres, look) {
+    const key = `${who}|${role}|${metres}|${look ? JSON.stringify(look) : ""}`;
     if (known.has(key)) return known.get(key);
     let seed = 2166136261;
     for (const c of String(who)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
@@ -487,20 +489,23 @@ window.Motion3D = (function () {
     const even = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x6d2b79f5 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296; };
     const about = () => even() + even() - 1;
     even();
-    const tall = metres || (TALL[role] || BODY) + 0.03 * about(), skin = Math.floor(even() * SKINS.length);
-    const heavy = clamp(0.75 * about() + ({ GK: 0.2, DEF: 0.2, MID: -0.15 }[role] || 0), -1, 1);
+    const tall = metres || (TALL[role] || BODY) + 0.03 * about(), chance = Math.floor(even() * SKINS.length), { skin: tone, hair, beard, build } = look || {}, skin = tone ? tone - 1 : chance;
+    const drawn = clamp(0.75 * about() + ({ GK: 0.2, DEF: 0.2, MID: -0.15 }[role] || 0), -1, 1), heavy = BUILDS[build] ?? drawn;
     const made = { tall, heavy, broad: 0.004 + 0.009 * clamp(0.6 * heavy + 0.6 * about(), -1, 1),
                    // Short men take shorter and quicker steps, and everybody has his own.
                    step: clamp(1 + 0.5 * (tall / BODY - 1) + 0.055 * about(), 0.9, 1.1), arms: about(), lean: 0.035 * about(), nod: 0.07 * about(), toes: 0.09 * about(),
                    bounce: 1 + 0.35 * about(), phase: even(), own: 40 * even(),
                    skin: SKINS[skin], hair: HAIRS[Math.floor(even() * (skin > 2 ? 3 : HAIRS.length))], long: Math.floor(even() * 5), beard: [0, 0.5, 0.12, 0, 0.65, 0.22, 0][Math.floor(even() * 7)] };
+    if (HAIR_COLOURS[hair]) made.hair = HAIR_COLOURS[hair];
+    if (hair === "none") made.long = BALD;
+    if (beard !== undefined) made.beard = beard ? Math.max(0.6, made.beard) : 0;
     known.set(key, made);
     return made;
   }
 
   // ── Recording → poses ────────────────────────────────────────────
   // `ticks` are the recorded ticks in order; times are in ticks, `rate` ticks to a second.
-  function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "" } = {}) {
+  function create({ rate = 10, tallOf = () => 0, keeper = (pid) => /_0$/.test(pid), whoOf = (pid) => pid, roleOf = () => "", lookOf = () => null } = {}) {
     let source = null, count = 0, acts = {}, throws = [], holds = [], rests = [];
     let aside = { now: -99, gap: [0, 0, 0] };      // how far from its recorded place the ball is drawn
     let shown = { now: -99, at: null, who: null }, slide = { now: -99, gap: [0, 0, 0] };    // where it was drawn last, and at whose feet
@@ -643,7 +648,7 @@ window.Motion3D = (function () {
             const near = (other, metres) => other !== pid && side(other) !== side(pid)
               && Math.hypot(at[other][0] - at[pid][0], at[other][1] - at[pid][1]) < metres;
             const fight = high > 1.7 && at[pid] && Object.keys(at).some((other) => near(other, 3));
-            const jump = (who) => Math.max(fight ? 0.3 : 0, high - man(whoOf(who, tick), roleOf(who), tallOf(who, tick)).tall + 0.12);
+            const jump = (who) => Math.max(fight ? 0.3 : 0, high - man(whoOf(who, tick), roleOf(who), tallOf(who, tick), lookOf(who, tick)).tall + 0.12);
             add(pid, { kind: "header", tick, to: 6, jump: jump(pid), ball: t.ball_position, high });
             // Whoever challenges for it goes up as well.
             if (fight) {
@@ -903,7 +908,7 @@ window.Motion3D = (function () {
 
     function pose(pid, now, m, ball, close, owner) {
       const speed = Math.hypot(m.vx, m.vy);
-      const mine = acts[pid] || [], self = man(whoOf(pid, now), roleOf(pid), tallOf(pid, now)), own = self.own;
+      const mine = acts[pid] || [], self = man(whoOf(pid, now), roleOf(pid), tallOf(pid, now), lookOf(pid, now)), own = self.own;
       const since = (a) => Math.abs(now - a.tick) + (a.kind === "touch" ? 2 : (a.kind === "fall" && now > a.tick) || (a.kind === "dive" && now > a.tick) || (a.kind === "slide" && now > a.tick - 4 && now < a.tick + 10) ? -20 : 0);
       const act = mine.filter((a) => now > a.tick - 9 && now < a.tick + a.to)
         .sort((a, b) => since(a) - since(b))[0];

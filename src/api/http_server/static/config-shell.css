@@ -370,6 +370,8 @@
 .player-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 36px; padding-top: 14px; }
 .player-group h3 { margin: 0 0 6px; font: 600 14px var(--font-disp); color: var(--ink); }
 .attr { display: grid; grid-template-columns: 96px minmax(60px, 1fr) 44px 18px; align-items: center; gap: 8px; height: 32px; font-size: 12px; }
+.attr-look { grid-template-columns: 96px minmax(60px, 1fr) 18px; }
+.attr-look .ipt { height: 26px; padding: 0 6px; font-size: 12px; }
 .attr-label { color: var(--ink); white-space: nowrap; }
 .attr-bar {
   -webkit-appearance: none; appearance: none;

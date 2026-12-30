@@ -515,3 +515,17 @@ def test_team_mates_far_from_the_scorer_run_up_together_and_the_keeper_stays_whe
     assert abs(one["x"] - two["x"]) < 1.5 and 0.7 < abs(one["y"] - two["y"]) < 2.0, "side by side"
     assert one["x"] > 52.0
     assert abs(keeper["x"] - 5.0) < 3.5 and min(a["out"] for a in keeper["pose"]["arms"]) > 2.0
+
+
+def test_a_team_file_can_say_how_he_looks():
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE)
+
+    def look(value):
+        return json.loads(context.eval(f'JSON.stringify(window.Motion3D.man("Nova", "FWD", 1.8, {value}))'))
+    chance, given = look("undefined"), look('{skin: 6, hair: "red", beard: false, build: "slim"}')
+    assert look("{}") == chance, "without anything he stays as he is"
+    assert (given["skin"], given["hair"], given["beard"]) == ("#5c3b28", "#7a4227", 0)
+    assert look('{build: "slim"}')["heavy"] < look('{build: "normal"}')["heavy"] < look('{build: "strong"}')["heavy"]
+    assert look('{beard: true}')["beard"] > 0.5 and look('{hair: "none"}')["long"] != chance["long"]
+    assert {k: v for k, v in given.items() if k in ("step", "phase", "tall")} == {k: chance[k] for k in ("step", "phase", "tall")}, "he moves as before"

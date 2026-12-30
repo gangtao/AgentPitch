@@ -47,6 +47,14 @@ const GROUPS = [
   ]],
 ];
 
+// How he is drawn in the 3D view; blank is up to chance. Mirrors PlayerLook in src/foundation/config_models.py.
+export const LOOKS = {
+  skin: [1, 2, 3, 4, 5, 6],
+  hair: ['black', 'dark_brown', 'brown', 'blond', 'red', 'grey', 'none'],
+  beard: [true, false],
+  build: ['slim', 'normal', 'strong'],
+};
+
 export const ATTRIBUTES = GROUPS.flatMap(([, rows]) => rows.map(([key]) => key));
 
 /** The value the engine uses for a blank attribute. */
@@ -181,9 +189,21 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
       </div>`;
   }
 
+  function lookHtml(p, key) {
+    const chosen = (p.look || {})[key];
+    return `
+      <div class="attr attr-look" data-look="${key}">
+        <label class="attr-label" for="look-${key}">${tr(`squad.look.${key}`)}</label>
+        <select class="ipt" id="look-${key}">
+          <option value="">${tr('squad.look.chance')}</option>
+          ${LOOKS[key].map((v, i) => `<option value="${i}" ${v === chosen ? 'selected' : ''}>${tr(`squad.look.${key}.${v}`)}</option>`).join('')}
+        </select>
+      </div>`;
+  }
+
   function paintAttributes() {
     const p = current();
-    panel.querySelectorAll('.attr').forEach((row) => {
+    panel.querySelectorAll('.attr[data-key]').forEach((row) => {
       const key = row.dataset.key;
       const set = isSet(p, key);
       const value = effective(p, key);
@@ -224,6 +244,10 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
             <h3>${tr(`squad.group.${name}`)}</h3>
             ${rows.filter(([key]) => shown(p, key)).map((row) => attributeHtml(p, row)).join('')}
           </section>`).join('')}
+        <section class="player-group">
+          <h3>${tr('squad.group.look')}</h3>
+          ${Object.keys(LOOKS).map((key) => lookHtml(p, key)).join('')}
+        </section>
       </div>
       <p class="player-hint" aria-live="polite">${tr('squad.hint')}</p>`;
     paintHead();
@@ -259,6 +283,11 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
       if (p.role !== 'GK') delete p.save;
       renderPlayer();
       panel.querySelector('[name=squad-role]:checked').focus();
+    } else if (e.target.closest('[data-look]')) {
+      const key = e.target.closest('[data-look]').dataset.look;
+      const look = { ...p.look, [key]: LOOKS[key][e.target.value] };
+      if (e.target.value === '') delete look[key];
+      if (Object.keys(look).length) p.look = look; else delete p.look;
     } else {
       const key = e.target.closest('.attr')?.dataset.key;
       if (!key) return;
@@ -301,8 +330,9 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
   });
 
   const explain = (e) => {
-    const key = e.target.closest?.('.attr')?.dataset.key;
     const hint = panel.querySelector('.player-hint');
+    if (hint && e.target.closest?.('[data-look]')) hint.textContent = tr('squad.look.help');
+    const key = e.target.closest?.('.attr')?.dataset.key;
     if (!key || !hint) return;
     const [, follows] = GROUPS.flatMap(([, rows]) => rows).find(([k]) => k === key);
     const source = follows === '10' ? '10' : ['role', 'height', 'both'].includes(follows) ? tr(`squad.blank.${follows}`) : tr('squad.blank.same', { name: tr(`squad.${follows}`) });

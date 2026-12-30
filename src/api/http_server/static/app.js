@@ -450,6 +450,7 @@ const BOOTS = ["#f4f6f8", "#16181b", "#e4572e", "#d7f205", "#16181b"];
 let _view3D = false;
 const _motion = window.Motion3D.create({
   tallOf: (pid, tick) => _bodyHeights[_occupant(pid, tick)] || 0,
+  lookOf: (pid, tick) => _looks[_occupant(pid, tick)],
   whoOf: (pid, tick) => { const who = _occupant(pid, tick); return _playerNames[who] || who; },
   roleOf: (pid) => _slotRoles[pid.split("~")[0]] || "",
   keeper: (pid) => _slotRoles[pid.split("~")[0]] === "GK",
@@ -1235,6 +1236,7 @@ const _DEFAULT_KITS = {
 let _kits = _DEFAULT_KITS;
 let _slotRoles = {};  // slot id → role of the starting line-up
 let _bodyHeights = {};  // roster id → metres (issue #131)
+let _looks = {};        // roster id → what the team file says about how he looks
 
 function _rgb(hex) { return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); }
 function _luminance(hex) {
@@ -1260,6 +1262,7 @@ function _applyKits(teams) {
   const kits = {};
   _slotRoles = {};
   _bodyHeights = {};
+  _looks = {};
   for (const side of ["team_a", "team_b"]) {
     const t = teams && teams[side];
     kits[side] = t && t.color
@@ -1267,6 +1270,7 @@ function _applyKits(teams) {
     for (const p of (Array.isArray(t) ? t : (t && t.roster) || [])) _slotRoles[p.player_id] = p.role;
     for (const p of [...((t && t.roster) || []), ...((t && t.bench) || [])]) {
       if (p.height_cm) _bodyHeights[p.player_id] = p.height_cm / 100;
+      if (p.look) _looks[p.player_id] = p.look;
     }
   }
   for (const kit of Object.values(kits)) kit.ink = _inkOn(kit.shirt);
