@@ -975,7 +975,7 @@ def test_a_winger_crosses_to_somebody_not_into_the_box():
     there = [(40, 34), (50, 58), (47, 26), (47, 42), (74, 8), (56, 34), (91, 28), (76, 40), (88, 6), (94, 33), (93, 41)]
 
     def high(ours):
-        actions = [a for start in range(100, 9000, 700) for a in _one_man(8, ours, theirs, (88.0, 6.0), "team_a_8", ticks=14, start=start, more="players: {LW: {role: winger}}")[9:]]
+        actions = [a for start in range(100, 9000, 700) for a in _one_man(8, ours, theirs, (88.0, 6.0), "team_a_8", ticks=24, start=start, more="players: {LW: {role: winger}}")[18:]]
         return sum(type(a).__name__ == "Pass" and (a.loft or 0) > 10 and a.target_pos[0] > 86 and abs(a.target_pos[1] - 34) < 15 for a in actions) / len(actions)
     assert high(there) > 0.2 and high(before) < 0.1
 
@@ -1004,3 +1004,15 @@ def test_vision_finds_the_far_side():
 def test_poor_decisions_are_worse_choices():
     given_away = [_head(decisions=n)[0] for n in (9, 14, 19)]
     assert given_away[0] > 1.5 * given_away[1] > 3.0 * given_away[2]
+
+
+def test_a_calm_man_chooses_better_with_somebody_on_him():
+    """The same moment, a man 1.5 m away: without nerves he finds the better pass, a nervous one often does not. Alone they are equal."""
+    close = [(50.3, 24.0) if xy == (55, 24) else xy for xy in AGAINST]
+
+    def gives_away(theirs, composure):
+        told = [a.target_pos[0] for start in range(100, 9000, 150) for a in _one_man(6, PLAYED, theirs, (49.0, 23.0), "team_a_6", start=start, more=TELL, composure=composure)]
+        return sum(told) / len(told)
+    assert gives_away(close, 8) > 1.4 * gives_away(close, 18)
+    alone = [(30.0, 60.0) if math.dist(xy, (49, 23)) < 7 else xy for xy in AGAINST]
+    assert gives_away(alone, 8) < 1.2 * gives_away(alone, 18) + 1e-6

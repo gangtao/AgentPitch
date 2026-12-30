@@ -470,7 +470,7 @@ def decide(game_state, player_state, history):
     composure = player_state.get("composure", (player_state["skill"] + player_state["discipline"]) / 2.0)
     vision = player_state.get("vision", player_state["passing"])
     flair = player_state.get("flair", player_state["dribbling"])
-    rush = max(0.0, 1.0 - press_me / 5.0) * (1.6 - composure / 14.0)
+    rush = 2.4 * max(0.0, 1.0 - press_me / 5.0) * max(0.0, 1.5 - composure / 13.0)       # with a man near only a calm player still sees it as it is
 
     def slip(k):
         """Error in the judgement of option `k`: mostly small, now and then large."""
@@ -767,7 +767,7 @@ def decide(game_state, player_state, history):
                 continue
             onward = 0.5 + 0.5 * ((t[0] - spot[0]) * bv[0] + (t[1] - spot[1]) * bv[1]) / (dist(t, spot) * pace / 10.0 + 0.01)
             harder = (1.5 - foot / 20.0) * (0.15 + 0.03 * pace + 0.4 * high + 0.35 * onward)
-            fails = min(0.6, 0.1 * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
+            fails = min(0.6, (0.1 + 0.012 * max(0.0, 14.0 - composure) * max(0.0, 1.0 - room_ / 5.0)) * harder * (0.4 + D / 20.0) * (1.0 + 2.0 * (loft is not None)))
             if prob * (1.0 - fails) < 0.6:
                 continue
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
@@ -1702,7 +1702,8 @@ def decide(game_state, player_state, history):
                 return value(p)
             crowd_ = len([1 for o in them if dist(o[0], p) < 8.0])
             use_ = min(1.0, 0.3 + 0.35 * arriving) * max(0.15, 1.0 - 0.4 * max(0, crowd_ - 1))
-            return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - (1.0 - 0.75 * use_) * max(0.0, a_ - 0.89)
+            corner_ = (0.8 * T["wing"] + 0.045) * min(1.0, (a_ - 0.86) / 0.1) if w_ > 18.0 and a_ > 0.86 else 0.0       # what `value` takes off there: too much if they wait for the pull-back
+            return value(p) + 0.8 * use_ * corner_ - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - (1.0 - 0.75 * use_) * max(0.0, a_ - 0.89)
 
         here_ = worth(pos)
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
@@ -1876,8 +1877,12 @@ def decide(game_state, player_state, history):
                 late_ = len([1 for q, p in mates if 0.62 < adv(p["position"]) <= 0.82 and p["velocity"][0] * d > 0.3])
                 if arriving < 2 and late_ and press > 2.8 and tick - MEM[12] < 35 and not T["early"]:
                     bs *= 0.4
+                # With free grass to the goal line he goes there first: a ball pulled back from it finds its man twice as often as a high one.
+                line_free = not T["early"] and 0.8 < adv(pos) < 0.935 and best is not None and best[1] is not None and near_opp((pos[0] + d * 5.0, pos[1])) > 3.2 and press > 2.0 and tick - MEM[12] < 16
+                if line_free:
+                    bs *= 0.5
                 # They are there and he has room to kick: it gets no better by waiting.
-                if best is not None and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > 0.045 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
+                if best is not None and not line_free and arriving > 1 and press > 2.5 and tick - MEM[12] > 6 and bs > 0.045 * (1.6 - T["cross"]) * (0.7 + 0.4 * T["keep"]) * (1.0 + 0.5 * (ba < 0.84)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
                 if best is not None and bs + (0.2 if best[1] else 0.4) * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.04 * T["early"] and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
@@ -1891,7 +1896,7 @@ def decide(game_state, player_state, history):
             dribbler_ = player_state["dribbling"]
             # Somebody comes: he plays it before the other is there, unless he has chosen to go at him. Who only stands beside him or
             # at his back is kept off with the body: the stronger and the better on the ball, the longer.
-            hurried = comes(pos)
+            hurried = min(1.0, comes(pos) + 0.06 * max(0.0, 13.0 - composure))      # and a nervous man thinks they all come at him
             hurried += (1.0 - hurried) * max(0.35, min(1.0, 1.4 - 0.03 * (player_state["strength"] + dribbler_) + 0.25 * max(0.0, 1.5 - press)))
             carry -= 0.12 * max(0.0, 1.0 - press / 4.5) * (1.3 - 0.05 * player_state["dribbling"]) * (0.4 if what is not None and what[3] == "at him" else 1.0) * hurried
             carry += 0.016 * max(0.0, min(1.0, (press - 3.5) / 4.0)) * min(1.0, T["look"] / 26.0) * (ba > 0.36)      # nobody near him: he has time, and they have to come out to him
