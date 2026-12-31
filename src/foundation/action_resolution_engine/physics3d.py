@@ -11,7 +11,7 @@ import math
 from dataclasses import replace
 from typing import Any
 
-from src.core.physics import contact, dribble, duel, kicks, players as body
+from src.core.physics import contact, dribble, duel, kicks, players as body, reach as limbs
 from src.core.physics.ball import (
     BALL_RADIUS,
     FINE_STEP,
@@ -36,10 +36,8 @@ MAX_CURVE_SPIN = 60.0            # rad/s at curve = ±1 (about 10 turns per seco
 # How high players play the ball (m, lowest point of the ball).
 # Reach in the air comes from the player's height and jump (issue #131).
 CHEST_SHARE = 0.72               # of body height; above it, use your head
-# How far beside him (m) the ball may be: chest and forehead get this far with a
-# lean, and less far the higher he has to jump for it.
-AERIAL_RANGE = 0.75
-AERIAL_RANGE_TOP = 0.5
+# Where a contest in the air is measured from (m): nearer to the ball is better. How far a head gets says reach.py.
+AERIAL_RANGE = 0.6
 CLIMB_RANGE = 1.1                 # so close he is on the other's back
 # Reach to spare (m) at which a player heads the ball at full strength.
 COMFORTABLE_MARGIN = 0.5
@@ -141,8 +139,7 @@ DANGER_RADIUS = 4.0
 HEADER_DUEL_RADIUS = 2.5
 # ... and there he has the better place in the air: goal-side, facing the ball.
 AERIAL_DEFENCE = 1.25
-# How far a keeper reaches for a high ball, arms up.
-KEEPER_CLAIM = 1.9
+FALLS_ON_IT = 0.4           # seconds he needs to get down to a ball beside him
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
 BOARD_HEIGHT = 1.0          # metres: a higher ball flies over them
@@ -804,7 +801,7 @@ class Physics3D:
                                                 for pid, p in on_pitch.items() if p["role"] == "GK"})
         keeper = self._keeper_facing(ball, pitch, on_pitch)
         path, frame_hit, leaves = self._fly(ball, pitch)
-        contacts = self._contacts(path, on_pitch, excluded | ({keeper} if keeper else set()))
+        contacts = self._contacts(path, on_pitch, excluded | ({keeper} if keeper else set()), tick)
 
         save_at = None
         if keeper is not None and not self._save_tried:
@@ -817,7 +814,7 @@ class Physics3D:
             if save_at is not None and save_at <= index:
                 break
             at = path[index]
-            if at.z > self._chest(on_pitch[pid]):
+            if self._part(on_pitch[pid], at.z, distance) == "head" or on_pitch[pid]["role"] == "GK" and at.z > self._chest(on_pitch[pid]):
                 if soon:
                     continue
                 airborne.append((index, distance, pid))
@@ -828,10 +825,12 @@ class Physics3D:
                 continue
             outcome = self._ground_contact(at, pid, on_pitch, distance, tick)
             if outcome is not None:
+                outcome["part"] = self._part(on_pitch[pid], at.z, distance)
                 return outcome, path
         if airborne:
             outcome = self._aerial_duel(path, airborne, on_pitch, tick)
             if outcome is not None:
+                outcome["part"] = "hand" if on_pitch[outcome["by"]]["role"] == "GK" else "head"
                 return outcome, path
 
         if save_at is not None:
@@ -976,20 +975,15 @@ class Physics3D:
     # ── contacts ─────────────────────────────────────────────────────
 
     def _contacts(self, path: list[BallState], on_pitch: dict,
-                  excluded: set[str]) -> list[tuple[int, float, str]]:
+                  excluded: set[str], tick: int | None = None) -> list[tuple[int, float, str]]:
         """Closest approach of each player who can reach the ball, in time order."""
-        ground = self.are._sim_float("ball_control_range_outfield", 1.0)
-        hands = self.are._sim_float("ball_control_range_gk", 1.5)
         found = []
         for pid, p in on_pitch.items():
             if pid in excluded:
                 continue
             # `position` is where he is at the end of the tick: on the way there he moves, as the ball does.
             (px, py), (vx, vy) = p["position"], p["velocity"]
-            keeper = p["role"] == "GK"
             blocks = self._is_shot and p["team"] != self.are._last_touching_team
-            low = max(ground, BLOCK_RANGE) if blocks else ground
-            chest, highest = self._chest(p), self._reach(p)
             start = path[0]
             if abs(start.x - px) > 6.0 or abs(start.y - py) > 6.0:
                 continue
@@ -997,8 +991,7 @@ class Physics3D:
             for i, b in enumerate(path):
                 left = 1.0 - i / max(1, len(path) - 1)
                 d = math.hypot(b.x - px + left * vx, b.y - py + left * vy)
-                limit = (KEEPER_CLAIM if b.z > chest else hands) if keeper else self.reaches_aside(b.z, chest, highest, low)
-                if d > limit or b.z > highest:
+                if d > 2.0 or d > self._gets_to(p, b.z, blocks, tick):
                     continue
                 if best is None or d < best[1] - 1e-9:
                     best = (i, d, pid)
@@ -1007,14 +1000,31 @@ class Physics3D:
         found.sort()
         return found
 
-    @staticmethod
-    def reaches_aside(height: float, chest: float, highest: float, low: float) -> float:
-        """How far beside him a ball at this height may be: a leg gets further than a chest, a chest further than a jump."""
-        if height <= 0.3:
-            return low
-        if height <= chest:
-            return low + (AERIAL_RANGE - low) * (height - 0.3) / max(0.1, chest - 0.3)
-        return AERIAL_RANGE + (AERIAL_RANGE_TOP - AERIAL_RANGE) * min(1.0, (height - chest) / max(0.1, highest - chest))
+    def _gets_to(self, player: dict, z: float, blocks: bool = False, tick: int | None = None) -> float:
+        """How far beside him (m) a ball may be for some part of his body to touch it. `z` is its lowest point."""
+        height, middle = player["height_cm"] / 100.0, z + BALL_RADIUS
+        jump = body.jump_height(player["jumping"]) if self.are._sim_flag("headers_enabled") or player["role"] == "GK" else 0.0
+        far = limbs.body(height, middle, jump) * self.are._sim_float("ball_control_range_outfield", 1.0)
+        if player["role"] == "GK":
+            far = max(far, limbs.hands(height, middle, jump))
+            # If he has had the time he goes down for a low ball beside him.
+            if middle < 0.6 and tick is not None and (tick - self._touch_tick) * self._dt >= FALLS_ON_IT:
+                far = max(far, self.are._sim_float("ball_control_range_gk", 1.5))
+        elif blocks and middle < 0.6:
+            far = max(far, BLOCK_RANGE)          # sliding, if there is time for it: _ground_contact() asks for that
+        return far
+
+    def kick_reach(self, pid: str) -> float:
+        """How far (m) from the middle of his body he kicks a ball that lies on the ground: a long last step, and his leg."""
+        return limbs.foot(self.gsm.state.players[pid]["height_cm"] / 100.0, BALL_RADIUS) + 0.1
+
+    def _part(self, player: dict, z: float, distance: float) -> str:
+        """The part of him that meets the ball."""
+        height, middle = player["height_cm"] / 100.0, z + BALL_RADIUS
+        jump = body.jump_height(player["jumping"])
+        if player["role"] == "GK" and distance <= limbs.hands(height, middle, jump) and middle > 0.35:
+            return "hand"
+        return limbs.part(height, middle, jump, distance) or ("foot" if middle < 0.6 else "head")
 
     def _alertness(self, tick: int, player: dict) -> float:
         """Share of a player's skill that counts this soon after the touch.
@@ -1045,9 +1055,8 @@ class Physics3D:
         fast_shot = self._is_shot and speed >= 1.2
         if fast_shot and player["team"] == self.are._last_touching_team:
             return None                          # he gets out of the way of his team's shot
-        reach = self.are._sim_float("ball_control_range_outfield", 1.0)
-        if self._is_shot:
-            reach = max(reach, BLOCK_RANGE)
+        blocks = self._is_shot and player["team"] != self.are._last_touching_team
+        reach = max(0.05, self._gets_to(player, ball.z, blocks, tick))
         ratio = min(1.0, distance / reach)
         factor = self.are._injury_factor(player)
         skill = max(player["skill"], player["save"] if player["role"] == "GK" else 0) * factor

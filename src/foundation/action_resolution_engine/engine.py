@@ -54,7 +54,6 @@ THROW_IN_EXCLUSION_RADIUS = 2.0
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
-KICK_REACH = 1.2              # metres from the middle of his body to the ball he kicks
 NOT_HIS = 3.8                 # further away than that he was given the ball without having played it
 PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not come by himself and is put there
 RESTART_STUCK_TICKS = 10
@@ -625,7 +624,7 @@ class ActionResolutionEngine:
             # Nobody kicks a ball that is two metres away: he has to get to it first.
             if isinstance(action, (Pass, Shoot, Clear)) and pid == carrier_id and self._at_his_feet(pid):
                 (x, y), (bx, by) = self.gsm.state.players[pid]["position"], self.gsm.state.ball["position"]
-                if KICK_REACH < math.hypot(bx - x, by - y) < NOT_HIS:
+                if self.physics.kick_reach(pid) < math.hypot(bx - x, by - y) < NOT_HIS:
                     validated[pid] = Move(dx=bx - x, dy=by - y, speed=0.8)
                     reasons[pid] = "ball_out_of_reach"
                     continue
@@ -931,6 +930,8 @@ class ActionResolutionEngine:
         if kind == "free_kick" and self._live_set_pieces():
             ticks += set_pieces.FREE_KICK_TICKS - set_pieces.QUICK_FREE_KICK_TICKS      # what he did not wait before he had the ball
         ticks += set_pieces.MAY_WAIT_TICKS.get(kind, 0)
+        if kind == "throw_in" and min(x := self._restart["spot"][0], self.gsm.state.field["width"] - x) > set_pieces.QUIET_THROW_FROM:
+            ticks += set_pieces.QUIET_THROW_TICKS
         return round(ticks * max(1.0, 1.0 / self._match_scale()))      # a longer match has more time, as in reality
 
     def _arm_kickoff_restart(self, snap: dict, tick: int) -> None:
@@ -2779,6 +2780,9 @@ class ActionResolutionEngine:
             records.setdefault("system", {}).update(hit)
             if event == "over_bar":
                 records["system"]["over_bar"] = True
+        # Which part of him met it, for the recording: the picture has to show the same.
+        if by in records and outcome.get("part") and event in ("controlled", "header", "struck", "deflected"):
+            records[by]["part"] = outcome["part"]
         return records, goals
 
     def _commit_header(self, pid: str, outcome: dict, snap: dict, tick: int) -> dict:

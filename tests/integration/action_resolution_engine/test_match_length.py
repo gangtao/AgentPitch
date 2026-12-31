@@ -69,3 +69,8 @@ def test_how_long_a_taker_may_wait_for_his_men(build):  # noqa: F811
             may[minutes, kind] = are._restart_auto_kick_ticks()
     assert may[18, "kick_off"] == 20 < min(may[18, kind] for kind in ("goal_kick", "corner_kick", "throw_in", "free_kick"))
     assert may[90, "throw_in"] == 5 * may[18, "throw_in"]
+    are._restart["type"], quiet = "throw_in", []
+    for x in (10.0, 50.0):
+        are._restart["spot"] = (x, 0.0)
+        quiet.append(are._restart_auto_kick_ticks())
+    assert quiet[0] < quiet[1], "far from both goals nobody is in a hurry"

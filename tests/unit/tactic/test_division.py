@@ -143,6 +143,51 @@ def test_the_midfield_goes_down_with_the_line():
     assert middle[0] - deep.line() < 17.0
 
 
+def attack(ball=9, tactic="formation: 4-3-3", moved=None):
+    """Our side with the ball in their half against a back four on its line. `moved`: {number of ours: where he is}."""
+    ours = [(20, 34), (62, 12), (50, 27), (50, 41), (62, 56), (56, 36), (66, 26), (66, 42), (74, 10), (77, 34), (74, 58)]
+    theirs = [(101, 34), (80, 52), (80, 40), (80, 28), (80, 16), (70, 44), (69, 34), (70, 24), (58, 50), (56, 30), (58, 18)]
+    for n, spot in (moved or {}).items():
+        ours[n] = spot
+    side = Side(ours=ours, theirs=theirs, tactic=tactic)
+    side.give(f"team_a_{ball}")
+    side.state["ball"]["possession"] = "team_a"
+    return side
+
+
+def posts(side):
+    """What each of them thinks who has which post, without the man on the ball and the ones he does not speak for."""
+    return [scope["FRONT"]["who"] for pid, scope in side.scopes.items() if not side.P[pid]["has_ball"]]
+
+
+def test_everybody_knows_who_keeps_their_last_line_busy():
+    side = attack(ball=6)
+    side.play(12)
+    seen = posts(side)
+    assert all(who == seen[0] for who in seen)
+    assert seen[0]["team_a_9"] == "middle" and seen[0]["team_a_8"] == seen[0]["team_a_10"] == "end"
+
+
+def test_somebody_is_there_when_the_striker_has_come_off():
+    """The striker has the ball in midfield: another man takes the middle of their line."""
+    side = attack(ball=9, moved={9: (62, 34), 7: (70, 40)})
+    side.play(12)
+    who = posts(side)[0]
+    assert "middle" in who.values() and "team_a_9" not in who
+
+
+def test_two_centre_backs_and_a_midfielder_stay_behind_the_ball():
+    side = attack(ball=6)
+    side.play(12)
+    assert not {"team_a_2", "team_a_3", "team_a_5"} & set(posts(side)[0])
+
+
+def test_a_midfielder_gets_behind_the_ball_at_a_run():
+    side = Side(ours=[*OURS[:5], (62, 24), (60, 34), (62, 44), *OURS[8:]])
+    side.play(25, frozen=("team_a_9",))
+    assert sum(side.P[f"team_a_{i}"]["position"][0] for i in (5, 6, 7)) / 3 < 53.0
+
+
 def test_who_is_in_front_goes_to_the_man_who_runs_at_us():
     """A colleague runs after him, nearer to the ball than the last defender. That stops nobody: the last defender meets him, not head over
     heels, but he is in the way and between him and the goal."""

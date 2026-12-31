@@ -193,7 +193,7 @@ def test_a_goal_kick_goes_long_when_they_all_stay_up():
 @pytest.mark.parametrize("where, near", [((40.0, 0.0), 11.0), ((75.0, 68.0), 11.0)])
 def test_somebody_shows_for_every_throw_in(where, near):
     """All over the pitch: a man close by, one behind the ball, and the others are there as well, one more than ours."""
-    places = _wait("throw_in", where, seconds=5.0)
+    places = _wait("throw_in", where, seconds=6.0)
     ball = (105.0 - where[0], 34.0)
     ours, theirs = _team(places, "team_a").values(), _team(places, "team_b").values()
     assert min(math.dist(p, ball) for p in ours) < near
@@ -212,6 +212,13 @@ def test_somebody_is_behind_the_last_man_at_their_throw_in():
     attack, defence = _team(places, "team_a").values(), sorted(_team(places, "team_b").values())
     waiting = [p for p in attack if math.dist(p, (58.0, 0.5)) < 30]
     assert waiting and min(p[0] for p in defence) < min(p[0] for p in waiting) + 1.0
+
+
+@pytest.mark.parametrize("kind", ["throw_in", "free_kick"])
+def test_somebody_shuts_the_touchline(kind):
+    """The markers stand towards the goal, which near the line means inside: one man stands down the line, or it is open."""
+    places = _wait(kind, (58.0, 1.0), seconds=5.0)
+    assert [p for p in _team(places, "team_b").values() if 26.5 < p[1] and 27.0 < p[0] < 44.5], "from the ball towards the goal, near the line"
 
 
 def test_a_penalty_is_awaited_along_the_edge_of_the_area():

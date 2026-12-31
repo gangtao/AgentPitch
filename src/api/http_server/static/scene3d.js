@@ -1080,6 +1080,11 @@ if (aKind == ${HAIR}u) {
         for (let a = 3, n = which; a < side.long; a += 8 + 7 * chance(n), n++) {
           if (!far_ || spot.every((c) => Math.abs(a - c) > bench + 1)) somebody(list, put, a, m + 1.6 + 0.8 * chance(n + 0.5), { way: chance(n + 0.2) < 0.75 ? 1 : -1, wear: VEST, one: n });
         }
+        // Ball boys along the touchlines, each with a ball on his knees; motion3d.js has them throw it in from there
+        if (side.out[1]) for (let a = 7, n = which + 40; a <= Math.max(7, side.long - 1); a += 13, n++) {
+          somebody(list, put, a, m - 0.62, { sits: true, wear: VEST, one: n });
+          lump(list, put, a, m - 1.0, 0.54, 0.76, [0.11, 0.11], [0.11, 0.11], dye(0.85, 0.85, 0.85));
+        }
         // Photographers sit in front of the boards beside each goal, in small groups
         if (side.out[0]) for (const s of [-1, 1]) for (let n = 0, a = 6.5; a < side.long / 2 - 5; n++, a += chance(n * s + which) < 0.72 ? 0.95 + 0.3 * chance(n + 3 * s) : 3.2) {
           somebody(list, put, side.long / 2 + s * a, m - 0.62, { sits: true, lens: chance(n * 3 + s + which) < 0.8, wear: chance(n + s * 5 + which) < 0.5 ? dye(0.20, 0.30, 0.40) : dye(0.17, 0.17, 0.19), one: n + 3 * s + 9 });
@@ -1243,7 +1248,7 @@ if (aKind == ${HAIR}u) {
       ready = ready || start();
       if (!ready || gl.isContextLost()) return null;
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      const { field, players, ball } = scene;
+      const { field, players, ball, spare } = scene;
       build(field); printShirts(players);
       const team = (side) => (players.find((p) => p.team === side && !p.gk) || players.find((p) => p.team === side) || { shirt: "#33506b" }).shirt;
       printBoards(team("team_a"), team("team_b"));
@@ -1369,6 +1374,8 @@ if (aKind == ${HAIR}u) {
       gl.bindTexture(gl.TEXTURE_2D, ready.shadow);
       use(ready.body, view); light(ready.body); gl.uniform1f(ready.body.at.uTime, time); men(ready.body);
       use(ready.ball, view); light(ready.ball); football(ready.ball); things(ready.sphere);
+      // The ball that went out, while another one is thrown in.
+      if (spare) { gl.uniform3f(ready.ball.at.uAt, spare[0], spare[1], spare[2] + 0.11); things(ready.sphere); }
       use(ready.thing, view); light(ready.thing);
       gl.uniform1f(ready.thing.at.uTime, time); gl.uniform4fv(ready.thing.at.uJoy, joy); gl.uniform1f(ready.thing.at.uPlain, plain ? 1 : 0);
       gl.uniform1f(ready.thing.at.uTall, 0);
@@ -1410,6 +1417,7 @@ if (aKind == ${HAIR}u) {
       let count = 0;
       const spot = (x, y, size, dark) => { if (count < SPOTS && dark > 0.004) { spots.set([x, y, size, dark], 4 * count); count++; } };
       spot(ball.x, ball.y, 0.17, 0.55 * Math.exp(-6 * Math.max(0, ball.z)));
+      if (spare) spot(spare[0], spare[1], 0.17, 0.55 * Math.exp(-6 * Math.max(0, spare[2])));
       for (const i of order.slice(0, 3).flat()) {
         const s = skeletons[i], [hx, hy, hz] = joint(s, "pelvis");
         spot(hx, hy, 0.60, 0.36 * clamp(1.6 - hz * 0.7, 0, 1));
