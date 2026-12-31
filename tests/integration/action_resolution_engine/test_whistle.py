@@ -151,3 +151,12 @@ def test_somebody_brings_the_ball_back_and_it_never_jumps(build):  # noqa: F811
                 break
         assert (brought or near) and gsm.state.ball["carrier_id"] is not None
         assert math.dist(before, (70.0, 30.0)) < 1.2
+
+
+def test_a_second_push_while_he_still_looks_is_part_of_the_first(build):  # noqa: F811
+    """It crashed: the man had not tackled, he had only run into somebody."""
+    gsm, are, _, _ = _fouled(build, others=SURROUNDED, whistle_seconds=3.0, injuries_enabled=True)
+    records = {}
+    are._resolve_foul("team_b_1", "team_a_3", gsm.build_tick_snapshot(), 51, records)
+    assert records == {} and are._advantage["offender"] == "team_b_2"
+    are.resolve_tick(51, [])
