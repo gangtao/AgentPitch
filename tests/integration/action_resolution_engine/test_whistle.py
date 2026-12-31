@@ -4,7 +4,7 @@ import pytest
 from src.foundation.action import Move, Shoot, Tackle
 from tests.integration.action_resolution_engine.test_physics_3d import _place, build  # noqa: F401
 
-SURE = dict(advantage_enabled=True, whistle_seconds=1.0, tackle_foul_base=1.0, beaten_foul_base=0.0, foul_yellow_share=0.0, foul_red_share=0.0)
+SURE = dict(advantage_enabled=True, whistle_seconds=1.2, tackle_foul_base=1.0, beaten_foul_base=0.0, foul_yellow_share=0.0, foul_red_share=0.0)
 SURROUNDED = dict(team_b_1=(72.0, 31.6), team_b_3=(72.0, 28.4))
 
 
@@ -41,13 +41,13 @@ def test_play_goes_on_until_he_whistles_and_he_goes_back_to_the_foul(build):  # 
         assert system["restart_spot"] == pytest.approx((70.0, 30.0), abs=0.8)
         assert (system["offender_id"], system["victim"], system["offence_tick"]) == ("team_b_2", "team_a_4", 50)
         waits.append(tick - 50)
-    assert 5 <= min(waits) and max(waits) <= 20 and len(set(waits)) > 3, "not always after the same time"
+    assert 8 <= min(waits) and max(waits) <= 20 and len(set(waits)) > 3, "not always after the same time"
 
 
 def test_a_brutal_foul_is_whistled_sooner(build):  # noqa: F811
     def usual(**sim):
         return sum(_decision(_fouled(build, seed=seed, others=SURROUNDED, **sim)[1])[0] for seed in range(12))
-    assert usual(foul_red_share=1.0) < usual() - 12
+    assert usual(foul_red_share=1.0) < usual() - 24
 
 
 def test_a_foul_in_the_area_is_a_penalty(build):  # noqa: F811
@@ -99,6 +99,29 @@ def test_advantage_is_given_when_he_has_looked(build):  # noqa: F811
         assert gsm.state.players["team_b_2"].get("yellow_cards", 0) == 0
         gsm.transfer_possession("team_a_4", "team_b_3")
         called = are.resolve_tick(tick + 1, [])["system"]
-        assert (called["advantage"], called["card"]) == ("called_back", "yellow")
+        assert (called["advantage"], called["card_due"], called["card"]) == ("called_back", "yellow", None)
         return
     raise AssertionError("he always went down")
+
+
+def test_he_walks_there_before_he_shows_the_card_and_nobody_plays_until_then(build):  # noqa: F811
+    gsm, are, _, _ = _fouled(build, others=SURROUNDED, foul_yellow_share=1.0)
+    whistle, system = _decision(are)
+    assert system["card"] is None and gsm.state.players["team_b_2"].get("yellow_cards", 0) == 0
+    for tick in range(whistle + 1, whistle + 60):
+        cards = are.resolve_tick(tick, []).get("system", {}).get("cards")
+        if cards:
+            assert cards == [{"player": "team_b_2", "card": "yellow", "sent_off": False, "on": "team_a_4"}]
+            assert 15 <= tick - whistle <= 25 and are.dead_ball() is not None
+            return
+    raise AssertionError("no card")
+
+
+def test_who_was_brought_down_hard_lies_longer(build):  # noqa: F811
+    def lies(**sim):
+        for seed in range(30):
+            gsm, are, _, record = _fouled(build, others=SURROUNDED, seed=seed, **sim)
+            if not record["team_b_2"]["kept_his_feet"]:
+                _decision(are)
+                return are._down["team_a_4"] - 50
+    assert lies() == 35 and lies(foul_yellow_share=1.0) == 65

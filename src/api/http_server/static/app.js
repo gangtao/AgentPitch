@@ -1715,7 +1715,7 @@ function extractEventRows(allTicksData) {
       // Cards for fouls after which play had gone on, shown now that it has stopped.
       for (const c of details.cards || []) {
         rows.push({ tick: t.tick, team: c.player.slice(0, 6), card: c.card, cardTeam: c.player.slice(0, 6), icon: c.card === "red" ? "🟥" : "🟨",
-          label: _joined(tr("event.late_card", { who: _label(c.player) }), c.sent_off && tr("event.sent_off")), cls: "ev-foul" });
+          label: _joined(c.on ? _joined(tr("event.foul_on", { who: _label(c.player), on: _label(c.on) }), tr(`event.${c.card}_card`)) : tr("event.late_card", { who: _label(c.player) }), c.sent_off && tr("event.sent_off")), cls: "ev-foul" });
       }
       if (details.foul) {
         // Issue #38 (IFAB Law 12): foul → free kick or penalty; cards.
@@ -2198,7 +2198,7 @@ function _indexStops(ticks) {
           slot: by, who: _occupant(by, t.tick), cards: [], whistle: false, spot: t.ball_position });
       }
       for (const c of d.cards || []) {
-        _stops.push({ tick: t.tick, team: c.player.slice(0, 6), next: null, what: tr("stop.earlier_foul"), more: c.sent_off ? tr("stop.sent_off") : "",
+        _stops.push({ tick: t.tick, team: c.player.slice(0, 6), next: null, what: c.on ? tr("stop.foul_on", { on: _playerNames[_occupant(c.on, t.tick)] || _label(c.on) }) : tr("stop.earlier_foul"), more: c.sent_off ? tr("stop.sent_off") : "",
           slot: c.player, who: _occupant(c.player, t.tick), cards: [c.card === "yellow" && "yellow", c.sent_off && "red"].filter(Boolean), sentOff: c.sent_off, whistle: true, spot: t.ball_position });
       }
       const next = RESTART_NAMES[d.restart_type];

@@ -9,12 +9,18 @@ from __future__ import annotations
 import math
 from typing import Any
 
-# How long he looks at a foul before he decides, compared with the usual time: nobody has to think about a brutal one.
-LOOKS = {"careless": 1.0, "reckless": 0.8, "excessive_force": 0.6}
-# One time in a hundred he takes this much longer or shorter than usual.
-LOOK_SPREAD = 1.6
+# How long he looks at a foul before he decides, compared with the usual 1.2 s. In 36 fouls of real matches the whistle came
+# after 0.8 to 2.0 s, for a penalty after 2.0 s. Serious foul play he stops as soon as he can.
+LOOKS = {"careless": 1.0, "reckless": 1.1, "excessive_force": 0.75}
+LOOKS_IN_THE_AREA = 1.6
+# From this many times shorter to as many times longer than usual.
+LOOK_SPREAD = 1.5
+# Seconds from the foul until a man who was brought down is up again when play has stopped. When it goes on he hurries.
+LIES = {"careless": 3.5, "reckless": 6.5, "excessive_force": 6.5}
+# From the whistle until he takes the card out: he walks there first.
+CARD_AFTER = 1.8
 # He waits this long to see whether the advantage comes, then the foul is forgotten.
-WAIT_SECONDS = 2.0
+WAIT_SECONDS = 3.0
 # A loose ball is as good as theirs when they are this much nearer to it (metres).
 CLEARLY_NEARER = 1.5
 # From his own half a man has to run at them at this speed (m/s) with nobody this near in front of him.

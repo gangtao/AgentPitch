@@ -239,7 +239,7 @@ class ActionResolutionEngine:
         # Law 5: the foul after which the referee has let play go on and still waits, and the cards
         # he has to show when play stops: (player, card).
         self._advantage: dict[str, Any] | None = None
-        self._cards_due: list[tuple[str, str]] = []
+        self._cards_due: list[tuple[str, str, int, str | None]] = []      # who, which, not before this tick, for the foul on whom if play stopped for it
         # Issue #31 (IFAB Law 11): player ids flagged in an OFFSIDE POSITION
         # at the moment of the most recent Pass. Persists across ticks while
         # the pass travels; the offence fires in Phase 7 only if a flagged
@@ -2056,7 +2056,7 @@ class ActionResolutionEngine:
         else:
             severity, card = "careless", None
 
-        looks = self._looks_for(severity, tackler_id, tick)
+        looks = self._looks_for(severity, "field" in snap and self._is_in_penalty_area(foul_spot, fouling_team, snap), tackler_id, tick)
         if looks and "field" in snap:
             tackle_records[tackler_id] = self._wait_for_the_whistle(tackler_id, target_id, severity, card, foul_spot, snap, tick, looks)
             return
@@ -2064,7 +2064,7 @@ class ActionResolutionEngine:
         stands = self._advantage_after(tackler_id, target_id, severity, foul_spot, snap, tick)
         if stands is not None:
             if card is not None:
-                self._cards_due.append((tackler_id, card))
+                self._cards_due.append((tackler_id, card, tick, None))
             tackle_records[tackler_id] = {
                 "action": "Tackle", "result": "foul", "foul_severity": severity, "fouled_player": target_id,
                 "advantage": "played", "kept_his_feet": stands, **({"card_due": card} if card else {}),
@@ -2106,9 +2106,9 @@ class ActionResolutionEngine:
                                        tackler_id, snap, tick, tackle_records,
                                        card=card, sent_off=sent_off, fouled=target_id)
 
-    def _looks_for(self, severity: str, offender: str, tick: int) -> int:
-        """Ticks from the foul to the referee's decision. The harder the foul, the less he has to think about it."""
-        usual = self._sim_float("whistle_seconds", 0.0) * advantage.LOOKS[severity]
+    def _looks_for(self, severity: str, in_the_area: bool, offender: str, tick: int) -> int:
+        """Ticks from the foul to the referee's decision. Before he gives a penalty he makes sure."""
+        usual = self._sim_float("whistle_seconds", 0.0) * advantage.LOOKS[severity] * (advantage.LOOKS_IN_THE_AREA if in_the_area else 1.0)
         if usual <= 0.0:
             return 0
         spread = advantage.LOOK_SPREAD ** (2.0 * hash_01(self.gsm.seed, tick, offender, "whistle") - 1.0)
@@ -2198,12 +2198,20 @@ class ActionResolutionEngine:
         if self.gsm.state.ball["carrier_id"] is not None:
             self.gsm.transfer_possession(self.gsm.state.ball["carrier_id"], None)
         self.physics.clear_dead_ball()
-        card = waiting.get("card") if outcome == "whistle" else next((c for pid, c in self._cards_due if pid == offender), None)
-        sent_off = False
-        if card is not None:
-            if outcome != "whistle":
-                self._cards_due.remove((offender, card))
-            sent_off = self.gsm.record_card(offender, card) is True
+        card, sent_off, later = waiting.get("card"), False, "severity" in waiting
+        if later:
+            # He walks there and shows the card then, see _show_cards().
+            self._cards_due = [due for due in self._cards_due if due[0] != offender]
+            if card is not None:
+                self._cards_due.append((offender, card, tick + round(advantage.CARD_AFTER * self._ticks_per_second()), victim))
+            if self._down.get(victim, 0) > tick:
+                self._down[victim] = waiting["tick"] + round(advantage.LIES[waiting["severity"]] * self._ticks_per_second())
+            card_due, card = card, None
+        else:
+            card_due, card = None, next((due[1] for due in self._cards_due if due[0] == offender), None)
+            if card is not None:
+                self._cards_due = [due for due in self._cards_due if due[0] != offender]
+                sent_off = self.gsm.record_card(offender, card) is True
         if waiting["in_the_area"]:
             self._resolve_penalty_kick(waiting["fouling_team"], waiting["team"], waiting["spot"], offender, snap, tick, records, card=card, sent_off=sent_off)
         else:
@@ -2211,7 +2219,9 @@ class ActionResolutionEngine:
             self._apply_foul_free_kick(waiting["fouling_team"], waiting["team"], waiting["spot"], offender, snap, tick, records,
                                        card=card, sent_off=sent_off, fouled=still_down)
         records["system"].update(action="Hold", result="ok", tick=tick, offence_tick=waiting["tick"], victim=victim,
-                                 **({"advantage": "called_back"} if outcome == "called_back" else {}))
+                                 **({"advantage": "called_back"} if outcome == "called_back" else {}), **({"card_due": card_due} if card_due else {}))
+        if card_due and self._restart_walk is not None:
+            self._restart_walk["wait"] = max(self._restart_walk["wait"], set_pieces.CARD_TICKS)
 
     def _decides(self, waiting: dict, snap: dict, tick: int, records: dict) -> bool:
         """The foul is some moments old. True when he whistles or when the advantage is over already, else he goes on looking or has let play go on."""
@@ -2221,7 +2231,7 @@ class ActionResolutionEngine:
         waiting["looks_until"] = None
         if seen == "came":
             if waiting["card"]:
-                self._cards_due.append((waiting["offender"], waiting["card"]))
+                self._cards_due.append((waiting["offender"], waiting["card"], tick, None))
             return True
         players, team = self.gsm.state.players, waiting["team"]
         down = {pid for pid in players if self.physics.is_down(pid) or self._down.get(pid, 0) > tick}
@@ -2233,7 +2243,7 @@ class ActionResolutionEngine:
             return True
         waiting["until"] = tick + round(advantage.WAIT_SECONDS * self._ticks_per_second())
         if waiting["card"]:
-            self._cards_due.append((waiting["offender"], waiting["card"]))
+            self._cards_due.append((waiting["offender"], waiting["card"], tick, None))
         records.setdefault("system", {"action": "Hold", "result": "ok", "tick": tick}).update(
             advantage="played", offender_id=waiting["offender"], victim=waiting["victim"], offence_tick=waiting["tick"],
             position=waiting["spot"], **({"card_due": waiting["card"]} if waiting["card"] else {}))
@@ -2245,16 +2255,17 @@ class ActionResolutionEngine:
             return []
         self._advantage = None
         shown = []
-        for pid, card in self._cards_due:
-            if self.gsm.state.players[pid].get("sent_off"):
+        waits = [due for due in self._cards_due if due[2] > tick]
+        for pid, card, since, on in self._cards_due:
+            if since > tick or self.gsm.state.players[pid].get("sent_off"):
                 continue
             sent_off = self.gsm.record_card(pid, card) is True
-            shown.append({"player": pid, "card": card, "sent_off": sent_off})
+            shown.append({"player": pid, "card": card, "sent_off": sent_off, **({"on": on} if on else {})})
             walk = self._restart_walk
             if sent_off and walk is not None and walk["kicker"] == pid:
                 walk["kicker"] = self._select_restarter(self.gsm.state.players[pid]["team"], walk["spot"], exclude_role="GK")
                 self._new_taker = walk["kicker"]
-        self._cards_due = []
+        self._cards_due = waits
         return shown
 
     def _is_in_penalty_area(self, pos: tuple[float, float],
