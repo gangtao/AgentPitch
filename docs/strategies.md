@@ -214,7 +214,7 @@ The pitch behaves like a real one:
 - **Loose balls:** `ball.path` shows where the ball is going. Nobody goes there unless the strategy sends him, not even the team-mate a pass was meant for.
 - **Tiredness:** running costs `current_health`, a sprint far more than a jog, `stamina` decides how much of it a player feels, and only the break at half-time gives a little back. A tired player kicks, tackles and saves worse, sprints for a shorter time and loses up to 15% of his speed.
 - **Kicks on the run** are inaccurate, worst of all back across the body. Slow down before a long pass.
-- **Keepers** save by reaction time and reach: close shots into the corner are hard, long shots at the body are easy.
+- **Keepers** save by reaction time and reach: close shots into the corner are hard, long shots at the body are easy. Whoever still runs when the ball is struck reacts later, above all the wrong way. Coming out makes the goal smaller. In his box he takes high balls with his arms up, further aside than a header, and the ball off a dribbler's feet when it has run away from him.
 - **In his hands:** a keeper who catches the ball or picks it up in his own penalty area holds it (`ball.in_hands`) and cannot be tackled. After 8 seconds the other team gets a corner. A ball that a team-mate has just kicked to him he has to play with his feet.
 
 `loft`, `height` and `curve` are optional.
