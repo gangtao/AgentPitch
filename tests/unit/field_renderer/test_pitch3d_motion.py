@@ -1241,3 +1241,19 @@ def test_a_long_dive_starts_earlier_than_a_short_one():
         seen = _played(ticks + rest, 1, 14, ball, "(f) => Math.abs(f.players.team_b_0.pose.tipSide || 0)", step=1 / 6)
         return next(1 + n / 6 for n, tip in enumerate(seen) if tip > 0.1)
     assert starts(2.6) < starts(1.4) - 0.5
+
+
+def test_what_the_viewer_stages_at_a_substitution_is_acted():
+    """One claps on his way off, one waits with small hops, the fourth official holds up his board and faces the pitch."""
+    ticks = _alone([0.0] * 80)
+    for t in ticks:
+        t["player_positions"] = {"team_a_9~team_a_9": [50.0, 10.0], "team_a_9": [52.0, -0.7], "official_3": [50.0, -1.2]}
+    ticks[10]["actions"] = [_act("system", "Hold", stage=[
+        {"pid": "team_a_9~team_a_9", "kind": "clap", "tick": 15, "to": 14}, {"pid": "team_a_9", "kind": "warm", "tick": 15, "to": 26},
+        {"pid": "official_3", "kind": "board", "tick": 15, "to": 50, "way": math.pi / 2}])]
+    seen = _played(ticks, 5, 60, FAR, "(f) => { const [a, b, c] = ['team_a_9~team_a_9', 'team_a_9', 'official_3'].map((p) => f.players[p].pose); return [Math.min(...a.arms.map((x) => x.up)), b.lift, c.board || 0, c.heading, a.arms[0].out]; }")
+    then = [f for n, f in enumerate(seen) if 16 < 5 + n / 4 < 24]
+    assert min(f[0] for f in then) > 2.0 and max(f[4] for f in then) - min(f[4] for f in then) > 0.2, "over his head, and they meet"
+    assert max(f[1] for f in then) > 0.08 and min(f[1] for f in then) < 0.03
+    assert seen[4 * 25][2] > 0.9 and abs(math.remainder(seen[4 * 25][3] - math.pi / 2, 2 * math.pi)) < 0.4
+    assert seen[-1][2] < 0.95 or seen[0][2] == 0

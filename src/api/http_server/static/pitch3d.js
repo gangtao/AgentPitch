@@ -180,13 +180,15 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const ball = scene.watch ? { x: scene.watch[0], y: scene.watch[1], z: 0 } : scene.ball, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
+      // A substitution is shown from near by, in the television view only.
+      const stage = view.lead ? scene.stage || null : null;
+      const ball = stage ? { x: stage.at[0], y: stage.at[1], z: 0 } : scene.watch ? { x: scene.watch[0], y: scene.watch[1], z: 0 } : scene.ball, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
-      const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const cut = !focus || scene.cut || (play && !!play.stage !== !!stage) || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
       const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
       // The television camera comes nearer when play does come near a goal, and for a corner or a free kick.
       const goal = [ball.x < width / 2 ? 0 : width, height / 2], far = Math.hypot(ball.x - goal[0], (ball.y - goal[1]) * 0.7) / scale;
-      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
+      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = stage ? 2.7 : !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
       if (cut) { tight = close; tighten = 0; }
       for (let i = 0; i < steps; i++) { tighten += (1.6 * 1.6 * (close - tight) - 2 * 1.6 * tighten) * step; tight += tighten * step; }
       const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
@@ -194,12 +196,12 @@ window.Pitch3D = (function () {
       const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
       const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
-      play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
+      play = { x: ball.x, y: ball.y, time, stage: !!stage, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
       // At a corner or a free kick near the goal, what counts is in front of it.
       const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
-      const want = view.follow
+      const want = stage ? [ball.x, ball.y] : view.follow
         ? [Math.max(inset, Math.min(width - inset, ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
            height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]
         : [width / 2, height / 2];

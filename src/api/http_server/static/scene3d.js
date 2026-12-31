@@ -1196,6 +1196,30 @@ if (aKind == ${HAIR}u) {
       return [s[o] * x + s[o + 1] * y + s[o + 2] * z + s[o + 3], s[o + 4] * x + s[o + 5] * y + s[o + 6] * z + s[o + 7], s[o + 8] * x + s[o + 9] * y + s[o + 10] * z + s[o + 11]];
     };
 
+    // The board of the fourth official: who goes in red, who comes in green, in digits of seven strokes, on both sides.
+    const STROKES = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
+    const STROKE = { a: [0, 1, 1, 1], b: [1, 1, 1, 0.5], c: [1, 0.5, 1, 0], d: [0, 0, 1, 0], e: [0, 0.5, 0, 0], f: [0, 1, 0, 0.5], g: [0, 0.5, 1, 0.5] };
+    function board(one, list) {
+      const h = one.pose.heading, c = Math.cos(h), s = Math.sin(h), up = one.pose.board, mid = 1.62 + 0.62 * up, colour = (r, g, b) => (r << 12) + (g << 6) + b;
+      const flat = (x1, z1, x2, z2, out, tone) => {
+        const at = (x, z) => [one.x + c * (0.30 + out) - 1.25 * s * x, one.y + s * (0.30 + out) + 1.25 * c * x, mid + 1.25 * z], p = [at(x1, z1), at(x2, z1), at(x2, z2), at(x1, z2)], front = out >= 0 ? 1 : -1;
+        for (const k of [0, 1, 2, 0, 2, 3]) list.push(...p[k], c * front, s * front, 0.4, tone, 0, 7);
+      };
+      flat(-0.40, -0.22, 0.40, 0.22, 0, colour(5, 6, 8)); flat(-0.42, -0.24, 0.42, 0.24, -0.02, colour(9, 10, 12));
+      for (const front of [1, -1]) for (const [number, side, tone] of [[one.board.off, -1, colour(63, 14, 10)], [one.board.on, 1, colour(16, 63, 22)]]) {
+        const digits = String(number ?? "").slice(-2);
+        [...digits].forEach((d, n) => {
+          // Read from the front, right is left of the man who holds it.
+          const x0 = side * 0.20 + (n - (digits.length - 1) / 2) * 0.165 - 0.055;
+          for (const key of STROKES[+d] || "") {
+            const [x1, z1, x2, z2] = STROKE[key], w = 0.017, lies = z1 === z2, X = (x) => -front * (x0 + 0.11 * x), Z = (z) => -0.13 + 0.26 * z;
+            const a = X(x1), b = X(x2);
+            flat(Math.min(a, b) - w, Math.min(Z(z1), Z(z2)) - (lies ? w : 0), Math.max(a, b) + w, Math.max(Z(z1), Z(z2)) + (lies ? w : 0), front > 0 ? 0.012 : -0.032, tone);
+          }
+        });
+      }
+    }
+
     // The grass that a shadow of a man, the ball or a goal can reach, as triangles in `marked`; returns how many numbers there are.
     function mark(skeletons, ball, many) {
       let n = ready.still.length;
@@ -1317,6 +1341,7 @@ if (aKind == ${HAIR}u) {
       // The flags the assistants hold: a stick and a cloth that move with the right hand.
       const cloth = [], grip = BONES.indexOf("handR") * 12;
       players.forEach((one, i) => {
+        if (one.board) { board(one, cloth); return; }
         if (!one.flag && !one.pose.card) return;
         const b = skeletons[i], at = ([x, y, z]) => [0, 1, 2].map((r) => b[grip + r * 4] * x + b[grip + r * 4 + 1] * y + b[grip + r * 4 + 2] * z + b[grip + r * 4 + 3]);
         const [hx, hy, hz] = REST.handR, piece = (list, kind) => {
