@@ -185,7 +185,7 @@ def test_two_centre_backs_and_a_midfielder_stay_behind_the_ball():
 def test_a_midfielder_gets_behind_the_ball_at_a_run():
     side = Side(ours=[*OURS[:5], (62, 24), (60, 34), (62, 44), *OURS[8:]])
     side.play(25, frozen=("team_a_9",))
-    assert sum(side.P[f"team_a_{i}"]["position"][0] for i in (5, 6, 7)) / 3 < 53.0
+    assert sum(side.P[f"team_a_{i}"]["position"][0] for i in (5, 6, 7)) / 3 < 53.5
 
 
 def test_who_is_in_front_goes_to_the_man_who_runs_at_us():

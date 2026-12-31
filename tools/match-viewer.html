@@ -10440,7 +10440,7 @@ function _stageChanges() {
     for (let k = Math.max(0, idx - 25); k < _scene.length && allTicks[k].tick < last + 45; k++) put(k, FOURTH, stand);
     const each = Math.max(12, (last - first - 4) / men.length);
     add(FOURTH, "board", first + 6, last - first + 4, { way: near ? -Math.PI / 2 : Math.PI / 2 });
-    _scene[idx] = { ..._scene[idx], actions: [...(_scene[idx].actions || []), { player_id: "system", action: "Hold", result: "ok", details: { stage: acts } }] };
+    _scene[idx] = { ..._scene[idx], actions: [...(_scene[idx].actions || []), { player_id: "system", action: "", result: "ok", details: { stage: acts } }] };
     // The camera goes there when neither a goal nor a card is to be seen, and is back before the ball is played.
     let from = first + 4, until = last + 8;
     for (let k = Math.max(0, idx - 90); k < allTicks.length && allTicks[k].tick < last; k++) {
