@@ -1585,7 +1585,9 @@ def decide(game_state, player_state, history):
             when = 0.2 * (n + k)
             if z > hands or z < 1.3 or adv((x, y)) > 0.105 or adv((x, y)) < 0.003 or abs(y - gy) > 10.5:
                 continue
-            mine = 0.25 + max(0.0, dist(pos, (x, y)) - 1.0) / 5.6
+            # His hands reach a metre; to get going takes him half a second, unless he runs already.
+            way_ = max(0.0, dist(pos, (x, y)) - 0.8)
+            mine = way_ / 5.4 + min(0.45, 0.45 * way_) * (0.3 if tick - CLAIM[0] < 3 else 1.0) + 0.1
             if mine > when + 0.1:
                 continue
             theirs = min([max(0.0, dist((o["position"][0] + 3.0 * o["velocity"][0], o["position"][1] + 3.0 * o["velocity"][1]), (x, y)) - 0.7) / 6.0 for o in opps if o["role"] != "GK"] or [9.0])
@@ -1797,7 +1799,7 @@ def decide(game_state, player_state, history):
                 # Never to a man in front of the box with an opponent at his back: a ball lost there is a goal.
                 if adv(o[2]) < 0.3 and abs(o[2][1] - gy) < 20.0 and near_opp(o[2]) < 4.5:
                     continue
-                if o[5] > 0.88 - 0.25 * T["keep"] + 0.2 * T["launch"]:
+                if o[5] > 0.88 - 0.25 * T["keep"] + 0.2 * T["launch"] + (0.08 if o[3] > 24.0 else 0.0):
                     return play(o)
             return Clear(angle=-12.0 if pos[1] > cy else 12.0, power=20)
         if cid is None and kicker is None and ba < 0.16 and abs(bp[1] - gy) < 16 and ball["height"] < 2.0:

@@ -33,7 +33,7 @@
         } else if (action === 'shoot') {
           armed = pass && pass.team === a.team && pass.by !== a.player_id ? { shooter: a.player_id, passer: pass.by, team: a.team } : null;
           pass = null;
-        } else if (action === 'clear' || action === 'tackle' && !MISSED.has(a.result) && !d.advantage
+        } else if (action === 'clear' || action === 'tackle' && !MISSED.has(a.result) && !d.advantage && !d.whistle
                    || action === 'move' && d.dribble_result != null && !(d.first_touch && d.dribble_result === 'success')) {
           pass = armed = null;
         }

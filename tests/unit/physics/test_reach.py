@@ -43,3 +43,14 @@ def test_the_part_that_meets_the_ball():
     assert reach.part(MAN, 0.9, 0.5, 0.4) == "thigh" and reach.part(MAN, 0.9, 0.5, 0.7) == "foot"
     assert reach.part(MAN, 1.25, 0.5, 0.2) == "chest"
     assert reach.part(MAN, 2.1, 0.5, 0.3) == "head" and reach.part(MAN, 2.1, 0.5, 0.7) is None
+
+
+def test_a_dive_takes_time_and_has_an_end():
+    """First the arms, then the push-off: nobody is at the post at once, and nobody gets further than his body carries him."""
+    ways = [reach.save(1.88, 0.6, 0.6, t / 10, 0.7) for t in range(12)]
+    assert ways == sorted(ways) and ways[0] < 0.5
+    assert 0.9 < ways[1] < 1.1 and 1.5 < ways[3] < 1.8 and 2.8 < ways[7] == ways[11] < 3.1
+    assert reach.save(1.88, 0.6, 0.6, 0.0, 0.7, 1.0) > 1.0                 # he has come out and made himself big
+    assert reach.save(1.75, 0.6, 0.6, 0.7, 0.7) < ways[7]                  # a small one is not there
+    assert reach.save(1.88, 2.4, 0.6, 0.5, 0.7) < ways[5]                  # nor is he as far aside under the bar
+    assert reach.save(1.88, 3.4, 0.6, 0.7, 0.7) == 0.0

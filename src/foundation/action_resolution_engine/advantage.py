@@ -1,4 +1,4 @@
-"""Law 5: the referee lets play go on after a foul when the fouled team is better off that way.
+"""Law 5: the referee looks before he whistles, and lets play go on after a foul when the fouled team is better off that way.
 
 Pure functions. They know what a referee sees: where everybody and the ball are and how they move,
 who has the ball, who lies on the ground. They know no ratings and no plans.
@@ -9,8 +9,18 @@ from __future__ import annotations
 import math
 from typing import Any
 
+# How long he looks at a foul before he decides, compared with the usual 1.2 s. In 36 fouls of real matches the whistle came
+# after 0.8 to 2.0 s, for a penalty after 2.0 s. Serious foul play he stops as soon as he can.
+LOOKS = {"careless": 1.0, "reckless": 1.1, "excessive_force": 0.75}
+LOOKS_IN_THE_AREA = 1.6
+# From this many times shorter to as many times longer than usual.
+LOOK_SPREAD = 1.5
+# Seconds from the foul until a man who was brought down is up again when play has stopped. When it goes on he hurries.
+LIES = {"careless": 3.5, "reckless": 6.5, "excessive_force": 6.5}
+# From the whistle until he takes the card out: he walks there first.
+CARD_AFTER = 1.8
 # He waits this long to see whether the advantage comes, then the foul is forgotten.
-WAIT_SECONDS = 2.0
+WAIT_SECONDS = 3.0
 # A loose ball is as good as theirs when they are this much nearer to it (metres).
 CLEARLY_NEARER = 1.5
 # From his own half a man has to run at them at this speed (m/s) with nobody this near in front of him.
@@ -68,3 +78,15 @@ def verdict(waiting: dict[str, Any], tick: int, records: dict[str, dict], ball: 
     gained = (ball["position"][0] - waiting["spot"][0]) * waiting["way"]
     theirs = carrier is not None or last_touch == team
     return "came" if theirs and gained > -LOST_GROUND else "called_back"
+
+
+def while_he_looks(waiting: dict[str, Any], records: dict[str, dict]) -> str | None:
+    """Before he has decided. "came": they have scored in spite of the foul. "whistle": something happened that he does not wait for."""
+    team = waiting["team"]
+    if any(record.get("goal_scored") == team for record in records.values()):
+        return "came"
+    if waiting["hurt"] in ("minor", "major") or records.get("system", {}).get("restart_type") is not None:
+        return "whistle"
+    if any(record.get("action") == "Shoot" and not str(pid).startswith(team) and record.get("result") in ("ok", "power_capped") for pid, record in records.items()):
+        return "whistle"
+    return None

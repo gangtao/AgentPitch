@@ -209,7 +209,7 @@ function _updateAssistState(rec, st, teamStats, playerStats, roster) {
   } else if (action === 'clear') {
     st.open_pass = null; st.armed = null;
   } else if (action === 'tackle') {
-    if (!_TACKLE_NO_OP_RESULTS.has(result)) {
+    if (!_TACKLE_NO_OP_RESULTS.has(result) && !details.advantage && !details.whistle) {
       st.open_pass = null; st.armed = null;
     }
   } else if (action === 'move') {

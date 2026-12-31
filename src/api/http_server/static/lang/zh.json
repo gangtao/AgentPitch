@@ -879,6 +879,8 @@
  "rule.tackle_foul_base.help": "普通抢断有多大概率犯规。从身后或高速时最多是它的三倍。",
  "rule.tackle_range": "抢断距离",
  "rule.tackle_range.help": "离对手脚下的球这么近才够得着。",
+ "rule.whistle_seconds": "吹哨前的时间",
+ "rule.whistle_seconds.help": "犯规发生后，裁判通常看多久才吹哨；哨响之前比赛继续。0 表示立刻吹。",
  "rules.ball": "传球、射门与皮球",
  "rules.changed": {
   "one": "改动 {n} 项",
