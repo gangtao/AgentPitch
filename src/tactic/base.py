@@ -2255,6 +2255,8 @@ def decide(game_state, player_state, history):
                   "CM": (0.14, 0.53), "AM": (0.27, 0.65), "WM": (0.17, 0.56), "WG": (0.23, 0.63), "ST": (0.45, 0.68)}[line]
         hi += 0.26 * (T["line"] - 0.5) if line in ("CB", "FB", "WB") else 0.34 * (T["press"] - 0.5)
         wide, slide = 0.67 * T["compact"], 0.42
+        if line in ("CB", "FB", "WB"):
+            wide *= 0.92 + 0.1 * min(1.0, abs(CALM[1] - cy) / 18.0)      # the ball in the middle can go to either side of him: closer together
         if quiet:
             hi = lo + 0.8 * (hi - lo)
         a = lo + (hi - lo) * ba
@@ -2899,7 +2901,7 @@ def decide(game_state, player_state, history):
         way_home = (adv(pos) - min(adv(back_to), a if back_line and not runs_mine else 1.0)) * W
         burns = comes_fast and mine < 30.0 and kicker is None
         if back_line:
-            hurry_ = min(0.85 if burns or ba < 0.35 else 0.62, 0.32 + 0.05 * way_home) if way_home > 2.0 else 0.0
+            hurry_ = min(0.85 if burns or ba < 0.35 else 0.74 if way_home > 8.0 else 0.62, 0.32 + 0.05 * way_home) if way_home > 2.0 else 0.0
         else:
             # In front of the ball a midfielder is of no use: first behind it, at a run, and there he has time again.
             wrong_side = line in ("DM", "CM", "WM") and adv(pos) > ba - 0.035 and ba < 0.62 and mine < 40.0
