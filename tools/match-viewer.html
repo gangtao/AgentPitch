@@ -5563,7 +5563,7 @@ window.Motion3D = (function () {
       return act;
     }
     // Whatever pushed him aside, he goes to the ball: at the contact it is within reach of the part that plays it.
-    const REACH = { foot: [0.14, 0.72, 0.30], thigh: [0.26, 0.46, 0.14], chest: [0.20, 0.30, 0.08], hand: [0.25, 0.62, 0.40], hands: [-0.05, 0.12, 0.08] };      // and `hands`: over his head
+    const REACH = { foot: [0.14, 0.72, 0.30], thigh: [0.26, 0.46, 0.14], chest: [0.20, 0.30, 0.08], hand: [0.25, 0.62, 0.40], hands: [-0.05, 0.55, 0.08] };      // and `hands`: at a throw-in they let it go in front of him, and he stays outside
     function nearer(p, st, act, now) {
       let to = [0, 0];
       if (act && st.jumped) act.short = null;

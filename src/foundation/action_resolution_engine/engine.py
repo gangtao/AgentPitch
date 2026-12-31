@@ -13,6 +13,7 @@ import logging
 import math
 from typing import Any
 
+from src.core.player_movement_system import compute_move_result
 from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
 from src.foundation.action_resolution_engine import advantage, set_pieces
 from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, HARRIED, Physics3D
@@ -50,6 +51,9 @@ FIRST_TIME_HARDER, FIRST_TIME_PACE, FIRST_TIME_HEIGHT, FIRST_TIME_TURN = 0.15, 0
 # zone before walk-in restarts (Law 17 corners, Law 15 throw-ins).
 CORNER_EXCLUSION_RADIUS = 9.15
 THROW_IN_EXCLUSION_RADIUS = 2.0
+# Law 15: the thrower has both feet on the touchline or outside. He stands so far behind it, and his hands let the ball go so far in
+# front of it.
+THROW_IN_OUTSIDE, THROW_IN_INSIDE = 0.45, 0.15
 # Law 8: everyone else stays 4 m away from a dropped ball (issue #102).
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
@@ -1206,7 +1210,10 @@ class ActionResolutionEngine:
         fetcher = self._who_fetches_the_ball(snap, moves)
         if fetcher is not None:
             pid, way = fetcher
-            moves[pid] = (Move(dx=way[0], dy=way[1], speed=0.75), "fetches_the_ball")
+            x, y = snap["players"][pid]["position"]
+            # The taker stays there, so he slows down in time; anybody else plays it back at a jog.
+            own = self._restart_walk is not None and pid == self._restart_walk["kicker"]
+            moves[pid] = (self._walk_to(snap["players"][pid], (x + way[0], y + way[1])) if own else Move(dx=way[0], dy=way[1], speed=0.75), "fetches_the_ball")
         if self._restart_walk is not None and (fetcher is None or fetcher[0] != self._restart_walk["kicker"]):
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
@@ -1243,7 +1250,7 @@ class ActionResolutionEngine:
         dead = self.physics.dead_ball()
         # It has to lie there: a ball that still rolls ends up somewhere else.
         return dead is None or self._ball_back is None or (
-            math.dist(dead[0], self._ball_back["spot"]) < 0.5 and math.hypot(*self.physics.dead_ball_motion()) < 0.3)
+            math.dist(dead[0], self._ball_back["spot"]) < 0.2 and math.hypot(*self.physics.dead_ball_motion()) < 0.3)
 
     def _bring_the_ball_back(self, tick: int, records: dict) -> None:
         """Whoever gets to the ball after the whistle plays it to where play goes on, and the taker stops it there."""
@@ -1314,13 +1321,13 @@ class ActionResolutionEngine:
             return self._walk_to(taker, start)
         if walk.get("runs_up") == walk["kicker"]:
             return Move(dx=spot[0] - taker["position"][0], dy=spot[1] - taker["position"][1], speed=1.0)
-        return self._walk_to(taker, spot)       # he slows down in time and does not run past the ball
+        return self._walk_to(taker, self._place_of_the_taker(spot), 0.12 if kind == "throw_in" else 0.3)       # he slows down in time and does not run past the ball
 
     @staticmethod
-    def _walk_to(player: dict, spot: tuple[float, float]) -> Any:
+    def _walk_to(player: dict, spot: tuple[float, float], near: float = 0.3) -> Any:
         dx, dy = spot[0] - player["position"][0], spot[1] - player["position"][1]
         away = math.hypot(dx, dy)
-        return Hold() if away < 0.3 else Move(dx=dx, dy=dy, speed=max(0.15, min(1.0, math.sqrt(away) / 3.0)))      # he brakes evenly, from 9 m on
+        return Hold() if away < near else Move(dx=dx, dy=dy, speed=max(0.08 if near < 0.3 else 0.15, min(1.0, math.sqrt(away) / 3.0)))      # he brakes evenly, from 9 m on
 
     def _penalty_moves(self, snap: dict, actions: dict[str, Any]) -> dict[str, tuple[Any, str]]:
         """Law 14: everyone but the taker and the keeper stays out of the area."""
@@ -1403,6 +1410,13 @@ class ActionResolutionEngine:
             self._restart = None
             self._penalty = None
 
+    def _place_of_the_taker(self, spot: tuple[float, float]) -> tuple[float, float]:
+        """Where he stands who takes the restart: at the ball, but outside the pitch for a throw-in."""
+        if (self._restart or {}).get("type") != "throw_in":
+            return spot
+        height = self.gsm.state.field["height"]
+        return (spot[0], -THROW_IN_OUTSIDE if spot[1] < height / 2.0 else height + THROW_IN_OUTSIDE)
+
     def _begin_restart(self, kicker_id: str | None, spot: tuple[float, float],
                        team: str, tick: int, *, kind: str = "free_kick", offside_exempt: bool = False,
                        exclusion_radius: float = 0.0, wait: int = 0) -> None:
@@ -1432,8 +1446,9 @@ class ActionResolutionEngine:
 
     def _complete_restart(self, kicker_id: str, spot: tuple[float, float],
                           tick: int, offside_exempt: bool) -> None:
-        if math.dist(self.gsm.state.players[kicker_id]["position"], spot) > PUT_AT_THE_BALL:
-            self.gsm.apply_move(kicker_id, spot)
+        place = self._place_of_the_taker(spot)
+        if math.dist(self.gsm.state.players[kicker_id]["position"], place) > PUT_AT_THE_BALL:
+            self.gsm.apply_move(kicker_id, place)
             self.gsm.stop_player(kicker_id)
         self.gsm.transfer_possession(None, kicker_id)
         self.gsm.update_ball_position(spot)
@@ -1491,21 +1506,21 @@ class ActionResolutionEngine:
             return
         kicker, spot = walk["kicker"], walk["spot"]
         pos = self.gsm.state.players[kicker]["position"]
-        away = math.dist(pos, spot)
+        away = math.dist(pos, self._place_of_the_taker(spot))
         waited = tick - walk["tick"]
         if self._penalty is not None and (walk.get("runs_up") != kicker or waited < walk.get("wait", 0) - RUN_UP_TICKS) \
                 and waited < self._sim_float("restart_walk_max_ticks", 80) + RESTART_GRACE_TICKS \
-                and not self._area_is_clear():
-            # The referee does not let him run up before the others are out.
+                and not (self._area_is_clear() and (walk.get("runs_up") == kicker or away > 6.0)):
+            # The referee does not let him run up before the others are out and he himself stands behind the ball.
             walk["wait"] = walk["changes"] = max(walk.get("wait", 0), walk.get("changes", 0), waited + RUN_UP_TICKS + 2)
         # In his run-up he kicks when he is at the ball: he neither stops there nor runs past it.
         runs_up = walk.get("runs_up") == kicker
-        arrived = away <= (0.8 if runs_up else RESTART_ARRIVAL_RADIUS)
+        arrived = away <= (0.8 if runs_up else 0.2 if self._restart and self._restart["type"] == "throw_in" else RESTART_ARRIVAL_RADIUS)
         # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
         if away < walk.get("nearest", math.inf) - 0.05 or walk.get("runner") != kicker:
             walk.update(nearest=away, progress=tick, runner=kicker)
         limit = self._longest_wait(walk)
-        on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
+        on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and (self._penalty is None or away < 6.0)      # the few steps of his run-up he makes himself
         overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
         coming = self._ball_back is not None and self._ball_back["comes"] and not self._ball_is_back() and waited < limit + BALL_COMES_TICKS
         arrived, overdue = arrived and (self._ball_is_back() or waited >= limit) and not coming, overdue and not coming
@@ -1676,6 +1691,11 @@ class ActionResolutionEngine:
         intents = {}
         for pid, (target, _) in move_results.items():
             pos = snap["players"][pid]["position"]
+            if self._restart_walk is not None and pid == self._restart_walk["kicker"] and isinstance(actions.get(pid), Move):
+                # The line does not stop who fetches the ball or takes the throw-in.
+                dx, dy = compute_move_result((50.0, 50.0), {"type": "move", "dx": actions[pid].dx, "dy": actions[pid].dy, "speed": actions[pid].speed},
+                                             snap["players"][pid]["speed"], 100.0, 100.0)
+                target = (dx - 50.0 + pos[0], dy - 50.0 + pos[1])
             intents[pid] = (target[0] - pos[0], target[1] - pos[1])
         coasting = {pid for pid, a in actions.items() if isinstance(a, Tackle)}
         # Waiting out the cooldown after a first touch is not a full stop.
@@ -3211,7 +3231,7 @@ class ActionResolutionEngine:
             # Pull the restart spot just inside the field so subsequent
             # motion isn't immediately classified OOB again.
             receiving_team = other_team
-            restart_y = 0.5 if by <= 0.001 else fh - 0.5
+            restart_y = THROW_IN_INSIDE if by <= 0.001 else fh - THROW_IN_INSIDE
             restart_x = max(2.0, min(fw - 2.0, bx))
             restart_spot = (restart_x, restart_y)
             restart_type = "throw_in"

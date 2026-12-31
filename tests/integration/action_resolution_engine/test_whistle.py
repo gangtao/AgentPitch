@@ -217,3 +217,20 @@ def test_the_penalty_waits_for_whoever_is_still_in_the_area(build):  # noqa: F81
     gsm.state.players[late]["position"] = (97.0, 45.0)
     _until_the_penalty(are, tick)
     assert _in_the_area(gsm) <= {taker, "team_b_0"}
+
+
+def test_the_taker_does_not_run_past_a_ball_he_has_to_lay_again(build):  # noqa: F811
+    """The ball lay 30 cm from the spot. In his run-up he touched it, waited for it to lie still, ran past it and was put back."""
+    gsm, are, taker, _, mark, tick = _penalty_with(build, 2, 40)
+    are.physics.new_dead_ball((mark[0] + 0.3, mark[1]))
+    before = gsm.state.players[taker]["position"]
+    _place(gsm, **{taker: (mark[0] - 5.0, mark[1])})
+    before = gsm.state.players[taker]["position"]
+    for tick in range(tick, tick + 200):
+        record = are.resolve_tick(tick, [])
+        now = gsm.state.players[taker]["position"]
+        assert math.dist(before, now) < 1.05 and now[0] < mark[0] + 1.0, (tick, before, now)
+        before = now
+        if any(r.get("penalty_kick") for r in record.values()):
+            return
+    raise AssertionError("no penalty kick")
