@@ -4174,7 +4174,7 @@ window.Motion3D = (function () {
         const thrown = (acts[pid] || []).find((b) => b.kind === "throw" && b.tick === ticks[i].tick);
         if (thrown) Object.assign(thrown, { met: [...ticks[i].ball_position, (ticks[i].ball_height || 0) + 0.11], part: "hands" });
         if (!what || thrown) continue;
-        const him = (ticks[i].player_positions || {})[pid], { u, at } = plays && high === undefined ? { u: 1, at: [...ticks[i].ball_position, ticks[i].ball_height || 0] } : corner(ticks, i, high, him), tick = ticks[i].tick - 1 + u;
+        const him = (ticks[i].player_positions || {})[pid], { u, at } = (plays || d.lays_the_ball) && high === undefined ? { u: 1, at: [...ticks[i].ball_position, ticks[i].ball_height || 0] } : corner(ticks, i, high, him), tick = ticks[i].tick - 1 + u;
         if (u > 0.04 && u < 0.96) bends[i] = { u, at };
         const list = (acts[pid] || []).filter((b) => KINDS[what].includes(b.kind) && !b.beaten && Math.abs(b.tick - tick) < 1.7).sort((x, y) => Math.abs(x.tick - tick) - Math.abs(y.tick - tick)), part = d.part || (what === "save" ? "hand" : d.header ? "head" : plays || what === "tackle" ? "foot" : high !== undefined || what === "deflect" ? partAt(at[2]) : "foot");
         let act = list[0];
