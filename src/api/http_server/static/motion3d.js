@@ -2255,7 +2255,7 @@ window.Motion3D = (function () {
         else if (g.on && (g.far > 0.95 || g.across > 0.14)) g.lost = true;
         const on = out.on[i] && !g.lost && !tip && (out.lift || 0) < 0.02 && height(ankle()) < ankleOver(0, leg.foot || 0)[1] + 0.12;
         if (by && !on) STRUCK.forEach((key, n) => { leg[key] -= played[n]; });
-        if (by && on !== g.on && seconds > 0.05) g.runs = null;
+        if (by && on !== g.on && seconds > 0.03) g.runs = null;
         else if (by && on !== g.on && g.runs) {
           const way = on ? 1 : -1, fast = STRUCK.map((key, n) => by.speed[n] + by.lag[n]), { last, speed } = g.runs;
           last[0] += way * played[0]; last[1] += way * (played[0] - played[1]); last[3] += way * played[2];
