@@ -314,7 +314,7 @@ def _update_assist_state(
         assist_state["armed"] = None
     elif action == "tackle":
         # After a foul with advantage the attack goes on, and so may the pass before it.
-        if result not in _TACKLE_NO_OP_RESULTS and not details.get("advantage"):
+        if result not in _TACKLE_NO_OP_RESULTS and not (details.get("advantage") or details.get("whistle")):
             assist_state["open_pass"] = None
             assist_state["armed"] = None
     elif action == "move":

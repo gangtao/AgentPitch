@@ -1924,12 +1924,13 @@ function extractEventRows(allTicksData) {
       }
       // The referee has seen it and lets play go on.
       if (details.advantage === "played") {
-        rows.push({ tick: t.tick, team: details.fouled_player.slice(0, 6), icon: "👐",
-          label: tr("event.advantage", { who: _label(pid), on: _label(details.fouled_player) }), cls: "ev-foul" });
+        const on = details.fouled_player || details.victim;
+        rows.push({ tick: t.tick, team: on.slice(0, 6), icon: "👐",
+          label: tr("event.advantage", { who: _label(details.offender_id || pid), on: _label(on) }), cls: "ev-foul" });
         continue;
       }
-      // A foul has its own row, from the restart that follows it.
-      if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
+      // A foul has its own row, from the whistle or the advantage that follows it.
+      if (action === "Tackle" && result === "foul" && (details.whistle || t.actions.some((o) => o.details?.foul))) continue;
       if (action === "Tackle") {
         const how = result === "foul" ? (details.fouled_player ? "event.tackle_foul_on" : "event.tackle_foul")
           : { controlled: "event.tackle_won", blocked: "event.tackle_loose", no_op_carrier_changed: "event.tackle_late", out_of_range: "event.tackle_short" }[result] || "event.tackle";
@@ -2192,9 +2193,9 @@ function _indexStops(ticks) {
     for (const a of actions) {
       const d = a.details || {};
       if (d.advantage === "played") {
-        const team = d.fouled_player.slice(0, 6);
-        _stops.push({ tick: t.tick, team, next: "stop.play_on", what: tr("stop.advantage"), more: tr("stop.foul_on", { on: _playerNames[_occupant(d.fouled_player, t.tick)] || _label(d.fouled_player) }),
-          slot: a.player_id, who: _occupant(a.player_id, t.tick), cards: [], whistle: false, spot: t.ball_position });
+        const on = d.fouled_player || d.victim, by = d.offender_id || a.player_id;
+        _stops.push({ tick: t.tick, team: on.slice(0, 6), next: "stop.play_on", what: tr("stop.advantage"), more: tr("stop.foul_on", { on: _playerNames[_occupant(on, t.tick)] || _label(on) }),
+          slot: by, who: _occupant(by, t.tick), cards: [], whistle: false, spot: t.ball_position });
       }
       for (const c of d.cards || []) {
         _stops.push({ tick: t.tick, team: c.player.slice(0, 6), next: null, what: tr("stop.earlier_foul"), more: c.sent_off ? tr("stop.sent_off") : "",

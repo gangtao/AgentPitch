@@ -1,4 +1,4 @@
-"""Law 5: the referee lets play go on after a foul when the fouled team is better off that way.
+"""Law 5: the referee looks before he whistles, and lets play go on after a foul when the fouled team is better off that way.
 
 Pure functions. They know what a referee sees: where everybody and the ball are and how they move,
 who has the ball, who lies on the ground. They know no ratings and no plans.
@@ -9,6 +9,10 @@ from __future__ import annotations
 import math
 from typing import Any
 
+# How long he looks at a foul before he decides, compared with the usual time: nobody has to think about a brutal one.
+LOOKS = {"careless": 1.0, "reckless": 0.8, "excessive_force": 0.6}
+# One time in a hundred he takes this much longer or shorter than usual.
+LOOK_SPREAD = 1.6
 # He waits this long to see whether the advantage comes, then the foul is forgotten.
 WAIT_SECONDS = 2.0
 # A loose ball is as good as theirs when they are this much nearer to it (metres).
@@ -68,3 +72,15 @@ def verdict(waiting: dict[str, Any], tick: int, records: dict[str, dict], ball: 
     gained = (ball["position"][0] - waiting["spot"][0]) * waiting["way"]
     theirs = carrier is not None or last_touch == team
     return "came" if theirs and gained > -LOST_GROUND else "called_back"
+
+
+def while_he_looks(waiting: dict[str, Any], records: dict[str, dict]) -> str | None:
+    """Before he has decided. "came": they have scored in spite of the foul. "whistle": something happened that he does not wait for."""
+    team = waiting["team"]
+    if any(record.get("goal_scored") == team for record in records.values()):
+        return "came"
+    if waiting["hurt"] in ("minor", "major") or records.get("system", {}).get("restart_type") is not None:
+        return "whistle"
+    if any(record.get("action") == "Shoot" and not str(pid).startswith(team) and record.get("result") in ("ok", "power_capped") for pid, record in records.items()):
+        return "whistle"
+    return None

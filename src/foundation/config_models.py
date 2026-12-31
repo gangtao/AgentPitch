@@ -306,6 +306,7 @@ class SimulationConfig(BaseModel):
     fouls_enabled: bool = Field(default=True)
     # Law 5: after a foul play goes on when the fouled team is better off, and is called back when it was not.
     advantage_enabled: bool = Field(default=True)
+    whistle_seconds: float = Field(default=1.0, ge=0.0, le=5.0)
     # Base probability that a tackle attempt (in range, target is carrier)
     # commits a foul, at offensive=10:
     # foul_prob = tackle_foul_base * offensive / 10 * force ** 2.

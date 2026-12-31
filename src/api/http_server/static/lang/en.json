@@ -800,6 +800,8 @@
  "rule.tackle_foul_base.help": "How often an ordinary tackle is a foul. From behind and at speed it is up to three times as often.",
  "rule.tackle_range": "Reach of a tackle",
  "rule.tackle_range.help": "How far away the ball of an opponent may be.",
+ "rule.whistle_seconds": "Time to the whistle",
+ "rule.whistle_seconds.help": "How long the referee usually looks at a foul before he whistles. Play goes on until then. 0: he whistles at once.",
  "rules.ball": "Passes, shots and the ball",
  "rules.changed": {
   "one": "{n} changed",

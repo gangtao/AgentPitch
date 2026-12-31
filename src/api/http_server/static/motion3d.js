@@ -927,7 +927,7 @@ window.Motion3D = (function () {
             if (d.kept_his_feet) add(d.fouled_player, { kind: "stumble", tick, to: 9, push, go: { way: push, far: [[0, 0], [3, 0.4]], from: 99, until: 0 } });
             else down(i, d.fouled_player, push);
           }
-          if (d.advantage === "played" && at[OFFICIALS + 0]) add(OFFICIALS + 0, { kind: "play_on", tick: tick + 4, to: 16 });
+          if (d.advantage === "played" && at[OFFICIALS + 0]) add(OFFICIALS + 0, { kind: "play_on", tick: tick + (d.victim ? 0 : 4), to: 16 });
           // He has remembered the card.
           if (d.cards && at[OFFICIALS + 0]) d.cards.forEach((c, n) => add(OFFICIALS + 0, { kind: "card", tick: tick + 20 + 22 * n, to: 18, card: c.card === "yellow" ? 1 : 2 }));
           if (d.knocked) {
