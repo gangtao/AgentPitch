@@ -488,6 +488,12 @@ def test_the_midfield_stands_in_for_a_full_back_who_is_far_forward():
     assert type(forward[5]).__name__ != "Move" or not (forward[5].dx < -0.3 and forward[5].dy > 0.3), "only one of them goes"
 
 
+def test_a_midfielder_in_front_of_the_ball_runs_back_behind_it():
+    """The ball is 34 m from our goal and the midfield is still further up: they run, a jog comes too late (issue #438)."""
+    for man, action in _shape_after_a_loss(24.0, (5, 7), centre_backs_x=22.0, ball_x=34.0).items():
+        assert type(action).__name__ == "Move" and action.dx < -0.5 and action.speed > 0.5, (man, action)
+
+
 @pytest.mark.parametrize("marking", ["zonal", "mixed", "man_to_man"])
 def test_nobody_without_a_man_drops_far_behind_the_line(marking):
     """The three others stand 40 m from their goal: the right-back at 38 m has no reason to run back alone."""
