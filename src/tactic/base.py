@@ -495,12 +495,13 @@ def decide(game_state, player_state, history):
             # others stop, look, and turn round at a walk; only then they run. How long they look is what the coach decides: who has been told
             # to counter or to regroup is on his way at once, who hunts goes if he is near, who keeps the ball takes his time.
             if attacking:
-                slow_ = 0.25 if T["won"] > 0 and room else 1.6 if T["won"] < 0 or secure > 0.4 else 1.0 if len([1 for o in opos if adv(o) > ba]) > 4 else 0.3
+                slow_ = 0.25 if T["won"] > 0 and room else 2.2 if secure > 0.4 else 1.6 if T["won"] < 0 else 1.0 if len([1 for o in opos if adv(o) > ba]) > 4 else 0.3
             else:
                 slow_ = 0.3 if T["lost"] < 0 else 1.0
             if attacking and not (secure > 0.4 and nearer < 4 and far_ < 20.0) or not attacking and nearer > 1 and not (all_hunt and far_ < hunting_from) or not attacking and far_ > 13.0 and not all_hunt:
                 pause = slow_ * (7.0 + 0.3 * min(30.0, far_)) * (1.3 - 0.025 * player_state.get("anticipation", player_state["skill"]))
-                LOOK[0] = max(0.26, min(1.0, 0.26 + (since - pause) / (105.0 * slow_)))
+                slowly = 0.26 - 0.12 * secure      # nobody runs on before the ball is safe: if it is lost again he would be on the wrong side
+                LOOK[0] = max(slowly, min(1.0, slowly + (since - pause) / (105.0 * slow_)))
         if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and ba > 0.3 and tick - THROWN[0] > 50 and not all_hunt and adv(pos) < ba + 0.02 and dist(P[cid]["position"], bp) < 1.1 and not (nearer == 0 and P[cid]["velocity"][0] * d > 0.1):
             # The ball is at his feet and I am near: I stand ready, half turned, and take small steps as he does. I go when it is played,
             # when it runs away from him, when a man next to me starts, or up to him when he turns his back.
@@ -2304,8 +2305,6 @@ def decide(game_state, player_state, history):
         a = min(max(a, off - 0.17 + 0.13 * T["behind"]), back + 0.24 + 0.1 * T["behind"], ba + within_reach / W)
     elif line == "ST" and not attacking:
         a = min(a, back + 0.24, ba + (within_reach - 6.0) / W)     # his partner drops off, in front of their holding midfielders
-    if kicker is not None and restart is not None and restart["type"] == "kick_off" and line in ("CB", "FB", "WB"):
-        wide *= 0.68      # at the kick-off everything is still in front of them: they stand together, and spread out when the ball is played
     y = cy + d * H * side * wide + ((bp[1] if attacking else CALM[1]) - cy) * slide
     if line in ("CB", "FB", "WB") and not attacking and ba < 0.28:
         # In front of their own goal the back line stands together, 16 to 22 m broad and shifted towards the ball: nobody
