@@ -258,3 +258,36 @@ def test_he_goes_up_to_a_man_who_turns_his_back_wherever_it_is():
     side = Side(ours, theirs, tactic="formation: 4-3-3\nteam: {pressing: own_half}")
     side.play(12, moving={"team_b_6": (0.2, 0.0)})
     assert math.dist(side.P["team_a_6"]["position"], side.P["team_b_6"]["position"]) < 3.5
+
+
+BEST = """formation: 4-3-3
+code: |
+  def on_ball(g):
+      found = g['options']()
+      return Pass(target_pos=(found[0][2][0], found[0][2][1]), power=9) if found else None
+"""
+BACK = [(101, 34), (76, 54), (74, 40), (74, 28), (76, 14), (66, 48), (63, 36), (64, 24), (57, 44), (46, 30), (57, 24)]
+
+
+def _after_a_win(wait, theirs=BACK):
+    """Number 6 has won the ball in midfield `wait` ticks ago. How far forward is the pass he likes best? In many matches."""
+    ours, seen = [(8, 34), (34, 12), (32, 27), (32, 41), (34, 56), (44, 28), (50, 34), (45, 45), (62, 12), (68, 34), (62, 56)], []
+    side = Side(ours=ours, theirs=theirs, carrier=7, tactic=BEST)
+    for start in range(1000, 13000, 600):
+        side.tick = start
+        side.give("team_b_7")
+        side.play(3, frozen=tuple(side.scopes))
+        side.give("team_a_6")
+        side.state["ball"]["possession"] = "team_a"
+        for tick in range(start + 3, start + 4 + wait):
+            side.state.update(tick=tick, my_player_id="team_a_6")
+            action = side.scopes["team_a_6"]["decide"](side.state, {**side.player, **side.P["team_a_6"]}, [])
+        seen.append(action.target_pos[0] - 50.0)
+    return seen
+
+
+def test_with_all_of_them_back_he_secures_the_ball_he_has_won():
+    """Nine of them are behind the ball: at first he looks beside and behind him, when it is safe forward as well."""
+    first, later = _after_a_win(8), _after_a_win(85)
+    assert sum(x > 5 for x in first) < 0.35 * len(first), first
+    assert sum(first) / len(first) < sum(later) / len(later) - 1.0, (first, later)
