@@ -1198,3 +1198,46 @@ def test_who_walks_at_another_ones_shoulder_has_a_hand_on_him():
         return Math.min(...["L", "R"].map((s, i) => { const h = bone("team_b_4", "hand" + s, [0.02, i ? 0.185 : -0.185, 0.82]); return Math.hypot(h[0] - o[0], h[1] - o[1], h[2] - o[2]); })); }""")
     gaps.sort()
     assert gaps[len(gaps) // 2] < 0.30, "metres from his hand to the middle of the other one's trunk"
+
+
+def test_after_the_whistle_the_ball_is_passed_back_with_the_foot():
+    ticks = _alone([0.0] * 60)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [60.0, 30.0], "team_b_4": [80.0, 30.0]}
+        t["ball_position"] = [60.45 + 0.7 * max(0, n - 30), 30.1]
+    ticks[30]["actions"] = [_act("team_a_9", "Move", brings_the_ball=True, part="foot")]
+    rest = [{**t, "tick": 60 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => [60.45 + 0.7 * Math.max(0, t - 30), 30.1, 0]"
+    seen = _played(ticks + rest, 15, 30.1, ball, "(f, bone) => Math.min(...(%s)(f, bone))" % BOOTS, step=1 / 6)
+    assert seen[-1] < 0.2 and seen[30] > 0.25, "metres from the boot to the middle of the ball"
+
+
+def test_the_offender_faces_the_referee_and_the_card_waits_until_he_has_got_there():
+    ticks = _alone([0.0] * 90)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [60.0, 30.0], "team_b_4": [61.0, 40.0], "official_0": [80.0 - min(16.0, 0.4 * max(0, n - 10)), 30.0]}
+        t["ball_possession"] = None
+    ticks[10]["actions"] = [_act("system", "Hold", foul=True, offender_id="team_a_9", victim="team_b_4", restart_type="free_kick_foul", restart_team="team_b", restart_spot=[61.0, 40.0])]
+    ticks[30]["actions"] = [_act("system", "Hold", cards=[{"player": "team_a_9", "card": "yellow", "sent_off": False, "on": "team_b_4"}])]
+    seen = _played(ticks, 5, 80, FAR, "(f) => [f.players.official_0.pose.card || 0, f.players.team_a_9.pose.heading, Math.max(...f.players.team_a_9.pose.arms.map((a) => a.out))]")
+    shown = [5 + n / 4 for n, f in enumerate(seen) if f[0]]
+    assert shown and shown[0] > 44, "he comes to a stop in tick 50"
+    assert max(f[2] for f in seen[60:]) > 0.4, "arms wide"
+    assert abs(math.remainder(seen[4 * 50][1], 2 * math.pi)) < 0.5
+
+
+def test_a_long_dive_starts_earlier_than_a_short_one():
+    def starts(aside):
+        ticks = [_tick(n, 60.0, ball=(80.0 + 1.8 * n, 34.0 + aside * n / 11)) for n in range(12)]
+        for n in range(12, 60):
+            ticks.append(_tick(n, 60.0, ball=(99.0, 34.0 + aside)))
+        for t in ticks:
+            t["player_positions"] = {"team_a_9": [80.0, 34.0], "team_b_0": [99.3, 34.0]}
+            t["ball_possession"] = None if t["tick"] < 11 else "team_b"
+        ticks[0]["actions"] = [_act("team_a_9", "Shoot")]
+        ticks[11]["actions"] = [_act("team_b_0", "Move", goalkeeper_save="success", in_hands=True)]
+        rest = [{**t, "tick": 60 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=120))]
+        ball = "(t) => { const n = Math.min(t, 11); return [80 + 1.8 * n, 34 + %f * n / 11, 0]; }" % aside
+        seen = _played(ticks + rest, 1, 14, ball, "(f) => Math.abs(f.players.team_b_0.pose.tipSide || 0)", step=1 / 6)
+        return next(1 + n / 6 for n, tip in enumerate(seen) if tip > 0.1)
+    assert starts(2.6) < starts(1.4) - 0.5
