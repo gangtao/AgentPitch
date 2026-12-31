@@ -2464,20 +2464,34 @@ window.Motion3D = (function () {
       const part = act.part, leg_ = part === "foot" || part === "thigh", sided = leg_ || part === "hand", out = part === "hand" ? SHOULDER : HIP;
       if (part !== "hand" && p.pose.low > 0.6) return;
       if (off <= 0.02 || !act.adds) {
-        const frame = joints(p), ball = [act.met[0], act.met[1], act.met[2] + 0.11];
-        // How far he still goes until then.
-        const left = Math.max(0, -off) / rate, aim = [ball[0] - p.vx * left, ball[1] - p.vy * left, ball[2]];
-        let least = Infinity, way = null, from = null, which = 0, low = false;
-        for (const i of sided ? (leg_ && act.foot !== undefined ? [act.foot] : [0, 1]) : [0]) for (const [one, a, two, b, thick] of SKIN[part]) {
-          const name = (n) => (sided ? n + (i ? "R" : "L") : n), side = (v) => (sided ? [v[0], (i ? 1 : -1) * out, v[1]] : v), q = point(frame, name(one), side(a)), w = point(frame, name(two), side(b)), d = w.map((v, k) => v - q[k]);
-          const u = clamp(d.reduce((s, v, k) => s + v * (aim[k] - q[k]), 0) / Math.max(1e-6, d.reduce((s, v) => s + v * v, 0)), 0, 1), on = q.map((v, k) => v + d[k] * u), to = aim.map((v, k) => v - on[k]), far = hypot(...to), miss = far - thick - 0.11;
-          if (miss < least) { least = miss; from = on; which = i; low = one !== "thigh"; way = to.map((v) => v / Math.max(0.01, far) * miss); }
+        const ball = [act.met[0], act.met[1], act.met[2] + 0.11], left = Math.max(0, -off) / rate, aim = [ball[0] - p.vx * left, ball[1] - p.vy * left, ball[2]];        // how far he still goes until then
+        const first = lacks(p, act, part, sided, out, aim);
+        if (!first) return;
+        const leg = leg_ ? bent(first, p) : null, l = leg && p.pose.legs[first.which];
+        let rest = null;
+        if (leg) {
+          // A long way is not a straight one for a leg: once more from there. What it cannot reach the hips have to go.
+          const was = STRUCK.map((key) => l[key] || 0), put_ = () => STRUCK.forEach((key, n) => { l[key] = was[n] + leg[n]; });
+          if (first.least > 0.08) {
+            put_();
+            const more = lacks(p, { foot: first.which }, part, true, out, aim), then = bent(more, p);
+            then.forEach((v, n) => { leg[n] = clamp(leg[n] + v, -1.3, 1.3); }); leg.left = then.left;
+            STRUCK.forEach((key, n) => { l[key] = was[n]; });
+          }
+          // A leg that is straight and still too high above it gets there when he is nearer.
+          const long = hypot(...leg.left), dx = aim[0] - p.x, dy = aim[1] - p.y, nearer_ = Math.min(0.35, 1.15 * Math.max(0, -leg.left[2])) / Math.max(0.3, hypot(dx, dy)), less = Math.min(1, 0.3 / Math.max(0.01, hypot(leg.left[0], leg.left[1])));
+          if (long > 0.015) rest = [leg.left[0] * less + dx * nearer_, leg.left[1] * less + dy * nearer_];
+          if (nearer_ * hypot(dx, dy) > 0.04) {
+            // And from there the leg goes down to it.
+            for (let n = 0; n < 2; n++) {
+              put_();
+              const then = bent(lacks(p, { foot: first.which }, part, true, out, [aim[0] - rest[0], aim[1] - rest[1], aim[2]]), p);
+              then.forEach((v, k) => { leg[k] = clamp(leg[k] + v, -1.3, 1.3); });
+            }
+            STRUCK.forEach((key, n) => { l[key] = was[n]; });
+          }
         }
-        if (!way) return;
-        const most = Math.min(1, 0.45 / Math.max(0.01, Math.abs(least))), leg = leg_ ? bent(frame, p, which, from, way.map((v) => v * most), low) : null;
-        // What a leg cannot reach the hips have to go: a hand's breadth or two.
-        const rest = leg ? leg.left.map((v, k) => (k < 2 ? v + way[k] * (1 - most) : 0)) : null, long = rest ? hypot(...rest) : 0;
-        act.adds = { which, leg, rest: long > 0.015 ? rest.map((v) => v * Math.min(1, 0.3 / long)) : null, way: way.map((v) => v * most), high: from[2] };
+        act.adds = { which: first.which, leg, rest, way: first.way, high: first.from[2] };
       }
       const w = curve(act.adds.leg || part === "hand" ? [[-0.8, 0], [-0.1, 1], [0.12, 1], [1.8, 0]] : [[-2.8, 0], [-0.2, 1], [0.2, 1], [3, 0]], off), { which, leg, rest, way, high } = act.adds;
       if (leg) {
@@ -2492,12 +2506,23 @@ window.Motion3D = (function () {
       const c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading), arm = Math.max(0.25, high - 0.95);
       p.pose.lean = (p.pose.lean || 0) + w * clamp((way[0] * c + way[1] * d) / arm, -0.4, 0.4); p.pose.sway = (p.pose.sway || 0) + w * clamp((way[1] * c - way[0] * d) / arm, -0.4, 0.4);
     }
+    // How far that part is from the ball, where it is nearest: `way` is what is missing between skin and leather.
+    function lacks(p, act, part, sided, out, aim) {
+      const frame = joints(p);
+      let best = null;
+      for (const i of sided ? (part !== "hand" && act.foot !== undefined ? [act.foot] : [0, 1]) : [0]) for (const [one, a, two, b, thick] of SKIN[part]) {
+        const name = (n) => (sided ? n + (i ? "R" : "L") : n), side = (v) => (sided ? [v[0], (i ? 1 : -1) * out, v[1]] : v), q = point(frame, name(one), side(a)), w = point(frame, name(two), side(b)), d = w.map((v, k) => v - q[k]);
+        const u = clamp(d.reduce((s, v, k) => s + v * (aim[k] - q[k]), 0) / Math.max(1e-6, d.reduce((s, v) => s + v * v, 0)), 0, 1), on = q.map((v, k) => v + d[k] * u), to = aim.map((v, k) => v - on[k]), far = hypot(...to), miss = far - thick - 0.11;
+        if (!best || miss < best.least) best = { frame, least: miss, from: on, which: i, low: one !== "thigh", way: to.map((v) => v / Math.max(0.01, far) * miss * Math.min(1, 0.6 / Math.max(0.01, Math.abs(miss)))) };
+      }
+      return best;
+    }
     // The skin of a man as rods with a thickness, in the frame of each bone: along and up for the legs, whole places for the trunk.
     const SKIN = { hand: [["hand", [0.02, 0.86], "hand", [0.02, 0.76], 0.045]], foot: [["foot", [-0.05, 0.05], "foot", [0.08, 0.045], 0.045], ["toe", [0.08, 0.045], "toe", [0.16, 0.035], 0.035], ["shin", [0, 0.42], "shin", [0, 0.1], 0.048]],
                    thigh: [["thigh", [0, 0.88], "thigh", [0, 0.54], 0.075], ["shin", [0, 0.5], "shin", [0, 0.42], 0.055]],
                    chest: [["pelvis", [0.01, 0, 0.95], "chest", [0.01, 0, 1.38], 0.13]], head: [["head", [0.01, 0, 1.70], "head", [0, 0, 1.63], 0.098]] };
     // By how much thigh, knee and leg turn so that the point `at` of leg `i` moves by `way`: as little as does it.
-    function bent(frame, p, i, at, way, low) {
+    function bent({ frame, which: i, from: at, way, low }, p) {
       const y = (i ? 1 : -1) * HIP, key = i ? "R" : "L", hip = point(frame, "thigh" + key, [0, y, HIP_STANDING]), knee = point(frame, "shin" + key, [0, y, HIP_STANDING - THIGH]), c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading);
       const seen = (v) => [v[0] * c + v[1] * d, v[1] * c - v[0] * d, v[2]], h = seen(at.map((v, k) => v - hip[k])), n = seen(at.map((v, k) => v - knee[k])), to = seen(way);
       const J = [[-h[2], 0, h[0]], low ? [n[2], 0, -n[0]] : [0, 0, 0], [0, -h[2], h[1]]];
