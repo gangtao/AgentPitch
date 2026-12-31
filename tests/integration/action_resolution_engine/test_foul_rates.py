@@ -7,7 +7,7 @@ def _dribble_past(build, spot, seeds=300, force=1.0, **sim):
     """A carrier runs at a defender; returns (times he got past, fouls on him, restarts)."""
     past, fouls, restarts = 0, 0, []
     for seed in range(seeds):
-        gsm, are, sandbox = build(seed=seed, **sim)
+        gsm, are, sandbox = build(seed=seed, whistle_seconds=0.0, **sim)
         _place(gsm, team_a_4=spot, team_b_2=(spot[0] + 1.6, spot[1]))
         gsm.state.players["team_a_4"].update(dribbling=20, speed=20)
         gsm.state.players["team_b_2"].update(strength=2, offensive=10)
@@ -105,7 +105,7 @@ def _in_the_air(build, second, seeds=250, **sim):
     """Fouls when a high ball comes down on two men who both want it, one at (50, 30), the other at `second`."""
     fouls = []
     for seed in range(seeds):
-        gsm, are, _ = build(seed=seed, **sim)
+        gsm, are, _ = build(seed=seed, whistle_seconds=0.0, **sim)
         _place(gsm, team_a_3=(50.0, 30.0), team_b_3=second)
         for pid in ("team_a_3", "team_b_3"):
             gsm.state.players[pid].update(height_cm=185, jumping=13, heading=13, offensive=10, discipline=13)

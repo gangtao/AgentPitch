@@ -11,6 +11,7 @@ from tests.integration.action_resolution_engine.test_physics_3d import _place, b
 def _award(gsm, are, spot):
     """team_b fouls at `spot`; team_a attacks the goal at x = 100."""
     records = {}
+    gsm.update_ball_position(spot)          # it lies there: nobody has to bring it back
     award = are._resolve_penalty_kick if spot[0] > 84 else are._apply_foul_free_kick
     award("team_b", "team_a", spot, "team_b_3", are.gsm.build_tick_snapshot(), 0, records)
     return records["system"]
@@ -244,7 +245,7 @@ def test_the_taker_waits_behind_the_ball_and_runs_up_once(build, spot, from_):  
 
 def test_who_is_fouled_goes_down_and_a_team_mate_takes_the_kick(build):  # noqa: F811
     """He used to run on for some metres and come back to take it himself."""
-    gsm, are, sandbox = build(seed=1)
+    gsm, are, sandbox = build(seed=1, whistle_seconds=0.0)
     _place(gsm, team_a_2=(50.0, 30.0), team_a_3=(44.0, 34.0), team_b_2=(50.8, 30.0))
     gsm.state.players["team_a_2"]["velocity"] = (0.8, 0.0)
     gsm.transfer_possession(None, "team_a_2")

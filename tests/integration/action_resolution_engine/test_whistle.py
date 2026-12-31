@@ -1,0 +1,162 @@
+"""The referee looks before he whistles: until then play goes on."""
+import math
+
+import pytest
+
+from src.foundation.action import Move, Shoot, Tackle
+from tests.integration.action_resolution_engine.test_physics_3d import _place, build  # noqa: F401
+
+SURE = dict(advantage_enabled=True, whistle_seconds=1.2, tackle_foul_base=1.0, beaten_foul_base=0.0, foul_yellow_share=0.0, foul_red_share=0.0)
+SURROUNDED = dict(team_b_1=(72.0, 31.6), team_b_3=(72.0, 28.4))
+
+
+def _fouled(build, spot=(70.0, 30.0), others=None, seed=7, **sim):  # noqa: F811
+    """team_a attacks to the right; team_b_2 fouls team_a_4 at `spot` in tick 50."""
+    gsm, are, sandbox = build(seed=seed, **{**SURE, **sim})
+    _place(gsm, team_a_4=spot, team_b_2=(spot[0] - 1.0, spot[1]), **(others or {}))
+    gsm.state.players["team_b_2"].update(offensive=20, discipline=1)
+    gsm.transfer_possession(None, "team_a_4")
+    gsm.update_ball_position(spot)
+    sandbox.actions["team_b_2"] = Tackle("team_a_4", force=1.5)
+    record = are.resolve_tick(50, [])
+    assert record["team_b_2"]["result"] == "foul"
+    del sandbox.actions["team_b_2"]
+    return gsm, are, sandbox, record
+
+
+def _decision(are, end=90):
+    """The tick in which the referee decides, and what is recorded then."""
+    for tick in range(51, end):
+        system = are.resolve_tick(tick, []).get("system")
+        if system:
+            return tick, system
+    raise AssertionError("he never decided")
+
+
+def test_play_goes_on_until_he_whistles_and_he_goes_back_to_the_foul(build):  # noqa: F811
+    waits = []
+    for seed in range(12):
+        gsm, are, _, record = _fouled(build, seed=seed, others=SURROUNDED)
+        assert "system" not in record and record["team_b_2"]["whistle"] == "waits"
+        tick, system = _decision(are)
+        assert system["foul"] and system["restart_type"] == "free_kick_foul" and "advantage" not in system
+        assert system["restart_spot"] == pytest.approx((70.0, 30.0), abs=0.8)
+        assert (system["offender_id"], system["victim"], system["offence_tick"]) == ("team_b_2", "team_a_4", 50)
+        waits.append(tick - 50)
+    assert 8 <= min(waits) and max(waits) <= 20 and len(set(waits)) > 3, "not always after the same time"
+
+
+def test_a_brutal_foul_is_whistled_sooner(build):  # noqa: F811
+    def usual(**sim):
+        return sum(_decision(_fouled(build, seed=seed, others=SURROUNDED, **sim)[1])[0] for seed in range(12))
+    assert usual(foul_red_share=1.0) < usual() - 24
+
+
+def test_a_foul_in_the_area_is_a_penalty(build):  # noqa: F811
+    _, are, _, record = _fouled(build, spot=(92.0, 30.0), others=dict(team_b_1=(94.0, 31.6), team_b_3=(94.0, 28.4)))
+    assert "system" not in record
+    _, system = _decision(are)
+    assert system["restart_type"] == "penalty_kick" and system["victim"] == "team_a_4"
+
+
+def test_who_shoots_in_spite_of_the_foul_and_scores_has_scored(build):  # noqa: F811
+    for seed in range(40):
+        gsm, are, sandbox, record = _fouled(build, spot=(97.0, 30.0), seed=seed, whistle_seconds=4.0)
+        if not record["team_b_2"]["kept_his_feet"]:
+            continue
+        gsm.state.players["team_a_4"]["last_action_tick"] = -99
+        sandbox.actions["team_a_4"] = Shoot(angle=0.0, power=18)
+        for tick in range(51, 75):
+            record = are.resolve_tick(tick, [])
+            system = record.get("system", {})
+            if any(r.get("goal_scored") == "team_a" for r in record.values()):
+                assert system.get("advantage") == "came" and "foul" not in system
+                assert are._advantage is None
+                return
+    raise AssertionError("nobody scored")
+
+
+def test_the_others_get_nothing_out_of_it(build):  # noqa: F811
+    gsm, are, sandbox, _ = _fouled(build, whistle_seconds=4.0)
+    if gsm.state.ball["carrier_id"]:
+        gsm.transfer_possession(gsm.state.ball["carrier_id"], None)
+    _place(gsm, team_b_3=(66.0, 34.0))
+    gsm.update_ball_position((66.0, 34.0))
+    gsm.transfer_possession(None, "team_b_3")
+    gsm.state.players["team_b_3"]["last_action_tick"] = -99
+    sandbox.actions["team_b_3"] = Shoot(angle=3.14, power=15)
+    tick, system = _decision(are)
+    assert tick <= 53 and system["foul"] and system["restart_team"] == "team_a"
+
+
+def test_advantage_is_given_when_he_has_looked(build):  # noqa: F811
+    for seed in range(40):
+        gsm, are, sandbox, record = _fouled(build, seed=seed, foul_yellow_share=1.0)
+        if not record["team_b_2"]["kept_his_feet"]:
+            continue
+        _place(gsm, team_b_2=(60.0, 30.0))
+        sandbox.actions["team_a_4"] = Move(1.0, 0.0, 0.7)
+        tick, system = _decision(are)
+        assert system["advantage"] == "played" and system["card_due"] == "yellow" and "restart_type" not in system
+        assert gsm.state.players["team_b_2"].get("yellow_cards", 0) == 0
+        gsm.transfer_possession("team_a_4", "team_b_3")
+        called = are.resolve_tick(tick + 1, [])["system"]
+        assert (called["advantage"], called["card_due"], called["card"]) == ("called_back", "yellow", None)
+        return
+    raise AssertionError("he always went down")
+
+
+def test_he_walks_there_before_he_shows_the_card_and_nobody_plays_until_then(build):  # noqa: F811
+    gsm, are, _, _ = _fouled(build, others=SURROUNDED, foul_yellow_share=1.0)
+    whistle, system = _decision(are)
+    assert system["card"] is None and gsm.state.players["team_b_2"].get("yellow_cards", 0) == 0
+    for tick in range(whistle + 1, whistle + 60):
+        cards = are.resolve_tick(tick, []).get("system", {}).get("cards")
+        if cards:
+            assert cards == [{"player": "team_b_2", "card": "yellow", "sent_off": False, "on": "team_a_4"}]
+            assert 15 <= tick - whistle <= 25 and are.dead_ball() is not None
+            return
+    raise AssertionError("no card")
+
+
+def test_who_was_brought_down_hard_lies_longer(build):  # noqa: F811
+    def lies(**sim):
+        for seed in range(30):
+            gsm, are, _, record = _fouled(build, others=SURROUNDED, seed=seed, **sim)
+            if not record["team_b_2"]["kept_his_feet"]:
+                _decision(are)
+                return are._down["team_a_4"] - 50
+    assert lies() == 35 and lies(foul_yellow_share=1.0) == 65
+
+
+def test_somebody_brings_the_ball_back_and_it_never_jumps(build):  # noqa: F811
+    """After the whistle the ball rolls on; the nearest man fetches it and plays it to the taker."""
+    for seed in range(6):
+        gsm, are, sandbox, _ = _fouled(build, others=SURROUNDED, seed=seed)
+        _place(gsm, team_a_2=(80.0, 44.0), team_a_3=(66.0, 26.0))
+        if gsm.state.ball["carrier_id"]:
+            gsm.transfer_possession(gsm.state.ball["carrier_id"], None)
+        gsm.update_ball_velocity((0.9, 0.7))
+        whistle, _ = _decision(are)
+        before, brought = are.ball_out_of_play()[0], False
+        near = math.dist(before, (70.0, 30.0)) < 2.5
+        for tick in range(whistle + 1, 330):
+            record = are.resolve_tick(tick, [])
+            brought = brought or any(r.get("brings_the_ball") for r in record.values())
+            dead = are.ball_out_of_play()
+            now = dead[0] if dead else gsm.state.ball["position"]
+            assert math.dist(before, now) < 2.2, (seed, tick, before, now)
+            before = now
+            if dead is None:
+                break
+        assert (brought or near) and gsm.state.ball["carrier_id"] is not None
+        assert math.dist(before, (70.0, 30.0)) < 1.2
+
+
+def test_a_second_push_while_he_still_looks_is_part_of_the_first(build):  # noqa: F811
+    """It crashed: the man had not tackled, he had only run into somebody."""
+    gsm, are, _, _ = _fouled(build, others=SURROUNDED, whistle_seconds=3.0, injuries_enabled=True)
+    records = {}
+    are._resolve_foul("team_b_1", "team_a_3", gsm.build_tick_snapshot(), 51, records)
+    assert records == {} and are._advantage["offender"] == "team_b_2"
+    are.resolve_tick(51, [])

@@ -180,7 +180,7 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
+      const ball = scene.watch ? { x: scene.watch[0], y: scene.watch[1], z: 0 } : scene.ball, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
       const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
       const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
@@ -441,13 +441,13 @@ window.Pitch3D = (function () {
       // From high above, the names say more than the shirts.
       const seen = named(scene.players, scene.ball, scene.time || 0, scene.names === "few" && preset === "high" ? "all" : scene.names || "all");
       drawTrail(ctx, scene.trail);
-      drawHeight(ctx, scene.ball);
+      if (!scene.held) drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
         if (p.team !== "official") labelOf(p, seen.get(p.id));
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
-      if (scene.ball.z > 0.6) {
+      if (scene.ball.z > 0.6 && !scene.held) {
         const p = project(scene.ball.x, scene.ball.y, scene.ball.z + 0.11);
         if (p) {
           ctx.font = "600 11px 'JetBrains Mono', monospace";

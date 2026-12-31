@@ -1080,10 +1080,10 @@ if (aKind == ${HAIR}u) {
         for (let a = 3, n = which; a < side.long; a += 8 + 7 * chance(n), n++) {
           if (!far_ || spot.every((c) => Math.abs(a - c) > bench + 1)) somebody(list, put, a, m + 1.6 + 0.8 * chance(n + 0.5), { way: chance(n + 0.2) < 0.75 ? 1 : -1, wear: VEST, one: n });
         }
-        // Ball boys along the touchlines, each with a ball on his knees; motion3d.js has them throw it in from there
+        // Ball boys along the touchlines, each with a ball on his knees; motion3d.js has them throw it in from there. They are to be seen on the side of the camera as well
         if (side.out[1]) for (let a = 7, n = which + 40; a <= Math.max(7, side.long - 1); a += 13, n++) {
-          somebody(list, put, a, m - 0.62, { sits: true, wear: VEST, one: n });
-          lump(list, put, a, m - 1.0, 0.54, 0.76, [0.11, 0.11], [0.11, 0.11], dye(0.85, 0.85, 0.85));
+          somebody(solid, put, a, m - 0.62, { sits: true, wear: VEST, one: n });
+          lump(solid, put, a, m - 1.0, 0.54, 0.76, [0.11, 0.11], [0.11, 0.11], dye(0.85, 0.85, 0.85));
         }
         // Photographers sit in front of the boards beside each goal, in small groups
         if (side.out[0]) for (const s of [-1, 1]) for (let n = 0, a = 6.5; a < side.long / 2 - 5; n++, a += chance(n * s + which) < 0.72 ? 0.95 + 0.3 * chance(n + 3 * s) : 3.2) {

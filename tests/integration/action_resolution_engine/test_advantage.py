@@ -5,7 +5,7 @@ from src.foundation.action import Move, Shoot, Tackle
 from src.foundation.action_resolution_engine import advantage
 from tests.integration.action_resolution_engine.test_physics_3d import _place, build  # noqa: F401
 
-SURE = dict(advantage_enabled=True, tackle_foul_base=1.0, beaten_foul_base=0.0, foul_yellow_share=0.0, foul_red_share=0.0)
+SURE = dict(advantage_enabled=True, whistle_seconds=0.0, tackle_foul_base=1.0, beaten_foul_base=0.0, foul_yellow_share=0.0, foul_red_share=0.0)
 
 
 def _fouled(build, spot=(70.0, 30.0), others=None, victim=None, seed=7, **sim):  # noqa: F811

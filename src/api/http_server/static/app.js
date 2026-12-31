@@ -652,12 +652,13 @@ function _paint3D(tickIdx, fraction, again = false) {
       if (!old.ball_position || old.ball_possession) { trail.length = 0; continue; }
       trail.push([old.ball_position[0], old.ball_position[1], _ballHeight(old) + 0.11]);
     }
+    if (moved.held) trail.length = 0;           // it is in somebody's hands, or another ball
     if (trail.length) trail.push([ball3[0], ball3[1], ball3[2] + 0.11]);
   }
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare,
+    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held,
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
@@ -1715,7 +1716,7 @@ function extractEventRows(allTicksData) {
       // Cards for fouls after which play had gone on, shown now that it has stopped.
       for (const c of details.cards || []) {
         rows.push({ tick: t.tick, team: c.player.slice(0, 6), card: c.card, cardTeam: c.player.slice(0, 6), icon: c.card === "red" ? "🟥" : "🟨",
-          label: _joined(tr("event.late_card", { who: _label(c.player) }), c.sent_off && tr("event.sent_off")), cls: "ev-foul" });
+          label: _joined(c.on ? _joined(tr("event.foul_on", { who: _label(c.player), on: _label(c.on) }), tr(`event.${c.card}_card`)) : tr("event.late_card", { who: _label(c.player) }), c.sent_off && tr("event.sent_off")), cls: "ev-foul" });
       }
       if (details.foul) {
         // Issue #38 (IFAB Law 12): foul → free kick or penalty; cards.
@@ -1924,12 +1925,13 @@ function extractEventRows(allTicksData) {
       }
       // The referee has seen it and lets play go on.
       if (details.advantage === "played") {
-        rows.push({ tick: t.tick, team: details.fouled_player.slice(0, 6), icon: "👐",
-          label: tr("event.advantage", { who: _label(pid), on: _label(details.fouled_player) }), cls: "ev-foul" });
+        const on = details.fouled_player || details.victim;
+        rows.push({ tick: t.tick, team: on.slice(0, 6), icon: "👐",
+          label: tr("event.advantage", { who: _label(details.offender_id || pid), on: _label(on) }), cls: "ev-foul" });
         continue;
       }
-      // A foul has its own row, from the restart that follows it.
-      if (action === "Tackle" && result === "foul" && t.actions.some((o) => o.details?.foul)) continue;
+      // A foul has its own row, from the whistle or the advantage that follows it.
+      if (action === "Tackle" && result === "foul" && (details.whistle || t.actions.some((o) => o.details?.foul))) continue;
       if (action === "Tackle") {
         const how = result === "foul" ? (details.fouled_player ? "event.tackle_foul_on" : "event.tackle_foul")
           : { controlled: "event.tackle_won", blocked: "event.tackle_loose", no_op_carrier_changed: "event.tackle_late", out_of_range: "event.tackle_short" }[result] || "event.tackle";
@@ -2192,12 +2194,12 @@ function _indexStops(ticks) {
     for (const a of actions) {
       const d = a.details || {};
       if (d.advantage === "played") {
-        const team = d.fouled_player.slice(0, 6);
-        _stops.push({ tick: t.tick, team, next: "stop.play_on", what: tr("stop.advantage"), more: tr("stop.foul_on", { on: _playerNames[_occupant(d.fouled_player, t.tick)] || _label(d.fouled_player) }),
-          slot: a.player_id, who: _occupant(a.player_id, t.tick), cards: [], whistle: false, spot: t.ball_position });
+        const on = d.fouled_player || d.victim, by = d.offender_id || a.player_id;
+        _stops.push({ tick: t.tick, team: on.slice(0, 6), next: "stop.play_on", what: tr("stop.advantage"), more: tr("stop.foul_on", { on: _playerNames[_occupant(on, t.tick)] || _label(on) }),
+          slot: by, who: _occupant(by, t.tick), cards: [], whistle: false, spot: t.ball_position });
       }
       for (const c of d.cards || []) {
-        _stops.push({ tick: t.tick, team: c.player.slice(0, 6), next: null, what: tr("stop.earlier_foul"), more: c.sent_off ? tr("stop.sent_off") : "",
+        _stops.push({ tick: t.tick, team: c.player.slice(0, 6), next: null, what: c.on ? tr("stop.foul_on", { on: _playerNames[_occupant(c.on, t.tick)] || _label(c.on) }) : tr("stop.earlier_foul"), more: c.sent_off ? tr("stop.sent_off") : "",
           slot: c.player, who: _occupant(c.player, t.tick), cards: [c.card === "yellow" && "yellow", c.sent_off && "red"].filter(Boolean), sentOff: c.sent_off, whistle: true, spot: t.ball_position });
       }
       const next = RESTART_NAMES[d.restart_type];

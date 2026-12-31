@@ -3,7 +3,7 @@ import math
 
 from tests.integration.test_ball_obeys_physics import KICKS, ticks  # noqa: F401
 
-PLAYED = {"shot_deflection", "goalkeeper_save", "dribble_result", "header", "goal_frame", "in_hands", "knocked", "ball_pickup", "first_time", "ran_out",
+PLAYED = {"brings_the_ball", "lays_the_ball", "new_ball", "shot_deflection", "goalkeeper_save", "dribble_result", "header", "goal_frame", "in_hands", "knocked", "ball_pickup", "first_time", "ran_out",
           "restart_type", "goal_scored", "ball_lost", "offside_offence"}
 
 
