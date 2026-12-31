@@ -1073,7 +1073,8 @@ window.Motion3D = (function () {
       if (!a || !b || !d || c.tick - b.tick !== 1 || (b.actions || []).some((x) => ["Pass", "Shoot", "Clear"].includes(x.action || (x.details || {}).action)) || (high !== undefined && Math.abs(high - z(c)) < 0.025)) return { u: 1, at: here };
       if (high !== undefined && Math.abs(high - z(b)) < 0.025) return { u: 0, at: [...b.ball_position, z(b)] };
       const came = [0, 1].map((n) => b.ball_position[n] - a.ball_position[n]), goes = [0, 1].map((n) => d.ball_position[n] - c.ball_position[n]), dv = came.map((v, n) => v - goes[n]), much = dv[0] ** 2 + dv[1] ** 2;
-      if (much < 0.01 || hypot(...came) > 6 || hypot(...goes) > 6) return { u: 1, at: here };
+      // It lay still, or was put down somewhere else: then it was touched where it had been.
+      if (much < 0.01 || hypot(...came) > 6 || hypot(...goes) > 6) return hypot(...came) < 0.05 && hypot(c.ball_position[0] - b.ball_position[0], c.ball_position[1] - b.ball_position[1]) > 0.3 ? { u: 0, at: [...b.ball_position, z(b)] } : { u: 1, at: here };
       const u = clamp(((c.ball_position[0] - goes[0] - b.ball_position[0]) * dv[0] + (c.ball_position[1] - goes[1] - b.ball_position[1]) * dv[1]) / much, 0, 1);
       const one = came.map((v, n) => b.ball_position[n] + v * u), two = goes.map((v, n) => c.ball_position[n] - v * (1 - u)), fits = hypot(one[0] - two[0], one[1] - two[1]) < 0.5;
       const up = z(b) - z(a) - 0.049, at = one.map((v, n) => (fits ? (v + two[n]) / 2 : mix(b.ball_position[n], c.ball_position[n], u)));
@@ -2931,7 +2932,9 @@ window.Motion3D = (function () {
       }
       // The ball that went out lies where it is until play has gone on.
       const out = real && throws.length ? throws.find((t) => t.old && now >= t.from && now < t.tick + 25) : null, spare = !out ? null : now < out.leaves - 1 ? ball : out.old;
-      return { players, ball: at, held: !!(hold || throwing || lay), spare };       // in somebody's hands, or put there by hand
+      // The camera goes from there to the man who takes it, and not to the ball boy and back.
+      const taker_ = out && now < out.gets + 1 ? players[out.pid] : null, turns_ = taker_ ? ease((now - out.from) / 9) : 0;
+      return { players, ball: at, held: !!(hold || throwing || lay), spare, watch: taker_ && spare ? [mix(spare[0], taker_.x, turns_), mix(spare[1], taker_.y, turns_), 0] : null };       // in somebody's hands, or put there by hand
     }
 
     // Is the ball at a man's feet recorded where it is? Older recordings have it in the middle of him.

@@ -652,12 +652,13 @@ function _paint3D(tickIdx, fraction, again = false) {
       if (!old.ball_position || old.ball_possession) { trail.length = 0; continue; }
       trail.push([old.ball_position[0], old.ball_position[1], _ballHeight(old) + 0.11]);
     }
+    if (moved.held) trail.length = 0;           // it is in somebody's hands, or another ball
     if (trail.length) trail.push([ball3[0], ball3[1], ball3[2] + 0.11]);
   }
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare,
+    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held,
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });

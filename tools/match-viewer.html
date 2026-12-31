@@ -4115,7 +4115,8 @@ window.Motion3D = (function () {
       if (!a || !b || !d || c.tick - b.tick !== 1 || (b.actions || []).some((x) => ["Pass", "Shoot", "Clear"].includes(x.action || (x.details || {}).action)) || (high !== undefined && Math.abs(high - z(c)) < 0.025)) return { u: 1, at: here };
       if (high !== undefined && Math.abs(high - z(b)) < 0.025) return { u: 0, at: [...b.ball_position, z(b)] };
       const came = [0, 1].map((n) => b.ball_position[n] - a.ball_position[n]), goes = [0, 1].map((n) => d.ball_position[n] - c.ball_position[n]), dv = came.map((v, n) => v - goes[n]), much = dv[0] ** 2 + dv[1] ** 2;
-      if (much < 0.01 || hypot(...came) > 6 || hypot(...goes) > 6) return { u: 1, at: here };
+      // It lay still, or was put down somewhere else: then it was touched where it had been.
+      if (much < 0.01 || hypot(...came) > 6 || hypot(...goes) > 6) return hypot(...came) < 0.05 && hypot(c.ball_position[0] - b.ball_position[0], c.ball_position[1] - b.ball_position[1]) > 0.3 ? { u: 0, at: [...b.ball_position, z(b)] } : { u: 1, at: here };
       const u = clamp(((c.ball_position[0] - goes[0] - b.ball_position[0]) * dv[0] + (c.ball_position[1] - goes[1] - b.ball_position[1]) * dv[1]) / much, 0, 1);
       const one = came.map((v, n) => b.ball_position[n] + v * u), two = goes.map((v, n) => c.ball_position[n] - v * (1 - u)), fits = hypot(one[0] - two[0], one[1] - two[1]) < 0.5;
       const up = z(b) - z(a) - 0.049, at = one.map((v, n) => (fits ? (v + two[n]) / 2 : mix(b.ball_position[n], c.ball_position[n], u)));
@@ -5973,7 +5974,9 @@ window.Motion3D = (function () {
       }
       // The ball that went out lies where it is until play has gone on.
       const out = real && throws.length ? throws.find((t) => t.old && now >= t.from && now < t.tick + 25) : null, spare = !out ? null : now < out.leaves - 1 ? ball : out.old;
-      return { players, ball: at, held: !!(hold || throwing || lay), spare };       // in somebody's hands, or put there by hand
+      // The camera goes from there to the man who takes it, and not to the ball boy and back.
+      const taker_ = out && now < out.gets + 1 ? players[out.pid] : null, turns_ = taker_ ? ease((now - out.from) / 9) : 0;
+      return { players, ball: at, held: !!(hold || throwing || lay), spare, watch: taker_ && spare ? [mix(spare[0], taker_.x, turns_), mix(spare[1], taker_.y, turns_), 0] : null };       // in somebody's hands, or put there by hand
     }
 
     // Is the ball at a man's feet recorded where it is? Older recordings have it in the middle of him.
@@ -7069,10 +7072,10 @@ if (aKind == ${HAIR}u) {
         for (let a = 3, n = which; a < side.long; a += 8 + 7 * chance(n), n++) {
           if (!far_ || spot.every((c) => Math.abs(a - c) > bench + 1)) somebody(list, put, a, m + 1.6 + 0.8 * chance(n + 0.5), { way: chance(n + 0.2) < 0.75 ? 1 : -1, wear: VEST, one: n });
         }
-        // Ball boys along the touchlines, each with a ball on his knees; motion3d.js has them throw it in from there
+        // Ball boys along the touchlines, each with a ball on his knees; motion3d.js has them throw it in from there. They are to be seen on the side of the camera as well
         if (side.out[1]) for (let a = 7, n = which + 40; a <= Math.max(7, side.long - 1); a += 13, n++) {
-          somebody(list, put, a, m - 0.62, { sits: true, wear: VEST, one: n });
-          lump(list, put, a, m - 1.0, 0.54, 0.76, [0.11, 0.11], [0.11, 0.11], dye(0.85, 0.85, 0.85));
+          somebody(solid, put, a, m - 0.62, { sits: true, wear: VEST, one: n });
+          lump(solid, put, a, m - 1.0, 0.54, 0.76, [0.11, 0.11], [0.11, 0.11], dye(0.85, 0.85, 0.85));
         }
         // Photographers sit in front of the boards beside each goal, in small groups
         if (side.out[0]) for (const s of [-1, 1]) for (let n = 0, a = 6.5; a < side.long / 2 - 5; n++, a += chance(n * s + which) < 0.72 ? 0.95 + 0.3 * chance(n + 3 * s) : 3.2) {
@@ -7615,7 +7618,7 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const { ball } = scene, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
+      const ball = scene.watch ? { x: scene.watch[0], y: scene.watch[1], z: 0 } : scene.ball, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
       const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
       const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
@@ -7876,13 +7879,13 @@ window.Pitch3D = (function () {
       // From high above, the names say more than the shirts.
       const seen = named(scene.players, scene.ball, scene.time || 0, scene.names === "few" && preset === "high" ? "all" : scene.names || "all");
       drawTrail(ctx, scene.trail);
-      drawHeight(ctx, scene.ball);
+      if (!scene.held) drawHeight(ctx, scene.ball);
       for (const p of [...scene.players].sort((a, b) => toCam(b.x, b.y, 1)[2] - toCam(a.x, a.y, 1)[2])) {
         if (p.team !== "official") labelOf(p, seen.get(p.id));
         if (p.carrier) drawCarrier(ctx, p);
       }
       drawLabels(ctx);
-      if (scene.ball.z > 0.6) {
+      if (scene.ball.z > 0.6 && !scene.held) {
         const p = project(scene.ball.x, scene.ball.y, scene.ball.z + 0.11);
         if (p) {
           ctx.font = "600 11px 'JetBrains Mono', monospace";
@@ -9275,12 +9278,13 @@ function _paint3D(tickIdx, fraction, again = false) {
       if (!old.ball_position || old.ball_possession) { trail.length = 0; continue; }
       trail.push([old.ball_position[0], old.ball_position[1], _ballHeight(old) + 0.11]);
     }
+    if (moved.held) trail.length = 0;           // it is in somebody's hands, or another ball
     if (trail.length) trail.push([ball3[0], ball3[1], ball3[2] + 0.11]);
   }
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare,
+    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held,
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
