@@ -53,7 +53,7 @@ CORNER_EXCLUSION_RADIUS = 9.15
 THROW_IN_EXCLUSION_RADIUS = 2.0
 # Law 15: the thrower has both feet on the touchline or outside. He stands so far behind it, and his hands let the ball go so far in
 # front of it.
-THROW_IN_OUTSIDE, THROW_IN_INSIDE = 0.25, 0.35
+THROW_IN_OUTSIDE, THROW_IN_INSIDE = 0.45, 0.15
 # Law 8: everyone else stays 4 m away from a dropped ball (issue #102).
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
@@ -1210,7 +1210,10 @@ class ActionResolutionEngine:
         fetcher = self._who_fetches_the_ball(snap, moves)
         if fetcher is not None:
             pid, way = fetcher
-            moves[pid] = (Move(dx=way[0], dy=way[1], speed=0.75), "fetches_the_ball")
+            x, y = snap["players"][pid]["position"]
+            # The taker stays there, so he slows down in time; anybody else plays it back at a jog.
+            own = self._restart_walk is not None and pid == self._restart_walk["kicker"]
+            moves[pid] = (self._walk_to(snap["players"][pid], (x + way[0], y + way[1])) if own else Move(dx=way[0], dy=way[1], speed=0.75), "fetches_the_ball")
         if self._restart_walk is not None and (fetcher is None or fetcher[0] != self._restart_walk["kicker"]):
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
@@ -1247,7 +1250,7 @@ class ActionResolutionEngine:
         dead = self.physics.dead_ball()
         # It has to lie there: a ball that still rolls ends up somewhere else.
         return dead is None or self._ball_back is None or (
-            math.dist(dead[0], self._ball_back["spot"]) < 0.5 and math.hypot(*self.physics.dead_ball_motion()) < 0.3)
+            math.dist(dead[0], self._ball_back["spot"]) < 0.2 and math.hypot(*self.physics.dead_ball_motion()) < 0.3)
 
     def _bring_the_ball_back(self, tick: int, records: dict) -> None:
         """Whoever gets to the ball after the whistle plays it to where play goes on, and the taker stops it there."""

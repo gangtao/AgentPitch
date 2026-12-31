@@ -19,7 +19,7 @@ def test_the_thrower_stands_outside_and_steps_in_afterwards(build, line, out):  
         record = are.resolve_tick(tick, [])
         x, y = gsm.state.players[thrower]["position"]
         if record.get(thrower, {}).get("action") == "Pass" and record[thrower]["result"] == "ok":
-            assert 0.1 <= (y - line) * out <= 0.5, (x, y)
+            assert 0.25 <= (y - line) * out <= 0.7, (x, y)
             break
     else:
         raise AssertionError("never thrown")
