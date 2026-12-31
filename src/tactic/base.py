@@ -53,6 +53,7 @@ TAKES_ON = {"WG": 1.0, "WM": 1.0, "AM": 1.0, "ST": 0.8, "FB": 0.75, "WB": 0.8, "
 HASTY = 0.009  # what it is worth to play a ball on at once instead of taking it first
 RISKY = 0.45    # how likely he loses it within a moment with a man right on him
 RUN = 24   # ticks of one run in behind
+SHOULDER_TO_SHOULDER = 0.62      # metres from man to man in a wall
 GAP = 2.4   # how open the way and the gap must be for it, in metres
 # How far up each line stands in attack, own goal to theirs, for the ball at KNOTS: tracking data of real matches
 KNOTS = (0.09, 0.325, 0.5, 0.69, 0.885)
@@ -66,6 +67,7 @@ JOG, STRIDE = 0.36, 0.02      # how they keep their place in the team
 LEAVE = 0.012      # how far a defender leaves his line to stay with a man
 LOOK = [1.0]   # how fast at most while he still looks what happens, or stands ready near the ball
 RUNS = {"seen": -99}      # our free kick into the box: last tick of it, where it is, who attacks which place
+WALL = {"spot": None, "seen": -99, "who": {}}      # the wall against their free kick: for which, last tick of it, who stands where
 GUARD = [-99, None]      # I shut the touchline at their throw-in or free kick: last tick of it, where
 HURRY = 0.34       # how fast they get back into their lines
 GOALSIDE = {"CB": 3.0, "FB": 3.0, "WB": 3.0, "DM": 5.0, "CM": 4.0, "WM": 3.0, "AM": -4.0, "WG": -4.0, "ST": -30.0}   # how far behind the ball they get when we do not have it, in metres
@@ -1156,28 +1158,46 @@ def decide(game_state, player_state, history):
                 best, bs = q, s
         return best
 
-    def wall(spot):
-        """Who stands where in the wall against a free kick at `spot`. Everybody works out the same wall."""
-        offset, away = spot[1] - gy, dist(spot, (own_x, gy))
-        out = {}
-        if away > 42.0:
-            return out
+    def wall_line(spot, goal_x):
+        """(how many, the middle of the wall, which way it runs, half its width) against a free kick at `spot`, for whoever guards the goal at `goal_x`."""
+        offset, away = spot[1] - gy, dist(spot, (goal_x, gy))
         middle = abs(offset) < 0.65 * away
-        size = (5 if middle else 2) if away < 24.0 else (4 if middle else 2) if away < 28.0 else 1
-        dx, dy = own_x - spot[0], gy + (1.8 if offset > 0 else -1.8) - spot[1]       # it covers the near half of the goal
+        size = 0 if away > 42.0 else (5 if middle else 2) if away < 24.0 else (4 if middle else 2) if away < 28.0 else 1
+        dx, dy = goal_x - spot[0], gy + (1.8 if offset > 0 else -1.8) - spot[1]       # it covers the near half of the goal
         m = (dx * dx + dy * dy) ** 0.5
-        if m < 9.5:
-            return out
-        dx, dy = dx / m, dy / m
-        men = [(q, p["position"]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK"]
-        for i in range(size):
-            aside = 0.65 * (i - (size - 1) / 2.0)
-            t = (spot[0] + 9.6 * dx - dy * aside, spot[1] + 9.6 * dy + dx * aside)
-            if men:
-                who = min([(dist(x[1], t), x[0]) for x in men])[1]
-                out[who] = t
-                men = [x for x in men if x[0] != who]
-        return out
+        if m < 9.5 or not size:
+            return 0, spot, (0.0, 1.0), 0.0
+        return size, (spot[0] + 9.6 * dx / m, spot[1] + 9.6 * dy / m), (-dy / m, dx / m), SHOULDER_TO_SHOULDER * (size - 1) / 2.0
+
+    def wall(spot):
+        """Who stands where in the wall against a free kick at `spot`. Everybody works out the same wall, once: then nobody changes places."""
+        if WALL["spot"] == spot and tick - WALL["seen"] < 5 and not [1 for q in WALL["who"] if q not in P]:
+            WALL["seen"] = tick
+            return WALL["who"]
+        size, middle, along, half = wall_line(spot, own_x)
+        men = [(dist(p["position"], middle) + (8.0 if S[min(len(S) - 1, int(q.split("_")[-1]))][0] == "CB" else 0.0) - 0.15 * (p.get("height_cm", 180) - 180), q)
+               for q, p in mates + [(me_id, player_state)] if p["role"] != "GK"]        # the centre-backs have a man each to look after
+        them = [q for _, q in sorted(men)[:size]]
+        # in the order in which they come, so that nobody crosses the way of another
+        them.sort(key=lambda q: ((P[q]["position"][0] - middle[0]) * along[0] + (P[q]["position"][1] - middle[1]) * along[1], q))
+        who = {}
+        for i, q in enumerate(them):
+            aside = SHOULDER_TO_SHOULDER * i - half
+            who[q] = (middle[0] + along[0] * aside, middle[1] + along[1] * aside)
+        WALL.update({"spot": spot, "seen": tick, "who": who})
+        return who
+
+    def beside_the_wall(t, spot, goal_x, room):
+        """`t`, or a place beside the wall when that is within `room` metres of it: attackers have to keep a metre away, and nobody hides behind it."""
+        size, middle, along, half = wall_line(spot, goal_x)
+        if size < 2:
+            return t
+        x, y = t[0] - middle[0], t[1] - middle[1]
+        aside, deep = x * along[0] + y * along[1], abs(x * along[1] - y * along[0])
+        if abs(aside) >= half + room or deep > 4.0:
+            return t
+        step = (half + room) * (1.0 if aside > 0.0 else -1.0) - aside
+        return (t[0] + along[0] * step, t[1] + along[1] * step)
 
     def air(p):
         """How dangerous he is in the air, and how much use against somebody who is."""
@@ -1469,6 +1489,19 @@ def decide(game_state, player_state, history):
             return None
         return go(at(line_ + 0.02, pos[1] + (home[1] - pos[1]) * 0.3), 0.9)
 
+    def shoots_it(spot):
+        """Do we shoot this free kick at goal? Mostly from the middle just outside the box, hardly ever from 30 m, and more often with a man who can.
+
+        In the Premier League of today a fifth of the free kicks in the last third is shot.
+        """
+        man = P.get(kicker) or player_state
+        away, aside = dist(spot, (opp_x, gy)), abs(spot[1] - gy)
+        if adv(spot) < 0.6 or away > 32.0 or away < 15.0:
+            return False
+        good = max(man["shooting"], man.get("skill", 10) - 1.0)
+        likes = 1.15 - 0.09 * max(0.0, away - 21.0) - 0.07 * max(0.0, aside - 5.0) + 0.07 * (good - 15.0)
+        return scatter(int(spot[0] * 131) + int(spot[1] * 7919)) < likes
+
     def into_the_box(spot):
         """Is our free kick at `spot` one for the box? Too far for a shot or from the side, near enough for a ball to the heads."""
         return attacking and adv(spot) > 0.6 and 19.0 < dist(spot, (opp_x, gy)) < 45.0 and abs(spot[1] - cy) < H * 0.47
@@ -1500,7 +1533,8 @@ def decide(game_state, player_state, history):
         if not end and job != "edge":
             # from the outside in, and the late one from behind the others
             deep, across = line_ + (3.0 if job == "late" else 0.0), {"near": 6.5, "middle": 2.0, "far": -3.5, "late": -1.0, "second": -7.0}[job]
-        return (opp_x - d * deep, gy + side_ * across)
+        t = (opp_x - d * deep, gy + side_ * across)
+        return t if end or job == "edge" else beside_the_wall(t, spot, opp_x, 2.2 + {"near": 0.0, "middle": 1.4, "far": 0.4, "late": 2.8, "second": 1.6}[job])
 
     def against_free_kick(spot):
         """Where I stand against a free kick near our goal: in the wall, or in the line in front of the goal with a man each.
@@ -1509,8 +1543,6 @@ def decide(game_state, player_state, history):
         a metre from the man they mark. The line decides who is offside, so nobody stands behind it.
         """
         men = wall(spot)
-        if me_id in men:
-            return men[me_id]
         deep, away = abs(spot[0] - own_x), dist(spot, (own_x, gy))
         row = max(5.0, min(14.5, 3.0 + 0.36 * away, deep - 1.0))
         if away > 36.0 and len([1 for o in opps if o["role"] != "GK" and adv(o["position"]) < 0.21]) < 3:
@@ -1762,7 +1794,12 @@ def decide(game_state, player_state, history):
             return Hold() if luck < 0.12 else Move(dx=0.0, dy=1.0 if luck < 0.56 else -1.0, speed=1.0)
         elif restart["type"] == "free_kick" and idx:
             if dist(restart["spot"], (own_x, gy)) <= 42.0:
-                return stroll(against_free_kick(restart["spot"]), 3.6)
+                place = wall(restart["spot"]).get(me_id)
+                if place is not None:
+                    # Shoulder to shoulder: here every hand's breadth counts.
+                    far = dist(pos, place)
+                    return Hold() if far < 0.12 else Move(dx=(place[0] - pos[0]) / far, dy=(place[1] - pos[1]) / far, speed=min(0.7, 0.05 + 0.16 * far))
+                return stroll(beside_the_wall(against_free_kick(restart["spot"]), restart["spot"], own_x, 2.0), 3.6)
     if restart is not None and restart["type"] == "penalty" and idx and kicker != me_id:
         t = at_penalty(restart["spot"])
         return go(t, min(0.85, 0.3 + 0.1 * dist(pos, t))) if dist(pos, t) > 0.6 else Hold()
@@ -1912,7 +1949,9 @@ def decide(game_state, player_state, history):
                 if s > bs:
                     best, bs = t, s
             return Pass(target_pos=over(best or (opp_x - d * 7.0, gy)), power=18, loft=32.0)
-        elif r < 24 and abs(pos[1] - gy) < 11 and player_state["shooting"] >= 14:
+        elif restart is not None and restart["type"] == "free_kick" and shoots_it(restart["spot"]):
+            if waiting() < patience(26.0) and settled(30.0) < 0.75:
+                return Hold()       # they are still lining up
             # over the wall, away from the keeper
             return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=17, height=1.9, curve=0.4)
         elif adv(pos) > 0.6 and r < 45:
