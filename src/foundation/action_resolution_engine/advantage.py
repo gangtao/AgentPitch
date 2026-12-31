@@ -13,6 +13,8 @@ from typing import Any
 # after 0.8 to 2.0 s, for a penalty after 2.0 s. Serious foul play he stops as soon as he can.
 LOOKS = {"careless": 1.0, "reckless": 1.1, "excessive_force": 0.75}
 LOOKS_IN_THE_AREA = 1.6
+# Nobody whistles sooner than that, in seconds, whatever happens to the ball.
+LEAST_LOOK = 0.8
 # From this many times shorter to as many times longer than usual.
 LOOK_SPREAD = 1.5
 # Seconds from the foul until a man who was brought down is up again when play has stopped. When it goes on he hurries.

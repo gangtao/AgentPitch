@@ -456,6 +456,16 @@ def decide(game_state, player_state, history):
         DEAD[0] = tick
     packed = max(0.0, min(1.0, (110 - tick + THROWN[0]) / 50.0)) * block * min(1.0, ba / 0.35) * max(0.0, min(1.5, 1.8 - T["direct"])) if attacking and THROWN[0] >= 0 else 0.0
     block *= max(0.3, min(1.0, (ba - 0.12) / 0.28))      # near our own goal everybody is always in front of the ball: that is no wall, it is room behind them
+    # We have just won it. If they are caught in front of the ball, or their last line is torn, we go at once: it closes again within seconds.
+    # But when nearly all of them are behind the ball there is nothing to win by hurrying. The next one of them is already coming, our own
+    # men still stand as they defended: first he gives it to somebody who is free and sees the pitch, beside or behind him, and the others
+    # get time to spread out. (In real matches the ball gains 13 m in 4 s against six or fewer, and goes back 2 m against nine or ten.)
+    secure = 0.0
+    if attacking and kicker is None and 0 <= since < 80 and T["won"] <= 0 and ba < 0.75:
+        four_ = sorted([adv(o) for o in opos], reverse=True)[1:4]
+        goalside = len([1 for o in opos if adv(o) > ba])       # with their keeper, unless he is far out
+        torn = len(four_) > 2 and (max([adv(o) for o in opos]) - four_[2]) * W > 14.0
+        secure = max(0.0, min(1.0, (goalside - 7.0) / 2.0)) * min(1.0, (80 - since) / 30.0) * (0.3 if torn else 1.0) * (1.0 - 0.5 * max(0.0, min(1.0, T["direct"] - 0.5)))
     # The ball near their box is worth something because it leads to something. They look for the gap for a while, longer if the
     # coach likes the ball; then somebody has to try it.
     if not attacking or ba < 0.6:
@@ -488,12 +498,13 @@ def decide(game_state, player_state, history):
             # others stop, look, and turn round at a walk; only then they run. How long they look is what the coach decides: who has been told
             # to counter or to regroup is on his way at once, who hunts goes if he is near, who keeps the ball takes his time.
             if attacking:
-                slow_ = 0.25 if T["won"] > 0 and room else 1.6 if T["won"] < 0 else 0.3 if len([1 for o in opos if adv(o) > ba]) < 5 else 0.5 if line in ("ST", "WG", "AM") else 1.0
+                slow_ = 0.25 if T["won"] > 0 and room else 2.2 if secure > 0.4 else 1.6 if T["won"] < 0 else 0.3 if len([1 for o in opos if adv(o) > ba]) < 5 else 0.5 if line in ("ST", "WG", "AM") else 1.0
             else:
                 slow_ = 0.0 if T["lost"] < 0 else 1.0
-            if slow_ and not (coming > 5.0 and rear_ < 7 and not attacking) and (attacking or nearer > 1 and not (all_hunt and far_ < hunting_from) or far_ > 13.0 and not all_hunt):
+            if slow_ and not (coming > 5.0 and rear_ < 7 and not attacking) and (attacking and not (secure > 0.4 and nearer < 4 and far_ < 20.0) or not attacking and nearer > 1 and not (all_hunt and far_ < hunting_from) or not attacking and far_ > 13.0 and not all_hunt):
                 pause = slow_ * (7.0 + 0.3 * min(30.0, far_)) * (1.3 - 0.025 * player_state.get("anticipation", player_state["skill"]))
-                LOOK[0] = max(0.2 if attacking and T["won"] < 0 else 0.26, min(1.0, 0.26 + (since - pause) / (60.0 * slow_)))
+                slowly = 0.2 if attacking and T["won"] < 0 else 0.26 - 0.12 * secure      # nobody runs on before the ball is safe: if it is lost again he would be on the wrong side
+                LOOK[0] = max(slowly, min(1.0, slowly + (since - pause) / ((105.0 if secure > 0.4 else 60.0) * slow_)))
                 if attacking and far_ > 10.0 and slow_ > 0.4:
                     LOOK[0] = min(LOOK[0], (1.9 + 0.7 * min(6.0, max(0.0, -coming)) + 0.08 * max(0.0, (ba - adv(pos)) * W)) / 7.0)
         if not attacking and not danger and not all_hunt and not starts_ and nearer > 1 and tick - THROWN[0] > 50 and not (line in ("DM", "CM", "WM") and adv(pos) > ba - 0.035 and ba < 0.62):
@@ -762,7 +773,9 @@ def decide(game_state, player_state, history):
                 u = prob * (gain * (1.0 - (0.75 - 0.3 * near) * block) + 0.05 * (T["direct"] - 0.5) * block * max(0.0, a1 - ba) + hold * (1.0 + 0.4 * (a1 - ba)) * (1.0 - 0.2 * max(0.0, 1.0 - r / 4.0))) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (1.8 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
                 # Unpressed he does not go back without need, and a set defence is moved from side to side, not to and fro.
-                u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0) * (1.0 - packed))
+                u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0) * (1.0 - packed) * (1.0 - secure))
+                if secure and not (v[0] * d > 0.4 and r > 4.0):       # unless one of ours is on his way into open ground
+                    u += prob * secure * (0.022 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.16 * max(0.0, a1 - ba - 0.02))
                 if packed:
                     # he gets it with his back to their goal and has to turn first, while behind him somebody sees the whole pitch
                     u += prob * packed * ((0.016 * min(1.0, max(0.0, ba - a1) * 12.0) + 0.01 * min(1.0, abs(lead[1] - pos[1]) / 20.0)) * min(1.0, r / 8.0) - 0.04 * min(1.0, max(0.0, a1 - ba) * 10.0))
@@ -2070,7 +2083,7 @@ def decide(game_state, player_state, history):
             gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba) + outward(a1)
             joined = 0.1 + 0.45 * min(2, arriving) if wide_ > 16.0 and a1 > 0.8 else 1.0      # down there he needs somebody to play it to
             gain *= (0.0 if quiet else 1.0 - (0.8 - 0.3 * near) * block + 0.8 * few) * joined if gain > 0.0 else 1.0
-            gain += 0.1 * hurry * (a1 - ba)
+            gain += 0.1 * hurry * (a1 - ba) - 0.1 * secure * max(0.0, a1 - ba)
             if beat is not None:
                 him, mine = beat[1], ((dribbler + player_state["speed"]) / 2.0) ** 2.5
                 duel = mine / (mine + (0.4 * (him["strength"] + him["skill"] + him["positioning"])) ** 2.5)
@@ -3099,7 +3112,7 @@ def decide(game_state, player_state, history):
 
     # How sure is the ball? Just won, or with somebody on top of the man who has it, they stay compact and behind him, for the pass
     # back and in case he loses it. Once it is theirs the whole side goes up: in real matches it stands 12 m higher than without it.
-    sure = max(0.0, min(1.0, (tick - MEM[22] - 8.0) / 30.0)) * (0.5 + 0.5 * max(0.0, min(1.0, (calm - 1.2) / 3.0)))
+    sure = (1.0 - 0.6 * secure) * max(0.0, min(1.0, (tick - MEM[22] - 8.0) / 30.0)) * (0.5 + 0.5 * max(0.0, min(1.0, (calm - 1.2) / 3.0)))
     if line in ("CB", "FB", "WB", "DM", "CM") and ba < 0.85:
         a += 0.015 * sure - 0.05 * (1.0 - sure)
     # His place. While the ball is far away he keeps a little more distance: the line can step up at any moment.

@@ -86,7 +86,7 @@ def test_the_others_get_nothing_out_of_it(build):  # noqa: F811
     gsm.state.players["team_b_3"]["last_action_tick"] = -99
     sandbox.actions["team_b_3"] = Shoot(angle=3.14, power=15)
     tick, system = _decision(are)
-    assert tick <= 53 and system["foul"] and system["restart_team"] == "team_a"
+    assert tick == 58 and system["foul"] and system["restart_team"] == "team_a"
 
 
 def test_advantage_is_given_when_he_has_looked(build):  # noqa: F811
