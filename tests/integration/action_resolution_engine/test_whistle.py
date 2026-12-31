@@ -175,3 +175,45 @@ def test_also_when_the_ball_goes_out_he_needs_his_moment(build):  # noqa: F811
             assert tick == 58 and system["restart_type"] == "free_kick_foul"
             return
     raise AssertionError("no whistle")
+
+
+def _until_the_penalty(are, start, end=330):
+    for tick in range(start, end):
+        record = are.resolve_tick(tick, [])
+        if any(r.get("penalty_kick") for r in record.values()):
+            return tick
+    raise AssertionError("no penalty kick")
+
+
+def _in_the_area(gsm):
+    return {pid for pid, p in gsm.state.players.items() if p["position"][0] > 100.0 - 16.5 and abs(p["position"][1] - 30.0) < 20.0}
+
+
+def _penalty_with(build, seed, at):  # noqa: F811
+    """`at` ticks after the whistle for a penalty: (gsm, are, taker, somebody else of his side, the mark, the tick). He shoots as soon as he may."""
+    gsm, are, sandbox, _ = _fouled(build, spot=(92.0, 30.0), seed=seed, others=dict(team_b_1=(94.0, 31.6), team_b_3=(94.0, 28.4)))
+    whistle, _ = _decision(are)
+    for tick in range(whistle + 1, whistle + at):
+        are.resolve_tick(tick, [])
+    taker = are._penalty["taker"]
+    sandbox.actions[taker] = Shoot(angle=0.0, power=18)
+    return gsm, are, taker, next(pid for pid in ("team_a_1", "team_a_2", "team_a_3") if pid != taker), are._penalty["mark"], whistle + at
+
+
+@pytest.mark.parametrize("at", [62, 66, 70])
+def test_nobody_runs_up_with_the_taker_of_a_penalty(build, at):  # noqa: F811
+    """The ball had come to rest half a metre short of the mark. Another man was sent for it and stood beside the taker at the kick (#444)."""
+    for seed in range(3):
+        gsm, are, taker, mate, mark, tick = _penalty_with(build, seed, at)
+        _place(gsm, **{taker: (mark[0] - 8.6, 30.0), mate: (mark[0] - 8.2, 34.5)})
+        are.physics.new_dead_ball((mark[0] - 0.6, 30.0))
+        are._ball_back = {"spot": mark, "tick": tick - at, "who": None, "comes": True}
+        _until_the_penalty(are, tick)
+        assert _in_the_area(gsm) <= {taker, "team_b_0"}, seed
+
+
+def test_the_penalty_waits_for_whoever_is_still_in_the_area(build):  # noqa: F811
+    gsm, are, taker, late, _, tick = _penalty_with(build, 7, 70)
+    gsm.state.players[late]["position"] = (97.0, 45.0)
+    _until_the_penalty(are, tick)
+    assert _in_the_area(gsm) <= {taker, "team_b_0"}
