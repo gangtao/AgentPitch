@@ -1105,3 +1105,96 @@ def test_who_waits_over_a_placed_ball_stands_behind_it_and_runs_up():
     at = lambda t: math.dist(seen[4 * (t - 24)][:2], (50.0, 30.0))
     assert 0.3 < at(34) < 0.55 and at(50) > 1.5 and at(60) < 0.6
     assert seen[4 * (34 - 24)][2] == 50.0
+
+
+@pytest.mark.parametrize("jump", [0, 61])
+def test_a_ball_above_his_shoulders_is_taken_down_with_the_head(jump):
+    """The engine tells how high he took it. The numbers of the ticks jump at half-time: that changes nothing."""
+    ticks = _alone([0.0] * 50)
+    for n, t in enumerate(ticks):
+        after = n - 30
+        t["player_positions"] = {"team_a_9": [60.0, 30.0], "team_b_4": [90.0, 30.0]}
+        t["ball_position"] = [60.2 - 1.1 * min(0, after) if after < 0 else 60.2 + 0.04 * min(after, 8), 30.1]
+        t["ball_height"] = 2.05 - 0.35 * after - 0.05 * after ** 2 if after < 0 else max(0.0, 2.05 - 0.05 * after - 0.05 * after ** 2)
+        t["ball_possession"] = "team_a" if after >= 0 else None
+        t["tick"] = n + (jump if n >= 5 else 0)
+    ticks[30]["actions"] = [_act("team_a_9", "Move", ball_pickup="success", contact_height=2.05)]
+    rest = [{**t, "tick": 50 + jump + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [0, 1, 2].map((k) => T[i][k] + (T[i + 1][k] - T[i][k]) * u); }" % json.dumps([[*t["ball_position"], t["ball_height"]] for t in ticks])
+    seen = _played(ticks + rest, 20, 40, ball, """(f, bone) => { const brow = bone('team_a_9', 'head', [0.09, 0, 1.69]), b = f.ball;
+        return [Math.hypot(brow[0] - b[0], brow[1] - b[1], brow[2] - b[2] - 0.11), f.players.team_a_9.pose.lift]; }""", step=1 / 6)
+    assert min(gap for gap, _ in seen[57:66]) < 0.24, "metres from his forehead to the middle of the ball, which has a radius of 0.11"
+    assert 0.1 < max(lift for _, lift in seen) < 0.6
+
+
+def test_men_with_nothing_to_do_do_not_stand_alike():
+    """Hands on the hips, folded arms, hanging: every man has his own ways, keeps them a while, and none near the ball."""
+    arms = "(f) => Object.values(f.players).map((p) => p.pose.arms.flatMap((a) => [a.up, a.elbow, a.out || 0, a.inward || 0]))"
+    apart = lambda a, b: max(abs(x - y) for x, y in zip(a, b))
+    def seen(ball):
+        ticks = _alone([0.0] * 400)
+        for t in ticks:
+            t["player_positions"], t["ball_position"] = {f"team_a_{n}": [20.0 + 5 * n, 20.0] for n in range(1, 11)}, list(ball)
+        return _played(ticks, 100, 390, f"() => [{ball[0]}, {ball[1]}, 0]", arms, step=5)
+    men = list(zip(*seen((95.0, 60.0))))
+    alike = sum(apart(a[20], b[20]) < 0.15 for n, a in enumerate(men) for b in men[:n])
+    assert alike <= 20, "pairs of 45"
+    assert sum(max(apart(way[0], w) for w in way) > 0.5 for way in men) >= 5, "nobody stands the same way for half a minute"
+
+
+def test_the_ball_for_a_throw_in_comes_from_a_ball_boy():
+    """In the recording it is out by the boards in one tick and at his feet in the next. The old one stays where it is."""
+    ticks = _alone([0.0] * 60)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [60.0, 0.5], "team_b_4": [66.0, 8.0]}
+        t["ball_position"] = [64.0, -3.5] if n < 20 else [60.0, 0.5] if n <= 45 else [60.0 + 0.6 * (n - 45), 0.5 + 0.9 * (n - 45)]
+        t["ball_height"] = max(0.0, 2.0 + 0.1 * (n - 45) - 0.05 * (n - 45) ** 2) if n >= 45 else 0.0
+        t["ball_possession"] = "team_a" if 20 <= n <= 45 else None
+    ticks[5]["actions"] = [_act("system", "Hold", restart_type="throw_in", kicker_id="team_a_9", restart_spot=[60.0, 0.5], restart_team="team_a")]
+    ticks[45]["actions"] = [_act("team_a_9", "Pass", landing_pos=[66.0, 9.0])]
+    rest = [{**t, "tick": 60 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => { const T = %s; return T[Math.round(t)]; }" % json.dumps([[*t["ball_position"], t["ball_height"]] for t in ticks])
+    seen = _played(ticks + rest, 6, 45.4, ball, """(f, bone) => [f.ball, f.spare || null, f.players.team_a_9.pose.heading, ["footL", "footR"].map((b, i) => bone("team_a_9", b, [0, i ? 0.095 : -0.095, 0.0])[2])]""", step=1 / 6)
+    first = next(n for n, f in enumerate(seen) if f[1])
+    assert seen[first][0][1] < -3.0, "from in front of the boards"
+    assert max(math.dist(a[0], b[0]) for a, b in zip(seen[first:], seen[first + 1:])) < 0.35, "metres in a sixtieth of a second"
+    assert all(f[1] == [64.0, -3.5, 0.0] for f in seen[first:])
+    held = [f for n, f in enumerate(seen) if 6 + n / 6 > 24 and 6 + n / 6 < 45]
+    assert min(f[0][2] for f in held) > 0.8, "in his hands and not on the grass"
+    assert max(f[0][2] for f in held) > 1.9 and max(min(f[3]) for f in held) < 0.05, "over his head, and he stays on the ground"
+
+
+def test_the_ball_boys_sit_where_the_ball_comes_from():
+    motion, scene = SOURCE, FIGURE
+    assert "7 + 13 * n" in motion and "5.2 * Math.max(0.6, Math.min(1, long / 90)) - 1)" in motion
+    assert "let a = 7, n = which + 40; a <= Math.max(7, side.long - 1); a += 13" in scene and "const m = 5.2 * Math.max(0.6, k);" in scene and "k = Math.min(1, W / 90)" in scene
+
+
+@pytest.mark.parametrize("speed", [3.5, 7.0])
+def test_the_foot_that_played_the_ball_stands_where_it_lands(speed):
+    """It is not drawn back over the grass, nor under it, to where it would be without the ball."""
+    ticks = _dribble(speed, every=5)
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [T[i] + (T[i + 1] - T[i]) * u, 30.15, 0]; }" % json.dumps([t["ball_position"][0] for t in ticks])
+    seen = _played(ticks, 10, 60, ball, """(f, bone) => ["L", "R"].map((s, i) => [["foot", -0.05], ["toe", 0.11]].map(([b, x]) => bone("team_a_9", b + s, [x, i ? 0.095 : -0.095, 0.004])))""", step=1 / 6)
+    slides, low = [], 0.0
+    for one, two in zip(seen, seen[1:]):
+        for a, b in zip(one, two):
+            k = 0 if b[0][2] < b[1][2] else 1
+            low = min(low, b[k][2])
+            if a[k][2] < 0.02 and b[k][2] < 0.02:
+                slides.append(math.dist(a[k][:2], b[k][:2]) * 60)
+    slides.sort()
+    assert low > -0.03, "metres under the grass"
+    assert slides[int(0.8 * len(slides))] < 0.9, "metres a second"
+
+
+def test_who_walks_at_another_ones_shoulder_has_a_hand_on_him():
+    ticks = _dribble(1.0, n=70)
+    for t in ticks:
+        x = t["player_positions"]["team_a_9"][0]
+        t["player_positions"]["team_b_4"] = [x - 0.5, 29.65]
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [T[i] + (T[i + 1] - T[i]) * u, 30.15, 0]; }" % json.dumps([t["ball_position"][0] for t in ticks])
+    gaps = _played(ticks, 30, 60, ball, """(f, bone) => { const o = bone("team_a_9", "chest", [0, 0, 1.15]);
+        return Math.min(...["L", "R"].map((s, i) => { const h = bone("team_b_4", "hand" + s, [0.02, i ? 0.185 : -0.185, 0.82]); return Math.hypot(h[0] - o[0], h[1] - o[1], h[2] - o[2]); })); }""")
+    gaps.sort()
+    assert gaps[len(gaps) // 2] < 0.30, "metres from his hand to the middle of the other one's trunk"
