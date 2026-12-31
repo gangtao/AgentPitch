@@ -1529,7 +1529,9 @@ function _addCrew(from) {
     if (!t.ball_position || !men) continue;
     for (const { details: d } of t.actions || []) {
       if (d && d.cards) _crew.call = { tick: t.tick, card: true, offside: false, spot: men[d.cards[0].player] || t.ball_position };
-      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
+      // Who will show a card goes to the man at once, and has it out two seconds later.
+      const due = d && d.foul && _scene.slice(i, i + 45).flatMap((n) => n.actions || []).find((o) => o.details && o.details.cards);
+      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = due ? { tick: t.tick, card: true, offside: false, spot: men[due.details.cards[0].player] || t.ball_position } : { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
     const passed = i ? t.tick - _scene[i - 1].tick : 1, ahead = _scene[i + 12], goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 }, ahead && ahead.tick < t.tick + 20 && ahead.ball_position);      // he reads play a second ahead
     if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call, place: _crew.place });
