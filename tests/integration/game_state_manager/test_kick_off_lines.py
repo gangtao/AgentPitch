@@ -27,5 +27,9 @@ def test_defence_midfield_and_attack_line_up_behind_each_other(tmp_path, shape):
         goal = gsm.state.field[f"{team}_goal_x"]
         depth = {role: [abs(p["position"][0] - goal) for p in players if p["role"] == role] for role in ("DEF", "MID", "FWD")}
         lines = [d for d in depth.values() if d]          # the kicker may be the only one of his line
-        assert all(max(behind) < min(ahead) for behind, ahead in zip(lines, lines[1:]))
+        # The full-backs of the side that kicks off stand further up, and a lone forward stands at the edge of the circle.
+        assert all(sorted(behind)[(len(behind) - 1) // 2] < max(ahead) + 3.0 for behind, ahead in zip(lines, lines[1:]))
         assert max(max(d) for d in lines) < 50.0
+        backs = sorted(p["position"][1] for p in players if p["role"] == "DEF")
+        if team != gsm.state.players[gsm.state.ball["carrier_id"]]["team"] and len(backs) == 4:
+            assert max(b - a for a, b in zip(backs, backs[1:])) < 9.5, "who waits for the kick-off stands together"

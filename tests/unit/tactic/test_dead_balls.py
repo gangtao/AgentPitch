@@ -102,6 +102,12 @@ def test_nobody_in_the_box_is_without_a_marker():
     assert math.dist(places[tall], places["team_b_2"]) < 2.5
 
 
+def test_a_good_header_stands_in_the_middle_of_the_goal_area():
+    """Men who follow men are late: one has the ball in front of him, and the runners have to come through him."""
+    places = _wait("corner_kick", (105.0, 0.0))
+    assert [p for p in _team(places, "team_b").values() if 4.0 < p[0] < 7.0 and -2.5 < p[1] < 1.5]
+
+
 def test_the_coach_chooses_between_men_and_zones():
     count = {how: sum(map(_in_goal_area, _team(_wait("corner_kick", (105.0, 0.0), theirs=f"team: {{corner_defence: {how}}}"), "team_b").values())) for how in ("man_to_man", "mixed", "zonal")}
     assert count["man_to_man"] < count["mixed"] < count["zonal"] and count["zonal"] >= 5, count

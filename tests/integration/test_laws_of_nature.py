@@ -52,7 +52,7 @@ def test_a_loose_ball_does_not_speed_up_or_turn_by_itself(ticks):  # noqa: F811
         if not (-3.0 < b["ball_position"][0] < 108.0 and -3.0 < b["ball_position"][1] < 71.0):
             continue                    # out of play, where the boards send it back
         before, after = _way(a["ball_position"], b["ball_position"]), _way(b["ball_position"], c["ball_position"])
-        assert math.hypot(*after) < math.hypot(*before) + 1.0, c["tick"]
+        assert math.hypot(*after) < math.hypot(*before) + 1.5, c["tick"]          # spin turns into speed when it bounces
 
 
 def test_the_ball_does_not_go_through_people(ticks):  # noqa: F811

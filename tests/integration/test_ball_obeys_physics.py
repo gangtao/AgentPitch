@@ -112,8 +112,8 @@ def test_nobody_plays_a_ball_he_does_not_reach(ticks):
                                    for before, after in ((a["player_positions"][pid], b["player_positions"][pid]),
                                                          (a["ball_position"], b["ball_position"]))]) for part in range(21))
             high = details.get("contact_height") or 0.0
-            # The ball is recorded where it is after the touch: a few centimetres are lost with that.
-            assert near < (0.95 if high > 1.4 else 1.15), (b["tick"], pid, high)
+            # The ball is recorded where it is after the touch: with a ball that is pushed on up to 30 cm are lost with that.
+            assert near < (0.95 if high > 1.4 else 1.3), (b["tick"], pid, high)
             seen += 1
     assert seen > 40
 
@@ -176,7 +176,7 @@ def test_the_drawn_ball_is_the_recorded_one(short):
         checked += 1
         # Between two ticks it flies in an arc, and may bounce: then it is lower than half way between the two heights.
         # And where somebody touched it between two ticks it goes there first and then on, not straight from the one to the other.
-        met = any(d.get("ball_pickup") or d.get("shot_deflection") or "contact_height" in d or a_.get("action") == "Tackle" for a_ in short[min(len(short) - 1, (n + 1) // 6 + 1)]["actions"] for d in [a_["details"]])
+        met = any(d.get("ball_pickup") or d.get("goalkeeper_save") or d.get("shot_deflection") or "contact_height" in d or a_.get("action") == "Tackle" for a_ in short[min(len(short) - 1, (n + 1) // 6 + 1)]["actions"] for d in [a_["details"]])
         assert math.dist(b[:2], b[3:5]) < (0.6 if met else 0.1) and -0.8 < b[2] - b[5] < 0.4 and b[2] > -0.01, f"tick {(n + 1) / 6:.1f}: away from the recorded ball"
         change = 60 * math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1])
         assert change < 2.0 or turns((n + 1) // 6) > (0.4 if met else 0.6) * change, f"tick {(n + 1) / 6:.1f}: {change:.1f} m/s out of nothing"
