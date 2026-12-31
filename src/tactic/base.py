@@ -38,6 +38,7 @@ SEEN = []      # the man on the ball as this player saw him in the last ticks: (
 HASTE = [1.0]  # how fast he runs at most at the moment, unless he has to: 1 = sprint
 FEET = [-9, 0, None, 0]   # the man on the ball: last tick, when to think again, what he does until then (direction, pace, name), how near they were
 SIEGE = [None]   # since when we have had the ball near their box
+CLAIM = [-9]      # when the keeper was last on his way to a high ball
 ROOM = [-99, None]      # when he last took the ball aside to open the way for a shot, and where to
 MOMENT = [-9, 0, 0]   # last tick with the ball, when to think again, what decides chance until then
 CYCLE = 550   # ticks from one attack to the next in a long match
@@ -1487,7 +1488,8 @@ def decide(game_state, player_state, history):
             crowd_ = len([1 for q, p in P.items() if q != me_id and dist(p["position"], (x, y)) < 2.5])
             # Lower than a header it is a race; higher up it is his alone if he gets through.
             sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.11 * crowd_ - 0.05 * max(0.0, abs(x - own_x) - 5.5) + brave + wrong_
-            if sure > 0.25:
+            if sure > (0.2 if tick - CLAIM[0] > 2 else -0.15):       # once on his way he goes on, unless it is no longer his
+                CLAIM[0] = tick
                 return (x, y)
         return None
 
