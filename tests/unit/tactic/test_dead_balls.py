@@ -319,3 +319,29 @@ def test_after_a_throw_in_the_way_out_is_back():
     forward, back = _receives(True)
     assert forward + back > 8
     assert forward < _receives(False)[0]
+
+
+@pytest.mark.parametrize("spot, size", [((84.0, 40.0), 5), ((80.0, 30.0), 4)])
+def test_the_wall_is_a_wall(spot, size):
+    """Shoulder to shoulder in one line, 9.6 m from the ball, between it and the near half of the goal; no attacker within a metre of it (#447)."""
+    places = _wait("free_kick", spot, seconds=7.0)
+    side = 1.0 if spot[1] > 34.0 else -1.0
+    ball = (105.0 - spot[0], (spot[1] - 34.0) * side)
+    wall = [p for p in _team(places, "team_b").values() if 9.2 < math.dist(p, ball) < 10.2 and abs(math.atan2(p[1] - ball[1], ball[0] - p[0]) - math.atan2(1.8 - ball[1], ball[0])) < 0.2]
+    assert len(wall) == size
+    wall.sort(key=lambda p: p[1])
+    gaps = [math.dist(a, b) for a, b in zip(wall, wall[1:])]
+    assert all(0.4 < gap < 0.85 for gap in gaps), gaps
+    assert math.dist(wall[0], wall[-1]) > 0.98 * sum(gaps), "a straight line"
+    assert min(math.dist(a, b) for a in _team(places, "team_a").values() for b in wall) > 1.0
+
+
+def test_a_free_kick_in_front_of_the_box_is_often_shot_and_one_from_far_off_is_not():
+    shots = {}
+    for far, spots in (("near", [(83.0 + 0.13 * k, 31.0 + 0.47 * k) for k in range(12)]), ("far", [(66.0 + 0.13 * k, 31.0 + 0.47 * k) for k in range(12)])):
+        shots[far] = 0
+        for spot in spots:
+            played = []
+            _wait("free_kick", spot, seconds=6.0, played=played)
+            shots[far] += not played        # nothing passed: he has shot
+    assert shots["near"] >= 6 > shots["far"] == 0
