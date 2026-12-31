@@ -1453,13 +1453,16 @@ class ActionResolutionEngine:
             attacker_power *= self.physics.shielding(carrier, defender) * self.physics.hold(carrier, defender) * self.physics.balance(pid)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
-            defender_power = (self._defending(defender) * self._injury_factor(defender)
+            defender_power = ((self._defending(defender) if not self._with_his_hands(defender) else 1.1 * defender.get("save", 10)) * self._injury_factor(defender)
                               * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target) * POKE)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
                 poked = self.physics.poked_out(self.gsm.state.ball["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
+                if not poked and self._with_his_hands(defender):
+                    self.gsm.take_in_hands()        # down at his feet, and he has it
+                    self._hands_since = tick
                 # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
                 self.physics.beat(dribble_target, pid, tick)
                 if poked:
@@ -2641,6 +2644,13 @@ class ActionResolutionEngine:
         kicker = self._last_ball_action_pid
         return kicker is None or kicker == pid or not str(kicker).startswith(player["team"])
 
+    def _with_his_hands(self, player: dict) -> bool:
+        """Is he a keeper in his own box?"""
+        field = getattr(self.gsm.state, "field", None)
+        if player.get("role") != "GK" or not isinstance(field, dict) or "team_a_goal_x" not in field:
+            return False
+        return self._is_in_penalty_area(self.gsm.state.players[player["player_id"]]["position"], player["team"], {"field": field}) is True
+
     def _take_in_hands(self, tick: int, record: dict) -> None:
         self.gsm.take_in_hands()
         self._hands_since = tick
@@ -2738,7 +2748,7 @@ class ActionResolutionEngine:
                              "saved_from": shooter, "push_wide": outcome["push_wide"]}
             else:
                 records[by] = {"shot_deflection": True, "deflected_from": shooter,
-                               "deflected_kick": "Pass"}
+                               "deflected_kick": "Pass", **({"punch": True} if outcome.get("punch") else {})}
         elif event == "goal":
             self._offside_pids_at_pass.clear()
             defending = self._get_defending_team(outcome["position"], snap)
