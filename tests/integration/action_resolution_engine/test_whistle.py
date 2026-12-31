@@ -1,4 +1,6 @@
 """The referee looks before he whistles: until then play goes on."""
+import math
+
 import pytest
 
 from src.foundation.action import Move, Shoot, Tackle
@@ -125,3 +127,27 @@ def test_who_was_brought_down_hard_lies_longer(build):  # noqa: F811
                 _decision(are)
                 return are._down["team_a_4"] - 50
     assert lies() == 35 and lies(foul_yellow_share=1.0) == 65
+
+
+def test_somebody_brings_the_ball_back_and_it_never_jumps(build):  # noqa: F811
+    """After the whistle the ball rolls on; the nearest man fetches it and plays it to the taker."""
+    for seed in range(6):
+        gsm, are, sandbox, _ = _fouled(build, others=SURROUNDED, seed=seed)
+        _place(gsm, team_a_2=(80.0, 44.0), team_a_3=(66.0, 26.0))
+        if gsm.state.ball["carrier_id"]:
+            gsm.transfer_possession(gsm.state.ball["carrier_id"], None)
+        gsm.update_ball_velocity((0.9, 0.7))
+        whistle, _ = _decision(are)
+        before, brought = are.ball_out_of_play()[0], False
+        near = math.dist(before, (70.0, 30.0)) < 2.5
+        for tick in range(whistle + 1, 330):
+            record = are.resolve_tick(tick, [])
+            brought = brought or any(r.get("brings_the_ball") for r in record.values())
+            dead = are.ball_out_of_play()
+            now = dead[0] if dead else gsm.state.ball["position"]
+            assert math.dist(before, now) < 2.2, (seed, tick, before, now)
+            before = now
+            if dead is None:
+                break
+        assert (brought or near) and gsm.state.ball["carrier_id"] is not None
+        assert math.dist(before, (70.0, 30.0)) < 1.2

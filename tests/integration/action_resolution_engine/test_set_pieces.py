@@ -11,6 +11,7 @@ from tests.integration.action_resolution_engine.test_physics_3d import _place, b
 def _award(gsm, are, spot):
     """team_b fouls at `spot`; team_a attacks the goal at x = 100."""
     records = {}
+    gsm.update_ball_position(spot)          # it lies there: nobody has to bring it back
     award = are._resolve_penalty_kick if spot[0] > 84 else are._apply_foul_free_kick
     award("team_b", "team_a", spot, "team_b_3", are.gsm.build_tick_snapshot(), 0, records)
     return records["system"]

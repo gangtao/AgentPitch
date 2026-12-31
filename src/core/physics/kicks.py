@@ -55,6 +55,20 @@ def ground_pass_speed(distance: float, max_speed: float, surface: Surface = GRAS
     return min(max_speed, _ground_speed(_snap(distance), surface))
 
 
+@lru_cache(maxsize=256)
+def _rest_speed(distance: float, surface: Surface) -> float:
+    low, high = 0.5, 25.0
+    for _ in range(12):
+        middle = 0.5 * (low + high)
+        low, high = (low, middle) if _speed_after(middle, distance, surface) > 0.0 else (middle, high)
+    return high
+
+
+def rest_speed(distance: float, surface: Surface = GRASS) -> float:
+    """Launch speed for a ball that rolls just as far as `distance` and stops there."""
+    return _rest_speed(max(0.5, round(distance, 0)), surface)
+
+
 def loft_angle(distance: float) -> float:
     """Natural launch angle (degrees) of a lofted pass over `distance`."""
     return max(20.0, min(36.0, 15.0 + 0.38 * distance))

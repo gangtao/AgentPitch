@@ -871,6 +871,31 @@ class Physics3D:
     def clear_dead_ball(self) -> None:
         self._dead = None
 
+    def dead_ball_motion(self) -> tuple[float, float]:
+        """How the ball that is out of play moves, in m/s."""
+        return (0.0, 0.0) if self._dead is None else (self._dead.vx, self._dead.vy)
+
+    def play_dead_ball(self, spot: tuple[float, float], taker: tuple[float, float]) -> None:
+        """Somebody plays the ball along the ground to where play goes on: to the taker if he is there in time, else so that it comes to rest."""
+        ball = self._dead
+        dx, dy = spot[0] - ball.x, spot[1] - ball.y
+        far = math.hypot(dx, dy) or 1.0
+        speed = kicks.ground_pass_speed(far, 20.0, self._surface)
+        if math.dist(taker, spot) > 1.0 + 0.35 * far:
+            speed = kicks.rest_speed(far, self._surface)
+        ball.vx, ball.vy, ball.vz = dx / far * speed, dy / far * speed, 0.0
+        ball.wx = ball.wy = ball.wz = 0.0
+
+    def new_dead_ball(self, place: tuple[float, float]) -> None:
+        """A ball boy has another one."""
+        self._dead, self._dead_in_net = BallState(place[0], place[1]), False
+
+    def lay_dead_ball(self, spot: tuple[float, float]) -> None:
+        """Whoever takes it stops the ball and rolls it to its place with his foot."""
+        ball = self._dead
+        ball.vx, ball.vy, ball.vz = 2.5 * (spot[0] - ball.x), 2.5 * (spot[1] - ball.y), min(0.0, ball.vz)
+        ball.wx = ball.wy = ball.wz = 0.0
+
     def step_dead_ball(self) -> None:
         """Let a ball that is out of play fly, bounce and roll on for one tick."""
         ball = self._dead

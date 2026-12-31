@@ -57,6 +57,9 @@ RESTART_ARRIVAL_RADIUS = 0.5
 NOT_HIS = 3.8                 # further away than that he was given the ball without having played it
 PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not come by himself and is put there
 RESTART_STUCK_TICKS = 10
+BALL_COMES_TICKS = 40          # so much longer everybody waits for a ball that is on its way back
+NEW_BALL_TICKS = 20            # a ball that has left the pitch is not fetched: by now a ball boy has rolled in another one
+BALL_ROLLS_ON = 8              # ticks after the whistle before somebody bothers to bring the ball back
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
 # Condition (of 100) that an ordinary match costs a player of stamina 14 per second of the reference
@@ -235,6 +238,8 @@ class ActionResolutionEngine:
         self._gathers: str | None = None        # the keeper who is pulling in a ball he has won at a man's feet
         self._dribble_records: dict[str, dict] = {}
         self._last_touching_team: str | None = None
+        # After a whistle: where the ball has to go back to, who fetches it, and whether it is on its way.
+        self._ball_back: dict[str, Any] | None = None
         self._down: dict[str, int] = {}      # who has been brought down, and until which tick
         # Law 5: the foul after which the referee has let play go on and still waits, and the cards
         # he has to show when play stops: (player, card).
@@ -476,6 +481,7 @@ class ActionResolutionEngine:
             action_records[pid].update(tackle_record)
 
         self.physics.step_dead_ball()
+        self._bring_the_ball_back(tick, action_records)
 
         # Merge ball physics records from Phase 7
         for pid, bp_record in ball_physics_records.items():
@@ -1195,10 +1201,74 @@ class ActionResolutionEngine:
             moves.update({pid: (move, "restart_retreat") for pid, move in self._out_of_the_area(snap, self._restart["team"]).items()})
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap, actions))
-        if self._restart_walk is not None:
+        fetcher = self._who_fetches_the_ball(snap, moves)
+        if fetcher is not None:
+            pid, way = fetcher
+            moves[pid] = (Move(dx=way[0], dy=way[1], speed=0.75), "fetches_the_ball")
+        if self._restart_walk is not None and (fetcher is None or fetcher[0] != self._restart_walk["kicker"]):
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
         return moves
+
+    def _who_fetches_the_ball(self, snap: dict, moves: dict) -> tuple[str, tuple[float, float]] | None:
+        """After a whistle the ball lies or rolls somewhere else. The nearest man goes for it: (who, which way)."""
+        back, dead = self._ball_back, self.physics.dead_ball()
+        if back is None or dead is None or self._restart_walk is None or back["comes"] or self._ball_is_back():
+            return None
+        (x, y), _ = dead
+        field = snap["field"]
+        if not (-1.0 < x < field["width"] + 1.0 and -1.0 < y < field["height"] + 1.0):
+            return None                 # there it is somebody else's job
+        vx, vy = self.physics.dead_ball_motion()
+        x, y = x + 0.8 * vx, y + 0.8 * vy
+        kicker = self._restart_walk["kicker"]
+        men = {pid: p for pid, p in snap["players"].items() if pid not in self._down or self._down[pid] <= snap["tick"]}
+        if back["who"] not in men:
+            # Not the taker, he waits for it, unless he is much nearer than everybody else.
+            back["who"] = min(sorted(men), key=lambda pid: math.dist(men[pid]["position"], (x, y)) + (8.0 if pid == kicker else 12.0 if men[pid].get("role") == "GK" else 0.0), default=None)
+        if back["who"] is None:
+            return None
+        px, py = men[back["who"]]["position"]
+        return back["who"], (x - px, y - py)
+
+    def _ball_is_back(self) -> bool:
+        dead = self.physics.dead_ball()
+        return dead is None or self._ball_back is None or math.dist(dead[0], self._ball_back["spot"]) < 0.5
+
+    def _bring_the_ball_back(self, tick: int, records: dict) -> None:
+        """Whoever gets to the ball after the whistle plays it to where play goes on, and the taker stops it there."""
+        back, dead = self._ball_back, self.physics.dead_ball()
+        if back is None or dead is None or self._restart_walk is None:
+            self._ball_back = None if self._restart_walk is None else back
+            return
+        (x, y), z = dead
+        spot, players = back["spot"], self.gsm.state.players
+        left, speed = math.dist((x, y), spot), math.hypot(*self.physics.dead_ball_motion())
+        taker = players[self._restart_walk["kicker"]]["position"]
+        field = self.gsm.state.field
+        if not (-1.0 < x < field["width"] + 1.0 and -1.0 < y < field["height"] + 1.0) and tick - back["tick"] >= NEW_BALL_TICKS and not back["comes"]:
+            edge = -2.5 if spot[1] < field["height"] / 2.0 else field["height"] + 2.5
+            self.physics.new_dead_ball((spot[0], edge))
+            self.physics.play_dead_ball(spot, taker)
+            back["comes"] = True
+            records.setdefault("system", {"action": "Hold", "result": "ok", "tick": tick})["new_ball"] = True
+            return
+        if left < 1.5 and (speed < 2.5 or math.dist(taker, (x, y)) < 1.5):
+            self.physics.lay_dead_ball(spot)
+            back["comes"] = True
+            return
+        if back["comes"]:
+            vx, vy = self.physics.dead_ball_motion()
+            if speed > 0.6 and (spot[0] - x) * vx + (spot[1] - y) * vy > 0.0:
+                return
+            back.update(comes=False, who=None)          # it has gone past him, or did not get there
+        who = back["who"]
+        if tick - back["tick"] < BALL_ROLLS_ON or who is None or z > 0.8 or self._down.get(who, 0) > tick \
+                or math.dist(players[who]["position"], (x, y)) > self.physics.kick_reach(who):
+            return
+        self.physics.play_dead_ball(spot, taker)
+        back["comes"] = True
+        records[who].update(brings_the_ball=True, part="foot")
 
     def _out_of_the_area(self, snap: dict, team: str) -> dict[str, Any]:
         """Law 16: until a goal kick of `team` is in play its opponents are outside the penalty area. They leave it the shortest way."""
@@ -1221,7 +1291,7 @@ class ActionResolutionEngine:
         ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
         kind = (self._restart or {}).get("type")
         steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS and (kind == "penalty" or walk["wait"] > set_pieces.FREE_KICK_TICKS)       # in midfield he just plays it
-        if steps_back and ready - tick > RUN_UP_TICKS:
+        if steps_back and ready - tick > RUN_UP_TICKS and self._ball_is_back():
             side = "team_b" if taker["team"] == "team_a" else "team_a"
             goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
             away = math.dist(goal, spot) or 1.0
@@ -1378,6 +1448,8 @@ class ActionResolutionEngine:
         limit = self._sim_float("restart_walk_max_ticks", 80)
         on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
         overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
+        coming = self._ball_back is not None and self._ball_back["comes"] and not self._ball_is_back() and waited < limit + BALL_COMES_TICKS
+        arrived, overdue = arrived and (self._ball_is_back() or waited >= limit) and not coming, overdue and not coming
         if arrived and waited >= walk.get("wait", 0) - (RUN_UP_TICKS if runs_up else 0) or overdue:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
@@ -2309,6 +2381,7 @@ class ActionResolutionEngine:
         )
 
         self.physics.whistle()
+        self._ball_back = {"spot": restart_spot, "tick": tick, "who": None, "comes": False} if self._live_set_pieces() else None
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
@@ -2467,6 +2540,9 @@ class ActionResolutionEngine:
         # Stage the kick: ball at the mark, and the taker too unless he walks up.
         if not self._live_set_pieces():
             self.gsm.apply_move(taker_id, mark)
+        else:
+            self.physics.whistle()
+            self._ball_back = {"spot": mark, "tick": tick, "who": None, "comes": False}
         self.gsm.update_ball_position(mark)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
@@ -3185,6 +3261,7 @@ class ActionResolutionEngine:
         )
 
         self.physics.whistle()
+        self._ball_back = {"spot": restart_spot, "tick": tick, "who": None, "comes": False} if self._live_set_pieces() else None
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
