@@ -179,3 +179,38 @@ def test_the_drawn_ball_is_the_recorded_one(short):
         change = 60 * math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1])
         assert change < 2.0 or turns((n + 1) // 6) > 0.6 * change, f"tick {(n + 1) / 6:.1f}: {change:.1f} m/s out of nothing"
     assert checked > 0.7 * len(seen)
+
+
+def test_whoever_plays_the_ball_touches_it(short):
+    """A header is a head at the ball and a shot is a foot at the ball: in the picture as well, at every contact of a match."""
+    keys = ("tick", "ball_position", "ball_height", "ball_possession", "player_positions", "actions")
+    met = []
+    for i, t in enumerate(short[25:-2], 25):
+        for a in t["actions"]:
+            d = a["details"]
+            plays = a.get("action") in ("Pass", "Shoot", "Clear") and a.get("result") == "ok"
+            took_in = any(x["details"].get("restart_type") == "throw_in" for u in short[max(0, i - 80):i] for x in u["actions"])
+            part = d.get("part") or ("head" if d.get("header") else "foot" if plays else None)
+            if part in ("foot", "head", "chest", "thigh") and (plays or d.get("ball_pickup") == "success" or d.get("shot_deflection")):
+                met.append([i, a["player_id"], "hand" if plays and took_in and (t.get("ball_height") or 0) > 1.9 and not d.get("header") else part])
+    context = quickjs.Context()
+    context.eval("var window = {};" + MOTION + ";var motion = window.Motion3D.create({tallOf: () => 1.8});")
+    gaps = json.loads(context.eval(f"""(() => {{ const T = {json.dumps([{k: t[k] for k in keys} for t in short])}, met = {json.dumps(met)}, out = met.map(() => 9), S = window.Motion3D, N = new Float32Array(S.BONES.length * 12);
+      const at = (b, v) => {{ const k = S.BONES.indexOf(b) * 12; return [0, 1, 2].map((r) => N[k + r * 4] * v[0] + N[k + r * 4 + 1] * v[1] + N[k + r * 4 + 2] * v[2] + N[k + r * 4 + 3]); }};
+      const RODS = {{ foot: [["foot", -0.05, 0.05, "foot", 0.08, 0.045, 0.045], ["toe", 0.08, 0.045, "toe", 0.16, 0.035, 0.035], ["shin", 0, 0.42, "shin", 0, 0.1, 0.048]], thigh: [["thigh", 0, 0.88, "thigh", 0, 0.54, 0.075], ["shin", 0, 0.5, "shin", 0, 0.42, 0.055]], hand: [["hand", 0.02, 0.86, "hand", 0.02, 0.76, 0.045]] }};
+      const gap = (part, b) => {{ let least = 9;
+        const rod = (p, q, r) => {{ const d = q.map((v, k) => v - p[k]), u = Math.max(0, Math.min(1, d.reduce((s, v, k) => s + v * (b[k] - p[k]), 0) / d.reduce((s, v) => s + v * v, 0))); least = Math.min(least, Math.hypot(...b.map((v, k) => v - p[k] - u * d[k])) - r - 0.11); }};
+        if (part === "head") rod(at("head", [0.01, 0, 1.7]), at("head", [0, 0, 1.63]), 0.1);
+        else if (part === "chest") rod(at("pelvis", [0.01, 0, 0.95]), at("chest", [0.01, 0, 1.38]), 0.13);
+        else for (const [s, y] of [["L", -1], ["R", 1]]) for (const [n, a, z, m, c, w, r] of RODS[part]) rod(at(n + s, [a, y * (part === "hand" ? 0.185 : 0.095), z]), at(m + s, [c, y * (part === "hand" ? 0.185 : 0.095), w]), r);
+        return least; }};
+      for (let i = 0; i < T.length - 1; i++) for (let f = 0; f < 6; f++) {{
+        const t = T[i], u = T[i + 1], w = f / 6, far = Math.hypot(u.ball_position[0] - t.ball_position[0], u.ball_position[1] - t.ball_position[1]) > 6, mix = (a, b) => far ? a : a + (b - a) * w;
+        const p = motion.frame(T, i, w, [0, 1].map((k) => mix(t.ball_position[k], u.ball_position[k])).concat(mix(t.ball_height || 0, u.ball_height || 0)), null);
+        met.forEach(([k, pid, part], n) => {{ const m = p.players[pid]; if (!m || i + w < k - 1.001 || i + w > k + 0.001) return;
+          S.skeleton({{ x: m.x, y: m.y, tall: m.tall, pose: m.pose }}, N); out[n] = Math.min(out[n], gap(part, [p.ball[0], p.ball[1], p.ball[2] + 0.11])); }});
+      }} return JSON.stringify(out); }})()"""))
+    assert len(gaps) > 20
+    worst = max(zip(gaps, met))
+    assert worst[0] < 0.15, f"metres between the {worst[1][2]} of {worst[1][1]} and the ball in tick {short[worst[1][0]]['tick']}"
+    assert sorted(gaps)[int(0.9 * len(gaps))] < 0.05
