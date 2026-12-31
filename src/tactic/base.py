@@ -477,7 +477,7 @@ def decide(game_state, player_state, history):
     if attacking and kicker is None and own_ball and 0.12 < ba < 0.8 and T["won"] <= 0 and not quiet:
         ready_ = len([1 for o in opos if adv(o) > ba]) - 6.0
         with_me = len([1 for q, p in mates if p["role"] != "GK" and q != cid and adv(p["position"]) > ba - 0.02])
-        thin = WAITS * max(0.0, min(1.0, ready_ / 3.0)) * max(0.25, min(1.0, (7.0 - with_me) / 3.0)) * (1.0 - 0.6 * stale) * max(0.2, min(1.0, 1.3 - 0.6 * T["direct"]))
+        thin = WAITS * max(0.0, min(1.0, ready_ / 3.0)) * max(0.1, min(1.0, (6.0 - with_me) / 4.0)) ** 1.5 * (1.0 - 0.6 * stale) * max(0.2, min(1.0, 1.3 - 0.6 * T["direct"]))
     # The ball near their box is worth something because it leads to something. They look for the gap for a while, longer if the
     # coach likes the ball; then somebody has to try it.
     if not attacking or ba < 0.6:
