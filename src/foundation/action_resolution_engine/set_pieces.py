@@ -23,6 +23,14 @@ CARD_TICKS = 80                  # with a card: he walks there, shows it, writes
 MAY_WAIT_TICKS = {"throw_in": 30, "corner_kick": 30, "goal_kick": 45, "free_kick": 15}
 QUIET_THROW_TICKS, QUIET_THROW_FROM = 15, 30.0      # and so much more for a throw-in as many metres from both goal lines
 
+# Substitutions: the board goes up, the man goes off, the other one comes on and takes his place. Half a minute in reality.
+CHANGE_BOARD = 1.5               # seconds until he has seen that it is him
+CHANGE_JOG, CHANGE_WALK = 3.0, 1.8      # m/s: how he goes off, and how a hurt man does
+CHANGE_LONGEST = 9.0             # seconds until he is off at the latest
+CHANGE_SETTLES = 25              # ticks the substitute gets before play goes on
+CHANGE_APART = 1.3               # metres between substitutes who wait side by side
+CHANGE_MEETS = 12.0              # so near to the halfway line he leaves where the other one comes on
+
 PENALTY_TICKS = 80               # everyone leaves the area and lines up along it, the taker walks up; a minute in reality
 CORNER_TICKS = 55                # before a corner: time for everybody to take up a place
 PENALTY_CLEAR_DEPTH = 17.0       # distance from the goal line the others must keep

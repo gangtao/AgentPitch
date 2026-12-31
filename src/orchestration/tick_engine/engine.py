@@ -240,6 +240,7 @@ class TickEngine:
         self._shootout = None
 
         self._subs = self._build_substitution_manager(config, gsm)
+        self._waiting_changes = {}      # who shall come on for whom at the next stoppage
         self._stoppage, self._half_began = None, -10**9
 
         # Publish team rosters into the match log so meta.json includes
@@ -546,6 +547,7 @@ class TickEngine:
         events = []
         for change in self._subs.make(wishes, gsm.state.players, stoppage, free=free, protected=protected):
             incoming = change["incoming"]
+            here = tuple(gsm.state.players[change["slot"]]["position"])
             off_id = gsm.substitute(change["slot"], incoming)
             events.append({
                 "substitution": True,
@@ -554,6 +556,7 @@ class TickEngine:
                 "player_off": off_id,
                 "player_on": incoming["roster_id"],
                 "reason": change["reason"],
+                "from": here,
             })
         return events
 
@@ -565,12 +568,25 @@ class TickEngine:
         if dead is None and str(gsm.get_phase()).upper() == "KICK_OFF":
             dead = (gsm.tick, gsm.state.ball.get("carrier_id"))
         events = []
-        if self._stoppage is not None:
-            awarded, taker = self._stoppage
+        if self._stoppage is not None or dead is not None and self._waiting_changes:
+            awarded, taker = self._stoppage or dead
             free = 0 <= awarded - self._half_began <= 1      # Law 3: half-time costs no window
             wishes = are.substitution_requests if isinstance(are.substitution_requests, dict) else {}
             stay = frozenset({taker, dead and dead[1], gsm.state.ball.get("carrier_id")})
-            events = self._replace_players(gsm, wishes, awarded, free, stay) + self._withdraw_injured(gsm, stay)
+            kick_off = str(gsm.get_phase()).upper() == "KICK_OFF"
+            waits = getattr(are, "can_wait_for_changes", True)
+            if waits or kick_off:
+                changes = self._replace_players(gsm, {**self._waiting_changes, **wishes}, awarded, free, stay)
+                self._waiting_changes = {}
+            else:
+                # The ball is about to be played or has been: they stand at the line until the next stoppage.
+                changes, self._waiting_changes = [], {**self._waiting_changes, **wishes}
+            if waits is True and not kick_off and hasattr(are, "wait_for_changes") and changes:
+                are.wait_for_changes(changes, gsm.tick)
+            else:
+                for change in changes:
+                    del change["from"]
+            events = changes + self._withdraw_injured(gsm, stay)
         self._stoppage = dead
         if self._subs is not None:
             free = dead is not None and 0 <= dead[0] - self._half_began <= 1

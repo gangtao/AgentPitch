@@ -55,7 +55,7 @@ def _play(cfg, code=BASELINE):
 @pytest.fixture(scope="module")
 def played(tmp_path_factory):
     """One finished match shared by the read-only assertions."""
-    return _play(_config(tmp_path_factory.mktemp("subs")))
+    return _play(_config(tmp_path_factory.mktemp("subs"), minutes=3))
 
 
 def _subs(events):
@@ -138,7 +138,7 @@ class TestMatch:
 
     def test_deterministic(self, played, tmp_path):
         a, _ = played
-        b, _ = _play(_config(tmp_path))
+        b, _ = _play(_config(tmp_path, minutes=3))
         assert _subs(a) == _subs(b) and a[-1] == b[-1]
 
     @pytest.mark.parametrize("kwargs", [{"substitutions_enabled": False}, {"bench": ()}])
@@ -205,3 +205,19 @@ class TestConfig:
     def test_bench_size_is_limited(self):
         with pytest.raises(ValidationError):
             _team("team_a", bench=("DEF",) * 16)
+def test_play_waits_until_the_change_is_made(played):
+    """The man goes off, then the other one comes on, then the ball is played: it used to be a line in the log only."""
+    events, _ = played
+    seen = 0
+    for i, t in enumerate(events):
+        for a in t["actions"]:
+            d = a["details"]
+            if not d.get("substitution") or "on_tick" not in d:
+                continue
+            seen += 1
+            assert d["off_tick"] <= d["on_tick"] and 15 <= d["on_tick"] - t["tick"] <= 90
+            meanwhile = [e for e in events[i:] if e["tick"] < d["on_tick"]]
+            assert not any(e["ball_possession"] and x["action"] in ("Pass", "Shoot") and x["result"] == "ok" for e in meanwhile[1:] for x in e["actions"])
+            spots = [e["player_positions"][d["slot"]] for e in meanwhile if d["slot"] in e["player_positions"]]
+            assert all(abs(x - 50.0) < 6.0 and min(y, 60.0 - y) < 1.5 for x, y in spots), spots[:3]
+    assert seen
