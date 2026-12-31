@@ -2703,7 +2703,8 @@ def decide(game_state, player_state, history):
                 todo.append((9.0, "cover", (cp[0] + (own_x - cp[0]) / m * deep_, cp[1] + (gy - cp[1]) / m * deep_)))
                 if crossing:
                     # Who has nobody to look after stands where a cross goes: at the near post, or in the middle in front of the keeper.
-                    todo += [(0.075, k, t) for k, t in crossing]
+                    # If one of them waits there, whoever marks him is there as well: a second man would only be missing elsewhere.
+                    todo += [(0.075, k, t) for k, t in crossing if not [1 for o in opps if o["player_id"] != cid and dist(o["position"], t) < 3.5]]
             for o in opps:
                 t = (o["position"][0] + 8.0 * o["velocity"][0], o["position"][1] + 8.0 * o["velocity"][1])
                 if o["role"] != "GK" and o["player_id"] != cid and adv(t) < ba + 0.15:
@@ -2711,7 +2712,7 @@ def decide(game_state, player_state, history):
                     todo.append((hurts(t) * near_, o["player_id"], t))
             out = {}
             for worth, k, t in sorted(todo, reverse=True):
-                best, bs = None, 13.0 if adv(t) > 0.17 else 18.0
+                best, bs = None, 13.0 if dist(t, (own_x, gy)) > 25.0 else 18.0       # within shooting distance nobody is left to himself
                 for q in men:
                     if q in out:
                         continue
@@ -2978,6 +2979,8 @@ def decide(game_state, player_state, history):
                 comes *= 0.35 if back_line else 0.15       # he is offside, as long as nobody goes back to him
             if adv(t) < 0.17 and abs(t[1] - gy) < 20.0:
                 comes = max(comes, 0.45)        # in front of the goal everybody has his man, wherever the ball is
+            elif whose == o["player_id"] and ba < 0.35 and dist(t, (own_x, gy)) < 25.0:
+                comes = max(comes, 0.6)     # and at the edge of the area too: from there he shoots
             if T["man"] and (dist(o["position"], pos) < 14.0 or MEM[31] == o["player_id"]):
                 comes = max(comes, (0.8 if MEM[31] == o["player_id"] else 0.5) * T["man"])         # told to follow a man: he stays his, wherever the ball is
             runs = -v[0] * d > 0.4 and dist(o["position"], pos) < 6.0        # he starts, and I am with him: I go along
@@ -2994,7 +2997,9 @@ def decide(game_state, player_state, history):
             if back_line and T["man"] == 0.0 and adv(t) > 0.17 and not thrown:
                 # The opponent decides how far to the side he stands, the line how deep. He leaves it for a man who has started, or who can
                 # have the ball at his feet in a moment.
-                high = a + (max(0.0, min(1.0, (17.0 - way) / 7.0)) * max(0.0, min(0.09, adv(spot) - a)) if whose == o["player_id"] else 0.0)
+                # Within shooting distance he does not wait for that: the ball needs a second to come, and then it is too late to step out.
+                near_ball = max(0.0, min(1.0, (17.0 - way) / 7.0), min(1.0, (27.0 - dist(t, (own_x, gy))) / 5.0) * min(1.0, (32.0 - way) / 7.0))
+                high = a + (near_ball * max(0.0, min(0.09, adv(spot) - a)) if whose == o["player_id"] else 0.0)
                 spot = at(max(a - (0.05 if runs else 0.008), min(high, adv(spot))), spot[1])
             if not back_line and adv(spot) < behind_us - 0.015 and not (runs and MEM[31] == o["player_id"]):
                 worth *= 0.12       # who runs behind the back line is theirs: he hands him over
@@ -3006,8 +3011,11 @@ def decide(game_state, player_state, history):
         # His own part of the work, and what he sees besides: the danger that the others have in hand counts for nothing.
         open_ = {}
         taken = [x for q, x in SHARE["who"].items() if q != me_id and x is not None]
+        idle = [p["position"] for q, p in mates if p["role"] != "GK" and SHARE["who"].get(q) is None] if whose is None else []
         for k in sorted(jobs, key=lambda k: -jobs[k][0])[:2 + wise // 3]:
-            open_[k] = jobs[k][0] * (1.0 if k == whose else 0.04 if k in taken else 0.35 if adv(jobs[k][1]) < 0.17 else 0.08)
+            # What nobody has been given is for the nearest of those who have nothing to do. If all of them went, they would stand in a heap.
+            next_ = whose is None and adv(jobs[k][1]) < 0.17 and not [1 for m in idle if dist(m, jobs[k][1]) < dist(pos, jobs[k][1]) - 0.5]
+            open_[k] = jobs[k][0] * (1.0 if k == whose else 0.04 if k in taken else 0.35 if next_ else 0.08)
         if whose in jobs and whose not in open_:
             open_[whose] = jobs[whose][0] * 0.7      # he sees him late
         # How much his place in the team counts against that: more for those further forward, less for a side that marks its men.
