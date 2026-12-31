@@ -1168,3 +1168,33 @@ def test_the_ball_boys_sit_where_the_ball_comes_from():
     motion, scene = SOURCE, FIGURE
     assert "7 + 13 * n" in motion and "5.2 * Math.max(0.6, Math.min(1, long / 90)) - 1)" in motion
     assert "let a = 7, n = which + 40; a <= Math.max(7, side.long - 1); a += 13" in scene and "const m = 5.2 * Math.max(0.6, k);" in scene and "k = Math.min(1, W / 90)" in scene
+
+
+@pytest.mark.parametrize("speed", [3.5, 7.0])
+def test_the_foot_that_played_the_ball_stands_where_it_lands(speed):
+    """It is not drawn back over the grass, nor under it, to where it would be without the ball."""
+    ticks = _dribble(speed, every=5)
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [T[i] + (T[i + 1] - T[i]) * u, 30.15, 0]; }" % json.dumps([t["ball_position"][0] for t in ticks])
+    seen = _played(ticks, 10, 60, ball, """(f, bone) => ["L", "R"].map((s, i) => [["foot", -0.05], ["toe", 0.11]].map(([b, x]) => bone("team_a_9", b + s, [x, i ? 0.095 : -0.095, 0.004])))""", step=1 / 6)
+    slides, low = [], 0.0
+    for one, two in zip(seen, seen[1:]):
+        for a, b in zip(one, two):
+            k = 0 if b[0][2] < b[1][2] else 1
+            low = min(low, b[k][2])
+            if a[k][2] < 0.02 and b[k][2] < 0.02:
+                slides.append(math.dist(a[k][:2], b[k][:2]) * 60)
+    slides.sort()
+    assert low > -0.03, "metres under the grass"
+    assert slides[int(0.8 * len(slides))] < 0.9, "metres a second"
+
+
+def test_who_walks_at_another_ones_shoulder_has_a_hand_on_him():
+    ticks = _dribble(1.0, n=70)
+    for t in ticks:
+        x = t["player_positions"]["team_a_9"][0]
+        t["player_positions"]["team_b_4"] = [x - 0.5, 29.65]
+    ball = "(t) => { const T = %s, i = Math.floor(t), u = t - i; return [T[i] + (T[i + 1] - T[i]) * u, 30.15, 0]; }" % json.dumps([t["ball_position"][0] for t in ticks])
+    gaps = _played(ticks, 30, 60, ball, """(f, bone) => { const o = bone("team_a_9", "chest", [0, 0, 1.15]);
+        return Math.min(...["L", "R"].map((s, i) => { const h = bone("team_b_4", "hand" + s, [0.02, i ? 0.185 : -0.185, 0.82]); return Math.hypot(h[0] - o[0], h[1] - o[1], h[2] - o[2]); })); }""")
+    gaps.sort()
+    assert gaps[len(gaps) // 2] < 0.30, "metres from his hand to the middle of the other one's trunk"
