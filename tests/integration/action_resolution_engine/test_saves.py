@@ -126,3 +126,29 @@ def test_what_he_cannot_hold_he_pushes_to_the_side(build):  # noqa: F811
                 n, wide = n + 1, wide + (abs(vy) > 0.6 * abs(vx) and vy > 0)
         return 1.0 - wide / max(1, n)
     assert in_front(18) < 0.4 and in_front(18) < in_front(6)
+
+
+def test_a_keeper_takes_it_off_a_mans_feet_and_pulls_it_in(build):  # noqa: F811
+    """The ball comes to his arms, it does not jump there."""
+    import math
+    from src.core.physics import dribble
+    from src.foundation.action import Move
+    won = 0
+    for seed in range(60):
+        gsm, are, sandbox = build(seed, fouls_enabled=False, heavy_touch_rate=0.0)
+        width, middle = gsm.state.field_width, gsm.state.field_height / 2.0
+        _place(gsm, team_a_4=(width - 8.0, middle), team_b_0=(width - 5.0, middle))
+        gsm.state.players["team_a_4"]["velocity"] = (0.4, 0.0)
+        gsm.transfer_possession(None, "team_a_4")
+        gsm.update_ball_position((width - 7.0, middle))
+        are.physics._feet = dribble.Feet("team_a_4", 5.0, 0.0, since=0.0)
+        sandbox.actions = {"team_a_4": Move(1.0, 0.0, 0.5), "team_b_0": Move(-1.0, 0.0, 1.0)}
+        places = [gsm.state.ball["position"]]
+        for tick in range(50, 60):
+            are.resolve_tick(tick, [])
+            places.append(gsm.state.ball["position"])
+            if gsm.state.ball.get("in_hands"):
+                won += 1
+                assert max(math.dist(a, b) for a, b in zip(places, places[1:])) < 1.35
+                break
+    assert won > 15
