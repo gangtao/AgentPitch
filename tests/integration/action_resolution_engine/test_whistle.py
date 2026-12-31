@@ -160,3 +160,18 @@ def test_a_second_push_while_he_still_looks_is_part_of_the_first(build):  # noqa
     are._resolve_foul("team_b_1", "team_a_3", gsm.build_tick_snapshot(), 51, records)
     assert records == {} and are._advantage["offender"] == "team_b_2"
     are.resolve_tick(51, [])
+
+
+def test_also_when_the_ball_goes_out_he_needs_his_moment(build):  # noqa: F811
+    """He whistled a tenth of a second after the foul when the ball crossed the line."""
+    gsm, are, _, _ = _fouled(build, spot=(70.0, 1.0), whistle_seconds=4.0)
+    if gsm.state.ball["carrier_id"]:
+        gsm.transfer_possession(gsm.state.ball["carrier_id"], None)
+    gsm.update_ball_position((74.0, 0.3))
+    gsm.update_ball_velocity((0.0, -1.0))
+    for tick in range(51, 70):
+        system = are.resolve_tick(tick, []).get("system", {})
+        if system.get("foul"):
+            assert tick == 58 and system["restart_type"] == "free_kick_foul"
+            return
+    raise AssertionError("no whistle")
