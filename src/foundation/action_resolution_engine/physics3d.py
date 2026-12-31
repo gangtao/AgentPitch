@@ -85,17 +85,17 @@ DEFAULT_SHOT_HEIGHT = 0.9
 SHOT_TRAP_SHARE = 0.2            # stopping a shot dead is much rarer than blocking it
 SHOT_HEIGHT_SPREAD = 0.25        # rad at zero skill, before the spread exponent
 
-# Goalkeeper: reaction (s), dive speed (m/s), reach of a full stretch (m).
-KEEPER_REACTION = 0.30          # for an ordinary one; a point of his rating is worth this much:
-KEEPER_QUICKER = 0.01
-KEEPER_DIVE_SPEED = 2.8
-KEEPER_DIVE_PER_POINT = 0.165
+# Goalkeeper: how soon he moves, and how fast he gets how far: his arms and his dive are in src/core/physics/reach.py.
+KEEPER_REACTION = 0.22          # from the kick to his first movement, for an ordinary one: he sees it coming. A point of his rating is worth this much:
+KEEPER_QUICKER = 0.006
+KEEPER_DIVE_TAKES = 0.70         # seconds until he is stretched out in the air, and what a point of rating takes off that
+KEEPER_SPRING = 0.012
 KEEPER_ORDINARY = 14.0
 # Who still runs when the ball is struck has to stop first, and to turn round if he is going the wrong way (s for every m/s).
 KEEPER_NOT_SET = 0.02
 KEEPER_WRONG_FOOTED = 0.05
-# One who has come out to the shooter and stands makes himself big: so much more he covers right in front of him (m).
-KEEPER_SPREADS = 0.9
+# One who has come out this near (m) to the shooter and stands has made himself big: arms and legs are out before the kick.
+KEEPER_SPREADS = 9.0
 # Share of the help for short matches that is taken off the keeper, as a power; none of it for a ball that comes at his body.
 KEEPER_GIVES = 0.4
 # In his box he takes the ball off a man's feet with his hands: they reach so much further than a foot (m).
@@ -103,9 +103,8 @@ KEEPER_HANDS = 0.5
 # A high ball in a crowd he punches away: from so near (m) others are in his way.
 PUNCH_ROOM = 1.4
 KEEPER_FULL_VIEW = 0.25          # seconds after his reaction in which pace still surprises him
-KEEPER_BODY_REACH = 0.8
-KEEPER_FULL_STRETCH = 3.0        # for a keeper of KEEPER_HEIGHT
-KEEPER_HEIGHT = 1.88
+KEEPER_FULL_STRETCH = 3.0        # nobody gets further than this (m)
+KEEPER_SURE = 0.6                # so much (m) to spare and he has both hands behind it; at his fingertips it is luck
 
 HEADER_SHOT_RANGE = 13.0
 # How much further a header goes astray with an opponent at his shoulder, or at the very limit of his reach.
@@ -893,6 +892,33 @@ class Physics3D:
     def clear_dead_ball(self) -> None:
         self._dead = None
 
+    def dead_ball_motion(self) -> tuple[float, float]:
+        """How the ball that is out of play moves, in m/s."""
+        return (0.0, 0.0) if self._dead is None else (self._dead.vx, self._dead.vy)
+
+    def play_dead_ball(self, spot: tuple[float, float], taker: tuple[float, float]) -> None:
+        """Somebody plays the ball along the ground to where play goes on: to the taker if he is there in time, else so that it comes to rest."""
+        ball = self._dead
+        dx, dy = spot[0] - ball.x, spot[1] - ball.y
+        far = math.hypot(dx, dy) or 1.0
+        speed = kicks.ground_pass_speed(far, 20.0, self._surface)
+        if math.dist(taker, spot) > 1.0 + 0.35 * far:
+            speed = kicks.rest_speed(far, self._surface)
+        ball.vx, ball.vy, ball.vz = dx / far * speed, dy / far * speed, 0.0
+        ball.wx = ball.wy = ball.wz = 0.0
+
+    def new_dead_ball(self, place: tuple[float, float]) -> None:
+        """A ball boy has another one."""
+        self._dead, self._dead_in_net = BallState(place[0], place[1]), False
+
+    def lay_dead_ball(self, spot: tuple[float, float]) -> None:
+        """Whoever takes it stops the ball and rolls it to its place with his foot."""
+        ball = self._dead
+        dx, dy = spot[0] - ball.x, spot[1] - ball.y
+        speed = min(2.5, 1.5 / (math.hypot(dx, dy) or 1.0))
+        ball.vx, ball.vy, ball.vz = speed * dx, speed * dy, min(0.0, ball.vz)
+        ball.wx = ball.wy = ball.wz = 0.0
+
     def step_dead_ball(self) -> None:
         """Let a ball that is out of play fly, bounce and roll on for one tick."""
         ball = self._dead
@@ -1273,7 +1299,9 @@ class Physics3D:
         rating = (player["save"] if player["role"] == "GK" else player["heading"])
         speed = ball.speed * self._dt
         clean = rating / (rating + 2.5 * speed * speed)
-        if self._draw(tick, pid, "aerial_contact") >= 0.35 + 0.65 * clean:
+        # A header is a matter of timing; two hands seldom miss a ball that they get to.
+        sure = 0.7 if player["role"] == "GK" else 0.35
+        if self._draw(tick, pid, "aerial_contact") >= sure + (1.0 - sure) * clean:
             return None
         if player["role"] == "GK":
             return self._punch(ball, pid, player, on_pitch, tick) or {"event": "controlled", "by": pid, "ball": ball.copy()}
@@ -1447,23 +1475,21 @@ class Physics3D:
         late = min(0.25, KEEPER_NOT_SET * math.hypot(vx, vy) + KEEPER_WRONG_FOOTED * wrong)
         reaction = KEEPER_REACTION - KEEPER_QUICKER * (rating - KEEPER_ORDINARY)
         elapsed = max(0.0, (tick - self._touch_tick) * self._dt - reaction - late - 0.5 * self._surprise)
-        stretch = KEEPER_FULL_STRETCH * player["height_cm"] / 100.0 / KEEPER_HEIGHT
-        reach = min(stretch,
-                    KEEPER_BODY_REACH + KEEPER_SPREADS * max(0.0, 1.0 - away_from / 8.0) * max(0.0, 1.0 - math.hypot(vx, vy) / 3.0)
-                    + elapsed * (KEEPER_DIVE_SPEED + KEEPER_DIVE_PER_POINT * rating))
-        # Hands start at waist height; high and very low balls take longer.
-        needed = math.hypot(math.hypot(ball.x - kx, ball.y - ky), max(0.0, abs(ball.z - 0.9) - 0.3))
-        margin = reach - needed
+        height, middle = player["height_cm"] / 100.0, ball.z + BALL_RADIUS
+        big = max(0.0, 1.0 - away_from / KEEPER_SPREADS) * max(0.0, 1.0 - math.hypot(vx, vy) / 3.0)
+        reach = limbs.save(height, middle, body.jump_height(player["jumping"]), elapsed,
+                           KEEPER_DIVE_TAKES - KEEPER_SPRING * (rating - KEEPER_ORDINARY), big)
+        margin = reach - gap
         pace = ball.speed / 10.0
-        chance = (1.0 / (1.0 + math.exp(-2.6 * margin))) * rating / (
-            rating + self.save_difficulty(pace) * self.surprise(elapsed))
+        chance = 0.0
+        if margin >= 0.0:           # what his hands do not get to is no save, however lucky he is
+            clean = min(1.0, 0.65 + 0.025 * rating)          # a poor one drops or misjudges a ball he has his hands at
+            chance = clean * (0.6 + 0.4 * min(1.0, margin / KEEPER_SURE)) * rating / (rating + self.save_difficulty(pace) * self.surprise(elapsed))
         if self._penalty is None:
             # He saves as a real one does. In a short match he gives a little of what he would have to stretch for; a ball
             # that comes at him he has in every match.
-            easier = max(0.1, self.are._finishing()) ** (KEEPER_GIVES * max(0.0, min(1.0, needed - 0.5)))
+            easier = max(0.1, self.are._finishing()) ** (KEEPER_GIVES * max(0.0, min(1.0, gap - 0.5)))
             chance = chance / (chance + (1.0 - chance) * easier)
-        if ball.z > self._reach(player) or needed > stretch + 0.3:
-            chance = 0.0
         if self._penalty == "saved":
             chance = 1.0
         draw = self._draw(tick, keeper, "goalkeeper_save")

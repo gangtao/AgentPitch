@@ -16,13 +16,14 @@ SET_PIECE_TICKS = 75
 # everybody walks back to his side of the ball: without this time the forwards still stand behind the defenders.
 FREE_KICK_TICKS = 45
 GOAL_KICK_TICKS = 50
-# After a foul away from the goal the taker may play it as soon as he is there. How long he waits for his men is up to him, within that time.
-QUICK_FREE_KICK_TICKS = 20
+# After a foul away from the goal the ball has to be brought back, the fouled man gets up, and everybody walks to his place.
+QUICK_FREE_KICK_TICKS = 45
+CARD_TICKS = 80                  # with a card: he walks there, shows it, writes it down, and the offender goes
 # So much longer than at other restarts the taker may wait until his men are there (real corners take 29 s, goal kicks 25, throw-ins 9).
 MAY_WAIT_TICKS = {"throw_in": 30, "corner_kick": 30, "goal_kick": 45, "free_kick": 15}
 QUIET_THROW_TICKS, QUIET_THROW_FROM = 15, 30.0      # and so much more for a throw-in as many metres from both goal lines
 
-PENALTY_TICKS = 70               # everyone leaves the area and lines up along it, the taker walks up; a minute in reality
+PENALTY_TICKS = 80               # everyone leaves the area and lines up along it, the taker walks up; a minute in reality
 CORNER_TICKS = 55                # before a corner: time for everybody to take up a place
 PENALTY_CLEAR_DEPTH = 17.0       # distance from the goal line the others must keep
 PENALTY_SPEED = 24.0             # m/s

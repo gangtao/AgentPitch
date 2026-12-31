@@ -85,6 +85,7 @@ Controls how the goalkeeper interacts with shots and how the ball behaves on def
 |-------|---------|-------------|
 | Offside | `on` | IFAB Law 11: a free kick when an offside player plays a pass. |
 | Fouls and Cards | `on` | Challenges can be fouls: free kick, penalty, yellow or red card. |
+| Time to the Whistle | `1.2` | Seconds the referee usually looks at a foul before he whistles or lets play go on. Until then the ball is in play. `0` whistles at once. |
 | Foul per Tackle | `0.13` | Chance that an ordinary tackle is a foul, for a player with `offensive` 10 and usual force. It grows in proportion to that rating and to the square of the `force` his strategy chooses, and it is up to three times as high from behind and at speed, and less than half from the front. |
 | Foul when Dribbled Past | `0.14` | Chance that a defender who tackled and was dribbled past brings the carrier down; it depends on the challenge in the same way. One who did not tackle hardly ever does. |
 | Yellow Card Share | `0.18` | Share of fouls that bring a yellow card. |

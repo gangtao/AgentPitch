@@ -27,6 +27,9 @@ LEAN_IN_THE_AIR = math.radians(18.0)    # off the ground there is nothing to pus
 LEAN_CHEST = math.radians(12.0)
 CHEST_DEPTH = 0.12          # metres from the middle of the trunk to the breastbone
 BROW_DEPTH = 0.10           # ... and from the neck line to the forehead
+AT_REST = 0.32              # metres from the middle of a keeper to his gloves while he waits
+ARMS_TAKE = 0.15            # seconds until they are stretched out
+DIVE = 1.0                  # a step and the push-off carry him as far as he is tall
 BROW_TOP, BROW_LOW = 0.12, 0.10     # how much higher or lower than his forehead the middle of a ball may be that he heads
 
 
@@ -78,6 +81,21 @@ def hands(height: float, z: float, jump: float) -> float:
     low, high = (SHOULDER - 0.45) * height, SHOULDER * height + jump
     up = z - max(low, min(high, z))         # what bending his knees or jumping leaves over
     return math.sqrt(arm * arm - up * up) + SHOULDER_ASIDE * height + BALL if abs(up) <= arm else 0.0
+
+
+def save(height: float, z: float, jump: float, seconds: float, whole_dive: float, arms_out: float = 0.0) -> float:
+    """A keeper's hands `seconds` after he has started to move: first his arms go out, then he pushes himself off.
+
+    `whole_dive`: the seconds until he is stretched out in the air. `arms_out`: how far his arms and legs are out already, 0 to 1.
+    """
+    standing = max(hands(height, z, jump), foot(height, z) if z <= 0.35 else 0.0)
+    if standing <= 0.0:
+        return 0.0
+    arms = min(standing, AT_REST + BALL)
+    arms += (standing - arms) * min(1.0, arms_out + max(0.0, seconds) / ARMS_TAKE)
+    # He is slow at first, and part of the push goes upwards if the ball is high.
+    push = min(1.0, max(0.0, seconds) / whole_dive) ** 1.4 * (1.0 - 0.3 * max(0.0, min(1.0, z - 1.5)))
+    return arms + DIVE * height * push
 
 
 def body(height: float, z: float, jump: float) -> float:

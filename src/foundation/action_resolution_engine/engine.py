@@ -57,6 +57,9 @@ RESTART_ARRIVAL_RADIUS = 0.5
 NOT_HIS = 3.8                 # further away than that he was given the ball without having played it
 PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not come by himself and is put there
 RESTART_STUCK_TICKS = 10
+BALL_COMES_TICKS = 40          # so much longer everybody waits for a ball that is on its way back
+NEW_BALL_TICKS = 20            # a ball that has left the pitch is not fetched: by now a ball boy has rolled in another one
+BALL_ROLLS_ON = 8              # ticks after the whistle before somebody bothers to bring the ball back
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
 # Condition (of 100) that an ordinary match costs a player of stamina 14 per second of the reference
@@ -235,11 +238,13 @@ class ActionResolutionEngine:
         self._gathers: str | None = None        # the keeper who is pulling in a ball he has won at a man's feet
         self._dribble_records: dict[str, dict] = {}
         self._last_touching_team: str | None = None
+        # After a whistle: where the ball has to go back to, who fetches it, and whether it is on its way.
+        self._ball_back: dict[str, Any] | None = None
         self._down: dict[str, int] = {}      # who has been brought down, and until which tick
         # Law 5: the foul after which the referee has let play go on and still waits, and the cards
         # he has to show when play stops: (player, card).
         self._advantage: dict[str, Any] | None = None
-        self._cards_due: list[tuple[str, str]] = []
+        self._cards_due: list[tuple[str, str, int, str | None]] = []      # who, which, not before this tick, for the foul on whom if play stopped for it
         # Issue #31 (IFAB Law 11): player ids flagged in an OFFSIDE POSITION
         # at the moment of the most recent Pass. Persists across ticks while
         # the pass travels; the offence fires in Phase 7 only if a flagged
@@ -476,6 +481,7 @@ class ActionResolutionEngine:
             action_records[pid].update(tackle_record)
 
         self.physics.step_dead_ball()
+        self._bring_the_ball_back(tick, action_records)
 
         # Merge ball physics records from Phase 7
         for pid, bp_record in ball_physics_records.items():
@@ -1195,10 +1201,79 @@ class ActionResolutionEngine:
             moves.update({pid: (move, "restart_retreat") for pid, move in self._out_of_the_area(snap, self._restart["team"]).items()})
         if self._penalty is not None:
             moves.update(self._penalty_moves(snap, actions))
-        if self._restart_walk is not None:
+        fetcher = self._who_fetches_the_ball(snap, moves)
+        if fetcher is not None:
+            pid, way = fetcher
+            moves[pid] = (Move(dx=way[0], dy=way[1], speed=0.75), "fetches_the_ball")
+        if self._restart_walk is not None and (fetcher is None or fetcher[0] != self._restart_walk["kicker"]):
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
         return moves
+
+    def _who_fetches_the_ball(self, snap: dict, moves: dict) -> tuple[str, tuple[float, float]] | None:
+        """After a whistle the ball lies or rolls somewhere else. The nearest man goes for it: (who, which way)."""
+        back, dead = self._ball_back, self.physics.dead_ball()
+        if back is None or dead is None or self._restart_walk is None or back["comes"] or self._ball_is_back():
+            return None
+        (x, y), _ = dead
+        field = snap["field"]
+        if not (-1.0 < x < field["width"] + 1.0 and -1.0 < y < field["height"] + 1.0):
+            return None                 # there it is somebody else's job
+        vx, vy = self.physics.dead_ball_motion()
+        x, y = x + 0.8 * vx, y + 0.8 * vy
+        kicker = self._restart_walk["kicker"]
+        men = {pid: p for pid, p in snap["players"].items() if self._down.get(pid, 0) <= snap["tick"] and not self.physics.is_down(pid) and _player_available(p)}
+        # Once a second they see who is nearest now: the first may have been left behind, or lies on the ground.
+        far = math.dist(men[back["who"]]["position"], (x, y)) if back["who"] in men else math.inf
+        if far > 1.5 and (snap["tick"] - back["tick"]) % 10 == 0 or back["who"] not in men:
+            # Not the taker, he waits for it, unless he is much nearer than everybody else.
+            back["who"] = min(sorted(men), key=lambda pid: math.dist(men[pid]["position"], (x, y)) + (8.0 if pid == kicker else 12.0 if men[pid].get("role") == "GK" else 0.0), default=None)
+        if back["who"] is None:
+            return None
+        px, py = men[back["who"]]["position"]
+        return back["who"], (x - px, y - py)
+
+    def _ball_is_back(self) -> bool:
+        dead = self.physics.dead_ball()
+        return dead is None or self._ball_back is None or math.dist(dead[0], self._ball_back["spot"]) < 0.5
+
+    def _bring_the_ball_back(self, tick: int, records: dict) -> None:
+        """Whoever gets to the ball after the whistle plays it to where play goes on, and the taker stops it there."""
+        back, dead = self._ball_back, self.physics.dead_ball()
+        if back is None or dead is None or self._restart_walk is None:
+            self._ball_back = None if self._restart_walk is None else back
+            return
+        (x, y), z = dead
+        spot, players = back["spot"], self.gsm.state.players
+        left, speed = math.dist((x, y), spot), math.hypot(*self.physics.dead_ball_motion())
+        taker = players[self._restart_walk["kicker"]]["position"]
+        field = self.gsm.state.field
+        if not (-1.0 < x < field["width"] + 1.0 and -1.0 < y < field["height"] + 1.0) and tick - back["tick"] >= NEW_BALL_TICKS and not back["comes"]:
+            edge = -2.5 if spot[1] < field["height"] / 2.0 else field["height"] + 2.5
+            self.physics.new_dead_ball((spot[0], edge))
+            self.physics.play_dead_ball(spot, taker)
+            back["comes"] = True
+            records.setdefault("system", {"action": "Hold", "result": "ok", "tick": tick})["new_ball"] = True
+            return
+        if left < 1.5 and math.dist(taker, (x, y)) < 1.5 and z < 0.8:
+            self.physics.lay_dead_ball(spot)
+            back["comes"] = True
+            if left > 0.3 and not back.get("laid"):
+                records[self._restart_walk["kicker"]].update(lays_the_ball=True, part="foot")
+            back["laid"] = True
+            return
+        if back["comes"]:
+            vx, vy = self.physics.dead_ball_motion()
+            if speed > 0.6 and (spot[0] - x) * vx + (spot[1] - y) * vy > 0.0:
+                return
+            back.update(comes=False, who=None)          # it has gone past him, or did not get there
+        who = back["who"]
+        if tick - back["tick"] < BALL_ROLLS_ON or who is None or z > 0.8 or self._down.get(who, 0) > tick \
+                or math.dist(players[who]["position"], (x, y)) > self.physics.kick_reach(who):
+            return
+        self.physics.play_dead_ball(spot, taker)
+        back["comes"] = True
+        records[who].update(brings_the_ball=True, part="foot")
 
     def _out_of_the_area(self, snap: dict, team: str) -> dict[str, Any]:
         """Law 16: until a goal kick of `team` is in play its opponents are outside the penalty area. They leave it the shortest way."""
@@ -1221,7 +1296,7 @@ class ActionResolutionEngine:
         ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
         kind = (self._restart or {}).get("type")
         steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS and (kind == "penalty" or walk["wait"] > set_pieces.FREE_KICK_TICKS)       # in midfield he just plays it
-        if steps_back and ready - tick > RUN_UP_TICKS:
+        if steps_back and ready - tick > RUN_UP_TICKS and self._ball_is_back():
             side = "team_b" if taker["team"] == "team_a" else "team_a"
             goal = (field[f"{side}_goal_x"], (field["goal_top"] + field["goal_bottom"]) / 2.0)
             away = math.dist(goal, spot) or 1.0
@@ -1378,6 +1453,8 @@ class ActionResolutionEngine:
         limit = self._sim_float("restart_walk_max_ticks", 80)
         on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
         overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
+        coming = self._ball_back is not None and self._ball_back["comes"] and not self._ball_is_back() and waited < limit + BALL_COMES_TICKS
+        arrived, overdue = arrived and (self._ball_is_back() or waited >= limit) and not coming, overdue and not coming
         if arrived and waited >= walk.get("wait", 0) - (RUN_UP_TICKS if runs_up else 0) or overdue:
             self._restart_walk = None
             self._complete_restart(kicker, spot, tick, walk["offside_exempt"])
@@ -2006,7 +2083,8 @@ class ActionResolutionEngine:
                 way *= IN_HIS_OWN_BOX
             if self._pending_kick is None and self._restart_walk is None and hash_01(self.gsm.seed, tick, by, "foul_air") < self._foul_probability(CLIMBS, by, way):
                 self._resolve_foul(by, on, snap, tick, records)
-                records[by]["in_the_air"] = True
+                if by in records:
+                    records[by]["in_the_air"] = True
         ball = snap["ball"]["position"]
         for hit in self.physics.hits:
             victim, hitter = snap["players"][hit["player"]], snap["players"][hit["by"]]
@@ -2021,7 +2099,8 @@ class ActionResolutionEngine:
             chance = self._foul_probability(self._tackle_foul_base(), hit["by"], risk)
             if hash_01(self.gsm.seed, tick, hit["by"], "foul_contact") < chance:
                 self._resolve_foul(hit["by"], hit["player"], snap, tick, records)
-                records[hit["by"]]["push"] = True
+                if hit["by"] in records:
+                    records[hit["by"]]["push"] = True
 
     def _resolve_foul(self, tackler_id: str, target_id: str, snap: dict,
                       tick: int, tackle_records: dict) -> None:
@@ -2057,10 +2136,17 @@ class ActionResolutionEngine:
         else:
             severity, card = "careless", None
 
+        looks = self._looks_for(severity, "field" in snap and self._is_in_penalty_area(foul_spot, fouling_team, snap), tackler_id, tick)
+        if looks and "field" in snap:
+            record = self._wait_for_the_whistle(tackler_id, target_id, severity, card, foul_spot, snap, tick, looks)
+            if record is not None:
+                tackle_records[tackler_id] = record
+            return
+
         stands = self._advantage_after(tackler_id, target_id, severity, foul_spot, snap, tick)
         if stands is not None:
             if card is not None:
-                self._cards_due.append((tackler_id, card))
+                self._cards_due.append((tackler_id, card, tick, None))
             tackle_records[tackler_id] = {
                 "action": "Tackle", "result": "foul", "foul_severity": severity, "fouled_player": target_id,
                 "advantage": "played", "kept_his_feet": stands, **({"card_due": card} if card else {}),
@@ -2102,6 +2188,50 @@ class ActionResolutionEngine:
                                        tackler_id, snap, tick, tackle_records,
                                        card=card, sent_off=sent_off, fouled=target_id)
 
+    def _looks_for(self, severity: str, in_the_area: bool, offender: str, tick: int) -> int:
+        """Ticks from the foul to the referee's decision. Before he gives a penalty he makes sure."""
+        usual = self._sim_float("whistle_seconds", 0.0) * advantage.LOOKS[severity] * (advantage.LOOKS_IN_THE_AREA if in_the_area else 1.0)
+        if usual <= 0.0:
+            return 0
+        spread = advantage.LOOK_SPREAD ** (2.0 * hash_01(self.gsm.seed, tick, offender, "whistle") - 1.0)
+        return max(2, round(usual * spread * self._ticks_per_second()))
+
+    def _wait_for_the_whistle(self, offender: str, victim: str, severity: str, card: str | None, spot: tuple[float, float],
+                              snap: dict, tick: int, looks: int) -> dict | None:
+        """The foul has happened and play goes on: the referee has seen it, but has not decided yet."""
+        before = self._advantage
+        if before is not None and before["looks_until"] is not None:
+            # He is still busy with the foul before this one: all of it is one scramble to him.
+            return None
+        players = self.gsm.state.players
+        team, others = players[victim]["team"], players[offender]["team"]
+        stays = self._keeps_his_feet(victim, severity, tick)
+        self._fouled_man(victim, stays, tick)
+        goal_x = snap["field"][f"{others}_goal_x"]
+        self._advantage = {"offender": offender, "victim": victim, "team": team, "fouling_team": others, "spot": tuple(spot), "tick": tick,
+                           "looks_until": tick + looks, "until": None, "way": 1.0 if goal_x > snap["field"]["width"] / 2.0 else -1.0, "hurt": None,
+                           "severity": severity, "card": card, "in_the_area": self._is_in_penalty_area(spot, others, snap)}
+        return {"action": "Tackle", "result": "foul", "foul_severity": severity, "fouled_player": victim, "whistle": "waits", "kept_his_feet": stays}
+
+    def _keeps_his_feet(self, victim: str, severity: str, tick: int) -> bool:
+        """A light foul costs a strong man a stumble, a hard one brings most men down."""
+        return not self.physics.is_down(victim) and hash_01(self.gsm.seed, tick, victim, "keeps_his_feet") \
+            < (0.25 + 0.025 * self.gsm.build_player_state(victim).get("strength", 10)) * (1.0 if severity == "careless" else 0.4)
+
+    def _fouled_man(self, victim: str, stays: bool, tick: int) -> None:
+        """What the foul does to him and to the ball at his feet."""
+        if stays:
+            self.physics.unsettle(victim)
+            return
+        players = self.gsm.state.players
+        if self.gsm.state.ball["carrier_id"] == victim:
+            self.gsm.transfer_possession(victim, None)
+            self.physics.spill(victim, players[victim], tick)
+            self._last_touching_team = players[victim]["team"]
+        self.physics.bring_down(victim)
+        self.gsm.stop_player(victim)
+        self._down[victim] = tick + round(DOWN_SECONDS * self._ticks_per_second())
+
     def _advantage_after(self, offender: str, victim: str, severity: str, spot: tuple[float, float], snap: dict, tick: int) -> bool | None:
         """Law 5. None: the referee stops play. Otherwise he lets it go on, and this says whether the fouled man stayed on his feet.
 
@@ -2116,26 +2246,15 @@ class ActionResolutionEngine:
             return None
         ball = self.gsm.state.ball
         has_it = ball["carrier_id"] == victim
-        # A light foul costs a strong man a stumble, a hard one brings most men down.
-        stays = not self.physics.is_down(victim) and hash_01(self.gsm.seed, tick, victim, "keeps_his_feet") \
-            < (0.25 + 0.025 * self.gsm.build_player_state(victim).get("strength", 10)) * (1.0 if severity == "careless" else 0.4)
+        stays = self._keeps_his_feet(victim, severity, tick)
         down = {pid for pid in players if self.physics.is_down(pid) or self._down.get(pid, 0) > tick} | (set() if stays else {victim})
         # What he sees a moment later: a man who goes down leaves the ball rolling on.
         seen = {**ball, "carrier_id": None, "velocity": tuple(0.8 * v for v in players[victim]["velocity"])} if has_it and not stays else ball
         goal_x, width = snap["field"][f"{others}_goal_x"], snap["field"]["width"]
         if not advantage.promises(self._available_players(), seen, team, offender, down, goal_x, width, self._ticks_per_second()):
             return None
-        if stays:
-            self.physics.unsettle(victim)
-        else:
-            if has_it:
-                self.gsm.transfer_possession(victim, None)
-                self.physics.spill(victim, players[victim], tick)
-                self._last_touching_team = team
-            self.physics.bring_down(victim)
-            self.gsm.stop_player(victim)
-            self._down[victim] = tick + round(DOWN_SECONDS * self._ticks_per_second())
-        self._advantage = {"offender": offender, "victim": victim, "team": team, "fouling_team": others, "spot": spot, "tick": tick,
+        self._fouled_man(victim, stays, tick)
+        self._advantage = {"looks_until": None, "in_the_area": False, "offender": offender, "victim": victim, "team": team, "fouling_team": others, "spot": spot, "tick": tick,
                            "until": tick + round(advantage.WAIT_SECONDS * self._ticks_per_second()), "way": 1.0 if goal_x > width / 2.0 else -1.0, "hurt": None}
         return stays
 
@@ -2146,7 +2265,9 @@ class ActionResolutionEngine:
             return
         if tick <= waiting["tick"] and waiting["hurt"] is None and "system" not in records:
             return
-        outcome = advantage.verdict(waiting, tick, records, self.gsm.state.ball, self.gsm.state.players, self._last_touching_team)
+        if waiting["looks_until"] is not None and not self._decides(waiting, snap, tick, records):
+            return
+        outcome = "whistle" if waiting.get("whistle") else advantage.verdict(waiting, tick, records, self.gsm.state.ball, self.gsm.state.players, self._last_touching_team)
         if outcome is None:
             return
         self._advantage = None
@@ -2159,15 +2280,56 @@ class ActionResolutionEngine:
         if self.gsm.state.ball["carrier_id"] is not None:
             self.gsm.transfer_possession(self.gsm.state.ball["carrier_id"], None)
         self.physics.clear_dead_ball()
-        card = next((c for pid, c in self._cards_due if pid == offender), None)
-        sent_off = False
-        if card is not None:
-            self._cards_due.remove((offender, card))
-            sent_off = self.gsm.record_card(offender, card) is True
-        still_down = victim if self._down.get(victim, 0) > tick or waiting["hurt"] else None
-        self._apply_foul_free_kick(waiting["fouling_team"], waiting["team"], waiting["spot"], offender, snap, tick, records,
-                                   card=card, sent_off=sent_off, fouled=still_down)
-        records["system"].update(action="Hold", result="ok", tick=tick, advantage="called_back", offence_tick=waiting["tick"], victim=victim)
+        card, sent_off, later = waiting.get("card"), False, "severity" in waiting
+        if later:
+            # He walks there and shows the card then, see _show_cards().
+            self._cards_due = [due for due in self._cards_due if due[0] != offender]
+            if card is not None:
+                self._cards_due.append((offender, card, tick + round(advantage.CARD_AFTER * self._ticks_per_second()), victim))
+            if self._down.get(victim, 0) > tick:
+                self._down[victim] = waiting["tick"] + round(advantage.LIES[waiting["severity"]] * self._ticks_per_second())
+            card_due, card = card, None
+        else:
+            card_due, card = None, next((due[1] for due in self._cards_due if due[0] == offender), None)
+            if card is not None:
+                self._cards_due = [due for due in self._cards_due if due[0] != offender]
+                sent_off = self.gsm.record_card(offender, card) is True
+        if waiting["in_the_area"]:
+            self._resolve_penalty_kick(waiting["fouling_team"], waiting["team"], waiting["spot"], offender, snap, tick, records, card=card, sent_off=sent_off)
+        else:
+            still_down = victim if self._down.get(victim, 0) > tick or waiting["hurt"] else None
+            self._apply_foul_free_kick(waiting["fouling_team"], waiting["team"], waiting["spot"], offender, snap, tick, records,
+                                       card=card, sent_off=sent_off, fouled=still_down)
+        records["system"].update(action="Hold", result="ok", tick=tick, offence_tick=waiting["tick"], victim=victim,
+                                 **({"advantage": "called_back"} if outcome == "called_back" else {}), **({"card_due": card_due} if card_due else {}))
+        if card_due and self._restart_walk is not None:
+            self._restart_walk["wait"] = max(self._restart_walk["wait"], set_pieces.CARD_TICKS)
+
+    def _decides(self, waiting: dict, snap: dict, tick: int, records: dict) -> bool:
+        """The foul is some moments old. True when he whistles or when the advantage is over already, else he goes on looking or has let play go on."""
+        seen = advantage.while_he_looks(waiting, records)
+        if seen is None and tick < waiting["looks_until"]:
+            return False
+        waiting["looks_until"] = None
+        if seen == "came":
+            if waiting["card"]:
+                self._cards_due.append((waiting["offender"], waiting["card"], tick, None))
+            return True
+        players, team = self.gsm.state.players, waiting["team"]
+        down = {pid for pid in players if self.physics.is_down(pid) or self._down.get(pid, 0) > tick}
+        better = seen is None and self._sim_flag("advantage_enabled") and waiting["severity"] != "excessive_force" and not waiting["in_the_area"] \
+            and advantage.promises(self._available_players(), self.gsm.state.ball, team, waiting["offender"], down,
+                                   snap["field"][f"{waiting['fouling_team']}_goal_x"], snap["field"]["width"], self._ticks_per_second())
+        if not better:
+            waiting["whistle"] = True
+            return True
+        waiting["until"] = tick + round(advantage.WAIT_SECONDS * self._ticks_per_second())
+        if waiting["card"]:
+            self._cards_due.append((waiting["offender"], waiting["card"], tick, None))
+        records.setdefault("system", {"action": "Hold", "result": "ok", "tick": tick}).update(
+            advantage="played", offender_id=waiting["offender"], victim=waiting["victim"], offence_tick=waiting["tick"],
+            position=waiting["spot"], **({"card_due": waiting["card"]} if waiting["card"] else {}))
+        return False
 
     def _show_cards(self, snap: dict, tick: int) -> list[dict]:
         """At a dead ball the referee shows the cards for fouls after which he had let play go on."""
@@ -2175,16 +2337,17 @@ class ActionResolutionEngine:
             return []
         self._advantage = None
         shown = []
-        for pid, card in self._cards_due:
-            if self.gsm.state.players[pid].get("sent_off"):
+        waits = [due for due in self._cards_due if due[2] > tick]
+        for pid, card, since, on in self._cards_due:
+            if since > tick or self.gsm.state.players[pid].get("sent_off"):
                 continue
             sent_off = self.gsm.record_card(pid, card) is True
-            shown.append({"player": pid, "card": card, "sent_off": sent_off})
+            shown.append({"player": pid, "card": card, "sent_off": sent_off, **({"on": on} if on else {})})
             walk = self._restart_walk
             if sent_off and walk is not None and walk["kicker"] == pid:
                 walk["kicker"] = self._select_restarter(self.gsm.state.players[pid]["team"], walk["spot"], exclude_role="GK")
                 self._new_taker = walk["kicker"]
-        self._cards_due = []
+        self._cards_due = waits
         return shown
 
     def _is_in_penalty_area(self, pos: tuple[float, float],
@@ -2228,6 +2391,7 @@ class ActionResolutionEngine:
         )
 
         self.physics.whistle()
+        self._ball_back = {"spot": restart_spot, "tick": tick, "who": None, "comes": False} if self._live_set_pieces() else None
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
@@ -2386,6 +2550,9 @@ class ActionResolutionEngine:
         # Stage the kick: ball at the mark, and the taker too unless he walks up.
         if not self._live_set_pieces():
             self.gsm.apply_move(taker_id, mark)
+        else:
+            self.physics.whistle()
+            self._ball_back = {"spot": mark, "tick": tick, "who": None, "comes": False}
         self.gsm.update_ball_position(mark)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
@@ -3104,6 +3271,7 @@ class ActionResolutionEngine:
         )
 
         self.physics.whistle()
+        self._ball_back = {"spot": restart_spot, "tick": tick, "who": None, "comes": False} if self._live_set_pieces() else None
         self.gsm.update_ball_position(restart_spot)
         self.gsm.update_ball_velocity((0.0, 0.0))
         self._last_ball_action_pid = None
