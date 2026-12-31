@@ -937,6 +937,7 @@ window.Motion3D = (function () {
         }
         for (const a of t.actions || []) {
           const d = a.details || {}, pid = a.player_id, tick = t.tick;
+          if (d.stage) for (const { pid: who, ...act } of d.stage) add(who, { ...act });       // what the viewer has them do at a substitution
           if (d.restart_type && at[OFFICIALS + 0]) signals(i, d);
           if (d.restart_taker && thrower) thrower.pid = pid;         // another one has asked for it
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
@@ -1612,6 +1613,7 @@ window.Motion3D = (function () {
       }
       if (act && act.kind === "touch" && typeof act.goes === "number" && off > -1.5 && off < 5) want = act.goes;
       if (act && act.face && men[act.face] && off > -5 && speed < 2.2) want = Math.atan2(men[act.face].y - m.y, men[act.face].x - m.x) + (act.turns ? 2.4 : 0);
+      if (act && act.kind === "board") want = act.way;
       if (act && act.kind === "signal") {
         // He stands so that he can point there without twisting his arm.
         const to = act.at ? Math.atan2(act.at[1] - m.y, act.at[0] - m.x) : act.way, a = angle(looking, to), right_ = pid !== OFFICIALS + 0 ? 1 : a < 0 ? -1 : 1;
@@ -1934,6 +1936,10 @@ window.Motion3D = (function () {
         put: () => curve([[-7, 0], [-2.5, 1], [0.5, 1], [6, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
         protest: () => curve([[-4, 0], [0, 1], [act.to - 6, 1], [act.to, 0]], off),
+        clap: () => curve([[-3, 0], [0, 1], [act.to - 4, 1], [act.to, 0]], off),
+        warm: () => curve([[-2, 0], [0, 1], [act.to - 3, 1], [act.to, 0]], off),
+        slap: () => curve([[-4, 0], [-0.5, 1], [0.5, 1], [4, 0]], off),
+        board: () => curve([[-4, 0], [2, 1], [act.to - 5, 1], [act.to, 0]], off),
         play_on: () => curve([[-3, 0], [0.5, 1], [act.to - 5, 1], [act.to, 0]], off),
         signal: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
@@ -2267,6 +2273,27 @@ window.Motion3D = (function () {
         aimed(arm, i ? 1 : -1, 0, to, to);
         limbs(arms, i, w, arm);
         out.nod = mix(out.nod, 0, w);
+      } else if (act.kind === "clap") {
+        // Over his head, for the crowd.
+        const open = Math.abs(Math.sin(off * 0.95));
+        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.72, elbow: 0.38, out: 0.10 + 0.34 * open, fore: 0.02 + 0.30 * open });
+        out.nod = mix(out.nod, -0.15, w);
+      } else if (act.kind === "warm") {
+        // He shakes his legs out: small hops on the spot, then he pulls a heel up.
+        const half = act.to * 0.55, u = (off / 3.4) % 1;
+        if (off > 0 && off < half) {
+          out.lift = 0.17 * w * 4 * u * (1 - u);
+          for (const i of [0, 1]) { limbs(legs, i, w, { thigh: 0.20 + 0.10 * (1 - 4 * u * (1 - u)), knee: 0.42 + 0.16 * (1 - 4 * u * (1 - u)), foot: 0.35 * 4 * u * (1 - u) }); limbs(arms, i, w, { up: 0.10, elbow: 0.85, out: 0.28, fore: 0.1 }); }
+        } else if (off >= half) {
+          const v = w * curve([[half, 0], [half + 3, 1], [act.to - 3, 1], [act.to, 0]], off), i = own > 0 ? 1 : 0;
+          limbs(legs, i, v, { thigh: -0.12, knee: 2.15, foot: 0.7 }); limbs(arms, i, v, { up: -0.62, elbow: 0.25, out: 0.08 }); limbs(arms, 1 - i, v, { up: 0.3, elbow: 0.6, out: 0.7 });
+          out.on[i] = false;
+        }
+      } else if (act.kind === "slap") {
+        limbs(arms, 1, w, { up: curve([[-4, 0.3], [-0.6, 1.45], [0.4, 1.35], [4, 0.2]], off), elbow: 0.45, out: 0.12, fore: -0.1 });
+      } else if (act.kind === "board") {
+        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.25, elbow: 0.32, out: 0.30, fore: 0.18 });
+        out.board = w;
       } else if (act.kind === "protest") {
         // Palms up and shoulders raised, a second time a little less; or one hand waves it all away over the shoulder.
         const calm = w * (1 - 0.7 * run), beat = 0.5 + 0.5 * Math.cos(Math.min(off, 14) * 0.62), high = (n) => 0.45 + 0.35 * beat + 0.08 * Math.sin(own * 5 + n);

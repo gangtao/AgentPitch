@@ -621,7 +621,8 @@ function _paint3D(tickIdx, fraction, again = false) {
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
     if (pid.startsWith("official")) {
       const dark = crewShirt === "#16191d";
-      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: pose.man.tall, ink: dark ? "#ffffff" : "#16191d", carrier: false,
+      const change = pid === FOURTH && _changes.find((c) => now >= c.first && now < c.ends), board = change && change.boards.filter((b) => b.tick <= now).pop();
+      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0] && pid !== FOURTH, board: board && pose.board > 0.3 ? board : null, shirt: crewShirt, tall: pose.man.tall, ink: dark ? "#ffffff" : "#16191d", carrier: false,
         shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", number: "", name: "" });
       continue;
     }
@@ -659,6 +660,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held,
+    stage: _changes.find((c) => now >= c.from && now < c.until),
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
@@ -1428,7 +1430,8 @@ function _ingestSubstitutions(allTicksData) {
   for (const t of allTicksData) {
     for (const a of (t.actions || [])) {
       const d = a.details || {};
-      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on, off: d.player_off, team: d.team });
+      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on, off: d.player_off, team: d.team, reason: d.reason,
+        ...(d.from && d.to && d.off_tick > t.tick ? { from: d.from, to: d.to, offTick: d.off_tick, onTick: d.on_tick || d.off_tick } : {}) });
     }
   }
 }
@@ -1574,12 +1577,58 @@ function _crewShirt() {
 }
 // ── End of the officials ────────────────────────────────────────────
 
+// ── A substitution on the pitch ─────────────────────────────────────
+// Play waits while it is made: one walks off, the other stands at the line beside the fourth official with his board, and runs on.
+// Only recordings that say where and when have it (`from`, `to`, `off_tick`, `on_tick`).
+let _changes = [];             // [{ first, from, until, at, boards: [{ tick, off, on }] }]
+const FOURTH = "official_3";
+
+function _stageChanges() {
+  _changes = [];
+  const when = [...new Set(_substitutions.filter((s) => s.to).map((s) => s.tick))];
+  for (const first of when) {
+    const men = _substitutions.filter((s) => s.to && s.tick === first), idx = realTickToIdx.get(first), last = Math.max(...men.map((s) => s.onTick));
+    // On the side on which most of them come, and that is where the benches are when it is even.
+    const near = men.filter((s) => s.to[1] > FIELD_H / 2).length > men.length / 2, line = near ? FIELD_H : 0, out = near ? 1 : -1;
+    const put = (k, id, at) => { _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [id]: at } }; };
+    const acts = [], add = (pid, kind, tick, to, more = {}) => acts.push({ pid, kind, tick, to, ...more });
+    const waits = men.map((s) => ((allTicks[Math.min(idx + 2, allTicks.length - 1)] || {}).player_positions || {})[s.slot] || s.to);
+    const stand = [Math.min(...waits.map((p) => p[0]), ...men.map((s) => s.to[0])) - 1.3, line + out * 1.2];
+    men.forEach((s, n) => {
+      const id = `${s.slot}~${s.off}`, sets = first + 5, far = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]), walks = far / Math.max(1, s.offTick - sets) < 0.6;
+      const bench = [FIELD_W / 2 + (s.team === "team_a" ? -1 : 1) * 14, s.to[1] < FIELD_H / 2 ? -4.2 : FIELD_H + 4.2], way = Math.hypot(bench[0] - s.to[0], bench[1] - s.to[1]);
+      for (let k = Math.max(idx, 0); k < _scene.length && allTicks[k].tick <= s.offTick + 40; k++) {
+        const now = allTicks[k].tick, u = Math.max(0, Math.min(1, (now - sets) / Math.max(1, s.offTick - sets))), part = 0.7 * u + 0.3 * u * u * (3 - 2 * u), on = Math.min(1, 0.17 * Math.max(0, now - s.offTick) / way);
+        put(k, id, now <= s.offTick ? [s.from[0] + (s.to[0] - s.from[0]) * part, s.from[1] + (s.to[1] - s.from[1]) * part] : [s.to[0] + (bench[0] - s.to[0]) * on, s.to[1] + (bench[1] - s.to[1]) * on]);
+      }
+      // He thanks the crowd on his way, unless he is hurt or runs.
+      if (walks && s.reason !== "injury" && s.reason !== "injured") for (let t = first + 14 + 3 * n; t < s.offTick - 14; t += 30) add(id, "clap", t, 14);
+      add(s.slot, "warm", first + 10 + 4 * n, Math.max(12, Math.min(26, s.offTick - first - 22)));
+      if (Math.hypot(waits[n][0] - s.to[0], waits[n][1] - s.to[1]) < 1.9) { add(id, "slap", s.offTick - 1, 4, { face: s.slot }); add(s.slot, "slap", s.offTick - 1, 4, { face: id }); }
+    });
+    for (let k = Math.max(0, idx - 25); k < _scene.length && allTicks[k].tick < last + 45; k++) put(k, FOURTH, stand);
+    const each = Math.max(12, (last - first - 4) / men.length);
+    add(FOURTH, "board", first + 6, last - first + 4, { way: near ? -Math.PI / 2 : Math.PI / 2 });
+    _scene[idx] = { ..._scene[idx], actions: [...(_scene[idx].actions || []), { player_id: "system", action: "Hold", result: "ok", details: { stage: acts } }] };
+    // The camera goes there when neither a goal nor a card is to be seen, and is back before the ball is played.
+    let from = first + 4, until = last + 8;
+    for (let k = Math.max(0, idx - 90); k < allTicks.length && allTicks[k].tick < last; k++) {
+      const t = allTicks[k];
+      if (_goalTicks.has(t.tick)) from = Math.max(from, t.tick + 85);
+      if ((t.actions || []).some((a) => a.details && (a.details.cards || a.details.card))) from = Math.max(from, t.tick + 45);
+    }
+    for (let k = idx; k < allTicks.length && allTicks[k].tick < last + 60; k++) if ((allTicks[k].actions || []).some((a) => ["Pass", "Shoot", "Clear"].includes(a.action))) { until = Math.min(until, allTicks[k].tick - 14); break; }
+    _changes.push({ first, from: until - from > 18 ? from : Infinity, until, at: [stand[0] + 2.2, line - out * 0.6],
+      boards: men.map((s, n) => ({ tick: first + 4 + n * each, off: _playerNumbers[s.off], on: _playerNumbers[s.on] })), ends: last + 45 });
+  }
+}
+
 function _setStage() {
   if (_sceneOf !== allTicks || _scene.length > allTicks.length) { _scene = []; _sceneOf = allTicks; }
   const known = _scene.length;
   for (let i = known; i < allTicks.length; i++) _scene.push(allTicks[i]);
   _addCrew(known);
-  const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
+  const leaves = _substitutions.filter((s) => !s.to).map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
     if (allTicks[i]._players && allTicks[i]._players === allTicks[i - 1]._players) continue;      // the same men, see recording.js
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;
@@ -1599,6 +1648,7 @@ function _setStage() {
       _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [`${slot}~${who}`]: at } };
     }
   }
+  _stageChanges();
 }
 
 /** A man for a caption: name, number and shirt. `who` is his id in the squad. */
