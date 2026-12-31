@@ -2307,7 +2307,11 @@ class ActionResolutionEngine:
     def _decides(self, waiting: dict, snap: dict, tick: int, records: dict) -> bool:
         """The foul is some moments old. True when he whistles or when the advantage is over already, else he goes on looking or has let play go on."""
         seen = advantage.while_he_looks(waiting, records)
-        if seen is None and tick < waiting["looks_until"]:
+        if seen == "whistle":
+            # Nothing is left to wait for, but he needs his moment all the same.
+            waiting["over"] = True
+            waiting["looks_until"] = min(waiting["looks_until"], waiting["tick"] + round(advantage.LEAST_LOOK * self._ticks_per_second()))
+        if seen != "came" and tick < waiting["looks_until"]:
             return False
         waiting["looks_until"] = None
         if seen == "came":
@@ -2316,7 +2320,7 @@ class ActionResolutionEngine:
             return True
         players, team = self.gsm.state.players, waiting["team"]
         down = {pid for pid in players if self.physics.is_down(pid) or self._down.get(pid, 0) > tick}
-        better = seen is None and self._sim_flag("advantage_enabled") and waiting["severity"] != "excessive_force" and not waiting["in_the_area"] \
+        better = not waiting.get("over") and self._sim_flag("advantage_enabled") and waiting["severity"] != "excessive_force" and not waiting["in_the_area"] \
             and advantage.promises(self._available_players(), self.gsm.state.ball, team, waiting["offender"], down,
                                    snap["field"][f"{waiting['fouling_team']}_goal_x"], snap["field"]["width"], self._ticks_per_second())
         if not better:
