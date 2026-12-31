@@ -2827,6 +2827,8 @@ def decide(game_state, player_state, history):
             if o["role"] == "GK" or o["player_id"] == cid or dist(t, pos) > 32.0 and adv(t) > 0.25:
                 continue
             look = 5.0 + 0.5 * sees - max(0.0, min(9.0, 4.0 + 0.45 * (o.get("off_ball", 12) - player_state["positioning"])))
+            if crossing and adv(t) < 0.2:
+                look = min(look, 6.0)       # in front of the goal he goes with him step by step: a run there turns quickly
             t = (max(0.5, min(W - 0.5, t[0] + look * v[0])), max(0.5, min(H - 0.5, t[1] + look * v[1])))       # where he will be, as far as this man can tell
             way = dist(cp, t)
             comes = (0.35 + 0.65 * room_) * max(0.12, 1.0 - max(0.0, way - 8.0) / 50.0)
@@ -2901,7 +2903,7 @@ def decide(game_state, player_state, history):
         else:
             # In front of the ball a midfielder is of no use: first behind it, at a run, and there he has time again.
             wrong_side = line in ("DM", "CM", "WM") and adv(pos) > ba - 0.035 and ba < 0.62 and mine < 40.0
-            hurry_ = min(0.74 if wrong_side else 0.66 if burns else 0.48, (0.48 if wrong_side else 0.38 if burns else 0.3) + 0.013 * way_home) if way_home > 5.0 and not quiet else 0.0
+            hurry_ = min(0.66 if burns or wrong_side else 0.48, (0.4 if wrong_side else 0.38 if burns else 0.3) + 0.013 * way_home) if way_home > 5.0 and not quiet else 0.0
         if player_state["sprint_energy"] < 25:
             hurry_ = min(hurry_, 0.6 if back_line else 0.4)
         if kicker is not None:
@@ -2924,6 +2926,11 @@ def decide(game_state, player_state, history):
             # He is there when the ball can be there, no sooner; the more it matters the less he leaves to chance.
             soon_ = max(7.0, (way / 1.4 + 4.0) * (0.6 if all_hunt else 1.0))
             serious = 1.0 if all_hunt and way < 22.0 else min(1.0, worth / 0.03)
+            if job in P and adv(spot) < 0.19 and abs(spot[1] - gy) < 18.0 and (crossing or cid is None and adv(path[-1]) < 0.2):
+                # It can be in front of our goal in a second. He is with his man before it is kicked, not when it comes down, and first of
+                # all between him and the goal: from there he sees both, has an arm on him, and steps in front of him for the ball.
+                him_ = P[job]["position"]
+                soon_, serious = 4.0 if dist(pos, (own_x, gy)) > dist(him_, (own_x, gy)) - 0.3 else 6.0, 1.0
             if kicker is not None:
                 return go(spot, hurry_)
             return go(spot, max(0.18, hurry_, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.07) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
@@ -3383,13 +3390,13 @@ def decide(game_state, player_state, history):
         if does == "show" and late > 0.02 and calm > 2.5:
             HASTE[0] = 0.5      # behind the ball he is free anyway: there is no hurry
         return run(spot, max(0.3 if calm < 2.5 or does == "come short" else 0.2, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 4.5) / top(player_state) + (0.12 if does == "come short" else 0.0))))
-    if does in ("last line", "between") and not (breaks and late > 0.0) and abs(late) > (0.012 if does == "last line" else 0.018) and not quiet:
+    if does in ("last line", "between") and not (breaks and late > 0.0) and (abs(late) > 0.022 or abs(late) > 0.012 and sum([v for z, v in two_last]) > 0.3) and not quiet:
         # He moves with their line, and hurries when nobody else is there: they step out if he is late.
         HASTE[0] = max(0.66, min(0.85, 0.5 + 3.5 * late)) if post_ == "middle" and player_state["sprint_energy"] > 35 else 0.66 if not forwards and busy <= 0.5 or called else 0.47
         with_ = len(two_last) > 1 and sum([v for z, v in two_last]) > 0.3 and late > 0.0      # they drop: he goes with them, so that they have him in their back
         if with_:
             HASTE[0] = max(HASTE[0], 0.6)
-        return run(spot, min(HASTE[0], (0.45 if with_ else 0.34) + (4.5 if post_ == "middle" else 3.5) * abs(late)))
+        return run(spot, min(HASTE[0], (0.42 if with_ else 0.24) + (4.5 if post_ == "middle" else 3.2) * abs(late)))
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):
             return go(spot, 0.95 if adv(pos) > ba - 0.12 else 0.75)      # who is far behind will not catch up: he follows for the second ball
