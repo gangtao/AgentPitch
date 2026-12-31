@@ -2508,7 +2508,7 @@ window.Motion3D = (function () {
         const w = curve([[-4, 0], [-0.4, 1], [0.4, 1], [4.4, 0]], off);
         to = [act.short[0] * w, act.short[1] * w];
       } else if (!st.closer) return;
-      if (!st.closer || st.jumped) st.closer = follower(2);
+      if (!st.closer || st.jumped) { st.closer = follower(2); st.closer.fresh = st.jumped; }
       to = to.map((v, n) => follow(st.closer, n, v, st.passed / rate, 30, 20, false)); st.closer.fresh = false;
       p.x += to[0]; p.y += to[1];
       if (!act && hypot(...to) < 0.003) st.closer = null;
@@ -2548,7 +2548,14 @@ window.Motion3D = (function () {
             STRUCK.forEach((key, n) => { l[key] = was[n]; });
           }
         }
-        act.adds = { which: first.which, leg, rest, way: first.way, high: first.from[2] };
+        // A foot on its way to the ball lacks much and soon nothing any more. What will still be missing when it is there is what
+        // counts, and he makes up his mind about it within a few hundredths of a second.
+        const now_ = [...(leg || NOTHING), ...(rest || [0, 0])], was = act.lacks && act.lacks.which === first.which && off > act.lacks.off ? act.lacks : null, mine = leg ? now_.map((v, n) => {
+          const then = was && off < 0 ? v + clamp((v - was.now[n]) / (off - was.off), -4, 4) * -off : v, least = off < -0.02 ? (then * v <= 0 ? 0 : Math.abs(then) < Math.abs(v) ? then : v) : v;
+          return was ? mix(was.mine[n], least, 1 - Math.exp(-(off - was.off) / mix(0.06, 0.35, clamp(-off / 0.5, 0, 1)))) : off < -0.3 ? 0 : least;
+        }) : null;
+        act.lacks = { which: first.which, off, now: now_, mine };
+        act.adds = { which: first.which, leg: mine && mine.slice(0, 3), rest: mine && hypot(mine[3], mine[4]) > 0.001 ? mine.slice(3) : null, way: first.way, high: first.from[2] };
       }
       const w = curve(act.adds.leg || part === "hand" ? [[-0.8, 0], [-0.1, 1], [0.12, 1], [1.8, 0]] : [[-2.8, 0], [-0.2, 1], [0.2, 1], [3, 0]], off), { which, leg, rest, way, high } = act.adds;
       if (leg) {
@@ -3069,7 +3076,7 @@ window.Motion3D = (function () {
       // One touch may still go out of his leg while the next one comes into it.
       if (real) for (const pid in around.mets) if (players[pid]) for (const a of around.mets[pid]) {
         const off = now - a.tick;
-        if (off > -3 && off < 3 && (a.part === "chest" || a.part === "head" || (off > -1.4 && off < 2))) touchesIt(players[pid], state[pid], a, off);
+        if (off > -3 && off < 3 && (a.part === "chest" || a.part === "head" || (off > -1.4 && off < 2))) { if (a.foot !== undefined || (a.kind !== "kick" && a.kind !== "tap") || off > -0.4) touchesIt(players[pid], state[pid], a, off); }
       }
       // The ball is drawn between two recorded places. When somebody takes it or wins it, it touches his boot: what is still
       // missing, at most a foot's length, it makes up for on its way there.
