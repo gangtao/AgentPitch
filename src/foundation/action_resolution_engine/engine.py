@@ -59,6 +59,7 @@ PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not c
 RESTART_STUCK_TICKS = 10
 BALL_COMES_TICKS = 40          # so much longer everybody waits for a ball that is on its way back
 NEW_BALL_TICKS = 20            # a ball that has left the pitch is not fetched: by now a ball boy has rolled in another one
+TAKER_LAYS_IT = 4.0            # metres from its place: from there the taker brings the ball himself
 BALL_ROLLS_ON = 8              # ticks after the whistle before somebody bothers to bring the ball back
 # With time before the kick the taker waits this far behind the ball, and starts his run this long before it.
 RUN_UP = 2.5
@@ -1226,6 +1227,8 @@ class ActionResolutionEngine:
         x, y = x + 0.8 * vx, y + 0.8 * vy
         kicker = self._restart_walk["kicker"]
         men = {pid: p for pid, p in snap["players"].items() if self._down.get(pid, 0) <= snap["tick"] and not self.physics.is_down(pid) and _player_available(p) and pid not in self._comes_on}
+        if kicker in men and math.dist(dead[0], back["spot"]) < TAKER_LAYS_IT:
+            back["who"] = kicker        # so near to its place he does it himself; nobody else runs up to him
         # Once a second they see who is nearest now: the first may have been left behind, or lies on the ground.
         far = math.dist(men[back["who"]]["position"], (x, y)) if back["who"] in men else math.inf
         if far > 1.5 and (snap["tick"] - back["tick"]) % 10 == 0 or back["who"] not in men:
@@ -1238,7 +1241,9 @@ class ActionResolutionEngine:
 
     def _ball_is_back(self) -> bool:
         dead = self.physics.dead_ball()
-        return dead is None or self._ball_back is None or math.dist(dead[0], self._ball_back["spot"]) < 0.5
+        # It has to lie there: a ball that still rolls ends up somewhere else.
+        return dead is None or self._ball_back is None or (
+            math.dist(dead[0], self._ball_back["spot"]) < 0.5 and math.hypot(*self.physics.dead_ball_motion()) < 0.3)
 
     def _bring_the_ball_back(self, tick: int, records: dict) -> None:
         """Whoever gets to the ball after the whistle plays it to where play goes on, and the taker stops it there."""
@@ -1334,6 +1339,15 @@ class ActionResolutionEngine:
             elif depth < set_pieces.PENALTY_CLEAR_DEPTH + 1.0 and isinstance(actions.get(pid), Move) and _is_finite_number(actions[pid].dx) and actions[pid].dx * upfield < 0:
                 moves[pid] = (Hold(), "penalty")      # not a step further; along the line he may go where he likes
         return moves
+
+    def _area_is_clear(self) -> bool:
+        """Law 14: only the taker and the keeper are in the area, and nobody else within 9.15 m of the mark."""
+        goal_x, mark, field = self._penalty["goal_x"], self._penalty["mark"], self.gsm.state.field
+        half = PENALTY_AREA_DEPTH + (field["goal_bottom"] - field["goal_top"]) / 2.0
+        return not any(pid not in (self._penalty["taker"], self._penalty["keeper"]) and _player_available(p)
+                       and (abs(p["position"][0] - goal_x) < PENALTY_AREA_DEPTH and abs(p["position"][1] - mark[1]) < half
+                            or math.dist(p["position"], mark) < 9.15)
+                       for pid, p in self.gsm.state.players.items())
 
     def dead_ball(self) -> tuple[int, str] | None:
         """(tick awarded, taker) while a restart is waiting to be taken."""
@@ -1479,6 +1493,11 @@ class ActionResolutionEngine:
         pos = self.gsm.state.players[kicker]["position"]
         away = math.dist(pos, spot)
         waited = tick - walk["tick"]
+        if self._penalty is not None and (walk.get("runs_up") != kicker or waited < walk.get("wait", 0) - RUN_UP_TICKS) \
+                and waited < self._sim_float("restart_walk_max_ticks", 80) + RESTART_GRACE_TICKS \
+                and not self._area_is_clear():
+            # The referee does not let him run up before the others are out.
+            walk["wait"] = walk["changes"] = max(walk.get("wait", 0), walk.get("changes", 0), waited + RUN_UP_TICKS + 2)
         # In his run-up he kicks when he is at the ball: he neither stops there nor runs past it.
         runs_up = walk.get("runs_up") == kicker
         arrived = away <= (0.8 if runs_up else RESTART_ARRIVAL_RADIUS)

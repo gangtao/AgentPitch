@@ -175,3 +175,43 @@ def test_also_when_the_ball_goes_out_he_needs_his_moment(build):  # noqa: F811
             assert tick == 58 and system["restart_type"] == "free_kick_foul"
             return
     raise AssertionError("no whistle")
+
+
+def _until_the_penalty(are, start, end=330):
+    for tick in range(start, end):
+        record = are.resolve_tick(tick, [])
+        if any(r.get("penalty_kick") for r in record.values()):
+            return tick
+    raise AssertionError("no penalty kick")
+
+
+def _in_the_area(gsm):
+    return {pid for pid, p in gsm.state.players.items() if p["position"][0] > 100.0 - 16.5 and abs(p["position"][1] - 30.0) < 20.0}
+
+
+def test_nobody_runs_up_with_the_taker_of_a_penalty(build):  # noqa: F811
+    """The ball had come to rest half a metre short of the mark. Another man was sent for it and stood beside the taker at the kick (#444)."""
+    for seed in range(4):
+        gsm, are, _, _ = _fouled(build, spot=(92.0, 30.0), seed=seed, others=dict(team_b_1=(94.0, 31.6), team_b_3=(94.0, 28.4)))
+        whistle, _ = _decision(are)
+        for tick in range(whistle + 1, whistle + 62):
+            are.resolve_tick(tick, [])
+        taker, mark = are._penalty["taker"], are._penalty["mark"]
+        mate = next(pid for pid in ("team_a_1", "team_a_2", "team_a_3") if pid != taker)
+        _place(gsm, **{taker: (mark[0] - 8.6, 30.0), mate: (mark[0] - 8.2, 34.5)})
+        are.physics.new_dead_ball((mark[0] - 0.6, 30.0))
+        are._ball_back.update(comes=True, who=None)
+        _until_the_penalty(are, whistle + 62)
+        assert _in_the_area(gsm) <= {taker, "team_b_0"}, seed
+
+
+def test_the_penalty_waits_for_whoever_is_still_in_the_area(build):  # noqa: F811
+    gsm, are, _, _ = _fouled(build, spot=(92.0, 30.0), others=dict(team_b_1=(94.0, 31.6), team_b_3=(94.0, 28.4)))
+    whistle, _ = _decision(are)
+    for tick in range(whistle + 1, whistle + 66):
+        are.resolve_tick(tick, [])
+    taker = are._penalty["taker"]
+    late = next(pid for pid in ("team_a_1", "team_a_2", "team_a_3") if pid != taker)
+    gsm.state.players[late]["position"] = (97.0, 45.0)
+    _until_the_penalty(are, whistle + 66)
+    assert _in_the_area(gsm) <= {taker, "team_b_0"}
