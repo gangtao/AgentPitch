@@ -62,9 +62,9 @@ def test_tackles_on_the_touchline_send_the_ball_into_touch(build):
     assert throws(2.0) > 10 + 3 * throws(25.0)
 
 
-@pytest.mark.parametrize("spot, blocked", [((88.0, 30.9), True), ((88.0, 32.5), False)])
+@pytest.mark.parametrize("spot, blocked", [((88.0, 30.7), True), ((88.0, 32.5), False)])
 def test_a_defender_blocks_what_he_can_reach(build, spot, blocked):
-    """He stretches a leg 1.3 m for a shot, but not further."""
+    """He gets a leg to a shot 70 cm beside him, but not to one that is 2.5 m away."""
     blocks = 0
     for seed in range(60):
         gsm, are, sandbox = build(seed=seed)

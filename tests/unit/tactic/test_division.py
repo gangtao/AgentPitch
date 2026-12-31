@@ -95,11 +95,11 @@ def test_the_plan_holds_when_one_goes_to_the_ball():
 
 
 def test_a_pass_across_midfield_hardly_moves_the_line():
-    side = Side()
-    side.play(60)
+    side = Side(carrier=5)
+    side.play(80)
     before, seen = side.line(), []
     for turn in range(6):
-        side.give("team_b_5" if turn % 2 else "team_b_7")
+        side.give("team_b_5" if turn % 2 else "team_b_7")      # 20 m apart, as far from our goal
         side.play(10)
         seen.append(side.line())
     assert max(abs(x - before) for x in seen) < 2.5
@@ -119,11 +119,73 @@ def test_a_ball_over_the_top_does():
     assert before - side.line() > 3.0
 
 
-@pytest.mark.parametrize("coach, higher", [("much_deeper", False), ("much_higher", True)])
+@pytest.mark.parametrize("coach, higher", [("much_deeper", False), ("deeper", False), ("much_higher", True)])
 def test_the_coach_still_decides_how_high_they_stand(coach, higher):
     usual, told = Side(), Side(tactic=f"formation: 4-3-3\nteam: {{defensive_line: {coach}}}")
     usual.play(80), told.play(80)
     assert (told.line() - usual.line() > 1.5) if higher else (usual.line() - told.line() > 1.5)
+
+
+@pytest.mark.parametrize("ball, off_it", [(38, (8, 16)), (46, (13, 21)), (60, (20, 31))])
+def test_the_line_keeps_its_distance_to_the_ball(ball, off_it):
+    """The further away the man on the ball is, the more room he needs behind them, and they leave it to their keeper and themselves."""
+    side = Side(theirs=[*THEIRS[:6], (ball, 34), *THEIRS[7:]])
+    side.play(90)
+    assert off_it[0] < ball - side.line() < off_it[1]
+
+
+def test_the_midfield_goes_down_with_the_line():
+    deep, high = (Side(tactic=f"formation: 4-3-3\nteam: {{defensive_line: {how}}}") for how in ("much_deeper", "much_higher"))
+    for side in (deep, high):
+        side.play(90, frozen=("team_a_9",))
+    middle = [sum(side.P[f"team_a_{i}"]["position"][0] for i in (5, 6, 7)) / 3 for side in (deep, high)]
+    assert middle[1] - middle[0] > 2.0
+    assert middle[0] - deep.line() < 17.0
+
+
+def attack(ball=9, tactic="formation: 4-3-3", moved=None):
+    """Our side with the ball in their half against a back four on its line. `moved`: {number of ours: where he is}."""
+    ours = [(20, 34), (62, 12), (50, 27), (50, 41), (62, 56), (56, 36), (66, 26), (66, 42), (74, 10), (77, 34), (74, 58)]
+    theirs = [(101, 34), (80, 52), (80, 40), (80, 28), (80, 16), (70, 44), (69, 34), (70, 24), (58, 50), (56, 30), (58, 18)]
+    for n, spot in (moved or {}).items():
+        ours[n] = spot
+    side = Side(ours=ours, theirs=theirs, tactic=tactic)
+    side.give(f"team_a_{ball}")
+    side.state["ball"]["possession"] = "team_a"
+    return side
+
+
+def posts(side):
+    """What each of them thinks who has which post, without the man on the ball and the ones he does not speak for."""
+    return [scope["FRONT"]["who"] for pid, scope in side.scopes.items() if not side.P[pid]["has_ball"]]
+
+
+def test_everybody_knows_who_keeps_their_last_line_busy():
+    side = attack(ball=6)
+    side.play(12)
+    seen = posts(side)
+    assert all(who == seen[0] for who in seen)
+    assert seen[0]["team_a_9"] == "middle" and seen[0]["team_a_8"] == seen[0]["team_a_10"] == "end"
+
+
+def test_somebody_is_there_when_the_striker_has_come_off():
+    """The striker has the ball in midfield: another man takes the middle of their line."""
+    side = attack(ball=9, moved={9: (62, 34), 7: (70, 40)})
+    side.play(12)
+    who = posts(side)[0]
+    assert "middle" in who.values() and "team_a_9" not in who
+
+
+def test_two_centre_backs_and_a_midfielder_stay_behind_the_ball():
+    side = attack(ball=6)
+    side.play(12)
+    assert not {"team_a_2", "team_a_3", "team_a_5"} & set(posts(side)[0])
+
+
+def test_a_midfielder_gets_behind_the_ball_at_a_run():
+    side = Side(ours=[*OURS[:5], (62, 24), (60, 34), (62, 44), *OURS[8:]])
+    side.play(25, frozen=("team_a_9",))
+    assert sum(side.P[f"team_a_{i}"]["position"][0] for i in (5, 6, 7)) / 3 < 53.0
 
 
 def test_who_is_in_front_goes_to_the_man_who_runs_at_us():
