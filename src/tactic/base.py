@@ -62,7 +62,7 @@ ATTACK = {"CB": (0.2, 0.32, 0.445, 0.53, 0.55), "DM": (0.26, 0.35, 0.465, 0.57, 
           "AM": (0.45, 0.51, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
 BACK = 0.015
 RUNS_BACK = 0.75       # how fast a midfielder at most runs who is still in front of the ball in our half
-WAITS = 5.0    # how much he minds going forward alone against a side that stands ready
+WAITS = 3.0    # how much he minds going forward alone against a side that stands ready
 LAY_OFF = 0.6   # how often a man in front of the goal who is played at finds the one who comes from behind him
 CHOOSY = 2.8    # how much better than the bare minimum a chance has to be
 JOG, STRIDE = 0.36, 0.02      # how they keep their place in the team
