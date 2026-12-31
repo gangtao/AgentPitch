@@ -480,7 +480,9 @@ def decide(game_state, player_state, history):
         nearer = len([1 for q, p in mates if p["role"] != "GK" and dist(p["position"], bp) < far_])
         rear_ = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba])
         coming = -10.0 * (P[cid]["velocity"][0] if cid is not None else bv[0]) * d
-        danger = not attacking and (ba < 0.17 or rear_ < 4 or coming > 5.0 and rear_ < 7)
+        danger = not attacking and (ba < 0.17 or rear_ < 4)
+        starts_ = not attacking and [1 for o in opps if o["role"] != "GK" and o["player_id"] != cid and -o["velocity"][0] * d > 0.35 and dist(o["position"], pos) < 7.0]
+        eager = 2.0 * (T["press"] - 0.5) + 0.4 * (T["hunters"] - 2)
         if 0 <= since < 80 and not danger:
             # The ball has changed sides. In a real match one in three comes back within three seconds, so the two nearest act and the
             # others stop, look, and turn round at a walk; only then they run. How long they look is what the coach decides: who has been told
@@ -489,14 +491,15 @@ def decide(game_state, player_state, history):
                 slow_ = 0.25 if T["won"] > 0 and room else 1.6 if T["won"] < 0 else 0.3 if len([1 for o in opos if adv(o) > ba]) < 5 else 0.5 if line in ("ST", "WG", "AM") else 1.0
             else:
                 slow_ = 0.0 if T["lost"] < 0 else 1.0
-            if slow_ and (attacking or nearer > 1 and not (all_hunt and far_ < hunting_from) or far_ > 13.0 and not all_hunt):
+            if slow_ and not (coming > 5.0 and rear_ < 7 and not attacking) and (attacking or nearer > 1 and not (all_hunt and far_ < hunting_from) or far_ > 13.0 and not all_hunt):
                 pause = slow_ * (7.0 + 0.3 * min(30.0, far_)) * (1.3 - 0.025 * player_state.get("anticipation", player_state["skill"]))
                 LOOK[0] = max(0.2 if attacking and T["won"] < 0 else 0.26, min(1.0, 0.26 + (since - pause) / (60.0 * slow_)))
-                if far_ > 10.0 and slow_ > 0.4:
-                    # After that he goes as fast as the attack goes: at a walk while they play it about, at a run when it comes at us. How far
-                    # he is on the wrong side of the ball makes him hurry too.
-                    goes = min(6.0, max(0.0, -coming if attacking else coming))
-                    LOOK[0] = min(LOOK[0], (1.9 + 0.7 * goes + 0.08 * max(0.0, (ba - adv(pos) if attacking else adv(pos) - ba) * W)) / 7.0)
+                if attacking and far_ > 10.0 and slow_ > 0.4:
+                    LOOK[0] = min(LOOK[0], (1.9 + 0.7 * min(6.0, max(0.0, -coming)) + 0.08 * max(0.0, (ba - adv(pos)) * W)) / 7.0)
+        if not attacking and not danger and not all_hunt and not starts_ and nearer > 1 and tick - THROWN[0] > 50 and not (line in ("DM", "CM", "WM") and adv(pos) > ba - 0.035 and ba < 0.62):
+            # He goes as fast as the attack goes: at a walk while they play it about, at a run when it comes at us. How far he is on the wrong
+            # side of the ball makes him hurry too (a midfielder runs anyway until he is behind it), and so does the coach who wants them all back first.
+            LOOK[0] = min(LOOK[0], (2.0 + 0.7 * min(6.5, max(0.0, coming)) + 0.1 * max(0.0, (adv(pos) - ba) * W) + 0.5 * eager + (1.2 if drop else 0.0)) / 7.0)
         if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and tick - THROWN[0] > 50 and not all_hunt and (nearer or ba > 0.24):
             # The ball is at his feet and I am near. The next man closes him down, evenly and not at full pace: 2 m a second from far away, one
             # near him, and if he comes by himself he need not run at all. So he can stop and turn with him. The others cover at a walk, half
@@ -504,10 +507,9 @@ def decide(game_state, player_state, history):
             cp, (ux, uy) = P[cid]["position"], (10.0 * P[cid]["velocity"][0], 10.0 * P[cid]["velocity"][1])
             m = dist(pos, cp) + 0.1
             pushed = dist(cp, bp) > 1.0
-            if not pushed and not [1 for o in opps if o["role"] != "GK" and o["player_id"] != cid and -o["velocity"][0] * d > 0.35 and dist(o["position"], pos) < 7.0]:
-                eager = 2.0 * (T["press"] - 0.5) + 0.4 * (T["hunters"] - 2)
+            if not pushed and not starts_:
                 if nearer:
-                    steps = 1.3 + 0.5 * (ux * ux + uy * uy) ** 0.5 + 0.08 * far_ + eager
+                    steps = 0.9 + 0.45 * (ux * ux + uy * uy) ** 0.5 + 0.08 * far_ + eager
                 else:
                     to_me = (ux * (pos[0] - cp[0]) + uy * (pos[1] - cp[1])) / m
                     aside = abs(ux * (pos[1] - cp[1]) - uy * (pos[0] - cp[0])) / m
