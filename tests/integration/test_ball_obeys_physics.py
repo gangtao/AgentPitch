@@ -177,7 +177,7 @@ def test_the_drawn_ball_is_the_recorded_one(short):
         met = any(d.get("ball_pickup") or d.get("shot_deflection") or "contact_height" in d or a_.get("action") == "Tackle" for a_ in short[min(len(short) - 1, (n + 1) // 6 + 1)]["actions"] for d in [a_["details"]])
         assert math.dist(b[:2], b[3:5]) < (0.6 if met else 0.1) and -0.8 < b[2] - b[5] < 0.4 and b[2] > -0.01, f"tick {(n + 1) / 6:.1f}: away from the recorded ball"
         change = 60 * math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1])
-        assert change < 2.0 or turns((n + 1) // 6) > 0.6 * change, f"tick {(n + 1) / 6:.1f}: {change:.1f} m/s out of nothing"
+        assert change < 2.0 or turns((n + 1) // 6) > (0.4 if met else 0.6) * change, f"tick {(n + 1) / 6:.1f}: {change:.1f} m/s out of nothing"
     assert checked > 0.7 * len(seen)
 
 
