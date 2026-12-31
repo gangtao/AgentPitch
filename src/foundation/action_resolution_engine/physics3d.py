@@ -1250,7 +1250,9 @@ class Physics3D:
         rating = (player["save"] if player["role"] == "GK" else player["heading"])
         speed = ball.speed * self._dt
         clean = rating / (rating + 2.5 * speed * speed)
-        if self._draw(tick, pid, "aerial_contact") >= 0.35 + 0.65 * clean:
+        # A header is a matter of timing; two hands seldom miss a ball that they get to.
+        sure = 0.7 if player["role"] == "GK" else 0.35
+        if self._draw(tick, pid, "aerial_contact") >= sure + (1.0 - sure) * clean:
             return None
         if player["role"] == "GK":
             return self._punch(ball, pid, player, on_pitch, tick) or {"event": "controlled", "by": pid, "ball": ball.copy()}
