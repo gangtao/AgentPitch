@@ -57,3 +57,17 @@ def test_pace_surprises_the_keeper_less_from_far_away():
     near, middle, far = (Physics3D.surprise(t) for t in (0.1, 0.45, 0.9))
     assert near == 1.0
     assert far < middle < 0.5
+
+
+def test_a_man_beside_the_shooter_spoils_the_shot(build):  # noqa: F811
+    """Eleven metres from an empty goal: with room, with a man at his side who is not in the way, and with one behind him."""
+    goals = {}
+    for name, spot in (("room", (60.0, 50.0)), ("beside", (89.2, 31.0)), ("behind", (88.0, 30.0))):
+        goals[name] = 0
+        for seed in range(120):
+            gsm, are, sandbox = build(seed=seed, substitutions_enabled=False)
+            _place(gsm, team_a_4=(89.0, 30.0), team_b_0=(60.0, 5.0), team_b_2=spot)
+            gsm.state.players["team_a_4"].update(shooting=12, skill=12)
+            goals[name] += bool(_seen(_kick(gsm, are, sandbox, "team_a_4", Shoot(-12.0, 16, height=0.6), ticks=20)[1], "goal_scored"))
+    assert goals["beside"] < 0.85 * goals["room"], goals
+    assert goals["beside"] < goals["behind"] <= goals["room"], goals

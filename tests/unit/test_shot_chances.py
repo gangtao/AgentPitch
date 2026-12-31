@@ -8,6 +8,9 @@ def _spread(far: float, monkeypatch) -> float:
         def kick_error(self, *_):
             return 1.0
 
+        def harried(self, *_):
+            return 0.0
+
     class Gsm:
         seed = 1
 

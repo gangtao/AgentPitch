@@ -15,7 +15,7 @@ from typing import Any
 
 from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
 from src.foundation.action_resolution_engine import advantage, set_pieces
-from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
+from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, HARRIED, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 from src.core.physics.players import kick_power, rating_for, top_speed
@@ -1802,6 +1802,7 @@ class ActionResolutionEngine:
         far = math.hypot(goal_x - x, centre_y - y)
         close = max(0.15, min(1.0, (FAR_OUT - far) / (FAR_OUT - CLOSE_IN)))
         spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** (0.35 * close)      # mostly the keeper: a poor shot stays one
+        spread *= 1.0 + HARRIED * self.physics.harried(shooter, snap["players"], wanted)
         draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
         angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
         return {"heading": wanted + (draw - 0.5) * 2.0 * spread * self._shot_max_angle(), "spread": spread,

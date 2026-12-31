@@ -24,6 +24,7 @@ def _quiet_physics(engine):
     physics.is_down.return_value = False
     physics.hits = []
     physics.kick_error.return_value = 1.0
+    physics.harried.return_value = 0.0
     physics.inspired.return_value = False
     physics.recovering.return_value = False
     physics.hold.return_value = 1.0
