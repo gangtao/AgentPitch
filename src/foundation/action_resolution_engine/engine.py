@@ -1253,9 +1253,11 @@ class ActionResolutionEngine:
             back["comes"] = True
             records.setdefault("system", {"action": "Hold", "result": "ok", "tick": tick})["new_ball"] = True
             return
-        if left < 1.5 and (speed < 2.5 or math.dist(taker, (x, y)) < 1.5):
+        if left < 1.5 and math.dist(taker, (x, y)) < 1.5 and z < 0.8:
             self.physics.lay_dead_ball(spot)
             back["comes"] = True
+            if left > 0.3 or speed > 0.6:
+                records[self._restart_walk["kicker"]].update(brings_the_ball=True, part="foot")
             return
         if back["comes"]:
             vx, vy = self.physics.dead_ball_motion()

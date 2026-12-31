@@ -892,7 +892,9 @@ class Physics3D:
     def lay_dead_ball(self, spot: tuple[float, float]) -> None:
         """Whoever takes it stops the ball and rolls it to its place with his foot."""
         ball = self._dead
-        ball.vx, ball.vy, ball.vz = 2.5 * (spot[0] - ball.x), 2.5 * (spot[1] - ball.y), min(0.0, ball.vz)
+        dx, dy = spot[0] - ball.x, spot[1] - ball.y
+        speed = min(2.5, 1.5 / (math.hypot(dx, dy) or 1.0))
+        ball.vx, ball.vy, ball.vz = speed * dx, speed * dy, min(0.0, ball.vz)
         ball.wx = ball.wy = ball.wz = 0.0
 
     def step_dead_ball(self) -> None:

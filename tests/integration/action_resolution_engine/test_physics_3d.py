@@ -315,6 +315,7 @@ def test_nobody_is_pushed_who_already_makes_way_at_a_free_kick(build):
     """The engine enforces the 9.15 m. How a defender gets there is his own business (issue #304)."""
     gsm, are, sandbox = build()
     _place(gsm, team_b_3=(74.0, 30.0), team_b_2=(74.0, 33.0))
+    gsm.update_ball_position((70.0, 30.0))
     are._apply_foul_free_kick("team_b", "team_a", (70.0, 30.0), "team_b_3", gsm.build_tick_snapshot(), 0, {})
     moves = are._restart_moves(gsm.build_tick_snapshot(), {"team_b_3": Move(dx=1.0, dy=0.2, speed=1.0), "team_b_2": Move(dx=-1.0, dy=0.0, speed=1.0)}, 1)
     assert "team_b_3" not in moves and "team_b_2" in moves
