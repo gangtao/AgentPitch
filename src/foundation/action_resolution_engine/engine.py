@@ -54,7 +54,6 @@ THROW_IN_EXCLUSION_RADIUS = 2.0
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
-KICK_REACH = 1.2              # metres from the middle of his body to the ball he kicks
 NOT_HIS = 3.8                 # further away than that he was given the ball without having played it
 PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not come by himself and is put there
 RESTART_STUCK_TICKS = 10
@@ -113,7 +112,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 50.0
+FINISHING = 25.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
@@ -622,7 +621,7 @@ class ActionResolutionEngine:
             # Nobody kicks a ball that is two metres away: he has to get to it first.
             if isinstance(action, (Pass, Shoot, Clear)) and pid == carrier_id and self._at_his_feet(pid):
                 (x, y), (bx, by) = self.gsm.state.players[pid]["position"], self.gsm.state.ball["position"]
-                if KICK_REACH < math.hypot(bx - x, by - y) < NOT_HIS:
+                if self.physics.kick_reach(pid) < math.hypot(bx - x, by - y) < NOT_HIS:
                     validated[pid] = Move(dx=bx - x, dy=by - y, speed=0.8)
                     reasons[pid] = "ball_out_of_reach"
                     continue
@@ -1455,13 +1454,16 @@ class ActionResolutionEngine:
             attacker_power *= self.physics.shielding(carrier, defender) * self.physics.hold(carrier, defender) * self.physics.balance(pid)
             if self.physics.inspired(pid, tick):
                 attacker_power *= FLAIR_DUEL
-            defender_power = (self._defending(defender) * self._injury_factor(defender)
+            defender_power = ((self._defending(defender) if not self._with_his_hands(defender) else 1.1 * defender.get("save", 10)) * self._injury_factor(defender)
                               * self.physics.footing(carrier, defender) * self.physics.balance(dribble_target) * POKE)
             prob = self._duel(attacker_power, defender_power)
             draw = hash_01(seed, tick, pid, dribble_target)
             if draw >= prob:  # FAIL → defender steals
                 poked = self.physics.poked_out(self.gsm.state.ball["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
+                if not poked and self._with_his_hands(defender):
+                    self.gsm.take_in_hands()        # down at his feet, and he has it
+                    self._hands_since = tick
                 # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
                 self.physics.beat(dribble_target, pid, tick)
                 if poked:
@@ -2643,6 +2645,13 @@ class ActionResolutionEngine:
         kicker = self._last_ball_action_pid
         return kicker is None or kicker == pid or not str(kicker).startswith(player["team"])
 
+    def _with_his_hands(self, player: dict) -> bool:
+        """Is he a keeper in his own box?"""
+        field = getattr(self.gsm.state, "field", None)
+        if player.get("role") != "GK" or not isinstance(field, dict) or "team_a_goal_x" not in field:
+            return False
+        return self._is_in_penalty_area(self.gsm.state.players[player["player_id"]]["position"], player["team"], {"field": field}) is True
+
     def _take_in_hands(self, tick: int, record: dict) -> None:
         self.gsm.take_in_hands()
         self._hands_since = tick
@@ -2740,7 +2749,7 @@ class ActionResolutionEngine:
                              "saved_from": shooter, "push_wide": outcome["push_wide"]}
             else:
                 records[by] = {"shot_deflection": True, "deflected_from": shooter,
-                               "deflected_kick": "Pass"}
+                               "deflected_kick": "Pass", **({"punch": True} if outcome.get("punch") else {})}
         elif event == "goal":
             self._offside_pids_at_pass.clear()
             defending = self._get_defending_team(outcome["position"], snap)
@@ -2761,6 +2770,9 @@ class ActionResolutionEngine:
             records.setdefault("system", {}).update(hit)
             if event == "over_bar":
                 records["system"]["over_bar"] = True
+        # Which part of him met it, for the recording: the picture has to show the same.
+        if by in records and outcome.get("part") and event in ("controlled", "header", "struck", "deflected"):
+            records[by]["part"] = outcome["part"]
         return records, goals
 
     def _commit_header(self, pid: str, outcome: dict, snap: dict, tick: int) -> dict:

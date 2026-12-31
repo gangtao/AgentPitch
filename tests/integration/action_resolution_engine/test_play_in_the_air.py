@@ -22,7 +22,7 @@ def _wins(build, tick_height, seeds=60, **attributes):
     for seed in range(seeds):
         gsm, are, _ = build(seed=seed)
         # In midfield: headers there are flicks, not shots.
-        _place(gsm, team_a_3=(50.0, 29.55), team_b_3=(50.0, 30.45))
+        _place(gsm, team_a_3=(50.0, 29.62), team_b_3=(50.0, 30.38))
         for pid, values in attributes.items():
             gsm.state.players[pid].update(values)
         _loose_ball(gsm, are, (49.5, 30.0), (8.0, 0.0), height=tick_height, by="team_a_4")

@@ -1079,3 +1079,56 @@ def test_a_finisher_makes_room_before_he_shoots():
 def test_with_the_way_open_he_shoots_at_once():
     first = [type(tries[0]).__name__ for tries in _in_front_of_goal((86.0, 30.0), shooting=16, composure=17, decisions=16)]
     assert first.count("Shoot") > 0.7 * len(first)
+
+
+def _keeper(ball, carrier, theirs, ours=None, path=None, height=0.0, ticks=12, **his):
+    """What our keeper does. We defend x = 0."""
+    ours = ours or [(2.5, 34), (12, 20), (12, 30), (12, 38), (12, 48), (24, 34), (30, 24), (30, 44), (45, 12), (50, 34), (45, 56)]
+    from src.orchestration.cli.generate_strategy import _smoke_situations
+    state, player, _ = _smoke_situations()[0]
+    man = next(iter(state["players"].values()))
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.7, goal_bottom=30.3)
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "has_ball": f"{t}_{i}" == carrier, "velocity": (0.0, 0.0),
+                                     "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession="team_b", path=path or [], height=height)
+    sandbox, out = RestrictedPythonSandbox(timeout_ms=500.0), []
+    sandbox.compile("team_a_0", compile_tactic("formation: 4-3-3"))
+    for start in range(100, 6000, 500):
+        for tick in range(start, start + ticks):
+            state.update(my_team="team_a", my_player_id="team_a_0", tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None)
+            result = sandbox.execute("team_a_0", state, {**player, **state["players"]["team_a_0"], "height_cm": 188, "jumping": 14, "save": 15, **his}, [])
+            assert result.status.name == "SUCCESS", result.error_message
+        out.append(result.action)
+    return out
+
+
+FAR_UP = [(100, 34), (70, 10), (70, 28), (70, 40), (70, 58), (50, 34), (45, 22), (45, 46), (40, 8), (28, 30), (40, 60)]
+
+
+def _cross(spot, high_at):
+    """A high ball from the wing that comes down at `spot`: at 2.5 m after `high_at` seconds."""
+    return [(spot[0] + 1.0, spot[1] + 9.0 * (high_at - 0.2 * n), max(0.1, 2.5 + 4.5 * (high_at - 0.2 * n))) for n in range(10)]
+
+
+def test_the_keeper_comes_for_a_cross_that_is_his_and_stays_for_one_that_is_not():
+    def comes(theirs, path, **his):
+        return sum(type(a).__name__ == "Move" and a.speed > 0.9 for a in _keeper(path[0][:2], None, theirs, path=path, height=path[0][2], **his)) / 12
+    alone, crowd = [*FAR_UP], [(100, 34), (7, 33), (7, 35.5), (8, 34), (6, 36), *FAR_UP[5:]]
+    path = _cross((5.5, 35.0), 1.2)
+    assert comes(alone, path) == 1.0
+    assert comes(crowd, _cross((9.0, 35.0), 1.0)) < 0.3
+
+
+def test_he_goes_down_at_the_feet_of_a_man_who_lets_it_run():
+    def rushes(away):
+        theirs = [*FAR_UP[:9], (9.0 + away, 34.0), FAR_UP[10]]
+        back = [(5.5, 34), (30, 20), (30, 30), (30, 38), (30, 48), (40, 34), (40, 24), (40, 44), (45, 12), (50, 34), (45, 56)]
+        return sum(type(a).__name__ == "Move" and a.speed > 0.9 and a.dx > 0.5 for a in _keeper((9.0, 34.0), "team_b_9", theirs, ours=back))
+    assert rushes(2.0) == 12 and rushes(0.4) == 0
+
+
+def test_in_front_of_a_shot_he_stands_still():
+    theirs = [*FAR_UP[:9], (18.0, 34.0), FAR_UP[10]]
+    ours = [(7.0, 34.4), (12, 20), (12, 30), (12, 38), (12, 48), (24, 34), (30, 24), (30, 44), (45, 12), (50, 34), (45, 56)]
+    assert all(type(a).__name__ == "Hold" for a in _keeper((17.5, 34.0), "team_b_9", theirs, ours=ours))

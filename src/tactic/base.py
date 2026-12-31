@@ -39,6 +39,7 @@ SEEN = []      # the man on the ball as this player saw him in the last ticks: (
 HASTE = [1.0]  # how fast he runs at most at the moment, unless he has to: 1 = sprint
 FEET = [-9, 0, None, 0]   # the man on the ball: last tick, when to think again, what he does until then (direction, pace, name), how near they were
 SIEGE = [None]   # since when we have had the ball near their box
+CLAIM = [-9]      # when the keeper was last on his way to a high ball
 ROOM = [-99, None]      # when he last took the ball aside to open the way for a shot, and where to
 MOMENT = [-9, 0, 0]   # last tick with the ball, when to think again, what decides chance until then
 CYCLE = 550   # ticks from one attack to the next in a long match
@@ -1468,6 +1469,9 @@ def decide(game_state, player_state, history):
 
         The places are those of keepers in tracking data of real matches.
         """
+        if restart is not None and restart["type"] == "free_kick" and restart["team"] != team and dist(restart["spot"], (own_x, gy)) < 30.0 and abs(restart["spot"][1] - gy) < 16.0:
+            # The wall has the near half of the goal. The other half is his, but no further over than he can still get back.
+            return (own_x + d * 1.3, gy - (1.0 if restart["spot"][1] > gy else -1.0) * 0.8)
         k = max(0.0, min(5.99, (ba - 0.07) * 7.0))
         far = KEEPER[attacking]
         deep, wide = max(1.0, abs(bp[0] - own_x)), abs(bp[1] - gy)
@@ -1513,6 +1517,33 @@ def decide(game_state, player_state, history):
         """He is the one who shuts the line."""
         GUARD[0], GUARD[1] = tick, t
         return t, 0.18 + 0.035 * dist(pos, t)
+
+    def comes_for_it():
+        """A high ball comes down in front of his goal: where he meets it with his arms up, or None and he stays on his line.
+
+        He comes only for a ball that is his: he has to be there before their men can head it, and the more stand around the spot the
+        surer he must be. Half-way is the worst place for a keeper. How well he judges that is a matter of his decisions.
+        """
+        hands = 1.17 * player_state["height_cm"] / 100.0 + 0.1 + 0.025 * player_state["jumping"]
+        brave = 0.35 * (T["sweep"] - 1.0) + 0.02 * (player_state["save"] + player_state["jumping"] - 28.0)
+        wrong_ = 0.03 * (20.0 - decisions) * (2.0 * dice(970) - 1.0)
+        steps_ = [(n, k, path[n], path[n + 1]) for n in range(len(path) - 1) if min(path[n][2], path[n + 1][2]) < hands and max(path[n][2], path[n + 1][2]) > 1.3 for k in (0.0, 0.25, 0.5, 0.75)]
+        for n, k, a_, b_ in steps_:
+            x, y, z = [a_[i] + k * (b_[i] - a_[i]) for i in (0, 1, 2)]
+            when = 0.2 * (n + k)
+            if z > hands or z < 1.3 or adv((x, y)) > 0.105 or adv((x, y)) < 0.003 or abs(y - gy) > 10.5:
+                continue
+            mine = 0.25 + max(0.0, dist(pos, (x, y)) - 1.0) / 5.6
+            if mine > when + 0.1:
+                continue
+            theirs = min([max(0.0, dist((o["position"][0] + 3.0 * o["velocity"][0], o["position"][1] + 3.0 * o["velocity"][1]), (x, y)) - 0.7) / 6.0 for o in opps if o["role"] != "GK"] or [9.0])
+            crowd_ = len([1 for q, p in P.items() if q != me_id and dist(p["position"], (x, y)) < 2.5])
+            # Lower than a header it is a race; higher up it is his alone if he gets through.
+            sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.11 * crowd_ - 0.05 * max(0.0, abs(x - own_x) - 5.5) + brave + wrong_
+            if sure > (0.2 if tick - CLAIM[0] > 2 else -0.15):       # once on his way he goes on, unless it is no longer his
+                CLAIM[0] = tick
+                return (x, y)
+        return None
 
     def at_throw(spot):
         """Where I go at a throw-in at `spot`, and how fast; None: nothing special. Everybody works out the same places.
@@ -1682,7 +1713,7 @@ def decide(game_state, player_state, history):
                 # Nobody can take it off him: he throws it out at once when a man is free behind some of them. Otherwise he
                 # walks to the edge of his box and gives his team time to spread out, but no more than the eight seconds he has.
                 waited = tick - MEM[12]
-                if waited < (22 if T["won"] > 0 else 38) + 24.0 * luck_of(tick - waited) + (12 if quiet else 0):
+                if waited < min(70.0, ((22 if T["won"] > 0 else 38) + 24.0 * luck_of(tick - waited) + (12 if quiet else 0)) * no_hurry()):
                     if waited > 6:
                         for o in options()[:4]:
                             if o[5] > 0.85 and o[7] > (3 if T["won"] > 0 else 5):
@@ -1696,7 +1727,10 @@ def decide(game_state, player_state, history):
                     return Hold()
             if T["launch"] > 0:
                 return long_ball()
-            for o in options()[:3]:
+            for o in options()[:4]:
+                # Never to a man in front of the box with an opponent at his back: a ball lost there is a goal.
+                if adv(o[2]) < 0.3 and abs(o[2][1] - gy) < 20.0 and near_opp(o[2]) < 4.5:
+                    continue
                 if o[5] > 0.88 - 0.25 * T["keep"] + 0.2 * T["launch"]:
                     return play(o)
             return Clear(angle=-12.0 if pos[1] > cy else 12.0, power=20)
@@ -1704,21 +1738,33 @@ def decide(game_state, player_state, history):
             mine = dist(pos, bp)
             if mine < near_opp(bp) - 0.5:
                 return meet()
-        if cid is None and kicker is None and ba < 0.25 and ball["height"] >= 2.0:
-            # a high ball that comes down near his goal: he comes for it when he is there before the forwards
-            k, spot = reach(pos, 0.6)
-            if k < 36 and adv(spot) < 0.075 and abs(spot[1] - gy) < 8 and near_opp(spot) > 0.8:
-                return meet()
+        if cid is None and kicker is None and ba < 0.35 and (ball["height"] >= 2.0 or max([z for x, y, z in path]) > 2.4):
+            spot = comes_for_it()
+            if spot is not None:
+                m = dist(pos, spot)
+                return Move(dx=(spot[0] - pos[0]) / m, dy=(spot[1] - pos[1]) / m, speed=1.0) if m > 0.3 else Hold()
         if cid is None and kicker is None and 0.02 < ba < 0.42 and ball["height"] < 2.2:
             # a ball behind the back line: he sweeps up when he is there clearly before their nearest man
             k, spot = reach(pos, 0.09 * top(player_state))
             if adv(spot) < 0.34 and k + 9.0 - 5.0 * T["sweep"] < min([reach(o["position"], 0.1 * top(o))[0] for o in opps if o["role"] != "GK"] or [99]) and k <= min(
                     [reach(p["position"], 0.1 * top(p))[0] for q, p in mates] or [99]):
                 return meet()
+        if cid in P and P[cid]["team"] != team and adv(bp) < 0.15 and abs(bp[1] - gy) < 19.0 and dist(pos, bp) < 6.0:
+            # He has let it run too far, or takes it straight at me: down at his feet before he plays it again.
+            away_, his_ = dist(P[cid]["position"], bp), P[cid]["velocity"]
+            there = (bp[0] + 3.0 * his_[0], bp[1] + 3.0 * his_[1])
+            if dist(pos, there) < 1.6 + 1.6 * max(0.0, away_ - 0.6) + 0.06 * (decisions - 13.0) + 0.5 * (T["sweep"] - 1.0):
+                m = dist(pos, there) + 0.01
+                return Move(dx=(there[0] - pos[0]) / m, dy=(there[1] - pos[1]) / m, speed=1.0)
         t = keeper_place()
         # no small steps all the time: he moves when he is well off his spot, in front of a shot sooner than otherwise
         far = dist(pos, t)
         MEM[1] = far > (0.4 if MEM[1] else 0.7 if ba < 0.25 else 1.0 if ba < 0.45 else 2.0)
+        if cid in P and P[cid]["team"] != team and dist(bp, (own_x, gy)) < 22.0 and abs(bp[1] - gy) < 13.0 and far < 0.6 + 0.05 * (20.0 - player_state.get("positioning", player_state["skill"])):
+            # That man can shoot now: he stands, feet on the ground, and lets half a metre be half a metre.
+            shoots_ = [1 for q, p in mates if dist(p["position"], bp) < 1.6]
+            if not shoots_:
+                return Hold()
         if not MEM[1]:
             return Hold()
         return go(t, min(1.0, 0.25 + 0.3 * far) if ba < 0.45 and not attacking else 0.5)

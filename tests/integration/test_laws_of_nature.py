@@ -49,6 +49,8 @@ def test_a_loose_ball_does_not_speed_up_or_turn_by_itself(ticks):  # noqa: F811
     for a, b, c in _triples(ticks):
         if a["ball_possession"] or b["ball_possession"] or c["ball_possession"] or _played(a, b, c):
             continue
+        if not (-3.0 < b["ball_position"][0] < 108.0 and -3.0 < b["ball_position"][1] < 71.0):
+            continue                    # out of play, where the boards send it back
         before, after = _way(a["ball_position"], b["ball_position"]), _way(b["ball_position"], c["ball_position"])
         assert math.hypot(*after) < math.hypot(*before) + 1.0, c["tick"]
 

@@ -88,5 +88,5 @@ def body(height: float, z: float, jump: float) -> float:
 def part(height: float, z: float, jump: float, distance: float) -> str | None:
     """The part of him that meets a ball this far beside him, or None. If several could, the one that players use there."""
     parts = {"foot": foot(height, z), "thigh": thigh(height, z), "chest": chest(height, z, jump), "head": head(height, z, jump)}
-    first = ("foot", "thigh", "chest", "head") if z < 0.45 * height else ("thigh", "chest", "head", "foot")
+    first = ("foot", "thigh", "chest", "head") if z < 0.45 * height else ("head", "chest", "foot") if z > 0.85 * height else ("thigh", "chest", "head", "foot")
     return next((name for name in first if distance <= parts[name]), None)
