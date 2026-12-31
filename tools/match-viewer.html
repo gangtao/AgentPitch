@@ -3752,11 +3752,17 @@ window.Motion3D = (function () {
           || holds.some((h) => h.pid === o.who && t.tick >= h.from && t.tick <= h.until)) continue;
         const run = stands(i, o.who, t.ball_position, [0.15, 0.72], 0.26);
         if (!run) continue;
+        // A touch between two ticks shows in both of them: it is one, in the tick in which it shows more.
+        const mine = taps[o.who], last = mine && mine[mine.length - 1];
+        if (last && t.tick - last.tick < 1.5) {
+          if (last.much >= hypot(...push)) continue;
+          mine.pop(); leans[o.who].pop();
+        }
         const s = stands(i, o.who, t.ball_position, [0.16 + 0.03 * Math.min(run.fast, 6), 0.72], 0.26);
         lean(o.who, t.tick, s.x, s.y);
         // The boot is on the side from which it is pushed; to take the pace off it he puts the sole on it.
         const to = Math.atan2(push[1], push[0]), on = angle(s.way, to), holds_ = Math.abs(on) > 1.9 && s.ahead < 0.5;
-        (taps[o.who] = taps[o.who] || []).push({ kind: "tap", tick: t.tick, part: "foot", met: [...t.ball_position, t.ball_height || 0], right: s.right - (Math.abs(s.right) > 0.26 ? s.right - Math.sign(s.right) * 0.26 : 0), hit: [...t.ball_position, 0], there: [...t.ball_position, 0.0],
+        (taps[o.who] = taps[o.who] || []).push({ kind: "tap", tick: t.tick, much: hypot(...push), part: "foot", met: [...t.ball_position, t.ball_height || 0], right: s.right - (Math.abs(s.right) > 0.26 ? s.right - Math.sign(s.right) * 0.26 : 0), hit: [...t.ball_position, 0], there: [...t.ball_position, 0.0],
           to: s.way + clamp(on, -0.9, 0.9), sole: holds_, far: clamp((s.fast - 1.5) / 3, 0, 1) * 0.09 });
       }
       for (const pid in leans) leans[pid].sort((a, b) => a[0] - b[0]);
@@ -3880,7 +3886,7 @@ window.Motion3D = (function () {
       // For how long after tick `i` nothing calls him away from where he lies. He slides at first, that is not him walking.
       const spare = (i, pid) => {
         const from = place(i + 14, pid);
-        for (let k = 4; k < 60; k++) {
+        for (let k = 4; k < 72; k++) {
           const p = place(i + k, pid), t = ticks[i + k];
           if (!t) return 60;
           if (!from || !p || (k > 14 && hypot(p[0] - from[0], p[1] - from[1]) > 0.9) || (t.actions || []).some((a) => a.player_id === pid && a.action !== "Move" && a.action !== "Hold")) return k;
@@ -3914,6 +3920,17 @@ window.Motion3D = (function () {
         else if (kind === "corner_kick") { show(OFFICIALS + 0, 5, 14, spot_, 0.5); show(flag, 2, 16, spot_, -0.75); }
         else if (kind === "goal_kick") { show(OFFICIALS + 0, 5, 14, spot_, -0.1); show(flag, 2, 16, spot_, 0); }
         else if (kind === "throw_in") show(near ? flag : OFFICIALS + 0, 2, 16, along, near ? 0.7 : 0.15);
+      };
+      // At the whistle whoever did it, and one or two near him, say that it was nothing: arms wide, or he turns away with a wave.
+      const protests = (i, d) => {
+        const { player_positions: at, tick } = ticks[i], who = d.offender_id, me = at[who];
+        if (!me) return;
+        const mates = Object.keys(at).filter((pid) => pid !== who && side(pid) === side(who) && !keeper(pid) && hypot(at[pid][0] - me[0], at[pid][1] - me[1]) < 9).sort((a, b) => hypot(at[a][0] - me[0], at[a][1] - me[1]) - hypot(at[b][0] - me[0], at[b][1] - me[1])).slice(0, 2);
+        [who, ...mates].forEach((pid, n) => {
+          const dice = luck(ownNumber(pid) * 0.37, tick);
+          if (n && dice > 0.55) return;
+          add(pid, { kind: "protest", tick: tick + 5 + 4 * n + Math.round(3 * dice), to: 14 + Math.round(10 * dice), face: OFFICIALS + 0, turns: dice > (n ? 0.4 : 0.6) });
+        });
       };
       // Whoever is recorded to stand over a dead ball until he kicks it steps back from it and runs up. For a goal kick the
       // recording leaves the ball where it went out: he brings one and puts it down.
@@ -3962,6 +3979,7 @@ window.Motion3D = (function () {
         }
         for (const a of t.actions || []) {
           const d = a.details || {}, pid = a.player_id, tick = t.tick;
+          if (d.stage) for (const { pid: who, ...act } of d.stage) add(who, { ...act });       // what the viewer has them do at a substitution
           if (d.restart_type && at[OFFICIALS + 0]) signals(i, d);
           if (d.restart_taker && thrower) thrower.pid = pid;         // another one has asked for it
           if (d.restart_type) thrower = d.restart_type === "throw_in" && d.kicker_id ? { pid: d.kicker_id, tick } : null;
@@ -3973,7 +3991,21 @@ window.Motion3D = (function () {
           }
           if (d.advantage === "played" && at[OFFICIALS + 0]) add(OFFICIALS + 0, { kind: "play_on", tick: tick + (d.victim ? 0 : 4), to: 16 });
           // He has remembered the card.
-          if (d.cards && at[OFFICIALS + 0]) d.cards.forEach((c, n) => add(OFFICIALS + 0, { kind: "card", tick: tick + 20 + 22 * n, to: 18, card: c.card === "yellow" ? 1 : 2 }));
+          if (d.cards) d.cards.forEach((c, n) => {
+            // Not on the run: when he has got there.
+            let tick = t.tick;
+            const goes = (k) => { const p = place(i + k, OFFICIALS + 0), q = place(i + k + 2, OFFICIALS + 0); return p && q && hypot(p[0] - q[0], p[1] - q[1]) > 0.16; };
+            while (tick < t.tick + 30 && goes(tick - t.tick + 3)) tick++;
+            if (at[OFFICIALS + 0]) add(OFFICIALS + 0, { kind: "card", tick: tick + 5 + 22 * n, to: 18, card: c.card === "yellow" ? 1 : 2, face: c.player });
+            if (at[c.player] && at[OFFICIALS + 0]) add(c.player, { kind: "protest", tick: tick + 7 + 22 * n, to: 24, face: OFFICIALS + 0 });
+          });
+          if (d.foul && d.offender_id && at[OFFICIALS + 0]) protests(i, d);
+          if (d.brings_the_ball || d.lays_the_ball) {
+            // After the whistle: a calm pass with the inside of the foot to where play goes on, and there it is rolled to its place.
+            const to = (ticks[Math.min(ticks.length - 1, i + 3)] || t).ball_position, far = hypot(to[0] - bx, to[1] - by);
+            if (d.brings_the_ball && far > 0.2) add(pid, { kind: "kick", tick, to: 6, aim: [bx + 4 * (to[0] - bx), by + 4 * (to[1] - by)], power: 0.35, style: "inside", off: 0, calm: true });
+            else add(pid, { kind: "touch", tick, to: 5, high: 0, ...(far > 0.2 ? { goes: Math.atan2(to[1] - by, to[0] - bx) } : {}) });
+          }
           if (d.knocked) {
             // Pushed off his feet, or nearly: away from the man who ran into him.
             const by = at[d.knocked_by], me = at[pid];
@@ -4008,7 +4040,8 @@ window.Motion3D = (function () {
             // A ball that beats him goes past his hands, not through them: he is a moment late and two hands short.
             const beats = !!d.goal_scored, near_ = beats ? clamp((2.3 - wide) / 0.8, 0, 1) : 0, when = Math.max(ball.tick, Math.min(tick, struck + 3)) + near_ * (0.5 + 1.1 * clamp((1.3 - wide) / 0.7, 0, 1));
             ball.reach -= near_ * Math.sign(ball.reach) * Math.min(0.42, 0.45 * wide);
-            const save = real && !beats && i > 4 ? saves(ticks, i, pid, before, d.goalkeeper_save) : wide > 0.6 ? dive(when, ball, before, at[pid], d.goalkeeper_save, d.goal_scored) : { kind: "block", tick: when, to: 8, high: ball.high };
+            const save = real && !beats && i > 4 ? saves(ticks, i, pid, before, d.goalkeeper_save, struck) : wide > 0.6 ? dive(when, ball, before, at[pid], d.goalkeeper_save, d.goal_scored) : { kind: "block", tick: when, to: 8, high: ball.high };
+            if (real && beats && save.kind === "dive") leads(save, wide + 0.4, struck);
             const [hx, hy] = ball.me || at[pid], toBall = before[0] > hx ? 0.35 : -0.35;
             save.at = [hx + toBall, hy + clamp(ball.reach, -3.6, 3.6), clamp(ball.high, 0.11, 2.9)];
             if (beats) save.at[2] = Math.max(0.15, save.at[2] - 0.12);
@@ -4137,12 +4170,12 @@ window.Motion3D = (function () {
       for (let i = 2; i < ticks.length - 1; i++) for (const a of ticks[i].actions || []) {
         const d = a.details || {}, pid = a.player_id, high = Number.isFinite(d.contact_height) ? d.contact_height : undefined;
         if (!acts[pid] && !d.shot_deflection && !d.ball_pickup) continue;
-        const plays = ["Pass", "Shoot", "Clear"].includes(a.action || d.action) && (a.result || d.result) === "ok";
-        const what = d.shot_deflection ? "deflect" : plays ? (d.header ? "head" : "kick") : d.ball_pickup === "success" && !d.in_hands ? "pick" : (a.action || d.action) === "Tackle" && ["controlled", "blocked", "ok"].includes(a.result || d.result) ? "tackle" : ["blocked", "success"].includes(d.goalkeeper_save) || (d.in_hands && keeper(pid)) ? "save" : null;
+        const brings = !!d.brings_the_ball, plays = brings || (["Pass", "Shoot", "Clear"].includes(a.action || d.action) && (a.result || d.result) === "ok");
+        const what = d.shot_deflection ? "deflect" : plays ? (d.header ? "head" : "kick") : d.lays_the_ball || (d.ball_pickup === "success" && !d.in_hands) ? "pick" : (a.action || d.action) === "Tackle" && ["controlled", "blocked", "ok"].includes(a.result || d.result) ? "tackle" : ["blocked", "success"].includes(d.goalkeeper_save) || (d.in_hands && keeper(pid)) ? "save" : null;
         const thrown = (acts[pid] || []).find((b) => b.kind === "throw" && b.tick === ticks[i].tick);
         if (thrown) Object.assign(thrown, { met: [...ticks[i].ball_position, (ticks[i].ball_height || 0) + 0.11], part: "hands" });
         if (!what || thrown) continue;
-        const him = (ticks[i].player_positions || {})[pid], { u, at } = plays && high === undefined ? { u: 1, at: [...ticks[i].ball_position, ticks[i].ball_height || 0] } : corner(ticks, i, high, him), tick = ticks[i].tick - 1 + u;
+        const him = (ticks[i].player_positions || {})[pid], { u, at } = (plays || d.lays_the_ball) && high === undefined ? { u: 1, at: [...ticks[i].ball_position, ticks[i].ball_height || 0] } : corner(ticks, i, high, him), tick = ticks[i].tick - 1 + u;
         if (u > 0.04 && u < 0.96) bends[i] = { u, at };
         const list = (acts[pid] || []).filter((b) => KINDS[what].includes(b.kind) && !b.beaten && Math.abs(b.tick - tick) < 1.7).sort((x, y) => Math.abs(x.tick - tick) - Math.abs(y.tick - tick)), part = d.part || (what === "save" ? "hand" : d.header ? "head" : plays || what === "tackle" ? "foot" : high !== undefined || what === "deflect" ? partAt(at[2]) : "foot");
         let act = list[0];
@@ -4171,7 +4204,7 @@ window.Motion3D = (function () {
 
     // What each man does around now. A whole match has thousands of actions: they are picked out once in two seconds.
     const NONE = [];
-    let around = { spent: [{}, {}], worst: new Set(), taps: {}, leans: {}, from: 0, to: 0, acts: {} };
+    let around = { spent: [{}, {}], worst: new Set(), taps: {}, leans: {}, mets: {}, from: 0, to: 0, acts: {} };
     const cut = (all, when, from, to) => { const out = {}; for (const pid in all) { const l = all[pid].filter((a) => when(a) > from - 14 && when(a) < to + 14); if (l.length) out[pid] = l; } return out; };
     function pick(now) {
       if (around.of === acts && around.many === count && now >= around.from && now < around.to) return;
@@ -4181,6 +4214,9 @@ window.Motion3D = (function () {
         if (l.length) near[pid] = l;
       }
       around = { from, to, thrower: real ? throws.find((t) => t.tick > from && t.from - 6 < to) : null, of: acts, many: count, acts: near, taps: cut(taps, (a) => a.tick, from, to), leans: cut(leans, (a) => a[0], from, to), spent: [around.to === from && around.many === count && around.of === acts ? around.spent[1] : spent(from), spent(to)] };
+      // Everybody's contacts with the ball in these two seconds, all that most pictures need to know: mostly there are none.
+      around.mets = {};
+      if (real) for (const all of [around.acts, around.taps]) for (const pid in all) for (const a of all[pid]) if (a.met && a.tick > from - 6 && a.tick < to + 6) (around.mets[pid] = around.mets[pid] || []).push(a);
       const now_ = around.spent[0], most = Object.keys(now_).filter((pid) => !official(pid) && !keeper(pid)).sort((a, b) => now_[b] - now_[a]);
       around.worst = new Set(["team_a", "team_b"].flatMap((team) => most.filter((pid) => pid.startsWith(team)).slice(0, 2)));
     }
@@ -4280,9 +4316,18 @@ window.Motion3D = (function () {
                go: { way: way * Math.PI / 2, far: [[-7, 0], [-3, steps], [0, steps + jump], [3.5, steps + jump + 0.35], [6, steps + jump + 0.5]], from: -7, until: to - 5 } };
     }
 
+    // How long before he gets there he sets off, in ticks: 1.7 m take him 0.3 s, and stretched out in the air he is after 0.7 s.
+    // But not before the ball is struck.
+    function leads(save, metres, struck) {
+      const T = metres < 0.85 ? 1.6 : metres < 1.7 ? mix(1.6, 3, (metres - 0.85) / 0.85) : mix(3, 7, clamp((metres - 1.7) / 0.9, 0, 1));
+      save.lead = clamp(Math.min(T, save.tick - struck - 0.8), 1.6, 7);
+      save.go.far = save.go.far.map(([t, v]) => [t < 0 ? t * save.lead / 3 : t, v]);
+      if (save.go.from < 0) save.go.from *= save.lead / 3;
+      return save;
+    }
     // The recording has the place where a hand is at the ball. He gets there standing if he can, or if he is on his way
     // again at once, and else he dives for it from where he is three tenths of a second before.
-    function saves(ticks, i, pid, aim, result) {
+    function saves(ticks, i, pid, aim, result, struck) {
       const met = result === "blocked" ? corner(ticks, i) : { u: 1, at: [...ticks[i].ball_position, ticks[i].ball_height || 0] }, hand = [met.at[0], met.at[1], met.at[2] + 0.11], when = ticks[i].tick - 1 + met.u;
       const him = (k) => ((ticks[clamp(k, 0, ticks.length - 1)] || {}).player_positions || {})[pid] || ticks[i].player_positions[pid], me = him(i), far = hypot(hand[0] - me[0], hand[1] - me[1]), then = him(i + 6);
       let soon = hypot(then[0] - me[0], then[1] - me[1]) > 0.9 && result === "success";
@@ -4292,7 +4337,7 @@ window.Motion3D = (function () {
       const goes = Math.max(0.1, hypot(dx, dy) - 0.9 * Math.sin(save.over));
       save.way = Math.sign(side) || 1; save.hand = hand;
       Object.assign(save.go, { way: Math.atan2(dy, dx), from: -3, far: [[-3, 0], [0, goes], [3.5, goes + 0.3], [6, goes + 0.4]] });
-      return save;
+      return leads(save, far, struck);
     }
 
     // When the ball was next to the keeper, how far to the side of him and how high. Tick `i` is the one in which
@@ -4562,7 +4607,8 @@ window.Motion3D = (function () {
       const since = (a) => Math.abs(now - a.tick) + (a.kind === "touch" || a.much ? 2 : (a.kind === "fall" && now > a.tick) || (a.kind === "dive" && now > a.tick) || (a.kind === "slide" && now > a.tick - 4 && now < a.tick + 10) ? -20 : 0);
       let act = undefined, first_ = Infinity;
       if (mine !== NONE) for (const a of mine) if (now > a.tick - 9 && now < a.tick + a.to && a.kind !== "brush") { const s = since(a); if (s < first_) { first_ = s; act = a; } }
-      const off = act ? now - act.tick : 0;
+      // A long dive takes him longer than a short one: the way to the ball is spread over the time he has.
+      const off = !act ? 0 : act.lead && now < act.tick ? (now - act.tick) * 3.5 / act.lead : now - act.tick;
 
       // Facing: the way he runs, or the ball when he is slow; the target when he kicks.
       const moving = Math.atan2(m.vy, m.vx), looking = Math.atan2(ball[1] - m.y, ball[0] - m.x);
@@ -4608,6 +4654,8 @@ window.Motion3D = (function () {
         }
       }
       if (act && act.kind === "touch" && typeof act.goes === "number" && off > -1.5 && off < 5) want = act.goes;
+      if (act && act.face && men[act.face] && off > -5 && speed < 2.2) want = Math.atan2(men[act.face].y - m.y, men[act.face].x - m.x) + (act.turns ? 2.4 : 0);
+      if (act && act.kind === "board") want = act.way;
       if (act && act.kind === "signal") {
         // He stands so that he can point there without twisting his arm.
         const to = act.at ? Math.atan2(act.at[1] - m.y, act.at[0] - m.x) : act.way, a = angle(looking, to), right_ = pid !== OFFICIALS + 0 ? 1 : a < 0 ? -1 : 1;
@@ -4621,7 +4669,7 @@ window.Motion3D = (function () {
       if (act && act.kind === "header" && off < 1 && away > 0.6) want = looking;
       if (act && (act.kind === "lunge" || act.kind === "slide") && act.ball && off < 2) want = Math.atan2(act.ball[1] - m.y, act.ball[0] - m.x);
       const fresh = () => ({ heading: want, chest: 0, apart: st ? st.apart : [0, 0], feet: [rested(), rested()], phase: self.phase, look: 0, touch: 0, set: 0, ball: want, plant: 0, foot: 0, dir: 0, x: m.x, y: m.y, now,
-                             ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], past: [0, 0], hand: null, closer: null, own, aim: want, backs: -99, speed, free: 8, opens: st ? st.opens : 0, opened: -99, low: 0, brake: 0, stands: 0, bends: false, round: 1, rounds: -99, breath: self.own, gait: Object.assign({}, self) });
+                             ax: 0, ay: 0, turn: 0, turning: 0, swings: [null, null], past: [0, 0], hand: null, closer: null, aside: null, own, aim: want, backs: -99, speed, free: 8, opens: st ? st.opens : 0, opened: -99, low: 0, brake: 0, stands: 0, bends: false, round: 1, rounds: -99, breath: self.own, gait: Object.assign({}, self) });
       st = st || (state[pid] = fresh());
       st.back = back; st.runs = quicker;
       // With the ball at his feet there is no direction to look for it: he faces the way he
@@ -4929,6 +4977,11 @@ window.Motion3D = (function () {
         stumble: () => curve([[-0.5, 0], [1.8, 1], [5, 0.8], [9, 0]], off),
         put: () => curve([[-7, 0], [-2.5, 1], [0.5, 1], [6, 0]], off),
         shove: () => curve([[-2.5, 0], [0, 1], [2, 1], [7, 0]], off),
+        protest: () => curve([[-4, 0], [0, 1], [act.to - 6, 1], [act.to, 0]], off),
+        clap: () => curve([[-3, 0], [0, 1], [act.to - 4, 1], [act.to, 0]], off),
+        warm: () => curve([[-2, 0], [0, 1], [act.to - 3, 1], [act.to, 0]], off),
+        slap: () => curve([[-4, 0], [-0.5, 1], [0.5, 1], [4, 0]], off),
+        board: () => curve([[-4, 0], [2, 1], [act.to - 5, 1], [act.to, 0]], off),
         play_on: () => curve([[-3, 0], [0.5, 1], [act.to - 5, 1], [act.to, 0]], off),
         signal: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
         card: () => curve([[-3, 0], [0, 1], [act.to - 5, 1], [act.to, 0]], off),
@@ -5186,7 +5239,10 @@ window.Motion3D = (function () {
         for (const key of ["look", "tilt", "shift", "pelvis", "sway"]) out[key] *= 1 - w;
         out.nod = mix(out.nod, 0, w);
         // Both hands to the ball. He pushes off with the near leg, which stays long; the other knee comes up.
-        for (const i of [0, 1]) limbs(arms, i, w, { up: curve([[-3.5, 0.45], [-1.7, 1.25], [-0.2, 2.75]], off), elbow: curve([[-3.5, 1.0], [-1.7, 0.9], [-0.2, 0.15]], off), out: curve([[-3.5, 0.4], [-0.5, 0]], off) });
+        for (const i of [0, 1]) limbs(arms, i, w, act.lead && off < 3
+          // First the arms: from in front of him they are out in a tenth of a second, and the push of the legs comes after them.
+          ? { up: curve([[-0.5, 0.45], [0.7, 1.4], [2.4, 2.75]], now - act.tick + act.lead), elbow: curve([[-0.5, 1.0], [0.8, 0.55], [2, 0.15]], now - act.tick + act.lead), out: curve([[-0.5, 0.4], [2, 0]], now - act.tick + act.lead) }
+          : { up: curve([[-3.5, 0.45], [-1.7, 1.25], [-0.2, 2.75]], off), elbow: curve([[-3.5, 1.0], [-1.7, 0.9], [-0.2, 0.15]], off), out: curve([[-3.5, 0.4], [-0.5, 0]], off) });
         // For a ball along the ground there is no time to jump: the near leg folds under him and he falls on his side.
         const flat = clamp((0.75 - act.high) / 0.45, 0, 1) * (act.wide < 2.3 ? 1 : 0.4);
         limbs(legs, near, w, { thigh: curve([[-3, 0.65], [-1.7, 0.75], [-0.4, mix(-0.12, 1.05, flat)], [3.5, mix(0, 0.8, flat)]], off), knee: curve([[-3, 1.1], [-1.7, 1.3], [-0.4, mix(0.14, 1.75, flat)], [3.5, mix(0.25, 1.1, flat)]], off), foot: 0.9 });
@@ -5259,6 +5315,33 @@ window.Motion3D = (function () {
         aimed(arm, i ? 1 : -1, 0, to, to);
         limbs(arms, i, w, arm);
         out.nod = mix(out.nod, 0, w);
+      } else if (act.kind === "clap") {
+        // Over his head, for the crowd.
+        const open = Math.abs(Math.sin(off * 0.95));
+        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.72, elbow: 0.38, out: 0.10 + 0.34 * open, fore: 0.02 + 0.30 * open });
+        out.nod = mix(out.nod, -0.15, w);
+      } else if (act.kind === "warm") {
+        // He shakes his legs out: small hops on the spot, then he pulls a heel up.
+        const half = act.to * 0.55, u = (off / 3.4) % 1;
+        if (off > 0 && off < half) {
+          out.lift = 0.17 * w * 4 * u * (1 - u);
+          for (const i of [0, 1]) { limbs(legs, i, w, { thigh: 0.20 + 0.10 * (1 - 4 * u * (1 - u)), knee: 0.42 + 0.16 * (1 - 4 * u * (1 - u)), foot: 0.35 * 4 * u * (1 - u) }); limbs(arms, i, w, { up: 0.10, elbow: 0.85, out: 0.28, fore: 0.1 }); }
+        } else if (off >= half) {
+          const v = w * curve([[half, 0], [half + 3, 1], [act.to - 3, 1], [act.to, 0]], off), i = own > 0 ? 1 : 0;
+          limbs(legs, i, v, { thigh: -0.12, knee: 2.15, foot: 0.7 }); limbs(arms, i, v, { up: -0.62, elbow: 0.25, out: 0.08 }); limbs(arms, 1 - i, v, { up: 0.3, elbow: 0.6, out: 0.7 });
+          out.on[i] = false;
+        }
+      } else if (act.kind === "slap") {
+        limbs(arms, 1, w, { up: curve([[-4, 0.3], [-0.6, 1.45], [0.4, 1.35], [4, 0.2]], off), elbow: 0.45, out: 0.12, fore: -0.1 });
+      } else if (act.kind === "board") {
+        for (const i of [0, 1]) limbs(arms, i, w, { up: 2.25, elbow: 0.32, out: 0.30, fore: 0.18 });
+        out.board = w;
+      } else if (act.kind === "protest") {
+        // Palms up and shoulders raised, a second time a little less; or one hand waves it all away over the shoulder.
+        const calm = w * (1 - 0.7 * run), beat = 0.5 + 0.5 * Math.cos(Math.min(off, 14) * 0.62), high = (n) => 0.45 + 0.35 * beat + 0.08 * Math.sin(own * 5 + n);
+        if (act.turns) limbs(arms, own > 0 ? 1 : 0, calm, { up: 0.5 + 0.9 * beat, elbow: 0.9 - 0.6 * beat, out: 0.35, fore: 0.2 });
+        else for (const i of [0, 1]) limbs(arms, i, calm, { up: high(i), elbow: 0.75 - 0.3 * beat, out: 0.55, fore: 0.75 });
+        out.nod = mix(out.nod, act.turns ? 0.25 : -0.05, w); out.look += (act.turns ? 0 : 0.14 * Math.sin(off * 1.1)) * w;
       } else if (act.kind === "card") {
         limbs(arms, 1, w, { up: 3.0, elbow: 0.05, out: 0 });
         if (w > 0.2) out.card = act.card;
@@ -5475,7 +5558,8 @@ window.Motion3D = (function () {
     // The contact with the ball that is nearest in time, `long` ticks away at most.
     function contactOf(pid, now, long) {
       let act = null, least = long;
-      for (const list of [around.acts[pid], around.taps[pid]]) if (list) for (const a of list) if (a.met && Math.abs(now - a.tick) < least) { least = Math.abs(now - a.tick); act = a; }
+      const list = around.mets[pid];
+      if (list) for (const a of list) if (Math.abs(now - a.tick) < least) { least = Math.abs(now - a.tick); act = a; }
       return act;
     }
     // Whatever pushed him aside, he goes to the ball: at the contact it is within reach of the part that plays it.
@@ -5486,7 +5570,7 @@ window.Motion3D = (function () {
       if (act && REACH[act.part] && !(p.pose.low > 0.4) && act.kind !== "dive" && (now >= act.tick || hypot(act.met[0] - p.x, act.met[1] - p.y) < 1.5 + 1.2 * (act.tick - now))) {
         const off = now - act.tick;
         if (off <= 0 || !act.short) {
-          const left = Math.max(0, -off) / rate, dx = act.met[0] - p.x - p.vx * left, dy = act.met[1] - p.y - p.vy * left, c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading), [near, most_, wide] = REACH[act.part], far = act.part === "foot" ? Math.min(most_, 0.58 + 0.03 * p.pose.speed) : most_;
+          const left = Math.max(0, -off) / rate, dx = act.met[0] - p.x - p.vx * left, dy = act.met[1] - p.y - p.vy * left, c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading), [near, most_, wide] = REACH[act.part], far = act.part === "foot" ? Math.min(most_, 0.53 + 0.035 * p.pose.speed) : most_;
           const ahead = dx * c + dy * d, right = dy * c - dx * d, on = ahead - clamp(ahead, near, far), by = right - clamp(right, -wide, wide), most = Math.min(1, 0.9 / Math.max(0.01, hypot(on, by))), soon = act.short ? 1 - Math.exp(-st.passed / 0.5) : 1, was = act.short || [0, 0];
           act.short = [mix(was[0], (on * c - by * d) * most, soon), mix(was[1], (on * d + by * c) * most, soon)];
         }
@@ -5522,7 +5606,7 @@ window.Motion3D = (function () {
           }
           // A leg that is straight and still too high above it gets there when he is nearer.
           const long = hypot(...leg.left), dx = aim[0] - p.x, dy = aim[1] - p.y, nearer_ = Math.min(0.35, 1.15 * Math.max(0, -leg.left[2])) / Math.max(0.3, hypot(dx, dy)), less = Math.min(1, 0.3 / Math.max(0.01, hypot(leg.left[0], leg.left[1])));
-          if (long > 0.015) rest = [leg.left[0] * less + dx * nearer_, leg.left[1] * less + dy * nearer_];
+          if (long > 0.03) rest = [leg.left[0] * less + dx * nearer_, leg.left[1] * less + dy * nearer_].map((v) => v * (1 - 0.02 / long));
           if (nearer_ * hypot(dx, dy) > 0.04) {
             // And from there the leg goes down to it.
             for (let n = 0; n < 2; n++) {
@@ -5539,7 +5623,7 @@ window.Motion3D = (function () {
       if (leg) {
         const l = p.pose.legs[which];
         STRUCK.forEach((key, n) => { l[key] = (l[key] || 0) + w * leg[n]; });
-        if (rest) { p.x += w * rest[0]; p.y += w * rest[1]; }
+        if (rest) { const slow = curve([[-1, 0], [-0.1, 1], [0.12, 1], [2, 0]], off); p.x += slow * rest[0]; p.y += slow * rest[1]; }
         return;
       }
       // The trunk turns about his hips.
@@ -5627,24 +5711,32 @@ window.Motion3D = (function () {
 
     // Between two touches he runs after the ball: a boot on its way past it goes beside it, not through it.
     function passes(p, st, ball, list, now) {
-      const c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading), dx = ball[0] - p.x, dy = ball[1] - p.y, far = dx * c + dy * d;
-      if (ball[2] > 0.25 || far > 1.1 || far < -0.5 || Math.abs(dy * c - dx * d) > 0.6) return;
-      let frame = null;
+      const c = Math.cos(p.pose.heading), d = Math.sin(p.pose.heading), dx = ball[0] - p.x, dy = ball[1] - p.y, far = dx * c + dy * d, close = !(ball[2] > 0.25 || far > 1.1 || far < -0.5 || Math.abs(dy * c - dx * d) > 0.6);
+      if (!close && !st.aside) return;
+      const has = st.aside || (st.aside = [0, 0, 0, 0]), s = Math.min(3, st.passed) / rate, e = Math.exp(-38 * s);
+      let frame = null, any = false;
       for (const i of [0, 1]) {
-        // Most of the time that foot is nowhere near it.
         const leg = p.pose.legs[i];
-        if (Math.abs(THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(leg.thigh - leg.knee) + 0.05 - far) > 0.42) { st.past[i] = 0; continue; }
-        frame = frame || joints(p);
-        const plays = list.some((a) => a.foot === i && now > a.tick - 1.5 && now < a.tick + 0.8);
-        const side = i ? 1 : -1, key = i ? "R" : "L", [heel, toe] = [point(frame, "foot" + key, [-0.05, side * HIP, 0.05]), point(frame, "toe" + key, [0.15, side * HIP, 0.05])];
-        const seen = (v) => [(v[0] - ball[0]) * c + (v[1] - ball[1]) * d, (v[1] - ball[1]) * c - (v[0] - ball[0]) * d, v[2] - ball[2] - 0.11], a = seen(heel), b = seen(toe);
-        const u = clamp(-a[0] / Math.max(0.05, b[0] - a[0]), 0, 1), [long, beside, high] = a.map((v, n) => mix(v, b[n], u)), room = 0.19 ** 2 - long * long - high * high;
-        if (plays || room <= 0) { st.past[i] = 0; continue; }
-        const by = st.past[i] || (st.past[i] = beside * side > -0.09 ? side : -side), miss = Math.sqrt(room) - beside * by;
-        if (miss <= 0) continue;
-        const hits = p.pose.hits || (p.pose.hits = [null, null]), go = hits[i] || [0, 0, 0];
-        hits[i] = [go[0], go[1], go[2] + by * Math.min(miss, 0.24) / 0.85];
+        let to = 0;
+        // Most of the time that foot is nowhere near it, and when it plays the ball it has to be there.
+        if (!close || st.jumped || Math.abs(THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(leg.thigh - leg.knee) + 0.05 - far) > 0.42 || list.some((a) => a.foot === i && now > a.tick - 1.3 && now < a.tick + 0.9)) st.past[i] = 0;
+        else {
+          frame = frame || joints(p);
+          const side = i ? 1 : -1, key = i ? "R" : "L", heel = point(frame, "foot" + key, [-0.05, side * HIP, 0.05]), toe = point(frame, "toe" + key, [0.15, side * HIP, 0.05]);
+          const ahead = (v) => (v[0] - ball[0]) * c + (v[1] - ball[1]) * d, right = (v) => (v[1] - ball[1]) * c - (v[0] - ball[0]) * d, from = ahead(heel), u = clamp(-from / Math.max(0.05, ahead(toe) - from), 0, 1);
+          // It goes aside before it is beside the ball, not when it is in it.
+          const room = 0.205 ** 2 - Math.max(0, Math.abs(mix(from, ahead(toe), u)) - 0.14) ** 2 - (mix(heel[2], toe[2], u) - ball[2] - 0.11) ** 2, beside = mix(right(heel), right(toe), u);
+          if (room > 0) {
+            const by = st.past[i] || (st.past[i] = beside * side > -0.09 ? side : -side);
+            to = by * Math.min(Math.max(0, Math.sqrt(room) - beside * by), 0.24) / 0.85;
+          } else st.past[i] = 0;
+        }
+        const k = 2 * i, x = has[k] - to, v = has[k + 1] + 38 * x;
+        has[k] = to + (x + v * s) * e; has[k + 1] = (has[k + 1] - 38 * v * s) * e;
+        leg.out = (leg.out || 0) + has[k];
+        if (Math.abs(has[k]) > 0.002 || to) any = true;
       }
+      if (!any) st.aside = null;
     }
 
     // The legs that play the ball leave their way and come back to it without a jerk.
@@ -5811,7 +5903,7 @@ window.Motion3D = (function () {
         p.tall = p.pose.man.tall;
         flow(st, p.pose);
         // At a header his forehead is at the ball: whatever is still missing the whole man makes up for.
-        const header = (around.acts[pid] || NONE).find((a) => a.kind === "header" && a.high && Math.abs(now - a.tick) < 5);
+        const header = around.acts[pid] && around.acts[pid].find((a) => a.kind === "header" && a.high && Math.abs(now - a.tick) < 5);
         if (header || st.brow) {
           let to = [0, 0, 0];
           if (header && header.goes) {
@@ -5831,7 +5923,7 @@ window.Motion3D = (function () {
           p.x += to[0]; p.y += to[1]; p.pose.lift = Math.max(Math.min(0, p.pose.lift), p.pose.lift + to[2]);
           if (!header && hypot(...to) < 0.003) st.brow = null;
         }
-        if (real) nearer(p, st, contactOf(pid, now, 4.5), now);
+        if (real && (around.mets[pid] || st.closer)) nearer(p, st, contactOf(pid, now, 4.5), now);
         // Fallen, sliding or in a dive he lies on whatever is lowest.
         const lies = clamp(p.pose.lies || 0, 0, 1), above = p.pose.lift || 0;
         st.lies = lies;
@@ -6021,7 +6113,6 @@ window.Motion3D = (function () {
           if (w > 0 && act.meets) swing(p, state[pid], act, off, to, w, inside, !!act.sole);
           else if (w > 0) strike(p, p.pose.legs[act.foot], act.foot, act.hit, to, w, inside);
         }
-        if (rolls_ && at === ball) passes(players[pid], state[pid], at, rolls_, now);
       }
       for (const pid in players) {
         const p = players[pid], st = state[pid];
@@ -6043,10 +6134,11 @@ window.Motion3D = (function () {
         });
         st.palms.fresh = false;
       }
-      if (real) for (const pid in players) {
-        const act = contactOf(pid, now, 3);
-        if (act && Math.abs(now - act.tick) > 1.8 && act.part !== "chest" && act.part !== "head") continue;
-        if (act) touchesIt(players[pid], state[pid], act, now - act.tick);
+      if (real) for (const pid in around.taps) if (players[pid]) passes(players[pid], state[pid], at, around.taps[pid], now);
+      // One touch may still go out of his leg while the next one comes into it.
+      if (real) for (const pid in around.mets) if (players[pid]) for (const a of around.mets[pid]) {
+        const off = now - a.tick;
+        if (off > -3 && off < 3 && (a.part === "chest" || a.part === "head" || (off > -1.4 && off < 2))) touchesIt(players[pid], state[pid], a, off);
       }
       // The ball is drawn between two recorded places. When somebody takes it or wins it, it touches his boot: what is still
       // missing, at most a foot's length, it makes up for on its way there.
@@ -7276,6 +7368,30 @@ if (aKind == ${HAIR}u) {
       return [s[o] * x + s[o + 1] * y + s[o + 2] * z + s[o + 3], s[o + 4] * x + s[o + 5] * y + s[o + 6] * z + s[o + 7], s[o + 8] * x + s[o + 9] * y + s[o + 10] * z + s[o + 11]];
     };
 
+    // The board of the fourth official: who goes in red, who comes in green, in digits of seven strokes, on both sides.
+    const STROKES = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
+    const STROKE = { a: [0, 1, 1, 1], b: [1, 1, 1, 0.5], c: [1, 0.5, 1, 0], d: [0, 0, 1, 0], e: [0, 0.5, 0, 0], f: [0, 1, 0, 0.5], g: [0, 0.5, 1, 0.5] };
+    function board(one, list) {
+      const h = one.pose.heading, c = Math.cos(h), s = Math.sin(h), up = one.pose.board, mid = 1.62 + 0.62 * up, colour = (r, g, b) => (r << 12) + (g << 6) + b;
+      const flat = (x1, z1, x2, z2, out, tone) => {
+        const at = (x, z) => [one.x + c * (0.30 + out) - 1.25 * s * x, one.y + s * (0.30 + out) + 1.25 * c * x, mid + 1.25 * z], p = [at(x1, z1), at(x2, z1), at(x2, z2), at(x1, z2)], front = out >= 0 ? 1 : -1;
+        for (const k of [0, 1, 2, 0, 2, 3]) list.push(...p[k], c * front, s * front, 0.4, tone, 0, 7);
+      };
+      flat(-0.40, -0.22, 0.40, 0.22, 0, colour(5, 6, 8)); flat(-0.42, -0.24, 0.42, 0.24, -0.02, colour(9, 10, 12));
+      for (const front of [1, -1]) for (const [number, side, tone] of [[one.board.off, -1, colour(63, 14, 10)], [one.board.on, 1, colour(16, 63, 22)]]) {
+        const digits = String(number ?? "").slice(-2);
+        [...digits].forEach((d, n) => {
+          // Read from the front, right is left of the man who holds it.
+          const x0 = side * 0.20 + (n - (digits.length - 1) / 2) * 0.165 - 0.055;
+          for (const key of STROKES[+d] || "") {
+            const [x1, z1, x2, z2] = STROKE[key], w = 0.017, lies = z1 === z2, X = (x) => -front * (x0 + 0.11 * x), Z = (z) => -0.13 + 0.26 * z;
+            const a = X(x1), b = X(x2);
+            flat(Math.min(a, b) - w, Math.min(Z(z1), Z(z2)) - (lies ? w : 0), Math.max(a, b) + w, Math.max(Z(z1), Z(z2)) + (lies ? w : 0), front > 0 ? 0.012 : -0.032, tone);
+          }
+        });
+      }
+    }
+
     // The grass that a shadow of a man, the ball or a goal can reach, as triangles in `marked`; returns how many numbers there are.
     function mark(skeletons, ball, many) {
       let n = ready.still.length;
@@ -7397,6 +7513,7 @@ if (aKind == ${HAIR}u) {
       // The flags the assistants hold: a stick and a cloth that move with the right hand.
       const cloth = [], grip = BONES.indexOf("handR") * 12;
       players.forEach((one, i) => {
+        if (one.board) { board(one, cloth); return; }
         if (!one.flag && !one.pose.card) return;
         const b = skeletons[i], at = ([x, y, z]) => [0, 1, 2].map((r) => b[grip + r * 4] * x + b[grip + r * 4 + 1] * y + b[grip + r * 4 + 2] * z + b[grip + r * 4 + 3]);
         const [hx, hy, hz] = REST.handR, piece = (list, kind) => {
@@ -7706,13 +7823,15 @@ window.Pitch3D = (function () {
     function aim(scene, w, h) {
       const { width, height } = scene.field;
       const scale = width / 100;
-      const ball = scene.watch ? { x: scene.watch[0], y: scene.watch[1], z: 0 } : scene.ball, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
+      // A substitution is shown from near by, in the television view only.
+      const stage = view.lead ? scene.stage || null : null;
+      const ball = stage ? { x: stage.at[0], y: stage.at[1], z: 0 } : scene.watch ? { x: scene.watch[0], y: scene.watch[1], z: 0 } : scene.ball, time = scene.time || 0, past = play ? time - play.time : 0, gone = play ? Math.hypot(ball.x - play.x, ball.y - play.y) : 0;
       // It runs on match time: fast and slow playback show the same picture. A ball put on its spot is a new scene.
-      const cut = !focus || scene.cut || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
+      const cut = !focus || scene.cut || (play && !!play.stage !== !!stage) || past < 0 || past > 1 || gone > Math.max(8, 60 * past);
       const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
       // The television camera comes nearer when play does come near a goal, and for a corner or a free kick.
       const goal = [ball.x < width / 2 ? 0 : width, height / 2], far = Math.hypot(ball.x - goal[0], (ball.y - goal[1]) * 0.7) / scale;
-      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
+      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = stage ? 2.7 : !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
       if (cut) { tight = close; tighten = 0; }
       for (let i = 0; i < steps; i++) { tighten += (1.6 * 1.6 * (close - tight) - 2 * 1.6 * tighten) * step; tight += tighten * step; }
       const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
@@ -7720,12 +7839,12 @@ window.Pitch3D = (function () {
       const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
       const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
-      play = { x: ball.x, y: ball.y, time, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
+      play = { x: ball.x, y: ball.y, time, stage: !!stage, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
       // At a corner or a free kick near the goal, what counts is in front of it.
       const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
-      const want = view.follow
+      const want = stage ? [ball.x, ball.y] : view.follow
         ? [Math.max(inset, Math.min(width - inset, ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
            height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]
         : [width / 2, height / 2];
@@ -9335,7 +9454,8 @@ function _paint3D(tickIdx, fraction, again = false) {
   for (const [pid, { x, y, pose }] of Object.entries(moved.players)) {
     if (pid.startsWith("official")) {
       const dark = crewShirt === "#16191d";
-      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0], shirt: crewShirt, tall: pose.man.tall, ink: dark ? "#ffffff" : "#16191d", carrier: false,
+      const change = pid === FOURTH && _changes.find((c) => now >= c.first && now < c.ends), board = change && change.boards.filter((b) => b.tick <= now).pop();
+      players.push({ x, y, pose, team: "official", gk: false, flag: pid !== CREW[0] && pid !== FOURTH, board: board && pose.board > 0.3 ? board : null, shirt: crewShirt, tall: pose.man.tall, ink: dark ? "#ffffff" : "#16191d", carrier: false,
         shorts: "#16191d", socks: "#16191d", boots: "#16181b", outline: "rgba(0,0,0,0.55)", number: "", name: "" });
       continue;
     }
@@ -9373,6 +9493,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
     radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held,
+    stage: _changes.find((c) => now >= c.from && now < c.until),
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
   });
@@ -10140,7 +10261,8 @@ function _ingestSubstitutions(allTicksData) {
   for (const t of allTicksData) {
     for (const a of (t.actions || [])) {
       const d = a.details || {};
-      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on, off: d.player_off, team: d.team });
+      if (d.substitution) _substitutions.push({ tick: t.tick, slot: d.slot, on: d.player_on, off: d.player_off, team: d.team, reason: d.reason,
+        ...(d.from && d.to && d.off_tick > t.tick ? { from: d.from, to: d.to, offTick: d.off_tick, onTick: d.on_tick || d.off_tick } : {}) });
     }
   }
 }
@@ -10241,7 +10363,9 @@ function _addCrew(from) {
     if (!t.ball_position || !men) continue;
     for (const { details: d } of t.actions || []) {
       if (d && d.cards) _crew.call = { tick: t.tick, card: true, offside: false, spot: men[d.cards[0].player] || t.ball_position };
-      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
+      // Who will show a card goes to the man at once, and has it out two seconds later.
+      const due = d && d.foul && _scene.slice(i, i + 45).flatMap((n) => n.actions || []).find((o) => o.details && o.details.cards);
+      if (d && d.restart_type && (d.foul || d.offside)) _crew.call = due ? { tick: t.tick, card: true, offside: false, spot: men[due.details.cards[0].player] || t.ball_position } : { tick: t.tick, card: !!d.card, offside: !!d.offside, spot: d.position || d.restart_spot || t.ball_position };
     }
     const passed = i ? t.tick - _scene[i - 1].tick : 1, ahead = _scene[i + 12], goal = _crewTargets(t, men, _crew.length ? _crew : { way: 1 }, ahead && ahead.tick < t.tick + 20 && ahead.ball_position);      // he reads play a second ahead
     if (!_crew.length || passed > 20) _crew = Object.assign(goal.at.map((at) => ({ at: [...at], v: [0, 0], goes: false })), { call: _crew.call, place: _crew.place });
@@ -10284,12 +10408,58 @@ function _crewShirt() {
 }
 // ── End of the officials ────────────────────────────────────────────
 
+// ── A substitution on the pitch ─────────────────────────────────────
+// Play waits while it is made: one walks off, the other stands at the line beside the fourth official with his board, and runs on.
+// Only recordings that say where and when have it (`from`, `to`, `off_tick`, `on_tick`).
+let _changes = [];             // [{ first, from, until, at, boards: [{ tick, off, on }] }]
+const FOURTH = "official_3";
+
+function _stageChanges() {
+  _changes = [];
+  const when = [...new Set(_substitutions.filter((s) => s.to).map((s) => s.tick))];
+  for (const first of when) {
+    const men = _substitutions.filter((s) => s.to && s.tick === first), idx = realTickToIdx.get(first), last = Math.max(...men.map((s) => s.onTick));
+    // On the side on which most of them come, and that is where the benches are when it is even.
+    const near = men.filter((s) => s.to[1] > FIELD_H / 2).length > men.length / 2, line = near ? FIELD_H : 0, out = near ? 1 : -1;
+    const put = (k, id, at) => { _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [id]: at } }; };
+    const acts = [], add = (pid, kind, tick, to, more = {}) => acts.push({ pid, kind, tick, to, ...more });
+    const waits = men.map((s) => ((allTicks[Math.min(idx + 2, allTicks.length - 1)] || {}).player_positions || {})[s.slot] || s.to);
+    const stand = [Math.min(...waits.map((p) => p[0]), ...men.map((s) => s.to[0])) - 1.3, line + out * 1.2];
+    men.forEach((s, n) => {
+      const id = `${s.slot}~${s.off}`, sets = first + 5, far = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]), walks = far / Math.max(1, s.offTick - sets) < 0.6;
+      const bench = [FIELD_W / 2 + (s.team === "team_a" ? -1 : 1) * 14, s.to[1] < FIELD_H / 2 ? -4.2 : FIELD_H + 4.2], way = Math.hypot(bench[0] - s.to[0], bench[1] - s.to[1]);
+      for (let k = Math.max(idx, 0); k < _scene.length && allTicks[k].tick <= s.offTick + 40; k++) {
+        const now = allTicks[k].tick, u = Math.max(0, Math.min(1, (now - sets) / Math.max(1, s.offTick - sets))), part = 0.7 * u + 0.3 * u * u * (3 - 2 * u), on = Math.min(1, 0.17 * Math.max(0, now - s.offTick) / way);
+        put(k, id, now <= s.offTick ? [s.from[0] + (s.to[0] - s.from[0]) * part, s.from[1] + (s.to[1] - s.from[1]) * part] : [s.to[0] + (bench[0] - s.to[0]) * on, s.to[1] + (bench[1] - s.to[1]) * on]);
+      }
+      // He thanks the crowd on his way, unless he is hurt or runs.
+      if (walks && s.reason !== "injury" && s.reason !== "injured") for (let t = first + 14 + 3 * n; t < s.offTick - 14; t += 30) add(id, "clap", t, 14);
+      add(s.slot, "warm", first + 10 + 4 * n, Math.max(12, Math.min(26, s.offTick - first - 22)));
+      if (Math.hypot(waits[n][0] - s.to[0], waits[n][1] - s.to[1]) < 1.9) { add(id, "slap", s.offTick - 1, 4, { face: s.slot }); add(s.slot, "slap", s.offTick - 1, 4, { face: id }); }
+    });
+    for (let k = Math.max(0, idx - 25); k < _scene.length && allTicks[k].tick < last + 45; k++) put(k, FOURTH, stand);
+    const each = Math.max(12, (last - first - 4) / men.length);
+    add(FOURTH, "board", first + 6, last - first + 4, { way: near ? -Math.PI / 2 : Math.PI / 2 });
+    _scene[idx] = { ..._scene[idx], actions: [...(_scene[idx].actions || []), { player_id: "system", action: "", result: "ok", details: { stage: acts } }] };
+    // The camera goes there when neither a goal nor a card is to be seen, and is back before the ball is played.
+    let from = first + 4, until = last + 8;
+    for (let k = Math.max(0, idx - 90); k < allTicks.length && allTicks[k].tick < last; k++) {
+      const t = allTicks[k];
+      if (_goalTicks.has(t.tick)) from = Math.max(from, t.tick + 85);
+      if ((t.actions || []).some((a) => a.details && (a.details.cards || a.details.card))) from = Math.max(from, t.tick + 45);
+    }
+    for (let k = idx; k < allTicks.length && allTicks[k].tick < last + 60; k++) if ((allTicks[k].actions || []).some((a) => ["Pass", "Shoot", "Clear"].includes(a.action))) { until = Math.min(until, allTicks[k].tick - 14); break; }
+    _changes.push({ first, from: until - from > 18 ? from : Infinity, until, at: [stand[0] + 2.2, line - out * 0.6],
+      boards: men.map((s, n) => ({ tick: first + 4 + n * each, off: _playerNumbers[s.off], on: _playerNumbers[s.on] })), ends: last + 45 });
+  }
+}
+
 function _setStage() {
   if (_sceneOf !== allTicks || _scene.length > allTicks.length) { _scene = []; _sceneOf = allTicks; }
   const known = _scene.length;
   for (let i = known; i < allTicks.length; i++) _scene.push(allTicks[i]);
   _addCrew(known);
-  const leaves = _substitutions.map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
+  const leaves = _substitutions.filter((s) => !s.to).map((s) => ({ slot: s.slot, who: s.off, idx: realTickToIdx.get(s.tick) }));
   for (let i = 1; i < allTicks.length; i++) {
     if (allTicks[i]._players && allTicks[i]._players === allTicks[i - 1]._players) continue;      // the same men, see recording.js
     const now = allTicks[i].player_positions, before = allTicks[i - 1].player_positions;
@@ -10309,6 +10479,7 @@ function _setStage() {
       _scene[k] = { ..._scene[k], player_positions: { ..._scene[k].player_positions, [`${slot}~${who}`]: at } };
     }
   }
+  _stageChanges();
 }
 
 /** A man for a caption: name, number and shirt. `who` is his id in the squad. */

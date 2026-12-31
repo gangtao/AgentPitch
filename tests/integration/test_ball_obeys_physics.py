@@ -163,8 +163,10 @@ def test_the_drawn_ball_is_the_recorded_one(short):
 
     def turns(n):
         """How much the recorded ball changes its velocity around tick `n`, in metres a second."""
-        return max(math.dist((0, 0), [10 * (places[k + 1][c] - 2 * places[k][c] + places[k - 1][c]) for c in (0, 1)])
-                   for k in range(max(1, n - 1), min(len(places) - 1, n + 3)))
+        def speeds(k):
+            return [10 * (places[k + 1][c] - places[k][c]) for c in (0, 1)]
+        # A touch between two ticks shows in the recording as two halves of one change, one in each of them.
+        return max(math.dist(speeds(k), speeds(k - far)) for k in range(max(2, n - 1), min(len(places) - 1, n + 4)) for far in (1, 2))
     held = [n for n, f in enumerate(seen) if f[6]]
     near_hands = {n + k for n in held for k in range(-1, 4)}
     checked = 0

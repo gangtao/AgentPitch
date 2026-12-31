@@ -206,6 +206,15 @@ def test_five_go_into_the_box_for_a_free_kick_from_the_side():
     assert sum(p[0] < 20.0 and abs(p[1]) < 20.2 for p in _team(places, "team_a").values()) >= 5
 
 
+def test_a_free_kick_goes_to_where_they_run_not_to_where_they_stand():
+    """Between the last men and the keeper: they start level with the line when it is played and are there when it is."""
+    played = []
+    places = _wait("free_kick", (75.0, 60.0), seconds=8.0, played=played)
+    out = 105.0 - played[0][0]
+    waiting = [p for p in _team(places, "team_a").values() if p[0] < 20.0 and abs(p[1]) < 12.0]
+    assert out < 11.0 < min(p[0] for p in waiting) and len(waiting) >= 4
+
+
 def test_somebody_is_behind_the_last_man_at_their_throw_in():
     """Nobody is offside from a throw-in: the back line does not leave a man behind it."""
     places = _wait("throw_in", (58.0, 0.5), seconds=3.0)

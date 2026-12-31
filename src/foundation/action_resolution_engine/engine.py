@@ -15,7 +15,7 @@ from typing import Any
 
 from src.foundation.action import Clear, Hold, Move, Pass, Shoot, Substitute, Tackle, Take
 from src.foundation.action_resolution_engine import advantage, set_pieces
-from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, Physics3D
+from src.foundation.action_resolution_engine.physics3d import FLAIR_DUEL, HARRIED, Physics3D
 from src.foundation.sandbox import ExecutionStatus
 from src.foundation.simulation_utils import hash_01
 from src.core.physics.players import kick_power, rating_for, top_speed
@@ -117,7 +117,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 25.0
+FINISHING = 16.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
@@ -238,6 +238,7 @@ class ActionResolutionEngine:
         self._gathers: str | None = None        # the keeper who is pulling in a ball he has won at a man's feet
         self._dribble_records: dict[str, dict] = {}
         self._last_touching_team: str | None = None
+        self._comes_on: dict[str, int] = {}      # substitutes at the touchline, and the tick in which they may run on
         # After a whistle: where the ball has to go back to, who fetches it, and whether it is on its way.
         self._ball_back: dict[str, Any] | None = None
         self._down: dict[str, int] = {}      # who has been brought down, and until which tick
@@ -1208,6 +1209,8 @@ class ActionResolutionEngine:
         if self._restart_walk is not None and (fetcher is None or fetcher[0] != self._restart_walk["kicker"]):
             kicker = self._restart_walk["kicker"]
             moves[kicker] = (self._taker_move(snap["players"][kicker], snap["field"], tick), "restart_walk")
+        self._comes_on = {pid: until for pid, until in self._comes_on.items() if until > tick}
+        moves.update({pid: (Hold(), "waits_to_come_on") for pid in self._comes_on if pid in snap["players"]})
         return moves
 
     def _who_fetches_the_ball(self, snap: dict, moves: dict) -> tuple[str, tuple[float, float]] | None:
@@ -1222,7 +1225,7 @@ class ActionResolutionEngine:
         vx, vy = self.physics.dead_ball_motion()
         x, y = x + 0.8 * vx, y + 0.8 * vy
         kicker = self._restart_walk["kicker"]
-        men = {pid: p for pid, p in snap["players"].items() if self._down.get(pid, 0) <= snap["tick"] and not self.physics.is_down(pid) and _player_available(p)}
+        men = {pid: p for pid, p in snap["players"].items() if self._down.get(pid, 0) <= snap["tick"] and not self.physics.is_down(pid) and _player_available(p) and pid not in self._comes_on}
         # Once a second they see who is nearest now: the first may have been left behind, or lies on the ground.
         far = math.dist(men[back["who"]]["position"], (x, y)) if back["who"] in men else math.inf
         if far > 1.5 and (snap["tick"] - back["tick"]) % 10 == 0 or back["who"] not in men:
@@ -1293,7 +1296,7 @@ class ActionResolutionEngine:
         """He goes to the ball and stands there. If there is time he steps back for his run-up and starts it when he may kick."""
         walk = self._restart_walk
         spot = walk["spot"]
-        ready = walk["tick"] + min(walk.get("wait", 0), int(self._sim_float("restart_walk_max_ticks", 80)))
+        ready = walk["tick"] + min(walk.get("wait", 0), int(self._longest_wait(walk)))
         kind = (self._restart or {}).get("type")
         steps_back = kind in ("free_kick", "penalty") and walk.get("wait", 0) > 2 * RUN_UP_TICKS and (kind == "penalty" or walk["wait"] > set_pieces.FREE_KICK_TICKS)       # in midfield he just plays it
         if steps_back and ready - tick > RUN_UP_TICKS and self._ball_is_back():
@@ -1429,6 +1432,38 @@ class ActionResolutionEngine:
         # cannot be tackled until the ball is in play.
         self._pending_kick = (kicker_id, tick)
 
+    def _longest_wait(self, walk: dict) -> float:
+        """Ticks after which a restart is taken whatever happens; a substitution has the time it needs."""
+        return max(self._sim_float("restart_walk_max_ticks", 80), walk.get("changes", 0))
+
+    @property
+    def can_wait_for_changes(self) -> bool:
+        """Is there still time for a substitution at this stoppage? Not when the taker stands ready with the ball."""
+        return self._restart_walk is not None
+
+    def wait_for_changes(self, changes: list[dict], tick: int) -> None:
+        """Law 3: who is replaced leaves the pitch first, then the other one comes on, and nobody plays on before that.
+
+        Adds to every change where the man goes off (`from`, `to`), when he is off (`off_tick`) and when the other starts (`on_tick`).
+        """
+        walk, field, players, line = self._restart_walk, self.gsm.state.field, self.gsm.state.players, {}
+        for change in changes:
+            here = change["from"]
+            side = 0.0 if here[1] < field["height"] / 2.0 else field["height"]
+            place = line[side] = line.get(side, -1) + 1
+            x = field["width"] / 2.0 + set_pieces.CHANGE_APART * ((place + 1) // 2) * (1 if place % 2 else -1)
+            players[change["slot"]]["position"] = (x, side)
+            # He goes off by the shortest way, or past the man who comes on when that is not much further.
+            off = (here[0] if abs(here[0] - x) > set_pieces.CHANGE_MEETS else x, side)
+            far = math.dist(here, off)
+            pace = set_pieces.CHANGE_WALK if change["reason"] == "injury" else set_pieces.CHANGE_JOG
+            seconds = min(set_pieces.CHANGE_LONGEST, set_pieces.CHANGE_BOARD + far / pace)
+            until = tick + round(seconds * self._ticks_per_second())
+            change.update({"from": [round(v, 2) for v in here], "to": [round(v, 2) for v in off], "off_tick": until, "on_tick": until})
+            self._comes_on[change["slot"]] = until
+            walk["changes"] = max(walk.get("changes", 0), until + set_pieces.CHANGE_SETTLES - walk["tick"])
+        walk["wait"] = max(walk.get("wait", 0), walk.get("changes", 0))
+
     def _dead_ball_wait(self, restart_type: str) -> int:
         """Ticks until a ball that went out is played again: at corners the tall players come forward, before a goal kick both teams move up."""
         ticks = int(self._sim_float("ball_out_ticks", 15))
@@ -1450,7 +1485,7 @@ class ActionResolutionEngine:
         # Whoever is on his way gets his time. Only a taker who comes no nearer is put on the ball.
         if away < walk.get("nearest", math.inf) - 0.05 or walk.get("runner") != kicker:
             walk.update(nearest=away, progress=tick, runner=kicker)
-        limit = self._sim_float("restart_walk_max_ticks", 80)
+        limit = self._longest_wait(walk)
         on_his_way = tick - walk["progress"] < RESTART_STUCK_TICKS and waited < limit + RESTART_GRACE_TICKS and self._penalty is None
         overdue = waited >= limit and (limit < RESTART_STUCK_TICKS or not on_his_way)
         coming = self._ball_back is not None and self._ball_back["comes"] and not self._ball_is_back() and waited < limit + BALL_COMES_TICKS
@@ -1802,6 +1837,7 @@ class ActionResolutionEngine:
         far = math.hypot(goal_x - x, centre_y - y)
         close = max(0.15, min(1.0, (FAR_OUT - far) / (FAR_OUT - CLOSE_IN)))
         spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** (0.35 * close)      # mostly the keeper: a poor shot stays one
+        spread *= 1.0 + HARRIED * self.physics.harried(shooter, snap["players"], wanted)
         draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
         angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
         return {"heading": wanted + (draw - 0.5) * 2.0 * spread * self._shot_max_angle(), "spread": spread,

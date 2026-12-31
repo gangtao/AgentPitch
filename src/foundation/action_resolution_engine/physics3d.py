@@ -109,6 +109,11 @@ KEEPER_SURE = 0.6                # so much (m) to spare and he has both hands be
 HEADER_SHOT_RANGE = 13.0
 # How much further a header goes astray with an opponent at his shoulder, or at the very limit of his reach.
 HEADER_PRESSED = 0.3
+# A man beside or in front of the shooter: with his leg on the way to the ball there is no time for a full swing, and with his body
+# against him no balance for it. In 20 real matches a shot from inside 18 m with somebody within 1.5 m went in about two thirds as often as
+# one from the same distance with more room; from behind he can only lean on him.
+HARRIED, HARRIED_FROM, HARRIED_FULLY = 1.4, 2.6, 0.9      # how much his error grows, and from which distance (m) to which
+LEANS, BODY_TO_BODY = 0.4, 1.1
 HEADER_STRETCHED = 0.3
 HEADER_ROOM = 2.0                # metres: from here on an opponent does not disturb him
 READY_SECONDS = 0.25
@@ -721,6 +726,23 @@ class Physics3D:
         return {"velocity": kicks.shot_velocity(pos, target, height,
                                                 action.power * POWER_TO_SPEED, spin),
                 "height": 0.0, "spin": (0.0, 0.0, spin), "aim_height": round(height, 2)}
+
+    def harried(self, shooter: dict, players: dict, heading: float) -> float:
+        """How much an opponent spoils this shot: 0 he has room, 1 a leg is in his way and a body against his."""
+        (x, y), worst = shooter["position"], 0.0
+        for pid, man in players.items():
+            if man["team"] == shooter["team"] or man["role"] == "GK" or self.is_down(pid):
+                continue
+            dx, dy = man["position"][0] - x, man["position"][1] - y
+            far = math.hypot(dx, dy)
+            if far >= HARRIED_FROM:
+                continue
+            leg = min(1.0, (HARRIED_FROM - far) / (HARRIED_FROM - HARRIED_FULLY))
+            ahead = (dx * math.cos(heading) + dy * math.sin(heading)) / max(0.1, far)
+            leg *= max(0.25, min(1.0, 1.0 + 0.95 * ahead))       # from behind his leg does not get there
+            body_ = LEANS * max(0.0, 1.0 - far / BODY_TO_BODY) * 2.0 * man["strength"] / (man["strength"] + shooter["strength"])
+            worst = max(worst, min(1.0, (1.0 - LEANS) * leg + body_))
+        return worst
 
     @staticmethod
     def from_height(launch: dict, height: float, distance: float) -> dict:
