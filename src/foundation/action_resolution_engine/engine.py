@@ -81,6 +81,8 @@ CALM_SHOT = 0.03
 DUEL_RANGE = 2.6
 # Who tackles throws himself into it: so much further (m) his foot gets than that of one who only pokes at the ball.
 LUNGE = 0.2
+# A keeper who has won the ball at a man's feet has it in his arms once it is this near (m).
+GATHERED = 1.0
 # Who goes in from this near (m) and has the man between himself and the ball by this much (0 to 1), hits the man if he misses the ball.
 CONTACT = 1.2
 FROM_BEHIND = 0.7
@@ -230,6 +232,7 @@ class ActionResolutionEngine:
         # Tick-local state variables
         self._ball_just_passed = False
         self._cooldown_blocked: dict[str, str] = {}
+        self._gathers: str | None = None        # the keeper who is pulling in a ball he has won at a man's feet
         self._dribble_records: dict[str, dict] = {}
         self._last_touching_team: str | None = None
         self._down: dict[str, int] = {}      # who has been brought down, and until which tick
@@ -1462,8 +1465,7 @@ class ActionResolutionEngine:
                 poked = self.physics.poked_out(self.gsm.state.ball["position"], dribble_target, tick)
                 self.gsm.transfer_possession(pid, None if poked else dribble_target)
                 if not poked and self._with_his_hands(defender):
-                    self.gsm.take_in_hands()        # down at his feet, and he has it
-                    self._hands_since = tick
+                    self._gathers = dribble_target      # down at his feet: he has a hand on it and pulls it in
                 # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
                 self.physics.beat(dribble_target, pid, tick)
                 if poked:
@@ -2504,6 +2506,14 @@ class ActionResolutionEngine:
                     carrier_pos = carrier_state.get("position")
             if self._at_his_feet(live_carrier_id):
                 self.physics.carry(live_carrier_id)
+                if self._gathers is not None and self._gathers != live_carrier_id:
+                    self._gathers = None
+                elif self._gathers and math.dist(self.gsm.state.ball["position"], self.gsm.state.players[live_carrier_id]["position"]) < GATHERED:
+                    self._gathers = None
+                    self._snap_ball_to_carrier(live_carrier_id)
+                    self.gsm.take_in_hands()
+                    self._hands_since = tick
+                    return {live_carrier_id: {"in_hands": True}}, {}
                 carrier_pos = self.gsm.state.ball["position"]
                 if self._run_out(live_carrier_id, tick):
                     return {live_carrier_id: {"ran_out": True}}, {}
