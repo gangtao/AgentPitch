@@ -2703,7 +2703,8 @@ def decide(game_state, player_state, history):
                 todo.append((9.0, "cover", (cp[0] + (own_x - cp[0]) / m * deep_, cp[1] + (gy - cp[1]) / m * deep_)))
                 if crossing:
                     # Who has nobody to look after stands where a cross goes: at the near post, or in the middle in front of the keeper.
-                    todo += [(0.075, k, t) for k, t in crossing]
+                    # If one of them waits there, whoever marks him is there as well: a second man would only be missing elsewhere.
+                    todo += [(0.075, k, t) for k, t in crossing if not [1 for o in opps if o["player_id"] != cid and dist(o["position"], t) < 3.5]]
             for o in opps:
                 t = (o["position"][0] + 8.0 * o["velocity"][0], o["position"][1] + 8.0 * o["velocity"][1])
                 if o["role"] != "GK" and o["player_id"] != cid and adv(t) < ba + 0.15:
@@ -2711,7 +2712,7 @@ def decide(game_state, player_state, history):
                     todo.append((hurts(t) * near_, o["player_id"], t))
             out = {}
             for worth, k, t in sorted(todo, reverse=True):
-                best, bs = None, 13.0 if adv(t) > 0.17 else 18.0
+                best, bs = None, 13.0 if dist(t, (own_x, gy)) > 25.0 else 18.0       # within shooting distance nobody is left to himself
                 for q in men:
                     if q in out:
                         continue
@@ -2978,6 +2979,8 @@ def decide(game_state, player_state, history):
                 comes *= 0.35 if back_line else 0.15       # he is offside, as long as nobody goes back to him
             if adv(t) < 0.17 and abs(t[1] - gy) < 20.0:
                 comes = max(comes, 0.45)        # in front of the goal everybody has his man, wherever the ball is
+            elif whose == o["player_id"] and ba < 0.35 and dist(t, (own_x, gy)) < 25.0:
+                comes = max(comes, 0.6)     # and at the edge of the area too: from there he shoots
             if T["man"] and (dist(o["position"], pos) < 14.0 or MEM[31] == o["player_id"]):
                 comes = max(comes, (0.8 if MEM[31] == o["player_id"] else 0.5) * T["man"])         # told to follow a man: he stays his, wherever the ball is
             runs = -v[0] * d > 0.4 and dist(o["position"], pos) < 6.0        # he starts, and I am with him: I go along
