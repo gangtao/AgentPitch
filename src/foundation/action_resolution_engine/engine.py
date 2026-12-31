@@ -1343,7 +1343,7 @@ class ActionResolutionEngine:
     def _area_is_clear(self) -> bool:
         """Law 14: only the taker and the keeper are in the area, and nobody else within 9.15 m of the mark."""
         goal_x, mark, field = self._penalty["goal_x"], self._penalty["mark"], self.gsm.state.field
-        half = PENALTY_AREA_DEPTH + (field["goal_bottom"] - field["goal_top"]) / 2.0
+        half = PENALTY_AREA_DEPTH + abs(field["goal_bottom"] - field["goal_top"]) / 2.0
         return not any(pid not in (self._penalty["taker"], self._penalty["keeper"]) and _player_available(p)
                        and (abs(p["position"][0] - goal_x) < PENALTY_AREA_DEPTH and abs(p["position"][1] - mark[1]) < half
                             or math.dist(p["position"], mark) < 9.15)
