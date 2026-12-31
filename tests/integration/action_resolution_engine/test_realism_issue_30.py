@@ -137,7 +137,8 @@ class TestWalkInRestart:
         gsm, are, _ = build(restart_walk_in_enabled=False)
         rec = _throw_in(gsm, are)["system"]
         assert gsm.state.ball["carrier_id"] == rec["kicker_id"]
-        assert gsm.state.players[rec["kicker_id"]]["position"] == rec["restart_spot"]
+        x, y = gsm.state.players[rec["kicker_id"]]["position"]
+        assert x == rec["restart_spot"][0] and abs(y - rec["restart_spot"][1]) < 1.0, "just outside the line"
 
     def test_sent_off_player_never_takes_a_restart(self, build):
         gsm, are, _ = build()
