@@ -36,9 +36,11 @@ PLACES = ["GK", *FORMATIONS["4-3-3"]]
 TEAM_PROMISES = {
     "mentality": ("very_defensive", "very_attacking", "men_ahead", "<"),
     "tempo": ("slow", "fast", "hold_time", ">"),
+    "tempo/2": ("slow", "fast", "pace_forward", "<"),
     "width": ("narrow", "wide", "attack_width", "<"),
     "men_forward": ("few", "many", "men_ahead", "<"),
     "passing": ("much_shorter", "much_more_direct", "pass_length", "<"),
+    "passing/2": ("shorter", "more_direct", "pace_forward", "<"),
     "possession": ("take_risks", "keep_it", "completion", "<"),
     "through_balls": ("rarely", "often", "behind_line", "<"),
     "attack_down": ("left", "right", "left_share", ">"),
@@ -216,6 +218,11 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
                 add("p_carried", _far(ball, running.get("got_at", ball)))
         if holder and holder != before:
             since, running["got_at"] = n, ball
+            if owner is not None and holder[:6] != owner:
+                start = running.get("spell")
+                if owner == me and start and n - start[0] > 30:      # how fast the ball came forward while it was theirs
+                    add("pace_forward", 10.0 * (ball[0] - start[1]) / (n - start[0]))
+                running["spell"] = (n, ball[0])
             if owner is not None and holder[:6] != owner and not restart:
                 lost, won = (n, won) if owner == me else (lost, n)
             owner = holder[:6]
