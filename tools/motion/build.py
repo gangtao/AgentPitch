@@ -27,7 +27,7 @@ MIRRORED = [k for k in ("pelvis", "tilt", "twist", "roll")] + [f"{k}{s}" for s i
 
 
 # Played when the recording has a ball struck, so that the touch falls on that moment.
-ACTS = {"shot": ["shot/**/*.anim"], "tap": ["ballcontrol/**/*.anim"], "pass": ["pass/**/*.anim"], "trap": ["trap/**/*.anim"], "tackle": ["interfere/**/*.anim"], "slide": ["sliding/**/*.anim"]}
+ACTS = {"shot": ["shot/**/*.anim"], "tap": ["ballcontrol/**/*.anim"], "pass": ["pass/**/*.anim"], "trap": ["trap/**/*.anim"], "tackle": ["interfere/**/*.anim"]}
 
 
 def rounded(rows: np.ndarray, wide: float) -> np.ndarray:

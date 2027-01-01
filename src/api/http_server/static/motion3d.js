@@ -731,7 +731,7 @@ window.Motion3D = (function () {
       for (const [c, w] of among(Math.min(speed, RUNS[0]), way)) sum += w * c.long * longer(speed, c);
       return Math.max(0.3, runs ? mix(sum, stride(speed, way), runs) : sum);
     }
-    return { changes: clips.filter((c) => !c.act), shots: clips.filter((c) => c.act === "shot"), plays: Object.fromEntries(["tap", "pass", "trap", "tackle", "slide"].map((kind) => [kind, clips.filter((c) => c.act === kind)])), firms, gone, among, turn: turn_, down, air, airs, long, longer, RUNS, row, stands, faces, wide: TRUNKS.length + 2 * (LEGS.length + ARMS_.length), legs: TRUNKS.length, arms: TRUNKS.length + 2 * LEGS.length };
+    return { changes: clips.filter((c) => !c.act), shots: clips.filter((c) => c.act === "shot"), plays: Object.fromEntries(["tap", "pass", "trap", "tackle"].map((kind) => [kind, clips.filter((c) => c.act === kind)])), firms, gone, among, turn: turn_, down, air, airs, long, longer, RUNS, row, stands, faces, wide: TRUNKS.length + 2 * (LEGS.length + ARMS_.length), legs: TRUNKS.length, arms: TRUNKS.length + 2 * LEGS.length };
   }
 
   // ── Recording → poses ────────────────────────────────────────────
