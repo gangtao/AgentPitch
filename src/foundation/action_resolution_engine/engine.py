@@ -834,6 +834,15 @@ class ActionResolutionEngine:
         share = max(0.0, min(1.0, (length - SMALL_LENGTH) / (FULL_LENGTH - SMALL_LENGTH)))
         return level * easier ** share
 
+    def _helps_to_aim(self, distance: float) -> float:
+        """How much nearer to where it was aimed a shot or a header goes, `distance` metres from the goal, than in a real match.
+
+        The help a short match gives goes to the good chances. From far out a shot goes wide as often as in a long one. Most of
+        it is the keeper's: a poor shot stays one.
+        """
+        close = max(0.15, min(1.0, (FAR_OUT - distance) / (FAR_OUT - CLOSE_IN)))
+        return self._finishing() ** (0.35 * close)
+
     def _pass_max_deviation(self) -> float:
         return self._sim_float("pass_max_deviation", 8.0)
 
@@ -1872,10 +1881,7 @@ class ActionResolutionEngine:
         wanted = math.atan2(centre_y - y, goal_x - x) + math.radians(action.angle)
         # A shot is hit through the run more often than a pass, so it suffers less.
         rush = self.physics.kick_error(pid, wanted, self._shooting_skill(shooter, snap))
-        # The help a short match gives goes to the good chances. From far out a shot goes wide as often as in a long one.
-        far = math.hypot(goal_x - x, centre_y - y)
-        close = max(0.15, min(1.0, (FAR_OUT - far) / (FAR_OUT - CLOSE_IN)))
-        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._finishing() ** (0.35 * close)      # mostly the keeper: a poor shot stays one
+        spread *= (1.0 + 0.3 * (rush - 1.0)) / self._helps_to_aim(math.hypot(goal_x - x, centre_y - y))
         spread *= 1.0 + HARRIED * self.physics.harried(shooter, snap["players"], wanted)
         draw = hash_01(self.gsm.seed, tick, pid, "shot_dev_angle")
         angle = abs(math.atan2(goal_top - y, abs(goal_x - x)) - math.atan2(goal_bottom - y, abs(goal_x - x)))
