@@ -122,7 +122,7 @@ def pass_miss(draw: float) -> float:
 
 
 # How much easier scoring is at the reference length, and how that changes with the length.
-FINISHING = 90.0
+FINISHING = 130.0
 FINISHING_BY_LENGTH = 3.0
 # From this length of the pitch (metres) on shots are helped, and at the other one as much as FINISHING says.
 SMALL_LENGTH, FULL_LENGTH = 60.0, 105.0
@@ -139,6 +139,7 @@ CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's
 # Whoever keeps his head commits a tenth of the fouls less for every point above this.
 ORDINARY_TEMPER = 13
 CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
+SHOVES_IN_HIS_BOX = 0.5     # the same on the ground, where there is less to see
 IN_HIS_OWN_BOX = 0.15  # there a defender keeps his arms down, and the referee wants to be sure
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
@@ -2180,6 +2181,8 @@ class ActionResolutionEngine:
             if min(math.dist(ball, victim["position"]), math.dist(ball, hitter["position"])) > CONTACT_FOUL_RANGE:
                 continue
             risk = _challenge_risk(hitter, victim, self._ticks_per_second()) * min(1.5, hit["force"])
+            if self._is_in_penalty_area(tuple(hitter["position"]), hitter["team"], snap):
+                risk *= SHOVES_IN_HIS_BOX
             chance = self._foul_probability(self._tackle_foul_base(), hit["by"], risk)
             if hash_01(self.gsm.seed, tick, hit["by"], "foul_contact") < chance:
                 self._resolve_foul(hit["by"], hit["player"], snap, tick, records)
