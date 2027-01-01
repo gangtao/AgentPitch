@@ -291,3 +291,20 @@ def test_with_all_of_them_back_he_secures_the_ball_he_has_won():
     first, later = _after_a_win(8), _after_a_win(85)
     assert sum(x > 5 for x in first) < 0.35 * len(first), first
     assert sum(first) / len(first) < sum(later) / len(later) - 1.0, (first, later)
+
+
+def test_who_reads_the_game_is_in_his_way_sooner():
+    """Issue #457. A man runs at goal past a centre-back who stands 8 m to the side: a good reader moves over at once, a poor one waits."""
+    def beside(anticipation):
+        ours = [(4, 34), (52, 10), (30, 26), (60, 42), (52, 60), (60, 34), (60, 30), (60, 40), (70, 18), (72, 34), (70, 50)]
+        theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 44), (46, 34), (70, 24), (72, 60), (74, 38), (72, 8)]
+        side = Side(ours, theirs)
+        side.P["team_a_2"].update(anticipation=anticipation)
+        way = []
+        for _ in range(5):
+            side.play(4, moving={"team_b_6": (-0.55, 0.0)})
+            way.append(abs(side.P["team_a_2"]["position"][1] - 34.0))
+        assert side.P["team_a_2"]["position"][0] < side.P["team_b_6"]["position"][0] - 3.0
+        return way
+    good, poor = beside(18), beside(4)
+    assert good[-1] < 2.5 and sum(good) < sum(poor) - 1.0
