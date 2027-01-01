@@ -353,7 +353,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `mark` | 0.55 | 0.0 | 1.0 | how far from his place a defender picks up a man |
 | `left` | 0.0 | -4.0 | 4.0 | side of the attack: + left, - right |
 | `shoot` | 0.014 | 0.004 | 0.06 | how good a chance must be before he shoots |
-| `long` | 0.8 | 0.0 | 1.4 | how readily he shoots from outside the box |
+| `long` | 0.8 | 0.0 | 1.6 | how readily he shoots from outside the box |
 | `look` | 26.0 | 4.0 | 70.0 | ticks a man with room takes before he plays the ball |
 | `fear` | 1.0 | 0.3 | 2.5 | how much a lost ball weighs when he passes |
 | `through` | 0.0 | -0.05 | 0.12 | extra worth of a pass behind the last defender |
