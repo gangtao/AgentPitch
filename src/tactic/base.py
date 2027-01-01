@@ -2722,7 +2722,7 @@ def decide(game_state, player_state, history):
             # One of them has it before me: then I do not run after the ball but towards him, goal side, while it is still on its way.
             mine_ = on_its_way(player_state)
             theirs_ = min([(x[0], x[1]) for x in [on_its_way(o) for o in opps if o["role"] != "GK" and dist(o["position"], spot) < 30.0] if x is not None] or [(99, None)])
-            if theirs_[1] is not None and theirs_[0] + 4 < (99 if mine_ is None else mine_[0]):
+            if False and theirs_[0] + 4 < (99 if mine_ is None else mine_[0]):
                 there_ = theirs_[1]
                 m = dist(there_, (own_x, gy)) + 0.1
                 t = (there_[0] + 3.0 * (own_x - there_[0]) / m, there_[1] + 3.0 * (gy - there_[1]) / m)
