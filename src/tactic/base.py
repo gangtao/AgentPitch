@@ -1790,6 +1790,8 @@ def decide(game_state, player_state, history):
             left = [(q, p["position"]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK"]
             shut_, him_ = down_the_line(spot)
             for o in ([shut_] if shut_ is not None and him_ is None else []) + sorted([p["position"] for q, p in P.items() if p["team"] != team and q != kicker and dist(p["position"], spot) < 23.0], key=lambda o: dist(o, spot))[:5]:
+                if not left:
+                    break       # a small side: everybody has somebody already
                 who = min(left, key=lambda x: (dist(x[1], o) + (8.0 if S[int(x[0].split("_")[-1])][0] == "CB" and adv(o) > 0.35 else 0.0), x[0]))
                 left = [x for x in left if x is not who]
                 if who[0] == me_id and dist(pos, o) < 27.0:
