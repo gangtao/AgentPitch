@@ -44,7 +44,7 @@ PROMISES = {
     "discipline": (("fouls", "<"),),
     "height_cm": (("headers", ">"),),
     "jumping": (("headers", ">"),),
-    "heading": (("headers", ">"),),
+    "heading": (("xg", ">"),),       # how often he gets to it is a matter of height and jump
     "vision": (("shots", ">"),),
     "decisions": (("shots", ">"),),
     "composure": (("completion_pressed", ">"),),
