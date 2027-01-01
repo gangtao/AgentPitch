@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 quickjs = pytest.importorskip("quickjs")
-SOURCE = Path("src/api/http_server/static/motion3d.js").read_text(encoding="utf-8")
+SOURCE = "".join(Path(f"src/api/http_server/static/{name}3d.js").read_text(encoding="utf-8") for name in ("clips", "motion"))
 
 
 def _tick(n, x, actions=(), ball=(50.0, 30.0)):

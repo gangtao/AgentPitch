@@ -12,7 +12,7 @@ from tests.integration.action_resolution_engine.test_realism_issue_30 import _te
 
 quickjs = pytest.importorskip("quickjs")
 KICKS = ("Pass", "Shoot", "Clear")
-MOTION = Path("src/api/http_server/static/motion3d.js").read_text(encoding="utf-8")
+MOTION = "".join(Path(f"src/api/http_server/static/{name}3d.js").read_text(encoding="utf-8") for name in ("clips", "motion"))
 
 
 @pytest.fixture(scope="module", params=[5, 11])
