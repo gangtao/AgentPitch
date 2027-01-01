@@ -171,3 +171,22 @@ def test_whose_goal_it_is_after_a_block(build, kicker, blocker, scorer):
         player["position"] = (field["width"] / 2, 2.0 + 2.0 * int(pid.rsplit("_", 1)[1]))
     goals = [r["scored_by"] for tick in range(1, 6) for r in are.resolve_tick(tick, []).values() if r.get("goal_scored") == "team_a"]
     assert goals[:1] == [scorer]
+
+
+def test_a_short_match_helps_a_header_as_it_helps_a_shot(build, monkeypatch):  # noqa: F811
+    """Fewer chances, as many goals: that holds for the head as well as for the foot (#437)."""
+    def goals(easier):
+        scored = 0
+        for seed in range(120):
+            gsm, are, _ = build(seed=seed)
+            monkeypatch.setattr(are, "_finishing", lambda: easier)
+            _place(gsm, team_a_4=(90.0, 30.0), team_b_0=(60.0, 5.0))      # empty goal
+            gsm.state.players["team_a_4"].update(height_cm=190, heading=10, skill=10)
+            _loose_ball(gsm, are, (90.0, 29.0), (0.0, 10.0), height=2.0, by="team_a_3")
+            for tick in range(1, 14):
+                are.resolve_tick(tick, [])
+                if gsm.state.score["team_a"]:
+                    scored += 1
+                    break
+        return scored
+    assert goals(16.0) > 1.15 * goals(1.0)

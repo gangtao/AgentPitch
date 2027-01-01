@@ -1361,16 +1361,18 @@ class Physics3D:
         up = self._draw(tick, pid, "header_height")
         centre_y = (pitch.goal_bottom + pitch.goal_top) / 2.0
         half = (pitch.goal_top - pitch.goal_bottom) / 2.0
-        target = (goal_x, centre_y + side * (0.8 * half + (0.2 + 0.5 * spread) * distance))
-        aim = up * awkward * (0.66 * pitch.crossbar + (0.05 + 0.3 * spread) * distance)
+        # A short match helps a header as it helps a shot with the foot (see engine._finishing()).
+        strays = 1.0 / self.are._helps_to_aim(distance)
+        target = (goal_x, centre_y + side * (0.8 * half + strays * (0.2 + 0.5 * spread) * distance))
+        aim = up * awkward * (0.66 * pitch.crossbar + strays * (0.05 + 0.3 * spread) * distance)
         if wish is not None:
             # He picks his spot; how close he comes to it is a matter of ability and distance.
             turn = max(-1.2, min(1.2, math.atan2(centre_y - ball.y, abs(goal_x - ball.x))
                                  + math.copysign(1.0, goal_x - ball.x) * math.radians(wish.angle)))
             target = (goal_x, ball.y + math.tan(turn) * abs(goal_x - ball.x)
-                      + side * (0.15 * half + (0.2 + 0.5 * spread) * distance))
+                      + side * (0.15 * half + strays * (0.2 + 0.5 * spread) * distance))
             if wish.height is not None:
-                aim = max(0.0, min(pitch.crossbar, wish.height)) + (up - 0.42) * awkward * (0.5 + (0.1 + 0.6 * spread) * distance)
+                aim = max(0.0, min(pitch.crossbar, wish.height)) + (up - 0.42) * awkward * (0.5 + strays * (0.1 + 0.6 * spread) * distance)
         speed = 12.0 + 0.25 * player["strength"]
         vx, vy, vz = kicks.shot_velocity((ball.x, ball.y), target, 0.0, speed)
         # The solver starts on the ground; a header starts at head height.
