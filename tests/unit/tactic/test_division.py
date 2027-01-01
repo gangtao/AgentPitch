@@ -308,3 +308,34 @@ def test_who_reads_the_game_is_in_his_way_sooner():
         return way
     good, poor = beside(18), beside(4)
     assert good[-1] < 2.5 and sum(good) < sum(poor) - 1.0
+
+
+def _pass_goes_by(anticipation: int, beside: float) -> float:
+    """Their pass rolls across the pitch past our midfielder, who stands still `beside` metres from its way. How near to the ball does he get?"""
+    nearest = []
+    for start in range(200, 2600, 200):
+        ours = [(4, 34), (30, 10), (28, 26), (28, 42), (30, 60), (46, 24), (50.0 - beside, 34), (46, 50), (70, 18), (72, 34), (70, 50)]
+        theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (50, 52), (60, 34), (50, 12), (72, 60), (74, 38), (72, 8)]
+        side = Side(ours, theirs)
+        side.tick = start
+        side.P["team_a_6"].update(anticipation=anticipation)
+        side.state["ball"].update(carrier_id="team_b_5", possession="team_b", position=(50.0, 50.0), path=[])
+        side.P["team_b_5"]["has_ball"] = True
+        side.play(3, frozen=("team_a_6",))
+        side.P["team_b_5"]["has_ball"] = False
+        way = [(50.0, 50.0 - 1.35 * k, 0.1) for k in range(29)]       # a tick apart; `path` has every second one
+        gap = 99.0
+        for k in range(22):
+            side.state["ball"].update(carrier_id=None, possession=None, position=way[k][:2], height=0.1, velocity=(0.0, -1.35), path=way[k::2])
+            side.play(1)
+            gap = min(gap, math.dist(side.P["team_a_6"]["position"], way[k][:2]))
+        nearest.append(gap)
+    return sum(nearest) / len(nearest)
+
+
+def test_a_pass_that_comes_by_is_met():
+    """Issue #455. It passes him 8 m away, more than a second after it was struck: he sets out at once and is there. Who reads the game badly
+    sees it too late now and then; and nobody runs after one that he cannot reach."""
+    assert _pass_goes_by(18, 8.0) < 0.5
+    assert _pass_goes_by(3, 8.0) > _pass_goes_by(18, 8.0) + 0.3
+    assert _pass_goes_by(18, 13.0) > 6.0
