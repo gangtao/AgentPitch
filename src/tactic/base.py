@@ -2725,8 +2725,8 @@ def decide(game_state, player_state, history):
             if theirs_[1] is not None and theirs_[0] + 4 < (99 if mine_ is None else mine_[0]):
                 there_ = theirs_[1]
                 m = dist(there_, (own_x, gy)) + 0.1
-                t = (there_[0] + 2.5 * (own_x - there_[0]) / m, there_[1] + 2.5 * (gy - there_[1]) / m)
-                return go(t, max(0.3, min(0.9, 10.0 * dist(pos, t) / (theirs_[0] + 3.0) / top(player_state))))
+                t = (there_[0] + 3.0 * (own_x - there_[0]) / m, there_[1] + 3.0 * (gy - there_[1]) / m)
+                return go(t, max(0.25, min(0.9, 0.3 + 0.06 * dist(pos, t), 10.0 * dist(pos, t) / (theirs_[0] + 3.0) / top(player_state))))       # and not so fast that he runs past him
         if rank == 0 and not asleep_ or (rank == 1 and k < 15 and line not in ("CB",)) or cross_in and (rank < 4 and dist(pos, spot) < 9.0 if attacking else rank < 3 and dist(pos, spot) < 5.0):
             return meet()
 
