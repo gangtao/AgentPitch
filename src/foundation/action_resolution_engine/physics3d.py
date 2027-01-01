@@ -143,6 +143,7 @@ DANGER_RADIUS = 4.0
 HEADER_DUEL_RADIUS = 2.5
 # ... and there he has the better place in the air: goal-side, facing the ball.
 AERIAL_DEFENCE = 1.25
+RUN_UP = 0.06               # how much more a man is worth in the air for every metre per second he runs at the ball
 FALLS_ON_IT = 0.4           # seconds he needs to get down to a ball beside him
 # Beyond the lines (m): the advertising boards, the depth of the net, and how
 # far a ball over the boards can fly before it is out of sight.
@@ -1274,6 +1275,12 @@ class Physics3D:
             score = (power * (0.2 + 0.8 * spare) * self.are._injury_factor(p) * self.balance(pid)
                      * (1.0 - 0.4 * distance / AERIAL_RANGE)
                      * (0.4 + self._draw(tick, pid, "aerial")))
+            if p["role"] != "GK":
+                # Who comes running jumps higher and is harder to push away than who jumps from a standstill.
+                (px, py), (vx, vy) = p["position"], p["velocity"]
+                toward = (path[index].x - px + vx, path[index].y - py + vy)
+                way = math.hypot(*toward)
+                score *= 1.0 + RUN_UP * max(0.0, (vx * toward[0] + vy * toward[1]) / (way * self._dt)) if way > 0.05 else 1.0
             own_x = self._pitch().width - self._opponent_goal_x(p["team"])
             if p["role"] != "GK" and abs(path[index].x - own_x) < DANGER_DEPTH:
                 score *= AERIAL_DEFENCE

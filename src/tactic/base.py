@@ -1380,12 +1380,12 @@ def decide(game_state, player_state, history):
                 return there(30.0 + 7.0 * (n % 2) if not ups else W * (1.0 - ups[-1][0]) + 9.0, 8.0 - 14.0 * (n % 2) if not ups else 0.0)
             # They start away from where they want the ball, not all at once, and not all in the same direction: the near post first, he
             # has the shortest ball; the far post round the back; the late one when the others have made room. They have three such plans.
-            starts, ends, when = {"near": (((10.0, 1.0), (12.5, 3.0), (9.0, -1.5)), ((5.0, 5.5), (5.5, 4.5), (5.0, 4.0)), 2),
-                                  "spot": (((11.5, -3.5), (13.0, 0.0), (9.5, 4.0)), ((8.5, 0.5), (8.0, 1.0), (7.0, 2.5)), 5),
-                                  "far": (((9.5, -7.5), (12.0, -5.0), (8.0, -8.0)), ((8.0, -6.5), (8.5, -6.0), (8.5, -3.5)), 4),
+            starts, ends, when = {"near": (((10.0, 1.0), (12.5, 3.0), (9.0, -1.5)), ((5.0, 5.5), (5.5, 4.5), (5.0, 4.0)), 5),
+                                  "spot": (((11.5, -3.5), (13.0, 0.0), (9.5, 4.0)), ((8.5, 0.5), (8.0, 1.0), (7.0, 2.5)), 9),
+                                  "far": (((9.5, -7.5), (12.0, -5.0), (8.0, -8.0)), ((8.0, -6.5), (8.5, -6.0), (8.5, -3.5)), 9),
                                   "keeper": (((3.2, 1.0), (3.0, 0.0), (3.4, 2.0)), ((2.6, 0.3), (2.6, -0.5), (3.0, 1.0)), 0),
-                                  "late": (((13.0, 1.5), (12.5, -7.5), (12.0, 1.0)), ((11.0, 1.5), (10.5, 0.0), (10.0, -2.0)), 8),
-                                  "middle": (((10.2, -2.0), (10.6, 0.8), (8.4, 3.2)), ((7.0, -2.0), (7.5, -1.5), (8.0, 0.0)), 9),
+                                  "late": (((13.0, 1.5), (12.5, -7.5), (12.0, 1.0)), ((11.0, 1.5), (10.5, 0.0), (10.0, -2.0)), 13),
+                                  "middle": (((10.2, -2.0), (10.6, 0.8), (8.4, 3.2)), ((7.0, -2.0), (7.5, -1.5), (8.0, 0.0)), 13),
                                   "edge": (((22.5, -1.0), (21.5, 3.0), (23.5, -4.0)), None, 0), "short": (((23.0, 16.0), (25.0, 13.0), (22.0, 19.0)), None, 0),
                                   "second": (((13.0, 23.0), (15.0, 21.0), (12.0, 25.0)), None, 0),
                                   "wide": (((22.5, -10.0), (22.0, -8.5), (23.5, -12.0)), None, 0)}[job]
@@ -1455,10 +1455,17 @@ def decide(game_state, player_state, history):
             if job in ("edge", "short", "second", "wide") or job[:4] == "back":
                 return stroll(t)
             # Where does it come down to his head? If that is near where he is going anyway, there he goes.
-            falls = [(x, y) for n, (x, y, z) in enumerate(path) if n > 1 and z < 2.3 and path[n - 1][2] > z]
+            high = player_state["height_cm"] / 100.0 + 0.3 + 0.025 * player_state["jumping"]
+            falls = [(n, (x, y)) for n, (x, y, z) in enumerate(path) if n > 1 and 1.5 < z < high and path[n - 1][2] > z]
             # Two go for it. The others would only be in their way: they end their run, and one of them has the ball that is flicked on.
-            if falls and dist(t, falls[0]) < 5.0 and job != "keeper" and len([1 for q, p in mates if dist(p["position"], falls[0]) < dist(pos, falls[0])]) < 2:
-                t = falls[0]
+            if falls and dist(t, falls[0][1]) < 6.0 and job != "keeper" and len([1 for q, p in mates if dist(p["position"], falls[0][1]) < dist(pos, falls[0][1])]) < 2:
+                # As early and as high as he can, and on the run: who stands there already is pushed away and jumps from a standstill.
+                quick_ = 0.85 * top(player_state)
+                when_, t = ([x for x in falls if dist(pos, x[1]) < quick_ * (0.2 * x[0] + 0.1)] or falls[-1:])[0]
+                early = 0.2 * when_ - dist(pos, t) / quick_ - 0.3
+                if early > 0.2:
+                    return Hold()
+                return go(t, 1.0) if dist(pos, t) > 0.3 else Hold()
             return go(t, 1.0) if dist(pos, t) > 0.8 else Hold()
         if attacking or gone > 60:
             return None
