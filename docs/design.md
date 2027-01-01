@@ -514,13 +514,16 @@ The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_b
 
 **Players think.** How the built-in tactic decides, and how a change to it is judged, is in [How a player thinks](thinking.md).
 
-**3D view.** Three files without a library or any image or model file, so that a bundled replay stays a single file; `tools/match-viewer.html` contains exact copies, checked by a test.
+**3D view.** Four files without a library or any image or model file, so that a bundled replay stays a single file; `tools/match-viewer.html` contains exact copies, checked by a test.
 
 | File | What it does |
 |------|--------------|
-| `static/motion3d.js` | Turns the recorded ticks into poses. While a foot is on the ground it moves back under the body exactly as fast as the body goes forward, and the leg angles follow from that, so feet do not slide. In the air the leg swings through angles that depend on the speed, from a walk to a sprint. Kicks, headers, tackles, saves, falls and celebrations are laid over it. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it |
+| `static/motion3d.js` | Turns the recorded ticks into poses. While a foot is on the ground it moves back under the body exactly as fast as the body goes forward, and the leg angles follow from that, so feet do not slide. Up to a jog the steps, and at every speed the trunk and the arms, are recorded movement (`clips3d.js`), made longer or shorter for the man and his speed; the legs of a run come from angles that depend on the speed. Where he sets off, stops or turns sharply, and when he shoots, the clip that comes nearest to the next moments of the recording is played, and how a man carries himself, tires, leans and strikes the ball is laid over it. Headers, tackles, saves, falls and celebrations are poses of their own. Without clips (`create({ clips: null })`) every step comes from the tables. The poses only picture what the engine recorded; they never change it. The flat view takes the headings from it |
+| `static/clips3d.js` | The movement itself, as numbers: 64 short clips and 14 strides. Written by `tools/motion/build.py`, not by hand; where it comes from, under which licences and what was changed is in `tools/motion/clips/SOURCES.md` |
 | `static/scene3d.js` | Draws with WebGL 2: the body (one mesh with 18 bones, computed at the start), pitch, goals, ball, stands, and the shadows of the sun |
 | `static/pitch3d.js` | The camera, and what is written over the picture: names, the path of the ball, the small map |
+
+`tools/motion/` turns the source clips into `clips3d.js`: `bones.py` puts a movement on our figure, `cycles.py` cuts even strides out of long recordings (`cycles.npz` keeps them), `build.py` writes the file. It needs numpy; the viewer needs none of it.
 
 Without WebGL 2 the view says so; the flat view always works.
 

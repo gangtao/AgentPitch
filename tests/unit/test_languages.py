@@ -106,6 +106,7 @@ _SAME = {"OpenAI", "Anthropic", "Gemini", "Agent Pitch — {}", "Agent Pitch {}"
          "match_config_name", "new_config_name", "#rrggbb", "https://api.example.com/v1", "&nbsp;", "Formation: {}.", "Style: {}.", "Roles: {}.",
          "Home", "Away", "Tackle", "Pass", "Clear", "Shoot", "Space", "Escape", "Enter", "Tab", "Goalkeeper", "Content-Type",
          "DOMContentLoaded", 'disabled title="{}"', "{}Section", '[lang] no text "{}"', "/Users/username"}
+_DATA = re.compile(r"[A-Za-z0-9+/]{60,}=*")       # numbers of clips3d.js, and the signs they are written with
 _BEFORE = re.compile(r"(?:console\.\w+|querySelector(?:All)?|closest|matches\?*\.?|new Error|createElement|Selectors =|[cC]lass(?:Name)? =[^;]*|\.font =|run:|open:|method:|===|!==)\s*\(?\s*$")
 _TEXT = re.compile(r"[A-Z][a-z]{2,}|[a-z]{2,} [a-z]{2,}|\{\} [a-z]{2,}|[A-Z]{4,}")
 
@@ -118,6 +119,8 @@ def test_a_script_has_no_text_of_its_own(name):
     own = []
     for kind, text, before in literals(source):
         if re.match(r'\s*(//|"""|use strict)', text):           # code to start from; the directive
+            continue
+        if _DATA.fullmatch(text):
             continue
         if "<" in text:
             found = html_texts(text)

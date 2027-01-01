@@ -46,7 +46,7 @@ def _run(expression, *more):
     quickjs = pytest.importorskip("quickjs")
     context = quickjs.Context()
     context.set_max_stack_size(2**23)
-    context.eval(CARD + "".join((STATIC / name).read_text(encoding="utf-8") for name in ("recording.js", "motion3d.js", "scene3d.js")) + "".join(more))
+    context.eval(CARD + "".join((STATIC / name).read_text(encoding="utf-8") for name in ("recording.js", "clips3d.js", "motion3d.js", "scene3d.js")) + "".join(more))
     return json.loads(context.eval(f"JSON.stringify({expression})"))
 
 
