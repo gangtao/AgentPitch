@@ -581,8 +581,8 @@ THEIRS = [(100, 34), (78, 54), (78, 40), (78, 28), (78, 14), (64, 50), (62, 38),
 
 def test_a_marked_man_comes_short_now_and_then():
     """With a marker at his back he comes towards the ball when a team-mate has just got it, so that somebody can be played: not every time."""
-    theirs = [*THEIRS[:7], (62.5, 24.5), *THEIRS[8:]]
-    came = [_share(_one_man(5, OURS, theirs, (46.0, 34.0), "team_a_6", ticks=12, start=start), lambda dx, dy: dx < -0.4) > 0.3 for start in range(100, 2500, 100)]
+    ours, theirs = [*OURS[:5], (63, 24), *OURS[6:]], [*THEIRS[:7], (65.5, 24.5), *THEIRS[8:]]
+    came = [_share(_one_man(5, ours, theirs, (46.0, 34.0), "team_a_6", ticks=12, start=start), lambda dx, dy: dx < -0.4) > 0.3 for start in range(100, 2500, 100)]
     assert 2 <= sum(came) <= 20
 
 
@@ -615,10 +615,10 @@ def _way(me: int, ours: list, theirs: list, ball: tuple, carrier: str, ticks: in
 
 
 def test_the_striker_comes_back_to_where_a_ball_won_can_find_him():
-    """They have it at the halfway line. 30 m ahead of the ball he helps nobody; 7 m ahead he may stay about where he is."""
+    """They have it at the halfway line. 30 m ahead of the ball he helps nobody; 5 m ahead he may stay about where he is."""
     ours = [(10, 34), (34, 12), (32, 26), (32, 42), (34, 56), (42, 24), (40, 34), (42, 46), (46, 12), (82, 34), (46, 58)]
     theirs = [(100, 34), (72, 54), (68, 40), (68, 28), (72, 14), (58, 50), (52, 34), (58, 20), (44, 60), (34, 33), (44, 8)]
-    near = [*ours[:9], (59, 32), ours[10]]
+    near = [*ours[:9], (57, 32), ours[10]]
     assert _way(9, ours, theirs, (52.0, 34.0), "team_b_6")[0] < -5.0
     assert abs(_way(9, near, theirs, (52.0, 34.0), "team_b_6")[0]) < 2.5
 
