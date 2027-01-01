@@ -1299,6 +1299,7 @@
  "tactic.note_help": "他在这里的任务。只给人看，球员不会读。",
  "tactic.number.behind": "前锋多久插一次身后",
  "tactic.number.commit": "多少人参与进攻",
+ "tactic.number.between": "三条线之间的距离，越小越紧凑",
  "tactic.number.compact": "无球时全队的宽度",
  "tactic.number.corner_zonal": "1：角球区域防守",
  "tactic.number.cross": "边路球员多愿意传中",
