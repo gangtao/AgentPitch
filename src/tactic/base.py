@@ -695,6 +695,8 @@ def decide(game_state, player_state, history):
         found = []
         press = min(8.0, press_me)
         calm_ = 1.0 - 0.6 * near
+        # Who sees more sees it clearer as well. Else every further pass he sees is only one more chance to be wrong in its favour.
+        blur = max(0.5, 1.0 + 0.06 * (13.0 - vision))
         giver = MEM[10] if player_state["has_ball"] else MEM[9]        # who has just played it to me
         ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
         rivals = [(o["position"], o["velocity"], 0.9 * top(o)) for o in opps if o["role"] != "GK"]
@@ -812,7 +814,7 @@ def decide(game_state, player_state, history):
                 if a > 0.4:
                     # look for the man who makes the difference; the forwards get the ball anyway
                     u += STARS * (0.4 if p["role"] == "FWD" else 1.5) * star(p) * prob
-                found.append((u + slip(key) + 0.4 * (slip(key + k) if k else 0.0), u, lead if k else ahead_of(p, loft), D, loft, prob, power, out, q))
+                found.append((u + blur * (slip(key) + 0.4 * (slip(key + k) if k else 0.0)), u, lead if k else ahead_of(p, loft), D, loft, prob, power, out, q))
         return sorted(found, key=lambda x: -x[0])
 
     def play(o):
