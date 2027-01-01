@@ -591,6 +591,7 @@ window.Motion3D = (function () {
     folded: { up: 0.56, out: 0.20, elbow: 1.18, fore: -0.99, across: 1.76 },
     brow: { up: 1.46, out: 0.17, elbow: 1.77, fore: 0.65, across: 0.52 }, sleeve: { up: 0.91, out: -0.30, elbow: 2.0, fore: 1.40, across: 0.65 }, neck: { up: 1.75, out: 0.95, elbow: 2.05, fore: 0.30, across: 0.45 },
   };
+  const RESTS = { up: 0.22, out: 0.26, elbow: -0.20 };
   const ON_KNEES = { up: 0.12, out: -0.05, elbow: 0.05, fore: 0, across: 0 };
   const ON_HIPS = { up: -0.35, out: 0.72, elbow: 0.95, fore: -0.80, across: 0 };
 
@@ -629,7 +630,7 @@ window.Motion3D = (function () {
     const drawn = clamp(0.75 * about() + ({ GK: 0.2, DEF: 0.2, MID: -0.15 }[role] || 0), -1, 1), heavy = BUILDS[build] ?? drawn;
     const made = { tall, heavy, broad: 0.004 + 0.009 * clamp(0.6 * heavy + 0.6 * about(), -1, 1),
                    // Short men take shorter and quicker steps, and everybody has his own.
-                   step: clamp(1 + 0.5 * (tall / BODY - 1) + 0.075 * about(), 0.87, 1.13), arms: about(), lean: 0.055 * about(), nod: 0.09 * about(), toes: 0.09 * about(),
+                   step: clamp(1 + 0.5 * (tall / BODY - 1) + 0.075 * about(), 0.87, 1.13), arms: about(), lean: 0.045 * about(), nod: 0.09 * about(), toes: 0.09 * about(),
                    bounce: 1 + 0.35 * about(), phase: even(), own: 40 * even(),
                    skin: SKINS[skin], hair: HAIRS[Math.floor(even() * (skin > 2 ? 3 : HAIRS.length))], long: Math.floor(even() * 5), beard: [0, 0.5, 0.12, 0, 0.65, 0.22, 0][Math.floor(even() * 7)] };
     // Heavy men carry their arms further out and roll more, light ones pick up their heels.
@@ -1637,14 +1638,15 @@ window.Motion3D = (function () {
         const likes = ["hips", "belt", "hem", "back", "hips", "folded", "belt"], one = Math.floor(luck(own, 9) * likes.length), two = (one + 1 + Math.floor(luck(own, 10) * 4)) % likes.length, dice = luck(own, n + 0.31);
         const often = (0.26 + 0.40 * luck(own, 11)) * clamp((away - 10) / 18, 0.4, 1) + (calm ? 0.2 : 0), hands = dice < 0.62 * often ? likes[one] : dice < often ? likes[two] : null;
         // Some rest one hand only.
-        const only = (hands === "hips" || hands === "belt") && luck(own, n + 0.47) < 0.35 ? (luck(own, 12) < 0.5 ? 0 : 1) : -1;
+        const only = (hands === "hips" || hands === "belt") && luck(own, n + 0.47) < 0.45 ? (luck(own, 12) < 0.5 ? 0 : 1) : -1;
         st.manner = { n, hands, only, does: luck(own, n + 0.83) < 0.28 ? ["brow", "sleeve", "neck"][Math.floor(luck(own, n + 0.59) * 3)] : null, with: luck(own, n + 0.71) < 0.7 ? 1 : 0, from: at > 8 ? 99 * rate : (0.25 + 0.4 * luck(own, n + 0.13)) * long,
                       down: luck(own, n + 0.91) < 0.25 ? 1 : 0 };
       }
       const { hands, only, does, from } = st.manner, w = slow * ease((at - 2) / 7) * ease((long - at) / 7);
       if (hands) {
         const k = w * (hands === "folded" || hands === "back" ? still : 1), way = HANDS[hands];
-        if (k > 0.001) for (const i of [0, 1]) if (only < 0 || only === i) for (const key in way) arms[i][key] = mix(arms[i][key], way[key], k);
+        // His hands lie there as they come, not at the same place as everybody's.
+        if (k > 0.001) for (const i of [0, 1]) if (only < 0 || only === i) for (const key in way) arms[i][key] = mix(arms[i][key], way[key] + (RESTS[key] || 0) * (luck(own, 31 + i) - 0.5), k);
       }
       if (does) {
         const k = slow * curve([[0, 0], [5, 1], [12, 1], [18, 0]], at - from), way = HANDS[does], i = st.manner.with;
@@ -1811,7 +1813,7 @@ window.Motion3D = (function () {
         // He gets into the turn and out of it again; once he is turning he goes on the same way round.
         // Small changes of mind he lets pass, or he would wag from side to side.
         const calm = act && off > -6 ? 0 : atFeet ? 0.3 : 1;
-        st.aim += angle(st.aim, want) * (calm ? soft(calm * mix(4, 2.2, clamp((speed - 2) / 3, 0, 1)) * (0.75 + 0.6 * luck(own, 3))) : 1);
+        st.aim += angle(st.aim, want) * (calm ? soft(calm * mix(4, 2.2, clamp((speed - 2) / 3, 0, 1)) * mix(0.75 + 0.6 * luck(own, 3), 1, clamp((speed - 2) / 2, 0, 1))) : 1);
         let left = angle(st.heading, st.aim);
         const lets = 0.3 * calm * clamp((3.4 - speed) / 1.5, 0, 1);
         if (Math.abs(st.turn) < 0.2 && Math.abs(left) < lets) left = 0;
@@ -1926,7 +1928,7 @@ window.Motion3D = (function () {
       const slow = !act && !official(pid) && !goalie && !atFeet ? clamp((2.0 - v) / 0.6, 0, 1) * clamp((away - 12) / 6, 0, 1) * (1 - clamp(2 * st.touch, 0, 1)) * (1 - clamp(2 * st.low, 0, 1)) * (1 - hips) * (1 - knees) : 0;
       const before_ = moves ? arms.map((a) => [a.up, a.elbow, a.out, a.fore]) : null;
       const eyes = manners(pid, now, st, own, away, slow, still, !!dead, arms);
-      if (hips > 0) for (const i of [0, 1]) for (const key in ON_HIPS) arms[i][key] = mix(arms[i][key], ON_HIPS[key], hips);
+      if (hips > 0) for (const i of [0, 1]) for (const key in ON_HIPS) arms[i][key] = mix(arms[i][key], ON_HIPS[key] + (RESTS[key] || 0) * (luck(own, 31 + i) - 0.5), hips);
       // He leans into a turn with his whole body. When he starts the feet push behind him and the trunk is in line with the
       // leg that pushes; when he stops they are out in front of him, the hips drop and the trunk stays up.
       const much = 1.1 / 9.8 * Math.max(clamp((v - 0.8) / 2, 0, 1), 0.75 * st.plant);
