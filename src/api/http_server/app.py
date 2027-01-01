@@ -1229,26 +1229,18 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         log_dir = app.state.log_dir
         storage_settings = _load_storage_config(log_dir)
         data_home = Path(storage_settings["data_home"])
-        teams_dir = data_home / "configs" / "teams"
-
-        out: dict = {}
-        if not teams_dir.exists():
-            return JSONResponse({"teams": out, "tactics": {}})
-
-        for path in sorted(teams_dir.glob("*.yaml")):
-            slug = path.stem
-            try:
-                with open(path, "r") as f:
-                    data = yaml.safe_load(f) or {}
-                out[slug] = data
-            except Exception:
-                # Tolerate malformed team files — skip them in the list
-                continue
-        out = {slug: team for slug, team in out.items() if isinstance(team, dict)}
+        out = team_library.teams(data_home)      # a file that cannot be read is left out
         tactics = {slug: team_library.tactics_of(data_home, slug, team) for slug, team in out.items()}
         for plays in tactics.values():
             plays.update(team_library.about_strategy(data_home, plays["strategy"]))
         return JSONResponse({"teams": out, "tactics": tactics})
+
+    @app.get("/api/browse")
+    async def browse_teams():
+        """Everything the team pages show: every team, every strategy as its description says (null: code), and the packs."""
+        data_home = Path(_load_storage_config(app.state.log_dir)["data_home"])
+        return JSONResponse(jsonable_encoder({"teams": team_library.teams(data_home), "strategies": team_library.described(data_home),
+                                              "packs": tactics_pack.installed(data_home)}))
 
     @app.put("/api/config/teams/{slug}/strategy")
     async def put_team_strategy(payload: TeamStrategyPayload, slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
@@ -1378,6 +1370,14 @@ def create_app(log_dir: str = "./logs", seed_defaults: bool = True) -> FastAPI:
         except tactics_pack.PackError as error:
             raise HTTPException(status_code=422, detail=str(error))
         return JSONResponse(status_code=201, content={"pack": pack.info, "teams": pack.names("team"), **done})
+
+    @app.post("/api/packs/{pack_id}/teams/{slug}/restore")
+    async def restore_team(pack_id: str = PathParam(..., pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$"), slug: str = PathParam(..., pattern=r"^[a-z0-9_-]+$")):
+        """Give a team of a pack, and the strategy it came with, back as the pack brought them."""
+        try:
+            return JSONResponse({"restored": tactics_pack.restore(Path(_load_storage_config(app.state.log_dir)["data_home"]), pack_id, slug)})
+        except tactics_pack.PackError as error:
+            raise HTTPException(status_code=409, detail=str(error))
 
     @app.delete("/api/packs/{pack_id}")
     async def remove_pack(pack_id: str = PathParam(..., pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")):

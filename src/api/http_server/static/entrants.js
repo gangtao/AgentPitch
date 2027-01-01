@@ -79,7 +79,7 @@ export function playsHtml(slug) {
   const { tactics } = team;
   const problem = problemOf(tactics);
   const about = Lang.strategy(tactics.strategy).description || Lang.text(tactics.description || '');
-  const link = `<a class="btn-link" href="#/config/teams/${esc(slug)}" aria-label="${esc(tr(problem ? 'play.give_label' : 'play.change_label', { team: team.name }))}">${problem ? tr('play.give') : tr('play.change')}</a>`;
+  const link = `<a class="btn-link" href="#/config/teams/${esc(slug)}/edit" aria-label="${esc(tr(problem ? 'play.give_label' : 'play.change_label', { team: team.name }))}">${problem ? tr('play.give') : tr('play.change')}</a>`;
   if (problem) return `<div class="team-plays is-problem"><div class="team-plays-line"><span>${tr('play.cannot', { problem: esc(problem) })}</span>${link}</div></div>`;
   return `<div class="team-plays">
     <div class="team-plays-line"><span>${tr('play.plays_now', { name: `<b>${esc(strategyName(tactics.strategy))}</b>` })}${tactics.formation ? ` · ${esc(formationText(tactics))}` : ''}</span>${link}</div>

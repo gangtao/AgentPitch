@@ -211,11 +211,36 @@ Four built-in teams ship out of the box. They play the `baseline` strategy:
 | `red5` | Red Lions (5) | 5 |
 | `blue5` | Blue Sharks (5) | 5 |
 
-Each row in the list shows the name, the tactics, and the size of the squad. Use **Edit** to open the team in the editor, **Duplicate** to make a copy, **Delete** to remove it, **+ New team** to create a new one, or **Import a pack** for teams that somebody else has made (see [Tactics packs](packs.md)).
+The page lists the installed [packs](packs.md) and your own teams. Click one to open it. **+ New team** creates a team, **Import a pack** brings teams that somebody else has made.
+
+### Looking at teams
+
+![A team](imgs/config/config_team.png)
+
+| Page | Shows |
+|---|---|
+| A pack | All its teams in a table: how strong they are in each line, or how they play. Click a heading to sort. |
+| A team | The eleven on the pitch. Beside it: what the team does better and worse than the others of its pack and who matters (**Overview**), everybody's ratings (**Squad**), what the coach asks for (**How it plays**). The arrows lead to the next team of the pack. |
+| A player | His ratings. The mark on each bar is the mean of all players in his position, from all installed teams. Below are the players most like him. |
+| **Players** | Everybody from all teams, by position, pack and rating; the first hundred. |
+| **Compare** | Up to four players, or two teams, side by side. The best value of each row stands out. |
+
+The search finds teams and players of all packs and your own, by their name in either language. Every page has an address of its own, so the back button and bookmarks work.
+
+**Overall** weighs the ratings that matter in the position of a player (finishing, movement, composure and body for a centre-forward, speed and dribbling for a winger, and so on), and a line is as strong as the mean of its starters. Both only put players and teams in order: matches do not use them.
 
 ### Creating / editing a team
 
-![Teams editor](imgs/config/config_teams_edit.png)
+![Editing a team](imgs/config/config_teams_edit.png)
+
+**Edit** turns the page of a team into its form; the pitch stays beside it and shows at once what you change. Nothing counts until you press **Save**, and the page says so as long as something is not saved. You can go from player to player and back in the meantime.
+
+- **Team**: name, shirts and strategy, as below.
+- **Squad**: all players. Click one to change his ratings, number and position. **+ Add player** and **+ Add substitute** bring in somebody new.
+- **How it plays**: shape, style, settings and changes during the match, with the same form as under [Strategies](tactics.md). Click a player on the pitch to choose his role and instructions. When other teams play the same strategy, you are asked first: change it for all of them, or give this team a copy of its own.
+- **Who starts**: drag a player onto another one, on the pitch or from the bench below it, and they change places. With the keyboard, press space on one and then on the other. On the page of a player, *Change places with* does the same.
+
+The role and the instructions belong to the place: whoever plays there has them.
 
 | Field | Description |
 |-------|-------------|
@@ -226,9 +251,9 @@ Each row in the list shows the name, the tactics, and the size of the squad. Use
 
 **Write tactics for this team** opens the form for a new [strategy](strategies.md#creating-a-strategy). The model gets the squad with the roles and attributes of all players, and the team plays the strategy as soon as you save it.
 
-**Duplicate**, here or in the list, makes a second team with the same players, shirts and strategy, called *Red Lions copy*, and opens it. Give the copy another strategy to try a different tactic with the same players; let the two play a [series](arena.md) to compare them.
+**Duplicate**, on the page of a team or in the list, makes a second team with the same players, shirts and strategy, called *Red Lions copy*, and opens it. Give the copy another strategy to try a different tactic with the same players; let the two play a [series](arena.md) to compare them.
 
-Below them is the squad. The list on the left holds 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. The order matters: the players of a position stand side by side **from left to right**, as the team sees it, unless the strategy places them itself. Leave the bench empty for a team that makes no changes. Click a player, or walk through the list with the arrow keys, to edit him on the right. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
+A squad has 5–11 starting players and up to 15 substitutes, each with his shirt number, position and the averages of his technical, physical and mental attributes. The order matters: the players of a position stand side by side **from left to right**, as the team sees it, unless the strategy places them itself. Leave the bench empty for a team that makes no changes. **Remove** is disabled when only five players remain, and a note appears unless exactly one player is a goalkeeper.
 
 Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribute is dimmed and shows the value the engine will use instead, because it follows another attribute; × makes a value blank again. A line below the attributes explains the one you point at.
 
