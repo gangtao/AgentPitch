@@ -373,6 +373,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `man` | 0.0 | 0.0 | 1.0 | 0 zonal marking, 1 man to man |
 | `gap` | 1.6 | 0.8 | 4.0 | metres between a marker and his man |
 | `compact` | 1.0 | 0.75 | 1.3 | width of the team without the ball |
+| `circulate` | 0.0 | 0.0 | 1.5 | how long the ball goes from side to side against a team that stands ready, until a gap opens |
 | `between` | 1.0 | 0.75 | 1.3 | distance between the three lines: smaller is more compact |
 | `fresh` | 0.0 | -0.3 | 1.0 | how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt |
 | `sweep` | 1.0 | 0.4 | 1.6 | keeper: how far off his line he stands and how early he comes for a ball behind the defence |
