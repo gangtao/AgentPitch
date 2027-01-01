@@ -21,13 +21,20 @@ const LINE = { GK: 'GK', CB: 'DEF', FB: 'DEF', WB: 'DEF', DM: 'MID', CM: 'MID', 
 // Where a man of this position is at home; elsewhere the page says so while the team is edited.
 const HOME = { GK: ['GK'], DEF: ['CB', 'FB', 'WB', 'DM'], MID: ['DM', 'CM', 'AM', 'WM', 'WG', 'FB', 'WB'], FWD: ['ST', 'WG', 'AM', 'WM'] };
 const HEIGHT = { GK: DEPTH.GK, DEF: 0.22, MID: DEPTH.CM, FWD: 0.8 };
-// What counts most in a position: the mean of these orders players and teams on these pages. Matches do not know it.
+// What counts in a place, and how much: a centre-forward need not dribble, a winger need not head. A player counts
+// where he is best in his role. Orders players and teams on these pages; matches do not know it.
 const COUNTS = {
-  GK: ['save', 'save', 'save', 'passing', 'positioning', 'composure', 'decisions'],
-  DEF: ['positioning', 'anticipation', 'strength', 'speed', 'heading', 'decisions', 'passing'],
-  MID: ['passing', 'skill', 'vision', 'decisions', 'stamina', 'dribbling', 'positioning'],
-  FWD: ['shooting', 'off_ball', 'speed', 'dribbling', 'skill', 'composure', 'passing'],
+  GK: [{ save: 6, positioning: 1, composure: 1, decisions: 1, passing: 1 }],
+  DEF: [{ positioning: 2, strength: 1.5, heading: 1.5, anticipation: 1.5, speed: 1, decisions: 1, composure: 0.5, passing: 0.5, skill: 0.5 },
+    { speed: 2, stamina: 1.5, passing: 1.5, positioning: 1, skill: 1, dribbling: 1, anticipation: 0.5, decisions: 0.5 }],
+  MID: [{ positioning: 1.5, anticipation: 1.5, passing: 1.5, decisions: 1, strength: 1, stamina: 1, skill: 0.5, composure: 0.5 },
+    { passing: 2, skill: 1.5, vision: 1.5, decisions: 1, dribbling: 1, stamina: 1, off_ball: 0.5, shooting: 0.5 }],
+  FWD: [{ speed: 2, dribbling: 2, skill: 1.5, shooting: 1.5, off_ball: 1, passing: 1, vision: 0.5, flair: 0.5 },
+    { shooting: 3, off_ball: 2, composure: 2, speed: 1.5, anticipation: 1, strength: 1, heading: 1, skill: 1, dribbling: 0.5, passing: 0.5 }],
 };
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+/** How good a player is, 1 to 20. */
+export const overall = (raw) => Math.max(...COUNTS[raw.role].map((place) => sum(Object.entries(place).map(([key, weight]) => effective(raw, key) * weight)) / sum(Object.values(place))));
 
 export const mean = (values) => { const there = values.filter((v) => v !== null && v !== undefined); return there.length ? there.reduce((a, b) => a + b, 0) / there.length : null; };
 const rated = (p, key) => (key === 'save' && p.role !== 'GK' ? null : effective(p, key));
@@ -72,7 +79,7 @@ export function clubOf(slug, team, { strategies, packs, catalog }, { tactic, kno
       no: raw.number || index + 1, role: raw.role, cm: effective(raw, 'height_cm'), slot: null, line: raw.role, ...stand[index], bench: index >= team.players.length,
       r: RATINGS.map((key) => rated(raw, key)), groups: Object.fromEntries(GROUPS.map(([name, rows]) => [name, average(raw, rows)])),
     };
-    p.overall = mean(COUNTS[p.role].map((key) => rated(raw, key)));
+    p.overall = overall(raw);
     return p;
   });
   const eleven = starters(club), of = (line) => mean(eleven.filter((p) => p.line === line).map((p) => p.overall));

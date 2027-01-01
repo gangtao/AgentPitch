@@ -227,7 +227,7 @@ The page lists the installed [packs](packs.md) and your own teams. Click one to 
 
 The search finds teams and players of all packs and your own, by their name in either language. Every page has an address of its own, so the back button and bookmarks work.
 
-**Overall** is the mean of the ratings that count most in the position of a player, and a line is as strong as the mean of its starters. Both only put players and teams in order: matches do not use them.
+**Overall** weighs the ratings that matter in the position of a player (finishing, movement, composure and body for a centre-forward, speed and dribbling for a winger, and so on), and a line is as strong as the mean of its starters. Both only put players and teams in order: matches do not use them.
 
 ### Creating / editing a team
 

@@ -68,6 +68,14 @@ def _words(html):
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
+def test_a_player_counts_for_what_his_position_needs(run):
+    """A centre-forward who finishes and heads is not worse for dribbling little, and a winger not for heading badly."""
+    plain = dict.fromkeys("speed skill strength dribbling stamina passing shooting heading vision decisions composure anticipation off_ball positioning flair".split(), 12)
+    striker, winger = {**plain, "shooting": 19, "strength": 19, "heading": 18, "dribbling": 8}, {**plain, "speed": 19, "dribbling": 19, "heading": 5, "strength": 9}
+    got = run(f"return [{json.dumps(striker)}, {json.dumps(winger)}, {json.dumps(plain)}].map((p) => d.overall({{ ...p, role: 'FWD' }}));")
+    assert got[0] > 14 and got[1] > 14 and got[2] == 12
+
+
 def test_a_club_has_its_eleven_in_the_places_of_the_shape(run):
     club = run("const c = clubs.get('otters'); return { ...c, squad: c.squad.map(({ club, raw, ...p }) => p) };")
     assert [p["slot"] for p in club["squad"]] == ["GK", "LB", "LCB", "RCB", "RB", "LCM", "DM", "RCM", "LW", "ST", "RW", None]

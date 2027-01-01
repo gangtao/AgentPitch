@@ -1791,7 +1791,7 @@
  "browse.only_special": "只看特别的要求",
  "browse.others": "其他球队",
  "browse.overall": "总评",
- "browse.overall_help": "总评是这个位置最看重的几项能力的平均，只用来排序，比赛不使用。",
+ "browse.overall_help": "总评按位置算：中锋看射门、跑位、镇定和身体，边锋看速度和盘带，其他位置同理。只用来排序，比赛不使用。",
  "browse.own": "我的球队",
  "browse.own_copy": "给这支球队单独一份",
  "browse.path": "当前位置",

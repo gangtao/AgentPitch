@@ -102,7 +102,7 @@
  "browse.only_special": "Only what is special",
  "browse.others": "Other teams",
  "browse.overall": "Overall",
- "browse.overall_help": "Overall is the mean of what counts most in the position of a player. It is for sorting only: matches do not use it.",
+ "browse.overall_help": "Overall counts what matters in the position of a player: finishing, movement, composure and body for a centre-forward, speed and dribbling for a winger, and so on. It is for sorting only: matches do not use it.",
  "browse.own": "My own teams",
  "browse.own_copy": "Give this team a copy of its own",
  "browse.path": "Where you are",
