@@ -57,6 +57,7 @@ TEAM_PROMISES = {
     "tightness": ("loose", "tight", "marker_distance", ">"),
     "tackling": ("stay_on_feet", "hard", "tackles", "<"),
     "block_width": ("narrow", "wide", "block_width", "<"),
+    "between_the_lines": ("close", "apart", "block_length", "<"),
     "after_losing_the_ball": ("regroup", "counter_press", "chaser_after_loss", ">"),
     "after_winning_the_ball": ("keep_it", "counter", "ground_after_win", "<"),
     "substitutions": ("early", "late", "first_change", "<"),
@@ -261,6 +262,8 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
             add("back_line", st.mean(xs[:4]) - 0.4 * ball[0])
             if ball[0] < 45:
                 add("third_man", near[2])
+            if 30 < ball[0] < 75:
+                add("block_length", xs[-1] - xs[0])
             add("block_width", max(p[1] for p in mine.values()) - min(p[1] for p in mine.values()))
             if ball[0] > 60:
                 add("pressed_high", float(near[0] < 3.5))
