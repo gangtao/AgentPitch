@@ -28,7 +28,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "mark": (0.55, 0.0, 1.0, "how far from his place a defender picks up a man"),
     "left": (0.0, -4.0, 4.0, "side of the attack: + left, - right"),
     "shoot": (0.014, 0.004, 0.06, "how good a chance must be before he shoots"),
-    "long": (0.8, 0.0, 1.4, "how readily he shoots from outside the box"),
+    "long": (0.8, 0.0, 1.6, "how readily he shoots from outside the box"),
     "look": (26.0, 4.0, 70.0, "ticks a man with room takes before he plays the ball"),
     "fear": (1.0, 0.3, 2.5, "how much a lost ball weighs when he passes"),
     "through": (0.0, -0.05, 0.12, "extra worth of a pass behind the last defender"),
@@ -109,7 +109,7 @@ TEAM = _all(
     Setting("shooting", "Final third", "Patience in front of goal", "Work the ball into the box, or shoot at the first chance.", {
         "work_it_in": {"shoot": 0.034}, "normal": {}, "shoot_early": {"shoot": 0.008}}),
     Setting("long_shots", "Final third", "Shots from distance", "Shots from outside the box.", {
-        "rarely": {"long": 0.3}, "normal": {}, "often": {"long": 1.3}}),
+        "rarely": {"long": 0.2}, "normal": {}, "often": {"long": 1.6}}),
     Setting("full_backs", "Final third", "Full-backs", "Whether they stay, follow or overlap.", {
         "stay_back": {"overlap": 0.1}, "normal": {}, "overlap": {"overlap": 0.95}}),
     # ---- without the ball
