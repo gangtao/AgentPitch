@@ -477,7 +477,8 @@ def decide(game_state, player_state, history):
     near = max(0.0, min(1.0, (ba - 0.6) / 0.22))
     # Nobody passes across the back for ever: the longer the ball is theirs without a way through, the more they risk.
     # A side that likes to keep it waits longer.
-    stale = max(0.0, min(1.0, (tick - MEM[22] - 60.0 - 140.0 * T["keep"]) / 200.0)) if attacking and ba < 0.8 and not quiet else 0.0
+    calmly = max(0.0, min(1.2, 2.0 * (0.5 - T["direct"]) + (T["look"] - 26.0) / 26.0))       # the coach wants short passes, or a slow game: 0 to 1.2
+    stale = max(0.0, min(1.0, (tick - MEM[22] - 60.0 - 140.0 * T["keep"] - 90.0 * calmly) / 200.0)) if attacking and ba < 0.8 and not quiet else 0.0
     lead = 0
     for name, goals in game_state["score"].items():
         lead += goals if name == team else -goals
@@ -513,6 +514,11 @@ def decide(game_state, player_state, history):
         ready_ = len([1 for o in opos if adv(o) > ba]) - 6.0
         with_me = len([1 for q, p in mates if p["role"] != "GK" and q != cid and adv(p["position"]) > ba - 0.02])
         thin = WAITS * max(0.0, min(1.0, ready_ / 3.0)) * max(0.08, min(1.0, (7.0 - with_me) / 3.0)) * (1.0 - 0.6 * stale) * max(0.2, min(1.0, 1.3 - 0.6 * T["direct"]))
+    # Against a side that stands ready the patient ones let the ball run from side to side and back again until a gap opens; the others try
+    # it at once. Both wait for nobody when the way is open (issue #456).
+    circle = 0.0
+    if calmly and attacking and kicker is None and 0.12 < ba and T["won"] <= 0 and not quiet:
+        circle = calmly * max(0.0, min(1.0, (len([1 for o in opos if adv(o) > ba]) - 5.0) / 3.0)) * (1.0 - 0.8 * near) * (1.0 - 0.7 * stale)
     # The ball near their box is worth something because it leads to something. They look for the gap for a while, longer if the
     # coach likes the ball; then somebody has to try it.
     if not attacking or ba < 0.6:
@@ -831,6 +837,8 @@ def decide(game_state, player_state, history):
                     u += prob * secure * (0.022 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.16 * max(0.0, a1 - ba - 0.02))
                 if thin and not (v[0] * d > 0.4 and r > 4.0):
                     u += prob * thin * (0.012 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.14 * max(0.0, a1 - ba - 0.02))
+                if circle and not (v[0] * d > 0.4 and r > 5.0):
+                    u += prob * circle * (0.018 * min(1.0, r / 8.0) * (a1 < ba + 0.03) - 0.16 * max(0.0, a1 - ba - 0.02) * (1.0 - max(0.0, min(1.0, (r - 6.0) / 5.0))))
                 if packed:
                     # he gets it with his back to their goal and has to turn first, while behind him somebody sees the whole pitch
                     u += prob * packed * ((0.016 * min(1.0, max(0.0, ba - a1) * 12.0) + 0.01 * min(1.0, abs(lead[1] - pos[1]) / 20.0)) * min(1.0, r / 8.0) - 0.04 * min(1.0, max(0.0, a1 - ba) * 10.0))
@@ -2250,7 +2258,7 @@ def decide(game_state, player_state, history):
             gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba) + outward(a1)
             joined = 0.1 + 0.45 * min(2, arriving) if wide_ > 16.0 and a1 > 0.8 else 1.0      # down there he needs somebody to play it to
             gain *= (0.0 if quiet else 1.0 - (0.8 - 0.3 * near) * block + 0.8 * few) * joined if gain > 0.0 else 1.0
-            gain += 0.1 * hurry * (a1 - ba) - 0.1 * max(secure, thin if 6.0 < near_ < 14.0 else 0.0) * max(0.0, a1 - ba)      # he can wait for the others, unless he has a man in front of him, or nobody at all
+            gain += 0.1 * hurry * (a1 - ba) - 0.1 * max(secure, circle if near_ < 14.0 else 0.0, thin if 6.0 < near_ < 14.0 else 0.0) * max(0.0, a1 - ba)      # he can wait for the others, unless he has a man in front of him, or nobody at all
             if beat is not None:
                 him, mine = beat[1], ((dribbler + player_state["speed"]) / 2.0) ** 2.5
                 duel = mine / (mine + (0.4 * (him["strength"] + him["skill"] + him["positioning"])) ** 2.5)
