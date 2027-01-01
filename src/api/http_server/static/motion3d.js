@@ -1880,7 +1880,7 @@ window.Motion3D = (function () {
       }
       if (!jumped && passed > 0) st.plant += (plants - st.plant) * (1 - Math.exp(-passed / 1.3));
       // Low when he is ready, brakes, turns hard or has the ball at his feet.
-      const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * hypot(Math.max(0.3 * ahead, ahead, -0.4 * ahead), beside) * walk, 0, 0.09) + 0.11 * st.low + 0.035 * st.alert;
+      const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * hypot(Math.max(0.3 * ahead, ahead, -0.4 * ahead), beside) * walk, 0, 0.09) + 0.155 * st.low + 0.05 * st.alert;
       const way = v > 0.3 ? angle(st.heading, moving) : 0, far = clamp(1.25 * v / Math.max(0.2, stepping) - 0.1, 0, 1);
       const moved = gait(st.phase, stepping, way, crouch, far, st.gait, st.low, st.brake);
       const { legs, arms } = moved;
@@ -1896,7 +1896,7 @@ window.Motion3D = (function () {
       for (const i of [0, 1]) {
         // The leg without weight stands a little in front, its knee bent.
         const side = i ? 1 : -1, free = clamp(-side * weight, 0, 1);
-        const broad = Math.max(near, 0.2 * st.low), stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side + 0.05 * self.uneven * side, side * (0.045 + 0.035 * free + 0.03 * self.wide + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
+        const broad = Math.max(near, 0.3 * st.low), stand = reach(0.03 * side + 0.13 * free + 0.2 * near * side + 0.05 * self.uneven * side, side * (0.045 + 0.055 * free + 0.03 * self.wide + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], still);
         legs[i].foot *= 1 - still;
         moved.on[i] = moved.on[i] || still > (moves && v < 0.15 && pull < 0.5 ? 0.6 : 0.95);
@@ -1904,7 +1904,11 @@ window.Motion3D = (function () {
         const ready = Math.max(near / 0.12 * (1 - run) * (0.35 + 0.65 * still), 0.8 * st.low);
         const arm = arms[i];
         arm.up = mix(arm.up, 0.05 + 0.02 * breath, ready); arm.elbow = mix(arm.elbow, 0.72 + 0.3 * st.low, ready);
-        arm.out = mix(arm.out, 0.24 + 0.2 * st.low, ready); arm.across = mix(arm.across, 0.25, ready);
+        arm.out = mix(arm.out, 0.24 + 0.36 * st.low, ready); arm.across = mix(arm.across, 0.25, ready);
+        // Nobody's arms hang straight down and alike.
+        const lazy = still * (1 - clamp(ready, 0, 1)) * (goalie ? 0.4 : 1);
+        arm.elbow += lazy * (0.10 + 0.45 * luck(own, 21 + i) + 0.10 * Math.sin(0.31 * now / rate + own + 2 * i)); arm.out += lazy * 0.10 * luck(own, 23 + i);
+        arm.up += lazy * (0.24 * luck(own, 25 + i) - 0.12); arm.across += lazy * 0.35 * luck(own, 27 + i);
         arms[i].up += 0.015 * breath * still;
         // Sideways and braking he balances with them.
         arms[i].out += clamp(0.035 * Math.abs(beside) + 0.03 * Math.max(0, -ahead), 0, 0.45) * walk;
@@ -1951,7 +1955,7 @@ window.Motion3D = (function () {
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], knees);
         for (const key in ON_KNEES) arms[i][key] = mix(arms[i][key], ON_KNEES[key], knees);
       }
-      const lean = moved.lean + 0.9 * knees + tired * (1 - run) * (0.12 + 0.02 * breath) + Math.max(0.9 * near * (1 - run), 0.27 * st.low);
+      const lean = moved.lean + 0.9 * knees + tired * (1 - run) * (0.12 + 0.02 * breath) + Math.max(0.9 * near * (1 - run), 0.34 * st.low);
       // He looks at the ball: down at one that is near, and with it at his feet up again now and then.
       const down = Math.atan2(1.6 - ball[2], Math.max(0.5, away));
       const nod = atFeet ? mix(0.32 + 0.14 * Math.sin(now / rate * 1.3 + own), -0.02, st.up || 0) : clamp(0.62 * down, -0.7, 0.42);
