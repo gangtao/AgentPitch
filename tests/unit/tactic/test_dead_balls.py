@@ -286,12 +286,12 @@ def test_the_score_and_the_clock_decide_how_long_a_throw_in_takes():
     assert seconds((0, 1)) <= seconds((1, 0))
 
 
-def _receives(thrown):
+def _receives(thrown, ours=None):
     """How often, of 24 moments, the man in midfield who has just been given the ball plays it forward and back. `thrown`: from a throw-in."""
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
     state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
-    ours = [(8, 34), (38, 60), (36, 42), (36, 28), (40, 14), (44, 44), (52, 54), (62, 48), (70, 58), (72, 38), (68, 14)]
+    ours = ours or [(8, 34), (54, 64), (36, 42), (36, 28), (56, 8), (58, 34), (52, 54), (62, 48), (70, 58), (72, 38), (68, 14)]      # enough of them are up with him: in open play he may go forward
     theirs = [(97, 34), (76, 16), (77, 30), (77, 42), (75, 56), (64, 26), (62, 40), (55, 56), (59, 16), (50, 36), (58, 61)]
     P = state["players"] = {f"{team}_{i}": {**man, "player_id": f"{team}_{i}", "team": team, "role": ROLES[i], "has_ball": False, "velocity": (0.0, 0.0), "position": (float(x), float(y))}
                             for team, them in (("team_a", ours), ("team_b", theirs)) for i, (x, y) in enumerate(them)}
@@ -312,6 +312,12 @@ def _receives(thrown):
                 way[action.target_pos[0] < 52.0] += 1
                 break
     return way
+
+
+def test_he_waits_for_his_men_against_a_side_that_stands_ready():
+    """With them up beside him he plays it forward now and then; with most of them still behind him hardly ever (#438)."""
+    few = [(8, 34), (38, 60), (36, 42), (36, 28), (40, 14), (44, 44), (52, 54), (62, 48), (46, 58), (72, 38), (45, 14)]
+    assert _receives(False)[0] > 3 > _receives(False, few)[0]
 
 
 def test_after_a_throw_in_the_way_out_is_back():
