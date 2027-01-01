@@ -3013,7 +3013,7 @@ def decide(game_state, player_state, history):
                         return go((pos[0] - d * 3.0, spot[1]), max(0.2, min(0.7, (0.55 * forward_) / top(player_state))))
                     return go(spot, max(0.2, min(1.0, (0.9 * quick_ + 1.2 + 0.9 * dist(pos, spot)) / top(player_state))))
                 return go(spot, 1.0 if chase and mine < hunting_from or mine < 9.0 or in_box or ba < 0.3 else 0.55 + 0.35 * T["press"])
-            if runs_at_us and adv(pos) < adv(cp) - 0.03 and mine > 4.5 and tick - MEM[12] > 3.0 + 0.9 * (20.0 - reads):
+            if runs_at_us and not in_box and adv(pos) < adv(cp) - 0.03 and mine > 4.5 and tick - MEM[12] > 3.0 + 0.9 * (20.0 - reads):
                 # Of those who are still well in front of him (who is beside him already has his own work) the first steps into his way, whoever else is after him: he has to run into
                 # somebody who is waiting. How many half seconds ahead he sees that way, and when he starts, is a matter of anticipation.
                 sooner = [1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < adv(cp) - 0.03 and dist(p["position"], cp) > 4.5 and meets(p["position"], top(p)) < meets(pos, top(player_state)) - 0.3]
@@ -3023,6 +3023,8 @@ def decide(game_state, player_state, history):
                     k = min(ahead_, key=lambda k: dist(pos, route[k]) - 0.25 * dist(route[k], cp))
                     m = dist(pos, route[k])
                     if m < 18.0:
+                        if adv(route[k]) < 0.16 and abs(route[k][1] - gy) < 21.0:
+                            return go(route[k], max(0.25, min(0.7, 1.2 * m / (0.5 * k) / top(player_state))))       # in his own box he does not run into him: that is a penalty
                         return go(route[k], max(0.25, min(1.0, 1.6 * m / (0.5 * k) / top(player_state)))) if m > 0.8 else go((pos[0] - d * 3.0, pos[1]), 0.3)
             if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
                 close = 5.5 - 2.0 * T["press"]       # he covers: near enough to be there when the first is beaten
