@@ -27,7 +27,7 @@ MIRRORED = [k for k in ("pelvis", "tilt", "twist", "roll")] + [f"{k}{s}" for s i
 
 
 # Played when the recording has a ball struck, so that the touch falls on that moment.
-ACTS = {"shot": ["shot/**/*.anim"]}
+ACTS = {"shot": ["shot/**/*.anim"], "tap": ["ballcontrol/**/*.anim"], "pass": ["pass/**/*.anim"], "trap": ["trap/**/*.anim"], "tackle": ["interfere/**/*.anim"], "slide": ["sliding/**/*.anim"]}
 
 
 def rounded(rows: np.ndarray, wide: float) -> np.ndarray:
@@ -69,7 +69,8 @@ def cut(folder: Path) -> dict[str, np.ndarray]:
 
 
 # What a man does without the ball, and turns that exist only with one.
-CHANGES = ["movement/**/*.anim", "ballcontrol/**/*.anim"]
+CHANGES = ["movement/**/*.anim"] + [f"ballcontrol/{n}.anim" for n in ("sprint/045_decel", "sprint/090_decel_decel", "sprint/180_decel_decel_decel", "walk/000_decel_decel", "walk/045", "walk/090_strongfoot",
+                                                                         "walk/135_decel_decel", "walk/180_decel", "walk/180_decel_decel")]
 LEFT_OUT = {"movement/walk/000_accel.anim"}          # a foot is twisted in it, and the loops do the same
 KEYS = 33.0          # kept pictures a second
 
@@ -125,10 +126,14 @@ def pack(takes: list[Take], cycles: list[dict], drawn: list[np.ndarray]) -> dict
             ball = np.array(take.meta["ball"]) * [size, size, 1]
             c, d = np.cos(face[n_]), np.sin(face[n_])
             dx, dy = ball[0] - root[n_][0], ball[1] - root[n_][1]
-            way = take.meta["balldirection"]
+            # Who keeps it goes with it: then the ball goes where he does.
+            way = take.meta.get("balldirection") or (root[-1] - root[-12] if np.linalg.norm(root[-1] - root[-12]) > 0.06 else [np.cos(face[-1]), np.sin(face[-1])])
+            come = take.meta.get("incomingballdirection") if kind == "trap" else None
+            if kind == "tackle":
+                way = [dx, dy]
             feet = [np.linalg.norm((take.at["foot" + s][n_] - take.meta["ball"])) for s in "LR"]
             more = {"act": kind, "power": float(take.meta.get("touch_maxpowerfactor", 1)), "touch": round(touch, 3), "ball": [round(float(v), 3) for v in (dx * c + dy * d, dy * c - dx * d, ball[2])], "way": round(float(np.arctan2(way[1], way[0]) - face[n_]), 3),
-                    "side": int(np.argmin(feet)), "path": [[round(float(np.interp(k, np.arange(n), root[:, a])) - float(root[0, a]), 3) for a in (0, 1)] for k in keep]}
+                    "side": int(np.argmin(feet)), **({"comes": round(float(np.arctan2(come[1], come[0]) - face[n_]), 3)} if come else {}), "path": [[round(float(np.interp(k, np.arange(n), root[:, a])) - float(root[0, a]), 3) for a in (0, 1)] for k in keep]}
         clips.append({**more, "name": take.name, "keys": len(keep), "long": round((n - 1) / take.rate, 3), "flips": flips,
                       "go": [round(float(v), 3) for v in root[-1] - root[0]], "v0": speed(0, 4), "v1": speed(n - 5, n - 1),
                       "face": [round(float(np.interp(k, np.arange(n), face)), 3) for k in keep],
