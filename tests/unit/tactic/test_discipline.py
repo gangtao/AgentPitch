@@ -1,5 +1,6 @@
 """Issue #458: how far a man follows the coach, and whether he plays for the others."""
 from src.tactic import base
+from tests.unit.tactic.test_compiler import _one_man
 
 TOLD = {"dribble": 0.5, "shoot": 0.014, "forward": 0.0, "press": 0.9, "line": 0.9}
 
@@ -40,3 +41,24 @@ def test_a_substitute_has_habits_of_his_own():
     first = base.takes_it(place, _man(discipline=5))
     assert base.takes_it(place, _man(discipline=5)) is first
     assert base.takes_it(place, _man(number=19, discipline=18))["dribble"] == 0.5
+
+
+# They have the ball at the halfway line, we stand in three lines; the winger is 6 m ahead of the midfield.
+OURS = [(10, 34), (34, 12), (32, 26), (32, 42), (34, 56), (43, 24), (41, 34), (43, 46), (50, 14), (56, 34), (50, 54)]
+THEIRS = [(100, 34), (72, 54), (68, 40), (68, 28), (72, 14), (58, 50), (52, 34), (58, 20), (44, 60), (34, 33), (44, 8)]
+
+
+def _forward(me: int, wish: str, **about_him) -> float:
+    """How far forward he goes, in metres, while everybody else stands."""
+    moves = []
+    for start in (100, 400, 700, 1000):
+        moves += _one_man(me, OURS, THEIRS, (52.0, 34.0), "team_b_6", ticks=30, start=start, more=f"team: {{between_the_lines: {wish}}}", **about_him)
+    return sum(a.dx * a.speed for a in moves if type(a).__name__ == "Move") / 12
+
+
+def test_the_coach_decides_how_close_the_lines_stand():
+    """Issue #454. He comes closer to the others for a coach who wants them compact: one who listens does, the other less."""
+    assert _forward(5, "close", discipline=16) < _forward(5, "apart", discipline=16) - 0.5
+    listens = _forward(5, "apart", discipline=18) - _forward(5, "close", discipline=18)
+    does_not = _forward(5, "apart", discipline=4) - _forward(5, "close", discipline=4)
+    assert listens > does_not

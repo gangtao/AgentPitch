@@ -196,6 +196,7 @@ code: |
 | `tightness` 盯人松紧 | loose 放松、**normal 正常**、tight 贴身 | 防守人离对手多近，多远就开始盯。 |
 | `tackling` 抢断力度 | stay_on_feet 不轻易下脚、**normal 正常**、hard 凶狠 | 不轻易下脚，还是凶狠上抢：抢下更多球，犯规也更多。 |
 | `block_width` 防守宽度 | narrow 收窄、**normal 正常**、wide 拉开 | 收窄封中路，拉开封边路。 |
+| `between_the_lines` 三线距离 | close 紧凑、**normal 正常**、apart 拉开 | 后卫、中场、前锋三条线保持多近。紧凑：线与线之间没有空当；拉开：前锋留在前面等反击。 |
 
 **攻守转换**
 
@@ -267,8 +268,8 @@ code: |
 |---|---|
 | `balanced` 均衡 | 无 |
 | `positional_possession` 传控 | passing: shorter, possession: keep_it, tempo: slow, width: wide, defensive_line: higher, pressing: their_half, after_losing_the_ball: counter_press, after_winning_the_ball: keep_it, shooting: work_it_in, long_shots: rarely |
-| `high_press` 高位逼抢 | tempo: fast, passing: more_direct, defensive_line: higher, pressing: everywhere, pressers: three, after_losing_the_ball: counter_press, after_winning_the_ball: counter, runs_in_behind: often |
-| `mid_block` 中位防守 | after_losing_the_ball: regroup, block_width: narrow |
+| `high_press` 高位逼抢 | tempo: fast, passing: more_direct, defensive_line: higher, pressing: everywhere, pressers: three, after_losing_the_ball: counter_press, after_winning_the_ball: counter, runs_in_behind: often, between_the_lines: close |
+| `mid_block` 中位防守 | after_losing_the_ball: regroup, block_width: narrow, between_the_lines: close |
 | `low_block_counter` 防守反击 | mentality: defensive, defensive_line: deeper, pressing: own_half, block_width: narrow, after_losing_the_ball: regroup, after_winning_the_ball: counter, runs_in_behind: often, passing: more_direct |
 | `direct_play` 长传直接打法 | passing: much_more_direct, tempo: fast, crossing: early, possession: take_risks, men_forward: many |
 | `wing_play` 边路进攻 | width: wide, attack_down: wings, crossing: often, full_backs: overlap, corners: far_post |
@@ -376,6 +377,7 @@ code: |
 | `man` | 0.0 | 0.0 | 1.0 | 0 区域防守，1 人盯人 |
 | `gap` | 1.6 | 0.8 | 4.0 | 盯人者离对手的距离（米） |
 | `compact` | 1.0 | 0.75 | 1.3 | 无球时全队的宽度 |
+| `between` | 1.0 | 0.75 | 1.3 | 三条线之间的距离，越小越紧凑 |
 | `fresh` | 0.0 | -0.3 | 1.0 | 疲劳球员提前（-）或推迟（+）多久换下，按比赛时长的比例；1：只换伤员 |
 | `sweep` | 1.0 | 0.4 | 1.6 | 门将：离门线多远，多早出击处理身后球 |
 | `launch` | 0 | -1 | 1 | 门将：1 开大脚，-1 受到压迫也短传 |

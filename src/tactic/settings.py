@@ -48,6 +48,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "man": (0.0, 0.0, 1.0, "0 zonal marking, 1 man to man"),
     "gap": (1.6, 0.8, 4.0, "metres between a marker and his man"),
     "compact": (1.0, 0.75, 1.3, "width of the team without the ball"),
+    "between": (1.0, 0.75, 1.3, "distance between the three lines: smaller is more compact"),
     "fresh": (0.0, -0.3, 1.0, "how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt"),
     "sweep": (1.0, 0.4, 1.6, "keeper: how far off his line he stands and how early he comes for a ball behind the defence"),
     "launch": (0, -1, 1, "keeper: 1 kicks it long, -1 plays it short even under pressure"),
@@ -125,6 +126,8 @@ TEAM = _all(
         "stay_on_feet": {"tackle": 0.65, "force": 0.8}, "normal": {}, "hard": {"tackle": 1.35, "force": 1.2}}),
     Setting("block_width", "Without the ball", "Width of the block", "Narrow closes the middle, wide closes the wings.", {
         "narrow": {"compact": 0.82}, "normal": {}, "wide": {"compact": 1.18}}),
+    Setting("between_the_lines", "Without the ball", "Distance between the lines", "How close back line, midfield and forwards stay together. Close leaves no room between them, apart keeps forwards up for the counter.", {
+        "close": {"between": 0.82}, "normal": {}, "apart": {"between": 1.2}}),
     # ---- transitions
     Setting("after_losing_the_ball", "Transitions", "After losing the ball", "Hunt it at once, or get back into the block first.", {
         "regroup": {"lost": -40}, "normal": {}, "counter_press": {"lost": 40}}),
