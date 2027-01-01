@@ -137,7 +137,7 @@ CLEAR_MAX_ANGLE_SPREAD = 0.35
 
 CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
 # Whoever keeps his head commits a tenth of the fouls less for every point above this.
-ORDINARY_DISCIPLINE = 13
+ORDINARY_TEMPER = 13
 CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
 IN_HIS_OWN_BOX = 0.15  # there a defender keeps his arms down, and the referee wants to be sure
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
@@ -2111,26 +2111,29 @@ class ActionResolutionEngine:
         if (not self._fouls_enabled() or self.gsm.state.ball["carrier_id"] != target["player_id"] or self.gsm.state.ball.get("in_hands") is True
                 or self._pending_kick is not None or apart > CONTACT or self.physics.cover(target, tackler) < FROM_BEHIND):
             return False
-        discipline = self.gsm.build_player_state(tackler["player_id"]).get("discipline", ORDINARY_DISCIPLINE)
-        discipline = discipline if isinstance(discipline, (int, float)) else ORDINARY_DISCIPLINE
+        temper = self._temper(self.gsm.build_player_state(tackler["player_id"]))
         (ax, ay), (bx, by) = tackler.get("velocity") or (0.0, 0.0), target.get("velocity") or (0.0, 0.0)
         faster = min(9.0, math.hypot(ax - bx, ay - by) * self._ticks_per_second())        # who arrives at speed cannot pull out
-        pulls_out = max(0.1, min(0.95, 1.0 - _force(action) ** 2 * 0.1 * faster * (1.0 + 0.08 * (ORDINARY_DISCIPLINE - discipline))))
+        pulls_out = max(0.1, min(0.95, 1.0 - _force(action) ** 2 * 0.1 * faster * (1.0 + 0.08 * (ORDINARY_TEMPER - temper))))
         return hash_01(self.gsm.seed, tick, tackler["player_id"], "only_the_man") >= pulls_out
+
+    @staticmethod
+    def _temper(player: dict) -> float:
+        """How well he keeps his temper. Who was described before issue #458 has only `discipline`."""
+        temper = player.get("temperament", player.get("discipline", ORDINARY_TEMPER))
+        return temper if isinstance(temper, (int, float)) else ORDINARY_TEMPER      # mock GSM in legacy tests
 
     def _foul_probability(self, base: float, pid: str, force: float) -> float:
         """Chance that this player's challenge is a foul: his own aggression and
-        discipline count, how hard he chose to go in, and from where and how fast.
+        temper count, how hard he chose to go in, and from where and how fast.
 
         It does not depend on the length of the match: a short match simply has
         fewer fouls."""
         player = self.gsm.build_player_state(pid)
-        offensive, discipline = player.get("offensive", 10), player.get("discipline", ORDINARY_DISCIPLINE)
+        offensive = player.get("offensive", 10)
         if not isinstance(offensive, int):
             offensive = 10  # mock GSM in legacy tests
-        if not isinstance(discipline, int):
-            discipline = ORDINARY_DISCIPLINE
-        return base * force * (offensive / 10.0) * (1.0 + 0.1 * (ORDINARY_DISCIPLINE - discipline))
+        return base * force * (offensive / 10.0) * (1.0 + 0.1 * (ORDINARY_TEMPER - self._temper(player)))
 
     def _foul_beaten_defenders(self, actions: dict[str, Any], snap: dict, tick: int, records: dict) -> None:
         """A defender who has just been dribbled past sometimes brings the man down, seldom if he did not tackle."""

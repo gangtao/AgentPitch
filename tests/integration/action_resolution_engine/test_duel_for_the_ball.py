@@ -100,4 +100,4 @@ def test_from_behind_through_the_man_is_a_foul_unless_he_pulls_out(build):
         return n / 300
     behind = fouls((48.8, 30.0))
     assert behind > 0.15 and fouls((51.8, 30.0)) == 0.0 and fouls((47.0, 30.0)) == 0.0       # in front of him, or too far off to touch him
-    assert fouls((48.8, 30.0), force=0.4) < 0.5 * behind < behind < fouls((48.8, 30.0), discipline=6)
+    assert fouls((48.8, 30.0), force=0.4) < 0.5 * behind < behind < fouls((48.8, 30.0), temperament=6)

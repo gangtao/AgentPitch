@@ -30,7 +30,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from tactic_check import H, W, _far, squad  # noqa: E402
 
 HIGH, LOW = 18, 8
-MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair")
+MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair", "teamwork", "temperament")
 # ability → measures of which at least the first must differ, and in which direction
 PROMISES = {
     "speed": (("sprint_speed", ">"), ("shots", ">")),
@@ -41,7 +41,9 @@ PROMISES = {
     "passing": (("shots", ">"), ("completion", ">")),
     "shooting": (("shots", ">"),),
     "offensive": (("fouls", ">"),),
-    "discipline": (("fouls", "<"),),
+    "discipline": (("take_ons", "<"),),       # both sides are told to dribble less, see WISH
+    "teamwork": (("take_ons", "<"),),
+    "temperament": (("fouls", "<"),),
     "height_cm": (("headers", ">"),),
     "jumping": (("headers", ">"),),
     "heading": (("xg", ">"),),       # how often he gets to it is a matter of height and jump
@@ -53,6 +55,9 @@ PROMISES = {
     "positioning": (("take_ons_won", ">"),),
     "flair": (("take_ons_won", ">"),),
 }
+
+# Discipline shows only where the coach asks for something.
+WISH = {"discipline": "\nteam: {dribbling: less}"}
 
 
 def players(ability: str, level: int) -> list[dict]:
@@ -88,7 +93,7 @@ def play(job: tuple) -> dict[str, dict]:
     with tempfile.TemporaryDirectory() as folder:
         config = MatchConfig(match=MatchParams(seed=seed, tick_rate=10, duration_minutes=minutes, field_width=W, field_height=H, match_id="check"),
                              simulation=SimulationConfig(), output=OutputConfig(log_dir=folder), **teams)
-        code = compile_tactic("formation: 4-3-3")
+        code = compile_tactic("formation: 4-3-3" + WISH.get(ability, ""))
         with trusted():
             TickEngine().run_match(config, team_codes={"team_a": code, "team_b": code})
         ticks = list(read_ticks(Path(folder) / "match_check"))

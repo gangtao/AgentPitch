@@ -239,7 +239,7 @@ def test_looks_round_trip_and_typos_are_refused(client):
 
 def test_mental_attributes_round_trip_and_are_bounded(client):
     """Issue #216."""
-    mental = dict(vision=18, decisions=7, composure=12, anticipation=15, off_ball=9, positioning=11, flair=20)
+    mental = dict(vision=18, decisions=7, composure=12, anticipation=15, off_ball=9, positioning=11, flair=20, teamwork=16, temperament=6)
     team = _valid_team()
     team["players"][1].update(mental)
     assert client.put("/api/config/teams/red", json=team).status_code == 200

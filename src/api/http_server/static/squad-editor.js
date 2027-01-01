@@ -42,6 +42,8 @@ const GROUPS = [
     ['off_ball', 'skill'],
     ['positioning', 'discipline'],
     ['discipline', 'role'],
+    ['teamwork', '13'],
+    ['temperament', 'discipline'],
     ['offensive', '10'],
     ['flair', 'dribbling'],
   ]],
@@ -65,7 +67,8 @@ export function followed(p, key) {
     case 'decisions': case 'anticipation': case 'off_ball': return v('skill');
     case 'vision': return v('passing');
     case 'composure': return Math.floor((v('skill') + v('discipline') + 1) / 2);
-    case 'positioning': return v('discipline');
+    case 'positioning': case 'temperament': return v('discipline');
+    case 'teamwork': return 13;
     case 'flair': return v('dribbling');
     case 'penalty': return v('shooting');
     case 'jumping': return v('strength');
@@ -335,7 +338,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     const key = e.target.closest?.('.attr')?.dataset.key;
     if (!key || !hint) return;
     const [, follows] = GROUPS.flatMap(([, rows]) => rows).find(([k]) => k === key);
-    const source = follows === '10' ? '10' : ['role', 'height', 'both'].includes(follows) ? tr(`squad.blank.${follows}`) : tr('squad.blank.same', { name: tr(`squad.${follows}`) });
+    const source = /^\d+$/.test(follows) ? follows : ['role', 'height', 'both'].includes(follows) ? tr(`squad.blank.${follows}`) : tr('squad.blank.same', { name: tr(`squad.${follows}`) });
     hint.innerHTML = `<b>${tr(`squad.${key}`)}</b> ${tr(`squad.${key}.help`)} <span>${tr('squad.blank', { source })}</span>`;
   };
   panel.addEventListener('focusin', explain);

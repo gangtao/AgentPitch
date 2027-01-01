@@ -80,7 +80,7 @@ class PlayerConfig(BaseModel):
 
     # Mental attributes (issue #216). None means: vision like `passing`, decisions,
     # anticipation and off_ball like `skill`, composure halfway between `skill`
-    # and `discipline`, positioning like `discipline`, flair like `dribbling`.
+    # and `discipline`, positioning and temperament like `discipline`, flair like `dribbling`, teamwork 13.
     vision: Optional[int] = Field(default=None, ge=1, le=20)
     decisions: Optional[int] = Field(default=None, ge=1, le=20)
     composure: Optional[int] = Field(default=None, ge=1, le=20)
@@ -88,6 +88,9 @@ class PlayerConfig(BaseModel):
     off_ball: Optional[int] = Field(default=None, ge=1, le=20)
     positioning: Optional[int] = Field(default=None, ge=1, le=20)
     flair: Optional[int] = Field(default=None, ge=1, le=20)
+    # Issue #458: how much he plays for the others, and how well he keeps his temper (fouls).
+    teamwork: Optional[int] = Field(default=None, ge=1, le=20)
+    temperament: Optional[int] = Field(default=None, ge=1, le=20)
 
     look: Optional[PlayerLook] = None
 

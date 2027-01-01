@@ -61,6 +61,7 @@ ATTACK = {"CB": (0.2, 0.32, 0.445, 0.53, 0.55), "DM": (0.26, 0.35, 0.465, 0.57, 
           "WB": (0.32, 0.41, 0.53, 0.66, 0.77), "CM": (0.35, 0.43, 0.547, 0.67, 0.75), "WM": (0.42, 0.485, 0.595, 0.715, 0.82),
           "AM": (0.45, 0.51, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
 BACK = 0.015
+OWN_WAY = 0.45       # however undisciplined he is: so much of what the coach asks he does
 RUNS_BACK = 0.75       # how fast a midfielder at most runs who is still in front of the ball in our half
 WAITS = 5.0    # how much he minds going forward alone against a side that stands ready
 LAY_OFF = 0.6   # how often a man in front of the goal who is played at finds the one who comes from behind him
@@ -112,6 +113,37 @@ def derive(t, line):
     if t["runner"] is None:
         t["runner"] = RUNNERS.get(line, 0.0)      # from how far behind the line he runs in behind; 0: he does not
     return t
+
+
+def takes_it(told, man):
+    """The coach's settings as this man follows them, worked out once (issue #458).
+
+    Discipline is the weight of what he is told against what he would do by himself. That is not chance: it comes from what he
+    is good at. With nothing special asked of him there is little to disobey. Teamwork is another matter: whether he plays for
+    the others or for himself, whatever he is told.
+    """
+    who = (man.get("number"), man["discipline"], man.get("teamwork"), man["dribbling"])      # a substitute has habits of his own
+    if told.get("whose") == who:
+        return told["mine"]
+    def over(key, usual):
+        return man.get(key, usual) - usual
+    fierce, tricks, shot, forward = over("offensive", 12), over("flair", 12), over("shooting", 13), over("off_ball", 13) - over("positioning", 13)
+    likes = {"dribble": max(0.5, min(2.0, 1.0 + 0.08 * over("dribbling", 13))), "shoot": 0.014 * (1.0 - 0.04 * shot), "long": 0.8 + 0.04 * shot,
+             "forward": max(-0.06, min(0.06, 0.004 * forward)), "roam": max(0.6, 1.0 + 0.06 * tricks), "fear": max(0.5, 1.0 - 0.05 * tricks),
+             "tackle": max(0.7, min(1.3, 1.0 + 0.03 * fierce)), "force": max(0.6, min(1.3, 1.0 + 0.03 * fierce)),
+             "press": max(0.1, min(0.8, 0.4 + 0.02 * fierce)), "overlap": max(0.1, min(0.95, 0.55 + 0.02 * forward)),
+             "direct": 0.5, "keep": 0.9, "look": 26.0, "behind": 0.55, "mark": 0.55, "wider": 1.0, "man": 0.0, "gap": 1.6, "toward": 0.0, "left": 0.0, "cross": 0.5, "serve": 1.0}
+    share = max(OWN_WAY, min(1.0, 1.0 - 0.07 * (14 - man["discipline"])))
+    mine = {}
+    for key, value in told.items():
+        if key in ("mine", "whose", "then"):
+            continue
+        mine[key] = likes[key] + share * (value - likes[key]) if share < 1.0 and key in likes else value
+    others = over("teamwork", 13)
+    mine["shoot"] *= max(0.7, 1.0 + 0.025 * others)        # he looks for the better placed man first
+    mine["dribble"] *= max(0.7, 1.0 - 0.03 * others)
+    told["mine"], told["whose"] = mine, who
+    return mine
 
 
 def after_winning(t, line):
@@ -202,7 +234,7 @@ def decide(game_state, player_state, history):
     n = idx if idx < len(plan) else 0
     if "place" in plan[0]:
         n = [i for i, entry in enumerate(plan) if entry["place"] == line][0]      # described by line, not by place
-    T = derive(plan[n], line)
+    T = derive(takes_it(plan[n], player_state), line)
     HUB = T["hub"]      # who runs the game: place in the squad → how much the others look for him
 
     def adv(p):
@@ -2627,7 +2659,7 @@ def decide(game_state, player_state, history):
         want = (0.32 if breaks_ else 0.07 if beaten_ else 0.0) + (0.2 if lost_it else 0.0) + (0.06 if ba > 0.66 else 0.0)       # up there a free kick costs nothing
         want *= 0.5 if goal_ < 32.0 else 1.0
         # His temper, and how hard the coach wants them to go in.
-        want *= player_state["offensive"] / 11.0 * (1.0 + 0.08 * (13 - player_state["discipline"])) * T["tackle"] * T["force"]
+        want *= player_state["offensive"] / 11.0 * (1.0 + 0.08 * (13 - player_state.get("temperament", player_state["discipline"]))) * T["tackle"] * T["force"]
         return scatter(MEM[12] * 7919 + idx * 104729 + tick // 12) < want
 
     def forward_waits(cp):

@@ -14,6 +14,7 @@ def test_blank_attributes_follow_the_others(build):  # noqa: F811
     gsm, _, _ = build()
     p = gsm.state.players["team_a_4"]
     assert p["vision"] == p["passing"] and p["positioning"] == p["discipline"] and p["flair"] == p["dribbling"]
+    assert p["temperament"] == p["discipline"] and p["teamwork"] == 13
     assert p["decisions"] == p["anticipation"] == p["off_ball"] == p["skill"]
     assert abs(p["composure"] - (p["skill"] + p["discipline"]) / 2) <= 0.5
     assert set(MENTAL) <= set(gsm.build_player_state("team_a_4"))

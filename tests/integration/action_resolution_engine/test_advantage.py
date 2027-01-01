@@ -13,7 +13,7 @@ def _fouled(build, spot=(70.0, 30.0), others=None, victim=None, seed=7, **sim): 
     gsm, are, sandbox = build(seed=seed, **{**SURE, **sim})
     _place(gsm, team_a_4=spot, team_b_2=(spot[0] - 1.0, spot[1]), **(others or {}))
     gsm.state.players["team_a_4"].update(victim or {})
-    gsm.state.players["team_b_2"].update(offensive=20, discipline=1)
+    gsm.state.players["team_b_2"].update(offensive=20, temperament=1)
     gsm.transfer_possession(None, "team_a_4")
     gsm.update_ball_position(spot)
     sandbox.actions["team_b_2"] = Tackle("team_a_4", force=1.5)
