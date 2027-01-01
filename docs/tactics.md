@@ -192,6 +192,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `tightness` | loose, **normal**, tight | Distance between a marker and his man, and from how far he picks him up. |
 | `tackling` | stay_on_feet, **normal**, hard | Stay on your feet, or go in hard: more balls won, more fouls. |
 | `block_width` | narrow, **normal**, wide | Narrow closes the middle, wide closes the wings. |
+| `between_the_lines` | close, **normal**, apart | How close back line, midfield and forwards stay together. Close leaves no room between them, apart keeps forwards up for the counter. |
 
 **Transitions**
 
@@ -263,8 +264,8 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 |---|---|
 | `balanced` | none |
 | `positional_possession` | passing: shorter, possession: keep_it, tempo: slow, width: wide, defensive_line: higher, pressing: their_half, after_losing_the_ball: counter_press, after_winning_the_ball: keep_it, shooting: work_it_in, long_shots: rarely |
-| `high_press` | tempo: fast, passing: more_direct, defensive_line: higher, pressing: everywhere, pressers: three, after_losing_the_ball: counter_press, after_winning_the_ball: counter, runs_in_behind: often |
-| `mid_block` | after_losing_the_ball: regroup, block_width: narrow |
+| `high_press` | tempo: fast, passing: more_direct, defensive_line: higher, pressing: everywhere, pressers: three, after_losing_the_ball: counter_press, after_winning_the_ball: counter, runs_in_behind: often, between_the_lines: close |
+| `mid_block` | after_losing_the_ball: regroup, block_width: narrow, between_the_lines: close |
 | `low_block_counter` | mentality: defensive, defensive_line: deeper, pressing: own_half, block_width: narrow, after_losing_the_ball: regroup, after_winning_the_ball: counter, runs_in_behind: often, passing: more_direct |
 | `direct_play` | passing: much_more_direct, tempo: fast, crossing: early, possession: take_risks, men_forward: many |
 | `wing_play` | width: wide, attack_down: wings, crossing: often, full_backs: overlap, corners: far_post |
@@ -372,6 +373,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `man` | 0.0 | 0.0 | 1.0 | 0 zonal marking, 1 man to man |
 | `gap` | 1.6 | 0.8 | 4.0 | metres between a marker and his man |
 | `compact` | 1.0 | 0.75 | 1.3 | width of the team without the ball |
+| `between` | 1.0 | 0.75 | 1.3 | distance between the three lines: smaller is more compact |
 | `fresh` | 0.0 | -0.3 | 1.0 | how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt |
 | `sweep` | 1.0 | 0.4 | 1.6 | keeper: how far off his line he stands and how early he comes for a ball behind the defence |
 | `launch` | 0 | -1 | 1 | keeper: 1 kicks it long, -1 plays it short even under pressure |
