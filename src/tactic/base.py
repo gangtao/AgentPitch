@@ -2870,7 +2870,7 @@ def decide(game_state, player_state, history):
                 spot = (to_[0] + (own_x - to_[0]) / goal_ * keep_ + 0.3 * (other_[0] - cp[0]), to_[1] + (gy - to_[1]) / goal_ * keep_ + 0.3 * (other_[1] - cp[1]))
                 quick_ = 10.0 * (P[cid]["velocity"][0] ** 2 + P[cid]["velocity"][1] ** 2) ** 0.5
                 return go(spot, max(0.2, min(0.95, (0.85 * quick_ + 0.6 * dist(pos, spot)) / top(player_state))))
-            if rank == 0 and not (runs_at_us and back_line_ and mine > 13.0 and adv(pos) < adv(cp)):       # the back line lets him come, in his way
+            if rank == 0 and not (runs_at_us and back_line_ and mine > 11.0 and adv(pos) < adv(cp)):       # the back line lets him come, in his way
                 # He does not dive in: he gets in the way, waits for his moment, and goes when the ball is there to be won.
                 carrier = P[cid] if their_ball else player_state
                 loose = game_state["tick"] - MEM[12] < 6 or (carrier["velocity"][0] ** 2 + carrier["velocity"][1] ** 2) ** 0.5 > 0.55 or their_ball and dist(cp, bp) > 0.8
@@ -2917,10 +2917,10 @@ def decide(game_state, player_state, history):
                         return go((pos[0] - d * 3.0, spot[1]), max(0.2, min(0.7, (0.55 * forward_) / top(player_state))))
                     return go(spot, max(0.2, min(1.0, (0.9 * quick_ + 1.2 + 0.9 * dist(pos, spot)) / top(player_state))))
                 return go(spot, 1.0 if chase and mine < hunting_from or mine < 9.0 or in_box or ba < 0.3 else 0.55 + 0.35 * T["press"])
-            if runs_at_us and adv(pos) < adv(cp) - 0.02 and tick - MEM[12] > 3:
-                # Of those who are still in front of him the first steps into his way, whoever else is after him: he has to run into
+            if runs_at_us and adv(pos) < adv(cp) - 0.03 and mine > 4.5 and tick - MEM[12] > 3:
+                # Of those who are still well in front of him (who is beside him already has his own work) the first steps into his way, whoever else is after him: he has to run into
                 # somebody who is waiting. How many half seconds ahead he sees that way, and when he starts, is a matter of anticipation.
-                sooner = [1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < adv(cp) - 0.02 and meets(p["position"], top(p)) < meets(pos, top(player_state)) - 0.3]
+                sooner = [1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < adv(cp) - 0.03 and dist(p["position"], cp) > 4.5 and meets(p["position"], top(p)) < meets(pos, top(player_state)) - 0.3]
                 sight = max(2, min(len(route) - 1, int(0.36 * reads + 0.5)))
                 if not sooner:
                     ahead_ = [k for k in range(1, sight + 1) if dist(route[k], cp) > 3.5] or [sight]
