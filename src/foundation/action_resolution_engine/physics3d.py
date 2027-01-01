@@ -107,7 +107,7 @@ KEEPER_FULL_STRETCH = 3.0        # nobody gets further than this (m)
 KEEPER_SURE = 0.6                # so much (m) to spare and he has both hands behind it; at his fingertips it is luck
 
 HEADER_SHOT_RANGE = 13.0
-HEADER_HELPED = 0.3              # share of the help that a shot with the foot gets in a short match
+HEADER_HELPED = 0.15             # share of the help that a shot with the foot gets in a short match
 # How much further a header goes astray with an opponent at his shoulder, or at the very limit of his reach.
 HEADER_PRESSED = 0.3
 # A man beside or in front of the shooter: with his leg on the way to the ball there is no time for a full swing, and with his body
