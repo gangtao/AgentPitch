@@ -32,7 +32,8 @@ Phase = Literal["PRE_MATCH", "KICK_OFF", "IN_PLAY", "GOAL_SCORED", "HALF_TIME", 
 # Share of full condition that the break at half-time gives back.
 BREAK = 0.08
 # Issue #216: what goes on in a player's head.
-MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair")
+ORDINARY_TEAMWORK = 13
+MENTAL = ("vision", "decisions", "composure", "anticipation", "off_ball", "positioning", "flair", "teamwork", "temperament")
 
 
 @dataclass
@@ -291,6 +292,9 @@ class GameStateManager:
             "off_ball": rating("off_ball", attr.skill),
             "positioning": rating("positioning", attr.discipline),
             "flair": rating("flair", attr.dribbling),
+            # Issue #458: following the coach (discipline), playing for the others and keeping his temper are three things.
+            "teamwork": rating("teamwork", ORDINARY_TEAMWORK),
+            "temperament": rating("temperament", attr.discipline),
             # Issue #38 (Law 12) card bookkeeping. sent_off players are
             # excluded from build_tick_snapshot — they stop receiving
             # callbacks and are invisible to every engine phase.

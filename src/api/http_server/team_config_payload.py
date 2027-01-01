@@ -50,6 +50,8 @@ class TeamPlayerPayload(BaseModel):
     off_ball: Optional[int] = Field(default=None, ge=1, le=20)
     positioning: Optional[int] = Field(default=None, ge=1, le=20)
     flair: Optional[int] = Field(default=None, ge=1, le=20)
+    teamwork: Optional[int] = Field(default=None, ge=1, le=20)
+    temperament: Optional[int] = Field(default=None, ge=1, le=20)
     look: Optional[PlayerLookPayload] = None
 
 

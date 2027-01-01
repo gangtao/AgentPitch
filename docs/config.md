@@ -249,7 +249,9 @@ Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribu
 | | Jumping (`jumping`) | Jump height and aerial duels. | strength |
 | | Height (`height_cm`) | 150–215 cm. Taller players reach higher balls and are heavier; a tall keeper covers more of the goal. | GK 188, DEF 184, MID 179, FWD 181 |
 | Mental | Vision, Decisions, Composure, Anticipation, Off the ball, Positioning, Flair | See [mental attributes](strategies.md). | another attribute |
-| | Discipline (`discipline`) | Keeps his place in the back line and commits fewer fouls. | position |
+| | Discipline (`discipline`) | Does what the coach asks of him. Without it he follows his own habits more. | position |
+| | Teamwork (`teamwork`) | Passes rather than going alone, covers and runs back for the others. | 13 |
+| | Temperament (`temperament`) | Keeps his temper and commits fewer fouls. | discipline |
 | | Aggression (`offensive`) | Wins more tackles, and commits more fouls. | 10 |
 | Looks | Skin (`look.skin`) | 1 (lightest) to 6 (darkest). | by chance |
 | | Hair (`look.hair`) | `black`, `dark_brown`, `brown`, `blond`, `red`, `grey` or `none`. | by chance |

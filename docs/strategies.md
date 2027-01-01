@@ -159,6 +159,10 @@ Mental attributes (1-20, blank in the team editor = derived from the others):
 | `off_ball` | Runs, support and timing without the ball | strategy | `skill` |
 | `positioning` | Marking and cover | strategy | `discipline` |
 | `flair` | Now and then does something nobody expects | engine, strategy | `dribbling` |
+| `teamwork` | Plays for the others: passes, covers, runs back | strategy | 13 |
+| `temperament` | Keeps his temper, commits fewer fouls | engine | `discipline` |
+
+`discipline` says how closely a player follows the coach. With 14 or more he does all he is told. Below that his own habits count as well, half and more with 6: a strong dribbler takes men on, a fierce one goes in hard, a forward by nature goes forward. Where the coach asks for nothing special there is nothing to disobey, and no discipline keeps a man from stopping a goal.
 
 Every ability shows in a match: `python tools/ability_check.py` lets two teams play each other that differ in one ability only and measures whether the better one does more of what it stands for.
 
