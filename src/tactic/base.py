@@ -63,6 +63,7 @@ ATTACK = {"CB": (0.2, 0.32, 0.445, 0.53, 0.55), "DM": (0.26, 0.365, 0.475, 0.57,
           "AM": (0.45, 0.53, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
 BACK = 0.015
 OWN_WAY = 0.45       # however undisciplined he is: so much of what the coach asks he does
+BRISK = 0.77       # a run short of a sprint: about 6.5 m a second. More only where it can still change something
 RUNS_BACK = 0.75       # how fast a midfielder at most runs who is still in front of the ball in our half
 WAITS = 5.0    # how much he minds going forward alone against a side that stands ready
 LAY_OFF = 0.6   # how often a man in front of the goal who is played at finds the one who comes from behind him
@@ -3283,13 +3284,19 @@ def decide(game_state, player_state, history):
                 soon_, serious = 4.0 if dist(pos, (own_x, gy)) > dist(him_, (own_x, gy)) - 0.3 else 6.0, 1.0
             if kicker is not None:
                 return go(spot, hurry_)
-            return go(spot, max(0.18, hurry_, min(1.0, serious * (m * 10.0 / soon_ / top(player_state) + 0.07) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
+            needed = mine < 9.0 or adv(spot) < 0.2 or runs_mine and (back_line or dist(P[job]["position"], pos) < 8.0) or mine < (24.0 if back_line else 16.0) and len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba - 0.02]) < 4
+            return go(spot, max(0.18, hurry_, min(1.0 if needed else BRISK, serious * (m * 10.0 / soon_ / top(player_state) + 0.07) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
+        # A sprint costs more than it brings when enough others are back, or the ball is too far off for him to matter (issue #378).
+        others_back = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba - 0.02])
+        matters = mine < 9.0 or others_back < (5 if back_line else 4) and mine < (24.0 if back_line else 16.0) or ba < 0.3 and adv(pos) > ba + 0.02 and mine < 13.0 or all_hunt and mine < 16.0
         # His place in the team.
         def homeward(speed):
             """Back to his place; two who run home next to each other keep a few metres between them."""
             beside_ = [1 for q, p in mates if p["role"] != "GK" and dist(p["position"], pos) < 3.5]
             if kicker is not None:
                 speed = hurry_
+            if not matters:
+                speed = min(speed, BRISK)
             return run(apart(home), speed) if beside_ else go(apart(home), speed)
 
         late = (adv(pos) - adv(home)) * W
@@ -3731,7 +3738,8 @@ def decide(game_state, player_state, history):
             spot = at(min(adv(hub) + 0.16, off - 0.006), spot[1])       # the man with the ball moves on as well
         spot = (own_x + d * W * min(adv(spot), off + (0.03 if does == "on" else -0.006)), spot[1])
         if dist(pos, spot) > 1.5:
-            return go(spot, 0.8 if does == "into the gap" else 1.1)
+            # flat out while it can be played to him now; until the other lifts his head he only gets going
+            return go(spot, 0.8 if does == "into the gap" else 1.1 if does == "on" or head_up > 0.3 and dist(pos, hub) < 38.0 else 0.85)
         MEM[27] = MEM[5] = 0        # he is there
     m, late = dist(pos, spot), adv(spot) - adv(pos)
     if does in ("show", "come short") and m > 1.5:
@@ -3749,7 +3757,7 @@ def decide(game_state, player_state, history):
         return run(spot, min(HASTE[0], (0.42 if with_ else 0.24) + (4.5 if post_ == "middle" else 3.2) * abs(late)))
     if player_state["sprint_energy"] > 20 and late > 0.0:
         if breaks and adv(pos) < min(edge, ba + 0.1) and (line in ("ST", "WG", "WM", "AM") or line == "CM" and T["commit"] > 0.25 and T["forward"] > -0.05 or line in ("FB", "WB") and T["overlap"] > 0.5 and side * d * (bp[1] - cy) > 0):
-            return go(spot, 0.95 if adv(pos) > ba - 0.12 else 0.75)      # who is far behind will not catch up: he follows for the second ball
+            return go(spot, 0.95 if adv(pos) > ba - 0.03 else BRISK)      # who is far behind will not catch up: he follows for the second ball
         # Whoever stands behind the last two of his side guards nothing there.
         lost_ = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < adv(pos) + 0.02]) == 0
         if does != "cover" and late > 0.028 and not quiet and (sure > 0.6 or line == "CB" or lost_):
