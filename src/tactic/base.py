@@ -998,7 +998,7 @@ def decide(game_state, player_state, history):
         if m < 0.3:
             return Move(dx=d, dy=0.0, speed=0.01, touch=touch) if touch else Hold()
         pace = m / max(0.1, t)
-        if m > 0.8:
+        if False:
             # He has to get going first: who sets out at the average speed he needs comes too late, and the ball rolls past him.
             for share in (0.3, 0.45, 0.6, 0.8, 1.0):
                 if share * most >= pace and arrives(player_state, spot, share * most, 0.3) <= t - 0.05:
