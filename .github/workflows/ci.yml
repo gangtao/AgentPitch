@@ -32,4 +32,7 @@ jobs:
         run: pip install -e '.[all,dev]'
 
       - name: Run tests
-        run: pytest
+        # The runner has four cores. What measures time runs alone.
+        run: |
+          pytest -n 4 --dist loadfile --ignore=tests/performance
+          pytest tests/performance
