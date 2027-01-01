@@ -2926,8 +2926,8 @@ def decide(game_state, player_state, history):
                     ahead_ = [k for k in range(1, sight + 1) if dist(route[k], cp) > 3.5] or [sight]
                     k = min(ahead_, key=lambda k: dist(pos, route[k]) - 0.25 * dist(route[k], cp))
                     m = dist(pos, route[k])
-                    if m < 14.0:
-                        return go(route[k], max(0.25, min(1.0, 1.25 * m / (0.5 * k) / top(player_state)))) if m > 0.8 else go((pos[0] - d * 3.0, pos[1]), 0.3)
+                    if m < 18.0:
+                        return go(route[k], max(0.25, min(1.0, 1.6 * m / (0.5 * k) / top(player_state)))) if m > 0.8 else go((pos[0] - d * 3.0, pos[1]), 0.3)
             if rank == 1 and line not in ("CB",) and T["hunters"] > 1 or rank == 1 and ba < 0.3:
                 close = 5.5 - 2.0 * T["press"]       # he covers: near enough to be there when the first is beaten
                 if their_ball and P[cid]["dribbling"] >= 17:
