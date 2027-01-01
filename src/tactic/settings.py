@@ -109,7 +109,7 @@ TEAM = _all(
     Setting("shooting", "Final third", "Patience in front of goal", "Work the ball into the box, or shoot at the first chance.", {
         "work_it_in": {"shoot": 0.034}, "normal": {}, "shoot_early": {"shoot": 0.008}}),
     Setting("long_shots", "Final third", "Shots from distance", "Shots from outside the box.", {
-        "rarely": {"long": 0.3}, "normal": {}, "often": {"long": 1.3}}),
+        "rarely": {"long": 0.2}, "normal": {}, "often": {"long": 1.6}}),
     Setting("full_backs", "Final third", "Full-backs", "Whether they stay, follow or overlap.", {
         "stay_back": {"overlap": 0.1}, "normal": {}, "overlap": {"overlap": 0.95}}),
     # ---- without the ball

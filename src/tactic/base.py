@@ -2368,6 +2368,8 @@ def decide(game_state, player_state, history):
             if outside:
                 need *= max(0.4, min(1.4, T["shoot"] / 0.014)) ** 0.8       # who is told to shoot tries it from there as well
             need *= CHOOSY * (1.0 + (0.5 if outside else 0.2) * block)      # with all of them in the way there will be a better chance
+            if outside and T["long"] < 0.7:
+                need *= 1.0 + 1.5 * (0.7 - T["long"])        # he was told not to
             need = max(need, 0.029 - 0.013 * T["long"])     # however fond of it he is: nobody shoots from the halfway line
             if r > 22.0:
                 need *= 1.0 + 0.04 * (r - 22.0)      # from there one in fifty goes in
