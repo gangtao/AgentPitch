@@ -45,7 +45,7 @@ PROMISES = {
     "height_cm": (("headers", ">"),),
     "jumping": (("headers", ">"),),
     "heading": (("xg", ">"),),       # how often he gets to it is a matter of height and jump
-    "vision": (("shots", ">"),),
+    "vision": (("behind_line", ">"), ("shots", ">")),
     "decisions": (("shots", ">"),),
     "composure": (("completion_pressed", ">"),),
     "anticipation": (("intercepted", ">"),),
