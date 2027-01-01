@@ -1257,3 +1257,20 @@ def test_what_the_viewer_stages_at_a_substitution_is_acted():
     assert max(f[1] for f in then) > 0.08 and min(f[1] for f in then) < 0.03
     assert seen[4 * 25][2] > 0.9 and abs(math.remainder(seen[4 * 25][3] - math.pi / 2, 2 * math.pi)) < 0.4
     assert seen[-1][2] < 0.95 or seen[0][2] == 0
+
+
+def _passes_the_post(out):
+    """A shot from 20 m that crosses the goal line in tick 28, `out` metres beside the right-hand post; the keeper stands in the middle."""
+    ticks = [{**_tick(n, 85.0), "player_positions": {"team_a_9": [85.0, 34.0], "team_b_4": [80.0, 20.0], "team_b_0": [102.0, 34.0]}} for n in range(60)]
+    for n in range(60):
+        there = max(0, min(8, n - 20)) / 8
+        ticks[n].update(ball_position=[85.0 + 20.0 * there, 34.0 + (3.66 + out) * there], ball_height=0.5 * there)
+    ticks[20]["actions"] = [_act("team_a_9", "Shoot")]
+    ticks[28]["actions"] = [_act("system", "Hold", out_of_bounds=True, position=[105.0, 37.66 + out], restart_type="goal_kick")]
+    return [frame["players"]["team_b_0"]["pose"] for frame in _frames(ticks, [27, 29])]
+
+
+def test_the_keeper_also_goes_for_a_shot_that_just_misses():
+    """He cannot know that it goes wide (#439). For one that is far off he stays on his feet."""
+    assert max(pose["low"] for pose in _passes_the_post(0.4)) > 0.8
+    assert max(pose["low"] for pose in _passes_the_post(6.0)) < 0.2

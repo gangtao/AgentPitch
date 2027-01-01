@@ -4032,6 +4032,25 @@ window.Motion3D = (function () {
           if (d.dribble_result === "success" && !d.first_touch && at[pid] && at[d.dribble_target]) {
             add(pid, { kind: "swerve", tick, to: 5, man: at[d.dribble_target] });
           }
+          if (d.restart_type === "goal_kick" && d.position && tick - struck < 15 && shots.length && i > 2) {
+            // Just past the post or over the bar: he did not know that when it was struck, and has gone for it as for any other.
+            const shot = shots[shots.length - 1], goalie = Object.keys(at).find((who) => keeper(who) && side(who) !== shot.side), [, broad] = fieldOf() || [105, 68];
+            const out = Math.abs(d.position[1] - broad / 2) - 3.66;
+            if (goalie && out < 2 && !(acts[goalie] || []).some((x) => x.tick > struck && ["dive", "block"].includes(x.kind))) {
+              const from = (ticks[Math.max(0, i - Math.round(tick - struck))] || t).ball_position, ball = crossing(ticks, i, at[goalie], goalie), wide = Math.abs(ball.reach);
+              if (wide > 0.7 && wide < 4.5 && ball.high < 3.2) {
+                ball.reach = Math.sign(ball.reach) * Math.min(wide, 3.2);
+                const tries = leads(dive(Math.max(ball.tick, struck + 2.5), ball, from, at[goalie], "failed", true), wide, struck);
+                const [hx, hy] = ball.me || at[goalie];
+                tries.at = [hx + (from[0] > hx ? 0.35 : -0.35), hy + Math.sign(ball.reach) * Math.min(wide - 0.35, 2.9), clamp(ball.high, 0.11, 2.6)];
+                add(goalie, tries);
+              } else if (wide <= 0.7 && ball.high < 3.2) {
+                // Close to him or just over his head: his hands go there, and not quite to it.
+                const [hx, hy] = ball.me || at[goalie], high = clamp(ball.high - 0.25, 0.11, 2.6);
+                add(goalie, { kind: "block", tick: ball.tick, to: 8, high, at: [hx + (from[0] > hx ? 0.35 : -0.35), hy + 0.8 * ball.reach, high] });
+              }
+            }
+          }
           if (d.goalkeeper_save && at[pid]) {
             // He faces where the shot comes from until he is up again.
             const before = ticks[Math.max(0, i - 6)].ball_position || t.ball_position;
