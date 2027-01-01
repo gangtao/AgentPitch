@@ -295,7 +295,7 @@ function setupEventHandlers() {
   let shownHash = window.location.hash;
   window.addEventListener('hashchange', () => {
     const wanted = window.location.hash;
-    if (wanted !== shownHash && window.configSection?.hasUnsaved()) {
+    if (wanted !== shownHash && window.configSection?.hasUnsaved(wanted)) {
       // Back to the address of the open page until the reader has answered.
       history.replaceState(null, '', shownHash);
       window.configSection.confirmLeave(() => { window.location.hash = wanted; });

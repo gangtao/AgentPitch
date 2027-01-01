@@ -11,7 +11,8 @@ A pack is a zip file:
 Installing copies the files into the libraries of the data folder, so matches,
 cups and leagues find them like any other team. `packs/<id>.json` remembers what
 came from the pack: that is how an update or a removal tells the pack's files
-from those the user has made or changed.
+from those the user has made or changed. `packs/<id>.zip` keeps the teams and
+strategies as they came, for the way back.
 
 A pack comes from somebody else. Only the files above are read, names and sizes
 are limited, and nothing is written before everything has been checked.
@@ -245,16 +246,21 @@ def names(data_home: Path | str) -> dict[str, dict]:
     """Language → translated names of all installed packs, for the page (static/lang.js).
 
     Players go by the name of their team. A team of the user's own that was copied from one
-    of a pack gets the translated players of that one, also under another name.
+    of a pack, or one of a pack that got another name, has the translated players of that one.
     """
     out: dict[str, dict] = {}
     for record in _records(data_home):
+        rewritten = _rewritten(data_home, record) if record.get("languages") else {}
         for code, translated in (record.get("languages") or {}).items():
             target = out.setdefault(code, {"texts": {}, "teams": {}, "players": {}, "strategies": {}})
             for kind, entries in translated.items():
                 target.setdefault(kind, {}).update(entries)
+            for name, parts in rewritten.items():
+                if name in translated["strategies"]:
+                    target["strategies"][name] = _without(translated["strategies"][name], parts)
     if any(translated["players"] for translated in out.values()):
-        theirs = {Path(name).stem for record in _records(data_home) for name in record["files"] if name.startswith("teams/")}
+        theirs = {Path(name).stem for record in _records(data_home) for name, digest in record["files"].items()
+                  if name.startswith("teams/") and _untouched(data_home, name, digest)}
         squads = [squad for slug, squad in team_library.squad_names(data_home).items() if slug not in theirs]
         for translated in out.values():
             brought = dict(translated["players"])
@@ -262,6 +268,32 @@ def names(data_home: Path | str) -> dict[str, dict]:
                 if team not in brought and (source := _comes_from(team, men, brought)):
                     translated["players"][team] = {man: text for man, text in brought[source].items() if man in men}
     return out
+
+
+def _rewritten(data_home: Path | str, record: dict) -> dict[str, set]:
+    """Strategy of the pack → what the user has put into other words: "name", "description", or the place of a note.
+    The translation of the pack says something else then."""
+    changed = [n for n, digest in record["files"].items() if n.startswith("strategies/") and n.endswith(team_library.DESCRIBED) and not _untouched(data_home, n, digest)]
+    brought = _brought(data_home, record["info"]["id"]) if changed else {}
+    now, out = team_library.described(data_home) if changed else {}, {}
+    for name in changed:
+        mine = now.get(Path(name).stem)
+        if name not in brought or not mine:
+            continue
+        theirs = _yaml(brought[name], name)
+
+        def notes(tactic):
+            return {place: entry.get("note") for place, entry in (tactic.get("players") or {}).items() if isinstance(entry, dict)}
+
+        was, is_ = notes(theirs), notes(mine)
+        out[Path(name).stem] = {k for k in ("name", "description") if mine.get(k) != theirs.get(k)} | {p for p in {*was, *is_} if was.get(p) != is_.get(p)}
+    return out
+
+
+def _without(texts: dict, parts: set) -> dict:
+    left = {key: text for key, text in texts.items() if key not in parts and key != "notes"}
+    notes = {place: text for place, text in (texts.get("notes") or {}).items() if place not in parts}
+    return left | ({"notes": notes} if notes else {})
 
 
 def _comes_from(team: str, men: frozenset, brought: dict[str, dict]) -> str | None:
@@ -290,6 +322,19 @@ def names_of_match(meta: dict, translated: dict[str, dict]) -> dict[str, dict]:
 
 def _hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _brought_path(data_home: Path | str, pack_id: str) -> Path:
+    return Path(data_home) / "packs" / f"{pack_id}.zip"
+
+
+def _brought(data_home: Path | str, pack_id: str) -> dict[str, bytes]:
+    """Teams and strategies as the pack brought them; empty after an import by a version that did not keep them."""
+    try:
+        with zipfile.ZipFile(_brought_path(data_home, pack_id)) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+    except (OSError, zipfile.BadZipFile):
+        return {}
 
 
 def _record_path(data_home: Path | str, pack_id: str) -> Path:
@@ -343,7 +388,8 @@ def installed(data_home: Path | str) -> list[dict]:
         there = [n for n in record["files"] if _present(data_home, n)]
         out.append({**record["info"], "installed_at": record.get("installed_at", ""),
                     "teams": [Path(n).stem for n in there if n.startswith("teams/")],
-                    "changed": [_kind_and_name(n) for n in there if not _untouched(data_home, n, record["files"][n])]})
+                    "changed": [_kind_and_name(n) for n in there if not _untouched(data_home, n, record["files"][n])],
+                    "can_restore": _brought_path(data_home, record["info"]["id"]).exists()})
     return sorted(out, key=lambda p: p["name"].lower())
 
 
@@ -360,6 +406,20 @@ def _write(path: Path, data: bytes) -> None:
     temp = path.with_name(path.name + ".tmp")
     temp.write_bytes(data)
     os.replace(temp, path)
+
+
+def _write_library(home: Path, name: str, data: bytes, pack_id: str) -> None:
+    """Write a file of the pack to its place, a strategy with the note where it is from."""
+    target = _target(home, name)
+    if not name.startswith("strategies/"):
+        return _write(target, data)
+    old = _present(home, name)
+    if old and old != target:
+        old.unlink()                          # the same strategy in another language
+    now = _now()
+    write_strategy(home, target.stem, data.decode("utf-8"), StrategyLibraryMeta(
+        provider="pack", model=pack_id, created_by="manual", created_at=now, last_modified_at=now,
+        language=LANGUAGES[target.suffix], strategy_size_bytes=len(data)))
 
 
 def _now() -> str:
@@ -432,18 +492,8 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
     try:
         # Strategies first: a team or a config never waits for something it names.
         for name in sorted(write, key=lambda n: (("strategies", "teams", "configs").index(n.split("/")[0]), n)):
-            target = _target(home, name)
             remember_all(name)
-            if name.startswith("strategies/"):
-                old = _present(home, name)
-                if old and old != target:
-                    old.unlink()                          # the same strategy in another language
-                now = _now()
-                write_strategy(home, target.stem, files[name].decode("utf-8"), StrategyLibraryMeta(
-                    provider="pack", model=pack_id, created_by="manual", created_at=now, last_modified_at=now,
-                    language=LANGUAGES[target.suffix], strategy_size_bytes=len(files[name])))
-            else:
-                _write(target, files[name])
+            _write_library(home, name, files[name], pack_id)
         # Files of the version before that the pack no longer has: gone, unless something still needs them.
         dropped = set(before) - set(files) - set(others)
         for name in sorted(dropped - set(_uses(home, dropped))):
@@ -454,6 +504,9 @@ def install(data_home: Path | str, pack: Pack, on_conflict: str | None = None) -
         remember(record)
         _write(record, (json.dumps({"info": pack.info, "installed_at": _now(), "files": owned,
                                     **({"languages": pack.languages} if pack.languages else {})}, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        kept = _brought_path(home, pack_id)
+        remember(kept)
+        _write(kept, _zip({name: data for name, data in files.items() if not name.startswith("configs/")}))
         # What was taken over from another pack is no longer that pack's.
         for other in records:
             taken = set(other["files"]) & set(write)
@@ -519,22 +572,50 @@ def remove(data_home: Path | str, pack_id: str) -> dict:
     for name in sorted(gone):
         _delete(home, name)
     _record_path(home, pack_id).unlink(missing_ok=True)
+    _brought_path(home, pack_id).unlink(missing_ok=True)
     return {"removed": [_kind_and_name(n) for n in gone], "kept": [_kind_and_name(n) for n in sorted(stays)]}
+
+
+def restore(data_home: Path | str, pack_id: str, slug: str) -> list[dict]:
+    """Give a team, and the strategy it came with, back as the pack brought them. Returns what was written."""
+    home, team = Path(data_home), f"teams/{slug}.yaml"
+    record = next((r for r in _records(home) if r["info"]["id"] == pack_id), None)
+    if record is None or team not in record["files"]:
+        raise PackError(say("pack.not_its_team", "The pack {pack} did not bring the team {team}", pack=pack_id, team=slug))
+    brought = _brought(home, pack_id)
+    if team not in brought:
+        raise PackError(say("pack.not_kept", "The pack was imported by an earlier version of Agent Pitch, which did not keep its files. Import it again first"))
+    strategy = _yaml(brought[team], team).get("strategy") or slug
+    names = [n for n in brought if n.startswith("strategies/") and Path(n).stem == strategy and n in record["files"]] + [team]
+    try:
+        for name in names:
+            _write_library(home, name, brought[name], pack_id)
+            record["files"][name] = _hash(brought[name])      # after "keep mine" the record still had the version before
+        _write(_record_path(home, pack_id), (json.dumps(record, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    except (OSError, ValueError) as error:
+        raise PackError(say("file.write", "File write error: {error}", error=error)) from error
+    return [_kind_and_name(name) for name in names]
 
 
 # ---------- making one ----------
 
-def pack_bytes(info: dict, files: dict[str, bytes], check: Check | None = None) -> bytes:
-    """The pack as a file. The same content always gives the same bytes. Checked like an import."""
-    head = yaml.safe_dump({"format": FORMAT, **{k: v for k, v in info.items() if v not in (None, "")}}, sort_keys=False, allow_unicode=True)
+def _zip(files: dict[str, bytes]) -> bytes:
+    """The same content always gives the same bytes."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in [("pack.yaml", head.encode("utf-8")), *sorted(files.items())]:
+        for name, data in files.items():
             entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
             archive.writestr(entry, data)
-    read_pack(out.getvalue(), check)
     return out.getvalue()
+
+
+def pack_bytes(info: dict, files: dict[str, bytes], check: Check | None = None) -> bytes:
+    """The pack as a file. The same content always gives the same bytes. Checked like an import."""
+    head = yaml.safe_dump({"format": FORMAT, **{k: v for k, v in info.items() if v not in (None, "")}}, sort_keys=False, allow_unicode=True)
+    data = _zip({"pack.yaml": head.encode("utf-8"), **dict(sorted(files.items()))})
+    read_pack(data, check)
+    return data
 
 
 def build(data_home: Path | str, info: dict, teams: list[str], configs: list[str] = (), check: Check | None = None,

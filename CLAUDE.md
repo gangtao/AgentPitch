@@ -80,6 +80,7 @@ The `src/api/` layer must **not** import from `src/foundation/`. API-layer Pydan
 | `src/orchestration/tick_engine/` | Composition root: constructs the subsystems, runs tick loop |
 | `src/match_recording.py` | The format of recordings, writing and reading: `read_ticks(match_dir)` gives the ticks of any version. Nothing else opens `events.jsonl(.gz)`; `static/recording.js` is its reader for the browser |
 | `src/api/http_server/app.py` | FastAPI app; spawns CLI subprocesses for strategy generation, cup-run, league-run |
+| `static/team-data.js`, `team-pages.js`, `team-pitch.js`, `config-teams.js` | Design → Teams: one shape for clubs and players, the pages as HTML, the pitch, and the controller with the unsaved draft of a team |
 | `data/global-defaults.yaml` | Default simulation constants (field size, tick rate, physics knobs) |
 
 ### How players decide

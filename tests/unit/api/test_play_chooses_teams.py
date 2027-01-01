@@ -43,7 +43,7 @@ def test_no_page_in_play_reads_or_sends_a_strategy(page):
 def test_what_a_team_plays_stands_beside_it(run):
     html = run("playsHtml('otters')")
     assert "<b>press</b> · 4-3-3" in html and "Win it &lt;high&gt;." in html
-    assert 'href="#/config/teams/otters"' in html and "Change in Design" in html
+    assert 'href="#/config/teams/otters/edit"' in html and "Change in Design" in html
     assert "<b>code</b></span>" in run("playsHtml('herons')")      # code has no formation to show
     assert run("playsHtml('')") == ""
 
@@ -51,7 +51,7 @@ def test_what_a_team_plays_stands_beside_it(run):
 @pytest.mark.parametrize("slug, reason", [("badgers", "it has no strategy"), ("wolves", "its strategy moon does not exist")])
 def test_a_team_without_a_strategy_says_so_and_cannot_start(run, slug, reason):
     html = run(f"playsHtml('{slug}')")
-    assert reason in html and f'href="#/config/teams/{slug}"' in html and "baseline" not in html
+    assert reason in html and f'href="#/config/teams/{slug}/edit"' in html and "baseline" not in html
     assert reason in run(f"sideProblem('a', {{ team: '{slug}' }})")
 
 

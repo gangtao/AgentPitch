@@ -1295,3 +1295,30 @@ def test_he_covers_in_a_clip_what_the_recording_has_him_cover():
         return ["L", "R"].map((s, i) => [p.on[i], ...bone("team_a_9", "toe" + s, [0.02, s === "L" ? -0.095 : 0.095, 0.01])]); }""")
     slides = sorted(math.dist(a[1:3], b[1:3]) * 40 for one, two in zip(feet, feet[1:]) for a, b in zip(one, two) if a[0] and b[0] and a[3] < 0.03 and b[3] < 0.03)
     assert len(slides) > 30 and slides[int(0.9 * len(slides))] < 1.5
+
+
+def _struck(way, before, action="Shoot"):
+    """A man shoots in tick 60 from where the ball lies or rolls: `way(n)` is where he is, `before(n)` where the ball is until then."""
+    ticks = _alone([0.0] * 80)
+    for n, t in enumerate(ticks):
+        t["player_positions"] = {"team_a_9": [way(n), 30.0], "team_b_4": [95.0, 30.0]}
+        t["ball_position"] = [before(min(n, 60)) + 2.2 * max(0, min(n, 71) - 60), 30.0]
+        t["ball_possession"] = "team_a" if 20 <= n <= 60 else None
+    ticks[60]["actions"] = [_act("team_a_9", action)]
+    rest = [{**t, "tick": 80 + n, "actions": []} for n, t in enumerate(_dribble(3.0, n=90))]
+    ball = "(t) => { const T = %s; const i = Math.min(T.length - 2, Math.floor(t)); return [T[i] + (T[i + 1] - T[i]) * (t - i), 30, 0]; }" % json.dumps([t["ball_position"][0] for t in ticks])
+    return _played(ticks + rest, 24, 72, ball, """(f, bone) => { const p = f.players.team_a_9.pose;
+        return { on: p.on, ball: f.ball, feet: ["L", "R"].map((s, i) => bone("team_a_9", "foot" + s, [0.1, i ? 0.095 : -0.095, 0.01])) }; }""")
+
+
+@pytest.mark.parametrize("runs", [True, False])
+def test_at_a_shot_he_stands_beside_the_ball_and_the_leg_swings_up(runs):
+    """With the ball at his feet at 4 m/s, and at a free kick."""
+    seen = _struck(*((lambda n: 79.6 + 0.4 * (n - 60), lambda n: 80.0 + 0.4 * (n - 60)) if runs else (lambda n: min(80.0, 74.0 + 0.3 * n), lambda n: 80.0)))
+    hit = 4 * (60 - 24)
+    kicks = max((0, 1), key=lambda i: max(f["feet"][i][2] for f in seen[hit:hit + 20]))
+    stands = [f["feet"][1 - kicks] for f in seen]
+    assert max(f["feet"][kicks][2] for f in seen[hit:hit + 20]) > 0.75, "as high as his hips or higher"
+    assert abs(stands[hit][0] - 80.0) < 0.35 and 0.2 < abs(stands[hit][1] - 30.0) < 0.5
+    assert seen[hit]["on"][1 - kicks] and stands[hit][2] < 0.04
+    assert math.dist(stands[hit - 3][:2], stands[hit + 3][:2]) < 0.05, "and that foot stays where it is"

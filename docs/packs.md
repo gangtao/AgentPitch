@@ -14,7 +14,7 @@ In the app, open **Design → Teams** and click **Import a pack**. On the comman
 agent-pitch pack install river-league-1.0.pitchpack --data-dir ./data
 ```
 
-The list of teams then starts with the installed packs. Click one to see its teams.
+The list of teams then starts with the installed packs. Click one to [look at its teams and players](config.md#looking-at-teams), to compare them, and to change them.
 
 - **Play.** Wherever you choose a team, the teams of a pack stand together under its name. A new league has **Choose all** for each pack, a new cup draws its places from one.
 - **Update.** Import the newer version. Teams and tactics that the new version no longer has are removed.
@@ -29,6 +29,8 @@ Nothing you have made or changed is overwritten or deleted unasked. If a team or
 | Keep mine, import the rest | `--on-conflict keep` | Your version stays. |
 | Replace them | `--on-conflict replace` | The version of the pack takes its place. |
 | Cancel | | Nothing changes. |
+
+The page of a pack marks the teams you have changed. **Back to the version of the pack**, on the page of such a team, gives its squad and its strategy back as the pack brought them. It is there for packs imported with this version or a later one; import an older one again first.
 
 Removing a pack leaves what you have changed. A team that came with two packs stays until both are gone.
 
@@ -91,7 +93,7 @@ license: CC-BY-4.0
 - `README.md` and `LICENSE` may be included and are ignored. Any other file makes the pack invalid.
 - Limits: 1 MB for each file, 30 MB and 1000 files for the pack.
 
-The data folder records what came from a pack in `data/packs/<id>.json`.
+The data folder records what came from a pack in `data/packs/<id>.json`, and keeps its teams and strategies as they came in `data/packs/<id>.zip`.
 
 ### Other languages
 
@@ -119,7 +121,7 @@ strategies:
 
 - Everything is optional. What is missing is shown as it is in the pack, and a pack without `lang/` works as before.
 - A team, player or strategy that the pack does not have is an error, so that a misspelt name does not go unnoticed.
-- The team, strategy and config files stay as they are. The app only shows the other names: in lists and forms, on the scoreboard and the pitch, in the event feed, the statistics, cups and leagues. Matches that were recorded before the translation came show it too. A copy of a team from the pack ([Duplicate](config.md#creating--editing-a-team)) keeps the other names of its players, also when you rename the copy; the name of the copy itself is not translated.
+- The team, strategy and config files stay as they are. The app only shows the other names: in lists and forms, on the scoreboard and the pitch, in the event feed, the statistics, cups and leagues. Matches that were recorded before the translation came show it too. A copy of a team from the pack ([Duplicate](config.md#creating--editing-a-team)) keeps the other names of its players, also when you rename the copy; the name of the copy itself is not translated. The same goes for a team of the pack that you rename. A name, description or note of a strategy that you rewrite is shown as you wrote it.
 - [Exported replays](matches.md) carry the names of their two teams in every language the pack has.
 - A version of Agent Pitch that does not know `lang/` yet refuses such a pack.
 
@@ -130,4 +132,6 @@ strategies:
 | `GET /api/packs` | Installed packs with their teams and what you have changed |
 | `POST /api/packs` | Installs the pack in the body (`Content-Type: application/zip`). `409` lists conflicts; repeat with `?on_conflict=keep` or `replace`. |
 | `DELETE /api/packs/<id>` | Removes a pack |
+| `POST /api/packs/<id>/teams/<slug>/restore` | Gives a team and its strategy back as the pack brought them |
+| `GET /api/browse` | All teams, strategies and packs at once, for the pages under Design → Teams |
 | `GET /api/packs/names` | Language → the names that installed packs translate |

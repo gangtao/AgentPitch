@@ -279,16 +279,18 @@ async function activate({ section, subsection } = {}) {
     return;
   }
 
+  const isOpen = isActive && !!tabBody;
   isActive = true;
 
   // Fetch config data on first activation
   await fetchConfigData();
 
-  // Render the config shell UI
-  renderConfigShell();
-
   // Determine initial tab from route or localStorage
   const route = parseConfigRoute();
+
+  // From one page of the teams to the next the frame stays: a team may be in the middle of being edited.
+  const stays = isOpen && currentTab === 'teams' && route.tab === 'teams';
+  if (!stays) renderConfigShell();
   const initialTab = route.tab;
 
   // Activate the initial tab
@@ -744,7 +746,8 @@ window.configFeedback = showActionFeedback;
 window.configSection = {
   activate,
   deactivate,
-  hasUnsaved: () => unsaved,
+  /** Would changes get lost on the way to the address `wanted`? */
+  hasUnsaved: (wanted) => unsaved && !(wanted && currentTab === 'teams' && window.configTeamsTab.keeps(wanted)),
   confirmLeave,
 };
 

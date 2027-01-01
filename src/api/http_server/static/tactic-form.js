@@ -7,26 +7,56 @@
 
 import { esc } from './list-row.js';
 
-const DEPTH = { GK: 0.04, CB: 0.19, FB: 0.25, WB: 0.36, DM: 0.39, CM: 0.5, WM: 0.55, AM: 0.65, WG: 0.76, ST: 0.87 };
+export const DEPTH = { GK: 0.04, CB: 0.19, FB: 0.25, WB: 0.36, DM: 0.39, CM: 0.5, WM: 0.55, AM: 0.65, WG: 0.76, ST: 0.87 };
 const words = (id) => String(id).replaceAll('_', ' ');
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 // The server names everything by id, with English words; other languages have texts for the ids.
-const say = (kind, id, english = words(id)) => Lang.or(`tactic.${kind}.${id}`, english);
-const placeName = (place) => say('place', place, catalog.places?.[place]);
+export const say = (kind, id, english = words(id)) => Lang.or(`tactic.${kind}.${id}`, english);
+export const placeWords = (place) => say('place', place, catalog.places?.[place]);
+/** "label" or "help" of a setting of the team. */
+export const teamText = (id, part) => say('team', `${id}.${part}`, catalog.team.find((s) => s.id === id)?.[part]);
+/** An option of it. */
+export const teamOption = (id, option) => say('team', `${id}.option.${option}`, words(option));
+/** Settings belong to groups, which are known by their English names. */
+export const groupName = (group) => say('group', group.toLowerCase().replaceAll(' ', '_'), group);
 const post = (body) => fetch('/api/tactics/check', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 }).then((r) => r.json());
 
 let catalog = null;
-let form = null;      // { box, textarea, data, place, change, problem }
+let form = null;      // { box, textarea, data, place, change, problem, onChange }
+let writing = null;   // the last change on its way to the textarea
 
-/** Show the form for the description in `textarea`; false if the text has to be repaired by hand first. */
-export async function mountTacticForm(box, textarea, name = '') {
-  catalog ??= await fetch('/api/tactics/settings').then((r) => r.json());
+/** Everything a tactic can be described with. */
+export const loadCatalog = async () => (catalog ??= await fetch('/api/tactics/settings').then((r) => r.json()));
+
+/** The textarea has every change. */
+export const written = () => writing;
+
+/**
+ * Show the form for the description in `textarea`; false if the text has to be repaired by hand first.
+ *
+ * A page with a pitch of its own gives `onChange`: it gets { data, place, problem } whenever something changes here,
+ * the form then draws no pitch, and the page calls `choosePlace`. `place` is the one to begin with, `who(place)` the
+ * name of the man who plays there.
+ */
+export async function mountTacticForm(box, textarea, name = '', { onChange = null, place = null, who = () => '' } = {}) {
+  await loadCatalog();
+  await writing;
   const read = await post({ source: textarea.value });
-  form = { name, box, textarea, data: read.tactic || {}, place: null, change: null, problem: Lang.message(read.said || read.problem) };
+  form = { name, box, textarea, data: read.tactic || {}, place, change: null, problem: Lang.message(read.said || read.problem), onChange, who };
   draw();
   return !read.problem;
+}
+
+/** Draw the form again: other men may play in the places. */
+export const redrawTactic = () => draw();
+
+/** The player whose settings are shown; the same one again, or null: the team. */
+export function choosePlace(place) {
+  form.place = form.place === place ? null : place;
+  form.box.querySelector('.tactic-settings').scrollTop = 0;
+  draw();
 }
 
 // ── reading and changing the description ─────────────────────────
@@ -82,12 +112,15 @@ function setPlayer(place, key, value) {
 async function changed() {
   draw();
   const mine = form;
-  const written = await post({ tactic: form.data });
-  if (form !== mine) return;
-  form.problem = Lang.message(written.said || written.problem);
-  form.textarea.value = written.source;
-  form.textarea.dispatchEvent(new Event('input', { bubbles: true }));
-  drawProblem();
+  writing = post({ tactic: form.data }).then((answer) => {
+    if (form !== mine) return;
+    form.problem = Lang.message(answer.said || answer.problem);
+    form.textarea.value = answer.source;
+    form.textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    drawProblem();
+    form.onChange?.(form);
+  });
+  await writing;
 }
 
 // ── drawing ──────────────────────────────────────────────────────
@@ -99,7 +132,7 @@ const select = (id, label, options, value, none, names) => `
     </select></label>`;
 
 /** A long role takes two lines, or it would run into the man beside him. */
-function roleLines(text) {
+export function roleLines(text) {
   const words = text.split(' ');
   if (text.length < 13 || words.length < 2) return [text];
   const cut = words.reduce((best, _, n) => (n && Math.abs(words.slice(0, n).join(' ').length - text.length / 2) < Math.abs(words.slice(0, best).join(' ').length - text.length / 2) ? n : best), 1);
@@ -120,7 +153,7 @@ function pitch() {
     const role = roleOf(place);
     const own = Object.keys(form.data.players?.[place] || {}).length || (form.change !== null && Object.keys(part().players?.[place] || {}).length);
     return `<g class="man${form.place === place ? ' chosen' : ''}${own ? ' own' : ''}" data-place="${place}" role="button" tabindex="0"
-               aria-label="${esc([placeName(place), role && say('role', role)].filter(Boolean).join(', '))}" aria-pressed="${form.place === place}" transform="translate(${x} ${y})">
+               aria-label="${esc([placeWords(place), role && say('role', role)].filter(Boolean).join(', '))}" aria-pressed="${form.place === place}" transform="translate(${x} ${y})">
       <circle r="15"/><text class="place" y="4">${place}</text>${roleLines(role ? say('role', role) : '').map((words, n) => `<text class="role" x="${inside(x, words)}" y="${27 + 11 * n}">${esc(words)}</text>`).join('')}</g>`;
   }).join('');
   return `<svg class="tactic-pitch" viewBox="0 0 ${W} ${H}" role="group" aria-label="${tr('tactic.pitch')}">
@@ -135,7 +168,7 @@ function settingRows(table, valueOf, beforeOf, fits = () => true) {
   const groups = [...new Set(list.map((s) => s.group))];
   const label = (s) => say(table, `${s.id}.label`, s.label);
   return groups.map((group) => `
-    <fieldset class="tactic-group"><legend>${esc(say('group', group.toLowerCase().replaceAll(' ', '_'), group))}</legend>
+    <fieldset class="tactic-group"><legend>${esc(groupName(group))}</legend>
       ${list.filter((s) => s.group === group).map((s) => {
         const own = valueOf(s.id), before = beforeOf(s.id);
         return `<div class="tactic-setting">
@@ -157,7 +190,7 @@ function teamPanel() {
 }
 
 const PHASES = { with_ball: 'tactic.with_ball', without_ball: 'tactic.without_ball' };
-const TAKES = { corners: 'tactic.takes.corners', free_kicks: 'tactic.takes.free_kicks', penalties: 'tactic.takes.penalties' };
+export const TAKES = { corners: 'tactic.takes.corners', free_kicks: 'tactic.takes.free_kicks', penalties: 'tactic.takes.penalties' };
 const takers = (id) => [form.data.takers?.[id] || []].flat();
 
 function setTaker(id, next) {
@@ -179,7 +212,7 @@ function playerPanel() {
   const looks = [own.look_for ?? base.look_for ?? []].flat();
   const mark = own.mark ?? base.mark ?? '';
   const hubs = [form.data.playmakers || []].flat();
-  return `<h3>${place} <small>${esc(placeName(place))}</small> <button type="button" class="btn btn-sm" data-act="team">${tr('tactic.back')}</button></h3>
+  return `<h3>${esc(form.who(place) || place)} <small>${esc(placeWords(place))}</small> <button type="button" class="btn btn-sm" data-act="team">${tr('tactic.back')}</button></h3>
     <div class="tactic-fields">
       ${select('role', tr('tactic.role_label'), roles, own.role ?? base.role ?? '', tr('tactic.no_role'), 'role')}
       <label class="tactic-field"><span>${tr('tactic.marks')}</span>
@@ -196,19 +229,21 @@ function playerPanel() {
     </div>
     ${form.change === null ? `<label class="tactic-field note"><span>${tr('tactic.note')}</span><input class="ipt" data-field="note" maxlength="300" value="${esc(own.note ?? '')}" placeholder="${tr('tactic.note_help')}"></label>${noteOf(place) ? `<p class="tactic-note">${esc(noteOf(place))}</p>` : ''}` : ''}
     <div class="tactic-setting"><div class="tactic-label"><b>${tr('tactic.looks')}</b><span>${tr('tactic.looks_help')}</span></div>
-      <div class="seg wrap" role="group" aria-label="${tr('tactic.looks')}">${others.map((p) => `<button type="button" data-look="${p}" aria-pressed="${looks.includes(p)}" class="${looks.includes(p) ? 'on' : ''}">${p}</button>`).join('')}</div></div>
+      <div class="seg wrap" role="group" aria-label="${tr('tactic.looks')}">${others.map((p) => `<button type="button" data-look="${p}" aria-pressed="${looks.includes(p)}" title="${esc(form.who(p) || placeWords(p))}" class="${looks.includes(p) ? 'on' : ''}">${p}</button>`).join('')}</div></div>
     ${form.change === null && line !== 'GK' ? `<label class="tactic-check"><input type="checkbox" data-field="hub"${hubs.includes(place) ? ' checked' : ''}> ${tr('tactic.hub')}</label>
     <div class="tactic-takes"><span>${tr('tactic.takes')}</span>${Object.entries(TAKES).map(([id, name]) => `<label class="tactic-check"><input type="checkbox" data-takes="${id}"${takers(id).includes(place) ? ' checked' : ''}> ${tr(name)}</label>`).join('')}</div>` : ''}
     ${settingRows('player', (id) => own[id], (id) => playerBefore(place, id),
     (s) => (s.group === 'Goalkeeper') === (line === 'GK') || (line === 'GK' && ['passing', 'risk'].includes(s.id)))}`;
 }
 
+/** When a change during the match applies, in words; '' while nothing is chosen. */
+export function whenText(w = {}) {
+  const time = w.from_minute !== undefined ? tr('tactic.from_minute', { n: w.from_minute }) : w.to_minute !== undefined ? tr('tactic.to_minute', { n: w.to_minute }) : '';
+  return [time, w.score && w.score !== 'any' ? say('score', w.score) : ''].filter(Boolean).join(', ');
+}
+
 function changeBar() {
-  const label = (c) => {
-    const w = c.when || {};
-    const time = w.from_minute !== undefined ? tr('tactic.from_minute', { n: w.from_minute }) : w.to_minute !== undefined ? tr('tactic.to_minute', { n: w.to_minute }) : '';
-    return [time, w.score && w.score !== 'any' ? say('score', w.score) : ''].filter(Boolean).join(', ') || tr('tactic.new_change');
-  };
+  const label = (c) => whenText(c.when) || tr('tactic.new_change');
   const changes = form.data.changes || [];
   return `<div class="tactic-changes"><span class="field-label">${tr('tactic.when')}</span><div class="seg wrap" role="group" aria-label="${tr('tactic.when_label')}">
       <button type="button" data-change="" class="${form.change === null ? 'on' : ''}">${tr('tactic.when_all')}</button>
@@ -238,7 +273,7 @@ function draw() {
   const focus = document.activeElement && form.box.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
   if (form.place && !places()?.some((p) => p.place === form.place)) form.place = null;
   form.box.innerHTML = `<div class="tactic-problem banner err" role="alert" hidden></div>
-    <div class="tactic-form">
+    <div class="tactic-form${form.onChange ? ' is-bare' : ''}">
       <div class="tactic-side">
         <div class="tactic-fields">
           ${form.change === null ? select('formation', tr('strategies.formation'), Object.keys(catalog.formations), form.data.formation, tr('tactic.from_squad')) : ''}
@@ -247,7 +282,7 @@ function draw() {
           ${select('style', tr('strategies.style'), Object.keys(catalog.styles), part().style ?? form.data.style ?? 'balanced', undefined, 'style')}
         </div>
         ${changeBar()}${whenFields()}
-        ${pitch()}
+        ${form.onChange && places() ? '' : pitch()}
         <p class="tactic-note">${places() ? tr('tactic.choose_player') : ''}</p>
       </div>
       <div class="tactic-settings">${form.place ? playerPanel() : teamPanel()}</div>
@@ -260,6 +295,7 @@ function draw() {
   form.box.onkeydown = (event) => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('.man')) { event.preventDefault(); clicked(event); }
   };
+  form.onChange?.(form);
 }
 
 function selectorOf(node) {
@@ -271,7 +307,7 @@ function selectorOf(node) {
 // ── what a click or an entry does ────────────────────────────────
 function clicked(event) {
   const man = event.target.closest('.man');
-  if (man) { form.place = form.place === man.dataset.place ? null : man.dataset.place; form.box.querySelector('.tactic-settings').scrollTop = 0; return draw(); }
+  if (man) return choosePlace(man.dataset.place);
   const button = event.target.closest('button');
   if (!button) return undefined;
   const { set, option, look, change, act } = button.dataset;
