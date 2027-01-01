@@ -2102,6 +2102,8 @@ window.Motion3D = (function () {
     function handles(pid, now, m, st, speed, moving) {
       const near = (a) => PLAYS[a.kind] && a.taken === undefined && a.tick - now > 0.5 && a.tick - now < 4.2 && !(a.kind === "kick" && (!a.aim || !["inside", "first"].includes(a.style)));
       const act = [...(around.acts[pid] || NONE), ...(around.taps[pid] || NONE)].filter(near).sort((a, b) => a.tick - b.tick)[0];
+      // About to kick it he is busy with that.
+      if (act && act.kind === "tap" && (around.acts[pid] || NONE).some((a) => a.kind === "kick" && a.tick > act.tick && a.tick < act.tick + 5)) { act.taken = false; return; }
       if (!act || (st.take && (!st.take.act || st.take.act.tick > now - 0.5))) return;
       if (!act.plan) {
         const then = at_(pid, act.tick), later = at_(pid, act.tick + 3.5), ends_ = {};
