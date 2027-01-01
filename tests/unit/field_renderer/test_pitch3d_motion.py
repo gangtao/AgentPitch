@@ -1274,3 +1274,24 @@ def test_the_keeper_also_goes_for_a_shot_that_just_misses():
     """He cannot know that it goes wide (#439). For one that is far off he stays on his feet."""
     assert max(pose["low"] for pose in _passes_the_post(0.4)) > 0.8
     assert max(pose["low"] for pose in _passes_the_post(6.0)) < 0.2
+
+
+def test_who_stops_does_not_turn_his_back_on_where_he_was_going():
+    """Some clips of a stop end in a half turn: they are for those who go back."""
+    stop = [0.7 - 0.065 * max(0, min(10.7, n - 29)) for n in range(60)]
+    poses = _played(_alone(stop), 25, 45, FAR, "(f) => { const p = f.players.team_a_9.pose; return [p.clip, p.heading]; }")
+    assert any("decel" in clip for clip, _ in poses), "one of the recorded stops is played"
+    assert max(abs(heading) for _, heading in poses) < 0.5
+
+
+def test_he_covers_in_a_clip_what_the_recording_has_him_cover():
+    """At a run with sharp turns to and fro: the foot that stands does so although no clip is quite as fast."""
+    ticks = []
+    for n in range(100):
+        t = _tick(n, 30.5 + 0.5 * n, ball=(90.0, 30.0))
+        t["player_positions"] = {"team_a_9": [30.5 + 0.5 * n, 30.0 + 0.3 * abs(n % 24 - 12)]}
+        ticks.append(t)
+    feet = _played(ticks, 11, 90, "() => [90, 30, 0]", """(f, bone) => { const p = f.players.team_a_9.pose;
+        return ["L", "R"].map((s, i) => [p.on[i], ...bone("team_a_9", "toe" + s, [0.02, s === "L" ? -0.095 : 0.095, 0.01])]); }""")
+    slides = sorted(math.dist(a[1:3], b[1:3]) * 40 for one, two in zip(feet, feet[1:]) for a, b in zip(one, two) if a[0] and b[0] and a[3] < 0.03 and b[3] < 0.03)
+    assert len(slides) > 30 and slides[int(0.9 * len(slides))] < 1.5

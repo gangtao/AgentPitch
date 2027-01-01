@@ -10,11 +10,11 @@ All `.anim` files here are movements of **Gameplay Football** by Bastiaan Koning
 - Made by hand with few keys; not motion capture.
 - Left out: `movement/walk/000_accel.anim` (a foot is twisted in it).
 
-`../clips.js` is written from these files by `../build.py`. The steady strides in it are from 100STYLE, see below.
+`src/api/http_server/static/clips3d.js` is written from these files by `../build.py`. The steady strides in it are from 100STYLE, see below.
 
 ## 100STYLE (CC BY 4.0)
 
-`../cycles.npz`, and the steady strides in `../clips.js`, are made from **100STYLE** by Ian Mason, Sebastian Starke and Taku Komura ("Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases", 2022).
+`../cycles.npz`, and the steady strides in `clips3d.js`, are made from **100STYLE** by Ian Mason, Sebastian Starke and Taku Komura ("Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases", 2022).
 
 - Source: https://zenodo.org/record/8127870, project page https://ianxmason.github.io/100style
 - Licence: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
@@ -22,4 +22,4 @@ All `.anim` files here are movements of **Gameplay Football** by Bastiaan Koning
 - **Changed**: single strides cut out and averaged, closed to loops, moved to our figure, some made alike left and right, strides lengthened for other speeds, the trunk put more upright, trunk and arms of hurried strides mixed with calm ones.
 - The BVH files themselves are not in the repository.
 
-`shot/` and `deflect/` are also from Gameplay Football, same folder, same licence. Left out: the clips of dribbling, diving headers, overhead kicks and turns to shoot, and `shot/sprint/020_left.anim`. Their leg is swung back further than in the clip when a shot is hard.
+`shot/` is also from Gameplay Football, same folder, same licence. Left out: the clips of dribbling, diving headers, overhead kicks and turns to shoot, and `shot/sprint/020_left.anim`. Their leg is swung back further than in the clip when a shot is hard.
