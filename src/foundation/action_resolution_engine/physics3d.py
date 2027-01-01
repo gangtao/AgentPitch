@@ -97,7 +97,7 @@ KEEPER_WRONG_FOOTED = 0.05
 # One who has come out this near (m) to the shooter and stands has made himself big: arms and legs are out before the kick.
 KEEPER_SPREADS = 9.0
 # Share of the help for short matches that is taken off the keeper, as a power; none of it for a ball that comes at his body.
-KEEPER_GIVES = 0.4
+KEEPER_GIVES = 0.48
 # In his box he takes the ball off a man's feet with his hands: they reach so much further than a foot (m).
 KEEPER_HANDS = 0.5
 # A high ball in a crowd he punches away: from so near (m) others are in his way.
