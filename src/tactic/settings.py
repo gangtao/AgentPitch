@@ -48,6 +48,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "man": (0.0, 0.0, 1.0, "0 zonal marking, 1 man to man"),
     "gap": (1.6, 0.8, 4.0, "metres between a marker and his man"),
     "compact": (1.0, 0.75, 1.3, "width of the team without the ball"),
+    "circulate": (0.0, 0.0, 1.5, "how long the ball goes from side to side against a team that stands ready, until a gap opens"),
     "between": (1.0, 0.75, 1.3, "distance between the three lines: smaller is more compact"),
     "fresh": (0.0, -0.3, 1.0, "how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt"),
     "sweep": (1.0, 0.4, 1.6, "keeper: how far off his line he stands and how early he comes for a ball behind the defence"),
@@ -83,14 +84,14 @@ TEAM = _all(
         "attacking": {"commit+": 0.15, "line+": 0.1, "press+": 0.1, "fear*": 0.85, "overlap+": 0.12},
         "very_attacking": {"commit+": 0.2, "line+": 0.2, "press+": 0.25, "fear*": 0.7, "behind+": 0.15, "overlap+": 0.25, "forward+": 0.04}}),
     Setting("tempo", "General", "Tempo", "How long a player with room keeps the ball before he plays it.", {
-        "slow": {"look": 42.0}, "normal": {}, "fast": {"look": 12.0}}),
+        "slow": {"look": 42.0, "circulate+": 0.6}, "normal": {}, "fast": {"look": 12.0}}),
     Setting("width", "General", "Width", "How far the team spreads with the ball.", {
         "narrow": {"width": 0.8}, "normal": {}, "wide": {"width": 1.12}}),
     Setting("men_forward", "General", "Men forward", "How many join the attack; the others stay behind the ball.", {
         "few": {"commit": 0.2}, "normal": {}, "many": {"commit": 1.0}}),
     # ---- passing
     Setting("passing", "Passing", "Passing", "Short and safe to feet, or early and far forward.", {
-        "much_shorter": {"direct": 0.0, "keep+": 0.35}, "shorter": {"direct": 0.25, "keep+": 0.15}, "mixed": {},
+        "much_shorter": {"direct": 0.0, "keep+": 0.35, "circulate+": 1.0}, "shorter": {"direct": 0.25, "keep+": 0.15, "circulate+": 0.5}, "mixed": {},
         "more_direct": {"direct": 0.85, "keep+": -0.15}, "much_more_direct": {"direct": 1.25, "keep+": -0.45}}),
     Setting("possession", "Passing", "Keeping the ball", "What the ball is worth to the team when nothing is on.", {
         "take_risks": {"keep": 0.35}, "normal": {}, "keep_it": {"keep": 1.5}}),
