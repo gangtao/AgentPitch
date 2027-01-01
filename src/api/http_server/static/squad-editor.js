@@ -17,7 +17,7 @@ const ROLE_HEIGHT_CM = {"GK": 188, "DEF": 184, "MID": 179, "FWD": 181};
 const ROLES = ['GK', 'DEF', 'MID', 'FWD'];
 
 // key (its name and help are texts), what a blank one follows
-const GROUPS = [
+export const GROUPS = [
   ['technical', [
     ['save', 'role'],
     ['skill', 'role'],
@@ -84,26 +84,36 @@ export const effective = (p, key) => (isSet(p, key) ? p[key] : followed(p, key))
 const range = (key) => (key === 'height_cm' ? [150, 215] : [key === 'save' ? 0 : 1, 20]);
 const shown = (p, key) => key !== 'save' || p.role === 'GK';
 
-function average(p, rows) {
+export function average(p, rows) {
   const keys = p.role === 'GK' && rows === GROUPS[0][1] ? ['save', 'skill', 'passing']
     : rows.map(([key]) => key).filter((k) => !['save', 'height_cm', 'penalty'].includes(k));
   return Math.round(keys.reduce((sum, k) => sum + effective(p, k), 0) / keys.length);
 }
 
-const grade = (value) => (value >= 16 ? 'top' : value >= 12 ? 'good' : value >= 8 ? 'mid' : 'low');
+export const grade = (value) => (value >= 16 ? 'top' : value >= 12 ? 'good' : value >= 8 ? 'mid' : 'low');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** A shirt, 64 wide and 60 high, and the colour of the number on it. */
+export const SHIRT = 'M22 4 6 12 1 27l11 4 1-4v31h38V27l1 4 11-4-5-15L42 4c-2 5-6 7-10 7S24 9 22 4Z';
+export function shirtInk(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#11161b' : '#ffffff';
+}
 
 /**
  * Mounts the editor in `root`. `team` is edited in place ({players, bench,
  * color}); `onChange` runs after every edit.
+ *
+ * `only` shows one half of it: 'list' or 'player', who is `selected`. The page then opens players itself:
+ * `onSelect` gets { list, i }, or null for the whole squad after a removal. `knownAs` is the name of the team
+ * that its translations go by, while it is being renamed.
  */
-export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onChange }) {
-  let selected = { list: 'players', i: 0 };
+export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onChange, only = '', selected = { list: 'players', i: 0 }, onSelect, knownAs = () => team.name }) {
   const listOf = (name) => (name === 'players' ? team.players : (team.bench || (team.bench = [])));
   const current = () => listOf(selected.list)[selected.i];
 
   root.innerHTML = `
-    <div class="squad">
+    <div class="squad ${only && `only-${only}`}">
       <div class="squad-list">
         <div class="squad-scroll"></div>
       </div>
@@ -117,11 +127,11 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
 
   // ── List ────────────────────────────────────────────────────────
   function rowHtml(p, list, i) {
-    const active = selected.list === list && selected.i === i;
+    const active = only !== 'list' && selected.list === list && selected.i === i;
     return `
       <button type="button" class="squad-row${active ? ' is-active' : ''}" data-list="${list}" data-i="${i}" aria-pressed="${active}">
         <span class="squad-number${p.number ? '' : ' is-auto'}">${numberOf(list, i)}</span>
-        <span class="squad-name">${esc(p.name ? Lang.player(p.name, team.name) : tr('squad.no_name'))}</span>
+        <span class="squad-name">${esc(p.name ? Lang.player(p.name, knownAs()) : tr('squad.no_name'))}</span>
         <span class="squad-role role-${p.role}">${tr(`squad.role_short.${p.role}`)}</span>
         ${GROUPS.map(([, rows]) => { const v = average(p, rows); return `<span class="squad-avg grade-${grade(v)}">${v}</span>`; }).join('')}
       </button>`;
@@ -147,6 +157,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
   }
 
   function select(list, i) {
+    if (onSelect) return onSelect({ list, i });
     selected = { list, i };
     renderList();
     renderPlayer();
@@ -156,6 +167,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     const row = e.target.closest('.squad-row');
     if (row) {
       select(row.dataset.list, +row.dataset.i);
+      if (onSelect) return;
       scroll.querySelector('.squad-row.is-active')?.focus();
       return;
     }
@@ -164,9 +176,9 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     const list = add.dataset.add;
     const n = team.players.length + (team.bench || []).length + 1;
     listOf(list).push({ role: list === 'players' ? 'DEF' : 'MID', name: tr('squad.player_n', { n }) });
+    onChange();
     select(list, listOf(list).length - 1);
     scroll.querySelector('.squad-row.is-active')?.scrollIntoView({ block: 'nearest' });
-    onChange();
   });
 
   // Arrow keys walk through the squad.
@@ -176,7 +188,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     const next = rows[rows.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)];
     if (!next || !rows.includes(document.activeElement)) return;
     e.preventDefault();
-    next.click();
+    if (only) next.focus(); else next.click();
   });
 
   // ── Selected player ─────────────────────────────────────────────
@@ -231,7 +243,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     panel.innerHTML = `
       <div class="player-head">
         <svg class="player-shirt" viewBox="0 0 64 60" aria-hidden="true">
-          <path d="M22 4 6 12 1 27l11 4 1-4v31h38V27l1 4 11-4-5-15L42 4c-2 5-6 7-10 7S24 9 22 4Z"/>
+          <path d="${SHIRT}"/>
           <text x="32" y="42" text-anchor="middle"></text>
         </svg>
         <label class="player-field player-field-name">${tr('strategies.name')}<input class="ipt" data-f="name" maxlength="64" value="${esc(p.name)}"></label>
@@ -260,10 +272,9 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
   function paintHead() {
     const p = current();
     const color = /^#[0-9a-f]{6}$/i.test(team.color || '') ? team.color : '#5b6872';
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
     const shirt = panel.querySelector('.player-shirt');
     shirt.style.setProperty('--shirt', color);
-    shirt.style.setProperty('--shirt-ink', 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#11161b' : '#ffffff');
+    shirt.style.setProperty('--shirt-ink', shirtInk(color));
     shirt.classList.toggle('is-auto', !p.number);
     shirt.querySelector('text').textContent = numberOf(selected.list, selected.i);
   }
@@ -324,6 +335,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     } else if (e.target.closest('.player-remove')) {
       const list = listOf(selected.list);
       list.splice(selected.i, 1);
+      if (onSelect) { onChange(); onSelect(null); return; }
       if (!list.length) selected = { list: 'players', i: team.players.length - 1 };
       else selected.i = Math.min(selected.i, list.length - 1);
       renderPlayer();

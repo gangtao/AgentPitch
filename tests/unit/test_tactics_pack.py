@@ -366,3 +366,75 @@ def test_the_command_line_packs_a_folder_of_languages(tmp_path):
     pack_cli(["build", "otters", "--id", "o", "--name", "O", "--version", "1", "--languages", str(tmp_path / "words"),
               "--data-dir", str(tmp_path), "--out", str(tmp_path / "o.pitchpack")])
     assert packs.read_pack((tmp_path / "o.pitchpack").read_bytes()).languages["zh"]["teams"] == {"Otters": "河獭队"}
+
+
+# ── the way back to the version of the pack ──────────────────────────
+
+TACTIC = "name: Rapids\ndescription: Forward at once.\nformation: 4-3-3\nplayers:\n  ST: {role: poacher, note: Drops to the ball.}\n"
+CHINESE = {"strategies": {"otters": {"name": "急流", "description": "向前打。", "notes": {"ST": "回撤接应。"}}},
+           "teams": {"otters": {"name": "河獭队", "players": {f"P{i}": f"球员{i}" for i in range(11)}}}}
+
+
+def described(team_extra=None, tactic=TACTIC, **info):
+    return pack({**files("herons"), "teams/otters.yaml": team("otters", **(team_extra or {})), "strategies/otters.yaml": tactic.encode(),
+                 "lang/zh.yaml": yaml.safe_dump(CHINESE, allow_unicode=True).encode()}, **info)
+
+
+def test_a_changed_team_goes_back_to_the_version_of_the_pack(tmp_path):
+    install(tmp_path, described())
+    before = tree(tmp_path)
+    (tmp_path / "configs/teams/otters.yaml").write_bytes(team("otters", color="#123456"))
+    (tmp_path / "strategies/otters.yaml").write_text(TACTIC.replace("4-3-3", "4-4-2").replace("ST:", "LS:"))
+    (tmp_path / "configs/teams/herons.yaml").write_bytes(team("herons", color="#123456"))
+    [entry] = packs.installed(tmp_path)
+    assert entry["can_restore"] and {i["name"] for i in entry["changed"]} == {"otters", "herons"}
+    assert packs.restore(tmp_path, "river-league", "otters") == [{"kind": "strategy", "name": "otters"}, {"kind": "team", "name": "otters"}]
+    after = tree(tmp_path)
+    assert all(after[name] == before[name] for name in ("configs/teams/otters.yaml", "strategies/otters.yaml"))
+    assert packs.installed(tmp_path)[0]["changed"] == [{"kind": "team", "name": "herons"}]      # the others are left alone
+
+
+def test_after_keep_mine_the_way_back_leads_to_the_newer_version(tmp_path):
+    install(tmp_path, described())
+    (tmp_path / "configs/teams/otters.yaml").write_bytes(team("otters", color="#123456"))
+    install(tmp_path, described({"color": "#abcdef"}, version="2.0"), "keep")
+    assert read_team(tmp_path, "otters")["color"] == "#123456"
+    packs.restore(tmp_path, "river-league", "otters")
+    assert read_team(tmp_path, "otters")["color"] == "#abcdef"
+    assert packs.installed(tmp_path)[0]["changed"] == []
+
+
+def test_no_way_back_without_the_files_of_the_pack(tmp_path):
+    client = TestClient(create_app(str(tmp_path), seed_defaults=False))
+    install(tmp_path, described())
+    assert client.post("/api/packs/river-league/teams/otters/restore").json()["restored"][1] == {"kind": "team", "name": "otters"}
+    assert client.post("/api/packs/river-league/teams/swans/restore").json()["code"] == "pack.not_its_team"
+    (tmp_path / "packs/river-league.zip").unlink()           # imported by an earlier version
+    assert packs.installed(tmp_path)[0]["can_restore"] is False
+    refused = client.post("/api/packs/river-league/teams/otters/restore")
+    assert refused.status_code == 409 and refused.json()["code"] == "pack.not_kept"
+
+
+def test_removing_a_pack_takes_its_copy_along(tmp_path):
+    install(tmp_path, described())
+    packs.remove(tmp_path, "river-league")
+    assert list((tmp_path / "packs").iterdir()) == []
+
+
+def test_what_the_user_has_rewritten_is_not_hidden_by_a_translation(tmp_path):
+    install(tmp_path, described())
+    (tmp_path / "strategies/otters.yaml").write_text(TACTIC.replace("Drops to the ball.", "Stays up front."))
+    texts = packs.names(tmp_path)["zh"]["strategies"]["otters"]
+    assert texts == {"name": "急流", "description": "向前打。"}
+    (tmp_path / "configs/teams/otters.yaml").write_bytes(team("otters", name="River Otters"))
+    assert packs.names(tmp_path)["zh"]["players"]["River Otters"]["P3"] == "球员3"
+
+
+def test_the_team_pages_get_teams_strategies_and_packs_in_one(tmp_path):
+    client = TestClient(create_app(str(tmp_path), seed_defaults=False))
+    assert client.get("/api/browse").json() == {"teams": {}, "strategies": {}, "packs": []}
+    install(tmp_path, described())
+    data = client.get("/api/browse").json()
+    assert data["teams"]["otters"]["players"][0]["name"] == "P0"
+    assert data["strategies"]["otters"]["players"]["ST"]["role"] == "poacher" and data["strategies"]["herons"] is None      # code
+    assert data["packs"][0]["teams"] == ["herons", "otters"]
