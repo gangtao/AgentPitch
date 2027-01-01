@@ -36,6 +36,7 @@ WATCHES = [False]      # he is about where he should be: he stands and watches
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
 AUTO = []      # SLOTS, or the line-up found in the squad
 AIR = [0, 0.0, None]     # the last tick somebody had the ball; how he judges this one; where he means to meet it
+MEET = [-9, 0.0, (0.0, 0.0), 0.0, 1.0]     # the loose ball he goes for: last tick of that, when and where he meets it, how high it is then, how hard he runs
 SEEN = []      # the man on the ball as this player saw him in the last ticks: (who, tick, position, velocity)
 HASTE = [1.0]  # how fast he runs at most at the moment, unless he has to: 1 = sprint
 FEET = [-9, 0, None, 0]   # the man on the ball: last tick, when to think again, what he does until then (direction, pace, name), how near they were
@@ -988,19 +989,38 @@ def decide(game_state, player_state, history):
 
     def meet():
         """Go and get the loose ball, in time but no faster than that: who meets it at full tilt runs past it."""
-        v, most = player_state["velocity"], top(player_state)
+        most = top(player_state)
         high = player_state["height_cm"] / 100.0 + 0.3 + 0.025 * player_state["jumping"]
-        for effort in (1.0,) if contested() else (0.65, 1.0):      # a ball that others want too he takes as high as he can
-            t, spot = 0.0, None
-            for x, y, z in path:
-                if z <= high and arrives(player_state, (x, y), effort * most) <= t + 0.1:
-                    spot = (x, y)
-                    break
-                t += 0.2
-            if spot is None:
-                spot = path[-1][:2]
-            if near_opp(spot) >= 5.0:
-                break       # nobody else gets there: no need to sprint
+        seen_, when, spot, z, effort = MEET
+        t = 0.1 * (when - tick)
+        # A ball the others have played he has to read first: who reads it badly thinks that he is there sooner than he is, or later.
+        wrong_ = 0.0 if attacking else 0.04 * (20.0 - player_state.get("anticipation", player_state["skill"])) * (2.0 * scatter(AIR[0] * 15485863 + idx * 7919) - 1.0)
+        k = min(len(path) - 1, int(5.0 * max(0.0, t)))
+        (x, y, z_), (x2, y2, z2) = path[k], path[min(len(path) - 1, k + 1)]
+        k = min(1.0, max(0.0, 5.0 * t - k))
+        if seen_ < tick - 1 or t < 0.0 or dist((x + k * (x2 - x), y + k * (y2 - y)), spot) > 0.5 or arrives(player_state, spot, most) + wrong_ * min(1.0, t) > t + 0.15 or effort < 1.0 and near_opp(spot) < 5.0:
+            # Where he meets it he decides once, and again only if it flies another way, he would be too late or somebody else comes for it. (He is
+            # told where it is every fifth of a second: between two of those places he works it out, or he would start for another one in each tick.)
+            for effort in (1.0,) if contested() else (0.65, 1.0):      # a ball that others want too he takes as high as he can
+                t, spot, before = 0.0, None, None
+                for x, y, z in path:
+                    late = arrives(player_state, (x, y), effort * most) + wrong_ * min(1.0, t) - t - 0.1 if z <= high else 9.0
+                    if late <= 0.0:
+                        if before is not None:
+                            k = before[0] / (before[0] - late) if before[0] < 9.0 else (before[3] - high) / (before[3] - z)
+                            x, y, z = before[1] + k * (x - before[1]), before[2] + k * (y - before[2]), before[3] + k * (z - before[3])
+                            t -= 0.2 * (1.0 - k)
+                        spot = (x, y)
+                        break
+                    before = (late, x, y, z)
+                    t += 0.2
+                if spot is None:
+                    spot = path[-1][:2]
+                    t = max(t, arrives(player_state, spot, effort * most))
+                if near_opp(spot) >= 5.0:
+                    break       # nobody else gets there: no need to sprint
+            when = tick + 10.0 * t
+        MEET[0], MEET[1], MEET[2], MEET[3], MEET[4] = tick, when, spot, z, effort
         dx, dy = spot[0] - pos[0], spot[1] - pos[1]
         m = (dx * dx + dy * dy) ** 0.5
         touch = first_touch(spot, z) if t < 0.7 else None
@@ -1009,12 +1029,17 @@ def decide(game_state, player_state, history):
         pace = m / max(0.1, t)
         if m > 0.8:
             # He has to get going first: who sets out at the average speed he needs comes too late, and the ball rolls past him.
-            for share in (0.3, 0.45, 0.6, 0.8, 1.0):
-                if share * most >= pace and arrives(player_state, spot, share * most, 0.3) <= t - 0.05:
-                    pace = share * most
-                    break
-            else:
+            if pace >= most or arrives(player_state, spot, most, 0.3) > t - 0.05:
                 pace = most
+            elif arrives(player_state, spot, pace, 0.3) > t - 0.05:
+                enough = most
+                for k in range(5):
+                    half = 0.5 * (pace + enough)
+                    if arrives(player_state, spot, half, 0.3) > t - 0.05:
+                        pace = half
+                    else:
+                        enough = half
+                pace = enough
         return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, pace / most)), touch=touch)
 
     def on_its_way(p):

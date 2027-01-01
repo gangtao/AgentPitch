@@ -339,3 +339,22 @@ def test_a_pass_that_comes_by_is_met():
     assert _pass_goes_by(18, 8.0) < 0.5
     assert _pass_goes_by(3, 8.0) > _pass_goes_by(18, 8.0) + 0.3
     assert _pass_goes_by(18, 13.0) > 6.0
+
+
+def test_who_goes_for_a_pass_runs_one_way():
+    """A pass rolls across in front of our man. He works out once where he meets it, and does not start for another place ten times a second."""
+    side = Side([(4, 34), (30, 10), (28, 26), (28, 42), (30, 60), (46, 24), (40, 34), (46, 50), (70, 18), (72, 34), (70, 50)],
+                [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 52), (70, 34), (70, 12), (72, 60), (74, 38), (72, 8)])
+    for scope in side.scopes.values():
+        scope["MEM"][0] = True
+    way = [(50.0, 54.0 - 1.1 * k, 0.1) for k in range(40)]
+    turns, before = [], None
+    for k in range(18):
+        side.state["ball"].update(carrier_id=None, possession=None, position=way[k][:2], height=0.1, velocity=(0.0, -1.1), path=way[k::2])
+        side.play(1)
+        v = side.P["team_a_6"]["velocity"]
+        if before is not None and math.hypot(*v) > 0.1 and math.hypot(*before) > 0.1:
+            turns.append(abs(math.remainder(math.atan2(v[1], v[0]) - math.atan2(before[1], before[0]), math.tau)))
+        before = v
+    assert math.dist(side.P["team_a_6"]["position"], way[18][:2]) < 12.0, "he has gone for it"
+    assert len(turns) > 10 and sum(turn > 0.1 for turn in turns) < 3, [round(turn, 2) for turn in turns]
