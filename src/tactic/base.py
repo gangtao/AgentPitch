@@ -140,8 +140,8 @@ def takes_it(told, man):
             continue
         mine[key] = likes[key] + share * (value - likes[key]) if share < 1.0 and key in likes else value
     others = over("teamwork", 13)
-    mine["shoot"] *= max(0.7, 1.0 + 0.025 * others)        # he looks for the better placed man first
-    mine["dribble"] *= max(0.7, 1.0 - 0.03 * others)
+    mine["shoot"] = mine["shoot"] * max(0.7, 1.0 + 0.025 * others)        # he looks for the better placed man first
+    mine["dribble"] = mine["dribble"] * max(0.7, 1.0 - 0.03 * others)
     told["mine"], told["whose"] = mine, who
     return mine
 
