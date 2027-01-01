@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        part: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,4 +34,4 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -q -e .
-      - run: PYTHONPATH=$PWD python tools/tactic_check.py -n 14 --minutes 20 --part ${{ matrix.part }}/20
+      - run: PYTHONPATH=$PWD python tools/ability_check.py anticipation passing vision -n 32 --all
