@@ -35,6 +35,7 @@ DEAD = [-99, 0]      # the ball is dead: last tick of it, since when
 WATCHES = [False]      # he is about where he should be: he stands and watches
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
 AUTO = []      # SLOTS, or the line-up found in the squad
+AIR = [0, 0.0, None]     # the last tick somebody had the ball; how he judges this one; where he means to meet it
 SEEN = []      # the man on the ball as this player saw him in the last ticks: (who, tick, position, velocity)
 HASTE = [1.0]  # how fast he runs at most at the moment, unless he has to: 1 = sprint
 FEET = [-9, 0, None, 0]   # the man on the ball: last tick, when to think again, what he does until then (direction, pace, name), how near they were
@@ -409,6 +410,8 @@ def decide(game_state, player_state, history):
     ba = adv(bp)
     was = MEM[0]
     own_ball = cid is not None and P[cid]["team"] == team
+    if cid is not None:
+        AIR[0], AIR[1] = tick, 0.0
     their_ball = cid is not None and not own_ball
     if own_ball:
         MEM[0] = True
@@ -958,17 +961,30 @@ def decide(game_state, player_state, history):
             r += 2.0 * sp
         return k + dist(p, path[-1]), path[-1][:2]
 
+    def arrives(p, spot, pace, close=0.6):
+        """Seconds until `p` is within `close` metres of `spot` when he runs at `pace` m/s: first he has to turn and get going."""
+        x, y = p["position"]
+        vx, vy = 10.0 * p["velocity"][0], 10.0 * p["velocity"][1]
+        dx, dy = spot[0] - x, spot[1] - y
+        m = (dx * dx + dy * dy) ** 0.5
+        if m <= close:
+            return 0.0
+        wx, wy = pace * dx / m, pace * dy / m
+        turn = ((wx - vx) ** 2 + (wy - vy) ** 2) ** 0.5 / (4.0 + 0.15 * p["speed"])
+        full = 2.0 * m / (pace + max(0.0, (vx * dx + vy * dy) / m))
+        if turn > full:
+            turn = full          # he is there before he is at full speed
+        x, y = x + 0.5 * turn * (vx + wx), y + 0.5 * turn * (vy + wy)
+        return turn + max(0.0, dist((x, y), spot) - close) / pace
+
     def meet():
         """Go and get the loose ball, in time but no faster than that: who meets it at full tilt runs past it."""
         v, most = player_state["velocity"], top(player_state)
-        quick = 4.0 + 0.15 * player_state["speed"]
         high = player_state["height_cm"] / 100.0 + 0.3 + 0.025 * player_state["jumping"]
-        here = (pos[0] + 2.0 * v[0], pos[1] + 2.0 * v[1])      # his momentum carries him on for a moment
         for effort in (1.0,) if contested() else (0.65, 1.0):      # a ball that others want too he takes as high as he can
             t, spot = 0.0, None
             for x, y, z in path:
-                gap = dist(here, (x, y)) - 0.6
-                if z <= high and (gap <= 0.0 or 0.5 * effort * most / quick + gap / (effort * most) <= t + 0.2):
+                if z <= high and arrives(player_state, (x, y), effort * most) <= t + 0.1:
                     spot = (x, y)
                     break
                 t += 0.2
@@ -981,7 +997,61 @@ def decide(game_state, player_state, history):
         touch = first_touch(spot, z) if t < 0.7 else None
         if m < 0.3:
             return Move(dx=d, dy=0.0, speed=0.01, touch=touch) if touch else Hold()
-        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, m / max(0.1, t) / most)), touch=touch)
+        pace = m / max(0.1, t)
+        if m > 0.8:
+            # He has to get going first: who sets out at the average speed he needs comes too late, and the ball rolls past him.
+            for share in (0.3, 0.45, 0.6, 0.8, 1.0):
+                if share * most >= pace and arrives(player_state, spot, share * most, 0.3) <= t - 0.05:
+                    pace = share * most
+                    break
+            else:
+                pace = most
+        return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, pace / most)), touch=touch)
+
+    def on_its_way(p):
+        """Where on its way `p` can meet a ball that flies: (ticks from now, place), or None. He has to get going first, and a ball over his
+        head passes him by."""
+        most = top(p)
+        high = p["height_cm"] / 100.0 + 0.2
+        k = 0
+        for x, y, z in path:
+            if k > 30:
+                break
+            if z < high and dist(p["position"], (x, y)) <= 1.0 + 0.1 * most * k and arrives(p, (x, y), most) <= 0.1 * k:
+                return k, (x, y)
+            k += 2
+        return None
+
+    def cuts_it_out():
+        """Their pass has just been played: does it come past me, and can I be there before it has gone by? He asks that when the ball is
+        struck, not when it is next to him (issue #455). How soon he sees it and how well he judges it is a matter of anticipation.
+        """
+        flown = tick - AIR[0]
+        reads = player_state.get("anticipation", player_state["skill"])
+        if flown <= 1 or AIR[1] == 0.0:
+            AIR[1], AIR[2] = 1.0 + scatter(AIR[0] * 7919 + idx * 104729), None
+        if flown < 1.0 + 0.45 * (20.0 - reads) * (AIR[1] - 0.5) or len(path) < 3:
+            return None
+        got = on_its_way(player_state)
+        if got is None or got[0] > 24:
+            return None
+        k, spot = got
+        # He may think he gets there and does not, or the other way round.
+        k += (scatter(AIR[0] * 104729 + idx * 7919) - 0.5) * 0.35 * (20.0 - reads)
+        for q, p in mates:
+            if p["role"] == "GK" and adv(spot) > 0.16:
+                continue
+            his = on_its_way(p)
+            if his is not None and (his[0] < got[0] - 1.0 or his[0] <= got[0] + 1.0 and dist(p["position"], his[1]) < dist(pos, spot)):
+                return None        # a team-mate has it
+        # Who comes for it leaves his place. For a ball that lands at a man's feet he needs to be sure, or that man is free behind him.
+        last_ = path[-1]
+        slack = 2.0 * (len(path) - 1) - k       # how much sooner than where it ends
+        bold = 2.0 - 3.0 * (T["tackle"] - 1.0) - 2.0 * (T["press"] - 0.4)
+        if AIR[2] is None and dist(pos, spot) > 2.0 and slack < bold + (2.0 if line in ("CB", "FB", "WB") and dist(pos, spot) > 5.0 else 0.0):
+            return None
+        AIR[2] = spot
+        return meet()
 
     def contested():
         """Is a high ball coming down where an opponent can get to it as well?"""
@@ -2639,10 +2709,25 @@ def decide(game_state, player_state, history):
                 rank += soon < k + 0.05 * dist(pos, spot)
                 if soon < first:
                     first, hub, man = soon, there[1], q
+        if not attacking and rank > 0 and tick - AIR[0] < 30:
+            got_it = cuts_it_out()
+            if got_it is not None:
+                return got_it
         if MEM[15] and attacking:
             rank = 9        # he was offside when it was played: leave it to the others
         cross_in = (ba > 0.8 if attacking else ba < 0.2) and ball["height"] > 1.5 and k < 15      # in the air near a goal: whoever is close attacks it
-        if rank == 0 or (rank == 1 and k < 15 and line not in ("CB",)) or cross_in and (rank < 4 and dist(pos, spot) < 9.0 if attacking else rank < 3 and dist(pos, spot) < 5.0):
+        # Their pass: who reads the game badly sees only after a while where it goes.
+        asleep_ = not attacking and dist(pos, spot) > 3.0 and tick - AIR[0] < 0.3 * (18.0 - player_state.get("anticipation", player_state["skill"])) * 2.0 * scatter(AIR[0] * 7919 + idx * 104729)
+        if rank == 0 and not asleep_ and not attacking and ba > 0.17 and dist(pos, spot) > 4.0:
+            # One of them has it before me: then I do not run after the ball but towards him, goal side, while it is still on its way.
+            mine_ = on_its_way(player_state)
+            theirs_ = min([(x[0], x[1]) for x in [on_its_way(o) for o in opps if o["role"] != "GK" and dist(o["position"], spot) < 30.0] if x is not None] or [(99, None)])
+            if theirs_[1] is not None and theirs_[0] + 4 < (99 if mine_ is None else mine_[0]):
+                there_ = theirs_[1]
+                m = dist(there_, (own_x, gy)) + 0.1
+                t = (there_[0] + 2.5 * (own_x - there_[0]) / m, there_[1] + 2.5 * (gy - there_[1]) / m)
+                return go(t, max(0.3, min(0.9, 10.0 * dist(pos, t) / (theirs_[0] + 3.0) / top(player_state))))
+        if rank == 0 and not asleep_ or (rank == 1 and k < 15 and line not in ("CB",)) or cross_in and (rank < 4 and dist(pos, spot) < 9.0 if attacking else rank < 3 and dist(pos, spot) < 5.0):
             return meet()
 
     if tick - CORNER["seen"] < 61 and me_id in CORNER["plan"]:
