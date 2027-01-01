@@ -275,7 +275,9 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
             if ball[0] > 60:
                 add("pressed_high", float(near[0] < 3.5))
             if 20 < ball[0] < 70:
-                add("marker_distance", st.median(min(_far(p, o) for o in mine.values()) for p in others.values() if p[0] < ball[0] + 20))
+                gaps = [min(_far(p, o) for o in mine.values()) for p in others.values() if p[0] < ball[0] + 20]
+                if gaps:
+                    add("marker_distance", st.median(gaps))
             if him in mine:
                 add("p_near_ball", _far(mine[him], ball))
                 add("p_marker", min(_far(mine[him], o) for o in others.values()))
