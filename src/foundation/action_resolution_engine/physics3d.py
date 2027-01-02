@@ -649,8 +649,8 @@ class Physics3D:
         return min(mates)[1] if mates and min(mates)[0] <= RECEIVER_RADIUS else None
 
     def pass_velocity(self, passer: dict, landing: tuple[float, float],
-                      power: float, loft: float) -> dict:
-        """Launch a pass whose first bounce or arrival is at `landing`."""
+                      power: float, loft: float, curve: float = 0.0) -> dict:
+        """Launch a pass whose first bounce or arrival is at `landing`. `curve`: side spin, for a ball in the air that is kicked."""
         pos = passer["position"]
         dx, dy = landing[0] - pos[0], landing[1] - pos[1]
         distance = max(0.5, math.hypot(dx, dy))
@@ -667,6 +667,12 @@ class Physics3D:
         else:
             speed = kicks.lofted_pass_speed(distance, angle, top_speed, start)
         rad = math.radians(angle)
+        if curve and start == 0.0 and angle >= 3.0:
+            curve, foot = body.curl_of(passer.get("foot", "right"), curve)
+            speed, azimuth = kicks.curled(round(distance * 2.0) / 2.0, round(angle), top_speed, round(curve, 2) * MAX_CURVE_SPIN)
+            flat, c, s = speed * math.cos(rad), math.cos(azimuth), math.sin(azimuth)
+            return {"velocity": ((ux * c - uy * s) * flat, (uy * c + ux * s) * flat, speed * math.sin(rad)), "height": 0.0, "loft": round(angle, 1),
+                    "spin": (0.0, 0.0, round(curve, 2) * MAX_CURVE_SPIN), "curve": round(curve, 2), "foot": foot}
         flat = speed * math.cos(rad)
         return {"velocity": (ux * flat, uy * flat, speed * math.sin(rad)),
                 "height": start, "loft": round(angle, 1)}

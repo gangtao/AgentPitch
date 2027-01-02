@@ -267,6 +267,7 @@ Attributes go from 1 to 20. Drag the bar or type the number. A **blank** attribu
 | | Shooting (`shooting`) | Accuracy of shots. | technique |
 | | Dribbling (`dribbling`) | Getting past an opponent with the ball. | position |
 | | Heading (`heading`) | Clean contact and accuracy of headers. | technique |
+| | Foot (`foot`) | `left`, `right` or `both`: which way he can curl a corner or a cross. | `right` |
 | | Penalties (`penalty`) | Converting penalty kicks. | shooting |
 | Physical | Speed (`speed`) | Top speed: 26 km/h with 8, 31 with 14, 36 with 20. | position |
 | | Stamina (`stamina`) | How slowly he tires and how long he can sprint. | 10 |

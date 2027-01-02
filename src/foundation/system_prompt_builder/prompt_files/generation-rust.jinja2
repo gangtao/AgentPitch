@@ -1,4 +1,4 @@
-{# version: 1.25 #}
+{# version: 1.26 #}
 You are designing a soccer strategy. Your goal is to win the match by
 scoring more goals than the opposing team within the allotted ticks.
 The strategy is implemented as a Rust crate compiled to WebAssembly. The
@@ -53,6 +53,8 @@ enum Action {
     // Same actions with the flight chosen by you instead of the engine.
     #[serde(rename = "Pass")]
     Chip { target_pos: (f64, f64), power: i32, loft: f64 },
+    #[serde(rename = "Pass")]
+    Curl { target_pos: (f64, f64), power: i32, loft: f64, curve: f64 },
     #[serde(rename = "Shoot")]
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },
@@ -124,6 +126,11 @@ BALL FLIGHT AND MOMENTUM:
     when it is long or an opponent stands in the lane. For your own choice use
     Action::Chip { target_pos, power, loft }:
     loft in degrees, 0 = ground, 20-40 = over a defender.
+  - Corners and crosses are curled: Action::Curl { target_pos, power, loft, curve },
+    curve from -1 to 1. The ball still comes down at target_pos. Add foot: String
+    to the structs: a "right" footed man turns it to his left (negative), a "left"
+    footed one to his right (positive), "both" either way; against his foot he
+    gets only a third. It sets out to the other side first: do not curl it over the line.
   - Power is a limit, not the exact speed: the kicker hits the ball just hard
     enough to reach the target. Give long passes 14 or more.
   - Action::Shoot aims waist-high. For a placed shot use
@@ -396,6 +403,8 @@ enum Action {
     // Same actions with the flight chosen by you instead of the engine.
     #[serde(rename = "Pass")]
     Chip { target_pos: (f64, f64), power: i32, loft: f64 },
+    #[serde(rename = "Pass")]
+    Curl { target_pos: (f64, f64), power: i32, loft: f64, curve: f64 },
     #[serde(rename = "Shoot")]
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },

@@ -106,6 +106,24 @@ def lofted_pass_speed(distance: float, angle: float, max_speed: float,
     return min(max_speed, _loft_speed(_snap(distance), _snap(angle, 1.0), start_height))
 
 
+@lru_cache(maxsize=1024)
+def curled(distance: float, angle: float, max_speed: float, spin_z: float) -> tuple[float, float]:
+    """(speed, azimuth in radians against the straight line) of a lofted ball with side spin whose first bounce is `distance` away."""
+    speed, azimuth, a = lofted_pass_speed(distance, angle, max_speed), 0.0, math.radians(angle)
+    for _ in range(5):
+        ball = BallState(0.0, 0.0, vx=speed * math.cos(a) * math.cos(azimuth), vy=speed * math.cos(a) * math.sin(azimuth), vz=speed * math.sin(a), wz=spin_z)
+        last = (0.0, 0.0)
+        for _ in range(_MAX_FLIGHT_STEPS):
+            falling = ball.vz < 0.0
+            step(ball, STEP)
+            if falling and ball.vz >= 0.0:
+                break
+            last = (ball.x, ball.y)
+        azimuth -= math.atan2(last[1], max(0.1, last[0]))
+        speed = min(max_speed, speed * (distance / max(0.5, math.hypot(*last))) ** 0.5)
+    return speed, azimuth
+
+
 def travel_time(velocity: tuple[float, float, float], height: float, distance: float,
                 surface: Surface = GRASS) -> float:
     """Seconds until a kicked ball has covered `distance` along the ground."""

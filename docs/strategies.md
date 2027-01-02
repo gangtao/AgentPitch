@@ -146,7 +146,7 @@ A dict with the following structure:
 
 #### `player_state` — this player's attributes
 
-Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `height_cm`, `jumping`, `heading`, the mental attributes below, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.
+Contains the full attribute profile of the calling player: `speed`, `skill`, `strength`, `dribbling`, `passing`, `shooting`, `stamina`, `discipline`, `foot` (`"left"`, `"right"` or `"both"`), `height_cm`, `jumping`, `heading`, the mental attributes below, `save` (GK only), `role`, `position`, `velocity`, `health`, `has_ball`, and `player_id`.
 
 Mental attributes (1-20, blank in the team editor = derived from the others):
 
@@ -178,7 +178,7 @@ The last 10 ticks of the whole match, oldest first. Each entry has `tick`, `ball
 |--------|-----------|-------------|
 | `Hold()` | — | Stay in place. With the ball: braces against tackles. Without the ball: no-op. The universal fallback. |
 | `Move(dx, dy, speed, touch=None)` | `dx`, `dy`: direction vector; `speed`: `0.0`–`1.0` ratio; `touch`: what to do with a loose ball that reaches him, see [First touch](#ball-flight-and-momentum) | Move in the given direction, wherever that leads: the engine never corrects a position. Only direction matters; the engine normalises the vector and scales by `player.speed × speed`. |
-| `Pass(target_pos, power, loft=None)` | `target_pos`: `(x, y)` field coordinate; `power`: `1`–`20`; `loft`: launch angle in degrees, `0`–`60` | Kick the ball toward a field position, just hard enough to get there; `power` is the upper limit and is capped by his strength (7 + `strength` / 2). The ball goes where you aim: for a running team-mate, aim at where he will be. Without `loft` the engine keeps it on the ground, or chips it when it is long or an opponent is in the lane. Accuracy degrades with low `player.passing` skill. |
+| `Pass(target_pos, power, loft=None, curve=0.0)` | `target_pos`: `(x, y)` field coordinate; `power`: `1`–`20`; `loft`: launch angle in degrees, `0`–`60`; `curve`: `-1`–`1` | Kick the ball toward a field position, just hard enough to get there; `power` is the upper limit and is capped by his strength (7 + `strength` / 2, and 2.5 more for a ball that lies still). The ball goes where you aim: for a running team-mate, aim at where he will be. Without `loft` the engine keeps it on the ground, or chips it when it is long or an opponent is in the lane. `curve` bends the flight of a ball in the air onto the same target, see [Ball flight](#ball-flight-and-momentum). Accuracy degrades with low `player.passing` skill. |
 | `Shoot(angle, power, height=None, curve=0.0)` | `angle`: degrees from attack direction; `power`: `1`–`20`; `height`: metres at the goal line; `curve`: `-1`–`1` | Shoot at goal. `angle=0` aims straight at the centre. Error grows with distance and low `player.shooting`. `height` defaults to about waist-high (the bar is at 2.44). `curve` bends the flight onto the same target; positive turns it from +x toward +y. |
 | `Clear(angle, power)` | `angle`: degrees off straight upfield; `power`: `1`–`20` | Kick the ball long to relieve pressure. Not aimed at the goal and not counted as a shot. |
 | `Tackle(target_player_id, force=1.0)` | `target_player_id`: opponent player ID string; `force`: `0.2` (careful) to `1.5` (everything) | Attempt to win the ball from an opponent within tackle range. Success depends on `player.strength` against the opponent's and a little on `force`; the chance of a foul grows with its square. Nothing else holds a player back in his own penalty area. An invalid ID substitutes `Hold()`. |
@@ -218,6 +218,7 @@ The pitch behaves like a real one:
 - **Loose balls:** `ball.path` shows where the ball is going. Nobody goes there unless the strategy sends him, not even the team-mate a pass was meant for.
 - **Tiredness:** running costs `current_health`, a sprint far more than a jog, `stamina` decides how much of it a player feels, and only the break at half-time gives a little back. A tired player kicks, tackles and saves worse, sprints for a shorter time and loses up to 15% of his speed.
 - **Kicks on the run** are inaccurate, worst of all back across the body. Slow down before a long pass.
+- **Curled passes:** `Pass(..., loft=24, curve=-0.8)` gives a ball in the air side spin. It still comes down at the target, but takes a bow of up to 3 m over 38 m. The inside of the right foot turns it to the kicker's left (negative: kicked along +x it turns towards -y), that of the left foot to his right; `foot` of the player says which he has, `both` can do either. Against his foot he needs the outside of his boot and gets only a third. So a right-footed man's corner from the left swings in and one from the right swings out. The ball sets out to the other side first: curled too much away from the goal it is over the line at once.
 - **Keepers** save by reaction time and reach: close shots into the corner are hard, long shots at the body are easy. Whoever still runs when the ball is struck reacts later, above all the wrong way. Coming out makes the goal smaller. In his box he takes high balls with his arms up, further aside than a header, and the ball off a dribbler's feet when it has run away from him.
 - **In his hands:** a keeper who catches the ball or picks it up in his own penalty area holds it (`ball.in_hands`) and cannot be tackled. After 8 seconds the other team gets a corner. A ball that a team-mate has just kicked to him he has to play with his feet.
 
@@ -236,7 +237,7 @@ function decide(game_state, player_state, history) {
 
 A Rust strategy is a complete crate source: input structs, the `Action` enum, memory functions, and the logic. Create a strategy with language **Rust** to start from a working template and edit its `decide_logic` function. It is compiled to WebAssembly when a match starts.
 
-Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`, `"Take"`, `"Substitute"`. `loft`, `height`, and `curve` are optional in JavaScript; in Rust use the `Chip`, `PlacedShot`, `Run` and `Challenge` variants for them and for `touch` and `force`. Malformed returns fall back to `Hold()`.
+Valid `type` values: `"Hold"`, `"Move"`, `"Pass"`, `"Shoot"`, `"Clear"`, `"Tackle"`, `"Take"`, `"Substitute"`. `loft`, `height`, and `curve` are optional in JavaScript; in Rust use the `Chip`, `Curl`, `PlacedShot`, `Run` and `Challenge` variants for them and for `touch` and `force`. Malformed returns fall back to `Hold()`.
 
 ---
 

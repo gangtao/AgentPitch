@@ -52,7 +52,7 @@ class Action:
             if action_type == "Pass":
                 tp = payload["target_pos"]
                 return Pass(target_pos=(float(tp[0]), float(tp[1])), power=int(payload["power"]),
-                            loft=_optional_float(payload.get("loft")))
+                            loft=_optional_float(payload.get("loft")), curve=float(payload.get("curve") or 0.0))
             if action_type == "Shoot":
                 return Shoot(angle=float(payload["angle"]), power=int(payload["power"]),
                              height=_optional_float(payload.get("height")),
@@ -106,10 +106,15 @@ class Pass(Action):
         loft: Launch angle in degrees, 0 (along the grass) to 60 (chip).
                 None lets the engine choose: ground passes, lofted when the
                 pass is long or an opponent stands in the lane.
+        curve: Side spin of a ball in the air, from -1 to 1, as for a shot. It
+                still comes down at target_pos. The inside of the right foot
+                turns it to the kicker's left (negative), that of the left foot
+                to his right; the other way he can give it only a third.
     """
     target_pos: tuple[float, float]
     power: int
     loft: float | None = None
+    curve: float = 0.0
 
 
 @dataclass(frozen=True)

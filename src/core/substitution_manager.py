@@ -37,7 +37,7 @@ _ADJACENT_ROLES = {
 }
 # What a strategy learns about the men on its bench.
 _SHOWN = ("role", "number", "speed", "skill", "strength", "save", "discipline", "dribbling", "passing", "shooting",
-          "stamina", "height_cm", "jumping", "heading", "positioning", "off_ball")
+          "stamina", "foot", "height_cm", "jumping", "heading", "positioning", "off_ball")
 
 
 def role_rating(player: dict[str, Any], role: str) -> float:

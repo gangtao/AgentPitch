@@ -4250,6 +4250,7 @@ window.Motion3D = (function () {
               held.until = tick; held.hurl = tick;
             } else {
               const kick = { kind: "kick", tick, to: 6, aim, goal: a.action === "Shoot", power: a.action === "Pass" ? clamp(far / 28, 0.35, 1) : 1, style: "inside", off: 0 };
+              if (d.curve) { kick.right = d.foot === "left" ? 0 : 1; kick.style = (d.curve > 0) === (d.foot === "left") ? "inside" : "outside"; }      // the way it turns says which foot it was
               const { fast, way } = pace(i, pid), on = place(i + 4, pid), here = at[pid];
               Object.assign(kick, technique(i, a, far, fast > 1.2 && aim ? angle(way, Math.atan2(aim[1] - here[1], aim[0] - here[0])) : 0, fast, pid));
               // Out of a run nobody stands still at once: his swing carries him on a step.
@@ -4736,6 +4737,7 @@ window.Motion3D = (function () {
     // Which foot he plays it with. Most are right-footed; across the body he takes the foot on the far side, with the outside
     // of the boot the near one, and never the foot the ball is far away from.
     function kicksWith(act, own, ball, away) {
+      if (act.right !== undefined) return act.right;
       const right = luck(own, 3) < 0.78 ? 1 : 0;
       if (away > 0.25 && Math.abs(ball) > 0.9 && Math.abs(ball) < 2.4) return ball > 0 ? 1 : 0;
       if (Math.abs(act.off) > 0.4) return (act.off > 0) === (act.style === "outside") ? 1 : 0;

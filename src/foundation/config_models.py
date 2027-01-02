@@ -72,6 +72,9 @@ class PlayerConfig(BaseModel):
     # same migration pattern as passing/shooting.
     penalty: Optional[int] = Field(default=None, ge=1, le=20)
 
+    # The foot he kicks with. It decides which way a curled ball turns.
+    foot: Literal["left", "right", "both"] = "right"
+
     # Issue #131: play in the air. None means the average height for the role,
     # `strength` for jumping and `skill` for heading.
     height_cm: Optional[int] = Field(default=None, ge=150, le=215)

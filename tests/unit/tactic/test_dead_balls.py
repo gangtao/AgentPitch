@@ -11,10 +11,10 @@ ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
 
 
-def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0), asks=None, strength=16):
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0), asks=None, strength=16, foot="right"):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
     line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
-    With a list as `played` the taker has the ball in the end; the place he plays it to, how high, and how fast everybody runs then (m/s) are added there.
+    With a list as `played` the taker has the ball in the end; the place he plays it to, how high, how fast everybody runs then (m/s) and how it is curled are added there.
     Everybody who wants to take it is added to `asks`."""
     seconds = seconds or {"corner_kick": 8.0}.get(kind, 6.0)      # so long a taker waits for his men
     state, player, _ = _smoke_situations()[0]
@@ -27,7 +27,7 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None
             x -= 45.0 if kind == "goal_kick" and i else max(0.0, 82.0 - spot[0]) if kind == "throw_in" and i else 0.0
             air = HEADERS.get(i, 9)
             P[f"{team}_{i}"] = {**man, "player_id": f"{team}_{i}", "team": team, "role": role, "has_ball": False, "velocity": (0.0, 0.0), "position": (x, 6.0 + 5.6 * i if i else 34.0),
-                                "heading": air, "jumping": air, "height_cm": 172 + air, "speed": 10 + i % 5, "strength": strength}
+                                "heading": air, "jumping": air, "height_cm": 172 + air, "speed": 10 + i % 5, "strength": strength, "foot": foot}
     for pid in up:
         P[pid]["position"] = (stay[0], stay[1] + 3.0 * (int(pid[-1]) - (6 if stay[0] < 50.0 else 0)))
     state["ball"].update(position=spot, velocity=(0.0, 0.0), carrier_id=None, possession=None, path=[], height=0.0)
@@ -52,7 +52,7 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None
                 if asks is not None:
                     asks.append(pid)
         if type(moves[taker]).__name__ == "Pass":
-            played += [moves[taker].target_pos, moves[taker].loft, {pid: 10.0 * math.hypot(*one["velocity"]) for pid, one in P.items()}]
+            played += [moves[taker].target_pos, moves[taker].loft, {pid: 10.0 * math.hypot(*one["velocity"]) for pid, one in P.items()}, moves[taker].curve]
             break
         taker = asked if kind == "corner_kick" else taker
         for pid, one in P.items():
@@ -395,3 +395,14 @@ def test_only_who_can_throw_that_far_throws_it_into_the_box():
         return sum(us[pid][0] < 14 and abs(us[pid][1]) < 12 for pid in ("team_a_2", "team_a_3", "team_a_9"))
 
     assert tall(17) == 3 and tall(10) < 2
+
+
+@pytest.mark.parametrize("corner, foot, swings_in", [((105.0, 0.0), "right", True), ((105.0, 68.0), "right", False), ((105.0, 68.0), "left", True), ((105.0, 0.0), "both", True)])
+def test_a_corner_swings_as_the_foot_has_it(corner, foot, swings_in):
+    """Towards the goal it can turn a lot. Away from it only so much that it does not cross the line on its way, and they meet it further out."""
+    played = []
+    _wait("corner_kick", corner, ours="team: {corners: middle}", played=played, foot=foot)
+    curve, (x, y) = played[3], played[0]
+    along = 1.0 if corner[1] == 0.0 else -1.0
+    assert (curve * along < 0) == swings_in, "kicked along +y, a turn towards +x is one to the left"
+    assert abs(curve) > 0.7 if swings_in else 0.05 < abs(curve) < 0.7
