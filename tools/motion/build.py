@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from bones import COLUMNS, SHIN, THIGH, Take, read_gf, retarget
+from cmu import kicks
 from cycles import ROWS, loop, strides, take_of
 
 # Steady movement: which way, metres a second it stands for, the take, the speed looked for in it, how many strides are mixed, and
@@ -112,7 +113,7 @@ def pack(takes: list[Take], cycles: list[dict], drawn: list[np.ndarray]) -> dict
         root, n = take.at["pelvis"][:, :2] * size, len(take.at["pelvis"])
         face = facing(take)
         poses, on = retarget(take, face), contacts(take)
-        poses = np.stack([soft(c, 2.5) for c in poses.T], 1)          # between hand-set keys the curves have corners
+        poses = np.stack([soft(c, 0.7 if take.name.startswith("cmu/") else 2.5) for c in poses.T], 1)          # between hand-set keys the curves have corners
         keep = np.linspace(0, n - 1, max(4, round((n - 1) / take.rate * KEYS) + 1))
         at = np.stack([np.interp(keep, np.arange(n), c) for c in poses.T], 1)
         legs = lambda row, a, b: np.array([row[col[k + s]] for s in (a, b) for k in ("ahead", "down")])        # noqa: E731
@@ -159,6 +160,9 @@ def main() -> None:
             take.name = str(path.relative_to(folder).with_suffix(""))
             take.meta["act"] = act
             takes.append(take)
+    for take in kicks():
+        take.meta["act"] = "shot"
+        takes.append(take)
     store = here / "cycles.npz"
     if len(sys.argv) > 1:
         np.savez_compressed(store, **{k: v.astype(np.float32) if v.dtype.kind == "f" else v for k, v in cut(Path(sys.argv[1])).items()})
