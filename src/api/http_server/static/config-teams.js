@@ -31,7 +31,7 @@ const apiBase = () => (window.shell ? window.shell.getApiBase() : `${window.loca
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const ui = {
-  sort: {}, group: 'all', view: 'strength', every: false, filter: { role: '', pack: '' },
+  sort: {}, group: 'all', squad: 'list', view: 'strength', every: false, filter: { role: '', pack: '' },
   compare: (() => { try { return JSON.parse(sessionStorage.getItem('ap_compare')); } catch { return null; } })() || { players: [], clubs: [] },
 };
 function keepComparison() { try { sessionStorage.setItem('ap_compare', JSON.stringify(ui.compare)); } catch { /* private mode */ } }

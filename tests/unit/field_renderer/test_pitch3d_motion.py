@@ -1362,3 +1362,37 @@ def test_nobody_is_put_to_the_ball_from_one_picture_to_the_next():
     seen = [f["at"] for f in _with_the_ball("Pass", 2.4)]
     sudden = [math.hypot(*(40 * (c[k] - 2 * b[k] + a[k]) for k in (0, 1))) for a, b, c in zip(seen, seen[1:], seen[2:])]
     assert max(sudden) < 3.0, "metres a second from one picture to the next"
+
+
+def _walkers(speed, ball, owner, n=400, lines=range(1, 11)):
+    ticks = _alone([0.0] * n)
+    for k, t in enumerate(ticks):
+        t["player_positions"] = {f"team_a_{i}": [25.0 + speed / 10 * k, 4.0 * i] for i in lines}
+        t["ball_position"], t["ball_possession"] = list(ball), owner
+    return ticks
+
+
+def test_who_walks_turns_to_the_ball_now_and_then_and_not_all_at_once():
+    look = """(f) => Object.values(f.players).map((p) => Math.abs(p.pose.heading))"""
+    seen = _played(_walkers(1.3, (50.0, 66.0), "team_a"), 60, 380, "() => [50, 66, 0]", look, step=2)
+    turned = [[h > 0.7 for h in f] for f in seen]
+    share = sum(map(sum, turned)) / len(turned) / 10
+    assert 0.25 < share < 0.85
+    assert sum(1 for f in turned if sum(f) in (0, 10)) < 0.1 * len(turned), "not in step with each other"
+
+
+def test_the_nearer_the_ball_the_more_a_defender_is_on_his_guard():
+    def hips(away):
+        ticks = _alone([0.0] * 90)
+        for t in ticks:
+            t["player_positions"] = {"team_a_0": [5.0, 34.0], "team_a_9": [40.0, 34.0], "team_b_9": [40.5 + away, 34.0]}
+            t["ball_position"], t["ball_possession"] = [40.0 + away, 34.0], "team_b"
+        return _mean(_played(ticks, 50, 80, f"() => [{40 + away}, 34, 0]", "(f) => ({ hip: f.players.team_a_9.pose.hip })"), "hip")
+    near, middle, far = hips(4.0), hips(17.0), hips(45.0)
+    assert near < middle - 0.02 and middle < far - 0.02
+
+
+def test_nobody_who_stands_has_both_arms_alike():
+    look = "(f) => Object.values(f.players).map((p) => p.pose.arms.map((a) => [a.up, a.elbow, a.out]))"
+    men = _played(_walkers(0.0, (95.0, 60.0), None), 100, 101, "() => [95, 60, 0]", look)[0]
+    assert sum(max(abs(a - b) for a, b in zip(*arms)) > 0.05 for arms in men) >= 7
