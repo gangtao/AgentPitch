@@ -3220,6 +3220,8 @@ def think(game_state, player_state):
                 t = (o["position"][0] + 8.0 * o["velocity"][0], o["position"][1] + 8.0 * o["velocity"][1])
                 if o["role"] != "GK" and o["player_id"] != cid and adv(t) < ba + 0.15 and not (aim_ is not None and cid is None and o["player_id"] == NEXT[2]):
                     near_ = max(0.25, 1.0 - dist(t, cp) / 60.0)
+                    if crossing and adv(t) < 0.15 and abs(t[1] - gy) < 20.0:
+                        near_ = max(near_, 0.85)       # a cross reaches him wherever he stands: first the men, then the empty places
                     todo.append((hurts(t) * near_, o["player_id"], t))
             out = {}
             for worth, k, t in sorted(todo, reverse=True):

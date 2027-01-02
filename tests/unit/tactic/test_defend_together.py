@@ -57,7 +57,7 @@ def lost(tactic="formation: 4-3-3"):
 
 def test_who_is_near_the_lost_ball_holds_it_up():
     """The man who won it runs: our nearest stays in his way for the first seconds, he does not let him past and run after him."""
-    side = lost()
+    side = lost("formation: 4-3-3\nteam: {pressing: their_half}")
     for _ in range(4):
         side.play(10, moving={"team_b_6": (-0.35, 0.0)})
         him, me = side.P["team_b_6"]["position"], side.P["team_a_9"]["position"]
@@ -165,3 +165,31 @@ def test_two_do_not_take_one_man_while_another_is_free():
             plan = side.plans()[0]
             twice += sum(plan.get(pid) != man and man in plan.values() for pid, man in who)
     assert twice < 3
+
+
+def test_a_full_back_who_was_out_comes_back_into_the_line():
+    """He stands 11 m in front of the other three, the ball is calm in midfield: two and a half seconds later the line is a line again."""
+    ours = [*OURS[:4], (35, 54), *OURS[5:]]
+    side = Side(ours=ours)
+    side.play(25)
+    others = sum(side.P[f"team_a_{i}"]["position"][0] for i in (1, 2, 3)) / 3
+    assert side.P["team_a_4"]["position"][0] - others < 4.5
+
+
+def test_a_deep_block_lets_them_have_a_ball_lost_up_there():
+    """A side that hunts stays at the man who won it, a side that defends deep does not."""
+    near = {}
+    for style in ("high_press", "low_block_counter"):
+        side = lost(f"style: {style}")
+        side.play(30, moving={"team_b_6": (-0.1, 0.0)})
+        near[style] = pack(side, "team_b_6")
+    assert near["high_press"][0] < 4 and near["low_block_counter"][0] > near["high_press"][0] + 2
+
+
+def test_at_the_far_post_he_stands_at_his_man():
+    """Their far winger comes in to the far post: one of ours is with him, between him and the goal."""
+    side = at_the_goal_line(far=(9, 46))
+    man = side.P["team_b_8"]["position"]
+    ours = min((side.P[f"team_a_{i}"]["position"] for i in range(1, 11)), key=lambda p: math.dist(p, man))
+    assert math.dist(ours, man) < 2.5
+    assert math.dist(ours, (0, 34)) < math.dist(man, (0, 34))
