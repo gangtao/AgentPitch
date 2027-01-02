@@ -126,6 +126,15 @@ def derive(t, line):
     t["caution"] = (0.8 + 0.5 * keep ** 2) / t["dribble"]      # how much he shies away from taking on a defender
     t["patience"] = 0.27 * t["shoot"] / 0.027      # how much better a pass must be than a shot
     t["wing"] = 0.03 + 0.06 * t["cross"]      # what it is worth to have the ball where a cross can be played
+    # Few men forward: the full-backs and the holding midfielder stay behind the ball, whatever their role, and the others of the midfield come late.
+    # Many: all of them go, and only the centre-backs stay.
+    if t.get("joins"):
+        pass        # worked out already, for the moments before the ball was won
+    elif t["commit"] < 0.4:
+        t["forward"] = min(t["forward"], -0.1) if line in ("FB", "WB", "DM") else min(t["forward"], 0.0) - 0.04 if line in ("CM", "WM") else t["forward"]
+    elif t["commit"] > 0.95 and line in ("FB", "WB", "DM", "CM", "WM"):
+        t["forward"] += 0.06
+    t["joins"] = True
     t["turns"] = max(-1, min(1, t["inside"] - t["flank"])) if line in ("WG", "WM", "FB", "WB") else t["inside"]      # which way he goes with the ball out there: outside (-1), where he can cross, or inside
     t["slack"] = 0.033 * t["behind"] - 0.012      # how far beyond the last defender a runner still looks onside to the passer
     t["near"] = 9.0 + 4.0 * max(0.0, 1.0 - keep)      # how close the helpers of the man on the ball come
@@ -2949,7 +2958,7 @@ def think(game_state, player_state):
         got_ = front_row()
         FRONT.update({"who": got_[0], "next": got_[1], "due": tick - tick % 10 + 10})
     enough = attacking and len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba - 0.03]) > len([1 for o in opos if adv(o) < ba - 0.04]) + 1
-    if line in ("DM", "CM") and T["target"] is None and kicker is None and (not attacking or ba > 0.45 and not enough):
+    if line in ("DM", "CM") and T["target"] is None and kicker is None and (not attacking or ba > 0.45 and not enough and T["commit"] < 0.95):
         # A full-back who has gone forward leaves a gap: until he is back the nearest of the midfield stands in for him.
         # In attack he keeps deep on that side, without the ball he takes the place in the line.
         places_ = shape or S
@@ -3854,7 +3863,7 @@ def think(game_state, player_state):
     # If we lose it now: how many of us are back, and how many of them are waiting for it?
     back_ = len([1 for q, t in men if adv(t) < ba - 0.03])
     waiting = [o for o in opps if o["role"] != "GK" and adv(o["position"]) < ba - 0.04 and o["velocity"][0] * d < 0.3]
-    short_ = max(0.0, min(4.0, len(waiting) + 1.0) + 1.5 - 1.4 * T["commit"] - back_)
+    short_ = max(0.0, min(4.0, len(waiting) + 1.0) + 1.5 - 1.4 * T["commit"] - (T["commit"] > 0.95) - back_)
     # Their lines: against a team that is back in its two rows somebody has to stand between them, where nobody is responsible for him.
     rows = sorted([adv(o["position"]) for o in opps if o["role"] != "GK"], reverse=True)
     last_, mid_ = (sum(rows[:4]) / 4.0, sum(rows[4:8]) / 4.0) if len(rows) > 8 else (off, off)
@@ -3904,9 +3913,9 @@ def think(game_state, player_state):
     if wide_ball and ba > 0.72:
         edge = max(edge, min(0.95, off - 0.045))     # level with the last man, not behind him
 
-    if T["free"] > 0 and post_ is None and not stands_in and not quiet:
+    if T["free"] > 0 and post_ in (None, "hole") and not stands_in and not quiet:
         # Told to roam: he belongs where the ball is, on this side or the other, as long as enough of the others are behind it.
-        a, y = a + 0.45 * (min(ba + 0.04, edge) - a) * (short_ < 2.0), y + 0.75 * (CALM[1] - y)
+        a, y = a + 0.45 * (min(ba + 0.04, edge) - a) * (short_ < 2.0), y + 0.85 * (CALM[1] - y)
         home = at(a, y)
 
     def offers(t, spot, reins):
@@ -4103,10 +4112,12 @@ def think(game_state, player_state):
                     eager, across = 6.0, gy + (bp[1] - gy) * 0.3
                 if post_ == "hole":
                     eager, across = 10.0, across if eager > 0.0 else gy + (bp[1] - gy) * 0.3 if line == "ST" else gy + d * H * side * 0.6
+                if T["free"] > 0 and eager > 0.0:
+                    across += 0.75 * (bp[1] - across)       # he roams: between their lines he goes along with the ball, from one side to the other
                 if eager > 0.0 and not called and (post_ == "hole" or not FRONT["who"]):
                     spot = at(share_ * last_ + (1.0 - share_) * mid_, across)
-                    worth, t = best_of([spot] + [(spot[0] + x * d, spot[1] + z) for x in (-2.0, 1.5) for z in (-8.0, -4.0, 0.0, 4.0, 8.0)], spot, 0.12, 12.0)
-                    there = len([1 for q, o in men if mid_ - 0.01 < adv(o) < last_ and dist(o, t) < 18.0])
+                    worth, t = best_of([spot] + [(spot[0] + x * d, spot[1] + z) for x in (-2.0, 1.5) for z in (-8.0, -4.0, 0.0, 4.0, 8.0)], spot, 0.5 if T["free"] > 0 else 0.12, 4.0 if T["free"] > 0 else 12.0)
+                    there = len([1 for q, o in men if mid_ - 0.01 < adv(o) < last_ and dist(o, t) < (9.0 if T["free"] > 0 else 18.0)])
                     could["between"] = (worth + eager - 1.5 * there, t)
             if near_goal and not two_lines or near_goal and ba > 0.72:
                 # The ball is near their goal: into the box, each at his own place, and one for the second ball.
@@ -4230,6 +4241,8 @@ def think(game_state, player_state):
     then, now_ = MEM[29], moves_with(does)
     if then and now_:
         spot = at(adv(spot) + adv(now_) - adv(then), spot[1] + now_[1] - then[1])
+    if T["free"] < 0 and does in ("place", "between", "show", "arrive"):
+        spot = (spot[0], max(y - 6.0, min(y + 6.0, spot[1])))       # told to stay: his strip of the pitch and no other
 
     # A marked man gets away before the ball can come: a quick step or two, now to this side, now to that. That is what a good eye without
     # the ball is for; a poor one waits next to his marker and is not played.
@@ -4292,6 +4305,9 @@ def think(game_state, player_state):
             # the attack must not leave him behind
             soon_ = ba > 0.8 or pace_ > 0.4
             return run(spot, min((1.0 if T["runner"] > 0.0 else 0.9) if soon_ and near_goal and late > 0.08 and (breaks or wide_ball) else 0.47, 0.3 + 1.3 * late))
+    if T["free"] > 0 and does in ("place", "between") and m > 5.0 and not quiet and player_state["sprint_energy"] > 30:
+        HASTE[0] = max(HASTE[0], 0.55)
+        return run(spot, min(0.55, 0.3 + 0.03 * m))       # he roams: at a jog to where the game is, not at a walk
     if does == "arrive" and near_opp(pos) < 2.5 and m > 1.5:
         return go(spot, 0.7)     # a quick step away from his marker
     if m < 1.2 and near_opp(pos) > 2.5:
