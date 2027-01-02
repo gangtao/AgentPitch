@@ -5103,7 +5103,7 @@ window.Motion3D = (function () {
         out.tipAhead = tips * Math.cos(pushed.way); out.tipSide = tips * Math.sin(pushed.way);
       }
       if (moves && act && act.goal && shoots_(act) && (act.plan || act.foot !== undefined)) strikes({ pid, act, off, m, st, out, legs, arms, limbs, blend, hop });
-      if (act && act.plan && act.taken !== false) { if (act.style && Math.abs(act.plan.clip.way) < 1.6 && !act.plan.clip.real) meant(act, off, out, legs, blend);
+      if (act && act.plan && act.taken !== false) { if (act.style && Math.abs(act.plan.clip.way) < 1.6 && (!act.plan.clip.real || KICKS[act.style].tip)) meant(act, off, out, legs, blend);
         // Eyes on the ball until it has gone.
         if (act.plan.at && act.kind !== "lunge") { const w = curve([[-3.4, 0], [-1.6, 1], [0.8, 1], [3, 0]], off); out.nod = mix(out.nod, 0.5, w); out.look *= 1 - 0.9 * w; }
         return settle(); }         // a clip has it
@@ -5118,11 +5118,13 @@ window.Motion3D = (function () {
     // leaning back with the whole body to get it up.
     function meant(act, off, out, legs, blend) {
       const k = KICKS[act.style], side = act.foot ? 1 : -1, w = curve([[-3.4, 0], [-1.6, 1], [1.8, 1], [5, 0]], off);
-      blend(legs[act.foot], "open", side * k.open, w);
+      // The men who were recorded kept it low: to get it up they lean back as well, and the rest stays theirs.
+      const real = act.plan.clip.real, much = real ? 0.65 : 1;
+      if (!real) blend(legs[act.foot], "open", side * k.open, w);
       // Toes down for the laces, as the place of the ankle at the ball is worked out.
-      blend(legs[act.foot], "foot", k.toes, curve([[-1.8, 0], [-0.4, 1], [0.8, 1], [2.6, 0]], off));
-      if (shoots_(act)) blend(out, "lean", curve([[-3, 0.08], [-1.4, k.lean[0]], [0, k.lean[1]], [2, k.lean[2]], [5, 0.1]], off), 0.7 * w);
-      if (k.tip) out.tipAhead = k.tip * curve([[-3, 0], [-1, 0.7], [0.4, 1], [2, 0.8], [5, 0]], off);
+      if (!real) blend(legs[act.foot], "foot", k.toes, curve([[-1.8, 0], [-0.4, 1], [0.8, 1], [2.6, 0]], off));
+      if (shoots_(act)) blend(out, "lean", curve([[-3, 0.08], [-1.4, much * k.lean[0]], [0, much * k.lean[1]], [2, much * k.lean[2]], [5, 0.1]], off), 0.7 * w);
+      if (k.tip) out.tipAhead = much * k.tip * curve([[-3, 0], [-1, 0.7], [0.4, 1], [2, 0.8], [5, 0]], off);
     }
 
     // A shot: the clip whose run-up, turn and place of the ball are nearest to what the recording will have, begun so that the
