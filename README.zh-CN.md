@@ -189,6 +189,7 @@ make docker-image && make docker-run
 
 - **100STYLE**，作者 Ian Mason、Sebastian Starke、Taku Komura（[Zenodo](https://zenodo.org/record/8127870)），[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)。有改动：截取单个步态周期，取平均并首尾相接，换到我们的人体模型上，并调整了步长、躯干和手臂。
 - **Gameplay Football**，作者 Bastiaan Konings Schuiling，公有领域（Unlicense）：转身、急停、起跑和射门。
+- **MakeHuman**，作者 MakeHuman 团队（[GitHub](https://github.com/makehumancommunity/makehuman)），[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans)：球员的身体。有改动：混合了几种体型，穿上球衣，减少了三角形（[详情](tools/body/SOURCES.md)）。
 
 来源和全部改动见 [tools/motion/clips/SOURCES.md](tools/motion/clips/SOURCES.md)。
 

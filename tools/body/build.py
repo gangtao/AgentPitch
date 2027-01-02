@@ -21,7 +21,7 @@ from scipy.spatial import cKDTree
 
 SKIN, SHIRT, SHORTS, SOCKS, BOOTS, HAIR, GLOVES, TRIM, SOLE, SLEEVE, EYE = range(11)      # as in scene3d.js
 SIDES = (("L", -1), ("R", 1))
-# Between two bones lies a joint that turns half as much, so that knees and shoulders do not cave in. scene3d.js has the same list.
+# Between two bones lies a joint that turns half as much, so that knees and shoulders do not cave in (`fitted` in scene3d.js).
 JOINTS = [(a + s, b + s) if a != "pelvis" and a != "chest" else (a, b + s) for s in "LR" for a, b in (("pelvis", "thigh"), ("thigh", "shin"), ("chest", "arm"), ("arm", "fore"))] + [("chest", "head")]
 # Triangles of each piece (left and right each) for a man who fills the picture, one in an ordinary picture, and a small one
 TRIANGLES = {"head": (3000, 640, 190), "hair": (900, 260, 90), "eyes": (72, 24, 12), "shirt": (2200, 800, 260), "shorts": (1400, 480, 150), "sock": (420, 140, 44),
