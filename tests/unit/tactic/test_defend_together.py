@@ -189,6 +189,7 @@ def test_a_deep_block_lets_them_have_a_ball_lost_up_there():
 def test_at_the_far_post_he_stands_at_his_man():
     """Their far winger comes in to the far post: one of ours is with him, between him and the goal."""
     side = at_the_goal_line(far=(9, 46))
+    side.play(10)
     man = side.P["team_b_8"]["position"]
     ours = min((side.P[f"team_a_{i}"]["position"] for i in range(1, 11)), key=lambda p: math.dist(p, man))
     assert math.dist(ours, man) < 2.5
