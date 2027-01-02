@@ -82,6 +82,13 @@ def test_long_touches_into_open_grass_and_short_ones_in_a_crowd():
     assert 2.0 < max(s[0] for s in sprint) < 6.0 and 0.9 < max(s[0] for s in jog) < 2.0 and max(s[0] for s in crowd) < 0.85
 
 
+def test_with_nobody_in_front_of_him_he_knocks_it_far_ahead():
+    knocks = _carried(dribble.style(8.0, 14, 25.0, (25.0, 0.0)), 8.0, 12.0)
+    when = [n for n, s in enumerate(knocks) if s[3]]
+    assert 3.0 < max(s[0] for s in knocks) < 6.0 and 2.0 < (when[-1] - when[1]) * DT / (len(when) - 2) < 3.5
+    assert max(s[0] for s in _carried(dribble.style(8.0, 14, 8.0, (8.0, 0.0)), 8.0, 12.0)) < 2.8
+
+
 @pytest.mark.parametrize("pace", [1.6, 4.5, 8.0])
 def test_he_runs_steadily_and_the_ball_leaves_him_and_is_caught_up_with(pace):
     seen = _carried(dribble.style(pace, 14, 30.0, (20.0, 0.0)), pace)[5:]

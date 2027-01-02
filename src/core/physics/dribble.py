@@ -22,6 +22,7 @@ SHORTEST = 0.3              # ... and at the least, when he stands
 SOONEST = 0.2               # two touches are never closer together
 SETTLES = 0.55              # seconds to his next touch when he has only just got it; the longer he has it, the longer they may be
 HARDEST = 6.0               # metres a second a touch can change the way of the ball
+KNOCKED = 2.5               # ... and so much more when he knocks it far ahead into open grass
 STRETCHED = 5.0             # the most against his own run, for a leg stretched out to win it or a first touch
 TURNS = 5.0                 # metres a second he can change his run in a second
 SLOWS = 0.9                 # metres a second lost every second on the grass
@@ -67,6 +68,7 @@ class Style:
     stride: float = STRIDE
     weaves: float = 0.05                            # metres to the left and right of his line, in turn
     threat: tuple[float, float] | None = None       # where the next opponent is, seen from him
+    hardest: float = HARDEST                        # metres a second a touch changes the ball at the most
     shields: float = 0.0                            # how well he keeps it on the other side of his body, 0 to 1
 
 
@@ -77,9 +79,11 @@ def style(speed: float, technique: float, room: float, threat: tuple[float, floa
     # Who comes from behind does not get at a ball in front of him.
     free = max(0.0, min(1.0, (min(room, near + (3.0 if behind else 0.0)) - 1.8) / 6.0))
     short = 0.48 - 0.16 * skill
-    long = (1.1 + 0.17 * speed) * (1.15 - 0.3 * skill) + 1.0 * max(0.0, min(1.0, (speed - 6.0) / 1.5)) * max(0.0, min(1.0, (room - 10.0) / 12.0))
+    # A sprint with nobody in front of him: he knocks it far ahead and runs after it with his head up.
+    open_ = max(0.0, min(1.0, (speed - 6.0) / 1.5)) * max(0.0, min(1.0, (room - 9.0) / 6.0))
+    long = (1.1 + 0.17 * speed) * (1.15 - 0.3 * skill) + 1.6 * open_
     return Style(short + (long - short) * free, 0.04 + 0.12 * (1.0 - free), threat if near < 3.5 else None,
-                 skill * max(0.0, min(1.0, (3.5 - near) / 1.5)))
+                 HARDEST + KNOCKED * open_, skill * max(0.0, min(1.0, (3.5 - near) / 1.5)))
 
 
 def foot_at(speed: float) -> float:
@@ -302,10 +306,10 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
         k = min(1.0, STRETCHED / (off + 1e-9))
         vx, vy = run[0] + k * (vx - run[0]), run[1] + k * (vy - run[1])
     far = math.hypot(vx - feet.vx, vy - feet.vy)
-    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, HARDEST / (far + 1e-9))
+    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, how.hardest / (far + 1e-9))
     vx, vy = feet.vx + k * (vx - feet.vx) + slip[0] * c - slip[1] * s, feet.vy + k * (vy - feet.vy) + slip[0] * s + slip[1] * c
     much = math.hypot(vx - feet.vx, vy - feet.vy)
-    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, 1.25 * HARDEST / (much + 1e-9))
+    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, max(how.hardest, 1.25 * HARDEST) / (much + 1e-9))
     feet.vx, feet.vy = feet.vx + k * (vx - feet.vx), feet.vy + k * (vy - feet.vy)
     feet.skid = 0.0 if height > 0.05 else SLIDES * min(1.5 * k * much, math.hypot(feet.vx, feet.vy))
     feet.far, rolls = 0.0, math.hypot(feet.vx - slip[0] * c, feet.vy - slip[0] * s)
