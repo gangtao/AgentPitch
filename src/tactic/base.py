@@ -1244,6 +1244,8 @@ def think(game_state, player_state):
             return play_on(spot, high)
         if tick - CORNER["seen"] < 30 and attacking and routine()[0] == "flick" and (spot[1] - gy) * (1.0 if CORNER["spot"][1] > gy else -1.0) > 2.0 and adv(spot) > 0.92:
             return Pass(target_pos=(opp_x - d * 4.0, gy - (4.0 if CORNER["spot"][1] > gy else -4.0)), power=9)      # rehearsed: on to those who come at the far post
+        if tick - THROW["seen"] < 30 and attacking and THROW.get("box") is not None and (spot[1] - gy) * (1.0 if THROW["spot"][1] > gy else -1.0) > 4.0 and adv(spot) > 0.86:
+            return Pass(target_pos=(opp_x - d * 4.5, gy - (3.0 if THROW["spot"][1] > gy else -3.0)), power=9)
         free = [(near_opp(ahead_of(p)), p) for q, p in mates if p["role"] != "GK" and 3.0 < dist(p["position"], spot) < 16.0]
         if r < 13.0 and adv(spot) < 0.995:
             if aside > 6.0:
@@ -2009,7 +2011,7 @@ def think(game_state, player_state):
         return out
 
     def at_throw(spot):
-        """Where I go at a throw-in at `spot`, and how fast; None: nothing special. Everybody works out the same places.
+        """Where I go at a throw-in at `spot`, and how fast (None: now he runs); None: nothing special. Everybody works out the same places.
 
         Tracking data of real matches: the nearest four are 9, 13, 17 and 22 m away, each with a man some 3 m from him.
         """
@@ -2080,7 +2082,7 @@ def think(game_state, player_state):
             THROW["who"][k] = who[0]
             if who[0] == me_id:
                 if runs_[k] is not None:
-                    return (max(2.0, min(W - 2.0, spot[0] + d * runs_[k][0])), spot[1] + infield * runs_[k][1]), 0.95
+                    return (max(2.0, min(W - 2.0, spot[0] + d * runs_[k][0])), spot[1] + infield * runs_[k][1]), None
                 if dist(pos, t) < 6.0 and THROW["sign"] is None:
                     # there: he gets away from his marker, now to one side, now to the other
                     close = min(opos, key=lambda o: dist(o, pos)) if opos else t
@@ -2211,8 +2213,8 @@ def think(game_state, player_state):
             t = box_throw(restart["spot"], False).get(me_id, pos)
             return go(t, min(0.9, 0.25 + 0.05 * dist(pos, t))) if dist(pos, t) > 0.8 else Hold()
         if place is not None:
-            if place[1] > 0.9:
-                return go(past_him(place[0]), place[1])       # the run they have rehearsed
+            if place[1] is None:
+                return go(past_him(place[0]), 0.95)       # the run they have rehearsed
             return go(place[0], max(0.15, min(0.5, in_good_time(place[0], 3.5))) if 0.2 < ba < 0.8 and dist(pos, place[0]) > 6.0 else min(0.5, place[1]) if 0.2 < ba < 0.8 else min(0.95, 1.7 * place[1]))       # the taker waits for them; near a goal it is half a corner
 
     if restart is not None and restart["type"] == "free_kick" and idx and kicker != me_id and into_the_box(restart["spot"]):
