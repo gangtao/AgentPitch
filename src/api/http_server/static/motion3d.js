@@ -2130,10 +2130,10 @@ window.Motion3D = (function () {
           // Of a long run-up he leaves out the beginning.
           if (from + late * rate < now - 0.1 || (clip.real && late > clip.touch * slow - 0.25) || Math.abs(ball[2] + 0.11 - clip.ball[2]) > 0.3) continue;
           const at = clip.touch / clip.long, turns = moves.faces(clip, at, mirror), heading = to - s * clip.way, c = Math.cos(heading), d = Math.sin(heading), e = Math.cos(way), f = Math.sin(way);
-          const off = [x * c + y * d - clip.ball[0], y * c - x * d - s * clip.ball[1]], miss = hypot(off[0], off[1]), base = clip.fast > 1.2 ? way : st.heading - moves.faces(clip, 0, mirror), turn = Math.abs(angle(base + turns, heading));
+          const off = [x * c + y * d - clip.ball[0] + (act.kind === "lunge" ? 0.1 : 0), y * c - x * d - s * clip.ball[1]], miss = hypot(off[0], off[1]), base = clip.fast > 1.2 ? way : st.heading - moves.faces(clip, 0, mirror), turn = Math.abs(angle(base + turns, heading));
           const begins = Math.abs(angle(st.heading, base + moves.faces(clip, 0, mirror))), over = after(from + clip.long * slow * rate), ends = hypot(over.vx * e + over.vy * f - clip.v1[0] / slow, over.vy * e - over.vx * f - s * clip.v1[1] / slow), to_ = hypot(over.vx, over.vy) > 1.2 ? Math.atan2(over.vy, over.vx) : null, foot = clip.side === (mirror ? 1 : 0) ? 0 : 1;
           const step = runs ? Math.abs(angle(TURN * (st.phase + pace_ * (from - now) / rate), TURN * (TOUCHED + (mirror ? 0.5 : 0)))) / TURN : 0;
-          const cost = 1.1 * miss + 2 * Math.max(0, Math.abs(ball[2] + 0.11 - clip.ball[2]) - 0.05) + 0.5 * turn + 0.4 * begins + 0.16 * Math.abs(speed - clip.fast / slow) + 0.1 * ends + (to_ === null ? 0.1 : 0.4) * Math.abs(angle(heading + moves.faces(clip, 1, mirror) - turns, to_ === null ? to : to_)) + 0.35 * Math.abs(Math.log(slow)) + 1.1 * step + 0.05 * Math.max(0, from - now) + 0.5 * late + (hard && !clip.real ? 0.3 : 0) + (!hard && clip.real ? 0.2 : 0) + (clip.fast < 1.2 ? 0.45 * Math.max(0, hypot(then.vx, then.vy) - 1.5) : 0) + (turn > 1.2 || miss > 0.9 ? 1 : 0) + (act.kind !== "lunge" && clip.far ? 0.45 : 0) + 2.5 * Math.max(0, (act.kind === "tap" ? 0.1 : 0.2) - clip.touch * slow)
+          const cost = 1.1 * miss + 2 * Math.max(0, Math.abs(ball[2] + 0.11 - clip.ball[2]) - 0.05) + 0.5 * turn + 0.4 * begins + 0.16 * Math.abs(speed - clip.fast / slow) + 0.1 * ends + (to_ === null ? 0.1 : 0.4) * Math.abs(angle(heading + moves.faces(clip, 1, mirror) - turns, to_ === null ? to : to_)) + 0.35 * Math.abs(Math.log(slow)) + 1.1 * step + 0.05 * Math.max(0, from - now) + 0.5 * late + (hard && !clip.real ? 0.45 : 0) + (!hard && clip.real ? 0.2 : 0) + (clip.fast < 1.2 ? 0.45 * Math.max(0, hypot(then.vx, then.vy) - 1.5) : 0) + (turn > 1.2 || miss > 0.9 ? 1 : 0) + (act.kind !== "lunge" && clip.far ? 0.45 : 0) + 2.5 * Math.max(0, (act.kind === "tap" ? 0.1 : 0.2) - clip.touch * slow)
             + (act.kind === "kick" && kicksWith(act, st.own, angle(st.heading, to), 0) !== foot ? 0.15 : 0) + (clip.comes !== undefined && rolling ? 0.15 * Math.abs(angle(heading + s * clip.comes, comes)) : 0);
           if (cost < least) { least = cost; act.plan = { clip, mirror, slow, from, heading, foot, cost, base, at: [then.x + lean[0], then.y + lean[1]], off: [off[0] * c - off[1] * d, off[0] * d + off[1] * c] }; }
         }
@@ -2148,7 +2148,7 @@ window.Motion3D = (function () {
       act.foot = plan.foot; act.taken = true;
       st.take = { clip, mirror, long, u: set, heading: st.heading, last: st.heading, face0: set > 0 ? moves.faces(clip, set, mirror) : face0, rest: 0, set, by, from: at, phase: at, steps: clip.flips ? 1 : 2, act, at: plan.at };
       st.take.rest = clamp(angle(st.heading + moves.faces(clip, by, mirror) - st.take.face0, plan.heading), -1.3, 1.3);
-      const far = hypot(...plan.off), most = act.kind === "lunge" ? 1.3 : act.kind === "tap" ? 0 : 0.35;
+      const hard_ = clip.real || clip.act === "shot", far = hypot(...plan.off), most = act.kind === "lunge" ? 1.3 : act.kind === "tap" ? 0 : hard_ ? 0.1 : 0.35;
       if (most && far > 0.01) st.gap = { tick: act.tick, by: plan.off.map((v) => v * Math.min(1, most / far)) };
       const then = moves.row(clip, by, mirror, new Float64Array(moves.wide)), a = moves.legs + 6 * plan.foot, r = reach(then[a], then[a + 1], then[a + 2]);
       act.meets = [r.thigh, r.knee, r.out];
@@ -2318,7 +2318,7 @@ window.Motion3D = (function () {
         }
       } else o.feet = null;
       // A clip with the ball leads him from head to foot: nothing of the formulas goes on top of it.
-      const more = gently("more", take && take.at ? 0 : 1, 2.5);
+      const more = gently("laid", take && take.at ? 0 : 1, 2.5);
       const [hip, pelvis, bow, tilt, lean, twist, roll] = mixed, set = (o, key, value) => { o[key] = mix(o[key] || 0, value, w); };
       const legs_ = w * (1 - runs); out.hip = mix(out.hip, hip - LOWER - (drives > 0 ? 0.4 : take ? 0 : 0.88) * (1 - Math.cos(drives)) + (take ? 0 : 0.04 * Math.min(0, drives)) - 0.075 * settles_ - (take ? 0.04 * st.plant : 0), legs_); set(out, "pelvis", pelvis + more * 0.3 * st.chest);
       // With the legs of the tables goes their pelvis: they come down where that has them.
