@@ -249,3 +249,25 @@ def test_mental_attributes_round_trip_and_are_bounded(client):
         broken = _valid_team()
         broken["players"][1][key] = 21
         assert client.put("/api/config/teams/red", json=broken).status_code == 422
+
+
+def test_the_default_teams_are_rated_and_a_copy_without_ratings_gets_them(tmp_path):
+    """The men of a line were all the same, and with decisions of 8 they stood on the ball."""
+    from src.api.http_server.app import _seed_default_data
+    from src.api.http_server.default_teams import DEFAULT_TEAMS
+    from src.foundation.config_models import PlayerConfig
+    teams = tmp_path / "configs" / "teams"
+    teams.mkdir(parents=True)
+    bare = {**DEFAULT_TEAMS["red"], **{line: [{"name": p["name"], "role": p["role"]} for p in DEFAULT_TEAMS["red"][line]] for line in ("players", "bench")}}
+    mine = {**bare, "color": "#123456"}
+    (teams / "red.yaml").write_text(yaml.safe_dump(bare))
+    (teams / "blue.yaml").write_text(yaml.safe_dump({**mine, "team_id": "blue"}))
+    _seed_default_data(tmp_path)
+    assert yaml.safe_load((teams / "red.yaml").read_text()) == DEFAULT_TEAMS["red"]
+    assert yaml.safe_load((teams / "blue.yaml").read_text())["color"] == "#123456"            # somebody's own
+    for slug, team in DEFAULT_TEAMS.items():
+        men = team["players"] + team.get("bench", [])
+        assert all(8 <= p["decisions"] <= 18 and set(p) - {"role", "name"} <= set(PlayerConfig.model_fields) for p in men)
+        assert len({tuple(p[k] for k in ("speed", "skill", "strength", "decisions", "passing")) for p in men}) == len(men)
+        shipped = yaml.safe_load((Path("data/configs/teams") / f"{slug}.yaml").read_text())
+        assert shipped == {key: value for key, value in team.items() if key != "strategy"}
