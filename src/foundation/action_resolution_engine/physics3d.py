@@ -54,6 +54,8 @@ RECEIVER_RADIUS = 3.0
 PATH_TICKS = 2
 PATH_SECONDS = 5.0
 
+# Metres from the goal: who runs at it with the ball has it close to his foot from there on.
+SHOOTS = 20.0
 # How long a dribbled-past defender needs to get back into the duel.
 BEATEN_SECONDS = 1.0
 # How a defender stands up to a dribbler depends on how much of his own run he would have to undo to stay with
@@ -310,8 +312,8 @@ class Physics3D:
                 if p["role"] != "GK" and self._feet is not None and self._feet.man == pid and not state.ball.get("in_hands"):
                     wanted = dribble.after_it(state.ball["position"], self._feet, p["position"], (vx, vy), wanted)
                     pace = math.hypot(*wanted)
-                    # Without the ball at his foot he runs as fast as he can.
-                    most = top if math.dist(state.ball["position"], p["position"]) > dribble.REACH else with_ball
+                    # Without the ball at his foot he runs as fast as he can: that is what a long touch is for.
+                    most = with_ball + (top - with_ball) * max(0.0, min(1.0, math.dist(state.ball["position"], p["position"]) - 0.7))
                     if pace > most:
                         wanted = (wanted[0] * most / pace, wanted[1] * most / pace)
             shaken = self._shaken.get(pid)
@@ -426,7 +428,7 @@ class Physics3D:
         man, ball = self._man_and_ball(carrier["player_id"])
         feet = self._feet if self._feet is not None and self._feet.man == carrier["player_id"] else None
         ready = duel.guard(math.dist(man, ball), feet.since, feet.stride, dribble.REACH) if feet else 1.0
-        return duel.hold(self.way_to_ball(carrier, defender) - lunge, ready)
+        return duel.hold(self.way_to_ball(carrier, defender) - lunge, ready) * duel.alone(math.dist(man, ball), dribble.REACH)
 
     def nearest_to_ball(self, carrier: dict, players: dict, tick: int) -> str | None:
         """Which opponent gets a foot to the ball now, if any?"""
@@ -471,11 +473,11 @@ class Physics3D:
         man = self.gsm.state.players[pid]
         technique = body.technique(man)
         # `heavy_touch_rate` is the chance per tick that it gets out of his reach.
-        chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * stride / self._dt
+        chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * min(0.8, stride) / self._dt
         if chance <= 0.0:
             return 0.0, 0.0
-        usual = dribble.runs_away(body.top_speed(man["speed"]) - speed) / -math.log(min(0.5, chance))
-        far = min(4.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
+        usual = dribble.runs_away(body.top_speed(man["speed"]) - max(speed, math.hypot(*(self._wants or (0.0, 0.0)))), stride) / -math.log(min(0.8, chance))
+        far = min(5.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
         return far, 0.4 * far * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
 
     def run_out(self, pid: str, tick: int) -> bool:
@@ -567,6 +569,8 @@ class Physics3D:
         spot = (man["position"][0] - run[0] * seconds, man["position"][1] - run[1] * seconds)
         speed = math.hypot(*run)
         how = self._style(pid, run)
+        # No two touches are the same.
+        how = replace(how, stride=how.stride * (0.75 + 0.5 * self._draw(self.now, pid, "touch")))
         dribble.touch(ball["position"], ball["height"], feet, spot, run, first=first, keep_in=self._keep_in,
                       to=None if first else self._wants, how=how, slip=(0.0, 0.0) if first else self._slip(pid, speed, how.stride))
 
@@ -580,6 +584,8 @@ class Physics3D:
         for place, pace, size in ((x, run[0], self.gsm.state.field_width), (y, run[1], self.gsm.state.field_height)):
             if abs(pace) > 0.1:
                 room = min(room, 0.8 * max(0.0, (size - place if pace > 0.0 else place) * speed / abs(pace)))
+        # Where he can shoot he wants to have it near.
+        room = min(room, max(1.8, math.dist((x, y), (self._opponent_goal_x(me["team"]), self.gsm.state.field_height / 2.0)) - SHOOTS))
         for other in players.values():
             if other["team"] == me["team"] or other.get("sent_off"):
                 continue
@@ -590,7 +596,8 @@ class Physics3D:
                 ahead, aside = (ox * run[0] + oy * run[1]) / speed, abs(ox * run[1] - oy * run[0]) / speed
                 if ahead > 0.0 and aside < 2.0 + 0.5 * ahead:
                     room = min(room, ahead)
-        return dribble.style(speed, body.technique(me), room, threat)
+        behind = threat is not None and speed > 0.5 and threat[0] * run[0] + threat[1] * run[1] < -0.3 * speed * math.hypot(*threat)
+        return dribble.style(speed, body.technique(me), room, threat, behind)
 
     def _keep_in(self, spot: tuple[float, float]) -> tuple[float, float]:
         """Nobody plays the ball over a line if he can help it, except into the goal."""
@@ -607,8 +614,15 @@ class Physics3D:
     def out_of_reach(self, pid: str) -> bool:
         """The ball has got away from the man who had it."""
         man, ball = self.gsm.state.players[pid], self.gsm.state.ball
-        away = math.dist(man["position"], ball["position"])
-        return away > (dribble.LOST + 0.4 if self._feet and self._feet.stretched > 0.0 else dribble.LOST)
+        away, feet = math.dist(man["position"], ball["position"]), self._feet
+        if feet is None:
+            return away > dribble.LOST
+        if away > max(dribble.LOST, feet.far + dribble.MARGIN) + (0.4 if feet.stretched > 0.0 else 0.0):
+            return True
+        # A ball that rolls to another man's feet is not his because he was the last to push it.
+        return away > dribble.REACH + 0.3 and any(
+            p["team"] != man["team"] and math.dist(p["position"], ball["position"]) < min(0.8, away - 0.5) and not self.is_down(pid_)
+            for pid_, p in self.gsm.state.players.items())
 
     def pushed_too_far(self) -> bool:
         """Was his last touch much too long?"""
