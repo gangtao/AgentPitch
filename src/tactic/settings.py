@@ -23,6 +23,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "overlap": (0.55, 0.0, 1.0, "how high the full-backs go, and how often they overlap"),
     "cross": (0.5, 0.0, 1.2, "how readily wide players cross"),
     "serve": (1.0, 0.0, 4.0, "what a cross is worth against other passes"),
+    "flank": (0, -1, 1, "1: the attack goes outside and into the box for the cross, -1: wide men turn inside"),
     "commit": (0.8, 0.0, 1.0, "how many men join the attack"),
     "behind": (0.55, 0.0, 1.0, "how often forwards run in behind"),
     "mark": (0.55, 0.0, 1.0, "how far from his place a defender picks up a man"),
@@ -32,6 +33,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "look": (26.0, 4.0, 70.0, "ticks a man with room takes before he plays the ball"),
     "fear": (1.0, 0.3, 2.5, "how much a lost ball weighs when he passes"),
     "through": (0.0, -0.05, 0.12, "extra worth of a pass behind the last defender"),
+    "split": (0, -1, 1, "1: looks for the pass behind their last defender and for the man who starts there, -1: leaves it"),
     "toward": (0.0, -5.0, 5.0, "passes to the wing (+) or inside (-)"),
     "dribble": (1.0, 0.2, 4.0, "how readily he takes on a defender"),
     "inside": (0, -1, 1, "wide men with the ball: 1 cut inside, -1 go outside"),
@@ -39,6 +41,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "forward": (0.0, -0.25, 0.25, "stands further forward (+) or back (-) in attack"),
     "wider": (1.0, 0.4, 1.4, "stands wider or narrower than his place in attack"),
     "roam": (1.0, 0.4, 2.5, "how far from his place he looks for the ball"),
+    "free": (0, -1, 1, "1: goes where the ball is, on either side, -1: keeps his place"),
     "runner": (None, 0.0, 0.3, "from how far behind their last line he runs in behind; 0: never"),
     "lost": (15, -80, 80, "ticks after losing the ball: + everybody hunts it, - everybody back first"),
     "won": (0, -80, 80, "ticks after winning the ball: + quickly forward, - keep it first"),
@@ -100,7 +103,7 @@ TEAM = _all(
     Setting("possession", "Passing", "Keeping the ball", "What the ball is worth to the team when nothing is on.", {
         "take_risks": {"keep": 0.35}, "normal": {}, "keep_it": {"keep": 1.5}}),
     Setting("through_balls", "Passing", "Through balls", "Passes behind their last defender.", {
-        "rarely": {"through": -0.03}, "normal": {}, "often": {"through": 0.05}}),
+        "rarely": {"through": -0.05, "split": -1}, "normal": {}, "often": {"through": 0.06, "split": 1}}),
     Setting("attack_down", "Passing", "Side of the attack", "Where the attacks go.", {
         "left": {"left": 1.6}, "both_sides": {}, "right": {"left": -1.6}, "wings": {"toward": 3.0}, "middle": {"toward": -3.0}}),
     Setting("overload", "Passing", "Draw them to one side", "Short passes with many men on one side until the others have come over, then the long ball to the man who waits alone on the far wing.", {
@@ -109,7 +112,7 @@ TEAM = _all(
     Setting("runs_in_behind", "Final third", "Runs in behind", "How often the forwards start behind the last line.", {
         "rarely": {"behind": 0.15}, "normal": {}, "often": {"behind": 0.95}}),
     Setting("crossing", "Final third", "Crossing", "Crosses from the wings; early ones come before the goal line is reached.", {
-        "rarely": {"cross": 0.0, "serve": 0.25}, "normal": {}, "often": {"cross": 1.0, "serve": 2.0}, "early": {"cross": 1.0, "serve": 1.6, "early": 1}}),
+        "rarely": {"cross": 0.0, "serve": 0.25, "flank": -1}, "normal": {}, "often": {"cross": 1.0, "serve": 2.0, "flank": 1}, "early": {"cross": 1.0, "serve": 1.6, "early": 1, "flank": 1}}),
     Setting("dribbling", "Final third", "Dribbling", "How readily players take on an opponent.", {
         "less": {"dribble": 0.5}, "normal": {}, "more": {"dribble": 2.2}}),
     Setting("shooting", "Final third", "Patience in front of goal", "Work the ball into the box, or shoot at the first chance.", {
@@ -160,7 +163,7 @@ PLAYER = _all(
     Setting("runs_in_behind", "Movement", "Runs in behind", "Start behind the last defender. Midfielders and full-backs do it only when told to.", {
         "never": {"runner": 0.0}, "normal": {}, "often": {"behind": 0.95, "runner": 0.16}}),
     Setting("position", "Movement", "Freedom", "Stay where the formation puts him, or roam to find the ball.", {
-        "stay": {"roam": 0.6}, "normal": {}, "roam": {"roam": 1.8}}),
+        "stay": {"roam": 0.5, "free": -1}, "normal": {}, "roam": {"roam": 1.8, "free": 1}}),
     Setting("width", "Movement", "Width", "Stand further inside or on the touchline.", {
         "narrow": {"wider": 0.55}, "normal": {}, "wide": {"wider": 1.2}}),
     Setting("build_up", "Movement", "In the build-up", "A midfielder who drops between the two centre-backs when two or more press them: the centre-backs move apart and the full-backs go up.", {
