@@ -38,6 +38,7 @@ AUTO = []      # SLOTS, or the line-up found in the squad
 AIR = [0, 0.0, None]     # the last tick somebody had the ball; how he judges this one; where he means to meet it
 MEET = [-9, 0.0, (0.0, 0.0), 0.0, 1.0]     # the loose ball he goes for: last tick of that, when and where he meets it, how high it is then, how hard he runs
 COURSE = {"seen": -9}      # the run he is on: last tick of it, how he runs (m/s), until when he does not change his mind, since when he would like to, who had the ball
+UP = [-99]      # when they last played the ball back: then the line steps up
 PLAYED = [-99]      # when he last passed the ball
 PUSH = [0.0]      # how hard he starts, stops and turns at least, in metres a second every second: 0 he has time, ALL he has when it is his turn
 GOAL = [None, 0.0, 0.0]      # where he is going, and how that place itself moves (m/s): a place in the block goes with the block
@@ -3118,12 +3119,12 @@ def think(game_state, player_state):
             # offside. (Tracking data of real matches: 9 m off a ball 27 m from their goal, 16 m at 45, 23 at 62, 29 at 77; 3 m more or
             # less for a man with time and one under pressure.)
             free_ = max(0.0, min(1.0, (look_up - 2.0) / 5.0)) - 0.5
-            if their_ball and P[cid]["velocity"][0] * d > 0.12:
-                free_ = -0.5
+            if their_ball and P[cid]["velocity"][0] * d > 0.12 or cid is None and adv(path[-1]) > ba + 0.035:
+                free_ = -0.5        # he turns away, or it is on its way back: nobody can hurt them now
             # A new man on the ball has to look up first, and pressure is there and gone: they judge it over a second, not by the touch.
-            CALM[3] = CALM[3] + (0.3 if free_ < CALM[3] and free_ == -0.5 else 0.1) * (free_ - CALM[3])
+            CALM[3] = CALM[3] + (0.4 if free_ < CALM[3] and free_ == -0.5 else 0.1) * (free_ - CALM[3])
             free_ = CALM[3]
-            comes_down = min(ba, adv(path[-1])) if cid is None else min(ba, ball_next / W + 0.005)      # a ball in the air counts from where it lands
+            comes_down = adv(path[-1]) if cid is None else min(ba, ball_next / W + 0.005)      # a ball in the air counts from where it lands
             safe = max(4.0, 0.42 * comes_down * W - 1.3) + 5.5 * free_ * min(1.0, 2.5 * ba)
             if their_ball:
                 safe += 0.12 * (P[cid]["passing"] - 13.0) * (free_ + 0.5)       # how far and how well he can play it
@@ -3165,6 +3166,7 @@ def think(game_state, player_state):
                 # and nobody judges the line to the metre, some less than others
                 a = max(level - (0.075 if comes_fast else 0.045), min(level + 0.03, a)) + 0.04 * (luck - 0.5) * (0.4 + 0.7 * lapse + 0.04 * (13 - player_state["discipline"]))
                 home = at(a, y)
+        steps_up = False
         if line != "ST" and not thrown:
             # A pass takes a second, a line that has gone back 5 m does not come up again as quickly. So they do not answer every touch: up
             # they walk, back they go at a jog, and they run only when the ball is played behind them or somebody comes at them with it.
@@ -3172,13 +3174,17 @@ def think(game_state, player_state):
                 deep_ball = adv(path[-1]) * W < a * W + 8.0 if cid is None else (ba - a) * W < 18.0 and -P[cid]["velocity"][0] * d > 0.35
                 # The man on the ball turns round, or it is played back: one calls, and all go up, until somebody can look up again.
                 up_now = P[cid]["velocity"][0] * d > 0.12 if cid is not None else adv(path[-1]) > ba + 0.035
-                if back_line and up_now and ba > 0.25:
+                if up_now and cid is None:
+                    UP[0] = tick
+                # Whoever gets it back there has to take it and look up first: so long they go on.
+                steps_up = up_now = back_line and ba > 0.25 and (up_now or tick - UP[0] < 15)
+                if steps_up:
                     # from where they are now: nobody goes on running back while the ball goes away
                     stand_ = [adv(p["position"]) for q, p in mates + [(me_id, player_state)] if int(q.split("_")[-1]) < len(shape or S) and (shape or S)[int(q.split("_")[-1])][0] in ("CB", "FB", "WB")]
                     stand_ = min(ba - safe / W, sum(stand_) / len(stand_))
                     a, PLACE[0] = max(a, min(stand_ + 0.02, ba - safe / W)), max(PLACE[0], stand_)
                 early_ = free_ > 0.0 and (their_ball and -P[cid]["velocity"][0] * d > 0.12 or cid is None and adv(path[-1]) < ba - 0.03)
-                down_, up_ = (0.6 if deep_ball else 0.42 if early_ else 0.3) / W, (0.16 if back_line and up_now else 0.13 if back_line else 0.4) / W
+                down_, up_ = (0.6 if deep_ball else 0.42 if early_ else 0.3) / W, (0.35 if steps_up else 0.13 if back_line else 0.4) / W
                 a = max(PLACE[0] - down_, min(PLACE[0] + up_, a))
                 y = max(PLACE[1] - 0.4, min(PLACE[1] + 0.4, y))
             PLACE[0], PLACE[1], PLACE[2] = a, y, tick
@@ -3375,6 +3381,9 @@ def think(game_state, player_state):
             return homeward(max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
         if late > (1.5 if back_line else 3.0) and line != "ST":
             return homeward(max(hurry_, min(0.55, HURRY + 0.02 * late)))
+        if steps_up and late < -0.2 and not comes_fast:
+            PUSH[0] = max(PUSH[0], QUICKLY)
+            return go(at(a + 3.0 / W, home[1]), 0.5)       # up, all of them, until somebody can play it behind them again
         if back_line and late < -0.8 and ba > 0.25 and (P[cid]["velocity"][0] * d > 0.12 if cid is not None else adv(path[-1]) > ba + 0.035):
             return homeward(0.32)          # up, all of them
         if back_line and late < -2.0 and ba > 0.25 and (cid is None or P[cid]["velocity"][0] * d > -0.15):
