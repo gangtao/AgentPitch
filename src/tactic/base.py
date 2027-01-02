@@ -68,6 +68,7 @@ ATTACK = {"CB": (0.2, 0.32, 0.445, 0.53, 0.55), "DM": (0.26, 0.365, 0.475, 0.57,
 BACK = 0.015
 OWN_WAY = 0.45       # however undisciplined he is: so much of what the coach asks he does
 QUICKLY, ALL = 4.5, 99.0
+SPARE, EARLY, STOPS = 0.2, 0.35, 4.0       # seconds in hand with which he chooses where to meet a ball, seconds before it he wants to be there, how hard he brakes (m/s²)
 BRISK = 0.77       # a run short of a sprint: about 6.5 m a second. More only where it can still change something
 RUNS_BACK = 0.75       # how fast a midfielder at most runs who is still in front of the ball in our half
 WAITS = 5.0    # how much he minds going forward alone against a side that stands ready
@@ -1005,13 +1006,13 @@ def think(game_state, player_state):
         k = min(len(path) - 1, int(5.0 * max(0.0, t)))
         (x, y, z_), (x2, y2, z2) = path[k], path[min(len(path) - 1, k + 1)]
         k = min(1.0, max(0.0, 5.0 * t - k))
-        if seen_ < tick - 1 or t < 0.0 or dist((x + k * (x2 - x), y + k * (y2 - y)), spot) > 0.5 or arrives(player_state, spot, most) + wrong_ * min(1.0, t) > t + 0.15 or effort < 1.0 and near_opp(spot) < 5.0:
+        if seen_ < tick - 1 or t < 0.0 or dist((x + k * (x2 - x), y + k * (y2 - y)), spot) > 0.3 or arrives(player_state, spot, most) + wrong_ * min(1.0, t) > t + SPARE or effort < 1.0 and near_opp(spot) < 5.0:
             # Where he meets it he decides once, and again only if it flies another way, he would be too late or somebody else comes for it. (He is
             # told where it is every fifth of a second: between two of those places he works it out, or he would start for another one in each tick.)
             for effort in (1.0,) if contested() else (0.65, 1.0):      # a ball that others want too he takes as high as he can
                 t, spot, before = 0.0, None, None
                 for x, y, z in path:
-                    late = arrives(player_state, (x, y), effort * most) + wrong_ * min(1.0, t) - t - 0.1 if z <= high else 9.0
+                    late = arrives(player_state, (x, y), effort * most) + wrong_ * min(1.0, t) - t + SPARE if z <= high else 9.0
                     if late <= 0.0:
                         if before is not None:
                             k = before[0] / (before[0] - late) if before[0] < 9.0 else (before[3] - high) / (before[3] - z)
@@ -1036,17 +1037,20 @@ def think(game_state, player_state):
         pace = m / max(0.1, t)
         if m > 0.8:
             # He has to get going first: who sets out at the average speed he needs comes too late, and the ball rolls past him.
-            if pace >= most or arrives(player_state, spot, most, 0.3) > t - 0.05:
+            # And he wants to be there a moment before the ball: who runs across its way at full tilt has one chance, who waits on it has many.
+            needed = pace
+            if arrives(player_state, spot, most, 0.3) > t - EARLY:
                 pace = most
-            elif arrives(player_state, spot, pace, 0.3) > t - 0.05:
+            elif arrives(player_state, spot, pace, 0.3) > t - EARLY:
                 enough = most
                 for k in range(5):
                     half = 0.5 * (pace + enough)
-                    if arrives(player_state, spot, half, 0.3) > t - 0.05:
+                    if arrives(player_state, spot, half, 0.3) > t - EARLY:
                         pace = half
                     else:
                         enough = half
                 pace = enough
+            pace = max(needed, min(pace, (2.0 * STOPS * m) ** 0.5))
         return Move(dx=dx / m, dy=dy / m, speed=max(0.05, min(1.0, pace / most)), touch=touch)
 
     def on_its_way(p):
