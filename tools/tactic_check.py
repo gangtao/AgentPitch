@@ -65,7 +65,7 @@ TEAM_PROMISES = {
     "substitutions": ("early", "late", "first_change", "<"),
     "corners": ("near_post", "far_post", "corner_side", "<"),
     "corners/2": ("short", "penalty_spot", "corner_length", "<"),
-    "corner_defence": ("zonal", "man_to_man", "corner_marker", ">"),
+    "corner_defence": ("zonal", "man_to_man", "corner_guards", ">"),
 }
 # The same for one player: the place he plays and the measure for him alone.
 PLAYER_PROMISES = {
@@ -247,7 +247,7 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
         if running.get("corner", 0) < 0 and n + running["corner"] == 60:
             box = [p for p in others.values() if p[0] < 17 and abs(p[1] - H / 2) < 20]
             if box:
-                add("corner_marker", st.mean(min(_far(p, o) for o in mine.values()) for p in box))
+                add("corner_guards", sum(p[0] < 7 and abs(p[1] - H / 2) < 10 for p in mine.values()))
         if n % 5 or restart or n - since > 200:
             continue
         if him in men and ball[0] > 40:
