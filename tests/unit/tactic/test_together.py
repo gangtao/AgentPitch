@@ -153,3 +153,22 @@ def test_the_winger_comes_inside_and_plays_the_full_back_who_goes_round_him():
     stays, goes_with_him, sees_nothing = _round_the_winger(False), _round_the_winger(True), _round_the_winger(False, 5)
     assert stays[0] >= 7 and goes_with_him[0] <= stays[0] - 3 and sees_nothing[0] <= stays[0] - 3
     assert stays[1] > 3.0      # and that is where he has taken his man
+
+
+def _to_the_goal_line():
+    """Our left winger has the ball 20 m from the goal line, then goes down to it. Who is where before, and two seconds later?"""
+    ours = [(4, 34), (70, 12), (55, 26), (55, 42), (68, 58), (74, 26), (66, 34), (75, 42), (86, 7), (88, 33), (84, 54)]
+    theirs = [(101, 33), (90, 50), (91, 38), (91, 30), (88, 10), (82, 48), (82, 34), (82, 22), (70, 52), (62, 34), (70, 16)]
+    side = Attack(ours, theirs, 8, off_ball=17, anticipation=16)
+    side.play(30, frozen=("team_a_8",))
+    before = [side.at(i) for i in range(11)]
+    side.play(20, moving={"team_a_8": (0.5, 0.0), "team_b_4": (0.4, 0.0), "team_b_3": (0.25, 0.05), "team_b_2": (0.25, 0.0), "team_b_1": (0.25, -0.2)}, frozen=("team_a_8",))
+    return before, [side.at(i) for i in range(11)]
+
+
+def test_one_waits_at_the_edge_of_the_box_and_comes_for_the_ball_pulled_back():
+    before, after = _to_the_goal_line()
+    middle = [i for i in (5, 6, 7, 9, 10) if abs(before[i][1] - 34) < 10]
+    late = [i for i in middle if 84 < before[i][0] < 88.5 and after[i][0] > 90]
+    assert len(late) == 1, "he runs into the room the others have made, and only when it can be pulled back"
+    assert [i for i in middle if i not in late and 82 < after[i][0] < 88.5], "and another stays for what comes out of the box"

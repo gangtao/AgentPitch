@@ -3761,7 +3761,7 @@ def think(game_state, player_state):
         moment_ = 8.0 if near_opp(bp) < 3.0 else 20.0       # how long he has until it comes, in ticks
         line_ = max(off, ba) - 0.004
         jobs_ = []
-        for name, deep, across, worth in (("near post", 0.945, -3.4, 5.0), ("far post", 0.935, 5.6, 4.6 - 1.2 * pulled), ("spot", 0.89, 0.8, 3.6 + 1.2 * pulled), ("edge", 0.85, -5.0, 2.2 + 2.0 * pulled)):
+        for name, deep, across, worth in (("near post", 0.945, -3.4, 5.0), ("far post", 0.935, 5.6, 4.6 - 1.2 * pulled), ("spot", 0.89, 0.8, 3.6 + 1.2 * pulled), ("edge", 0.835, -5.0, 4.0 + 1.2 * pulled)):
             # where in this part of the box is nobody?
             t = max([at(deep - x, gy + far * (across + z)) for x in (0.0, 0.02) for z in (-2.0, 0.0, 2.0)], key=lambda t: min(5.0, near_opp(t)) - 0.4 * dist(t, at(deep, gy + far * across)))
             jobs_.append((worth + 0.3 * min(5.0, near_opp(t)), name, t))
@@ -3786,6 +3786,12 @@ def think(game_state, player_state):
                 now_ = inside if cid is None else own_ball and (T["early"] or near_opp(bp) < 4.0 or ba > 0.9 or tick - MEM[12] > 9 + 5 * k)
                 # He holds his run a few metres out, where he has a start on his marker, until it can be played.
                 wait = at(min(adv(t) - (0.07 if post else 0.04), line_), t[1] + (far * 3.0 if k == 1 else 0.0))
+                if name == "spot":
+                    # The one for the ball pulled back comes last. Those at the posts take the line of the defenders with them to the goal; he stays at the
+                    # edge of the box, where nobody looks at him, and runs into the room they leave when the ball gets to the goal line. Who reads the
+                    # game badly starts late.
+                    wait = at(0.84, gy + far * 2.0)
+                    now_ = now_ and (ba > 0.885 - 0.002 * (player_state.get("anticipation", player_state["skill"]) - 13) or inside and cid is None)
                 HASTE[0], MEM[26], MEM[28], MEM[5], PUSH[0] = 1.0, name, wait, 0, ALL
                 if now_:
                     t = t if inside and cid is None else at(min(adv(t), line_), t[1])
@@ -3870,7 +3876,7 @@ def think(game_state, player_state):
                 elif line == "AM":
                     spot = at(min(edge, 0.88 if wide_ball else 0.84), gy + far * 1.0)
                 else:
-                    spot = at(min(edge, 0.875) if ba > 0.84 and side * d * (bp[1] - cy) <= 0 else 0.81, gy + far * 5.0)
+                    spot = at(min(edge, 0.875) if ba > 0.84 and wide_ball and side * d * (bp[1] - cy) <= 0 else 0.81, gy + far * 5.0)
                 if spot is not None:
                     worth, t = best_of([spot, (spot[0], spot[1] + 4.0), (spot[0], spot[1] - 4.0), (spot[0] - 4.0 * d, spot[1])], spot, 0.12, 12.0)
                     could["arrive"] = (worth + 2.0, t)
