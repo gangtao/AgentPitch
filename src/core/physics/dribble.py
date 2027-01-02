@@ -184,7 +184,8 @@ def after_it(place: tuple[float, float], feet: Feet, man: tuple[float, float], r
                 return wants                # he is there
             k = pace / max(1e-6, math.hypot(*best)) if n > 2 else 1.0
             return best[0] * k, best[1] * k
-    return best
+    k = (pace + rolls + 1.0) / max(1e-6, math.hypot(*best))         # not at this pace: as fast as he can
+    return best[0] * k, best[1] * k
 
 
 def _shielded(gap: tuple[float, float], away: float, feet: Feet, how: Style) -> tuple[float, float] | None:
@@ -260,6 +261,7 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
         if max(turn, back) > ROUND:
             # A turn is made of short touches: the ball goes where he can be with it in a moment, and he brakes and comes round.
             stride = min(stride, CUTS)
+            slip = (0.3 * slip[0], 0.3 * slip[1])       # in full stride one pushes it too far, not in a turn
         if ahead < 0.1 or back > BACK:
             # It is beside him, behind him or will be: round his body, not through it.
             aside = math.copysign(max(BESIDE, min(0.6, abs(side))) if ahead < 0.1 else 0.3, side or aside)
