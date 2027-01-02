@@ -37,7 +37,7 @@ def _team(tid, bench=("GK", "DEF", "MID", "FWD")):
         bench=[_pc(f"{tid}_{5 + i}", r, number=20 + i) for i, r in enumerate(bench)])
 
 
-def _config(tmp_path, seed=3, bench=("GK", "DEF", "MID", "FWD"), minutes=1, **sim):
+def _config(tmp_path, seed=4, bench=("GK", "DEF", "MID", "FWD"), minutes=1, **sim):
     return MatchConfig(
         match=MatchParams(seed=seed, tick_rate=10, duration_minutes=minutes,
                           field_width=100.0, field_height=60.0, match_id="subs"),
@@ -56,7 +56,7 @@ def _play(cfg, code=BASELINE):
 def played(tmp_path_factory):
     """One finished match shared by the read-only assertions."""
     # A seed with a dead ball late enough: with the wrong one nobody gets the chance to change.
-    return _play(_config(tmp_path_factory.mktemp("subs"), minutes=3, seed=4))
+    return _play(_config(tmp_path_factory.mktemp("subs"), minutes=3))
 
 
 def _subs(events):
