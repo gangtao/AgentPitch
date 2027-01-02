@@ -970,7 +970,7 @@ def think(game_state, player_state):
 
     def play(o):
         wall_ = round_him(o[2]) if T["forward"] > -0.05 else None
-        if wall_ is not None and dice(940) < duet * (0.15 + 0.035 * player_state["off_ball"]):
+        if wall_ is not None and dice(940) < duet * (0.05 + 0.033 * player_state["off_ball"]):
             MEM[23], MEM[5], ROUND[0], ROUND[1] = tick + 24, 0, wall_[1], wall_[2]      # give and go: past his man while that one looks after the ball
         if o[4] is not None:
             return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
@@ -4027,6 +4027,8 @@ def think(game_state, player_state):
                 t = at(off + 0.08, y_)
                 able = head_up * max(0.0, min(1.0, (gap - 1.0) / 6.0)) * (0.1 + 0.012 * (P[man]["passing"] if man in P else 12.0))
                 worth = able * (0.6 + 0.73 * eye) * (80.0 * max(0.0, value(t) - value(hub)) + 4.0) * (0.4 + 1.1 * T["behind"]) - 1.8 - tired - 8.0 * (1.0 - fresh) ** 0.7
+                if tick - PLAYED[0] < 10:
+                    worth -= 2.0        # he has just played it: first he sees whether the other can play it at all
                 for q, p in mates:
                     if p["velocity"][0] * d > 0.4 and adv(p["position"]) > off - 0.14:
                         worth -= 3.0        # somebody is on his way already
