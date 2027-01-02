@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from src.foundation.action import Pass
+from src.foundation.action import Pass, Shoot
 from tests.unit.tactic.test_division import THEIRS, Side, attack
 
 
@@ -86,13 +86,13 @@ def test_the_ball_is_lost_and_everybody_gets_back():
 
 
 def _plays(side: Side, pid: str, ticks: int) -> tuple | None:
-    """Where he passes the ball to, and from where; he takes it with him until then."""
+    """Where he passes the ball to (None: he shoots), and from where; he takes it with him until then."""
     passed, decide = [], side.scopes[pid]["decide"]
 
     def watched(state, player, history):
         act = decide(state, player, history)
-        if isinstance(act, Pass):
-            passed.append((act.target_pos, player["position"]))
+        if isinstance(act, (Pass, Shoot)):
+            passed.append((getattr(act, "target_pos", None), player["position"]))
         return act
     side.scopes[pid]["decide"] = watched
     for _ in range(ticks):
@@ -143,6 +143,28 @@ def test_the_pass_behind_their_line():
             for i, across in zip((1, 2, 3, 4), (54, 44, 26, 14), strict=True):
                 side.P[f"team_b_{i}"]["position"] = (80.0, across)
             played = _plays(side, "team_a_6", 25)
-            found += played is not None and played[0][0] > 80.5
+            found += played is not None and played[0] is not None and played[0][0] > 80.5
         return found
     assert behind("often") > behind("rarely")
+
+
+def test_shots_from_distance():
+    """He has the ball in front of their box and somebody to play it to: how often does he try it himself, from a few places?"""
+    def shots(told):
+        found = 0
+        for spot in ((80, 28), (82, 40), (79, 34), (81, 33)):
+            side = attack(ball=7, moved={7: spot, 9: (88, 30)}, tactic=f"formation: 4-3-3\nteam: {{long_shots: {told}}}")
+            for i in range(1, 8):
+                side.P[f"team_b_{i}"]["position"] = (90.0 if i < 5 else 76.0, side.P[f"team_b_{i}"]["position"][1])
+            played = _plays(side, "team_a_7", 25)
+            found += played is not None and played[0] is None
+        return found
+    assert shots("often") >= shots("rarely") + 2
+
+
+def test_a_striker_who_is_told_to_press_goes_to_their_centre_back():
+    def away(told):
+        side = Side(carrier=2, tactic=f"formation: 4-3-3\nplayers: {{ST: {{pressing: {told}}}}}")
+        side.play(60)
+        return math.dist(side.P["team_a_9"]["position"], side.P["team_b_2"]["position"])
+    assert away("more") < 3.0 < 8.0 < away("less")

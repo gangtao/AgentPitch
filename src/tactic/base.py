@@ -2468,7 +2468,9 @@ def think(game_state, player_state):
                 need *= max(0.4, min(1.4, T["shoot"] / 0.014)) ** 0.8       # who is told to shoot tries it from there as well
             need *= CHOOSY * (1.0 + (0.5 if outside else 0.2) * block)      # with all of them in the way there will be a better chance
             if outside and T["long"] < 0.7:
-                need *= 1.0 + 1.5 * (0.7 - T["long"])        # he was told not to
+                need *= 1.0 + 1.5 * (0.7 - T["long"]) + 4.0 * max(0.0, 0.4 - T["long"])        # he was told not to
+            if outside and T["long"] > 1.2:
+                need *= 1.0 - 0.8 * min(0.5, T["long"] - 1.2)        # he was told to try it
             need = max(need, 0.029 - 0.013 * T["long"])     # however fond of it he is: nobody shoots from the halfway line
             if r > 22.0:
                 need *= 1.0 + 0.04 * (r - 22.0)      # from there one in fifty goes in
@@ -2914,7 +2916,7 @@ def think(game_state, player_state):
             s -= 0.4 * max([8.0 - dist(m, t) for q, m in rest] + [0.0])        # nor where one of his own stands
             if s > bs:
                 best, bs = t, s
-        could["outlet"] = (bs + 3.0 * T["behind"] + (1.5 if T["won"] > 0 else 0.0) - (5.0 if higher else 0.0), best)       # one is enough
+        could["outlet"] = (bs + 3.0 * T["behind"] + (1.5 if T["won"] > 0 else 0.0) - (5.0 if higher else 0.0) - 12.0 * max(0.0, T["press"] - 0.5), best)       # one is enough, and who is told to press does not wait up there
         for o in opps:
             # The man they would turn to: their holding midfielder first, the next centre-back only for a side that presses.
             t, v = o["position"], o["velocity"]
@@ -3102,7 +3104,7 @@ def think(game_state, player_state):
             if dist(there_, cp) < (10.0 if T["lost"] >= 0 else 6.0) and adv(there_) < adv(cp) + 0.03 and (rank == 0 or covers and T["lost"] >= 0):
                 engage = 1.0
         in_box = ba < 0.165 and abs(cp[1] - gy) < 20
-        if line == "ST" and not (chase and mine < hunting_from) and (rank >= max(2, T["hunters"]) or kicker is not None or mine > 14.0 or adv(cp) > engage or adv(pos) > ba + 0.04):
+        if line == "ST" and not (chase and mine < hunting_from) and (rank >= max(2, T["hunters"]) or kicker is not None or mine > 14.0 + 14.0 * max(0.0, T["press"] - 0.6) or adv(cp) > engage or adv(pos) > ba + 0.04):
             return forward_waits(cp)
         # He has turned his back on us: he sees nobody, and cannot go past anybody. Whoever is next to him goes up to him, wherever it is.
         turned_ = their_ball and P[cid]["velocity"][0] * d > 0.1 and rank == 0 and mine < 8.0 and line != "ST" and adv(pos) < adv(cp) + 0.01
