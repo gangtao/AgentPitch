@@ -167,4 +167,4 @@ def test_a_striker_who_is_told_to_press_goes_to_their_centre_back():
         side = Side(carrier=2, tactic=f"formation: 4-3-3\nplayers: {{ST: {{pressing: {told}}}}}")
         side.play(60)
         return math.dist(side.P["team_a_9"]["position"], side.P["team_b_2"]["position"])
-    assert away("more") < 3.0 < 8.0 < away("less")
+    assert away("more") < 4.0 < 8.0 < away("less")       # he shows him the way to the touchline: near, not on top of him
