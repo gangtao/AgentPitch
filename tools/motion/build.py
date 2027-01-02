@@ -12,19 +12,18 @@ from pathlib import Path
 
 import numpy as np
 from bones import COLUMNS, SHIN, THIGH, Take, read_gf, retarget
-from cmu import kicks
-from cycles import ROWS, loop, strides, take_of
+from cmu import RUNS, STORE, kicks
+from cycles import ROWS, loop, mirror, strides, take_of
 
 # Steady movement: which way, metres a second it stands for, the take, the speed looked for in it, how many strides are mixed, and
 # whether left and right are made alike.
 CYCLES = [("ahead", 0.6, "Neutral", "FW", 0.6, 4, False), ("ahead", 0.9, "Neutral", "FW", 0.9, 5, False), ("ahead", 2.0, "Rushed", "FW", 2.05, 5, True),
-          ("ahead", 2.3, "Neutral", "FR", 1.8, 3, True), ("ahead", 2.8, "Rushed", "FR", 2.72, 3, True), ("ahead", 3.4, "Rushed", "FR", 3.37, 1, True),
           ("back", 0.65, "Neutral", "BW", 0.68, 5, False), ("back", 1.1, "Neutral", "BR", 1.05, 5, False), ("back", 1.9, "Rushed", "BR", 1.85, 4, True),
           ("side", 0.6, "Neutral", "SW", 0.6, 4, False), ("side", 1.2, "Neutral", "SR", 1.2, 4, False), ("side", 2.1, "Rushed", "SR", 2.1, 2, False)]
 # In a hurry he runs bent forward with his arms thrown about. Trunk and arms of those strides are mostly the calm man's.
-CALM = {"ahead 2.0": ("ahead 0.9", 0.5), "ahead 2.8": ("ahead 2.3", 0.75), "ahead 3.4": ("ahead 2.3", 0.6)}
-RUNS = [(5.2, "templates/walkD000"), (7.2, "templates/sprintD000")]        # faster than 100STYLE goes: trunk and arms of these
-MIRRORED = [k for k in ("pelvis", "tilt", "twist", "roll")] + [f"{k}{s}" for s in "LR" for k in ("right", "swivel", "open", "uy", "fy")]
+CALM = {"ahead 2.0": ("ahead 0.9", 0.5)}
+
+LEAN = 0.19          # how far forward, on average, a man runs who is not setting off
 
 
 # Played when the recording has a ball struck, so that the touch falls on that moment.
@@ -36,12 +35,6 @@ def rounded(rows: np.ndarray, wide: float) -> np.ndarray:
     k = np.arange(-4, 5)
     w = np.exp(-0.5 * (k / wide) ** 2)
     return sum(a * np.roll(rows, int(i), 0) for a, i in zip(w / w.sum(), k))
-
-
-def mirror(rows: np.ndarray) -> np.ndarray:
-    """The same movement with left and right exchanged."""
-    order = [COLUMNS.index(c[:-1] + {"L": "R", "R": "L"}[c[-1]] if c[-1] in "LR" else c) for c in COLUMNS]
-    return rows[:, order] * np.array([-1 if c in MIRRORED else 1 for c in COLUMNS])
 
 
 def cut(folder: Path) -> dict[str, np.ndarray]:
@@ -166,9 +159,9 @@ def main() -> None:
     store = here / "cycles.npz"
     if len(sys.argv) > 1:
         np.savez_compressed(store, **{k: v.astype(np.float32) if v.dtype.kind == "f" else v for k, v in cut(Path(sys.argv[1])).items()})
-    kept = np.load(store)
+    kept = {**np.load(store), **np.load(STORE)}
     cycles, drawn = [], []
-    for way, name, *_ in CYCLES:
+    for way, name in [c[:2] for c in CYCLES if c[0] == "ahead"] + [("ahead", r[0]) for r in RUNS] + [c[:2] for c in CYCLES if c[0] != "ahead"]:
         key, on = f"{way} {name}", kept[f"{way} {name} on"]
         cycles.append({"way": way, "speed": name, "long": round(float(kept[key + " long"]), 3), "on": ["".join(str(int(v)) for v in on[:, i]) for i in (0, 1)]})
         rows = kept[key][:, :len(COLUMNS)].copy()
@@ -178,15 +171,11 @@ def main() -> None:
             rows[:, upper] = (1 - much) * rows[:, upper] + much * kept[other][:, upper]
         # He bends forward by up to 30 degrees in the small room; a footballer runs more upright. The movement of the trunk stays.
         lean = rows[:, COLUMNS.index("lean")]
-        lean -= 0.65 * max(0.0, lean.mean() - (0.13 if name > 2.2 else 0.08))
+        if f"ahead {name}" not in {f"{way} {r[0]}" for r in RUNS}:
+            lean -= 0.65 * max(0.0, lean.mean() - 0.08)
+        else:
+            lean -= max(0.0, lean.mean() - LEAN)
         drawn.append(rounded(rows, 0.6))
-    for speed, name in RUNS:
-        take = read_gf(folder / f"{name}.anim")
-        rows = retarget(take, facing(take))
-        step = np.stack([np.interp(np.linspace(0, len(rows) - 1, ROWS // 2 + 1)[:-1], np.arange(len(rows)), c) for c in rows.T], 1)
-        # His left foot has been down for 0.14 of a stride when such a clip begins.
-        drawn.append(rounded(np.roll(np.concatenate([step, mirror(step)]), round(0.14 * ROWS), 0), 1.3))
-        cycles.append({"way": "ahead", "speed": speed, "long": 0, "on": ["", ""]})
     out.write_text("// Written by tools/motion/build.py. Movement from Gameplay Football (public domain) and from 100STYLE by Ian Mason, Sebastian Starke and\n// Taku Komura (CC BY 4.0, changed); sources and changes: tools/motion/clips/SOURCES.md.\n// The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.\nwindow.Clips3D = "
                    + json.dumps(pack(takes, cycles, drawn), separators=(",", ":")) + ";\n")
     print(len(takes), "clips,", out.stat().st_size, "bytes")

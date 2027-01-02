@@ -710,9 +710,13 @@ window.Motion3D = (function () {
     const down = (cycle, p, mirror, i) => { const q = p + (mirror ? 0.5 : 0); return cycle.on[mirror ? 1 - i : i][Math.round((q - Math.floor(q)) * many) % many] === "1" ? 1 : 0; };
     const air = (cycle, p, mirror, i) => { const q = p + (mirror ? 0.5 : 0); return cycle.air[mirror ? 1 - i : i][Math.round((q - Math.floor(q)) * many) % many]; };
     // The strides that somebody's movement lies between, with their weights: `way` is where he goes, against where he faces.
-    const RUNS = [3.4, 4.8];                // from here on his legs are those of the tables, no stride was recorded at such a speed
+    // The fastest stride that was recorded. A sprint is the same one, longer and quicker; see also SPRINT. Sideways and backwards nobody
+    // was recorded as fast as that: there his legs are those of the tables, more and more between these speeds.
+    const FASTEST_ = 5.0, RUNS = [3.4, 4.8], tabled = (speed, way) => clamp((speed - RUNS[0]) / (RUNS[1] - RUNS[0]), 0, 1) * ease((Math.abs(way) - 0.5) / 0.5);
+    // By how much a man at a run goes past where he faces with the same strides, only slanting: he makes no side steps for that.
+    const slants = (speed) => 0.5 * ease((speed - 2.2) / 1.6);
     function among(speed, way) {
-      const a = Math.abs(way) / (Math.PI / 2), list = [], sides = a < 1 ? [["ahead", 1 - a], ["side", a]] : [["side", 2 - a], ["back", a - 1]];
+      const free = slants(speed), a = Math.max(0, Math.abs(way) - free) / (Math.PI / 2 - (Math.abs(way) < Math.PI / 2 ? free : 0)), list = [], sides = a < 1 ? [["ahead", 1 - a], ["side", a]] : [["side", 2 - a], ["back", a - 1]];
       for (const [name, much] of sides) {
         if (much < 0.02) continue;
         const c = cycles[name]; let n = 0;
@@ -724,17 +728,17 @@ window.Motion3D = (function () {
       return list;
     }
     // Slower or faster than was recorded he goes partly with the length of his steps and partly with their number.
-    const longer = (speed, c) => clamp(Math.min(speed, RUNS[0]) / c.speed, 0.15, 1.8) ** 0.6;
+    const longer = (speed, c) => (c.speed >= FASTEST_ && speed > FASTEST_ ? (speed / FASTEST_) ** 0.43 : clamp((c.way === "ahead" ? speed : Math.min(speed, RUNS[0])) / c.speed, 0.15, 1.8) ** 0.6);
     // Metres with both feet.
     function long(speed, way = 0) {
       let sum = 0;
-      const runs = clamp((speed - RUNS[0]) / (RUNS[1] - RUNS[0]), 0, 1);
-      for (const [c, w] of among(Math.min(speed, RUNS[0]), way)) sum += w * c.long * longer(speed, c);
+      const runs = tabled(speed, way);
+      for (const [c, w] of among(speed, way)) sum += w * c.long * longer(speed, c);
       return Math.max(0.3, runs ? mix(sum, stride(speed, way), runs) : sum);
     }
     // The middle of what the arms do in a stride.
     for (const way in cycles) for (const c of cycles[way]) c.mean = [false, true].map((mirror) => { const sum = new Float64Array(TRUNKS.length + 2 * (LEGS.length + ARMS_.length)); for (let i = 0; i < 16; i++) turn_(c, i / 16, mirror, sum, 1 / 16); return sum; });
-    return { changes: clips.filter((c) => !c.act), shots: clips.filter((c) => c.act === "shot" && !c.real), kicks: clips.filter((c) => c.real), plays: Object.fromEntries(["tap", "pass", "trap", "tackle"].map((kind) => [kind, clips.filter((c) => c.act === kind)])), firms, gone, among, turn: turn_, calm: cycles.ahead[1], down, air, airs, long, longer, RUNS, row, stands, faces, wide: TRUNKS.length + 2 * (LEGS.length + ARMS_.length), legs: TRUNKS.length, arms: TRUNKS.length + 2 * LEGS.length };
+    return { changes: clips.filter((c) => !c.act), shots: clips.filter((c) => c.act === "shot" && !c.real), kicks: clips.filter((c) => c.real), plays: Object.fromEntries(["tap", "pass", "trap", "tackle"].map((kind) => [kind, clips.filter((c) => c.act === kind)])), firms, gone, among, turn: turn_, calm: cycles.ahead[1], down, air, airs, long, longer, RUNS, slants, tabled, row, stands, faces, wide: TRUNKS.length + 2 * (LEGS.length + ARMS_.length), legs: TRUNKS.length, arms: TRUNKS.length + 2 * LEGS.length };
   }
 
   // ── Recording → poses ────────────────────────────────────────────
@@ -2285,7 +2289,7 @@ window.Motion3D = (function () {
 
     // The clip's pose in place of the one from the tables. What the man does on top of moving is laid over it afterwards.
     // The ankles of those who were recorded are higher over the grass than ours are.
-    const LOWER = 0.022;
+    const LOWER = 0.022, SPRINT = [0.08, 0.12, 0.03], bump = (x) => Math.exp(-x * x);
     const mixed = moves ? new Float64Array(moves.wide) : null, calm_ = moves ? new Float64Array(moves.wide) : null, ahead_ = moves ? new Float64Array(moves.wide) : null;
     function underneath(st, out, v, way, less, moved, drives, stepping, far, before_, settles_) {
       const take = st.take;
@@ -2300,17 +2304,19 @@ window.Motion3D = (function () {
       if (w < 0.01) { if (st.join) st.join.fresh = true; return; }
       let on;
       // How much of his legs comes from the tables: no stride was recorded at a run that fast.
-      const runs = take ? 0 : clamp((stepping - moves.RUNS[0]) / (moves.RUNS[1] - moves.RUNS[0]), 0, 1), list = take ? null : moves.among(stepping, way);
+      const runs = take ? 0 : moves.tabled(stepping, way), list = take ? null : moves.among(stepping, way);
       // His steps are longer or shorter than the recorded ones, and shorter when he stops or is on his guard.
       const usual = take ? 1 : st.gait.step * (1 - SHORT * st.low - CHOPS * st.brake) * far;
       // A foot that is about to be lifted does not come down any more.
       let wider = 0, down = [0, 0], real_ = 0, air = [0, 0];
-      if (!take) for (const [c, much, mirror] of list) if (c.long) { wider += much * moves.longer(stepping, c); real_ += much; for (const i of [0, 1]) { down[i] += much * Math.min(moves.down(c, st.phase, mirror, i), st.feet[i].on ? 1 : moves.down(c, st.phase + 0.08, mirror, i)); air[i] += much * swung(moves.air(c, st.phase, mirror, i), stepping, 0.4); } }
+      if (!take) for (const [c, much, mirror] of list) if (c.long) { wider += much * moves.longer(stepping, c); real_ += much; for (const i of [0, 1]) { down[i] += much * Math.min(moves.down(c, st.phase, mirror, i), moves.down(c, st.phase + (st.feet[i].on ? 0.055 * clamp((stepping - 5) / 3, 0, 1) : 0.08), mirror, i)); air[i] += much * swung(moves.air(c, st.phase, mirror, i), stepping, 0.4); } }
       // Hardly moving, his feet stand under his hips and not on one line.
       const apart = take ? 0 : 0.055 * clamp((1.3 - v) / 0.8, 0, 1) * (1 - Math.abs(Math.sin(way))) + 0.05 * settles_;
       const wide = take ? 1 : real_ ? usual * wider / real_ : usual;
       const loose = take ? 0 : clamp((2.35 + 0.55 * st.gait.elbow * -1 - v) / 0.6, 0, 1) * clamp((v - 0.9) / 0.5, 0, 1) * clamp(Math.cos(way) * 1.5, 0, 1);
-      const swings_ = take ? 1 : clamp(1 + 0.7 * st.gait.arms - 0.25 * (st.gait.rolls < -0.4 ? 1 : 0), 0.35, 1.6);
+      const sprint = take ? 0 : clamp((stepping - 4.6) / 3.4, 0, 1.2) * (1 - runs) * Math.max(0, Math.cos(way));
+      const slant = take ? 0 : clamp(way, -moves.slants(stepping), moves.slants(stepping)) * (Math.abs(way) < Math.PI / 2 ? 1 : 0);
+      const swings_ = take ? 1 : clamp(1 + 0.7 * st.gait.arms - 0.25 * (st.gait.rolls < -0.4 ? 1 : 0), 0.35, 1.6) + 0.25 * sprint;
       // The pose `later` seconds from now.
       const posed = (later, to) => {
         to.fill(0);
@@ -2325,10 +2331,17 @@ window.Motion3D = (function () {
         if (loose > 0.01) { calm_.fill(0); moves.turn(moves.calm, st.phase + later * v / paced(stepping, way), false, calm_, 1); for (let k = moves.arms; k < moves.wide; k++) to[k] = mix(to[k], calm_[k], loose); }
         // And one swings them more than another one.
         if (swings_ !== 1) for (let k = moves.arms; k < moves.wide; k++) { let mean = 0; for (const [c, much, mirror] of list) mean += much * c.mean[mirror ? 1 : 0][k]; to[k] = mean + swings_ * (to[k] - mean); }
+        // The faster, the higher the heel comes up behind him and the knee in front.
+        if (sprint > 0) for (const i of [0, 1]) {
+          const q = st.phase + later * v / paced(stepping, way) + 0.5 * i, u = q - Math.floor(q), a = moves.legs + 6 * i;
+          to[a] += SPRINT[0] * sprint * bump((u - 0.72) / 0.13); to[a + 2] -= sprint * (SPRINT[1] * bump((u - 0.66) / 0.13) + SPRINT[2] * bump((u - 0.42) / 0.1));
+        }
         for (const k of [0, 6]) { to[moves.legs + k] *= wide; to[moves.legs + k + 1] = to[moves.legs + k + 1] * Math.min(1.3, wide) + (k ? apart : -apart); }
+        if (slant) for (const k of [0, 6]) { const a = moves.legs + k; to[a + 1] += to[a] * Math.sin(slant); to[a] *= Math.cos(slant); }
         return to;
       };
       posed(0, mixed);
+      st.strides = !take && v > 3.4 && runs < 0.5;
       // The foot he stands on when a clip begins stays down if the clip has it down a moment later.
       const soon = take && take.u * take.long < 0.08 ? 0.08 / take.long : 0;
       on = [0, 1].map((i) => (take ? moves.stands(take.clip, take.u, take.mirror, i) || (soon > 0 && st.feet[i].on && moves.stands(take.clip, soon, take.mirror, i)) : runs > 0.5 ? moved.on[i] : down[i] > 0.5 * real_));
@@ -2890,7 +2903,7 @@ window.Motion3D = (function () {
       if (!st.flow || st.jumped) st.flow = follower(JOINTS);
       const seconds = st.passed / rate;
       let n = flows(st.flow, 0, out, FLOW, seconds, st.force);
-      for (let i = 0; i < 2; i++) n = flows(st.flow, n, out.legs[i], st.take && st.take.at ? LEG_SWINGS : LEG_FLOW, seconds, 1);
+      for (let i = 0; i < 2; i++) n = flows(st.flow, n, out.legs[i], (st.take && st.take.at) || st.strides ? LEG_SWINGS : LEG_FLOW, seconds, 1);
       if (!moves) for (let i = 0; i < 2; i++) n = flows(st.flow, n, out.arms[i], ARM_FLOW, seconds, 1);
       st.flow.fresh = false;
     }
@@ -2926,7 +2939,7 @@ window.Motion3D = (function () {
       g.runs.fresh = false;
     }
     function plant(st, out, x, y, size) {
-      const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate, free = st.take && st.take.at ? 2.2 : 1;
+      const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate, free = (st.take && st.take.at) || st.strides ? 2.2 : 1;
       st.more = out.base ? [x - out.base[0], y - out.base[1]] : null;
       const sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
       const bend = 0.45 * (out.lean || 0) + (out.bow || 0), tilt = out.tilt || 0, turn = out.pelvis || 0, base = (out.lift || 0) / size + 0.1 / size * Math.abs(ss);

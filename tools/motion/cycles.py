@@ -11,6 +11,7 @@ from bones import BVH_NAMES, COLUMNS, LEG, SHIN, THIGH, Take, read_bvh, retarget
 
 ROWS = 32                                        # pictures of a stride that are kept
 SIZE = (THIGH + SHIN) / 0.870                    # our legs against his
+MIRRORED = [k for k in ("pelvis", "tilt", "twist", "roll")] + [f"{k}{s}" for s in "LR" for k in ("right", "swivel", "open", "uy", "fy")]
 NAMES = {**BVH_NAMES, "toeL": "LeftToe", "toeR": "RightToe"}
 
 
@@ -26,6 +27,12 @@ def soft(v: np.ndarray, wide: float) -> np.ndarray:
     k = np.exp(-0.5 * (np.arange(-int(3 * wide), int(3 * wide) + 1) / wide) ** 2)
     pad = len(k) // 2
     return np.convolve(np.pad(v, pad, mode="edge"), k / k.sum(), "valid")
+
+
+def mirror(rows: np.ndarray) -> np.ndarray:
+    """The same movement with left and right exchanged."""
+    order = [COLUMNS.index(c[:-1] + {"L": "R", "R": "L"}[c[-1]] if c[-1] in "LR" else c) for c in COLUMNS]
+    return rows[:, order] * np.array([-1 if c in MIRRORED else 1 for c in COLUMNS])
 
 
 def standing(take: Take) -> np.ndarray:
@@ -63,11 +70,11 @@ class Stride:
     on: np.ndarray | None = None
 
 
-def strides(take: Take, straight: float | None) -> list[Stride]:
+def strides(take: Take, straight: float | None, size: float = SIZE) -> list[Stride]:
     """All strides of a take. `straight`: 0 when he faces the way he goes, pi backwards, None as he faces."""
     on = standing(take)
     lands = np.flatnonzero(~on[:-1, 0] & on[1:, 0]) + 1
-    place = take.at["pelvis"][:, :2] * SIZE
+    place = take.at["pelvis"][:, :2] * size
     out = []
     for a, b in zip(lands[:-1], lands[1:]):
         n = b - a
@@ -106,4 +113,4 @@ def loop(strides_: list[Stride]) -> tuple[np.ndarray, np.ndarray, float]:
     return np.mean(all_rows, 0), np.mean(all_on, 0) > 0.5, float(np.mean([s.long for s in strides_]))
 
 
-__all__ = ["COLUMNS", "LEG", "ROWS", "Stride", "loop", "strides", "take_of"]
+__all__ = ["COLUMNS", "LEG", "ROWS", "Stride", "loop", "mirror", "strides", "take_of"]
