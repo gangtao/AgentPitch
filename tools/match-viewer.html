@@ -8082,7 +8082,7 @@ window.Pitch3D = (function () {
   const DEFAULT_PRESET = "tv";
   // How tall a man is in the television picture, as a share of its height: with long passes on, in midfield, near a goal. At the 2014
   // World Cup it was some 9 %, mostly 7 to 11 %: worked out from the lenses and the place of the main camera in Theiner et al., arXiv 2110.11107.
-  const LEAD = 0.5, QUICK = 3, HOLD = 0.82, WAITS = 3, EDGES = 5, SOON = [1, 1, 1, 0.9], REACH = 30;
+  const LEAD = 0.5, QUICK = 3, HOLD = 0.82, WAITS = 3, EDGES = 5, SOON = [1, 1, 1, 0.9], REACH = 30, KICK_OFF = 24;
   const TALL = { far: 0.063, usual: 0.11, near: 0.135 };
 
   // How good the picture is, best first: how many of the canvas's points are drawn, and whether shadows and crowd are
@@ -8260,6 +8260,8 @@ window.Pitch3D = (function () {
       }
       take(goal[0] - Math.sign(goal[0] - width / 2) * (4.5 - 2.5 * knows), box);
       soon.forEach((x, n) => take(Math.max(0, Math.min(width, x)), SOON[n]));
+      // Kick-off: both teams are to be seen, one on either side of the line.
+      if (Math.hypot(ball.x - width / 2, ball.y - height / 2) < 0.6 && Math.hypot(vx, vy) < 1) for (const to of [-KICK_OFF, KICK_OFF]) { low = Math.min(low, width / 2 + to * scale); high = Math.max(high, width / 2 + to * scale); }
       const tall = (share) => share * h / BODY, fits = w / (high - low + 2 * edges), usual = TALL.usual - 0.022 * (1 - knows);
       // A narrow picture shows more metres and smaller men.
       const least = Math.min(tall(TALL.far - 0.004 * (1 - knows)), w / 26), most = Math.min(tall(usual + (TALL.near - usual) * Math.max(box, scene.setPiece && far < 45 ? 0.8 : 0)), w / 17);
