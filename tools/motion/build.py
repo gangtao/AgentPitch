@@ -187,7 +187,7 @@ def main() -> None:
         # His left foot has been down for 0.14 of a stride when such a clip begins.
         drawn.append(rounded(np.roll(np.concatenate([step, mirror(step)]), round(0.14 * ROWS), 0), 1.3))
         cycles.append({"way": "ahead", "speed": speed, "long": 0, "on": ["", ""]})
-    out.write_text("// Written by tools/motion/build.py. Movement from Gameplay Football (public domain) and from 100STYLE by Ian Mason, Sebastian Starke and\n// Taku Komura (CC BY 4.0, changed); sources and changes: tools/motion/clips/SOURCES.md.\nwindow.Clips3D = "
+    out.write_text("// Written by tools/motion/build.py. Movement from Gameplay Football (public domain) and from 100STYLE by Ian Mason, Sebastian Starke and\n// Taku Komura (CC BY 4.0, changed); sources and changes: tools/motion/clips/SOURCES.md.\n// The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.\nwindow.Clips3D = "
                    + json.dumps(pack(takes, cycles, drawn), separators=(",", ":")) + ";\n")
     print(len(takes), "clips,", out.stat().st_size, "bytes")
 
