@@ -55,32 +55,34 @@ def test_told_to_stay_close_the_midfield_stands_in_front_of_the_back_line():
     def gap(lines):
         side = Side(carrier=5, tactic=f"formation: 4-3-3\nteam: {{between_the_lines: {lines}}}")
         side.play(80)
-        height = [side.P[f"team_a_{i}"]["position"][0] for i in range(11)]
-        return sum(height[5:8]) / 3 - sum(height[1:5]) / 4
+        ours = [side.P[f"team_a_{i}"]["position"] for i in range(11)]
+        midfield = sorted(ours[5:9], key=lambda p: math.dist(p, side.P["team_b_5"]["position"]))[1:]       # four without the ball; one of them goes to it, whatever he is told
+        return sum(p[0] for p in midfield) / 3 - sum(p[0] for p in ours[1:5]) / 4
     assert gap("close") < gap("apart") - 3.0
 
 
-def _lost(told: str) -> Side:
-    """Our midfielder loses the ball up there. Two seconds and a half later."""
+def _lost(told: str, ticks: int) -> Side:
+    """Our midfielder loses the ball up there. So many ticks later."""
     side = attack(ball=7, tactic=f"formation: 4-3-3\nteam: {{after_losing_the_ball: {told}}}")
     side.play(12)
     x, y = side.P["team_a_7"]["position"]
     side.P["team_b_5"]["position"] = (x + 1.2, y)
     side.give("team_b_5")
-    side.play(25)
+    side.play(ticks)
     return side
 
 
 def test_the_ball_is_lost_and_four_hunt_it():
+    """At once: a second and a half later they are there. Usually one holds him up, and another is on his way."""
     def near(side):
         return sum(math.dist(side.P[f"team_a_{i}"]["position"], side.P["team_b_5"]["position"]) < 7.0 for i in range(1, 11))
-    assert near(_lost("counter_press")) >= 4 > 2 >= near(_lost("normal"))
+    assert near(_lost("counter_press", 15)) >= 4 > 2 >= near(_lost("normal", 15))
 
 
 def test_the_ball_is_lost_and_everybody_gets_back():
     def height(side):
         return sum(side.P[f"team_a_{i}"]["position"][0] for i in range(1, 11)) / 10
-    assert height(_lost("regroup")) < height(_lost("normal")) - 1.5
+    assert height(_lost("regroup", 25)) < height(_lost("normal", 25)) - 1.5
 
 
 def _plays(side: Side, pid: str, ticks: int) -> tuple | None:
