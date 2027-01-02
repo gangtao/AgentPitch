@@ -1,0 +1,45 @@
+/* The look of charts.js, which says where else these two files are used. The page sets these variables on .tc or above it:
+   --tc-bg surface, --tc-ink, --tc-soft second ink, --tc-line hairlines, --tc-wash the empty part of a bar,
+   --tc-mark the small mark, --tc-size the size of the text (16px), --tc-label the room for a name before a bar (84px). */
+.tc{color:var(--tc-ink);font-size:var(--tc-size,16px);container-type:inline-size}
+.tc ul{list-style:none;margin:0;padding:0}.tc h3{font-size:14px;font-weight:500;color:var(--tc-soft);margin:0 0 4px}
+.tc small{font-size:13px;color:var(--tc-soft)}.tc b{font-weight:620;font-variant-numeric:tabular-nums}
+.tc-rail{position:relative;display:block;height:6px;border-radius:3px;background:var(--tc-wash)}
+.tc-rail i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--tc-ink)}
+.tc-rail u{position:absolute;top:-4px;width:2px;height:14px;background:var(--tc-mark)}
+.tc-bars li{display:grid;grid-template-columns:var(--tc-label,84px) 1fr 26px;gap:10px;align-items:center;min-height:27px}
+.tc-bars.noted li{grid-template-columns:var(--tc-label,84px) 1fr 48px 62px}
+.tc-bars b,.tc-bars small{text-align:right}
+.tc-steps+.tc-steps{margin-top:26px}
+.tc-steps li{display:grid;grid-template-columns:150px 120px minmax(0,1fr);gap:2px 12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--tc-line)}
+.tc-steps p{grid-column:2/-1;margin:0;font-size:14px;color:var(--tc-soft)}
+.tc-scale{display:grid;grid-template-columns:72px 1fr 72px;gap:14px;align-items:center}.tc-scale small:first-child{text-align:right}
+.tc-scale>span{position:relative;height:16px}.tc-scale>span::before{content:"";position:absolute;inset:7px 0 auto;height:2px;background:var(--tc-line)}
+.tc-scale i{position:absolute;top:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--tc-soft)}
+.tc-scale i.me{top:0;width:16px;height:16px;margin-left:-8px;background:var(--tc-ink)}
+.tc-depth table,.tc-compare table{border-collapse:collapse;width:100%;font-size:inherit}
+.tc-depth th,.tc-depth td{text-align:left;vertical-align:top;padding:9px 16px 9px 0;border-bottom:1px solid var(--tc-line);font-weight:400;font-size:inherit;white-space:normal}
+.tc-depth th{color:var(--tc-soft)}.tc-depth thead th{font-size:14px;padding-top:0}.tc-depth tbody th{width:110px}.tc-depth .first{width:38%;font-weight:620}
+.tc-depth td span{color:var(--tc-soft);font-weight:400;font-variant-numeric:tabular-nums}.tc-depth a:hover{text-decoration:underline;text-underline-offset:4px}
+.tc-depth .out{color:var(--tc-soft)}.tc-depth .out small{display:block}
+.tc-scatter{margin:0}.tc-scatter svg{display:block;max-width:100%;overflow:visible}
+.tc-scatter text{font-size:13px;fill:var(--tc-ink);font-family:inherit}.tc-scatter .soft{font-size:12px;fill:var(--tc-soft)}.tc-scatter .strong{font-weight:650}
+.tc-scatter .name,.tc-scatter g>.soft{paint-order:stroke;stroke:var(--tc-bg);stroke-width:3px;stroke-linejoin:round}
+.tc-scatter .axis{fill:none;stroke:var(--tc-line)}.tc-scatter .mean{stroke:var(--tc-soft);stroke-dasharray:6 4;stroke-width:1.3}
+.tc-scatter .shirt{stroke:var(--tc-soft);stroke-width:1.2}
+.tc-scatter .dot{fill:var(--tc-ink);stroke:var(--tc-bg);stroke-width:1.5}
+.tc-scatter .area{fill:transparent}.tc-scatter .tip{opacity:0;pointer-events:none}.tc-scatter .hit{outline:none}
+.tc-scatter .hit:hover .tip,.tc-scatter .hit:focus-visible .tip{opacity:1}
+.tc-scatter .tip circle{fill:none;stroke:var(--tc-ink);stroke-width:2}.tc-scatter .tip rect{fill:var(--tc-ink)}.tc-scatter .tip text{fill:var(--tc-bg)}
+.tc-scatter figcaption,.tc-scatter summary{font-size:14px;color:var(--tc-soft);margin-top:10px}.tc-scatter summary{cursor:pointer;width:fit-content}
+.tc-scatter table{border-collapse:collapse}.tc-scatter td,.tc-scatter th{padding:6px 24px 6px 0;text-align:right;font-size:14px;border-bottom:1px solid var(--tc-line);white-space:normal}.tc-scatter td:first-child{text-align:left}
+.tc-compare table{table-layout:fixed;max-width:calc(120px + var(--n)*260px)}
+.tc-compare th,.tc-compare td{text-align:left;font-weight:400;font-size:inherit;padding:0 24px 0 0;border:0;border-bottom:1px solid var(--tc-line);height:42px;color:var(--tc-ink);white-space:normal}
+.tc-compare thead th{vertical-align:top;padding-bottom:12px}.tc-compare th:first-child{width:120px;padding-right:12px}
+.tc-compare thead a,.tc-compare thead b{font-size:19px;font-weight:650}.tc-compare thead small{display:block}
+.tc-compare td .tc-rail{display:inline-block;width:calc(100% - 64px);max-width:150px;margin-right:12px;vertical-align:3px}
+.tc-compare .less b{font-weight:400;color:var(--tc-soft)}.tc-compare .less i{opacity:.45}
+.tc-compare .tc-group th{font-size:14px;color:var(--tc-soft);padding-top:18px}
+@container (max-width:560px){.tc-steps li{grid-template-columns:1fr auto}.tc-steps li>b{text-align:right}.tc-steps .tc-scale,.tc-steps p{grid-column:1/-1}
+.tc-depth tbody th{width:76px}.tc-depth th,.tc-depth td{padding-right:10px;font-size:min(15px,var(--tc-size,15px))}
+.tc-compare th:first-child{width:calc(var(--tc-label,84px) + 6px)}.tc-compare th,.tc-compare td{padding-right:8px;font-size:min(15px,var(--tc-size,15px))}.tc-compare thead a,.tc-compare thead b{font-size:calc(16.4px - var(--n)*.9px);overflow-wrap:anywhere}.tc-compare td .tc-rail{display:block;width:100%;margin:0 0 4px}.tc-compare td b{font-size:14px}.tc-compare td{height:48px}}
