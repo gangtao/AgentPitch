@@ -187,6 +187,7 @@ def _plan(data: dict, places: dict | None, where: str = "") -> list[dict]:
         role = usual_role(place, line) if entry is not None and entry.get("role") is None else None
         if role:
             _settings(numbers, {key: option for key, option in ROLES[role]["settings"].items() if key not in entry}, PLAYER, at)
+            numbers["free"] = 0      # nobody has told him to roam: he only looks around a little more than others
         _settings(numbers, team, TEAM, f"{at}team")
         _tune(numbers, tune, f"{at}tune")
         return numbers

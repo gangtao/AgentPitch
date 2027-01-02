@@ -39,6 +39,11 @@ def guard(ball_from_man: float, since: float, stride: float, reach: float) -> fl
     return max(ready, close)
 
 
+def alone(ball_from_man: float, reach: float) -> float:
+    """What is left of the man's hold on a ball that he has pushed out of his own reach: 1 nothing is lost, the further the less."""
+    return max(0.4, 1.0 - 0.5 * max(0.0, ball_from_man - reach))
+
+
 def hold(away: float, guarded: float) -> float:
     """What place and moment are worth to the man who has the ball: 1 on average.
 

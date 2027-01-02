@@ -354,6 +354,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `overlap` | 0.55 | 0.0 | 1.0 | how high the full-backs go, and how often they overlap |
 | `cross` | 0.5 | 0.0 | 1.2 | how readily wide players cross |
 | `serve` | 1.0 | 0.0 | 4.0 | what a cross is worth against other passes |
+| `flank` | 0 | -1 | 1 | 1: the attack goes outside and into the box for the cross, -1: wide men turn inside |
 | `commit` | 0.8 | 0.0 | 1.0 | how many men join the attack |
 | `behind` | 0.55 | 0.0 | 1.0 | how often forwards run in behind |
 | `mark` | 0.55 | 0.0 | 1.0 | how far from his place a defender picks up a man |
@@ -363,6 +364,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `look` | 26.0 | 4.0 | 70.0 | ticks a man with room takes before he plays the ball |
 | `fear` | 1.0 | 0.3 | 2.5 | how much a lost ball weighs when he passes |
 | `through` | 0.0 | -0.05 | 0.12 | extra worth of a pass behind the last defender |
+| `split` | 0 | -1 | 1 | 1: looks for the pass behind their last defender and for the man who starts there, -1: leaves it |
 | `toward` | 0.0 | -5.0 | 5.0 | passes to the wing (+) or inside (-) |
 | `dribble` | 1.0 | 0.2 | 4.0 | how readily he takes on a defender |
 | `inside` | 0 | -1 | 1 | wide men with the ball: 1 cut inside, -1 go outside |
@@ -370,6 +372,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `forward` | 0.0 | -0.25 | 0.25 | stands further forward (+) or back (-) in attack |
 | `wider` | 1.0 | 0.4 | 1.4 | stands wider or narrower than his place in attack |
 | `roam` | 1.0 | 0.4 | 2.5 | how far from his place he looks for the ball |
+| `free` | 0 | -1 | 1 | 1: goes where the ball is, on either side, -1: keeps his place |
 | `runner` | by line | 0.0 | 0.3 | from how far behind their last line he runs in behind; 0: never |
 | `lost` | 15 | -80 | 80 | ticks after losing the ball: + everybody hunts it, - everybody back first |
 | `won` | 0 | -80 | 80 | ticks after winning the ball: + quickly forward, - keep it first |
