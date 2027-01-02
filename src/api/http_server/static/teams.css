@@ -44,7 +44,6 @@
 .team-seg a:last-child { border-right: 0; }
 .team-seg a.on { color: var(--a-ink); background: var(--a); }
 :is(.btn-quiet, .club-buttons .btn-danger):not(:hover, :focus-visible) { border-color: transparent; background: none; color: var(--ink-dimer); }
-.team-chart { margin: 24px 0; }
 .list-note { padding: 0 24px 16px; margin: 0; }
 .pack-shirts { display: inline-flex; gap: 3px; margin-left: 16px; vertical-align: -2px; }
 .pack-shirts .kit { height: 14px; }
@@ -113,11 +112,6 @@
 .club-tabs { margin-bottom: 24px; }
 .club-tabs .tab { flex: none; padding: 8px 20px 12px; font-size: 14px; text-decoration: none; }
 .club-right { min-width: 0; }
-.club-lines { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-top: 24px; border: 1px solid var(--line); background: var(--line); }
-.club-lines div { display: grid; gap: 4px; padding: 12px 14px; background: var(--bg); }
-.club-lines span { color: var(--ink-dim); font-size: 13px; }
-.club-lines b { font-size: 22px; line-height: 1.1; font-weight: 700; }
-.club-lines small { color: var(--ink-dimer); font-size: 12px; }
 .team-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; }
 .team-trait { display: flex; justify-content: space-between; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .team-trait b { font-weight: 500; }
@@ -127,6 +121,7 @@
 .team-face:hover { background: var(--panel); }
 .team-face b { font-weight: 600; }
 .team-face small { margin-left: 6px; }
+.team-page h2:has(.btn-link) { display: flow-root; }
 .team-page h2 .btn-link { float: right; font-size: 13px; font-weight: 400; }
 .team-page dl { margin: 0; }
 .team-rule { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 20px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
@@ -147,26 +142,18 @@
 .player-job p { margin: 2px 0 0; color: var(--ink-dim); }
 .team-note.tick::before { content: ""; display: inline-block; width: 2px; height: 12px; margin-right: 8px; background: var(--a); vertical-align: -2px; }
 .team-bars { columns: 2; column-gap: 40px; }
-.team-bars section { margin: 0 0 24px; break-inside: avoid; }
-.team-bar-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 24px; align-items: center; gap: 12px; height: 28px; font-size: 14px; }
-.team-bar-row b { text-align: right; font-weight: 600; }
-.rail { position: relative; display: block; height: 6px; background: var(--line); }
-.rail i { position: absolute; inset: 0 auto 0 0; background: var(--grade); }
-.rail u { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: var(--a); box-shadow: 0 0 0 1px var(--bg); }
+.team-bars .tc { margin: 0 0 24px; break-inside: avoid; }
 .player-swap { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-dim); }
 .player-swap .sel { max-width: 250px; }
 
+/* ── Charts (charts.js) ─────────────────────────────────────────── */
+.tc { --tc-size: 14px; --tc-label: 94px; --tc-bg: var(--bg); --tc-ink: var(--ink); --tc-soft: var(--ink-dim); --tc-line: var(--line); --tc-wash: var(--line); --tc-mark: var(--a); }
+.tc-steps h3, .tc-bars h3 { margin-top: 0; }
+.team-page h2 + .tc-steps { margin-top: 16px; }
+.tc a { color: inherit; text-decoration: none; }
+.tc thead .btn-link { color: var(--a); text-align: left; }
+
 /* ── Comparison ─────────────────────────────────────────────────── */
-.team-compare table { width: auto; min-width: calc(130px + var(--n) * 200px); table-layout: fixed; }
-.team-compare th[scope=row], .team-compare thead td { width: 130px; text-align: left; }
-.team-compare td, .team-compare th[scope=col] { text-align: left; }
-.team-compare th[scope=col] { padding-bottom: 14px; vertical-align: top; white-space: normal; }
-.team-compare th[scope=col] a { display: block; color: var(--ink); font-size: 17px; font-weight: 700; text-decoration: none; }
-.team-compare th[scope=col] small { display: block; margin: 4px 0; }
-.team-compare th[scope=col] .btn-link { color: var(--a); text-align: left; }
-.team-compare .less { opacity: 0.55; }
-.with-rail { display: grid; grid-template-columns: minmax(0, 120px) 36px; align-items: center; gap: 12px; }
-.with-rail b { text-align: right; }
 .compare-clubs .sel { flex: 0 1 260px; }
 
 /* ── Forms in the place of a page ───────────────────────────────── */
@@ -206,9 +193,6 @@
   .club-right { min-height: 100vh; margin-top: 22px; }
   .club-tabs .tab { flex: 1; padding: 10px 8px 12px; }
   .club-buttons { width: 100%; margin: 0; }
-  .club-lines { grid-template-columns: repeat(3, 1fr); }
-  .club-lines div:first-child { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: baseline; }
-  .club-lines div:first-child small { grid-column: 1 / -1; }
   .team-pair { grid-template-columns: 1fr; }
   .team-rule { grid-template-columns: 1fr; }
   .wide-only { display: none; }
@@ -218,9 +202,6 @@
   #teams-list-body .list-group, .list-note { padding-left: 14px; padding-right: 14px; }
   .team-title > .btn-quiet { margin-left: -10px; }
   .team-table th, .team-table td { padding-left: 7px; padding-right: 7px; }
-  .team-compare table { min-width: calc(92px + var(--n) * 130px); }
-  .team-compare th[scope=row], .team-compare thead td { width: 92px; white-space: normal; }
-  .with-rail { grid-template-columns: minmax(0, 1fr) 32px; gap: 8px; }
   .list-row:has(.pack-shirts), .list-row[data-slug] { flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; }
   .list-row:has(.pack-shirts) .list-row-content, .list-row[data-slug] .list-row-content { flex: 1 0 100%; }
   .list-row:has(.pack-shirts) .list-row-line-2, .list-row[data-slug] .list-row-line-2 { white-space: normal; line-height: 1.5; }
