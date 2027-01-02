@@ -4180,7 +4180,7 @@ def think(game_state, player_state):
                     out_ = 1.0 if pos[1] > hub[1] else -1.0
                     ahead_ = max(close_, key=lambda x: adv(P[x[1]]["position"]))[1] if len(close_) > 1 else None
                     t = at(min(adv(hub) + 0.065, off - 0.005), hub[1] + 3.0 * out_) if me_id == ahead_ else at(adv(hub) - 0.065, hub[1] + 3.0 * out_)
-                    could["second ball"] = (stay + 14.0 * (T["direct"] - 0.5) - 0.1 * dist(pos, t) - tired - 1.5 * short_, t)
+                    could["second ball"] = (stay + 18.0 * (T["direct"] - 0.5) - 0.1 * dist(pos, t) - tired - 1.5 * short_, t)
             if tick < MEM[23] and (own_ball or cid is None) and adv(pos) < off + 0.01:      # at once, not when the other has it
                 # He has just played it: on, past his man, for the return pass.
                 could["on"] = (stay + 11.0 - tired - 2.5 * short_, ROUND[0])
