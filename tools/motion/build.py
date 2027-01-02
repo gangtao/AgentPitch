@@ -175,7 +175,7 @@ def main() -> None:
             lean -= 0.65 * max(0.0, lean.mean() - 0.08)
         else:
             lean -= max(0.0, lean.mean() - LEAN)
-        drawn.append(rounded(rows, 0.6))
+        drawn.append(rounded(rows, 1.25 if way == "ahead" and name > 4 else 0.6))
     out.write_text("// Written by tools/motion/build.py. Movement from Gameplay Football (public domain) and from 100STYLE by Ian Mason, Sebastian Starke and\n// Taku Komura (CC BY 4.0, changed); sources and changes: tools/motion/clips/SOURCES.md.\n// The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.\nwindow.Clips3D = "
                    + json.dumps(pack(takes, cycles, drawn), separators=(",", ":")) + ";\n")
     print(len(takes), "clips,", out.stat().st_size, "bytes")

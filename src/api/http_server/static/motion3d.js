@@ -2292,7 +2292,7 @@ window.Motion3D = (function () {
 
     // The clip's pose in place of the one from the tables. What the man does on top of moving is laid over it afterwards.
     // The ankles of those who were recorded are higher over the grass than ours are.
-    const LOWER = 0.022, SPRINT = [0.08, 0.12, 0.03], bump = (x) => Math.exp(-x * x);
+    const LOWER = 0.022, SPRINT = [0.05, 0.11, 0.02], bump = (x) => Math.exp(-x * x);
     const mixed = moves ? new Float64Array(moves.wide) : null, calm_ = moves ? new Float64Array(moves.wide) : null, ahead_ = moves ? new Float64Array(moves.wide) : null;
     function underneath(st, out, v, way, less, moved, drives, stepping, far, before_, settles_) {
       const take = st.take;
@@ -2312,7 +2312,7 @@ window.Motion3D = (function () {
       const usual = take ? 1 : st.gait.step * (1 - SHORT * st.low - CHOPS * st.brake - HURRIES * st.drive) * far;
       // A foot that is about to be lifted does not come down any more.
       let wider = 0, down = [0, 0], real_ = 0, air = [0, 0];
-      if (!take) for (const [c, much, mirror] of list) if (c.long) { wider += much * moves.longer(stepping, c); real_ += much; for (const i of [0, 1]) { down[i] += much * Math.min(moves.down(c, st.phase, mirror, i), moves.down(c, st.phase + (st.feet[i].on ? 0.055 * clamp((stepping - 5) / 3, 0, 1) : 0.08), mirror, i)); air[i] += much * swung(moves.air(c, st.phase, mirror, i), stepping, 0.4); } }
+      if (!take) for (const [c, much, mirror] of list) if (c.long) { wider += much * moves.longer(stepping, c); real_ += much; for (const i of [0, 1]) { const early = 0.055 * clamp((stepping - 5) / 3, 0, 1); down[i] += much * Math.min(moves.down(c, st.phase + (st.feet[i].on ? 0 : 0.6 * early), mirror, i), moves.down(c, st.phase + (st.feet[i].on ? early : 0.08), mirror, i)); air[i] += much * swung(moves.air(c, st.phase, mirror, i), stepping, c.way === "ahead" && c.speed > 2.2 ? 1.6 : 0.4); } }
       // Hardly moving, his feet stand under his hips and not on one line.
       const apart = take ? 0 : 0.055 * clamp((1.3 - v) / 0.8, 0, 1) * (1 - Math.abs(Math.sin(way))) + 0.05 * settles_;
       const wide = take ? 1 : real_ ? usual * wider / real_ : usual;
@@ -2337,7 +2337,7 @@ window.Motion3D = (function () {
         // The faster, the higher the heel comes up behind him and the knee in front.
         if (sprint > 0) for (const i of [0, 1]) {
           const q = st.phase + later * v / paced(stepping, way) + 0.5 * i, u = q - Math.floor(q), a = moves.legs + 6 * i;
-          to[a] += SPRINT[0] * sprint * bump((u - 0.72) / 0.13); to[a + 2] -= sprint * (SPRINT[1] * bump((u - 0.66) / 0.13) + SPRINT[2] * bump((u - 0.42) / 0.1));
+          to[a] += SPRINT[0] * sprint * bump((u - 0.64) / 0.2); to[a + 2] -= sprint * (SPRINT[1] * bump((u - 0.58) / 0.2) + SPRINT[2] * bump((u - 0.42) / 0.1));
         }
         for (const k of [0, 6]) { to[moves.legs + k] *= wide; to[moves.legs + k + 1] = to[moves.legs + k + 1] * Math.min(1.3, wide) + (k ? apart : -apart); }
         if (slant) for (const k of [0, 6]) { const a = moves.legs + k; to[a + 1] += to[a] * Math.sin(slant); to[a] *= Math.cos(slant); }
@@ -2382,7 +2382,7 @@ window.Motion3D = (function () {
       // A clip with the ball leads him from head to foot: nothing of the formulas goes on top of it.
       const more = gently("laid", take && take.at ? 0 : 1, 2.5);
       const [hip, pelvis, bow, tilt, lean, twist, roll] = mixed, set = (o, key, value) => { o[key] = mix(o[key] || 0, value, w); };
-      const legs_ = w * (1 - runs); out.hip = mix(out.hip, hip - LOWER - (drives > 0 ? 0.4 : take ? 0 : 0.88) * (1 - Math.cos(drives)) + (take ? 0 : 0.04 * Math.min(0, drives)) - 0.075 * settles_ - (take ? 0.04 * st.plant : 0), legs_); set(out, "pelvis", pelvis + more * 0.3 * st.chest);
+      const legs_ = w * (1 - runs); out.hip = mix(out.hip, hip - LOWER - (drives > 0 ? 0.4 : take ? 0 : 0.8) * (1 - Math.cos(drives)) + (take ? 0 : 0.04 * Math.min(0, drives)) - 0.075 * settles_ - (take ? 0.04 * st.plant : 0), legs_); set(out, "pelvis", pelvis + more * 0.3 * st.chest);
       // With the legs of the tables goes their pelvis: they come down where that has them.
       out.tilt = mix(out.tilt, tilt * (1 + 0.5 * (1 - lone) * st.gait.rolls), legs_);
       const sways = 1 + 0.5 * (1 - lone) * st.gait.rolls;
@@ -2405,10 +2405,13 @@ window.Motion3D = (function () {
       const tips_ = [0, 1].map((i) => (drives > 0 ? drives : drives * (take ? 0.5 : on[i] ? 1 : 0.55)) * (take && take.at ? 0.3 * more : 1));
       // A leg that swings is not behind him as far as one that pushes.
       if (drives > 0 && !take) for (const i of [0, 1]) tips_[i] *= 1 - 0.6 * ease((hip - mixed[moves.legs + 6 * i + 2] - 0.16) / 0.3);
+      // Stopping hard, a foot leaves the grass before it is far behind him and goes to the next step.
+      if (drives < -0.25 && legs_ > 0.5) for (const i of [0, 1]) if (mixed[moves.legs + 6 * i] < -0.3) on[i] = false;
       for (const i of [0, 1]) {
         const a = moves.legs + 6 * i, ahead = mixed[a], far = hypot(ahead, mixed[a + 1], mixed[a + 2]), most = THIGH + SHIN - 0.012, leg = out.legs[i];
         // What is too far for a leg it reaches with the heel up, lower over the ground.
-        const k = far > most ? most / far : 1, r = reach(ahead * k, mixed[a + 1] * k, mixed[a + 2] * k);
+        // A leg that swings forward to land does not snap straight: the last centimetres it gives way.
+        const rest = THIGH + SHIN - 0.004 - NEARLY, k = st.strides && far > NEARLY ? (NEARLY + rest * (1 - Math.exp((NEARLY - far) / rest))) / far : far > most ? most / far : 1, r = reach(ahead * k, mixed[a + 1] * k, mixed[a + 2] * k);
         // Setting off he leans forward with his whole body, which no clip knows.
         if (legs_ > 0) for (const key of ["thigh", "knee", "out"]) leg[key] = mix(leg[key] || 0, r[key] - (key === "thigh" ? tips_[i] : 0), legs_);
         leg.foot = mix(leg.foot || 0, mixed[a + 3], legs_); leg.swivel = mixed[a + 4] * w * (1 - 0.5 * runs); leg.open = mixed[a + 5] * legs_;
@@ -2928,15 +2931,15 @@ window.Motion3D = (function () {
     // `at` is where the foot is held; `more` what the joints of the leg and the heel are away from the pose, and how fast that changes.
     const rested = () => ({ on: false, at: null, turn: 0, above: [0, 0], more: [0, 0, 0, 0], fast: [0, 0, 0, 0], runs: null, far: 0, across: 0, lost: false, up: 0 });
     // Held, let go or kept off the grass: no leg changes its speed between two pictures by more than a leg can.
-    function settles(leg, g, seconds, free = 1) {
+    function settles(leg, g, seconds, free = 1, shins = false) {
       // A foot that stands is held harder: at a sprint the leg turns about it at 8 rad/s.
       // Little by little: a leg takes the weight of a landing, it does not stop dead.
       g.firm = moves && g.on ? Math.min(1, (g.firm || 0) + seconds / FIRM) : 0;
-      const held = free * (1 + 3 * ease(g.firm - 0.25)), quick = 45 + 35 * ease(g.firm - 0.25);
+      const held = free * (1 + (shins ? 1.5 : 3) * ease(g.firm - 0.25)), quick = 45 + 35 * ease(g.firm - 0.25);
       if (!g.runs) g.runs = follower(6);
       const shin = leg.thigh - leg.knee;
-      leg.thigh = follow(g.runs, 0, leg.thigh, seconds, 300 * held, quick, false);
-      leg.knee = leg.thigh - follow(g.runs, 1, shin, seconds, 480 * held, quick, false);
+      leg.thigh = follow(g.runs, 0, leg.thigh, seconds, 300 * (shins ? Math.min(1, held) : held), quick, false);
+      leg.knee = leg.thigh - follow(g.runs, 1, shin, seconds, (shins ? 540 : 480) * held, quick, false);
       leg.foot = follow(g.runs, 2, leg.foot || 0, seconds, 800 * held, quick, false);
       leg.out = follow(g.runs, 3, leg.out || 0, seconds, 200 * held, quick, false);
       leg.turn = follow(g.runs, 4, leg.turn || 0, seconds, 250, 30, false);
@@ -2944,7 +2947,7 @@ window.Motion3D = (function () {
       g.runs.fresh = false;
     }
     function plant(st, out, x, y, size) {
-      const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate, free = (st.take && st.take.at) || st.strides ? 2.2 : 1;
+      const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate, free = st.take && st.take.at ? 2.2 : 1;
       st.more = out.base ? [x - out.base[0], y - out.base[1]] : null;
       const sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
       const bend = 0.45 * (out.lean || 0) + (out.bow || 0), tilt = out.tilt || 0, turn = out.pelvis || 0, base = (out.lift || 0) / size + 0.1 / size * Math.abs(ss);
@@ -2970,7 +2973,7 @@ window.Motion3D = (function () {
         // With clips he puts that foot down again quickly, instead of dragging it along.
         if (moves && g.lost) out.over[i] = Math.max(out.over[i], 0.05);
         // A boot that still flies forward does not stand yet.
-        const flies = moves && !g.on && g.goes > (out.clip === "run" ? 5 : 3);
+        const flies = moves && !g.on && g.goes > (out.clip === "run" ? 5.8 : 3);
         const on = out.on[i] && !g.lost && !flies && !tip && (out.lift || 0) < 0.02 && height(ankle()) < ankleOver(0, leg.foot || 0)[1] + 0.12;
         if (by && !on) STRUCK.forEach((key, n) => { leg[key] -= played[n]; });
         if (by && on !== g.on && seconds > 0.03) g.runs = null;
@@ -2990,7 +2993,7 @@ window.Motion3D = (function () {
           g.turn *= Math.exp(-15 * seconds);
         }
         // Who is falling holds no foot any more: what was held goes out softly.
-        if (tip) { leg.turn = g.turn; leg.flat = 0; g.on = false; settles(leg, g, seconds, free); return; }
+        if (tip) { leg.turn = g.turn; leg.flat = 0; g.on = false; settles(leg, g, seconds, free, st.strides); return; }
         // On the pitch, in metres of a man of BODY height
         const [ax, ay, az] = ankle(), wy = ay * cs + az * ss, wz = height([ax, ay, az]);
         const foot = leg.foot || 0, toes = side * (out.man ? out.man.toes : 0), yaw = out.heading + side * 0.12 + toes + (leg.open || 0), dip = Math.sin(foot);
@@ -2998,13 +3001,13 @@ window.Motion3D = (function () {
         const now = [x / size + ax * ch - wy * sh + ball * Math.cos(yaw), y / size + ax * sh + wy * ch + ball * Math.sin(yaw)];
         if (moves) { g.goes = g.was && seconds > 0 ? hypot(now[0] - g.was[0], now[1] - g.was[1]) / seconds : 0; g.was = now; }
         // Never through the grass, not even with the toes of a boot that points down, and a foot that swings does not skim it.
-        const clears = ANKLE * Math.cos(foot) + 0.02 + 0.9 * out.over[i] - Math.min(0.07 * dip, -0.13 * dip, -0.19 * dip + 0.09 * Math.max(0, dip));
+        const clears = ANKLE * Math.cos(foot) + (st.strides ? 0.018 : 0.02) + 0.9 * out.over[i] - Math.min(0.07 * dip, -0.13 * dip, -0.19 * dip + 0.09 * Math.max(0, dip));
         const short = clears - wz, up = short > SOFT ? short : short > -SOFT ? (short + SOFT) ** 2 / (4 * SOFT) : 0;
         let gx = 0, gy = 0, gz = up;
         if (on) {
           // A foot that is still above the grass comes down to it, it does not drop.
           if (!g.on) {
-            g.at = [now[0], now[1], yaw + g.turn]; g.above = [Math.max(0, wz + (real ? g.up || 0 : 0) - high), 0];
+            g.at = [now[0], now[1], yaw + g.turn]; g.above = [Math.max(st.strides ? -0.03 : 0, wz + (real ? g.up || 0 : 0) - high), 0];
           }
           const e = Math.exp(-40 * seconds), c = g.above[1] + 40 * g.above[0];
           g.above = [(g.above[0] + c * seconds) * e, (g.above[1] - 40 * c * seconds) * e];
@@ -3050,7 +3053,7 @@ window.Motion3D = (function () {
         }
         g.on = on; g.up = on ? 0 : up;
         if (moves) out.on[i] = on;
-        settles(leg, g, seconds, free);
+        settles(leg, g, seconds, free, st.strides);
         // Whatever was late, no boot goes through the grass.
         if (moves && !on && sole(leg, hz + base) < -0.02) clear(leg, hz + base, -0.02);
       });

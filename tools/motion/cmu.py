@@ -70,7 +70,7 @@ def runs(folder: Path) -> dict[str, np.ndarray]:
         rows, on, real = cycles.loop(best)
         other = np.roll(cycles.mirror(rows), cycles.ROWS // 2, 0)
         rows, on = (rows + other) / 2, on | np.roll(on[:, ::-1], cycles.ROWS // 2, 0)
-        on = on | np.roll(on, 1, 0) | np.roll(on, -1, 0) | np.roll(on, 2, 0)            # only the middle of it was still enough to be found
+        on = on | np.roll(on, 1, 0) | np.roll(on, 2, 0)            # only the first part of it was still enough to be found
         for c in ("aheadL", "aheadR"):
             i = cycles.COLUMNS.index(c)
             rows[:, i] = rows[:, i].mean() + (rows[:, i] - rows[:, i].mean()) * long / real
