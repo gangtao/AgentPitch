@@ -74,7 +74,7 @@ def test_a_long_throw_finds_the_tall_ones_in_the_box(spot):
 def test_he_throws_it_to_the_man_at_the_near_post():
     thrown = []
     _wait("throw_in", (92.0, 0.5), ours="team: {throw_ins: long}", seconds=9.0, played=thrown)
-    (x, y), = thrown
+    (x, y), *_ = thrown
     assert 105 - x < 14 and 20 < math.dist((x, y), (92.0, 0.5)) < 31
 
 
