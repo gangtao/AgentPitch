@@ -9,7 +9,7 @@ STATIC = Path("src/api/http_server/static")
 VIEWER = Path("tools/match-viewer.html")
 
 
-PARTS = ("clips3d", "motion3d", "scene3d", "pitch3d")
+PARTS = ("clips3d", "motion3d", "body3d", "scene3d", "pitch3d")
 
 
 @pytest.mark.parametrize("part", PARTS)

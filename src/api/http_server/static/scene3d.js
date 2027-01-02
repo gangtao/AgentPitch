@@ -8,14 +8,14 @@
 window.Scene3D = (function () {
   "use strict";
 
-  const HIP = 0.095, SHOULDER = 0.185;
+  const HIP = 0.095, SHOULDER = 0.185;      // as in motion3d.js
   const UPPER = 0.29, FORE = 0.26;
   const GOAL_DEPTH = 2.0, NEAR = 0.5, FAR = 700;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const mix = (a, b, t) => a + (b - a) * t;
 
   // What a point of the body is made of. The shader gets one colour for each.
-  const SKIN = 0, SHIRT = 1, SHORTS = 2, SOCKS = 3, BOOTS = 4, HAIR = 5, GLOVES = 6, TRIM = 7, SOLE = 8, SLEEVE = 9;
+  const SKIN = 0, SHIRT = 1, SHORTS = 2, SOCKS = 3, BOOTS = 4, HAIR = 5, GLOVES = 6, TRIM = 7, SOLE = 8, SLEEVE = 9, EYE = 10;
 
   // ── The body ─────────────────────────────────────────────────────
   // One man of 1.80 m, standing with his arms down: [ahead, right, up] from the ground
@@ -23,308 +23,78 @@ window.Scene3D = (function () {
   const { BONES, REST, mul, skeleton } = window.Motion3D;
   const B = Object.fromEntries(BONES.map((name, i) => [name, i]));
 
-  // The face of a man who is near: how much further out than the plain egg of a head a point at `z` and `s` metres from the
-  // middle lies. An invented average face, nobody's portrait.
-  const bump = (v, at, wide) => Math.exp(-(((v - at) / wide) ** 2));
-  const step = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
-  function face_(p) {
-    const [x, y, z] = p, s = Math.abs(y), front = step(0.012, 0.058, x);
-    if (z < 1.53 || z > 1.78) return p;
-    // The nose: from between the eyes down to its tip, with wings beside it
-    const down = clamp((1.700 - z) / 0.050, 0, 1), under = step(1.6345, 1.6450, z);
-    let out = front * under * (z < 1.702 ? 1 : 0) * (0.004 + 0.0185 * down ** 1.3) * bump(s, 0, mix(0.0068, 0.0092, down)) + front * 0.0062 * bump(z, 1.6460, 0.0058) * bump(s, 0.0120, 0.0046);
-    // Brows, eyes that lie deep with a lid over them, cheekbones, a hollow under them, lips and a chin
-    out += front * (0.0042 * bump(z, 1.7060, 0.0075) * bump(s, 0.028, 0.024) - 0.0085 * bump(z, 1.6890, 0.0100) * bump(s, 0.0300, 0.0135) + 0.0042 * bump(z, 1.6880, 0.0068) * bump(s, 0.0310, 0.0105)
-      + 0.0016 * bump(z, 1.6945, 0.0022) * bump(s, 0.0310, 0.0115)
-      + 0.0040 * bump(z, 1.6630, 0.0110) * bump(s, 0.0470, 0.0150) - 0.0034 * bump(z, 1.6340, 0.0130) * bump(s, 0.0460, 0.0130)
-      + 0.0046 * bump(z, 1.6240, 0.0036) * bump(s, 0, 0.0170) + 0.0052 * bump(z, 1.6140, 0.0040) * bump(s, 0, 0.0145) - 0.0020 * bump(z, 1.6193, 0.0013) * bump(s, 0, 0.0200)
-      - 0.0034 * bump(z, 1.6030, 0.0050) * bump(s, 0, 0.0200) + 0.0058 * bump(z, 1.5830, 0.0110) * bump(s, 0, 0.0180) - 0.0012 * bump(z, 1.6310, 0.0040) * bump(s, 0, 0.0030));
-    const wide = 0.0022 * bump(z, 1.6640, 0.0130) * step(0.0, 0.05, x) - 0.0030 * bump(z, 1.7150, 0.0140) * step(0.015, 0.05, x) + 0.0028 * bump(z, 1.6000, 0.0130) * step(-0.02, 0.02, x) * step(0.030, 0.045, s);
-    return [x + out, y + Math.sign(y) * wide, z];
+  // The body in numbers, body3d.js: the corners of three figures, each with fewer triangles than the one before. He stands in the file with
+  // his arms half raised and his legs apart, so that skin and cloth bend well in both directions.
+  const SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", { levels, fit, joints: JOINTS, numbers } = window.Body3D;
+  const bytes = (() => {
+    const six = new Uint8Array(128), out = new Uint8Array(Math.floor(numbers.replace(/=+$/, "").length * 6 / 8));
+    for (let i = 0; i < 64; i++) six[SIGNS.charCodeAt(i)] = i;
+    for (let i = 0, n = 0; n < out.length; i += 4) {
+      const v = six[numbers.charCodeAt(i)] << 18 | six[numbers.charCodeAt(i + 1)] << 12 | six[numbers.charCodeAt(i + 2)] << 6 | six[numbers.charCodeAt(i + 3)];
+      out[n++] = v >> 16; out[n++] = v >> 8 & 255; out[n++] = v & 255;
+    }
+    return out;
+  })();
+  // `coarse`: for men who are small in the picture. `close`: for those who fill it. `bone` and `weight` are four for each corner, `more`
+  // is how it moves for a powerful man, `face` for two ways in which heads differ, `dark` how much light from everywhere gets there.
+  function bodyMesh(coarse = false, close = false) {
+    const level = close ? 0 : coarse ? 2 : 1;
+    let at = 0;
+    const take = (Kind, count, per = 1) => {
+      const list = new Kind(bytes.slice(at, at + count * Kind.BYTES_PER_ELEMENT).buffer);
+      at += count * Kind.BYTES_PER_ELEMENT; at += at % 2;
+      return per === 1 ? list : Float32Array.from(list, (v) => v / per);
+    };
+    for (let k = 0; ; k++) {
+      const [corners, faces, head] = levels[k];
+      const mesh = { pos: take(Int16Array, 3 * corners, 10000), index: take(Uint16Array, 3 * faces), normal: take(Int8Array, 3 * corners, 127), more: take(Int8Array, 3 * corners, 5000),
+                     bone: take(Uint8Array, 4 * corners), weight: take(Uint8Array, 4 * corners, 255), kind: take(Uint8Array, corners), dark: take(Uint8Array, corners, 255), face: new Float32Array(6 * corners) };
+      mesh.face.set(take(Int8Array, 6 * head, 5000));                // the head comes first, and only it has a face
+      if (k === level) return mesh;
+    }
   }
 
-  // `coarse`: about a quarter of the corners, for men who are small in the picture. `close`: a face, fingers and studs, for those
-  // who fill it.
-  function bodyMesh(coarse = false, close = false) {
-    const pos = [], bone = [], weight = [], kind = [], index = [];
-    // A tube through rings { at: [x, y, z], a: half depth, b: half width, w: weights, m: material, back,
-    // slope: how much lower the front is, wave: folds of loose cloth }.
-    // `axis` "z": rings lie flat; "x": they stand upright, as along a shoe. Between two rings
-    // `fine` more are put in on a smooth curve.
-    function tube(rings, around, fine, { axis = "z", square = 2, caps = [true, true], hard = false, shape = null, crowd = 0 } = {}) {
-      if (close && !shape && around > 8) { around = Math.round(around * 0.7) * 2; fine += 1; }
-      if (coarse) { around = Math.max(6, Math.round(around * 0.3) * 2); fine = 1; }
-      const list = [];
-      const cat = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3);
-      for (let i = 0; i < rings.length - 1; i++) {
-        const [p0, p1, p2, p3] = [rings[Math.max(0, i - 1)], rings[i], rings[i + 1], rings[Math.min(rings.length - 1, i + 2)]];
-        for (let k = 0; k < fine; k++) {
-          const t = k / fine, val = (f) => (hard ? mix(f(p1), f(p2), t) : cat(f(p0), f(p1), f(p2), f(p3), t));
-          const w = {};
-          for (const [name, much] of Object.entries(p1.w)) w[name] = (w[name] || 0) + much * (1 - t);
-          for (const [name, much] of Object.entries(p2.w)) w[name] = (w[name] || 0) + much * t;
-          list.push({ at: [0, 1, 2].map((n) => val((p) => p.at[n])), a: Math.max(0.001, val((p) => p.a)), b: Math.max(0.001, val((p) => p.b)),
-                      back: val((p) => p.back || 0), slope: val((p) => p.slope || 0), wave: val((p) => p.wave || 0), w, m: p1.m });
-        }
-        // Where the material changes the ring is there twice, so that the border is a clean line.
-        if (p2.m !== p1.m) list.push(Object.assign({ back: 0 }, p2, { m: p1.m }));
-      }
-      list.push(Object.assign({ back: 0 }, rings[rings.length - 1]));
-      const start = pos.length / 3;
-      const put = (p, r) => {
-        pos.push(...p); kind.push(r.m);
-        const top = Object.entries(r.w).sort((x, y) => y[1] - x[1]).slice(0, 2), sum = top.reduce((n, e) => n + e[1], 0);
-        bone.push(B[top[0][0]], B[(top[1] || top[0])[0]]);
-        weight.push(top[0][1] / sum, top[1] ? top[1][1] / sum : 0);
-      };
-      for (const r of list) {
-        for (let k = 0; k < around; k++) {
-          // `crowd`: more corners in front than at the back.
-          const u = 2 * Math.PI * k / around, t = u - crowd * Math.sin(u), c = Math.cos(t), s = Math.sin(t);
-          const pc = Math.sign(c) * Math.abs(c) ** (2 / square), ps = Math.sign(s) * Math.abs(s) ** (2 / square);
-          // `back` makes the rear half deeper than the front, like a calf.
-          const fold = 1 + (r.wave || 0) * (Math.sin(5 * t + 1) + 0.6 * Math.sin(8 * t + 4 * r.at[2] * 9)), depth = r.a * (c < 0 ? 1 + r.back : 1) * fold;
-          put(axis === "z" ? (shape || ((p) => p))([r.at[0] + pc * depth, r.at[1] + ps * r.b * fold, r.at[2] - (r.slope || 0) * pc * depth]) : [r.at[0], r.at[1] + ps * r.b, r.at[2] + pc * r.a], r);
-        }
-      }
-      // Which way round the corners go so that every face looks outwards
-      const along = axis === "z" ? 2 : 0, rising = list[list.length - 1].at[along] > list[0].at[along] === (axis === "z");
-      const face = (a, b, c) => (rising ? index.push(a, b, c) : index.push(a, c, b));
-      for (let i = 0; i < list.length - 1; i++) {
-        for (let k = 0; k < around; k++) {
-          const a = start + i * around + k, b = start + i * around + (k + 1) % around;
-          face(a, b, a + around); face(b, b + around, a + around);
-        }
-      }
-      for (const end of [0, 1]) {
-        if (!caps[end]) continue;
-        const r = end ? list[list.length - 1] : list[0], centre = pos.length / 3, from = start + (end ? list.length - 1 : 0) * around;
-        put(r.at, r);
-        for (let k = 0; k < around; k++) (end ? face(centre, from + k, from + (k + 1) % around) : face(centre, from + (k + 1) % around, from + k));
+  // Where each bone of the figure is in the file, seen from the skeleton at rest: 3 x 4 numbers, row by row.
+  const PLAIN = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], FIT = BONES.map((name) => fit[name] || PLAIN);
+  const unfit = (m, v) => {               // from the rest of the skeleton into the file
+    const [a, b, c, x, d, e, f, y, g, h, i, z] = m, n = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), p = v[0] - x, q = v[1] - y, r = v[2] - z;
+    return [((e * i - f * h) * p + (c * h - b * i) * q + (b * f - c * e) * r) / n, ((f * g - d * i) * p + (a * i - c * g) * q + (c * d - a * f) * r) / n, ((d * h - e * g) * p + (b * g - a * h) * q + (a * e - b * d) * r) / n];
+  };
+  const PIVOTS = JOINTS.map(([, b]) => unfit(FIT[B[b]], REST[b])), turns = new Float32Array(8);
+  // The turn in the 3 x 4 numbers at `o`, as four numbers; how large it is does not matter.
+  function quat(m, o, out, at) {
+    const l0 = Math.hypot(m[o], m[o + 4], m[o + 8]), l1 = Math.hypot(m[o + 1], m[o + 5], m[o + 9]), l2 = Math.hypot(m[o + 2], m[o + 6], m[o + 10]);
+    const a = m[o] / l0, b = m[o + 1] / l1, c = m[o + 2] / l2, d = m[o + 4] / l0, e = m[o + 5] / l1, f = m[o + 6] / l2, g = m[o + 8] / l0, h = m[o + 9] / l1, i = m[o + 10] / l2, t = a + e + i;
+    let x, y, z, w;
+    if (t > 0) { w = 1 + t; x = h - f; y = c - g; z = d - b; } else if (a > e && a > i) { x = 1 + a - e - i; w = h - f; y = b + d; z = c + g; } else if (e > i) { y = 1 + e - a - i; w = c - g; x = b + d; z = f + h; } else { z = 1 + i - a - e; w = d - b; x = c + g; y = f + h; }
+    const l = Math.hypot(x, y, z, w);
+    out[at] = x / l; out[at + 1] = y / l; out[at + 2] = z / l; out[at + 3] = w / l;
+  }
+  // The bones of the skeleton → what moves the figure: the same bones, and the joints between them, which turn half as much as what they join.
+  function fitted(skeleton, out) {
+    for (let i = 0; i < BONES.length; i++) {
+      const a = FIT[i];
+      for (let o = i * 12; o < i * 12 + 12; o += 4) {
+        const x = skeleton[o], y = skeleton[o + 1], z = skeleton[o + 2];
+        for (let c = 0; c < 4; c++) out[o + c] = x * a[c] + y * a[4 + c] + z * a[8 + c];
+        out[o + 3] += skeleton[o + 3];
       }
     }
-
-    // Shirt: broad at the shoulders, hanging loosely over the shorts.
-    const P = { pelvis: 1 }, PS = { pelvis: 0.5, spine: 0.5 }, S = { spine: 1 }, SC = { spine: 0.5, chest: 0.5 }, C = { chest: 1 };
-    tube([
-      { at: [0.004, 0, 0.915], a: 0.118, b: 0.163, w: P, m: SHIRT, wave: 0.02, back: 0.08 },
-      { at: [0.006, 0, 0.900], a: 0.147, b: 0.186, w: P, m: SHIRT, wave: 0.025, back: 0.08 },
-      { at: [0.006, 0, 0.945], a: 0.143, b: 0.181, w: P, m: SHIRT, wave: 0.02, back: 0.06 },
-      { at: [0.004, 0, 1.02], a: 0.125, b: 0.163, w: PS, m: SHIRT, wave: 0.012 },
-      { at: [0.004, 0, 1.09], a: 0.114, b: 0.157, w: S, m: SHIRT, wave: 0.006 },
-      { at: [0.006, 0, 1.18], a: 0.121, b: 0.173, w: SC, m: SHIRT },
-      { at: [0.010, 0, 1.28], a: 0.134, b: 0.190, w: C, m: SHIRT },
-      { at: [0.004, 0, 1.36], a: 0.133, b: 0.199, w: C, m: SHIRT },
-      { at: [-0.006, 0, 1.415], a: 0.119, b: 0.200, w: C, m: SHIRT },
-      { at: [-0.012, 0, 1.455], a: 0.098, b: 0.170, w: C, m: SHIRT, slope: 0.05 },
-      { at: [-0.014, 0, 1.483], a: 0.082, b: 0.118, w: C, m: SHIRT, slope: 0.15 },
-      { at: [-0.012, 0, 1.499], a: 0.075, b: 0.086, w: C, m: TRIM, slope: 0.28 },
-      { at: [-0.010, 0, 1.510], a: 0.070, b: 0.076, w: C, m: TRIM, slope: 0.32 },
-      { at: [-0.010, 0, 1.500], a: 0.060, b: 0.064, w: C, m: TRIM, slope: 0.32 },
-    ], 28, 2, { square: 2.3, caps: [false, false] });
-    // Neck and head: jaw, cheeks, brow, crown.
-    const H = { head: 1 }, N = { chest: 0.5, head: 0.5 };
-    tube([
-      { at: [-0.016, 0, 1.462], a: 0.070, b: 0.098, w: C, m: SKIN },
-      { at: [-0.015, 0, 1.495], a: 0.061, b: 0.072, w: C, m: SKIN },
-      { at: [-0.013, 0, 1.535], a: 0.055, b: 0.0565, w: N, m: SKIN },
-      { at: [-0.014, 0, 1.61], a: 0.060, b: 0.0555, w: H, m: SKIN },
-    ], 14, 2, { caps: [false, false] });
-    tube([
-      { at: [0.054, 0, 1.566], a: 0.014, b: 0.016, w: H, m: SKIN },
-      { at: [0.044, 0, 1.574], a: 0.041, b: 0.034, w: H, m: SKIN },
-      { at: [0.026, 0, 1.600], a: 0.069, b: 0.0535, w: H, m: SKIN },
-      { at: [0.012, 0, 1.634], a: 0.085, b: 0.0660, w: H, m: SKIN },
-      { at: [0.006, 0, 1.668], a: 0.091, b: 0.0735, w: H, m: SKIN },
-      { at: [0.000, 0, 1.690], a: 0.0935, b: 0.0735, w: H, m: SKIN },
-      { at: [0.000, 0, 1.722], a: 0.096, b: 0.0755, w: H, m: SKIN },
-      { at: [-0.004, 0, 1.755], a: 0.093, b: 0.074, w: H, m: SKIN },
-      { at: [-0.006, 0, 1.783], a: 0.074, b: 0.060, w: H, m: SKIN },
-      { at: [-0.006, 0, 1.798], a: 0.040, b: 0.034, w: H, m: SKIN },
-      { at: [-0.006, 0, 1.802], a: 0.004, b: 0.004, w: H, m: SKIN },
-    ], close ? 64 : 22, close ? 7 : 2, { square: close ? 2.04 : 2.15, ...(close ? { shape: face_, crowd: 0.58 } : {}) });
-    // Nose
-    if (!close) tube([
-      { at: [0.090, 0, 1.640], a: 0.004, b: 0.007, w: H, m: SKIN },
-      { at: [0.093, 0, 1.647], a: 0.016, b: 0.0145, w: H, m: SKIN },
-      { at: [0.092, 0, 1.660], a: 0.013, b: 0.0095, w: H, m: SKIN },
-      { at: [0.088, 0, 1.690], a: 0.007, b: 0.007, w: H, m: SKIN },
-    ], 8, 2);
-    // Hair lies over the skull; the shader lifts it by the length of the hair.
-    tube([
-      { at: [-0.030, 0, 1.612], a: 0.040, b: 0.050, w: H, m: HAIR },
-      { at: [-0.014, 0, 1.640], a: 0.063, b: 0.068, w: H, m: HAIR },
-      { at: [-0.006, 0, 1.670], a: 0.083, b: 0.0742, w: H, m: HAIR },
-      { at: [-0.002, 0, 1.700], a: 0.0935, b: 0.0755, w: H, m: HAIR },
-      { at: [-0.004, 0, 1.728], a: 0.0965, b: 0.0775, w: H, m: HAIR },
-      { at: [-0.004, 0, 1.758], a: 0.0975, b: 0.0775, w: H, m: HAIR },
-      { at: [-0.006, 0, 1.787], a: 0.079, b: 0.0635, w: H, m: HAIR },
-      { at: [-0.006, 0, 1.803], a: 0.043, b: 0.036, w: H, m: HAIR },
-      { at: [-0.006, 0, 1.808], a: 0.004, b: 0.004, w: H, m: HAIR },
-    ], 20, close ? 4 : 2, { square: 2.15, caps: [false, true] });
-    // Shorts: the seat
-    tube([
-      { at: [0, 0, 0.785], a: 0.05, b: 0.05, w: P, m: SHORTS },
-      { at: [-0.002, 0, 0.81], a: 0.098, b: 0.120, w: P, m: SHORTS, back: 0.06 },
-      { at: [-0.002, 0, 0.86], a: 0.108, b: 0.156, w: P, m: SHORTS, back: 0.12 },
-      { at: [0, 0, 0.93], a: 0.098, b: 0.150, w: P, m: SHORTS, back: 0.08 },
-      { at: [0, 0, 0.99], a: 0.090, b: 0.138, w: P, m: SHORTS },
-    ], 22, 2, { square: 2.3 });
-
-    for (const [side, s] of [["L", -1], ["R", 1]]) {
-      const T = { ["thigh" + side]: 1 }, TP = { ["thigh" + side]: 0.45, pelvis: 0.55 }, K = { ["thigh" + side]: 0.5, ["shin" + side]: 0.5 };
-      const T7 = { ["thigh" + side]: 0.82, ["shin" + side]: 0.18 }, L7 = { ["thigh" + side]: 0.15, ["shin" + side]: 0.85 };
-      const L = { ["shin" + side]: 1 }, A = { ["shin" + side]: 0.5, ["foot" + side]: 0.5 }, F = { ["foot" + side]: 1 }, FT = { ["foot" + side]: 0.5, ["toe" + side]: 0.5 };
-      const O = { ["toe" + side]: 1 }, y = s * HIP;
-      // Leg: thigh, knee, calf. From the sock on it is a little thicker.
-      tube([
-        { at: [0.008, y, 0.78], a: 0.088, b: 0.084, w: T, m: SKIN },
-        { at: [0.012, y, 0.70], a: 0.090, b: 0.086, w: T, m: SKIN, back: -0.08 },
-        { at: [0.012, y, 0.63], a: 0.079, b: 0.076, w: T, m: SKIN, back: -0.05 },
-        { at: [0.010, y, 0.575], a: 0.066, b: 0.064, w: T7, m: SKIN },
-        { at: [0.013, y, 0.525], a: 0.062, b: 0.059, w: K, m: SKIN, back: -0.12 },
-        { at: [0.006, y, 0.480], a: 0.054, b: 0.055, w: L7, m: SKIN },
-        { at: [0.002, y, 0.430], a: 0.050, b: 0.051, w: L, m: SKIN },
-      ], 16, 2, { caps: [false, false] });
-      tube([
-        { at: [0.003, y, 0.452], a: 0.046, b: 0.047, w: L, m: TRIM },
-        { at: [0.003, y, 0.464], a: 0.0585, b: 0.0590, w: L, m: TRIM },
-        { at: [0.002, y, 0.440], a: 0.0565, b: 0.0580, w: L, m: SOCKS, back: 0.08 },
-        { at: [-0.001, y, 0.385], a: 0.054, b: 0.0595, w: L, m: SOCKS, back: 0.36 },
-        { at: [-0.002, y, 0.335], a: 0.052, b: 0.0575, w: L, m: SOCKS, back: 0.40 },
-        { at: [-0.002, y, 0.265], a: 0.046, b: 0.047, w: L, m: SOCKS, back: 0.20 },
-        { at: [-0.004, y, 0.180], a: 0.038, b: 0.036, w: L, m: SOCKS, back: 0.05 },
-        { at: [-0.006, y, 0.115], a: 0.038, b: 0.034, w: A, m: SOCKS },
-        { at: [-0.006, y, 0.065], a: 0.042, b: 0.034, w: F, m: SOCKS },
-      ], 14, 2, { caps: [false, false] });
-      // Leg of the shorts, open at the bottom
-      tube([
-        { at: [0.000, y * 0.90, 0.90], a: 0.080, b: 0.066, w: P, m: SHORTS },
-        { at: [0.000, y * 1.0, 0.84], a: 0.102, b: 0.088, w: TP, m: SHORTS, back: 0.10 },
-        { at: [0.004, y * 1.05, 0.78], a: 0.115, b: 0.100, w: T, m: SHORTS, back: 0.06, wave: 0.006 },
-        { at: [0.008, y * 1.08, 0.70], a: 0.114, b: 0.105, w: T, m: SHORTS, wave: 0.018 },
-        { at: [0.010, y * 1.10, 0.640], a: 0.116, b: 0.108, w: T, m: SHORTS, wave: 0.028 },
-        { at: [0.010, y * 1.10, 0.628], a: 0.114, b: 0.106, w: T, m: SHORTS, wave: 0.028 },
-        { at: [0.008, y * 1.06, 0.66], a: 0.096, b: 0.092, w: T, m: SHORTS },
-      ], 18, 2, { square: 2.2, caps: [false, false] });
-      // Boot along the foot, and its sole
-      tube([
-        { at: [-0.078, y, 0.050], a: 0.010, b: 0.010, w: F, m: BOOTS },
-        { at: [-0.070, y, 0.050], a: 0.032, b: 0.027, w: F, m: BOOTS },
-        { at: [-0.040, y, 0.054], a: 0.042, b: 0.034, w: F, m: BOOTS },
-        { at: [0.000, y, 0.056], a: 0.046, b: 0.036, w: F, m: BOOTS },
-        { at: [0.045, y, 0.047], a: 0.036, b: 0.040, w: F, m: BOOTS },
-        { at: [0.095, y - s * 0.002, 0.038], a: 0.027, b: 0.046, w: FT, m: BOOTS },
-        { at: [0.140, y - s * 0.006, 0.033], a: 0.022, b: 0.044, w: O, m: BOOTS },
-        { at: [0.175, y - s * 0.012, 0.030], a: 0.017, b: 0.030, w: O, m: BOOTS },
-        { at: [0.192, y - s * 0.014, 0.028], a: 0.005, b: 0.008, w: O, m: BOOTS },
-      ], 12, 2, { axis: "x", square: 2.4 });
-      tube([
-        { at: [-0.074, y, 0.014], a: 0.008, b: 0.024, w: F, m: SOLE },
-        { at: [-0.030, y, 0.014], a: 0.010, b: 0.033, w: F, m: SOLE },
-        { at: [0.040, y, 0.014], a: 0.009, b: 0.034, w: F, m: SOLE },
-        { at: [0.100, y - s * 0.002, 0.013], a: 0.010, b: 0.044, w: FT, m: SOLE },
-        { at: [0.165, y - s * 0.010, 0.015], a: 0.009, b: 0.032, w: O, m: SOLE },
-      ], 8, 1, { axis: "x", square: 4 });
-
-      const U = { ["arm" + side]: 1 }, UC = { ["arm" + side]: 0.55, chest: 0.45 }, E = { ["arm" + side]: 0.5, ["fore" + side]: 0.5 };
-      const W = { ["fore" + side]: 1 }, WH = { ["fore" + side]: 0.5, ["hand" + side]: 0.5 }, D = { ["hand" + side]: 1 }, x = s * SHOULDER;
-      const elbow = 1.45 - UPPER, wrist = elbow - FORE;
-      tube([
-        { at: [0, x, 1.38], a: 0.054, b: 0.047, w: U, m: SLEEVE },
-        { at: [0.007, x, 1.29], a: 0.054, b: 0.046, w: U, m: SLEEVE },
-        { at: [0.004, x, 1.215], a: 0.047, b: 0.041, w: U, m: SLEEVE },
-        { at: [0, x, elbow], a: 0.040, b: 0.039, w: E, m: SLEEVE },
-        { at: [0.005, x, elbow - 0.055], a: 0.046, b: 0.041, w: W, m: SLEEVE },
-        { at: [0.004, x, elbow - 0.12], a: 0.039, b: 0.034, w: W, m: SLEEVE },
-        { at: [0.001, x, wrist + 0.035], a: 0.028, b: 0.022, w: W, m: SLEEVE },
-        { at: [0, x, wrist], a: 0.027, b: 0.021, w: WH, m: SLEEVE },
-      ], 12, 2, { caps: [false, false] });
-      // Sleeve with the round of the shoulder
-      tube([
-        { at: [-0.010, x * 0.74, 1.474], a: 0.012, b: 0.012, w: C, m: SHIRT },
-        { at: [-0.010, x * 0.82, 1.462], a: 0.050, b: 0.040, w: UC, m: SHIRT },
-        { at: [-0.006, x * 0.93, 1.436], a: 0.066, b: 0.058, w: UC, m: SHIRT },
-        { at: [0, x * 1.00, 1.39], a: 0.070, b: 0.062, w: U, m: SHIRT },
-        { at: [0.002, x * 1.02, 1.31], a: 0.068, b: 0.060, w: U, m: SHIRT, wave: 0.012 },
-        { at: [0.002, x * 1.03, 1.225], a: 0.070, b: 0.063, w: U, m: TRIM, wave: 0.03 },
-        { at: [0.002, x * 1.03, 1.208], a: 0.069, b: 0.062, w: U, m: TRIM, wave: 0.03 },
-        { at: [0.002, x * 1.02, 1.232], a: 0.057, b: 0.050, w: U, m: SHIRT },
-      ], 16, 2, { caps: [true, false] });
-      if (close) {
-        // Palm, four fingers a little bent, each in three parts, and the thumb
-        tube([
-          { at: [0, x, wrist + 0.014], a: 0.025, b: 0.018, w: WH, m: GLOVES },
-          { at: [0.002, x, wrist - 0.012], a: 0.031, b: 0.0165, w: D, m: GLOVES },
-          { at: [0.004, x - s * 0.001, wrist - 0.045], a: 0.040, b: 0.0155, w: D, m: GLOVES },
-          { at: [0.003, x - s * 0.003, wrist - 0.078], a: 0.040, b: 0.0130, w: D, m: GLOVES },
-          { at: [0.002, x - s * 0.006, wrist - 0.090], a: 0.034, b: 0.0080, w: D, m: GLOVES },
-        ], 12, 2, { square: 2.6 });
-        [[0.0305, 0.062, 0.0085], [0.0110, 0.070, 0.0088], [-0.0085, 0.066, 0.0084], [-0.0270, 0.052, 0.0074]].forEach(([fx, long, thick], n) => {
-          // How far each part goes down and in: they close more towards the little finger.
-          const bend = 0.30 + 0.09 * n, at = [fx, x - s * 0.004, wrist - 0.080], rings_ = [{ at: [...at], a: thick, b: thick, w: D, m: GLOVES }];
-          for (let part = 0, a = bend * 0.7; part < 3; part++, a += bend) {
-            const go = long * [0.44, 0.31, 0.25][part];
-            for (const half of [0.55, 1]) rings_.push({ at: [at[0] - 0.02 * fx * half, at[1] - s * Math.sin(a) * go * half, at[2] - Math.cos(a) * go * half], a: thick * [0.98, 0.90, half < 1 ? 0.84 : 0.55][part], b: thick * [0.98, 0.90, half < 1 ? 0.84 : 0.50][part], w: D, m: GLOVES });
-            at[1] -= s * Math.sin(a) * go; at[2] -= Math.cos(a) * go;
-          }
-          tube(rings_, 8, 1);
-        });
-        tube([
-          { at: [0.022, x, wrist - 0.014], a: 0.013, b: 0.012, w: D, m: GLOVES },
-          { at: [0.041, x - s * 0.006, wrist - 0.036], a: 0.0125, b: 0.0115, w: D, m: GLOVES },
-          { at: [0.050, x - s * 0.013, wrist - 0.060], a: 0.0100, b: 0.0095, w: D, m: GLOVES },
-          { at: [0.050, x - s * 0.021, wrist - 0.080], a: 0.0090, b: 0.0080, w: D, m: GLOVES },
-          { at: [0.048, x - s * 0.025, wrist - 0.089], a: 0.0045, b: 0.0040, w: D, m: GLOVES },
-        ], 8, 2);
-      } else {
-      // Hand, the fingers a little bent, and the thumb
-      tube([
-        { at: [0, x, wrist + 0.012], a: 0.025, b: 0.018, w: WH, m: GLOVES },
-        { at: [0.002, x, wrist - 0.03], a: 0.038, b: 0.016, w: D, m: GLOVES },
-        { at: [0.004, x - s * 0.001, wrist - 0.075], a: 0.042, b: 0.016, w: D, m: GLOVES },
-        { at: [0.003, x - s * 0.009, wrist - 0.104], a: 0.039, b: 0.017, w: D, m: GLOVES },
-        { at: [0.001, x - s * 0.030, wrist - 0.124], a: 0.035, b: 0.018, w: D, m: GLOVES },
-        { at: [-0.001, x - s * 0.046, wrist - 0.116], a: 0.029, b: 0.012, w: D, m: GLOVES },
-        { at: [-0.001, x - s * 0.050, wrist - 0.104], a: 0.018, b: 0.006, w: D, m: GLOVES },
-      ], 10, 2, { square: 2.5 });
-      tube([
-        { at: [0.026, x, wrist - 0.022], a: 0.012, b: 0.012, w: D, m: GLOVES },
-        { at: [0.045, x - s * 0.010, wrist - 0.053], a: 0.011, b: 0.011, w: D, m: GLOVES },
-        { at: [0.043, x - s * 0.026, wrist - 0.080], a: 0.009, b: 0.008, w: D, m: GLOVES },
-      ], 6, 2);
+    JOINTS.forEach(([from, to], j) => {
+      const q = turns, o = (BONES.length + j) * 12, s = B[to] * 12, r = REST[to], p = PIVOTS[j];
+      quat(out, B[from] * 12, q, 0); quat(out, s, q, 4);
+      const same = q[0] * q[4] + q[1] * q[5] + q[2] * q[6] + q[3] * q[7] < 0 ? -1 : 1;
+      let x = q[0] + same * q[4], y = q[1] + same * q[5], z = q[2] + same * q[6], w = q[3] + same * q[7];
+      const l = Math.hypot(x, y, z, w) || 1, size = Math.hypot(skeleton[s], skeleton[s + 4], skeleton[s + 8]);
+      x /= l; y /= l; z /= l; w /= l;
+      const m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+      for (let k = 0; k < 3; k++) {
+        const a = m[k * 3] * size, b = m[k * 3 + 1] * size, c = m[k * 3 + 2] * size, n = o + k * 4, t = s + k * 4;
+        out[n] = a; out[n + 1] = b; out[n + 2] = c;
+        out[n + 3] = skeleton[t] * r[0] + skeleton[t + 1] * r[1] + skeleton[t + 2] * r[2] + skeleton[t + 3] - a * p[0] - b * p[1] - c * p[2];
       }
-      // Ear
-      tube([
-        { at: [-0.006, s * 0.074, 1.650], a: 0.006, b: 0.004, w: H, m: SKIN },
-        { at: [-0.008, s * 0.080, 1.668], a: 0.014, b: 0.007, w: H, m: SKIN },
-        { at: [-0.010, s * 0.082, 1.692], a: 0.016, b: 0.008, w: H, m: SKIN },
-        { at: [-0.008, s * 0.077, 1.706], a: 0.006, b: 0.004, w: H, m: SKIN },
-      ], close ? 14 : 8, close ? 3 : 1, close ? { shape: ([ex, ey, ez]) => [ex, ey - s * 0.0045 * bump(ez, 1.6830, 0.0100) * bump(ex, -0.004, 0.0065) * (Math.abs(ey) > 0.081 ? 1 : 0), ez] } : {});
-      if (close) {
-        // The collar of the boot round the ankle, its tongue, and studs under the sole
-        tube([
-          { at: [-0.012, y, 0.074], a: 0.050, b: 0.038, w: F, m: BOOTS },
-          { at: [-0.012, y, 0.092], a: 0.047, b: 0.0385, w: F, m: BOOTS },
-          { at: [-0.012, y, 0.099], a: 0.044, b: 0.0375, w: F, m: BOOTS },
-          { at: [-0.012, y, 0.094], a: 0.040, b: 0.0340, w: F, m: BOOTS },
-        ], 12, 2, { caps: [false, false] });
-        for (const [sx, sy] of [[-0.058, 0.017], [-0.058, -0.017], [0.075, 0.028], [0.075, -0.028], [0.125, 0.026], [0.125, -0.024], [0.160, 0.0]]) {
-          tube([{ at: [sx, y + sy, 0.010], a: 0.0065, b: 0.0065, w: sx > 0.1 ? O : F, m: SOLE }, { at: [sx, y + sy, 0.000], a: 0.0045, b: 0.0045, w: sx > 0.1 ? O : F, m: SOLE }], 6, 1);
-        }
-      }
-    }
-
-    // Normals from the surface, pointing outwards.
-    const normal = new Float32Array(pos.length);
-    for (let i = 0; i < index.length; i += 3) {
-      const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3];
-      const u = [0, 1, 2].map((k) => pos[b + k] - pos[a + k]), v = [0, 1, 2].map((k) => pos[c + k] - pos[a + k]);
-      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      for (const p of [a, b, c]) for (let k = 0; k < 3; k++) normal[p + k] += n[k];
-    }
-    return { pos: new Float32Array(pos), normal, bone: new Uint8Array(bone), weight: new Float32Array(weight), kind: new Uint8Array(kind),
-             index: new Uint16Array(index) };
+    });
+    return out;
   }
 
   // What throws the shadows: the same man out of a few six-sided pieces, one for each bone. Shadows
@@ -349,10 +119,11 @@ window.Scene3D = (function () {
       piece("arm" + side, elbow - 0.02, 1.48, x, 0.045, 0.045, 0.06, 0.06); piece("fore" + side, wrist, elbow + 0.02, x, 0.028, 0.025, 0.042, 0.04);
       piece("hand" + side, wrist - 0.16, wrist, x, 0.03, 0.015, 0.03, 0.02);
     }
+    for (let i = 0; i < bone.length / 2; i++) pos.splice(3 * i, 3, ...unfit(FIT[bone[2 * i]], pos.slice(3 * i, 3 * i + 3)));
     return { pos: new Float32Array(pos), normal: new Float32Array(normal), bone: new Uint8Array(bone), index: new Uint16Array(index) };
   }
 
-  const COLOURS = BONES.length * 3;       // after the bones, see BODY_V
+  const COLOURS = (BONES.length + JOINTS.length) * 3;       // after the bones, see BODY_V
 
   // ── Shaders ──────────────────────────────────────────────────────
   const COMMON = `#version 300 es
@@ -393,17 +164,20 @@ window.Scene3D = (function () {
 
   // How high the hair begins: on the forehead, down to the ear, round it and down to the neck. `line` is that of the man.
   const HAIRLINE = `
+    const vec3 HEAD = vec3(0.027, 0.0, 0.0);      // the middle of the head, on the axis of the body
     float hairline(vec3 p, float line) {
-      float front = smoothstep(0.018, 0.062, p.x), back = smoothstep(-0.012, -0.038, p.x);
+      p -= HEAD;
+      float front = smoothstep(0.030, 0.072, p.x), back = smoothstep(-0.012, -0.038, p.x);
       float s = abs(p.y);
-      return line + 0.044 * front - 0.030 * (1.0 - front) - 0.043 * back + front * (0.012 * smoothstep(0.018, 0.044, s) - 0.05 * max(0.0, s - 0.054));
+      return line + 0.040 * front - 0.030 * (1.0 - front) - 0.043 * back + front * (0.010 * smoothstep(0.018, 0.044, s) - 0.05 * max(0.0, s - 0.054));
     }`;
 
   const BODY_V = `${COMMON}
-    layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec2 aBone;
-    layout(location = 3) in vec2 aWeight; layout(location = 4) in uint aKind;
+    layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNormal; layout(location = 2) in uvec4 aBone;
+    layout(location = 3) in vec4 aWeight; layout(location = 4) in uint aKind; layout(location = 5) in vec3 aMore; layout(location = 6) in float aDark;
+    layout(location = 7) in vec3 aBroad; layout(location = 8) in vec3 aOther;
     uniform mat4 uView; uniform highp sampler2D uMen; uniform int uFirst; uniform float uTime;
-    out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind;
+    out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind; out float vDark;
     flat out vec3 vColour; flat out vec3 vHair; flat out vec3 vSkin; flat out vec3 vInk; flat out vec4 vOwn;       // hairline, beard, place of his number in the picture
     ${HAIRLINE}
     // A row of the texture for each man: his bones, then a colour for each material and beside it something about him.
@@ -416,65 +190,85 @@ window.Scene3D = (function () {
       vec3 p = aPos, n = normalize(aNormal + 1e-9);
 if (aKind == ${HAIR}u) {
         // Five cuts: cropped, brushed up in front, parted at the side, full and curly, short at the sides.
-        float cut = his(${COLOURS} + ${GLOVES}).w, high = smoothstep(1.735, 1.785, p.z), over = p.z - hairline(p, uHairline), root = smoothstep(-0.004, 0.030, over);
-        float much = uHair * (0.9 + 0.35 * sin(p.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0));
+        vec3 q = p - HEAD; float cut = his(${COLOURS} + ${GLOVES}).w, high = smoothstep(1.735, 1.785, p.z), over = p.z - hairline(p, uHairline), root = smoothstep(-0.004, 0.030, over);
+        float much = uHair * (0.9 + 0.35 * sin(q.x * 160.0) * sin(p.y * 150.0 + p.z * 90.0));
         vec3 more = vec3(0.0);
-        if (cut == 1.0) { much *= mix(0.55, 1.0, high); more.z = 0.020 * smoothstep(0.0, 0.075, p.x) * smoothstep(1.735, 1.765, p.z); more.x = 0.006 * smoothstep(0.04, 0.09, p.x) * high; }
-        else if (cut == 2.0) { much *= mix(0.7, 1.15, high) * (1.0 - 0.75 * exp(-(p.y + 0.034) * (p.y + 0.034) * 27800.0) * high * smoothstep(-0.05, 0.02, p.x)); more.z = 0.011 * high * smoothstep(-0.034, 0.0, p.y); }
-        else if (cut == 3.0) much *= 0.75 + 0.55 * smoothstep(1.69, 1.75, p.z) + 0.30 * sin(p.x * 210.0 + p.z * 60.0) * sin(p.y * 230.0) * sin(p.z * 190.0 + p.y * 40.0);
-        else if (cut == 4.0) { much *= mix(0.25, 1.5, high); more.z = 0.006 * high * smoothstep(-0.06, 0.06, p.x); }
+        if (cut == 1.0) { much *= mix(0.55, 1.0, high); more.z = 0.020 * smoothstep(0.0, 0.075, q.x) * smoothstep(1.735, 1.765, p.z); more.x = 0.006 * smoothstep(0.04, 0.09, q.x) * high; }
+        else if (cut == 2.0) { much *= mix(0.7, 1.15, high) * (1.0 - 0.75 * exp(-(p.y + 0.034) * (p.y + 0.034) * 27800.0) * high * smoothstep(-0.05, 0.02, q.x)); more.z = 0.011 * high * smoothstep(-0.034, 0.0, p.y); }
+        else if (cut == 3.0) much *= 0.75 + 0.55 * smoothstep(1.69, 1.75, p.z) + 0.30 * sin(q.x * 210.0 + p.z * 60.0) * sin(p.y * 230.0) * sin(p.z * 190.0 + p.y * 40.0);
+        else if (cut == 4.0) { much *= mix(0.25, 1.5, high); more.z = 0.006 * high * smoothstep(-0.06, 0.06, q.x); }
         p += (n * (0.0015 + much) + more) * root + n * 0.0008;
       }
-      // Slender or strong: limbs and trunk are thinner or thicker, the shoulders further apart.
-      if (aKind != ${HAIR}u && aKind != ${BOOTS}u && aKind != ${SOLE}u && aKind != ${GLOVES}u) p += n * uBuild.x * smoothstep(1.50, 1.40, aPos.z) * (abs(aPos.y) < 0.165 && aPos.z > 0.88 ? 1.7 : 1.0);
-      if (aPos.z > 1.1 && aPos.z < 1.5 && (aBone.x == 2u || aBone.y == 2u)) p.y *= 1.0 + 5.4 * uBuild.y * smoothstep(1.1, 1.35, aPos.z);
+      // Slender or powerful, and the shoulders further apart.
+      vec4 his_ = his(${COLOURS} + ${EYE});
+      if (aKind != ${HAIR}u) p += aMore * uBuild.x;
+      p += aBroad * his_.x + aOther * his_.y;
+      p.y *= 1.0 + 5.4 * uBuild.y * smoothstep(1.1, 1.35, p.z) * dot(aWeight, vec4(equal(aBone, uvec4(${B.chest}u))));
+      // The keeper: gloves are thicker than hands, and his sleeves are of cloth.
+      if (his(${COLOURS} + ${SOLE}).w > 0.5) { if (aKind == ${GLOVES}u) p += n * 0.007; else if (aKind == ${SLEEVE}u) p += n * 0.006; }
       // Loose cloth moves with the speed.
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
-        float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : abs(aPos.y) > 0.155 && aPos.z > 1.19 ? 0.9 * smoothstep(1.34, 1.21, aPos.z) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
+        float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : abs(aPos.y) > 0.24 ? 0.9 * smoothstep(0.24, 0.32, abs(aPos.y)) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
         p += n * loose * (0.004 + 0.0022 * uSpeed) * max(-0.25, sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0));   // never into the leg
         p.x -= loose * 0.0022 * uSpeed;
       }
-      int a = int(aBone.x) * 3, b = int(aBone.y) * 3;
-      vec4 r0 = his(a) * aWeight.x + his(b) * aWeight.y, r1 = his(a + 1) * aWeight.x + his(b + 1) * aWeight.y;
-      vec4 r2 = his(a + 2) * aWeight.x + his(b + 2) * aWeight.y, h = vec4(p, 1.0);
+      vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0), h = vec4(p, 1.0);
+      for (int i = 0; i < 4; i++) if (aWeight[i] > 0.0) {
+        int a = int(aBone[i]) * 3; float w = aWeight[i];
+        r0 += his(a) * w; r1 += his(a + 1) * w; r2 += his(a + 2) * w;
+      }
       vPos = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
       vNormal = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
       // Under a lifted thigh the shorts hang away from it.
       vPos.z = max(vPos.z - 0.055 * hangs * max(0.0, -normalize(vNormal).z), 0.004);
-      vRest = aPos; vRestN = n; vKind = aKind;
+      vRest = aPos; vRestN = n; vKind = aKind; vDark = aDark;
       gl_Position = uView * vec4(vPos, 1.0);
     }`;
   const BODY_F = `${COMMON}
-    in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind;
+    in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind; in float vDark;
     flat in vec3 vColour; flat in vec3 vHair; flat in vec3 vSkin; flat in vec3 vInk; flat in vec4 vOwn; uniform sampler2D uPrint; uniform float uClose;
     out vec4 colour;
     ${NOISE}${LIGHT}${HAIRLINE}
+    // A crease is narrow and what lies between two of them round, so noise is folded over at its middle.
+    float crease(vec2 p) { float a = 1.0 - abs(2.0 * noise(p) - 1.0); return a * a; }
+    float folds(vec3 p, bool shorts) {
+      float s = abs(p.y), right = smoothstep(-0.035, 0.035, p.y), front = smoothstep(0.0, 0.06, p.x);
+      if (shorts) {
+        // From between the legs outwards and up, and hanging down at the hem
+        float leg = smoothstep(0.90, 0.64, p.z), round_ = atan(s - 0.12, p.x - 0.02), one = sign(p.y) * 9.0;
+        float up = mix(crease(vec2(p.z * 19.0 - s * 26.0 + 5.0 + one, s * 7.0 + p.z * 4.0)), crease(vec2(p.z * 19.0 - s * 26.0 + one, s * 7.0 + p.z * 4.0)), front);
+        return 0.0045 * (1.0 - 0.6 * leg) * smoothstep(0.0, 0.05, s) * up + 0.0050 * leg * crease(vec2(round_ * 2.3 + one, p.z * 5.0));
+      }
+      if (s > 0.215) return 0.0036 * smoothstep(0.215, 0.25, s) * crease(vec2(s * 26.0 + p.x * 14.0, p.x * 12.0 + p.z * 9.0));        // sleeves: round the arm
+      // From the armpits down to the belly, across the small of the back, down to the hem
+      float low = smoothstep(1.08, 0.90, p.z), chest = smoothstep(1.46, 1.30, p.z) * smoothstep(0.215, 0.18, s), out_ = length(vec2(p.x - 0.03, p.y));
+      vec2 way = vec2(p.x - 0.03, p.y) / max(out_, 0.01);
+      vec2 a = vec2(p.z * 13.0 - p.y * 22.0, p.y * 6.0 + p.z * 3.0), b = vec2(p.z * 13.0 + p.y * 22.0, 9.0 - p.y * 6.0 + p.z * 3.0);
+      float pull = mix(mix(crease(b + 5.0), crease(a + 5.0), right), mix(crease(a), crease(b), right), front);
+      float waist = crease(vec2(p.z * 25.0 + 1.6 * noise(way * 2.0 + 4.0), 3.0 + way.y * 1.6 + way.x * 0.7)), hem = crease(vec2(way.y * 4.2 + 2.0 * front, p.z * 4.0 + way.x * 2.0));
+      return 0.0038 * chest * (1.0 - low) * pull + 0.0034 * (1.0 - low) * smoothstep(1.24, 1.08, p.z) * waist + 0.0044 * low * hem;
+    }
     void main() {
+      vec3 face = vRest - HEAD;
       float uHairline = vOwn.x, uBeard = vOwn.y;
       vec3 base = vColour, n = normalize(vNormal), look = normalize(uEye - vPos);
       if (dot(n, look) < 0.0) n = -n;
       float gloss = 0.06, rough = 18.0, cloth = 0.0, soft = 0.0;
       if (vKind == ${SHIRT}u || vKind == ${SHORTS}u || vKind == ${TRIM}u) {
         cloth = 1.0;
-        // Folds: across the waist and the seat, along the sleeves and legs.
-        vec2 q = vec2(atan(vRest.y, vRest.x) * 2.2, vRest.z * 13.0 + 1.3 * sin(vRest.y * 14.0));
-        float e = 0.05, f0 = fbm(q), fx = fbm(q + vec2(e, 0.0)) - f0, fz = fbm(q + vec2(0.0, e)) - f0;
-        vec3 side = normalize(cross(n, vec3(0.0, 0.0, 1.0)) + 1e-4);
-        float close = clamp(1.4 - length(uEye - vPos) / 90.0, 0.25, 1.0);
-        n = normalize(n + close * (side * fx + cross(side, n) * fz) * 3.2);
-        base *= 0.90 + 0.2 * f0;
+        // Folds: how high the cloth lies at a place, and the surface turned to what that makes of it.
+        float away = length(uEye - vPos), much = clamp(1.25 - away / 60.0, 0.2, 1.0), h = folds(vRest, vKind == ${SHORTS}u);
+        vec3 px = dFdx(vPos), py = dFdy(vPos), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
+        vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+        n = normalize(mix(n, normalize(abs(det) * n - slope), much));
+        base *= 0.93 + 9.0 * h;
         if (uClose > 0.5) {
-          // Longer folds: from the armpits down to the hips, round the hem, and out from between the legs. Seams at the sides and the weave.
-          float s = abs(vRest.y), body_ = step(0.88, vRest.z) * step(s, 0.21);
-          float slant = vRest.z * 34.0 + s * 52.0 * sign(vRestN.x + 0.01) + 2.2 * noise(vRest.yz * 14.0), much = body_ * smoothstep(1.36, 1.22, vRest.z) * smoothstep(0.05, 0.13, s);
-          float hem = body_ * smoothstep(1.05, 0.93, vRest.z), leg = vKind == ${SHORTS}u ? smoothstep(0.88, 0.76, vRest.z) : 0.0;
-          float fold = 0.34 * much * sin(slant) + 0.26 * hem * sin(vRest.y * 74.0 + 2.0 * noise(vRest.yz * 20.0)) + 0.30 * leg * sin(vRest.z * 46.0 - s * 88.0 + 2.0 * noise(vRest.xz * 18.0));
-          n = normalize(n + fold * normalize(side + vec3(0.0, 0.0, 0.55)));
-          base *= 1.0 + 0.10 * fold;
-          base *= 1.0 - 0.20 * body_ * smoothstep(0.0022, 0.0006, abs(vRest.x - 0.004)) * smoothstep(1.34, 1.30, vRest.z);
+          // Seams at the sides and under the sleeves, the stitching of the hem, and the weave.
+          float fine = smoothstep(0.0022, 0.0012, length(px));          // a thread that is narrower than a point of the picture would be a row of dots
+          base *= 1.0 - 0.20 * fine * step(0.90, vRest.z) * step(abs(vRest.y), 0.21) * smoothstep(0.0022, 0.0006, abs(vRest.x - 0.030)) * smoothstep(1.32, 1.28, vRest.z);
           base *= 0.975 + 0.05 * sin(vRest.z * 2600.0) * sin((vRest.y + vRest.x) * 2600.0);
-          if (vRest.z < 0.950 && vKind == ${SHIRT}u) base *= 1.0 - 0.16 * smoothstep(0.0016, 0.0005, abs(vRest.z - 0.9140));
+          if (vKind == ${SHIRT}u) base *= 1.0 - 0.16 * fine * smoothstep(0.0016, 0.0005, abs(vRest.z - 0.8850 - 0.1 * vRest.y * vRest.y));
         }
       }
       if (vKind == ${SHIRT}u) {
@@ -490,90 +284,89 @@ if (aKind == ${HAIR}u) {
         soft = 0.35; gloss = 0.07; rough = 22.0;
         if (vRest.z > 1.555 && vRestN.x > -0.2) {
           vec3 hair = vHair;
-          float s = abs(vRest.y), z = vRest.z;
-          float brow = smoothstep(0.0045, 0.002, abs(z - 1.7055 + 6.0 * (s - 0.032) * (s - 0.032))) * step(0.014, s) * step(s, 0.050);
+          float s = abs(vRest.y), z = face.z;
+          float brow = smoothstep(0.0045, 0.002, abs(z - 1.7030 + 6.0 * (s - 0.032) * (s - 0.032))) * step(0.014, s) * step(s, 0.050);
           base = mix(base, hair, 0.8 * brow);
-          vec2 eye = vec2((s - 0.031) / 0.0125, (z - 1.6875 - 0.05 * (s - 0.031)) / 0.0050);
-          float open = smoothstep(1.15, 0.85, length(eye));
-          vec3 ball = mix(vec3(0.50, 0.48, 0.46), vec3(0.030, 0.020, 0.016), smoothstep(0.64, 0.46, length(vec2((s - 0.0305) / 0.0105, (z - 1.6880) / 0.0085))));
+          vec2 eye = vec2((s - 0.031) / 0.0125, (z - 1.6855 - 0.05 * (s - 0.031)) / 0.0055);
           // Eyes lie deep, under the brows and beside the nose.
-          base *= 1.0 - 0.34 * smoothstep(1.0, 0.2, length(vec2((s - 0.029) / 0.024, (z - 1.6930) / 0.0145)));
-          if (uClose > 0.5) {
-            // White with a little shade under the lid, a brown ring, the pupil, a light in it, and the pink corner.
-            float round_ = length(vec2(s - 0.0308, (z - 1.6880) * 1.08));
-            ball = vec3(0.62, 0.59, 0.56) * (0.62 + 0.38 * smoothstep(1.6930, 1.6870, z));
-            ball = mix(ball, vec3(0.42, 0.20, 0.16), smoothstep(0.0215, 0.0192, s));
-            ball = mix(ball, mix(vec3(0.085, 0.045, 0.022), vec3(0.030, 0.018, 0.012), smoothstep(0.0040, 0.0054, round_)), smoothstep(0.0060, 0.0053, round_));
-            ball = mix(ball, vec3(0.006), smoothstep(0.0027, 0.0021, round_));
-            ball += 0.75 * smoothstep(0.0013, 0.0007, length(vec2(vRest.y - sign(vRest.y) * 0.0308 - 0.0016, z - 1.6900)));
-          }
-          base = mix(base, ball, open);
-          base = mix(base, base * 0.22, smoothstep(0.0024, 0.0008, abs(z - 1.6920 + 22.0 * (s - 0.031) * (s - 0.031))) * step(abs(s - 0.031), 0.0135));
-          base = mix(base, base * vec3(0.70, 0.44, 0.42), smoothstep(0.0062, 0.002, abs(z - 1.6190 - 2.0 * s * s)) * smoothstep(0.026, 0.018, s));
-          base = mix(base, base * 0.45, smoothstep(0.0016, 0.0005, abs(z - 1.6195 - 1.5 * s * s)) * step(s, 0.022));
-          base *= 1.0 - 0.16 * smoothstep(0.012, 0.0, abs(z - 1.6085)) * smoothstep(0.022, 0.008, s);
+          base *= 1.0 - 0.22 * smoothstep(1.0, 0.2, length(vec2((s - 0.029) / 0.024, (z - 1.6910) / 0.0135)));
+          base = mix(base, base * 0.22, smoothstep(0.0024, 0.0008, abs(z - 1.6925 + 30.0 * (s - 0.032) * (s - 0.032))) * step(abs(s - 0.032), 0.0135));
+          base = mix(base, base * vec3(0.70, 0.44, 0.42), smoothstep(0.0062, 0.002, abs(z - 1.6125 - 2.0 * s * s)) * smoothstep(0.026, 0.018, s));
+          base = mix(base, base * 0.45, smoothstep(0.0016, 0.0005, abs(z - 1.6130 - 1.5 * s * s)) * step(s, 0.022));
+          base *= 1.0 - 0.16 * smoothstep(0.012, 0.0, abs(z - 1.6010)) * smoothstep(0.022, 0.008, s);
           if (uClose > 0.5) {
             // Nostrils, the crease beside the nose, a little red on cheeks, nose and ears, and skin that is not all one colour
-            base *= 1.0 - 0.60 * smoothstep(0.0036, 0.0014, length(vec2(s - 0.0066, (z - 1.6405) * 1.3)));
-            base *= 1.0 - 0.16 * smoothstep(0.0040, 0.0, abs(s - 0.0185 - 0.55 * (1.6440 - z))) * smoothstep(1.6460, 1.6400, z) * smoothstep(1.6220, 1.6300, z);
+            base *= 1.0 - 0.60 * smoothstep(0.0036, 0.0014, length(vec2(s - 0.0075, (z - 1.6375) * 1.3)));
+            base *= 1.0 - 0.16 * smoothstep(0.0040, 0.0, abs(s - 0.0195 - 0.55 * (1.6440 - z))) * smoothstep(1.6460, 1.6400, z) * smoothstep(1.6220, 1.6300, z);
             base *= mix(vec3(1.0), vec3(1.05, 0.93, 0.91), 0.7 * smoothstep(0.022, 0.006, length(vec2(s - 0.044, z - 1.655))) + 0.6 * smoothstep(0.012, 0.004, length(vec2(s, z - 1.650))));
             base *= 0.955 + 0.09 * noise(vRest.yz * 330.0);
           }
         }
-        if (uClose > 0.5 && abs(vRest.y) > 0.0755 && vRest.z > 1.648 && vRest.z < 1.708) base *= vec3(1.0, 0.90, 0.88) * (1.0 - 0.5 * smoothstep(0.0095, 0.004, length(vec2(vRest.x + 0.004, (vRest.z - 1.682) * 0.75))));
+        if (uClose > 0.5 && abs(face.y) > 0.0775 && face.z > 1.640 && face.z < 1.710) base *= vec3(1.0, 0.92, 0.90);       // ears
         // Beard: along the jaw, round the mouth and up to the ears.
-        if (vRest.z < 1.665 && vRest.z > 1.555 && vRest.x > -0.015 && length(vRest.xy + vec2(0.008, 0.0)) > 0.0655) {
-          float s = abs(vRest.y), jaw = smoothstep(0.012, -0.016, vRest.z - 1.612 - 0.85 * max(0.0, s - 0.022)), lip = smoothstep(0.0055, 0.003, abs(vRest.z - 1.6310)) * smoothstep(0.030, 0.022, s);
-          base = mix(base, vHair, uBeard * max(jaw * smoothstep(0.0045, 0.0075, abs(vRest.z - 1.6195) + 0.35 * max(0.0, s - 0.018)), 0.8 * lip) * (0.75 + 0.5 * noise(vRest.yz * 700.0)));
+        if (face.z < 1.665 && face.z > 1.545 && face.x > -0.012) {
+          float s = abs(face.y), jaw = smoothstep(0.012, -0.016, face.z - 1.606 - 0.85 * max(0.0, s - 0.022)), lip = smoothstep(0.0055, 0.003, abs(face.z - 1.6235)) * smoothstep(0.030, 0.022, s);
+          float bone = 1.566 + 0.34 * max(0.0, 0.085 - face.x), under = smoothstep(bone - 0.006, bone + 0.008, face.z) * smoothstep(-0.012, 0.010, face.x);       // not down the neck
+          base = mix(base, vHair, uBeard * under * max(jaw * smoothstep(0.0045, 0.0075, abs(face.z - 1.6125) + 0.35 * max(0.0, s - 0.018)), 0.8 * lip) * (0.75 + 0.5 * noise(vRest.yz * 700.0)));
         }
         // Short hair starts here, before the longer hair above it.
         float over = vRest.z - hairline(vRest, uHairline);
         if (vRest.z > 1.60) base = mix(base, vHair, 0.85 * smoothstep(-0.006, 0.010, over));
       }
+      if (vKind == ${EYE}u) {
+        // White with the shade of the lid, a brown ring, the pupil and a light in it
+        float round_ = length(vec2(abs(vRest.y) - 0.0325, vRest.z - 1.6865));
+        base = vec3(0.60, 0.57, 0.54) * (0.55 + 0.45 * smoothstep(1.6925, 1.6860, vRest.z));
+        vec3 ring = vColour.b > 0.75 ? vec3(0.10, 0.17, 0.24) : vColour.b > 0.55 ? vec3(0.13, 0.15, 0.08) : vec3(0.085, 0.045, 0.022);      // blue, green, brown
+        base = mix(base, mix(ring, ring * 0.35, smoothstep(0.0040, 0.0054, round_)), smoothstep(0.0062, 0.0055, round_));
+        base = mix(base, vec3(0.006), smoothstep(0.0027, 0.0021, round_));
+        if (uClose > 0.5) base += 0.7 * smoothstep(0.0013, 0.0007, length(vec2(vRest.y - sign(vRest.y) * 0.0325 - 0.0016, vRest.z - 1.6885)));
+        gloss = 0.25; rough = 60.0;
+      }
       if (vKind == ${HAIR}u) {
         float over = vRest.z - hairline(vRest, uHairline);
         // It ends in strands, not in a line.
-        if (over < 0.006 * noise(vRest.xy * 260.0) + uClose * 0.010 * noise(vec2(atan(vRest.y, vRest.x) * 46.0, 3.0)) * smoothstep(0.0, 0.05, vRest.x)) discard;
+        if (over < 0.006 * noise(face.xy * 260.0) + uClose * 0.010 * noise(vec2(atan(face.y, face.x) * 46.0, 3.0)) * smoothstep(0.0, 0.05, face.x)) discard;
         // Shorn at the sides, so that the skin shows through
         base = mix(vSkin, base, clamp(0.55 + over / 0.035, 0.0, 1.0));
         if (uClose > 0.5) {
           // Strands run from the crown down, and forward on top of the head.
-          float crown = smoothstep(1.745, 1.79, vRest.z), across = mix(atan(vRest.y, vRest.x + 0.03) * 0.09, vRest.y, crown), along = mix(vRest.z, vRest.x, crown);
+          float crown = smoothstep(1.745, 1.79, vRest.z), across = mix(atan(face.y, face.x + 0.03) * 0.09, vRest.y, crown), along = mix(vRest.z, face.x, crown);
           float fine = noise(vec2(across * 900.0, along * 45.0)) + 0.6 * noise(vec2(across * 2100.0, along * 80.0)) - 0.8, lock = noise(vec2(across * 210.0, along * 26.0)) - 0.5;
           n = normalize(n + 0.55 * fine * normalize(cross(n, vec3(0.05, 0.02, 1.0)) + 1e-3) + 0.5 * lock * normalize(cross(n, vec3(0.0, 0.1, 1.0)) + 1e-3));
           base *= 0.74 + 0.40 * (fine + 0.8) * 0.62 + 0.25 * lock; gloss = 0.030; rough = 9.0;
-        } else n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(vRest.xz * 420.0), noise(vRest.xy * 420.0)) - 0.5));
+        } else n = normalize(n + 0.35 * (vec3(noise(vRest.yz * 420.0), noise(face.xz * 420.0), noise(face.xy * 420.0)) - 0.5));
         if (uClose < 0.5) { gloss = 0.05; rough = 10.0; }
       }
       if (vKind == ${SOCKS}u) base *= 0.93 + 0.07 * sin(vRest.z * 900.0) * clamp(1.0 - length(uEye - vPos) / 30.0, 0.0, 1.0);
       if (uClose > 0.5 && vKind == ${SOCKS}u) {
         // Knitted: ribs down the leg, wrinkles above the boot, and the edge of the pad under it.
-        float round_ = atan(vRest.y - sign(vRest.y) * 0.095, vRest.x);
+        float round_ = atan(abs(vRest.y) - mix(0.206, 0.147, (vRest.z - 0.074) / 0.459), vRest.x - 0.02);
         base *= 0.93 + 0.10 * sin(round_ * 34.0);
         float low = smoothstep(0.17, 0.10, vRest.z);
-        n = normalize(n + vec3(0.0, 0.0, 0.45 * low * sin(vRest.z * 330.0 + 1.6 * sin(round_ * 2.0))) + vec3(0.0, 0.0, -0.35 * smoothstep(0.007, 0.0, abs(vRest.z - 0.385)) * step(0.0, vRest.x)));
+        n = normalize(n + vec3(0.0, 0.0, 0.45 * low * sin(vRest.z * 330.0 + 1.6 * sin(round_ * 2.0))) + vec3(0.0, 0.0, -0.35 * smoothstep(0.007, 0.0, abs(vRest.z - 0.385)) * step(0.02, vRest.x)));
       }
-      if (vKind == ${BOOTS}u) {
+      if (vKind == ${BOOTS}u || vKind == ${SOLE}u) {
+        // Along his foot, and how far to the side of its middle
+        vec2 at = mat2(${[0, 4, 1, 5].map((k) => fit.footR[k].toFixed(4)).join(", ")}) * vec2(vRest.x, abs(vRest.y)) + vec2(${fit.footR[3].toFixed(4)}, ${(fit.footR[7] - HIP).toFixed(4)});
         gloss = 0.5; rough = 60.0;
-        if (uClose > 0.5) {
-          // Laces over the tongue, a seam round the toe, a darker heel, and leather instead of glass.
-          float side = abs(vRest.y) - 0.095, top = smoothstep(0.050, 0.060, vRest.z);
-          float row = abs(fract((vRest.x - 0.012 + 0.25 * abs(side)) * 78.0) - 0.5);
-          float lace = smoothstep(0.30, 0.18, row) * smoothstep(0.0185, 0.0155, abs(side)) * step(0.008, vRest.x) * step(vRest.x, 0.084) * step(0.030, vRestN.z * 0.1 + vRest.z * 0.6);
-          base = mix(base, mix(base * 0.35 + 0.02, vec3(0.62), step(dot(base, vec3(0.333)), 0.2)), lace);
-          base *= 1.0 - 0.45 * smoothstep(0.0022, 0.0008, abs(vRest.x - 0.128 + 9.0 * side * side));
-          base *= 1.0 - 0.35 * smoothstep(-0.046, -0.050, vRest.x) - 0.25 * top;
+        if (vKind == ${SOLE}u) { base = mix(vColour, base, 0.5); gloss = 0.2; }
+        else if (uClose > 0.5) {
+          // Laces over the tongue, a seam round the toe, a darker heel, a stripe along the side, and leather instead of glass.
+          float top = smoothstep(0.045, 0.058, vRest.z), row = abs(fract((at.x - 0.012 + 0.25 * abs(at.y)) * 78.0) - 0.5);
+          float lace = smoothstep(0.30, 0.18, row) * smoothstep(0.0175, 0.0145, abs(at.y)) * smoothstep(0.022, 0.026, at.x) * smoothstep(0.100, 0.096, at.x) * step(0.35, vRestN.z);
+          vec3 other = mix(base * 0.35 + 0.02, vec3(0.62), step(dot(base, vec3(0.333)), 0.2));
+          base *= 1.0 - 0.35 * smoothstep(0.020, 0.017, abs(at.y)) * smoothstep(0.016, 0.022, at.x) * smoothstep(0.106, 0.100, at.x) * step(0.35, vRestN.z);
+          base = mix(base, other, lace);
+          base = mix(base, other, 0.75 * smoothstep(0.0055, 0.0045, abs(at.x - 0.050 + 0.9 * (vRest.z - 0.045))) * step(vRestN.z, 0.45) * smoothstep(0.020, 0.024, vRest.z));
+          base *= 1.0 - 0.45 * smoothstep(0.0020, 0.0008, abs(at.x - 0.140 + 9.0 * at.y * at.y));
+          base *= 1.0 - 0.25 * smoothstep(-0.046, -0.050, at.x) - 0.10 * top;
           gloss = 0.26; rough = 34.0;
         }
       }
       // Darker where body parts meet: under the arms, between the legs, under the chin.
-      float shade = 1.0;
-      if (vKind == ${SHIRT}u) shade *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(vRest.y) - 0.175)) * smoothstep(1.43, 1.36, vRest.z) * smoothstep(1.05, 1.2, vRest.z);
-      if (vRest.z < 0.86 && vRest.z > 0.45) shade *= 0.80 + 0.20 * smoothstep(0.0, 0.06, abs(vRest.y));
-      if (vKind == ${SHORTS}u) shade *= 1.0 - 0.30 * smoothstep(0.88, 0.92, vRest.z);        // under the shirt
-      if (vKind == ${SKIN}u && vRest.z > 1.47) shade *= 1.0 - 0.28 * smoothstep(1.47, 1.55, vRest.z) * (1.0 - smoothstep(1.575, 1.615, vRest.z));
-      if (vKind == ${SKIN}u && vRest.z > 0.55 && vRest.z < 0.82) shade *= 1.0 - 0.5 * smoothstep(0.605, 0.645, vRest.z);
-      float day = lit(vPos + n * 0.02, 0.0012), direct = lamps(n, soft, day);
+      float shade = 0.30 + 0.70 * smoothstep(0.0, 0.95, vDark);
+      float day = lit(vPos + n * 0.03, 0.0014), direct = lamps(n, soft, day);
       vec3 around = mix(GRASS, SKY, 0.5 + 0.5 * n.z) * (0.75 + 0.25 * clamp(vPos.z, 0.0, 1.0));
       vec3 half_ = normalize(uSun + look);
       float edge = pow(1.0 - max(0.0, dot(n, look)), 3.0);
@@ -884,12 +677,12 @@ if (aKind == ${HAIR}u) {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const kept = parts.map(() => gl.createBuffer());
-      parts.forEach(([data, size, whole], i) => {
+      parts.forEach(([data, size, whole, apart = 0, from = 0], i) => {
         gl.bindBuffer(gl.ARRAY_BUFFER, kept[i]);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         gl.enableVertexAttribArray(i);
         if (whole) gl.vertexAttribIPointer(i, size, gl.UNSIGNED_BYTE, 0, 0);
-        else gl.vertexAttribPointer(i, size, gl.FLOAT, false, 0, 0);
+        else gl.vertexAttribPointer(i, size, gl.FLOAT, false, 4 * apart, 4 * from);
       });
       if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); }
       gl.bindVertexArray(null);
@@ -958,7 +751,7 @@ if (aKind == ${HAIR}u) {
       const noise = table(UNITS.uNoise, gl.R8, 512, 512, 1), dice = new Uint8Array(512 * 512);
       for (let i = 0, n = 1; i < dice.length; i++) { n = Math.imul(n, 1664525) + 1013904223 | 0; dice[i] = n >>> 24; }
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 512, gl.RED, gl.UNSIGNED_BYTE, dice); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      const wears = (m) => shape([[m.pos, 3], [m.normal, 3], [m.bone, 2, true], [m.weight, 2], [m.kind, 1, true]], m.index);
+      const wears = (m) => shape([[m.pos, 3], [m.normal, 3], [m.bone, 4, true], [m.weight, 4], [m.kind, 1, true], [m.more, 3], [m.dark, 1], [m.face, 3, false, 6, 0], [m.face, 3, false, 6, 3]], m.index);
       return {
         noise, ...programs,
         his: table(UNITS.uMen, gl.RGBA32F, ROW, MEN, 0), seats: [UNITS.uSeats, UNITS.uWear, UNITS.uFar].map((unit) => table(unit, gl.RGBA8, SEATS, 256, 0)),
@@ -1171,19 +964,22 @@ if (aKind == ${HAIR}u) {
     }
 
     // Everybody's row in the texture: bones, colours, and what belongs to him.
-    const MEN = 40, ROW = 64, rows_ = new Float32Array(MEN * ROW * 4), bones = Array.from({ length: MEN }, (_, i) => rows_.subarray(i * ROW * 4, i * ROW * 4 + COLOURS * 4));
+    const MEN = 40, ROW = 96, rows_ = new Float32Array(MEN * ROW * 4), bones = Array.from({ length: MEN }, (_, i) => rows_.subarray(i * ROW * 4, i * ROW * 4 + COLOURS * 4)), raw = Array.from({ length: MEN }, () => new Float32Array(BONES.length * 12));
     const shades = new Float32Array(64), view = new Float32Array(16), spots = new Float32Array(SPOTS * 4), painted = {};
     let marked = new Float32Array(4096);
     // A colour as the light needs it, worked out once
     const linear = (hex) => painted[hex] || (painted[hex] = rgb(hex).map((v) => v ** 2.2));
     const HAIR_LONG = [0.006, 0.009, 0.015, 0.022, 0.011, 0], HAIR_LOW = [1.703, 1.698, 1.692, 1.690, 1.706, 9], GLOVE = [0.93, 0.95, 0.96].map((v) => v ** 2.2), SOLES = [0.12, 0.13, 0.14].map((v) => v ** 2.2);
+    // What is his own in his face, from -1 to 1, and the colour of his eyes: out of numbers that motion3d.js draws for him, so they stay his.
+    const any = (v) => { const u = Math.abs(Math.sin(v * 127.1 + 3.7) * 43758.5453); return u - Math.floor(u); };
     function dress(one, i, row) {
       const man = one.pose.man || { skin: one.skin, hair: one.hair, long: i % 5, beard: 0, heavy: 0 }, skin = linear(man.skin || "#c08a68"), shirt = linear(one.shirt), at = (row * ROW + COLOURS) * 4;
-      const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(man.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin];
-      for (let k = 0; k < 10; k++) for (let c = 0; c < 3; c++) rows_[at + k * 4 + c] = colours[k][c];
+      const own = man.phase ?? i * 0.37, face = [2 * any(own) - 1, 2 * any(own + 1) - 1, skin[0] > 0.45 ? any(own + 2) : 0];
+      const colours = [skin, shirt, linear(one.shorts), linear(one.socks), linear(one.boots), linear(man.hair), one.gk ? GLOVE : skin, linear(one.ink), SOLES, one.gk ? shirt : skin, face];
+      for (let k = 0; k < 11; k++) for (let c = 0; c < 3; c++) rows_[at + k * 4 + c] = colours[k][c];
       rows_[at + SKIN * 4 + 3] = HAIR_LOW[man.long]; rows_[at + SHIRT * 4 + 3] = one.pose.speed || 0; rows_[at + SHORTS * 4 + 3] = man.beard;
       rows_[at + HAIR * 4 + 3] = HAIR_LONG[man.long]; rows_[at + TRIM * 4 + 3] = i % 32; rows_[at + SOCKS * 4 + 3] = i * 1.7; rows_[at + GLOVES * 4 + 3] = man.long;
-      rows_[at + BOOTS * 4 + 3] = 0.002 + 0.007 * man.heavy; rows_[at + SLEEVE * 4 + 3] = one.pose.broad || 0;
+      rows_[at + BOOTS * 4 + 3] = man.heavy; rows_[at + SOLE * 4 + 3] = one.gk ? 1 : 0; rows_[at + SLEEVE * 4 + 3] = one.pose.broad || 0;
     }
 
     const rgb = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
@@ -1335,7 +1131,7 @@ if (aKind == ${HAIR}u) {
         order[!seen(p.x, p.y, 1, 1.7) ? 3 : d < large ? 0 : d < small ? 1 : 2].push(i);
       });
       const [close, near, far_] = order.map((l) => l.length), skeletons = [];
-      order.flat().forEach((i, n) => { row[i] = n; skeletons[i] = skeleton(players[i], bones[n]); dress(players[i], i, n); });
+      order.flat().forEach((i, n) => { row[i] = n; skeletons[i] = skeleton(players[i], raw[n]); fitted(raw[n], bones[n]); dress(players[i], i, n); });
       gl.activeTexture(gl.TEXTURE0 + UNITS.uMen);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, row.length, gl.RGBA, gl.FLOAT, rows_);
       // The flags the assistants hold: a stick and a cloth that move with the right hand.
@@ -1462,5 +1258,5 @@ if (aKind == ${HAIR}u) {
     return { draw, warm };
   }
 
-  return { create, bodyMesh, skeleton, BONES, LAMPS };
+  return { create, bodyMesh, skeleton, fitted, BONES, LAMPS };
 })();

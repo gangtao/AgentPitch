@@ -184,7 +184,7 @@ def test_a_hit_is_seen():
     assert stumble[-1] < 0.05, "he catches himself"
 
 
-FIGURE = Path("src/api/http_server/static/scene3d.js").read_text(encoding="utf-8")
+FIGURE = "".join(Path(f"src/api/http_server/static/{name}.js").read_text(encoding="utf-8") for name in ("body3d", "scene3d"))
 
 
 @pytest.mark.parametrize("speed", [1.4, 3.0, 5.0, 8.0])
@@ -217,7 +217,7 @@ def test_the_body_is_one_closed_figure_of_a_man():
         const bad = Array.from(m.pos).concat(Array.from(m.normal), Array.from(m.weight)).filter((v) => !Number.isFinite(v)).length;
         return JSON.stringify([m.pos.length / 3, Math.max(...z), Math.max(...m.bone), bad]); })()""".replace("%%", "%")))
     assert bad == 0 and size < 65536, "indices have 16 bits"
-    assert 1.78 < top < 1.84 and bones == 17
+    assert 1.78 < top < 1.84 and bones == 26, "18 bones and the nine joints between them"
 
 
 def _turn(carrier):
