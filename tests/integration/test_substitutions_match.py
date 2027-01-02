@@ -55,7 +55,8 @@ def _play(cfg, code=BASELINE):
 @pytest.fixture(scope="module")
 def played(tmp_path_factory):
     """One finished match shared by the read-only assertions."""
-    return _play(_config(tmp_path_factory.mktemp("subs"), minutes=3))
+    # A seed with a dead ball late enough: with the wrong one nobody gets the chance to change.
+    return _play(_config(tmp_path_factory.mktemp("subs"), minutes=3, seed=4))
 
 
 def _subs(events):
