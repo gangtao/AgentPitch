@@ -11,7 +11,7 @@ from src.languages import languages
 from src.tactic.catalog import catalog
 
 STATIC = Path("src/api/http_server/static")
-MODULES = ("list-row", "squad-editor", "tactic-form", "team-data", "team-pitch", "team-pages")
+MODULES = ("charts", "list-row", "squad-editor", "tactic-form", "team-data", "team-pitch", "team-pages")
 SHAPE = ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "FWD", "FWD", "FWD"]        # 4-3-3
 
 
@@ -41,7 +41,7 @@ globalThis.fetch = async () => ({ json: async () => catalog });
 await (await import('./tactic-form.js')).loadCatalog();
 const d = await import('./team-data.js'), pages = await import('./team-pages.js'), { pitch } = await import('./team-pitch.js');
 const all = { ...data, catalog }, clubs = d.allClubs(all), usual = d.usualRatings(clubs);
-const ui = { sort: {}, group: 'all', view: 'strength', every: false, filter: { role: '', pack: '' }, compare: { players: [], clubs: [] } };
+const ui = { sort: {}, group: 'all', squad: 'list', view: 'strength', every: false, filter: { role: '', pack: '' }, compare: { players: [], clubs: [] } };
 const here = { data: all, clubs, usual, ui };
 """
 
@@ -132,7 +132,7 @@ def test_every_page_has_its_words(run, language):
     html = run("""
         const c = clubs.get('otters'), mine = clubs.get('mine'), out = {};
         out.pack = pages.packPage(here, all.packs[0]); ui.view = 'style'; out.style = pages.packPage(here, all.packs[0]);
-        out.head = pages.clubHead(here, c, { buttons: '' }); out.overview = pages.overviewTab(here, c); out.squad = pages.squadTab(here, c);
+        out.head = pages.clubHead(here, c, { buttons: '' }); out.overview = pages.overviewTab(here, c); out.squad = pages.squadTab(here, c); ui.squad = 'position'; out.position = pages.squadTab(here, c);
         out.tactics = pages.tacticsTab(here, c); ui.every = true; out.every = pages.tacticsTab(here, c); out.code = pages.tacticsTab(here, mine);
         out.player = pages.playerPage(here, c.squad[9]); out.players = pages.playersPage(here);
         ui.compare = { players: [c.squad[9].key, mine.squad[0].key], clubs: ['otters', 'mine'] };
@@ -159,10 +159,33 @@ def test_tables_are_sorted_by_the_chosen_column(run):
     assert run("ui.sort['pack-strength'] = { by: 'name', down: false };" + order) == ["herons", "otters"]
 
 
-def test_charts_appear_where_a_function_draws_one(run):
-    assert run("return pages.overviewTab(here, clubs.get('otters')).includes('team-chart')") is False
-    drawn = run("globalThis.TeamCharts = { club: (c, o) => `<svg data-of=\"${c.id}\" data-field=\"${o.field.length}\"></svg>` }; return pages.overviewTab(here, clubs.get('otters'));")
-    assert '<figure class="team-chart" data-chart="club"><svg data-of="otters" data-field="2"></svg></figure>' in drawn
+def test_the_strength_of_a_club_stands_next_to_the_mean_of_its_league(run):
+    html, level, middle = run("""
+        const c = clubs.get('otters'), rows = pages.overviewTab(here, c).match(/<div class="tc tc-bars.*?<\\/div>/s)[0];
+        return [rows, c.strength.MID, d.mean(d.fieldOf(c, clubs).map((x) => x.strength.MID))];""")
+    middle_line = next(row for row in html.split("<li>") if "Midfielder" in row)
+    assert f"width:{round(level * 5, 1):g}%" in middle_line and f"left:{round(middle * 5, 1):g}%" in middle_line
+    assert len(html.split("<li>")) == 6                                                # overall and the four lines
+
+
+def test_the_squad_by_position_shows_everybody_once(run):
+    html = run("ui.squad = 'position'; return pages.squadTab(here, clubs.get('otters'));")
+    table = html[html.index("<tbody>"):]
+    assert len(re.findall(r"#/config/teams/otters/player/\d+", table)) == 12
+    forwards = table.split("</tr>")[3]
+    assert forwards.index("Otters 10") < forwards.index("</td>") < forwards.index("Otters Spare")
+    assert "nobody" in table.split("</tr>")[0]                                         # one goalkeeper only
+
+
+def test_settings_with_an_order_get_a_slider(run):
+    html = run("return pages.tacticsTab(here, clubs.get('otters'));")
+    tempo = next(row for row in html.split("<li>") if "Tempo" in row)
+    assert '<i class="me" style="left:0%">' in tempo and tempo.count("<i") == 3        # slow, the first of three
+    every = run("ui.every = true; return pages.tacticsTab(here, clubs.get('otters'));")
+    corners = next(row for row in every.split("<li>") if "<span>Corners</span>" in row)
+    assert "tc-scale" not in corners and "<p>" in corners                              # near or far is no more or less
+    options = {s["id"] for s in catalog()["team"]}
+    assert set(re.findall(r"'(\w+)'", re.search(r"NO_ORDER = \[(.*?)\]", (STATIC / "team-pages.js").read_text(encoding="utf-8"))[1])) <= options
 
 
 def test_only_the_pages_of_the_team_that_is_edited_keep_its_changes():
