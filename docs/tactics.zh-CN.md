@@ -94,7 +94,7 @@ players:
 
 ## 比赛中的变化
 
-`when` 可以写 `from_minute` 从第几分钟、`to_minute` 到第几分钟（按 90 分钟计，与模拟时长无关）和 `score` 比分：`losing` 落后、`losing_by_two` 落后两球以上、`drawing` 平局、`winning` 领先、`winning_by_two` 领先两球以上、`not_winning` 没有领先、`not_losing` 没有落后。每段只写与其余描述不同的地方。几段同时成立时，列表里最后一段优先。
+`when` 可以写 `from_minute` 从第几分钟、`to_minute` 到第几分钟（按 90 分钟计，与模拟时长无关）和 `score` 比分：`losing` 落后、`losing_by_two` 落后两球以上、`drawing` 平局、`winning` 领先、`winning_by_two` 领先两球以上、`not_winning` 没有领先、`not_losing` 没有落后。每段只写与其余描述不同的地方。写上 `formation_with_ball` 或 `formation_without_ball` 还能换阵型，比如领先时用 `5-4-1` 守住，落后时用 `3-2-5` 压上；谁在新阵型里站哪儿，在这一段的 `players` 里重新写。几段同时成立时，列表里最后一段优先。
 
 ## 自己的代码
 
