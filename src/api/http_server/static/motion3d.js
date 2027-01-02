@@ -2053,7 +2053,7 @@ window.Motion3D = (function () {
         out.tipAhead = tips * Math.cos(pushed.way); out.tipSide = tips * Math.sin(pushed.way);
       }
       if (moves && act && act.goal && shoots_(act) && (act.plan || act.foot !== undefined)) strikes({ pid, act, off, m, st, out, legs, arms, limbs, blend, hop });
-      if (act && act.plan && act.taken !== false) { if (act.style) meant(act, off, out, legs, blend); return settle(); }         // a clip has it
+      if (act && act.plan && act.taken !== false) { if (act.style && Math.abs(act.plan.clip.way) < 1.6) meant(act, off, out, legs, blend); return settle(); }         // a clip has it
       if (!act) return settle();
       if (["dive", "stumble", "throw", "header", "joy", "bar"].includes(act.kind)) out.sway *= 0.3;
 
@@ -2122,7 +2122,7 @@ window.Motion3D = (function () {
         let least = Infinity;
         for (const clip of moves.plays[PLAYS[act.kind]]) for (const mirror of [false, true]) for (const slow of STRETCHED) {
           const s = mirror ? -1 : 1, from = act.tick - clip.touch * slow * rate;
-          if (from < now - 0.1 || Math.abs(ball[2] + 0.11 - clip.ball[2]) > 0.3 || (act.part && act.part !== (clip.ball[2] < 0.6 ? "foot" : clip.ball[2] < 1 ? "thigh" : "chest"))) continue;
+          if (from < now - 0.1 || Math.abs(ball[2] + 0.11 - clip.ball[2]) > 0.3 || (act.part && act.part !== (clip.ball[2] < 0.6 ? "foot" : "thigh"))) continue;
           const at = clip.touch / clip.long, turns = moves.faces(clip, at, mirror), heading = to - s * clip.way, c = Math.cos(heading), d = Math.sin(heading), e = Math.cos(way), f = Math.sin(way);
           const off = [x * c + y * d - clip.ball[0], y * c - x * d - s * clip.ball[1]], miss = hypot(off[0], off[1]), base = clip.fast > 1.2 ? way : st.heading - moves.faces(clip, 0, mirror), turn = Math.abs(angle(base + turns, heading));
           const begins = Math.abs(angle(st.heading, base + moves.faces(clip, 0, mirror))), over = after(from + clip.long * slow * rate), ends = hypot(over.vx * e + over.vy * f - clip.v1[0] / slow, over.vy * e - over.vx * f - s * clip.v1[1] / slow), to_ = hypot(over.vx, over.vy) > 1.2 ? Math.atan2(over.vy, over.vx) : null, foot = clip.side === (mirror ? 1 : 0) ? 0 : 1;
