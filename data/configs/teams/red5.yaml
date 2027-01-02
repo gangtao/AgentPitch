@@ -1,15 +1,11 @@
+# One of the teams that are there from the start; written from src/api/http_server/default_teams.py.
 team_id: red5
 name: Red Lions (5)
-color: "#d62839"
-away_color: "#ffffff"
+color: '#d62839'
+away_color: '#ffffff'
 players:
-  - name: Leo
-    role: GK
-  - name: Roar
-    role: DEF
-  - name: Mane
-    role: DEF
-  - name: Tawny
-    role: MID
-  - name: Rex
-    role: FWD
+- {name: Leo, role: GK, height_cm: 191, speed: 11, stamina: 13, strength: 14, jumping: 17, heading: 8, skill: 13, passing: 11, shooting: 5, dribbling: 6, vision: 11, decisions: 14, composure: 14, anticipation: 14, off_ball: 5, positioning: 15, flair: 6, teamwork: 13, discipline: 15, save: 17}
+- {name: Roar, role: DEF, height_cm: 180, speed: 16, stamina: 19, strength: 14, jumping: 13, heading: 11, skill: 13, passing: 13, shooting: 9, dribbling: 12, vision: 13, decisions: 14, composure: 13, anticipation: 14, off_ball: 13, positioning: 13, flair: 11, teamwork: 15, discipline: 13}
+- {name: Mane, role: DEF, height_cm: 190, speed: 13, stamina: 14, strength: 18, jumping: 16, heading: 19, skill: 12, passing: 11, shooting: 7, dribbling: 9, vision: 12, decisions: 14, composure: 14, anticipation: 15, off_ball: 8, positioning: 16, flair: 7, teamwork: 14, discipline: 14}
+- {name: Tawny, role: MID, height_cm: 178, speed: 18, stamina: 17, strength: 11, jumping: 12, heading: 9, skill: 15, passing: 14, shooting: 13, dribbling: 16, vision: 14, decisions: 14, composure: 13, anticipation: 13, off_ball: 15, positioning: 10, flair: 14, teamwork: 15, discipline: 12}
+- {name: Rex, role: FWD, height_cm: 188, speed: 14, stamina: 15, strength: 18, jumping: 15, heading: 18, skill: 14, passing: 12, shooting: 17, dribbling: 12, vision: 12, decisions: 14, composure: 16, anticipation: 15, off_ball: 17, positioning: 8, flair: 13, teamwork: 12, discipline: 12}
