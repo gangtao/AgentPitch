@@ -67,7 +67,7 @@ ATTACK = {"CB": (0.2, 0.32, 0.445, 0.53, 0.55), "DM": (0.26, 0.365, 0.475, 0.57,
           "AM": (0.45, 0.53, 0.62, 0.74, 0.85), "WG": (0.47, 0.525, 0.635, 0.755, 0.86), "ST": (0.532, 0.566, 0.675, 0.79, 0.89)}
 BACK = 0.015
 OWN_WAY = 0.45       # however undisciplined he is: so much of what the coach asks he does
-QUICKLY, ALL = 4.5, 99.0
+QUICKLY, ALL = 4.0, 99.0
 SPARE, EARLY, STOPS = 0.2, 0.35, 4.0       # seconds in hand with which he chooses where to meet a ball, seconds before it he wants to be there, how hard he brakes (m/s²)
 BRISK = 0.77       # a run short of a sprint: about 6.5 m a second. More only where it can still change something
 RUNS_BACK = 0.75       # how fast a midfielder at most runs who is still in front of the ball in our half
@@ -1012,7 +1012,7 @@ def think(game_state, player_state):
             for effort in (1.0,) if contested() else (0.65, 1.0):      # a ball that others want too he takes as high as he can
                 t, spot, before = 0.0, None, None
                 for x, y, z in path:
-                    late = arrives(player_state, (x, y), effort * most) + wrong_ * min(1.0, t) - t + SPARE if z <= high else 9.0
+                    late = arrives(player_state, (x, y), effort * most) + wrong_ * min(1.0, t) - t + (SPARE if effort < 1.0 else 0.0) if z <= high else 9.0
                     if late <= 0.0:
                         if before is not None:
                             k = before[0] / (before[0] - late) if before[0] < 9.0 else (before[3] - high) / (before[3] - z)
@@ -1038,14 +1038,14 @@ def think(game_state, player_state):
         if m > 0.8:
             # He has to get going first: who sets out at the average speed he needs comes too late, and the ball rolls past him.
             # And he wants to be there a moment before the ball: who runs across its way at full tilt has one chance, who waits on it has many.
-            needed = pace
-            if arrives(player_state, spot, most, 0.3) > t - EARLY:
+            needed, early_ = pace, EARLY if effort < 1.0 else 0.15       # but with somebody next to him he attacks it
+            if arrives(player_state, spot, most, 0.3) > t - early_:
                 pace = most
-            elif arrives(player_state, spot, pace, 0.3) > t - EARLY:
+            elif arrives(player_state, spot, pace, 0.3) > t - early_:
                 enough = most
                 for k in range(5):
                     half = 0.5 * (pace + enough)
-                    if arrives(player_state, spot, half, 0.3) > t - EARLY:
+                    if arrives(player_state, spot, half, 0.3) > t - early_:
                         pace = half
                     else:
                         enough = half
@@ -2320,7 +2320,7 @@ def think(game_state, player_state):
             u = (1.0 - risk) * (here_ * (1.0 - 0.7 * block) + gain + 0.85 * hold) - risk * cost(t) * alone_ - 0.4 * peril(t)
             u += 0.3 * max(-0.04, min(0.04, best - now)) - 0.006 * max(0.0, 1.0 - edge_ / 5.0) - 0.004 * max(0, len([1 for o in them if dist(o[0], t) < 7.0]) - 1)
             turn = ((run_ * x - v[0]) ** 2 + (run_ * y - v[1]) ** 2) ** 0.5
-            u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0018 * turn * (1.5 - 0.035 * touch_)
+            u -= 0.0009 * max(0.0, (ba - a1) * W) + 0.0024 * turn * (1.5 - 0.035 * touch_)
             # He runs when it brings something: away from few defenders or past a man. Otherwise he jogs, with the ball under control.
             u -= (0.036 if beat is None or not tries else 0.026) * max(0.0, pace - 0.42) * (1.0 if player_state["sprint_energy"] > 30.0 else 2.0) * (1.0 - 0.9 * few)
             # What he misjudges is a way out, not every pace of it: eight ways forward are not eight chances to be wrong in its favour.
@@ -2774,8 +2774,14 @@ def think(game_state, player_state):
             if theirs_[1] is not None and theirs_[0] + 1 < (99 if mine_ is None else mine_[0]):
                 there_, PUSH[0] = theirs_[1], ALL
                 m = dist(there_, (own_x, gy)) + 0.1
-                t = (there_[0] + 3.0 * (own_x - there_[0]) / m, there_[1] + 3.0 * (gy - there_[1]) / m)
-                return go(t, max(0.25, min(0.9, 0.3 + 0.06 * dist(pos, t), 10.0 * dist(pos, t) / (theirs_[0] + 3.0) / top(player_state))))       # and not so fast that he runs past him
+                # How near? He takes it with his back to our goal when it comes from the other side of him: then somebody has to be at his back, or he
+                # turns. Whoever can be there with the ball is close at his first touch, which may be a bad one. Too late for that he keeps off and waits.
+                at_him, soon_ = (there_[0] + (own_x - there_[0]) / m, there_[1] + (gy - there_[1]) / m), 0.1 * theirs_[0]
+                in_time_ = arrives(player_state, at_him, top(player_state)) < soon_ + 0.2
+                away_ = 3.0 if not in_time_ else 0.6 if bv[0] * d < -0.3 * (bv[0] * bv[0] + bv[1] * bv[1]) ** 0.5 else 1.2
+                t = (there_[0] + away_ * (own_x - there_[0]) / m, there_[1] + away_ * (gy - there_[1]) / m)
+                most = 0.9 if away_ > 2.0 else 1.0
+                return go(t, max(0.25, min(most, 0.3 + 0.06 * dist(pos, t) if away_ > 2.0 else 1.0, 10.0 * dist(pos, t) / (theirs_[0] + (3.0 if away_ > 2.0 else 0.5)) / top(player_state))))       # and not so fast that he runs past him
         if rank == 0 and not asleep_ or (rank == 1 and k < 15 and line not in ("CB",)) or cross_in and (rank < 4 and dist(pos, spot) < 9.0 if attacking else rank < 3 and dist(pos, spot) < 5.0):
             return meet()
 
@@ -2968,7 +2974,7 @@ def think(game_state, player_state):
         # He has turned his back on us: he sees nobody, and cannot go past anybody. Whoever is next to him goes up to him, wherever it is.
         turned_ = their_ball and P[cid]["velocity"][0] * d > 0.1 and rank == 0 and mine < 8.0 and line != "ST" and adv(pos) < adv(cp) + 0.01
         if (their_ball and adv(cp) < engage or adv(cp) < 0.3 or turned_) and not ball.get("in_hands") and kicker is None:
-            PUSH[0] = ALL if rank == 0 or rank == 1 and mine < 9.0 else 0.0
+            PUSH[0] = ALL if rank == 0 else QUICKLY if rank == 1 and mine < 9.0 else 0.0
             # He runs to where the man will be when he gets there, not after him. What he knows of him is a moment
             # old: a straight run he follows easily, a stop or a cut sends him the wrong way until he has seen it.
             back_line_ = line in ("CB", "FB", "WB")
@@ -3326,7 +3332,7 @@ def think(game_state, player_state):
                 soon_, serious = 4.0 if dist(pos, (own_x, gy)) > dist(him_, (own_x, gy)) - 0.3 else 6.0, 1.0
             if kicker is not None:
                 return go(spot, hurry_)
-            PUSH[0] = ALL if runs_mine and dist(P[job]["position"], pos) < 6.0 or way < 7.0 else QUICKLY if adv(spot) < 0.19 and way < 30.0 else 0.0
+            PUSH[0] = ALL if runs_mine and dist(P[job]["position"], pos) < 6.0 else QUICKLY if way < 7.0 or adv(spot) < 0.19 and way < 30.0 else 0.0
             needed = mine < 9.0 or adv(spot) < 0.2 or runs_mine and (back_line or dist(P[job]["position"], pos) < 8.0) or mine < (24.0 if back_line else 16.0) and len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba - 0.02]) < 4
             return go(spot, max(0.18, hurry_, min(1.0 if needed else BRISK, serious * (m * 10.0 / soon_ / top(player_state) + 0.07) + (1.0 - serious) * min(0.5, 0.13 + STRIDE * m))))
         # A sprint costs more than it brings when enough others are back, or the ball is too far off for him to matter (issue #378).
@@ -3428,6 +3434,8 @@ def think(game_state, player_state):
     wide_ball = abs(bp[1] - gy) > 13.0
     far = 1.0 if bp[1] < gy else -1.0
     near_goal = ba > 0.6 and (line in ("ST", "WG", "WM") or line == "AM" and T["commit"] > 0.2 or line == "CM" and T["commit"] > 0.25) and T["forward"] > -0.09
+    if near_goal and ba > 0.72:
+        PUSH[0] = ALL       # a chance can come from this at any moment: whoever may be at the end of it goes all out
 
     # How sure is the ball? Just won, or with somebody on top of the man who has it, they stay compact and behind him, for the pass
     # back and in case he loses it. Once it is theirs the whole side goes up: in real matches it stands 12 m higher than without it.
@@ -3571,7 +3579,7 @@ def think(game_state, player_state):
                 now_ = inside if cid is None else own_ball and (T["early"] or near_opp(bp) < 4.0 or ba > 0.9 or tick - MEM[12] > 9 + 5 * k)
                 # He holds his run a few metres out, where he has a start on his marker, until it can be played.
                 wait = at(min(adv(t) - (0.07 if post else 0.04), line_), t[1] + (far * 3.0 if k == 1 else 0.0))
-                HASTE[0], MEM[26], MEM[28], MEM[5], PUSH[0] = 1.0, name, wait, 0, ALL if now_ else 0.0
+                HASTE[0], MEM[26], MEM[28], MEM[5], PUSH[0] = 1.0, name, wait, 0, ALL
                 if now_:
                     t = t if inside and cid is None else at(min(adv(t), line_), t[1])
                     if dist(pos, t) > 1.0:
@@ -3791,7 +3799,7 @@ def think(game_state, player_state):
     m, late = dist(pos, spot), adv(spot) - adv(pos)
     if does in ("show", "come short") and m > 1.5:
         # there when the man on the ball can play it: at once if he is in trouble, or if his own marker must be shaken off
-        HASTE[0], PUSH[0] = max(HASTE[0], 0.8), ALL if calm < 2.5 or does == "come short" else 0.0
+        HASTE[0], PUSH[0] = max(HASTE[0], 0.8), ALL if calm < 2.5 or does == "come short" else PUSH[0]
         if does == "show" and late > 0.02 and calm > 2.5:
             HASTE[0] = 0.5      # behind the ball he is free anyway: there is no hurry
         return run(spot, max(0.3 if calm < 2.5 or does == "come short" else 0.2, min(0.72, m / (1.6 if calm < 2.5 or does == "come short" else 4.5) / top(player_state) + (0.12 if does == "come short" else 0.0))))
@@ -3898,7 +3906,7 @@ def decide(game_state, player_state, history):
     COURSE["x"], COURSE["y"], COURSE["seen"] = x, y, tick
     # How hard he pushes off, brakes or turns, in metres a second every second.
     runs = max((x * x + y * y) ** 0.5, (vx * vx + vy * vy) ** 0.5)
-    hard = 2.0 + 1.4 * close + 3.0 * max(0.0, min(1.0, (runs / most - 0.55) / 0.3))
+    hard = 2.0 + 0.8 * close + 3.0 * max(0.0, min(1.0, (runs / most - 0.55) / 0.3))
     dx, dy = x - vx, y - vy
     m = (dx * dx + dy * dy) ** 0.5
     hard = max(PUSH[0], min(hard, max(1.0, m) * (1.0 + 0.8 * close)))       # a change he has time for takes him a second, near the ball half of that
