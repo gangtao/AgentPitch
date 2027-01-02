@@ -172,3 +172,15 @@ def test_one_waits_at_the_edge_of_the_box_and_comes_for_the_ball_pulled_back():
     late = [i for i in middle if 84 < before[i][0] < 88.5 and after[i][0] > 90]
     assert len(late) == 1, "he runs into the room the others have made, and only when it can be pulled back"
     assert [i for i in middle if i not in late and 82 < after[i][0] < 88.5], "and another stays for what comes out of the box"
+
+
+def test_who_has_laid_it_off_looks_first_and_does_not_race_back_to_his_place():
+    """Our striker has come short and played it back. His place is on the shoulder of their last man, 18 m further up; nothing calls him there now."""
+    side = Attack([*OURS[:9], (63, 34), OURS[10]], [*THEIRS[:5], (72.0, 50.0), (72.0, 20.0), (67.0, 44.0), *THEIRS[8:]], 9, "formation: 4-3-3\nplayers: {ST: {role: target_man}}")
+    side.scopes["team_a_9"]["PLAYED"][0] = side.tick
+    fastest = 0.0
+    side.passes(9, 6, 8)
+    for _ in range(4):
+        fastest = max(fastest, 10.0 * side.P["team_a_9"]["velocity"][0])
+        side.play(1)
+    assert 1.0 < fastest < 4.6

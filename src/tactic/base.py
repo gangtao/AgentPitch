@@ -606,6 +606,10 @@ def think(game_state, player_state):
                     closes = (0.3 if m < 2.0 else 1.1 if m < 3.8 else 1.9 if m < 7.0 else 2.4) + eager + (0.8 if ux * d > 1.0 else 0.0) + (1.0 if 0 <= since < 50 and T["lost"] >= 0 else 0.0)      # he turns his back, or has only just won it: up to him
                     steps = 0.4 + ((closes - to_me) ** 2 + (0.85 * aside) ** 2) ** 0.5
                 LOOK[0] = min(LOOK[0], max(0.22, min(1.0, steps / 7.0)))
+        if attacking and tick - PLAYED[0] < 14 and ba < 0.76 and len([1 for o in opos if adv(o) > ba]) > 5:
+            # He has just played it. He looks where it goes and moves to where he can have it again; he sprints only for a reason (the wall pass,
+            # a gap behind their line), not because his place is further up.
+            LOOK[0] = min(LOOK[0], 0.5)
         goes_to = ball["path"][-1] if cid is None and ball.get("path") else bp
         if not attacking and not danger and not all_hunt and not starts_ and far_ < 13.0 and dist(pos, goes_to) > far_ + 5.0:
             # It has been played past me, to somebody else's man: I turn round and see where I am needed, I do not run after it.
@@ -957,7 +961,7 @@ def think(game_state, player_state):
 
     def play(o):
         wall_ = round_him(o[2]) if T["forward"] > -0.05 else None
-        if wall_ is not None and dice(940) < duet * (0.25 + 0.035 * player_state["off_ball"]):
+        if wall_ is not None and dice(940) < duet * (0.15 + 0.035 * player_state["off_ball"]):
             MEM[23], MEM[5], ROUND[0], ROUND[1] = tick + 24, 0, wall_[1], wall_[2]      # give and go: past his man while that one looks after the ball
         if o[4] is not None:
             return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
@@ -4164,10 +4168,10 @@ def decide(game_state, player_state, history):
     """
     before, GOAL[0], PUSH[0] = GOAL[0], None, 0.0
     act = think(game_state, player_state)
-    if isinstance(act, Pass) and player_state["has_ball"]:
-        PLAYED[0] = game_state["tick"]
     me, tick, ball, pos = game_state["my_player_id"], game_state["tick"], game_state["ball"], player_state["position"]
     away = ((ball["position"][0] - pos[0]) ** 2 + (ball["position"][1] - pos[1]) ** 2) ** 0.5
+    if isinstance(act, Pass) and player_state["has_ball"] or isinstance(act, Move) and isinstance(act.touch, Pass) and away < 1.5:
+        PLAYED[0] = tick
     if player_state["has_ball"] or game_state["restart_kicker"] is not None or not isinstance(act, (Move, Hold)) or MEET[0] == tick or player_state["role"] == "GK" and away < 32.0:
         COURSE["seen"] = -9        # with the ball, on his way to it, and while they take their places for a kick every step counts
         return act
