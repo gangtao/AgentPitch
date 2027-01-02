@@ -175,6 +175,33 @@ class TestShots:
         assert max(abs(y - 30.0) for y in paths[0.0]) < 0.05
         assert min(paths[1.0]) < 29.5
 
+    def _curled(self, build, curve, foot="right"):
+        gsm, are, sandbox = build()
+        _place(gsm, team_a_4=(50.0, 30.0))
+        for key in ("passing", "skill", "strength"):
+            gsm.state.players["team_a_4"][key] = 20
+        gsm.state.players["team_a_4"]["foot"] = foot
+        trace, records = _kick(gsm, are, sandbox, "team_a_4", Pass((85.0, 30.0), 18, loft=25.0, curve=curve), ticks=26)
+        bounce = next(n for n in range(2, len(trace)) if trace[n]["height"] < 0.6 and trace[n]["vertical_velocity"] >= 0.0 or trace[n]["height"] < 0.15)
+        return [b["position"] for b in trace[:bounce + 1]], records[0]["team_a_4"]
+
+    def test_a_curled_pass_takes_a_bow_and_comes_down_where_it_was_aimed(self, build):
+        """A right foot turns it to the left: from there, kicked along +x, towards smaller y. So it sets out to the other side."""
+        straight, plain = self._curled(build, 0.0)
+        bow, record = self._curled(build, -0.8)
+        assert max(y for _, y in bow) > max(y for _, y in straight) + 1.5
+        assert abs(bow[-1][1] - straight[-1][1]) < 0.8 and abs(bow[-1][0] - straight[-1][0]) < 2.5
+        assert record["curve"] == -0.8 and record["foot"] == "right" and "curve" not in plain
+
+    def test_the_foot_decides_which_way_it_turns(self, build):
+        against = max(abs(y - 30.0) for _, y in self._curled(build, 0.8)[0])
+        with_it = max(abs(y - 30.0) for _, y in self._curled(build, 0.8, foot="left")[0])
+        assert with_it > 1.5 and against < 0.6 * with_it
+
+    def test_a_pass_in_the_form_of_other_languages_may_have_a_curve(self):
+        assert Action.from_tagged({"type": "Pass", "target_pos": [1, 2], "power": 9, "loft": 24, "curve": -0.8}) == Pass((1.0, 2.0), 9, 24.0, -0.8)
+        assert Action.from_tagged({"type": "Pass", "target_pos": [1, 2], "power": 9}).curve == 0.0
+
 
 class TestKeeper:
     def _save_rate(self, build, keeper_y, distance):

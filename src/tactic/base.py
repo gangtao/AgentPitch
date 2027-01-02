@@ -946,7 +946,8 @@ def think(game_state, player_state):
         if wall_ is not None and dice(940) < duet * (0.25 + 0.035 * player_state["off_ball"]):
             MEM[23], MEM[5], ROUND[0], ROUND[1] = tick + 24, 0, wall_[1], wall_[2]      # give and go: past his man while that one looks after the ball
         if o[4] is not None:
-            return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
+            # A cross is curled, away from the keeper or in behind them, as his foot has it.
+            return set_for(Pass(target_pos=o[2], power=18, loft=o[4], curve=curl(o[2], 0.7) if adv(o[2]) > 0.82 and abs(pos[1] - gy) > 12.0 else 0.0), 2.0)
         return set_for(Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0), 3.0 if o[3] < 10.0 else 2.0)
 
     def clearance():
@@ -1402,7 +1403,7 @@ def think(game_state, player_state):
                 s = p["shooting"] + p["passing"] + p["skill"]
             else:
                 # not the men who are wanted in the box
-                s = p["passing"] + 0.3 * p["skill"] - 0.2 * way - (6.0 if n < len(S) and S[n][0] in ("CB", "ST") else 0.0)
+                s = p["passing"] + 0.3 * p["skill"] - 0.2 * way - (6.0 if n < len(S) and S[n][0] in ("CB", "ST") else 0.0) + 1.5 * swings_in(p, r["spot"])
             s -= 0.001 * n
             if s > bs:
                 best, bs = q, s
@@ -1459,6 +1460,25 @@ def think(game_state, player_state):
         if T["corner"] in ("near", "middle", "far", "edge"):
             return {"near": "flick", "middle": "far" if luck < 0.5 else "edge", "far": "edge", "edge": "edge"}[T["corner"]], {"near": "near", "middle": "spot", "far": "far", "edge": "late"}[T["corner"]]
         return ("far", "spot") if luck < 0.4 else ("edge", "spot" if luck < 0.55 else "far") if luck < 0.7 else ("flick", "near")
+
+    def curl(t, amount=0.8):
+        """Side spin for a high ball to `t`, with the inside of his foot: a right-footed man turns it to his left, a left-footed one to his right.
+        Who can do both turns it towards their goal. It sets out to the other side: so much less that it does not leave the pitch on its way."""
+        foot = player_state.get("foot", "right")
+        turn = (1.0 if (pos[1] - gy) * d > 0.0 else -1.0) if foot == "both" else 1.0 if foot == "left" else -1.0
+        dx, dy = t[0] - pos[0], t[1] - pos[1]
+        m = (dx * dx + dy * dy) ** 0.5 + 0.1
+        bow = 3.4 * (m / 38.0) ** 2
+        for n in range(8):
+            out_ = [1 for f in (0.04, 0.1, 0.2, 0.35, 0.5, 0.7, 0.85) if not (0.0 <= pos[0] + f * dx + 4.0 * f * (1.0 - f) * turn * amount * bow * dy / m <= W)]
+            if not out_:
+                break
+            amount *= 0.75
+        return turn * amount
+
+    def swings_in(p, spot):
+        """Does a corner at `spot` struck by this man turn towards the goal?"""
+        return p.get("foot", "right") == "both" or (p.get("foot", "right") == "left") == ((spot[1] - gy) * d > 0.0)
 
     def brief():
         """Is this corner to be played short? If the coach wants it, yes; else now and then, or nobody would guard against it."""
@@ -1595,7 +1615,7 @@ def think(game_state, player_state):
         """Where I go before a corner, and how fast."""
         if tick - CORNER["seen"] > 3 or CORNER["spot"] != spot:
             CORNER.update({"since": tick, "plan": {}, "due": tick, "taker": None, "placed": None, "ready": None})
-        CORNER.update({"seen": tick, "spot": spot, "ours": attacking})
+        CORNER.update({"seen": tick, "spot": spot, "ours": attacking, "away": kicker in P and not swings_in(P[kicker], spot)})
         if cid is not None and CORNER["placed"] is None:
             # The taker has the ball. He waits for those who are on their way into the box; that they stand is the sign for everybody.
             CORNER["ready"] = CORNER.get("ready") or tick
@@ -1654,6 +1674,8 @@ def think(game_state, player_state):
                 # He comes close to the taker: they have to stay 9 m from the ball, so he has room whoever comes with him, and they
                 # are two against one. The second one waits behind them: there he can cross, and if two come out he is alone.
                 return (spot[0] - d * 5.0, spot[1] + (gy - spot[1]) * 0.09)
+            if CORNER["away"] and job in moves and job != "block":
+                end = (end[0] + 1.8, end[1])        # it turns away from the goal: they meet it further out
             # He sets out so that he is there when the ball is: it is struck 0.7 s after the sign, and flies for a second and a half.
             way = dist(start, end)
             place = end if ends_ or runs and gone >= 21.0 - 10.0 * (way / 6.6 + 0.55) else start
@@ -2376,12 +2398,12 @@ def think(game_state, player_state):
             # As hard and flat as he can: a ball that hangs in the air is theirs. Who has less in his leg needs more height for it.
             best = best or (opp_x - d * 7.0, gy)
             loft = max(22.0, min(32.0, 22.0 + 31.0 * (2.55 - (9.5 + 0.5 * player_state["strength"]) / (dist(pos, best) + 4.5) ** 0.5)))
-            return Pass(target_pos=over(best, loft), power=18, loft=loft)
+            return Pass(target_pos=over(best, loft), power=18, loft=loft, curve=curl(over(best, loft)))
         elif restart is not None and restart["type"] == "free_kick" and shoots_it(restart["spot"]):
             if waiting() < patience(26.0) and settled(30.0) < 0.75:
                 return Hold()       # they are still lining up
             # over the wall, away from the keeper
-            return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=17, height=1.9, curve=0.4)
+            return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=17, height=1.9, curve=0.4 if player_state.get("foot") == "left" else -0.4)
         elif adv(pos) > 0.6 and r < 45:
             # Into the box: not to where somebody stands, but to where one of them will be first. He waits until they have lined up.
             plan = box_runs(pos) if into_the_box(pos) else {}
@@ -2398,7 +2420,7 @@ def think(game_state, player_state):
                 if s > bs:
                     best, bs = t, s
             if best is not None:
-                return Pass(target_pos=over(best), power=18, loft=30.0)
+                return Pass(target_pos=over(best), power=18, loft=30.0, curve=curl(over(best), 0.7))
         elif restart is not None and restart["type"] == "free_kick":
             return free_kick_waits()
         found = options()
@@ -2655,7 +2677,7 @@ def think(game_state, player_state):
                 # A flash of genius: the option nobody expects. Almost never in the own half.
                 bold = sorted([x for x in found if x[7] > 1 and x[5] > 0.12], key=lambda x: -x[7] * x[5] ** 0.5)
                 if r < 32.0 and here > 0.012 and men < 3 and dice(901) < 0.4:
-                    return set_for(Shoot(angle=57.3 * (2.6 if near_side() else -2.6) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.7, curve=0.6), 4.5)   # unorthodox
+                    return set_for(Shoot(angle=57.3 * (2.6 if near_side() else -2.6) / max(8.0, abs(opp_x - pos[0])), power=18, height=1.7, curve=0.6 if player_state.get("foot") == "left" else -0.6), 4.5)   # unorthodox
                 if bold and dice(902) < 0.7:
                     return play(bold[0])   # unorthodox
                 return go((pos[0] + d * 6.0, pos[1] + (gy - pos[1]) * 0.3))   # unorthodox

@@ -108,6 +108,8 @@ enum Action {
     // Same actions with the flight chosen by you instead of the engine.
     #[serde(rename = "Pass")]
     Chip { target_pos: (f64, f64), power: i32, loft: f64 },
+    #[serde(rename = "Pass")]
+    Curl { target_pos: (f64, f64), power: i32, loft: f64, curve: f64 },
     #[serde(rename = "Shoot")]
     PlacedShot { angle: f64, power: i32, height: f64, curve: f64 },
     Tackle { target_player_id: String },

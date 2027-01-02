@@ -154,6 +154,21 @@ def kick_power(strength_rating: float, run_up: bool = False) -> float:
     return 7.0 + 0.5 * strength_rating + (RUN_UP if run_up else 0.0)
 
 
+OUTSIDE = 0.35      # with the outside of his boot he gives a ball so much of the spin that the inside gives it
+
+
+def curl_of(foot: str, curve: float) -> tuple[float, str]:
+    """(side spin he can give a pass, -1 to 1; the foot he does it with). Positive turns the flight from +x towards +y, to the kicker's right.
+
+    The inside of the right foot turns a ball to the left, that of the left foot to the right. The other way he needs the outside.
+    """
+    curve = max(-1.0, min(1.0, curve))
+    if foot == "both":
+        return curve, "left" if curve > 0.0 else "right"
+    inside = (curve > 0.0) == (foot == "left")
+    return (curve if inside else max(-OUTSIDE, min(OUTSIDE, curve))), foot
+
+
 def throw_speed(strength_rating: float) -> float:
     """How hard (m/s) a player throws the ball in: an ordinary man 23 m far, the few who are known for it more than 30."""
     return 11.5 + 0.42 * strength_rating

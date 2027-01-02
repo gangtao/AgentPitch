@@ -691,7 +691,7 @@ class ActionResolutionEngine:
 
                     loft = action.loft if _is_finite_number(action.loft) else None
                     validated[pid] = Pass(target_pos=action.target_pos, power=effective_power,
-                                          loft=loft)
+                                          loft=loft, curve=action.curve if _is_finite_number(action.curve) else 0.0)
 
                     # Track reason if power was capped
                     if effective_power < action.power:
@@ -1734,6 +1734,8 @@ class ActionResolutionEngine:
         """Add flight details of a 3D kick to its action record."""
         if launch.get("loft"):
             record["loft"] = launch["loft"]
+        if launch.get("curve"):
+            record["curve"], record["foot"] = launch["curve"], launch["foot"]
         if "aim_height" in launch:
             record["aim_height"] = launch["aim_height"]
         return record
@@ -1837,7 +1839,7 @@ class ActionResolutionEngine:
             receiver = self.physics.intended_receiver(
                 passer, snap, action.target_pos, action.power, loft)
             # Before _release_ball: it forgets that this is a restart.
-            launch = self.physics.pass_velocity(passer, landing_pos, action.power, loft)
+            launch = self.physics.pass_velocity(passer, landing_pos, action.power, loft, action.curve)
             self._release_ball(passer, snap)
             self.physics.launch(current_carrier, {**launch, "receiver": receiver}, tick)
 
