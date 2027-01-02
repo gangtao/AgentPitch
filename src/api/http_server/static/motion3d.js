@@ -2333,7 +2333,8 @@ window.Motion3D = (function () {
         // The quick walk was recorded in a hurry. Who is in none lets his arms hang, one up to a jog, another only when he strolls.
         if (loose > 0.01) { calm_.fill(0); moves.turn(moves.calm, st.phase + later * v / paced(stepping, way), false, calm_, 1); for (let k = moves.arms; k < moves.wide; k++) to[k] = mix(to[k], calm_[k], loose); }
         // And one swings them more than another one.
-        if (swings_ !== 1) for (let k = moves.arms; k < moves.wide; k++) { let mean = 0; for (const [c, much, mirror] of list) mean += much * c.mean[mirror ? 1 : 0][k]; to[k] = mean + swings_ * (to[k] - mean); }
+        // The upper arms swing wider or less; the forearms stay as recorded, or the hands would whip round.
+        if (swings_ !== 1) for (let k = moves.arms; k < moves.wide; k++) { let mean = 0; for (const [c, much, mirror] of list) mean += much * c.mean[mirror ? 1 : 0][k]; if ((k - moves.arms) % 6 < 3) to[k] = mean + swings_ * (to[k] - mean); }
         // The faster, the higher the heel comes up behind him and the knee in front.
         if (sprint > 0) for (const i of [0, 1]) {
           const q = st.phase + later * v / paced(stepping, way) + 0.5 * i, u = q - Math.floor(q), a = moves.legs + 6 * i;
