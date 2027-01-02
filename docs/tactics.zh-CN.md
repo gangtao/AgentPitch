@@ -60,7 +60,7 @@ changes:                                # 第 75 分钟起如果落后
 | `team` | [球队设置](#球队设置) |
 | `players` | [球员设置](#球员设置)，按位置（`LW`）或一组人（`defenders` 后卫、`centre_backs` 中后卫、`full_backs` 边后卫、`midfielders` 中场、`wingers` 边锋、`forwards` 前锋、`strikers` 中锋、`goalkeeper` 门将） |
 | `playmakers` | 组织进攻时其他人优先找的位置，第一个最优先 |
-| `takers` | 谁主罚 `corners` 角球、对方门前的 `free_kicks` 任意球和 `penalties` 点球：一个位置，或按优先顺序写几个。不写时由附近最合适的人主罚 |
+| `takers` | 谁主罚 `corners` 角球、对方门前的 `free_kicks` 任意球、`penalties` 点球，以及长距离掷入禁区的 `throw_ins` 界外球：一个位置，或按优先顺序写几个。不写时由附近最合适的人主罚 |
 | `changes` | 最多六段，描述比赛某一阶段的变化 |
 | `tune` | 用数值代替单词，做精细调整 |
 | `code` | 替换个别决定的函数 |
@@ -219,6 +219,7 @@ code: |
 |---|---|---|
 | `corners` 角球落点 | **mixed 变化**、near_post 前点、middle 中路、far_post 后点、penalty_spot 点球点、short 短角球 | 角球开到哪里。 |
 | `corner_defence` 防守角球 | **mixed 混合**、man_to_man 人盯人、zonal 区域 | 混合：三人守球门区，其他人每人盯一个；也可以几乎全部盯人，或者全部守区域。 |
+| `throw_ins` 对方门前的界外球 | **normal 正常**、long 长距离掷入禁区 | 掷给无人盯防的队友，或像角球一样长距离掷入禁区，高个子都到门前。 |
 
 ### 球员设置
 
@@ -230,6 +231,8 @@ code: |
 | `runs_in_behind` 插身后 | never 从不、**normal 正常**、often 经常 | 跑到最后一名后卫身后。中场和边后卫只有在这里要求时才会这样跑。 |
 | `position` 活动自由 | stay 守位、**normal 正常**、roam 自由跑动 | 待在阵型给他的位置，还是到处找球。 |
 | `width` 站位宽度 | narrow 靠里、**normal 正常**、wide 贴边 | 站得靠里，还是贴着边线。 |
+| `build_up` 组织进攻时 | **normal 正常**、drop_between 回撤到中卫之间 | 两名以上对手逼抢中卫时，这名中场回撤到两名中卫之间：中卫向两侧拉开，边后卫压上。 |
+| `support_run` 超越边锋 | **overlap 外侧套边**、underlap 内侧插上 | 边后卫从持球人身边前插：从外侧沿边线套上，或从内侧插进对方中卫旁的空当。 |
 
 **有球时**
 
@@ -295,12 +298,13 @@ code: |
 | `full_back` 边后卫 | FB, WB | 无 |
 | `defensive_full_back` 防守型边后卫 | FB, WB | forward_runs: hold_position, crossing: less, dribbling: less |
 | `attacking_full_back` 助攻型边后卫 | FB, WB | forward_runs: get_forward, width: wide, crossing: more |
+| `underlapping_full_back` 内插型边后卫 | FB, WB | forward_runs: get_forward, support_run: underlap |
 | `inverted_full_back` 内收型边后卫 | FB, WB | width: narrow, crossing: less, direction: inside |
 | `wing_back` 翼卫 | FB, WB | forward_runs: get_forward, width: wide, crossing: more, run_with_ball: outside |
 | `anchor` 单后腰 | DM, CM, AM | forward_runs: hold_position, position: stay, risk: safe, shooting: less |
 | `ball_winner` 抢断型中场 | DM, CM, AM | pressing: more, tackling: hard, passing: shorter, risk: safe |
 | `deep_lying_playmaker` 拖后组织核心 | DM, CM, AM | forward_runs: hold_position, risk: risky, on_the_ball: hold_it_up, pressing: less |
-| `half_back` 后撤型后腰 | DM, CM, AM | forward_runs: hold_position, position: stay, risk: safe, pressing: less |
+| `half_back` 后撤型后腰 | DM, CM, AM | forward_runs: hold_position, position: stay, risk: safe, pressing: less, build_up: drop_between |
 | `segundo_volante` 插上型后腰 | DM, CM, AM | forward_runs: get_forward, runs_in_behind: often, shooting: more |
 | `box_to_box` 全能中场 | DM, CM, AM | forward_runs: get_forward, position: roam, pressing: more |
 | `mezzala` 肋部中场 | DM, CM, AM | forward_runs: get_forward, width: wide, risk: risky, dribbling: more |
@@ -384,4 +388,7 @@ code: |
 | `fresh` | 0.0 | -0.3 | 1.0 | 疲劳球员提前（-）或推迟（+）多久换下，按比赛时长的比例；1：只换伤员 |
 | `sweep` | 1.0 | 0.4 | 1.6 | 门将：离门线多远，多早出击处理身后球 |
 | `launch` | 0 | -1 | 1 | 门将：1 开大脚，-1 受到压迫也短传 |
+| `drop` | 0 | 0 | 1 | 1：组织进攻时，如果有两人以上逼抢中卫，就回撤到两名中卫之间 |
+| `under` | 0 | 0 | 1 | 边后卫：1 从边锋内侧前插，不沿边线 |
+| `hurl` | 0 | 0 | 1 | 对方门前的界外球：1 直接掷向禁区，高个子都进禁区 |
 | `corner_zonal` | 0.5 | 0.0 | 1.0 | 1：角球区域防守 |

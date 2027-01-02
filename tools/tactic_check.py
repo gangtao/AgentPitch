@@ -65,6 +65,7 @@ TEAM_PROMISES = {
     "substitutions": ("early", "late", "first_change", "<"),
     "corners": ("near_post", "far_post", "corner_side", "<"),
     "corners/2": ("short", "penalty_spot", "corner_length", "<"),
+    "throw_ins": ("normal", "long", "long_throws", "<"),
     "corner_defence": ("zonal", "man_to_man", "corner_marker", ">"),
 }
 # The same for one player: the place he plays and the measure for him alone.
@@ -73,6 +74,8 @@ PLAYER_PROMISES = {
     "runs_in_behind": ("LCM", "never", "often", "p_runs", "<"),
     "position": ("LCM", "stay", "roam", "p_roam", "<"),
     "width": ("LW", "narrow", "wide", "p_width", "<"),
+    "build_up": ("DM", "normal", "drop_between", "p_build_up_height", ">"),
+    "support_run": ("LB", "overlap", "underlap", "p_inside", "<"),
     "dribbling": ("LW", "less", "more", "p_carried", "<"),
     "run_with_ball": ("LW", "outside", "inside", "p_carry_inside", "<"),
     "on_the_ball": ("LCM", "play_quickly", "hold_it_up", "p_hold_time", "<"),
@@ -129,7 +132,7 @@ def _far(a, b) -> float:
 def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, float]:
     """What a team did. Positions are turned so that it attacks to the right and its left is y = 0."""
     out: dict[str, list[float]] = {}
-    count = dict.fromkeys(("passes", "good", "crosses", "dribbles", "long_shots", "tackles", "runs", "behind_line", "shots",
+    count = dict.fromkeys(("passes", "good", "crosses", "dribbles", "long_shots", "tackles", "runs", "behind_line", "shots", "long_throws",
                            "p_runs", "p_dribbles", "p_shots", "p_crosses", "p_tackles", "p_passes", "p_good"), 0.0)
     him = f"{me}_{PLACES.index(place)}" if place else None
     owner, before, since, lost, won, running = None, None, 0, -999, -999, {}
@@ -191,6 +194,8 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
                     count["crosses"] += 1
                     add("cross_depth", a[0])
                     count["p_crosses"] += own
+                elif min(a[1], H - a[1]) < 1.2 and a[0] > 78 and b[0] > W - 16 and abs(b[1] - H / 2) < 14:
+                    count["long_throws"] += 1
                 if own:
                     add("p_kick_length", _far(a, b))
                     count["p_passes"] += 1
@@ -264,6 +269,10 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
                 add("p_width", abs(p[1] - H / 2))
                 add("p_roam_x", p[0] - ball[0])
                 add("p_roam_y", p[1])
+                if ball[0] > 60 and ball[1] < 0.23 * H:
+                    add("p_inside", p[1] - ball[1])
+            if him in mine and ball[0] < 50:
+                add("p_build_up_height", mine[him][0] - st.mean(sorted(p[0] for q, p in mine.items() if q != him)[:2]))
         elif owner and owner != me and holder:
             near = sorted(_far(p, ball) for p in mine.values())
             add("back_line", st.mean(xs[:4]) - 0.4 * ball[0])

@@ -58,7 +58,7 @@ Three words to know:
 | `team` | [team settings](#team-settings) |
 | `players` | [player settings](#player-settings) by place (`LW`) or group (`defenders`, `centre_backs`, `full_backs`, `midfielders`, `wingers`, `forwards`, `strikers`, `goalkeeper`) |
 | `playmakers` | places the others look for while the attack is built, the first one most |
-| `takers` | who takes `corners`, `free_kicks` near their goal and `penalties`: a place, or several in order of preference. Without it the best nearby takes them. |
+| `takers` | who takes `corners`, `free_kicks` near their goal, `penalties`, and the `throw_ins` that go long into the box: a place, or several in order of preference. Without it the best nearby takes them. |
 | `changes` | up to six descriptions for a part of the match |
 | `tune` | numbers instead of words, for fine work |
 | `code` | functions that replace single decisions |
@@ -215,6 +215,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 |---|---|---|
 | `corners` | **mixed**, near_post, middle, far_post, penalty_spot, short | Where corners go. |
 | `corner_defence` | **mixed**, man_to_man, zonal | Three men guard the goal area and the others take a man each; or nearly everybody a man; or everybody a zone. |
+| `throw_ins` | **normal**, long | To a free man, or long into the box like a corner, with the tall ones in front of the goal. |
 
 ### Player settings
 
@@ -226,6 +227,8 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `runs_in_behind` | never, **normal**, often | Start behind the last defender. Midfielders and full-backs do it only when told to. |
 | `position` | stay, **normal**, roam | Stay where the formation puts him, or roam to find the ball. |
 | `width` | narrow, **normal**, wide | Stand further inside or on the touchline. |
+| `build_up` | **normal**, drop_between | A midfielder who drops between the two centre-backs when two or more press them: the centre-backs move apart and the full-backs go up. |
+| `support_run` | **overlap**, underlap | A full-back runs past the man on the ball outside, along the line, or inside him into the gap next to their centre-back. |
 
 **With the ball**
 
@@ -291,12 +294,13 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `full_back` | FB, WB | none |
 | `defensive_full_back` | FB, WB | forward_runs: hold_position, crossing: less, dribbling: less |
 | `attacking_full_back` | FB, WB | forward_runs: get_forward, width: wide, crossing: more |
+| `underlapping_full_back` | FB, WB | forward_runs: get_forward, support_run: underlap |
 | `inverted_full_back` | FB, WB | width: narrow, crossing: less, direction: inside |
 | `wing_back` | FB, WB | forward_runs: get_forward, width: wide, crossing: more, run_with_ball: outside |
 | `anchor` | DM, CM, AM | forward_runs: hold_position, position: stay, risk: safe, shooting: less |
 | `ball_winner` | DM, CM, AM | pressing: more, tackling: hard, passing: shorter, risk: safe |
 | `deep_lying_playmaker` | DM, CM, AM | forward_runs: hold_position, risk: risky, on_the_ball: hold_it_up, pressing: less |
-| `half_back` | DM, CM, AM | forward_runs: hold_position, position: stay, risk: safe, pressing: less |
+| `half_back` | DM, CM, AM | forward_runs: hold_position, position: stay, risk: safe, pressing: less, build_up: drop_between |
 | `segundo_volante` | DM, CM, AM | forward_runs: get_forward, runs_in_behind: often, shooting: more |
 | `box_to_box` | DM, CM, AM | forward_runs: get_forward, position: roam, pressing: more |
 | `mezzala` | DM, CM, AM | forward_runs: get_forward, width: wide, risk: risky, dribbling: more |
@@ -380,4 +384,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `fresh` | 0.0 | -0.3 | 1.0 | how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt |
 | `sweep` | 1.0 | 0.4 | 1.6 | keeper: how far off his line he stands and how early he comes for a ball behind the defence |
 | `launch` | 0 | -1 | 1 | keeper: 1 kicks it long, -1 plays it short even under pressure |
+| `drop` | 0 | 0 | 1 | 1: drops between the two centre-backs while the attack is built, if they are pressed by two or more |
+| `under` | 0 | 0 | 1 | full-back: 1 runs past the winger on the inside, not along the line |
+| `hurl` | 0 | 0 | 1 | throw-ins near their goal: 1 long into the box, with the tall ones in it |
 | `corner_zonal` | 0.5 | 0.0 | 1.0 | corners against us: 0 everybody a man, 1 everybody a zone |
