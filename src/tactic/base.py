@@ -1877,12 +1877,12 @@ def think(game_state, player_state):
             if way_ > 0.5:
                 # Every man between him and the ball costs him time: that is what they stand there for.
                 mine += 0.3 * len([1 for q, p in P.items() if q != me_id and dist(p["position"], pos) + dist(p["position"], (x, y)) < dist(pos, (x, y)) + 0.35 and dist(p["position"], (x, y)) > 0.8])
-            if mine > when + 0.1 or head_ < when - (0.05 if tick - CLAIM[0] > 2 else 0.25):
+            if mine > when + 0.1 or head_ < when - (0.05 if tick - CLAIM[0] > 2 else 0.12):
                 continue
             theirs = min([max(0.0, dist((o["position"][0] + 3.0 * o["velocity"][0], o["position"][1] + 3.0 * o["velocity"][1]), (x, y)) - 0.7) / 6.0 for o in opps if o["role"] != "GK"] or [9.0])
             crowd_ = len([1 for q, p in P.items() if q != me_id and dist(p["position"], (x, y)) < 2.5])
             # Lower than a header it is a race; higher up it is his alone if he gets through.
-            sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.09 * crowd_ - 0.05 * max(0.0, abs(x - own_x) - 5.5) + brave + wrong_
+            sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.09 * crowd_ - 0.12 * max(0.0, abs(x - own_x) - 5.5) - 0.1 * max(0.0, abs(y - gy) - 5.0) + brave + wrong_
             if sure > (0.2 if tick - CLAIM[0] > 2 else -0.15):       # once on his way he goes on, unless it is no longer his
                 CLAIM[0] = tick
                 return (x, y)
