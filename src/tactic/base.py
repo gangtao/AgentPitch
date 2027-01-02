@@ -3126,7 +3126,7 @@ def think(game_state, player_state):
         ahead_ = (adv(pos) - adv(spot)) * W         # the ball has gone past him: he comes back, the further the quicker
         if ahead_ > 3.0:
             HASTE[0] = max(HASTE[0], 0.5)
-        if ahead_ < 15.0 and not tied_ and not gave_up_ and ba > 0.3:
+        if ahead_ < 25.0 and not tied_ and not gave_up_ and ba > 0.3:
             return run(spot, min(0.34, 0.16 + 0.015 * m))       # nobody waits for him: he walks back, and is fresh when we win it
         return run(spot, min(0.5 + 0.2 * tied_, 0.22 + (0.035 + 0.035 * tied_) * max(ahead_, 0.45 * m)))
 
@@ -3225,7 +3225,7 @@ def think(game_state, player_state):
                     todo.append((hurts(t) * near_, o["player_id"], t))
             out = {}
             for worth, k, t in sorted(todo, reverse=True):
-                best, bs = None, 20.0 if k == "cover" else 13.0 if dist(t, (own_x, gy)) > 25.0 else 18.0       # within shooting distance nobody is left to himself, and somebody is always behind the man who goes
+                best, bs = None, (20.0 if ba > 0.45 else 30.0) if k == "cover" else 13.0 if dist(t, (own_x, gy)) > 25.0 else 18.0       # within shooting distance nobody is left to himself, and somebody is always behind the man who goes
                 for q in men:
                     if q in out:
                         continue
@@ -3660,7 +3660,7 @@ def think(game_state, player_state):
             m, w = dist(t, (own_x, gy)) + 0.1, way + 0.1
             to_goal, to_him = 0.85, 0.35
             if crossing and adv(t) < 0.2:
-                to_goal, to_him, gap = 0.6, 0.7, 0.85 * gap      # a cross is coming: at arm's length and on the side of the ball, so that he is at it first
+                to_goal, to_him, gap = (0.6, 0.7, 0.85 * gap) if (t[1] - gy) * (cp[1] - gy) > 0.0 else (0.9, 0.45, 0.85 * gap)      # at the far post more behind him: there he is beaten when the ball flies over him. A cross is coming: at arm's length and on the side of the ball, so that he is at it first
             spot = (t[0] + gap * (to_goal * (own_x - t[0]) / m + to_him * (cp[0] - t[0]) / w), t[1] + gap * (to_goal * (gy - t[1]) / m + to_him * (cp[1] - t[1]) / w))
             if back_line and T["man"] < 0.8 and adv(t) > 0.17 and not thrown:
                 # The opponent decides how far to the side he stands, the line how deep. He leaves it for a man who has started, or who can
@@ -3774,6 +3774,7 @@ def think(game_state, player_state):
                 # It can be in front of our goal in a second. He is with his man before it is kicked, not when it comes down, and first of
                 # all between him and the goal: from there he sees both, has an arm on him, and steps in front of him for the ball.
                 him_ = P[job]["position"]
+                HASTE[0], LOOK[0] = max(HASTE[0], 0.95), max(LOOK[0], 0.95)       # the ball is wide and not yet near, but here nobody strolls
                 soon_, serious = 4.0 if dist(pos, (own_x, gy)) > dist(him_, (own_x, gy)) - 0.3 else 6.0, 1.0
             if kicker is not None:
                 return go(spot, hurry_)
@@ -3817,7 +3818,7 @@ def think(game_state, player_state):
             # He has been out to a man or up the pitch, and the others are a line without him: the gap beside them is where the next ball goes.
             PUSH[0] = max(PUSH[0], QUICKLY)
             return homeward(max(hurry_, min(0.75, 0.38 + 0.05 * late)))
-        if late > (1.5 if back_line else 3.0 - 1.5 * tied_) and line != "ST":
+        if late > ((1.5 if mine < 25.0 else 2.3) if back_line else (3.0 if mine < 18.0 else 4.5) - 1.5 * tied_) and line != "ST":
             return homeward(max(hurry_, min(0.55 + 0.15 * tied_, HURRY + (0.02 + 0.02 * tied_) * late)))
         if steps_up and late < -0.2 and not comes_fast:
             PUSH[0] = max(PUSH[0], QUICKLY)
