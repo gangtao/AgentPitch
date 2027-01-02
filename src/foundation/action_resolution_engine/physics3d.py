@@ -1081,6 +1081,27 @@ class Physics3D:
         """How far (m) from the middle of his body he kicks a ball that lies on the ground: a long last step, and his leg."""
         return limbs.foot(self.gsm.state.players[pid]["height_cm"] / 100.0, BALL_RADIUS) + 0.1
 
+    def runs_onto(self, pid: str, calm: float, ticks: int) -> float | None:
+        """The ball rolls in front of him and he wants to kick it. At which share of his speed does he run so that he meets it
+        within so many `ticks`, at no more than `calm` m/s if that will do? None: he does not, or another is there first."""
+        players, ball, feet = self.gsm.state.players, self.gsm.state.ball, self._feet
+        if feet is None or feet.man != pid or feet.too_far > 1.0:
+            return None
+        me, on = players[pid], replace(feet)
+        speed, top = self.speed_of(pid), body.top_speed(me["speed"])
+        place, height = ball["position"], ball["height"]
+        for n in range(1, max(1, ticks) + 1):
+            t = n * self._dt
+            place, height = dribble.roll(place, height, on, self._dt)
+            if any(p["team"] != me["team"] and not p.get("sent_off") and math.dist(
+                    (p["position"][0] + p["velocity"][0] * t / self._dt, p["position"][1] + p["velocity"][1] * t / self._dt), place) < 0.9 for p in players.values()):
+                return None
+            needs = (math.dist(me["position"], place) - self.kick_reach(pid)) / t
+            if needs <= min(calm, max(speed, 2.0)) or n >= ticks and needs <= 0.9 * top:
+                feet.pace = 0.0
+                return max(0.2, min(1.0, max(needs, min(speed, calm)) / top))
+        return None
+
     def _part(self, player: dict, z: float, distance: float) -> str:
         """The part of him that meets the ball."""
         height, middle = player["height_cm"] / 100.0, z + BALL_RADIUS

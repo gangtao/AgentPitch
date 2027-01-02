@@ -11,6 +11,7 @@ Stories 002-008 will add the remaining phases.
 from __future__ import annotations
 import logging
 import math
+from dataclasses import replace
 from typing import Any
 
 from src.core.player_movement_system import compute_move_result
@@ -58,6 +59,8 @@ THROW_IN_OUTSIDE, THROW_IN_INSIDE = 0.45, 0.15
 DROPPED_BALL_EXCLUSION_RADIUS = 4.0
 # A walking restart taker this close to the ball has arrived.
 RESTART_ARRIVAL_RADIUS = 0.5
+MEANS_IT = 0.5                # seconds within which he has to be at a ball that he kicks in his stride; so long the kick is settled
+STRIDE_SHOT, STRIDE_PASS = 5.0, 3.5     # metres a second: faster than that he does not arrive at a ball he wants to strike, if he need not
 NOT_HIS = 3.8                 # further away than that he was given the ball without having played it
 PUT_AT_THE_BALL = 0.9         # metres: a taker further away than this has not come by himself and is put there
 RESTART_STUCK_TICKS = 10
@@ -286,6 +289,8 @@ class ActionResolutionEngine:
         self._new_taker: str | None = None
         # What players want to do with the ball if it reaches them this tick (Move.touch).
         self._touches: dict[str, Any] = {}
+        # The kick he has made up his mind to while the ball still rolls in front of him: who, which, until when, for whom and where that man was.
+        self._meant: tuple[str, Any, int, str | None, tuple[float, float]] | None = None
         self._states: dict[str, dict] = {}     # what each player knew about himself this tick, until everybody has moved
         # Set by the tick engine while play is stopped: whom each team can bring on.
         self.benches: dict[str, dict | None] = {}
@@ -578,6 +583,8 @@ class ActionResolutionEngine:
 
         for pid, action in actions.items():
             player_record = players_by_id[pid]
+            if self._meant is not None and pid == self._meant[0]:
+                action = self._as_he_meant(action, carrier_id, tick)
 
             # Issue #38 (Law 13): the pending free-kick taker must put the
             # ball in play with Pass or Shoot — running with the ball is not
@@ -641,8 +648,12 @@ class ActionResolutionEngine:
             if isinstance(action, (Pass, Shoot, Clear)) and pid == carrier_id and self._at_his_feet(pid):
                 (x, y), (bx, by) = self.gsm.state.players[pid]["position"], self.gsm.state.ball["position"]
                 if self.physics.kick_reach(pid) < math.hypot(bx - x, by - y) < NOT_HIS:
-                    validated[pid] = Move(dx=bx - x, dy=by - y, speed=0.8)
-                    reasons[pid] = "ball_out_of_reach"
+                    left = self._meant[2] - tick if self._meant is not None else round(MEANS_IT * self._ticks_per_second())
+                    pace = self.physics.runs_onto(pid, STRIDE_SHOT if isinstance(action, Shoot) else STRIDE_PASS, left)
+                    if pace is not None:
+                        self._means_to(pid, action, snap, tick)
+                    validated[pid] = Move(dx=bx - x, dy=by - y, speed=0.8 if pace is None else pace)
+                    reasons[pid] = "ball_out_of_reach" if pace is None else "runs_onto_it"
                     continue
 
             if isinstance(action, Substitute):
@@ -760,6 +771,31 @@ class ActionResolutionEngine:
             self.gsm.record_action_cooldown(pid, tick)
 
         return validated, reasons
+
+    def _means_to(self, pid: str, kick: Any, snap: dict, tick: int) -> None:
+        """He runs onto the ball and strikes it as he arrives. Until then the kick is settled."""
+        until = self._meant[2] if self._meant is not None and self._meant[0] == pid else tick + round(MEANS_IT * self._ticks_per_second())
+        mate, place = None, (0.0, 0.0)
+        if isinstance(kick, Pass) and isinstance(kick.target_pos, (tuple, list)) and len(kick.target_pos) == 2 and all(map(_is_finite_number, kick.target_pos)):
+            mates = [(math.dist(p["position"], kick.target_pos), q) for q, p in snap["players"].items() if q != pid and p["team"] == pid[:6]]
+            if mates and min(mates)[0] < 12.0:
+                mate = min(mates)[1]
+                place = snap["players"][mate]["position"]
+        self._meant = (pid, kick, until, mate, place)
+
+    def _as_he_meant(self, action: Any, carrier_id: str | None, tick: int) -> Any:
+        """He is on his way to the ball to kick it: he does not think again, unless it is a better kick."""
+        pid, kick, until, mate, place = self._meant
+        if pid != carrier_id or tick > until + 1:
+            self._meant = None
+            return action
+        if isinstance(action, (Pass, Shoot, Clear)):
+            return action
+        if mate is not None:
+            # The man it is for has run on since then.
+            x, y = self.gsm.state.players[mate]["position"]
+            kick = replace(kick, target_pos=(kick.target_pos[0] + x - place[0], kick.target_pos[1] + y - place[1]))
+        return kick
 
     def _is_on_cooldown(self, player_id: str, current_tick: int) -> bool:
         """Per ADR-0015 amended (2026-04-22): True if the player took any
@@ -1761,6 +1797,7 @@ class ActionResolutionEngine:
         if not isinstance(action, (Pass, Shoot, Clear)):
             return {}
 
+        self._meant = None
         passer = next(p for p in snap["players"].values() if p["player_id"] == current_carrier)
         if self._at_his_feet(current_carrier):
             # The kick starts where the ball is, not where he is.

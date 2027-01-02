@@ -301,7 +301,10 @@ def think(game_state, player_state):
         if now - MEM[14] > 2:
             MEM[13] = now
         MEM[14] = now
-        return Hold() if now - MEM[13] < 5 else kick
+        if now - MEM[13] > 4 or dist(pos, bp) > 0.9:
+            return kick         # it rolls in front of him: he runs onto it and strikes it as he gets there
+        m = (v[0] * v[0] + v[1] * v[1]) ** 0.5
+        return Move(dx=v[0] / m, dy=v[1] / m, speed=min(1.0, 0.9 * limit / top(player_state)))       # half a step ahead, for the next one
 
     def top(p):
         """How fast this player can run, in metres per second."""
