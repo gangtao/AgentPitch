@@ -657,7 +657,7 @@ window.Motion3D = (function () {
     }
     const all = new Int16Array(bytes.buffer), wide = from.columns.length, at = Object.fromEntries(from.columns.map((c, i) => [c, i]));
     let start = 0;
-    const clips = from.clips.map((c) => { const clip = { ...c, on: c.on.map((on) => on.replace(/101/g, "111")), far: c.name.includes("lastditch"), rows: all.subarray(start, start + c.keys * wide), fast: hypot(...c.v0), ends: hypot(...c.v1) }; start += c.keys * wide; return clip; });
+    const clips = from.clips.map((c) => { const clip = { ...c, on: c.on.map((on) => on.replace(/101/g, "111")), far: /lastditch|stretch/.test(c.name), rows: all.subarray(start, start + c.keys * wide), fast: hypot(...c.v0), ends: hypot(...c.v1) }; start += c.keys * wide; return clip; });
     // Row `u` from 0 to 1 of a clip, or its mirror image.
     const TRUNKS = ["hip", "pelvis", "bow", "tilt", "lean", "twist", "roll"], LEGS = ["ahead", "right", "down", "foot", "swivel", "open"], ARMS_ = ["ux", "uy", "uz", "fx", "fy", "fz"];
     const turns = new Set(["pelvis", "tilt", "twist", "roll", "right", "swivel", "open", "uy", "fy"]);
@@ -3087,7 +3087,7 @@ window.Motion3D = (function () {
       if (leg) {
         const l = p.pose.legs[which];
         STRUCK.forEach((key, n) => { l[key] = (l[key] || 0) + w * leg[n]; });
-        if (rest) { const slow = curve([[-1, 0], [-0.1, 1], [0.12, 1], [2, 0]], off); p.x += slow * rest[0]; p.y += slow * rest[1]; }
+        if (rest) { const slow = curve([[-1, 0], [-0.1, 1], [0.12, 1], [2, 0]], off); p.rest = rest.map((v) => slow * v); }
         return;
       }
       // The trunk turns about his hips.
@@ -3606,6 +3606,15 @@ window.Motion3D = (function () {
       if (real) for (const pid in around.mets) if (players[pid]) for (const a of around.mets[pid]) {
         const off = now - a.tick;
         if (off > -3 && off < 3 && (a.part === "chest" || a.part === "head" || (off > -1.4 && off < 2))) touchesIt(players[pid], state[pid], a, off);
+      }
+      // The step that his leg was too short for: a man makes it, he is not put there from one picture to the next.
+      for (const pid in players) {
+        const p = players[pid], st = state[pid];
+        if (!p.rest && !st.rests) continue;
+        if (!st.rests || st.jumped) { st.rests = follower(2); st.rests.fresh = false; }
+        const by = [0, 1].map((n) => follow(st.rests, n, p.rest ? p.rest[n] : 0, st.passed / rate, 90, 30, false));
+        p.x += by[0]; p.y += by[1];
+        if (!p.rest && hypot(...by) < 0.002) st.rests = null;
       }
       if (moves) for (const pid in players) above(players[pid], state[pid]);
       // The ball is drawn between two recorded places. When somebody takes it or wins it, it touches his boot: what is still
