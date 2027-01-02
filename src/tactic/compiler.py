@@ -22,12 +22,12 @@ MAX_CHARS = 60_000
 MAX_CHANGES = 6
 BASE = Path(__file__).with_name("base.py")
 START, END = "# --- description ---\n", "# --- end of description ---\n"
-TAKERS = {"corners": "corner_kick", "free_kicks": "free_kick", "penalties": "penalty"}
+TAKERS = {"corners": "corner_kick", "free_kicks": "free_kick", "penalties": "penalty", "throw_ins": "throw_in"}
 HOOKS = ("position", "on_ball", "support", "defend", "loose_ball", "corner", "restart", "goalkeeper")
 SCORES = {"any": (-99, 99), "losing": (-99, -1), "losing_by_two": (-99, -2), "drawing": (0, 0), "winning": (1, 99),
           "winning_by_two": (2, 99), "not_winning": (-99, 0), "not_losing": (0, 99)}
 _KEYS = ("name", "description", "style", "formation", "formation_with_ball", "formation_without_ball", "team", "players", "playmakers", "takers", "changes", "tune", "code")
-_CHANGE_KEYS = ("when", "style", "team", "players", "tune")
+_CHANGE_KEYS = ("when", "style", "formation_with_ball", "formation_without_ball", "team", "players", "tune")
 
 
 class TacticError(ValueError):
@@ -309,7 +309,7 @@ def compile_tactic(text: str) -> str:
     data = read_tactic(text)
     places = _formation(data.get("formation"), "formation")
     with_ball, without_ball = _shape(data, places, "with_ball"), _shape(data, places, "without_ball")
-    plans = [(None, _plan(data, places))]
+    plans = [(None, _plan(data, places), {})]
     changes = data.get("changes") or []
     if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
         _fail("changes", say("tactic.changes", "must be a list of up to {n} entries", n=MAX_CHANGES))
@@ -325,13 +325,17 @@ def compile_tactic(text: str) -> str:
         merged = {**data, "style": change.get("style") or data.get("style"), "players": players,
                   "team": {**(data.get("team") or {}), **_mapping(change.get("team"), f"{where} → team")},
                   "tune": {**(data.get("tune") or {}), **_mapping(change.get("tune"), f"{where} → tune")}}
-        plans.append((_when(change.get("when"), f"{where} → when"), _plan(merged, places, where)))
+        # Another shape from now on: who stands where in it says this change, not the description of the usual one.
+        shapes = {name: _shape({**data, f"formation_{phase}": change[f"formation_{phase}"], "players": change.get("players")}, places, phase)
+                  for name, phase in (("with", "with_ball"), ("back", "without_ball")) if change.get(f"formation_{phase}")}
+        plans.append((_when(change.get("when"), f"{where} → when"), _plan(merged, places, where), shapes))
     code, hooks = _code(data.get("code"))
 
     slots = list(places.values()) if places else None
     lines = [START, f"SLOTS = {slots!r}\n", f"SLOTS_WITH = {with_ball!r}\n", f"SLOTS_BACK = {without_ball!r}\n", "PLANS = [\n"]
-    for when, players in plans:
-        lines.append(f'    {{"when": {when!r}, "players": [\n')
+    for when, players, shapes in plans:
+        shape = "".join(f'"{name}": {slots_!r}, ' for name, slots_ in shapes.items())
+        lines.append(f'    {{"when": {when!r}, {shape}"players": [\n')
         lines += [f"        {numbers!r},\n" for numbers in players]
         lines.append("    ]},\n")
     lines += ["]\n", f"TAKERS = {_takers(data.get('takers'), places)!r}\n", END]

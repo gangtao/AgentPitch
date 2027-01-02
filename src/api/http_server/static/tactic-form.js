@@ -190,7 +190,7 @@ function teamPanel() {
 }
 
 const PHASES = { with_ball: 'tactic.with_ball', without_ball: 'tactic.without_ball' };
-export const TAKES = { corners: 'tactic.takes.corners', free_kicks: 'tactic.takes.free_kicks', penalties: 'tactic.takes.penalties' };
+export const TAKES = { corners: 'tactic.takes.corners', free_kicks: 'tactic.takes.free_kicks', penalties: 'tactic.takes.penalties', throw_ins: 'tactic.takes.throw_ins' };
 const takers = (id) => [form.data.takers?.[id] || []].flat();
 
 function setTaker(id, next) {

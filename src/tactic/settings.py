@@ -53,6 +53,9 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "fresh": (0.0, -0.3, 1.0, "how much earlier (-) or later (+) tired players are replaced, as a share of the match; 1: only when somebody is hurt"),
     "sweep": (1.0, 0.4, 1.6, "keeper: how far off his line he stands and how early he comes for a ball behind the defence"),
     "launch": (0, -1, 1, "keeper: 1 kicks it long, -1 plays it short even under pressure"),
+    "drop": (0, 0, 1, "1: drops between the two centre-backs while the attack is built, if they are pressed by two or more"),
+    "under": (0, 0, 1, "full-back: 1 runs past the winger on the inside, not along the line"),
+    "hurl": (0, 0, 1, "throw-ins near their goal: 1 long into the box, with the tall ones in it"),
     "corner_zonal": (0.5, 0.0, 1.0, "corners against us: 0 everybody a man, 1 everybody a zone"),
 }
 
@@ -143,6 +146,8 @@ TEAM = _all(
         "penalty_spot": {"corner": "edge"}, "short": {"corner": "short"}}),
     Setting("corner_defence", "Set pieces", "Defending corners", "Three men guard the goal area and the others take a man each; or nearly everybody a man; or everybody a zone.", {
         "mixed": {}, "man_to_man": {"corner_zonal": 0.0}, "zonal": {"corner_zonal": 1.0}}),
+    Setting("throw_ins", "Set pieces", "Throw-ins near their goal", "To a free man, or long into the box like a corner, with the tall ones in front of the goal.", {
+        "normal": {}, "long": {"hurl": 1}}),
 )
 
 # One player: more or less than what the team does.
@@ -155,6 +160,10 @@ PLAYER = _all(
         "stay": {"roam": 0.6}, "normal": {}, "roam": {"roam": 1.8}}),
     Setting("width", "Movement", "Width", "Stand further inside or on the touchline.", {
         "narrow": {"wider": 0.55}, "normal": {}, "wide": {"wider": 1.2}}),
+    Setting("build_up", "Movement", "In the build-up", "A midfielder who drops between the two centre-backs when two or more press them: the centre-backs move apart and the full-backs go up.", {
+        "normal": {}, "drop_between": {"drop": 1}}),
+    Setting("support_run", "Movement", "Past the winger", "A full-back runs past the man on the ball outside, along the line, or inside him into the gap next to their centre-back.", {
+        "overlap": {}, "underlap": {"under": 1}}),
     Setting("dribbling", "With the ball", "Dribbling", "Take opponents on, or pass.", {
         "less": {"dribble*": 0.45}, "normal": {}, "more": {"dribble*": 2.5}}),
     Setting("run_with_ball", "With the ball", "Where he runs with it", "A wide player cuts inside or goes outside.", {
