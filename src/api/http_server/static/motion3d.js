@@ -3071,7 +3071,7 @@ window.Motion3D = (function () {
         act.adds = { which: first.which, leg, rest, way: first.way, high: first.from[2] };
       }
       // In a clip the leg is still on its way then, and swing() brings it to the ball: only a remainder is left for the last moment.
-      const w = curve(act.adds.leg || part === "hand" ? [[act.plan && act.plan.at ? -0.35 : -0.8, 0], [-0.1, 1], [0.12, 1], [1.8, 0]] : [[-2.8, 0], [-0.2, 1], [0.2, 1], [3, 0]], off), { which, leg, rest, way, high } = act.adds;
+      const w = curve(act.adds.leg || part === "hand" ? [[act.plan && act.plan.at && part === "foot" ? -0.35 : -0.8, 0], [-0.1, 1], [0.12, 1], [1.8, 0]] : [[-2.8, 0], [-0.2, 1], [0.2, 1], [3, 0]], off), { which, leg, rest, way, high } = act.adds;
       if (leg) {
         const l = p.pose.legs[which];
         STRUCK.forEach((key, n) => { l[key] = (l[key] || 0) + w * leg[n]; });
