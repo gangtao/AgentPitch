@@ -1856,7 +1856,7 @@ def think(game_state, player_state):
         side_ = 1.0 if spot[1] > gy else -1.0
         if job == "over":
             return (spot[0] + d * 7.0, spot[1] - side_ * 4.0) if end else (spot[0] - d * 2.2, spot[1] + side_ * 1.8)
-        line_ = max(11.0, (1.0 - off) * W + 0.8) + 2.2        # two metres behind it: so he is in full run when it is struck, and still onside
+        line_ = max(11.0, (1.0 - off) * W + 0.8) + 1.5        # two metres behind it: so he is in full run when it is struck, and still onside
         deep, across = {"near": (6.0, 4.0), "middle": (7.5, 0.3), "far": (7.5, -5.5), "late": (10.5, 1.5), "second": (9.5, -3.0), "edge": (20.0, -1.0)}[job]
         if not end and job != "edge":
             # from the outside in, and the late one from behind the others
@@ -2261,7 +2261,7 @@ def think(game_state, player_state):
     if restart is not None and restart["type"] == "free_kick" and idx and into_the_box(restart["spot"]):
         job = box_runs(restart["spot"]).get(me_id)      # the taker as well has to know what the others know
         if job is not None and kicker != me_id:
-            if RUNS["sign"] is not None and job != "edge" and tick > RUNS["sign"]:
+            if RUNS["sign"] is not None and job != "edge" and tick > RUNS["sign"] + 6 * (job != "over" and "over" in RUNS["plan"].values()):
                 return go(box_place(restart["spot"], job, True), 1.0)
             return stroll(box_place(restart["spot"], job, False), 3.6)
     if idx and kicker is None and cid is None and attacking and tick - RUNS["seen"] < 24 and me_id in RUNS["plan"]:
@@ -2428,7 +2428,7 @@ def think(game_state, player_state):
             return struck(best or (opp_x - d * 7.0, gy))
         elif restart is not None and restart["type"] == "free_kick" and shoots_it(restart["spot"]):
             over_ = "over" in box_runs(restart["spot"]).values() if into_the_box(restart["spot"]) else False
-            if waiting() < patience(26.0) and settled(30.0) < 0.75 and RUNS.get("sign") is None or over_ and (RUNS["sign"] is None or tick - RUNS["sign"] < 8):
+            if waiting() < patience(26.0) and settled(30.0) < 0.75 and RUNS.get("sign") is None or over_ and (RUNS["sign"] is None or tick - RUNS["sign"] < 13):
                 return Hold()       # they are still lining up, or the other one is just running over the ball
             # over the wall, away from the keeper
             return Shoot(angle=57.3 * (2.9 if near_side() else -2.9) / max(8.0, abs(opp_x - pos[0])), power=17, height=1.9, curve=0.4 if player_state.get("foot") == "left" else -0.4)
@@ -2437,7 +2437,7 @@ def think(game_state, player_state):
             from_ = restart["spot"] if restart is not None else pos
             plan = box_runs(from_) if into_the_box(from_) else {}
             goes_ = [q for q, job in plan.items() if job not in ("edge", "over")]
-            if goes_ and (RUNS["sign"] is None or tick - RUNS["sign"] < 7):
+            if goes_ and (RUNS["sign"] is None or tick - RUNS["sign"] < (13 if "over" in plan.values() else 7)):
                 return Hold()
             best, bs = None, -99.0
             for q in goes_:
