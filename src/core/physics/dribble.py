@@ -90,7 +90,7 @@ def foot_at(speed: float) -> float:
 def runs_away(reserve: float, stride: float = 0.8) -> float:
     """Metres a second too much with which a ball gets out of his reach. `reserve`: how much faster (m/s) he could run after it
     than he runs now; `stride`: seconds until he means to have it again."""
-    return 0.0 + 1.2 / max(0.5, stride) + 1.2 * max(0.0, reserve)
+    return 1.2 / max(0.5, stride) + 1.2 * max(0.0, reserve)
 
 
 def _slowing(speed: float) -> float:
@@ -254,8 +254,11 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
                 # It would run over the line before he is at it.
                 end = (place[0] + TO_TURN * feet.vx, place[1] + TO_TURN * feet.vy)
                 other = keep_in(end) != end and not _runs_over(man, to, keep_in)
+            # A ball he has just won he plays at once, wherever it is.
             if not (there or other or (feet.stretched > 0.0 and feet.since > 1.0)):
                 return False
+        elif height <= 0.05 and rolls < 0.5 * pace and ahead > foot + 0.2:
+            return False                    # it lies there and waits for him
         feet.side = -feet.side
         stride = min(how.stride, SETTLES + 0.5 * feet.has) if not first else min(how.stride, SETTLES)
         quicker = pace - math.hypot(*run)

@@ -476,7 +476,7 @@ class Physics3D:
         chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * min(0.8, stride) / self._dt
         if chance <= 0.0:
             return 0.0, 0.0
-        usual = dribble.runs_away(body.top_speed(man["speed"]) - max(speed, math.hypot(*self._wants)), stride) / -math.log(min(0.8, chance))
+        usual = dribble.runs_away(body.top_speed(man["speed"]) - max(speed, math.hypot(*(self._wants or (0.0, 0.0)))), stride) / -math.log(min(0.8, chance))
         far = min(5.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
         return far, 0.4 * far * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
 
