@@ -531,6 +531,7 @@
  "match.camera.close": "近景",
  "match.camera.high": "高空",
  "match.camera.tv": "转播",
+ "match.camera.wide": "转播（固定）",
  "match.camera_help": "镜头（拖动旋转，滚轮缩放）",
  "match.carrier": "持球：",
  "match.conditions": "种子 {seed} · 球场 {length} × {width} 米 · 每秒 {rate} 帧",
