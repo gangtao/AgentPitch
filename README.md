@@ -226,7 +226,7 @@ The players in the 3D view, their movement and their body, are made from:
 
 - **100STYLE** by Ian Mason, Sebastian Starke and Taku Komura ([Zenodo](https://zenodo.org/record/8127870)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single strides were cut out, averaged, closed to loops and put on our figure, and their length, trunk and arms were adjusted.
 - **Gameplay Football** by Bastiaan Konings Schuiling, public domain (Unlicense): turns, stops, starts, shots, passes, first touches, dribbling and tackles.
-- **CMU Graphics Lab Motion Capture Database**: kicks with a run-up. The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. Changed: cut, put on our figure and mirrored.
+- **CMU Graphics Lab Motion Capture Database**: kicks with a run-up, and the strides of jogging and running. The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. Changed: cut, put on our figure and mirrored; the strides averaged, closed to loops and adjusted to other speeds.
 - **MakeHuman** by the MakeHuman team ([GitHub](https://github.com/makehumancommunity/makehuman)), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): the body of the players. Changed: builds mixed, dressed as footballers, fewer triangles ([details](tools/body/SOURCES.md)).
 
 Details and the full list of changes: [tools/motion/clips/SOURCES.md](tools/motion/clips/SOURCES.md).

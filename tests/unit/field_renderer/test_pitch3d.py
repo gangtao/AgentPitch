@@ -129,6 +129,12 @@ def test_the_television_camera_is_as_near_as_the_play_allows_and_the_steady_one_
     assert abs(tall(near, "wide") - tall(apart, "wide")) < 1e-6
 
 
+def test_both_teams_are_in_the_picture_at_kick_off():
+    """It was so near that one team stood outside."""
+    seen = _filmed(f"""(() => {{ film(0, 5, () => ({{ ball: [52.5, 34, 0], men: [{KEEPERS}, [52, 34, "team_a", false, true], [51, 40, "team_a"]] }})); return [30, 38, 67, 75].map((x) => seen(x, 34)); }})()""")
+    assert all(seen)
+
+
 def test_the_television_camera_does_not_pump():
     """The ball goes into the last third and out of it every other second."""
     sizes = _filmed(f"""(() => {{ const out = []; film(0, 40, (t) => ({{ ball: [72 + 5 * Math.sin(1.6 * t), 30, 0], men: [{KEEPERS}, [72, 30, "team_a", false, true], [80, 40, "team_a"], [66, 20, "team_a"]] }}), (t) => {{ if (t > 15) out.push(view.project(52.5, 34, 0)[2]); }}); return out; }})()""")
