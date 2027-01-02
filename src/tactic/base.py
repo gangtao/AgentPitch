@@ -1676,7 +1676,7 @@ def think(game_state, player_state):
         left = max(1.0, 0.1 * (CORNER["since"] + 62 - tick))       # the taker waits for him
         return go(t, max(0.22, min(1.0, 1.1 * dist(pos, t) / (left * top(player_state)))))
 
-    def round_him(t):
+    def past_him(t):
         """Towards `t`, but not into the man who stands in the way: past him on the shorter side, as everybody does who wants to lose his marker."""
         m = dist(pos, t) + 0.01
         ux, uy = (t[0] - pos[0]) / m, (t[1] - pos[1]) / m
@@ -1718,7 +1718,7 @@ def think(game_state, player_state):
             # Two go for it. The others would only be in their way: they end their run, and one of them has the ball that is flicked on.
             if falls and dist(t, falls[0]) < 5.0 and job != "keeper" and len([1 for q, p in mates if dist(p["position"], falls[0]) < dist(pos, falls[0])]) < 2:
                 t = falls[0]
-            return go(round_him(t), 1.0) if dist(pos, t) > 0.8 else Hold()
+            return go(past_him(t), 1.0) if dist(pos, t) > 0.8 else Hold()
         if attacking or gone > 60:
             return None
         if gone > 9 and job not in ("man", "ahead", "edge", "short", "up"):
@@ -2141,7 +2141,7 @@ def think(game_state, player_state):
             t, job = corner_spot, CORNER["plan"][me_id][0]
             if CORNER["ours"]:
                 # he walks to where he starts, and goes when the taker is ready
-                return go(round_him(t), 1.0) if CORNER["placed"] is not None and dist(pos, t) > 0.7 and job[:4] != "back" else in_time(t)
+                return go(past_him(t), 1.0) if CORNER["placed"] is not None and dist(pos, t) > 0.7 and job[:4] != "back" else in_time(t)
             return go(t, min(1.0, 0.25 + 0.3 * dist(pos, t))) if job in ("man", "ahead") and dist(pos, t) < 6.0 else in_time(t)
         if not attacking:
             return stroll((own_x + d * 1.2, gy))
@@ -2217,8 +2217,10 @@ def think(game_state, player_state):
             spot = comes_for_it()
             if spot is not None:
                 m = dist(pos, spot)
-                # As fast as he can still stop there: who runs past the place has the ball behind him.
-                return Move(dx=(spot[0] - pos[0]) / m, dy=(spot[1] - pos[1]) / m, speed=min(1.0, (2.0 * STOPS * m) ** 0.5 / top(player_state))) if m > 0.3 else Hold()
+                # He brakes as late as he can, but in time: who runs past the place has the ball behind him.
+                v = player_state["velocity"]
+                fast_ = 10.0 * ((spot[0] - pos[0]) * v[0] + (spot[1] - pos[1]) * v[1]) / (m + 0.01)
+                return Hold() if m < 0.3 or fast_ > 0.0 and fast_ * fast_ / 11.0 > m - 0.2 else Move(dx=(spot[0] - pos[0]) / m, dy=(spot[1] - pos[1]) / m, speed=1.0)
         if cid is None and kicker is None and 0.02 < ba < 0.42 and ball["height"] < 2.2:
             # a ball behind the back line: he sweeps up when he is there clearly before their nearest man
             k, spot = reach(pos, 0.09 * top(player_state))

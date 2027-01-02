@@ -57,3 +57,14 @@ def _comes(them):
 def test_he_comes_for_a_high_ball_only_when_it_is_his():
     assert _comes([(12.0, 38.0)]), "nobody near"
     assert not _comes([(12.0, 38.0), (2.2, 34.2), (2.4, 35.0), (3.0, 34.6)]), "three of them stand in his way"
+
+
+def test_no_helper_of_the_base_tactic_has_the_name_of_another():
+    """Two branches once brought a helper of the same name: the later one took the place of the other, and nobody could play a pass."""
+    import ast
+    from collections import Counter
+    from src.tactic.compiler import BASE
+    for scope in ast.walk(ast.parse(BASE.read_text())):
+        if isinstance(scope, (ast.Module, ast.FunctionDef)):
+            names = Counter(part.name for part in scope.body if isinstance(part, ast.FunctionDef))
+            assert not [name for name, times in names.items() if times > 1]
