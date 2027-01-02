@@ -2067,7 +2067,7 @@ def think(game_state, player_state):
             if THROW["sign"] is None and (settled(22.0) > 0.7 or tick - THROW["ready"] >= patience(14.0)) or THROW["sign"] is not None and tick - THROW["sign"] > 16:
                 THROW["sign"] = tick
                 direct_, luck = told(kicker, "direct") - 0.5, scatter(tick * 7919 + int(spot[0] * 131))
-                line_ = max(0.1, (0.45 if ba < 0.35 else 0.25) + 0.35 * direct_)
+                line_ = max(0.08, (0.35 if ba < 0.35 else 0.18) + 0.35 * direct_)
                 THROW["move"] = "line" if luck < line_ else "short" if luck < line_ + 0.55 * (1.0 - line_) else "swap"
         runs_ = THROWS[THROW["move"]][0] if THROW["sign"] is not None else (None, None, None, None)
         left = [(q, p["position"], S[int(q.split("_")[-1])][0]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK" and q != kicker and int(q.split("_")[-1]) < len(S)]
@@ -2147,13 +2147,14 @@ def think(game_state, player_state):
                 p, run_ = P[q], THROWS[THROW["move"]][0][THROWS[THROW["move"]][1]]
                 t = ahead_of(p) if THROW["move"] != "line" else (p["position"][0] + 16.0 * p["velocity"][0], p["position"][1] + 16.0 * p["velocity"][1])
                 far, goes_ = dist(pos, t), p["velocity"][0] ** 2 + p["velocity"][1] ** 2 > 0.06
-                if goes_ and 3.5 < far < throws(player_state) - 2.0 and 1.0 < t[1] < H - 1.0 and adv(t) < 0.97 and lane(pos, t) > (0.9 if THROW["move"] != "line" else 0.2) and near_opp(t) > (0.7 if THROW["move"] == "short" else 1.6):
+                if goes_ and 3.5 < far < throws(player_state) - 2.0 and 1.0 < t[1] < H - 1.0 and adv(t) < 0.97 and lane(pos, t) > (0.9 if THROW["move"] != "line" else 0.2) and (near_opp(t) > (0.7 if THROW["move"] == "short" else 1.8) if THROW["move"] != "line" else
+                        min([arrives(o, t, top(o)) for o in opps if o["role"] != "GK"] or [9.0]) > arrives(p, t, top(p)) + 0.4):      # down the line he has to be clear of them
                     MEM[25] = tick + 25
                     return Pass(target_pos=t, power=18, loft=12.0 if far < 11.0 else 22.0)
         # At once if somebody is quite free. Else he waits until they are there and one of them has got away from his marker, and he
         # asks for less every moment.
         moving_ = THROW["seen"] >= tick - 1 and THROW.get("sign") is not None and tick - THROW["sign"] < 13
-        if found and (max(found)[0] > 12.0 and held > 3 or not moving_ and THROW.get("sign") is not None and max(found)[0] > 8.8 - 3.0 * held / patience(30.0) or held >= patience(longest)):
+        if found and (max(found)[0] > (11.0 if moving_ else 12.0) and held > 3 or not moving_ and THROW.get("sign") is not None and max(found)[0] > 8.8 - 3.0 * held / patience(30.0) or held >= patience(longest)):
             MEM[25] = tick + 25
             return Pass(target_pos=max(found)[1], power=18, loft=14.0)
         if held < patience(longest + 1.0):
