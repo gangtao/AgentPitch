@@ -54,6 +54,8 @@ RECEIVER_RADIUS = 3.0
 PATH_TICKS = 2
 PATH_SECONDS = 5.0
 
+# Metres from the goal: who runs at it with the ball has it close to his foot from there on.
+SHOOTS = 17.0
 # How long a dribbled-past defender needs to get back into the duel.
 BEATEN_SECONDS = 1.0
 # How a defender stands up to a dribbler depends on how much of his own run he would have to undo to stay with
@@ -474,7 +476,7 @@ class Physics3D:
         chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * min(1.3, stride) / self._dt
         if chance <= 0.0:
             return 0.0, 0.0
-        usual = dribble.runs_away(body.top_speed(man["speed"]) - speed, stride) / -math.log(min(0.8, chance))
+        usual = dribble.runs_away(body.top_speed(man["speed"]) - max(speed, math.hypot(*self._wants)), stride) / -math.log(min(0.8, chance))
         far = min(5.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
         return far, 0.4 * far * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
 
@@ -582,6 +584,8 @@ class Physics3D:
         for place, pace, size in ((x, run[0], self.gsm.state.field_width), (y, run[1], self.gsm.state.field_height)):
             if abs(pace) > 0.1:
                 room = min(room, 0.8 * max(0.0, (size - place if pace > 0.0 else place) * speed / abs(pace)))
+        # Where he can shoot he wants to have it near.
+        room = min(room, max(3.0, math.dist((x, y), (self._opponent_goal_x(me["team"]), self.gsm.state.field_height / 2.0)) - SHOOTS))
         for other in players.values():
             if other["team"] == me["team"] or other.get("sent_off"):
                 continue
