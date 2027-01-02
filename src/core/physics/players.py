@@ -154,6 +154,11 @@ def kick_power(strength_rating: float, run_up: bool = False) -> float:
     return 7.0 + 0.5 * strength_rating + (RUN_UP if run_up else 0.0)
 
 
+def throw_speed(strength_rating: float) -> float:
+    """How hard (m/s) a player throws the ball in: an ordinary man 23 m far, the few who are known for it more than 30."""
+    return 11.5 + 0.42 * strength_rating
+
+
 def jump_height(jumping_rating: float) -> float:
     """How far (m) a running jump lifts a player: 0.55 m at rating 10."""
     return 0.30 + 0.025 * jumping_rating

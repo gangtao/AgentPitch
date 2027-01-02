@@ -32,6 +32,7 @@ SHARE = {"due": -9, "cid": None, "who": {}, "first": None}      # who takes whom
 TAKER = {"seen": -99, "since": 0}      # how long he has been standing over a dead ball
 DROPS = [None, None]      # the midfielder who drops between our centre-backs now, and when that was looked at last
 THROWN = [-99]      # last tick of a throw-in, ours or theirs
+THROW = {"seen": -99}      # our throw-in: last tick of it, where, who stands at which of the four places, since when they run, what they run, who had it thrown to him
 DEAD = [-99, 0]      # the ball is dead: last tick of it, since when
 WATCHES = [False]      # he is about where he should be: he stands and watches
 CORNER = {"seen": -99}      # the corner that is being taken: last tick of it, since when, who does what, when that was worked out
@@ -110,6 +111,10 @@ SEEK = {"GK": 0.0, "CB": 0.010, "FB": -0.004, "WB": -0.004, "DM": 0.008, "CM": 0
 # pitch: metres forward and into the pitch from the spot. One comes short, one goes down the line, one is behind the ball, one inside.
 THROWER = {"FB": 16.0, "WB": 16.0, "WM": 5.0, "WG": 2.0, "CB": -10.0, "ST": -14.0}
 AROUND_THROW = (((6.0, 5.5), (14.0, 3.5), (-8.0, 9.0), (4.0, 15.0)), ((4.0, 7.0), (13.0, 4.0), (-9.0, 8.0), (0.0, 15.0)), ((1.0, 8.0), (11.0, 4.5), (-10.0, 8.0), (-5.0, 15.0)))
+# What they have rehearsed for it: where the man at each of those four places runs when the taker is ready (so far the others only stand), and who
+# of them is to have it. "short": he comes with his marker at his back and gives it back at once, to the taker or the third man who runs past him.
+# "swap": one leads his man away, another comes into the room he leaves. "line": one comes, and behind his back another goes down the line.
+THROWS = {"short": (((2.2, 5.0), (19.0, 3.5), None, (7.5, 8.5)), 0), "swap": (((13.0, 12.0), None, None, (4.5, 6.5)), 3), "line": (((1.5, 5.5), (25.0, 3.5), None, None), 1)}
 RATED = {"GK": ("save", "save", "skill", "passing"), "DEF": ("strength", "strength", "speed", "skill", "passing"),
          "MID": ("passing", "passing", "skill", "stamina", "dribbling"), "FWD": ("shooting", "shooting", "speed", "dribbling", "skill")}
 CHANGES = ((0.60, 2), (0.75, 4), (0.87, 5))      # share of the match → how many fresh men are on by then
@@ -1177,6 +1182,17 @@ def think(game_state, player_state):
         """
         if not attacking or dist(pos, spot) > 2.5 or adv(spot) > 0.985:
             return None
+        if tick - THROW["seen"] < 20 and THROW.get("move") == "short" and THROW["who"].get(0) == me_id and near_opp(spot) < 4.0:
+            # Rehearsed: he has his man at his back and the pitch behind him, the others see it all. Back to who threw it, or to the third man.
+            best, bs = None, 2.2
+            for q in (MEM[9], THROW["who"].get(3), THROW["who"].get(2)):
+                if q in P and q != me_id and P[q]["team"] == team and 3.0 < dist(P[q]["position"], spot) < 16.0:
+                    t = ahead_of(P[q])
+                    room_ = min(near_opp(t), lane(spot, t) + 1.5) + (0.6 if q == MEM[9] else 0.0)
+                    if room_ > bs:
+                        best, bs = t, room_
+            if best is not None:
+                return Pass(target_pos=best, power=max(7.0, 6.5 + 0.45 * dist(best, spot)), loft=0.0)
         if tick > MOMENT[0] + 1:
             MOMENT[1], MOMENT[2] = tick + 12, int(pos[0] * 9973) + int(pos[1] * 7919) * 1013 + tick * 31 + idx
         MOMENT[0] = tick
@@ -1228,6 +1244,8 @@ def think(game_state, player_state):
             return play_on(spot, high)
         if tick - CORNER["seen"] < 30 and attacking and routine()[0] == "flick" and (spot[1] - gy) * (1.0 if CORNER["spot"][1] > gy else -1.0) > 2.0 and adv(spot) > 0.92:
             return Pass(target_pos=(opp_x - d * 4.0, gy - (4.0 if CORNER["spot"][1] > gy else -4.0)), power=9)      # rehearsed: on to those who come at the far post
+        if tick - THROW["seen"] < 30 and attacking and THROW.get("box") is not None and (spot[1] - gy) * (1.0 if THROW["spot"][1] > gy else -1.0) > 4.0 and adv(spot) > 0.86:
+            return Pass(target_pos=(opp_x - d * 4.5, gy - (3.0 if THROW["spot"][1] > gy else -3.0)), power=9)
         free = [(near_opp(ahead_of(p)), p) for q, p in mates if p["role"] != "GK" and 3.0 < dist(p["position"], spot) < 16.0]
         if r < 13.0 and adv(spot) < 0.995:
             if aside > 6.0:
@@ -1360,9 +1378,8 @@ def think(game_state, player_state):
     def taker_of(r):
         """Who of us takes this restart; None: whoever is nearest."""
         if r["type"] == "throw_in":
-            for n in TAKERS.get("throw_in", ()) if hurls(r["spot"]) else ():
-                if me_id[:7] + str(n) in P and dist(P[me_id[:7] + str(n)]["position"], r["spot"]) < 55.0:
-                    return me_id[:7] + str(n)       # he comes over for it, from the other side too
+            if hurls(r["spot"]):
+                return hurler(r["spot"])       # he comes over for it, from the other side too
             men = [(dist(p["position"], r["spot"]) - THROWER.get(S[int(q.split("_")[-1])][0], 0.0), q) for q, p in mates + [(me_id, player_state)]
                    if 0 < int(q.split("_")[-1]) < len(S)]
             return min(men)[1] if men else None
@@ -1952,17 +1969,32 @@ def think(game_state, player_state):
                 return CLAIM[1]
         return None
 
-    def hurls(spot):
-        """Does our throw-in from `spot` go long into the box, like a corner? If the coach wants it, and as far as a strong man throws."""
-        return told(me_id, "hurl") > 0 and adv(spot) > 0.76
+    def throws(p):
+        """How far he throws, in metres: an ordinary man 23, the few who can do it 30."""
+        return 12.1 + 0.92 * p["strength"]
 
-    def box_throw(spot):
+    def hurler(spot):
+        """Who throws it long into the box, or None: the man the coach has named, else the strongest who is not wanted in there. It has to reach
+        the near post, or it is only a ball given away."""
+        named = [me_id[:7] + str(n) for n in TAKERS.get("throw_in", ()) if me_id[:7] + str(n) in P and dist(P[me_id[:7] + str(n)]["position"], spot) < 55.0]
+        able = named[:1] or [q for _, q in sorted([(-throws(p), q) for q, p in mates + [(me_id, player_state)]
+                                                  if p["role"] != "GK" and S[min(int(q.split("_")[-1]), len(S) - 1)][0] not in ("CB", "ST") and dist(p["position"], spot) < 45.0])][:1]
+        return able[0] if able and throws(P[able[0]]) > max(24.0, abs(opp_x - spot[0]) * 0.9) else None
+
+    def hurls(spot):
+        """Does our throw-in from `spot` go long into the box, like a corner? If the coach wants it and somebody can."""
+        return told(me_id, "hurl") > 0 and adv(spot) > 0.76 and hurler(spot) is not None
+
+    def box_throw(spot, end=True):
         """Who waits where for the long throw: {id: place}. The best in the air comes to meet it and heads it on, the others are where it comes
-        down then; one waits for the second ball, one can have it short, and the rest look after those they have left up."""
+        down then; one waits for the second ball, one can have it short, and the rest look after those they have left up. `end`: where they are when it comes down."""
         near, out = 1.0 if spot[1] > gy else -1.0, {}
         left = {q: p for q, p in mates + [(me_id, player_state)] if p["role"] != "GK" and q != kicker}
         deep = max(5.5, min(12.0, 0.5 * abs(opp_x - spot[0])))
-        jobs = [(deep, 8.5), (7.5, 1.0), (5.5, -4.5), (3.4, 2.5)]
+        reach_ = throws(P[kicker]) - 1.5 if kicker in P else 25.0       # he can meet it only as far as it flies
+        jobs = [(deep, max(8.5, abs(spot[1] - gy) - (max(0.0, reach_ ** 2 - (abs(opp_x - spot[0]) - deep) ** 2)) ** 0.5)), (7.5, 1.0), (5.5, -4.5), (3.4, 2.5)]
+        if not end:
+            jobs = [(jobs[0][0] + 1.5, jobs[0][1] - 5.0), (11.5, -3.0), (9.5, -7.5), (3.4, 2.5)]      # they come from behind, with a run
         for n, (x, y) in enumerate(jobs):
             if len(left) > 5 - (n > 2):
                 who = max([(air(p) + (2.5 if S[min(int(q.split("_")[-1]), len(S) - 1)][0] in ("CB", "ST") else 0.0), q) for q, p in left.items()])[1]
@@ -1979,7 +2011,7 @@ def think(game_state, player_state):
         return out
 
     def at_throw(spot):
-        """Where I go at a throw-in at `spot`, and how fast; None: nothing special. Everybody works out the same places.
+        """Where I go at a throw-in at `spot`, and how fast (None: now he runs); None: nothing special. Everybody works out the same places.
 
         Tracking data of real matches: the nearest four are 9, 13, 17 and 22 m away, each with a man some 3 m from him.
         """
@@ -2026,16 +2058,32 @@ def think(game_state, player_state):
                 if men and min(men, key=lambda x: (dist(x[1], t), x[0]))[0] == me_id:
                     return t, 0.18 + 0.03 * dist(pos, t)
             return None
+        if tick - THROW["seen"] > 3 or THROW["spot"] != spot:
+            THROW.update({"spot": spot, "who": {}, "sign": None, "ready": None, "move": None, "box": None})
+        THROW["seen"] = tick
+        if cid is not None and cid == kicker:
+            # He has the ball in his hands. They stand: that is the sign. What they run is over after a second and a half; then they try something else.
+            THROW["ready"] = THROW["ready"] or tick
+            if THROW["sign"] is None and (settled(22.0) > 0.7 or tick - THROW["ready"] >= patience(14.0)) or THROW["sign"] is not None and tick - THROW["sign"] > 16:
+                THROW["sign"] = tick
+                direct_, luck = told(kicker, "direct") - 0.5, scatter(tick * 7919 + int(spot[0] * 131))
+                line_ = max(0.08, (0.35 if ba < 0.35 else 0.18) + 0.35 * direct_)
+                THROW["move"] = "line" if luck < line_ else "short" if luck < line_ + 0.55 * (1.0 - line_) else "swap"
+        runs_ = THROWS[THROW["move"]][0] if THROW["sign"] is not None else (None, None, None, None)
         left = [(q, p["position"], S[int(q.split("_")[-1])][0]) for q, p in mates + [(me_id, player_state)] if p["role"] != "GK" and q != kicker and int(q.split("_")[-1]) < len(S)]
         for k, (ahead_, inside) in enumerate(AROUND_THROW[0 if ba < 0.35 else 1 if ba < 0.68 else 2]):
             t = (max(2.0, min(W - 2.0, spot[0] + d * ahead_)), spot[1] + infield * inside)
             if not left:
                 break
             # the forwards go down the line, the others come short or stay behind the ball
-            who = min(left, key=lambda x: (dist(x[1], t) + (0.0 if x[2] in (("WG", "ST", "WM", "AM") if k == 1 else ("DM", "CB", "CM", "FB", "WB") if k == 2 else ("CM", "AM", "WG", "WM", "DM", "FB")) else 14.0), x[0]))
+            who = [x for x in left if x[0] == THROW["who"].get(k)] if THROW["sign"] is not None else None      # from now on everybody keeps his job
+            who = who[0] if who else min(left, key=lambda x: (dist(x[1], t) + (0.0 if x[2] in (("WG", "ST", "WM", "AM") if k == 1 else ("DM", "CB", "CM", "FB", "WB") if k == 2 else ("CM", "AM", "WG", "WM", "DM", "FB")) else 14.0), x[0]))
             left = [x for x in left if x is not who]
+            THROW["who"][k] = who[0]
             if who[0] == me_id:
-                if dist(pos, t) < 6.0:
+                if runs_[k] is not None:
+                    return (max(2.0, min(W - 2.0, spot[0] + d * runs_[k][0])), spot[1] + infield * runs_[k][1]), None
+                if dist(pos, t) < 6.0 and THROW["sign"] is None:
                     # there: he gets away from his marker, now to one side, now to the other
                     close = min(opos, key=lambda o: dist(o, pos)) if opos else t
                     m = dist(close, pos) + 0.1
@@ -2054,15 +2102,17 @@ def think(game_state, player_state):
     def throw():
         """The throw-in: he waits a moment until somebody is free, then throws to him; near the goal a strong man throws it into the box."""
         held = waiting()
+        at_throw(restart["spot"])       # he knows as well what they are about to do
         if hurls(pos):
-            plan = box_throw(pos)
+            plan, before = box_throw(pos), box_throw(pos, False)
             waits = [q for q, t in plan.items() if adv(t) > 0.86]
             if waits:
-                if held < patience(22.0) or held < patience(75.0) and len([1 for q in waits if dist(P[q]["position"], plan[q]) < 2.5]) < len(waits):
+                if held < patience(22.0) or held < patience(75.0) and len([1 for q in waits if dist(P[q]["position"], before[q]) < 2.5]) < len(waits):
                     return Hold()       # the tall ones are still on their way from the back
                 MEM[25] = tick + 25
                 best = min(waits, key=lambda q: (abs(plan[q][1] - pos[1]), q))      # he comes to meet it
-                return Pass(target_pos=plan[best], power=18, loft=30.0)
+                t, far = plan[best], dist(pos, plan[best]) + 0.1
+                return Pass(target_pos=(t[0] + (t[0] - pos[0]) / far * 2.5, t[1] + (t[1] - pos[1]) / far * 2.5), power=18, loft=32.0)      # at the height of his head
         found, inside = [], []
         longest = 48.0 if 0.3 < ba < 0.7 else 33.0      # far from both goals nobody is in a hurry
         for q, p in mates:
@@ -2088,11 +2138,23 @@ def think(game_state, player_state):
                 return Hold()       # the others are still on their way
             MEM[25] = tick + 25
             far = dist(pos, best)
-            t = best if far < 29.0 else (pos[0] + (best[0] - pos[0]) * 29.0 / far, pos[1] + (best[1] - pos[1]) * 29.0 / far)
+            t = (pos[0] + (best[0] - pos[0]) * min(1.0, throws(player_state) / far), pos[1] + (best[1] - pos[1]) * min(1.0, throws(player_state) / far))
             return Pass(target_pos=t, power=18, loft=36.0)
+        if THROW["seen"] >= tick - 1 and THROW.get("sign") is not None and tick - THROW["sign"] >= 4:
+            # They are on their way. Is the one it is meant for where he can have it, with nobody between us?
+            q = THROW["who"].get(THROWS[THROW["move"]][1])
+            if q in P:
+                p, run_ = P[q], THROWS[THROW["move"]][0][THROWS[THROW["move"]][1]]
+                t = ahead_of(p) if THROW["move"] != "line" else (p["position"][0] + 16.0 * p["velocity"][0], p["position"][1] + 16.0 * p["velocity"][1])
+                far, goes_ = dist(pos, t), p["velocity"][0] ** 2 + p["velocity"][1] ** 2 > 0.06
+                if goes_ and 3.5 < far < throws(player_state) - 2.0 and 1.0 < t[1] < H - 1.0 and adv(t) < 0.97 and lane(pos, t) > (0.9 if THROW["move"] != "line" else 0.2) and (near_opp(t) > (0.7 if THROW["move"] == "short" else 1.8) if THROW["move"] != "line" else
+                        min([arrives(o, t, top(o)) for o in opps if o["role"] != "GK"] or [9.0]) > arrives(p, t, top(p)) + 0.4):      # down the line he has to be clear of them
+                    MEM[25] = tick + 25
+                    return Pass(target_pos=t, power=18, loft=12.0 if far < 11.0 else 22.0)
         # At once if somebody is quite free. Else he waits until they are there and one of them has got away from his marker, and he
         # asks for less every moment.
-        if found and (max(found)[0] > 12.0 and held > 3 or max(found)[0] > 8.8 - 3.0 * held / patience(30.0) and settled(22.0) > 0.7 or held >= patience(longest)):
+        moving_ = THROW["seen"] >= tick - 1 and THROW.get("sign") is not None and tick - THROW["sign"] < 13
+        if found and (max(found)[0] > (11.0 if moving_ else 12.0) and held > 3 or not moving_ and THROW.get("sign") is not None and max(found)[0] > 8.8 - 3.0 * held / patience(30.0) or held >= patience(longest)):
             MEM[25] = tick + 25
             return Pass(target_pos=max(found)[1], power=18, loft=14.0)
         if held < patience(longest + 1.0):
@@ -2148,9 +2210,12 @@ def think(game_state, player_state):
     if restart is not None and restart["type"] == "throw_in" and idx and kicker != me_id:
         place = at_throw(restart["spot"])
         if attacking and hurls(restart["spot"]):
-            t = box_throw(restart["spot"]).get(me_id, pos)
+            THROW.update({"seen": tick, "spot": restart["spot"], "box": box_throw(restart["spot"]).get(me_id, pos), "who": {}, "sign": None, "move": None})
+            t = box_throw(restart["spot"], False).get(me_id, pos)
             return go(t, min(0.9, 0.25 + 0.05 * dist(pos, t))) if dist(pos, t) > 0.8 else Hold()
         if place is not None:
+            if place[1] is None:
+                return go(past_him(place[0]), 0.95)       # the run they have rehearsed
             return go(place[0], max(0.15, min(0.5, in_good_time(place[0], 3.5))) if 0.2 < ba < 0.8 and dist(pos, place[0]) > 6.0 else min(0.5, place[1]) if 0.2 < ba < 0.8 else min(0.95, 1.7 * place[1]))       # the taker waits for them; near a goal it is half a corner
 
     if restart is not None and restart["type"] == "free_kick" and idx and kicker != me_id and into_the_box(restart["spot"]):
@@ -3026,6 +3091,10 @@ def think(game_state, player_state):
         if after is not None:
             return after
 
+    if tick - THROW["seen"] < 24 and attacking and kicker is None and cid is None and THROW.get("box") is not None and ball["height"] > 0.8:
+        # The long throw is in the air: they come from behind to where it comes down, or where it goes when it is headed on.
+        PUSH[0] = ALL
+        return go(past_him(THROW["box"]), 1.0 if adv(THROW["box"]) > 0.86 else 0.3) if dist(pos, THROW["box"]) > 0.8 else Hold()
     if tick - GUARD[0] < 12 and GUARD[1] is not None and kicker is None and not attacking and dist(pos, bp) > 5.0 and adv(GUARD[1]) < ba:
         return go(GUARD[1], 0.35)      # it has just been played: he stays in the way until he sees where to
 

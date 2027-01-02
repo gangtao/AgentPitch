@@ -11,7 +11,7 @@ ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
 
 
-def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0), asks=None):
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0), asks=None, strength=16):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
     line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
     With a list as `played` the taker has the ball in the end; the place he plays it to, how high, and how fast everybody runs then (m/s) are added there.
@@ -27,7 +27,7 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None
             x -= 45.0 if kind == "goal_kick" and i else max(0.0, 82.0 - spot[0]) if kind == "throw_in" and i else 0.0
             air = HEADERS.get(i, 9)
             P[f"{team}_{i}"] = {**man, "player_id": f"{team}_{i}", "team": team, "role": role, "has_ball": False, "velocity": (0.0, 0.0), "position": (x, 6.0 + 5.6 * i if i else 34.0),
-                                "heading": air, "jumping": air, "height_cm": 172 + air, "speed": 10 + i % 5}
+                                "heading": air, "jumping": air, "height_cm": 172 + air, "speed": 10 + i % 5, "strength": strength}
     for pid in up:
         P[pid]["position"] = (stay[0], stay[1] + 3.0 * (int(pid[-1]) - (6 if stay[0] < 50.0 else 0)))
     state["ball"].update(position=spot, velocity=(0.0, 0.0), carrier_id=None, possession=None, path=[], height=0.0)
@@ -375,3 +375,23 @@ def test_a_free_kick_in_front_of_the_box_is_often_shot_and_one_from_far_off_is_n
             _wait("free_kick", spot, seconds=6.0, played=played)
             shots[far] += not played        # nothing passed: he has shot
     assert shots["near"] >= 6 > shots["far"] == 0
+
+
+@pytest.mark.parametrize("spot", [(30.0, 0.5), (55.0, 67.5), (76.0, 0.5)])
+def test_a_throw_in_is_rehearsed(spot):
+    """He has the ball in his hands and they stand: now one comes, another leads his man away, and it goes to one who is on his way."""
+    played = []
+    places = _wait("throw_in", spot, played=played)
+    side = 1.0 if spot[1] > 34.0 else -1.0
+    to = (105.0 - played[0][0], (played[0][1] - 34.0) * side)
+    assert sum(pace > 4.5 for pid, pace in played[2].items() if pid.startswith("team_a")) >= 1, played[2]
+    nearest = min(_team(places, "team_a"), key=lambda pid: math.dist(places[pid], to))
+    assert math.dist(places[nearest], to) < 9.0 and played[2][nearest] > 3.0
+
+
+def test_only_who_can_throw_that_far_throws_it_into_the_box():
+    def tall(strength):
+        us = _team(_wait("throw_in", (90.0, 0.5), ours="team: {throw_ins: long}", seconds=9.0, strength=strength), "team_a")
+        return sum(us[pid][0] < 14 and abs(us[pid][1]) < 12 for pid in ("team_a_2", "team_a_3", "team_a_9"))
+
+    assert tall(17) == 3 and tall(10) < 2
