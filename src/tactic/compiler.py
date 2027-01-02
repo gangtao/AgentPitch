@@ -334,7 +334,8 @@ def compile_tactic(text: str) -> str:
     slots = list(places.values()) if places else None
     lines = [START, f"SLOTS = {slots!r}\n", f"SLOTS_WITH = {with_ball!r}\n", f"SLOTS_BACK = {without_ball!r}\n", "PLANS = [\n"]
     for when, players, shapes in plans:
-        lines.append(f'    {{"when": {when!r}, {"".join(f'"{name}": {slots_!r}, ' for name, slots_ in shapes.items())}"players": [\n')
+        shape = "".join(f'"{name}": {slots_!r}, ' for name, slots_ in shapes.items())
+        lines.append(f'    {{"when": {when!r}, {shape}"players": [\n')
         lines += [f"        {numbers!r},\n" for numbers in players]
         lines.append("    ]},\n")
     lines += ["]\n", f"TAKERS = {_takers(data.get('takers'), places)!r}\n", END]
