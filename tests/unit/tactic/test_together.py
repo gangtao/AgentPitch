@@ -286,3 +286,25 @@ def _under_the_long_ball(passing):
 
 def test_a_direct_side_is_there_for_the_second_ball():
     print(_under_the_long_ball("much_more_direct"), _under_the_long_ball("more_direct"), _under_the_long_ball("mixed"))
+
+
+def _from_the_back(passing, tries=12):
+    """They stand ready in two lines and nobody comes to our centre-back who has the ball. How often is his next pass the long one, over 25 m forward?"""
+    long = 0
+    for n in range(tries):
+        side = Attack([(6, 34), (44, 7), (33, 24), (33, 44), (44, 61), (46, 24), (42, 34), (46, 44), (62, 10), (66, 34), (62, 58)],
+                      [(101, 34), (72, 54), (73, 41), (73, 27), (72, 14), (62, 52), (61, 40), (61, 28), (62, 16), (52, 30), (52, 40)], 2, f"formation: 4-3-3\nteam: {{passing: {passing}}}")
+        side.tick += 61 * n
+        for scope in side.scopes.values():
+            scope["MEM"][22] = side.tick - 150
+        for _ in range(60):
+            act = side.asks(2)
+            side.tick += 1
+            if isinstance(act, Pass):
+                long += act.target_pos[0] > 33 + 25
+                break
+    return long
+
+
+def test_a_direct_side_does_not_pass_it_about_at_the_back_because_nobody_comes():
+    print([_from_the_back(p) for p in ("much_more_direct", "more_direct", "mixed", "shorter")])

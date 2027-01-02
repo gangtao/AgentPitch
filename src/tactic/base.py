@@ -565,7 +565,9 @@ def think(game_state, player_state):
     elif ba > 0.7 and SIEGE[0] is None:
         SIEGE[0] = tick
     ripe = near * max(0.0, min(1.0, (tick - SIEGE[0] - 15.0) / (30.0 + 45.0 * T["keep"]))) if SIEGE[0] is not None else 0.0
-    hold = T["hold"] * (1.0 - 0.45 * ripe) * (1.0 + 0.8 * near * (1.0 - ripe)) * (1.0 - 0.5 * stale * (1.0 - 0.8 * near)) * (1.0 + (0.9 - 0.4 * near * (abs(pos[1] - gy) > 13.0)) * block)
+    # A side that wants it forward does not get patient because the others stand ready. The side, not one man who is allowed the long ball.
+    forthright = max(0.0, min(1.0, (min(T["direct"], sorted([told(q, "direct") for q, p in mates] or [0.5])[len(mates) // 2]) - 0.5) / 0.75)) if attacking else 0.0
+    hold = T["hold"] * (1.0 - 0.45 * ripe) * (1.0 + 0.8 * near * (1.0 - ripe)) * (1.0 - 0.5 * stale * (1.0 - 0.8 * near)) * (1.0 + (0.9 - 0.4 * near * (abs(pos[1] - gy) > 13.0)) * block * (1.0 - 0.9 * forthright))
     hold *= 1.0 - 0.25 * hurry
     if quiet:
         MEM[2] = max(MEM[2], game_state["tick"] + 5 + 7 * idx % 40)   # not all runs start at once afterwards
@@ -935,7 +937,7 @@ def think(game_state, player_state):
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
                 loss = cost(lead) * (1.0 - 0.5 * max(0.0, 1.0 - min(lead[1], H - lead[1]) / 10.0)) + max(peril(lead), peril(pos) * 0.5) + 0.25 * crowd * max(0.0, 0.5 - a1)
-                u = prob * (gain * (1.0 - (0.75 - 0.3 * near) * block) + 0.05 * (T["direct"] - 0.5) * block * max(0.0, a1 - ba) + hold * (1.0 + 0.4 * (a1 - ba)) * (1.0 - 0.2 * max(0.0, 1.0 - r / 4.0))) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
+                u = prob * (gain * (1.0 - (0.75 - 0.3 * near) * block * (1.0 - 0.6 * forthright)) + 0.05 * (T["direct"] - 0.5) * block * max(0.0, a1 - ba) + hold * (1.0 + 0.4 * (a1 - ba)) * (1.0 - 0.2 * max(0.0, 1.0 - r / 4.0))) - (1.0 - prob) * loss * (1.0 + 0.5 * block) - 0.3 * peril(lead) * max(0.0, 1.0 - r / 8.0)
                 u += 0.004 * (3.2 * T["left"] * (cy - lead[1]) * d + (wing + (5.0 * T["cross"] if ba > 0.5 else 0.0)) * abs(lead[1] - cy)) / H
                 # Unpressed he does not go back without need, and a set defence is moved from side to side, not to and fro.
                 u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0) * (1.0 - packed) * (1.0 - secure))
@@ -2726,7 +2728,8 @@ def think(game_state, player_state):
                 if best is not None and bs + (0.1 if best[1] else 0.4) * hold > u + 0.004 * (1.0 - T["cross"]) - 0.01 * (press < 2.5) - 0.08 * T["early"] and (tick - MEM[12] > 7 or press < 3.0 or T["early"]) and not (adv(pos) < 0.86 and dice(911) < 0.05 * (player_state["dribbling"] - 10.0)):
                     return set_for(Pass(target_pos=over(best[0]) if best[1] else best[0], power=17 if best[1] else 15, loft=best[1]), 2.0)
             launch = T["direct"] - T["keep"] - (1.0 if quiet else 0.0)
-            if launch > 0.25 and dice(907) < 0.2 + 0.5 * launch and adv(pos) < 0.3 + 0.2 * launch and (press < 9.0 * launch or adv(pos) < 0.15):
+            idle_ = forthright > 0.3 and block > 0.5 and press > 6.0 and tick - MEM[12] > 6      # nobody comes, they all stand and wait: what would another pass across the back bring?
+            if launch > 0.25 and dice(907) < 0.2 + 0.5 * launch and adv(pos) < 0.3 + (0.3 if idle_ else 0.2) * launch and (press < 9.0 * launch or adv(pos) < 0.15 or idle_):
                 target = [ahead_of(p, 35.0) for q, p in mates if p["role"] == "FWD"]
                 if target:
                     target = sorted(target, key=lambda t: -near_opp(t))[0]
