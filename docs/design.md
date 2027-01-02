@@ -485,6 +485,7 @@ The sandbox backend is chosen purely by file extension. Mixed-language matches w
 | Over the line | The ball is out when all of it is over the line. A ball at a man's feet is up to 90 cm ahead of him, the faster he runs the further, so he puts it out before he gets there himself. The lines are no walls: a man may run up to 2 m over them |
 | Kicks | A solver finds the launch speed and angle that reach the target with the real flight model, capped by the player's power |
 | Players | Top speed 5.5 + 0.225 × speed rating (m/s), acceleration 4–7 m/s² by speed rating, braking 8.5 m/s² |
+| Ball at the feet | `dribble.py`: a ball that rolls by itself (it slides first, then slows down by 0.9 m/s² and the air) and changes its way only when he touches it. With each touch he decides when he wants to have it again, and plays it so that it is in front of his foot then. He runs on at his own pace and meets it; a turn is made of short touches, and he brakes for it |
 | Tiredness | Work grows with the square of the speed. It costs condition according to `stamina`; the break at half-time gives 8% back. Tired players are less accurate, sprint for a shorter time and are up to 15% slower |
 | Taking the ball off a man | Average of strength, technique and positioning of the defender, against dribbling and speed (a take-on) or strength, dribbling and technique (a tackle) |
 | Body contact | `contact.py`: discs with a mass (from `strength` and height) that meet with their momentum, see below |
