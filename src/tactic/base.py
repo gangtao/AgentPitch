@@ -2870,19 +2870,19 @@ def think(game_state, player_state):
         return go(GUARD[1], 0.35)      # it has just been played: he stays in the way until he sees where to
 
     def stops_him(back_, came_, goal_):
-        """He is past me, or has just taken the ball off me. Do I pull him back? It costs a free kick and perhaps a card, and it stops them:
+        """He is past me. Do I pull him back? It costs a free kick and perhaps a card, and it stops them:
         worth it in midfield with nobody behind me, never in front of our goal, and not for a man who is booked."""
         cp, v = P[cid]["position"], P[cid]["velocity"]
         if player_state["yellow_cards"] > 0 or goal_ < 24.0 or ba < 0.165 and abs(cp[1] - gy) < 21.0:
             return False
         fast = -10.0 * v[0] * d
         beaten_ = adv(pos) > adv(cp) + 0.003 and fast > 2.5
-        lost_it = MEM[10] == me_id and since < 20       # I had it a moment ago
-        if not beaten_ and not lost_it:
+        if not beaten_:
             return False
+        lost_it = MEM[10] == me_id and since < 30       # I had it a moment ago, and I am cross with myself
         # A break: they come fast, and there are hardly more of us behind the ball than of them.
         breaks_ = beaten_ and fast > 3.5 and len(back_) <= max(3, len(came_) + 1)
-        want = (0.32 if breaks_ else 0.07 if beaten_ else 0.0) + (0.2 if lost_it else 0.0) + (0.06 if ba > 0.66 else 0.0)       # up there a free kick costs nothing
+        want = (0.32 if breaks_ else 0.07) + (0.05 if lost_it else 0.0) + (0.06 if ba > 0.66 else 0.0)       # up there a free kick costs nothing
         want *= 0.5 if goal_ < 32.0 else 1.0
         # His temper, and how hard the coach wants them to go in.
         want *= player_state["offensive"] / 11.0 * (1.0 + 0.08 * (13 - player_state.get("temperament", player_state["discipline"]))) * T["tackle"] * T["force"]
