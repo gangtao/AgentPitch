@@ -194,3 +194,11 @@ def test_at_the_far_post_he_stands_at_his_man():
     ours = min((side.P[f"team_a_{i}"]["position"] for i in range(1, 11)), key=lambda p: math.dist(p, man))
     assert math.dist(ours, man) < 2.5
     assert math.dist(ours, (0, 34)) < math.dist(man, (0, 34))
+
+
+def test_a_tight_marker_is_one_of_the_line_as_well():
+    """Their striker has dropped far off, the ball is at the other side: the centre-back who marks tightly does not stand out there with him."""
+    side = Side(theirs=[*THEIRS[:5], (52, 12), *THEIRS[6:9], (37, 40), THEIRS[10]], carrier=5, tactic="formation: 4-3-3\nplayers:\n  RCB: {marking: tight}")
+    side.play(50)
+    backs = [side.P[f"team_a_{i}"]["position"][0] for i in (1, 2, 3, 4)]
+    assert max(backs) - min(backs) < 4.5
