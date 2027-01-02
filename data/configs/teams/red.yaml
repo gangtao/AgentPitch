@@ -1,42 +1,25 @@
+# One of the teams that are there from the start; written from src/api/http_server/default_teams.py.
 team_id: red
 name: Red Lions
-color: "#d62839"
-away_color: "#ffffff"
+color: '#d62839'
+away_color: '#ffffff'
 players:
-  - name: Leo
-    role: GK
-  - name: Roar
-    role: DEF
-  - name: Mane
-    role: DEF
-  - name: Pride
-    role: DEF
-  - name: Cub
-    role: DEF
-  - name: Tawny
-    role: MID
-  - name: Felix
-    role: MID
-  - name: Simba
-    role: MID
-  - name: Aslan
-    role: MID
-  - name: Rex
-    role: FWD
-  - name: King
-    role: FWD
+- {name: Leo, role: GK, height_cm: 191, speed: 11, stamina: 13, strength: 14, jumping: 17, heading: 8, skill: 13, passing: 11, shooting: 5, dribbling: 6, vision: 11, decisions: 14, composure: 14, anticipation: 14, off_ball: 5, positioning: 15, flair: 6, teamwork: 13, discipline: 15, save: 17}
+- {name: Roar, role: DEF, height_cm: 180, speed: 16, stamina: 19, strength: 14, jumping: 13, heading: 11, skill: 13, passing: 13, shooting: 9, dribbling: 12, vision: 13, decisions: 14, composure: 13, anticipation: 14, off_ball: 13, positioning: 13, flair: 11, teamwork: 15, discipline: 13}
+- {name: Mane, role: DEF, height_cm: 190, speed: 13, stamina: 14, strength: 18, jumping: 16, heading: 19, skill: 12, passing: 11, shooting: 7, dribbling: 9, vision: 12, decisions: 14, composure: 14, anticipation: 15, off_ball: 8, positioning: 16, flair: 7, teamwork: 14, discipline: 14}
+- {name: Pride, role: DEF, height_cm: 186, speed: 13, stamina: 14, strength: 17, jumping: 16, heading: 16, skill: 12, passing: 13, shooting: 7, dribbling: 9, vision: 12, decisions: 15, composure: 16, anticipation: 15, off_ball: 8, positioning: 18, flair: 7, teamwork: 14, discipline: 14}
+- {name: Cub, role: DEF, height_cm: 177, speed: 18, stamina: 17, strength: 12, jumping: 13, heading: 11, skill: 13, passing: 13, shooting: 9, dribbling: 15, vision: 13, decisions: 13, composure: 13, anticipation: 14, off_ball: 13, positioning: 11, flair: 11, teamwork: 15, discipline: 13}
+- {name: Tawny, role: MID, height_cm: 178, speed: 18, stamina: 17, strength: 11, jumping: 12, heading: 9, skill: 15, passing: 14, shooting: 13, dribbling: 16, vision: 14, decisions: 14, composure: 13, anticipation: 13, off_ball: 15, positioning: 10, flair: 14, teamwork: 15, discipline: 12}
+- {name: Felix, role: MID, height_cm: 185, speed: 13, stamina: 16, strength: 17, jumping: 13, heading: 13, skill: 14, passing: 15, shooting: 9, dribbling: 12, vision: 14, decisions: 15, composure: 14, anticipation: 17, off_ball: 11, positioning: 15, flair: 8, teamwork: 16, discipline: 14}
+- {name: Simba, role: MID, height_cm: 181, speed: 13, stamina: 17, strength: 13, jumping: 12, heading: 11, skill: 15, passing: 17, shooting: 12, dribbling: 14, vision: 17, decisions: 15, composure: 14, anticipation: 14, off_ball: 14, positioning: 12, flair: 13, teamwork: 15, discipline: 13}
+- {name: Aslan, role: MID, height_cm: 176, speed: 17, stamina: 16, strength: 11, jumping: 12, heading: 7, skill: 15, passing: 14, shooting: 13, dribbling: 18, vision: 14, decisions: 14, composure: 13, anticipation: 13, off_ball: 15, positioning: 10, flair: 18, teamwork: 13, discipline: 10}
+- {name: Rex, role: FWD, height_cm: 188, speed: 14, stamina: 15, strength: 18, jumping: 15, heading: 18, skill: 14, passing: 12, shooting: 17, dribbling: 12, vision: 12, decisions: 14, composure: 16, anticipation: 15, off_ball: 17, positioning: 8, flair: 13, teamwork: 12, discipline: 12}
+- {name: King, role: FWD, height_cm: 180, speed: 16, stamina: 15, strength: 13, jumping: 15, heading: 15, skill: 14, passing: 12, shooting: 19, dribbling: 14, vision: 12, decisions: 14, composure: 17, anticipation: 15, off_ball: 18, positioning: 8, flair: 13, teamwork: 10, discipline: 12}
 bench:
-  - name: Paw
-    role: GK
-  - name: Claw
-    role: DEF
-  - name: Fang
-    role: DEF
-  - name: Sable
-    role: MID
-  - name: Amber
-    role: MID
-  - name: Nova
-    role: FWD
-  - name: Duke
-    role: FWD
+- {name: Paw, role: GK, height_cm: 188, speed: 11, stamina: 13, strength: 14, jumping: 16, heading: 8, skill: 13, passing: 13, shooting: 5, dribbling: 6, vision: 11, decisions: 14, composure: 14, anticipation: 14, off_ball: 5, positioning: 15, flair: 6, teamwork: 13, discipline: 15, save: 13}
+- {name: Claw, role: DEF, height_cm: 189, speed: 14, stamina: 14, strength: 18, jumping: 16, heading: 16, skill: 12, passing: 11, shooting: 7, dribbling: 9, vision: 12, decisions: 13, composure: 14, anticipation: 15, off_ball: 8, positioning: 16, flair: 7, teamwork: 14, discipline: 14}
+- {name: Fang, role: DEF, height_cm: 179, speed: 17, stamina: 17, strength: 12, jumping: 13, heading: 11, skill: 13, passing: 13, shooting: 9, dribbling: 14, vision: 13, decisions: 14, composure: 11, anticipation: 14, off_ball: 13, positioning: 13, flair: 11, teamwork: 15, discipline: 13}
+- {name: Sable, role: MID, height_cm: 180, speed: 14, stamina: 18, strength: 13, jumping: 12, heading: 11, skill: 15, passing: 14, shooting: 12, dribbling: 14, vision: 13, decisions: 15, composure: 14, anticipation: 14, off_ball: 14, positioning: 12, flair: 13, teamwork: 15, discipline: 13}
+- {name: Amber, role: MID, height_cm: 175, speed: 19, stamina: 16, strength: 11, jumping: 12, heading: 9, skill: 15, passing: 14, shooting: 13, dribbling: 16, vision: 14, decisions: 12, composure: 12, anticipation: 13, off_ball: 15, positioning: 10, flair: 16, teamwork: 13, discipline: 12}
+- {name: Nova, role: FWD, height_cm: 183, speed: 18, stamina: 15, strength: 15, jumping: 15, heading: 15, skill: 14, passing: 12, shooting: 15, dribbling: 14, vision: 12, decisions: 14, composure: 14, anticipation: 15, off_ball: 17, positioning: 8, flair: 13, teamwork: 12, discipline: 12}
+- {name: Duke, role: FWD, height_cm: 191, speed: 13, stamina: 15, strength: 15, jumping: 15, heading: 17, skill: 14, passing: 12, shooting: 17, dribbling: 11, vision: 12, decisions: 14, composure: 16, anticipation: 15, off_ball: 17, positioning: 8, flair: 13, teamwork: 12, discipline: 12}

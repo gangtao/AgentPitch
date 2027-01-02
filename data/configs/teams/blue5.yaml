@@ -1,15 +1,11 @@
+# One of the teams that are there from the start; written from src/api/http_server/default_teams.py.
 team_id: blue5
 name: Blue Sharks (5)
-color: "#2f6fed"
-away_color: "#f4d35e"
+color: '#2f6fed'
+away_color: '#f4d35e'
 players:
-  - name: Finn
-    role: GK
-  - name: Tide
-    role: DEF
-  - name: Reef
-    role: DEF
-  - name: Coral
-    role: MID
-  - name: Splash
-    role: FWD
+- {name: Finn, role: GK, height_cm: 189, speed: 11, stamina: 13, strength: 12, jumping: 16, heading: 8, skill: 13, passing: 16, shooting: 5, dribbling: 6, vision: 11, decisions: 14, composure: 15, anticipation: 14, off_ball: 5, positioning: 15, flair: 6, teamwork: 13, discipline: 15, save: 15}
+- {name: Tide, role: DEF, height_cm: 178, speed: 16, stamina: 17, strength: 10, jumping: 13, heading: 11, skill: 15, passing: 15, shooting: 9, dribbling: 14, vision: 13, decisions: 14, composure: 13, anticipation: 14, off_ball: 13, positioning: 13, flair: 11, teamwork: 15, discipline: 13}
+- {name: Reef, role: DEF, height_cm: 187, speed: 14, stamina: 14, strength: 18, jumping: 16, heading: 16, skill: 10, passing: 13, shooting: 7, dribbling: 9, vision: 12, decisions: 14, composure: 14, anticipation: 16, off_ball: 8, positioning: 16, flair: 7, teamwork: 14, discipline: 14}
+- {name: Coral, role: MID, height_cm: 174, speed: 17, stamina: 16, strength: 8, jumping: 12, heading: 7, skill: 15, passing: 14, shooting: 13, dribbling: 19, vision: 14, decisions: 14, composure: 13, anticipation: 13, off_ball: 15, positioning: 10, flair: 18, teamwork: 13, discipline: 12}
+- {name: Splash, role: FWD, height_cm: 182, speed: 18, stamina: 15, strength: 13, jumping: 15, heading: 11, skill: 14, passing: 12, shooting: 17, dribbling: 16, vision: 12, decisions: 14, composure: 16, anticipation: 15, off_ball: 17, positioning: 8, flair: 13, teamwork: 12, discipline: 12}
