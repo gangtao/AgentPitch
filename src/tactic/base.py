@@ -931,8 +931,8 @@ def think(game_state, player_state):
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
                     gain += 0.06 * (min(2.5, T["serve"]) - 1.0) + (0.07 * T["early"] if ba < 0.86 else 0.0)      # a cross by another name
-                if p["role"] == "GK" and ba < 0.38 and press_me < 8.0 and r > 7.0 and told(q, "launch") < 0:
-                    gain += 0.03       # he is the free man back there, and good with his feet
+                if p["role"] == "GK" and ba < 0.38 and press_me < 8.0 and r > 7.0 and told(q, "launch") < 0 and len([1 for x in ahead_ if x < ba + 0.08]) > 1:
+                    gain += 0.015       # he is the free man back there, and good with his feet
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
@@ -986,7 +986,7 @@ def think(game_state, player_state):
 
     def play(o):
         wall_ = round_him(o[2]) if T["forward"] > -0.05 else None
-        if wall_ is not None and dice(940) < duet * (0.05 + 0.033 * player_state["off_ball"]):
+        if wall_ is not None and dice(940) < duet * (0.12 + 0.035 * player_state["off_ball"]):
             MEM[23], MEM[5], ROUND[0], ROUND[1] = tick + 24, 0, wall_[1], wall_[2]      # give and go: past his man while that one looks after the ball
         if o[4] is not None:
             return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
@@ -4195,7 +4195,7 @@ def think(game_state, player_state):
         for k in sorted(could):
             n += 1
             draw = scatter((tick // 30) * 7919 + idx * 104729 + n * 1299709)
-            if k == "place" or draw < 0.7 * lapse and k != MEM[26] and k != {"ST": "last line", "WG": "last line", "AM": "between"}.get(line):
+            if k == "place" or draw < 0.7 * lapse and k not in (MEM[26], "on") and k != {"ST": "last line", "WG": "last line", "AM": "between"}.get(line):
                 continue        # what his role is there for he never forgets
             s = could[k][0] + (2.5 if k == MEM[26] else 0.0) + (2.0 + 6.0 * lapse) * (scatter(int(1e6 * draw)) - 0.5)
             if s > bs and not (asleep and k != MEM[26]):
