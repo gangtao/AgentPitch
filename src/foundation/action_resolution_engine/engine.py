@@ -141,6 +141,8 @@ ORDINARY_TEMPER = 13
 CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
 SHOVES_IN_HIS_BOX = 0.5     # the same on the ground, where there is less to see
 IN_HIS_OWN_BOX = 0.15  # there a defender keeps his arms down, and the referee wants to be sure
+# Whoever has just lost the ball is caught on the wrong foot: so long (seconds) he can only run, less for each point of anticipation.
+WRONG_FOOT, READS_IT = 0.95, 0.02
 LETS_HIM_GO = 0.12     # fouls of a beaten defender who did not tackle, compared with one who did
 
 
@@ -243,6 +245,7 @@ class ActionResolutionEngine:
         self._cooldown_blocked: dict[str, str] = {}
         self._gathers: str | None = None        # the keeper who is pulling in a ball he has won at a man's feet
         self._dribble_records: dict[str, dict] = {}
+        self._lost_it: dict[str, int] = {}          # who had the ball taken off him, and when
         self._last_touching_team: str | None = None
         self._comes_on: dict[str, int] = {}      # substitutes at the touchline, and the tick in which they may run on
         # After a whistle: where the ball has to go back to, who fetches it, and whether it is on its way.
@@ -1624,6 +1627,7 @@ class ActionResolutionEngine:
                     self._gathers = dribble_target      # down at his feet: he has a hand on it and pulls it in
                 # Whoever has just lost the ball needs a moment before he can win it back, like a man who was beaten.
                 self.physics.beat(dribble_target, pid, tick)
+                self._caught_out(pid, tick)
                 if poked:
                     self.gsm.update_ball_velocity(poked)
                     self._last_touching_team = defender["team"]
@@ -1649,6 +1653,13 @@ class ActionResolutionEngine:
         self.dribble_consumed = dribble_consumed
         self.move_results = move_results
         return dribble_consumed
+
+    def _caught_out(self, pid: str, tick: int) -> None:
+        """The ball has been taken off him. His weight is on the wrong foot, and he has to see it first: until then no leg goes out."""
+        reads = self.gsm.build_player_state(pid).get("anticipation", 10)
+        seconds = WRONG_FOOT - READS_IT * (reads if isinstance(reads, (int, float)) else 10)
+        self._lost_it[pid] = tick
+        self.gsm.record_action_cooldown(pid, tick, round(seconds * self._ticks_per_second()))
 
     def _ticks_per_second(self) -> float:
         rate = getattr(getattr(getattr(self.gsm, "config", None), "match", None), "tick_rate", 10)
@@ -2072,6 +2083,7 @@ class ActionResolutionEngine:
                 # (an earlier tackle this tick may have already taken it).
                 if self.gsm.state.ball["carrier_id"] == target_id:
                     self.gsm.transfer_possession(target_id, tackler_id)
+                    self._caught_out(target_id, tick)
                     # Track for OOB attribution (FIFA Laws 15-17 restarts).
                     self._last_touching_team = tackler["team"]
                     tackle_records[tackler_id] = {"action": "Tackle", "result": "controlled"}
@@ -2082,6 +2094,7 @@ class ActionResolutionEngine:
                 # the target no longer has the ball.
                 if self.gsm.state.ball["carrier_id"] == target_id:
                     self.gsm.transfer_possession(target_id, None)
+                    self._caught_out(target_id, tick)
                     speed_min = self._tackle_block_speed_min()
                     speed_max = self._tackle_block_speed_max()
                     speed_draw = hash_01(self.gsm.seed, tick, tackler_id, "tackle_block_speed")
@@ -2180,6 +2193,8 @@ class ActionResolutionEngine:
                 continue
             if min(math.dist(ball, victim["position"]), math.dist(ball, hitter["position"])) > CONTACT_FOUL_RANGE:
                 continue
+            if tick - self._lost_it.get(hit["by"], -10**9) < WRONG_FOOT * self._ticks_per_second():
+                continue            # the ball was taken off him in this meeting of two bodies: he did not run into anybody
             risk = _challenge_risk(hitter, victim, self._ticks_per_second()) * min(1.5, hit["force"])
             if self._is_in_penalty_area(tuple(hitter["position"]), hitter["team"], snap):
                 risk *= SHOVES_IN_HIS_BOX
