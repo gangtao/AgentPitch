@@ -3017,7 +3017,7 @@ def think(game_state, player_state):
                 # Nobody leaves the line, and the man he has there, for somebody whom one of the midfield can take: he would be free behind him.
                 for q in soon_:
                     if line_of(q) in ("CB", "FB", "WB") and dist(P[q]["position"], aim_) > 2.5 and busy(P[q]["position"]):
-                        soon_[q] += 6.0
+                        soon_[q] = soon_[q] + 6.0
             first = min(sorted(soon_), key=lambda q: soon_[q])
         if tick >= SHARE["due"] or SHARE["cid"] != cid or SHARE["first"] != first:
             SHARE.update({"who": share_out(), "due": tick - tick % 10 + 10, "cid": cid, "first": first})
