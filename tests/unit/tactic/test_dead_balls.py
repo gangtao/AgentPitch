@@ -406,3 +406,22 @@ def test_a_corner_swings_as_the_foot_has_it(corner, foot, swings_in):
     along = 1.0 if corner[1] == 0.0 else -1.0
     assert (curve * along < 0) == swings_in, "kicked along +y, a turn towards +x is one to the left"
     assert abs(curve) > 0.7 if swings_in else 0.05 < abs(curve) < 0.7
+
+
+def test_at_a_free_kick_they_are_on_their_way_when_it_is_struck():
+    """They wait behind the last man and set out with the run-up. (The men of this test are at full speed at once, those of a match are still onside.)"""
+    waits = _wait("free_kick", (72.0, 12.0))
+    line = sorted(p[0] for pid, p in waits.items() if pid.startswith("team_b"))[1]
+    assert sum(line < p[0] < line + 6.0 for p in _team(waits, "team_a").values()) >= 3
+    played = []
+    places = _wait("free_kick", (72.0, 12.0), played=played)
+    runs = [pid for pid, pace in played[2].items() if pid.startswith("team_a") and pace > 4.0]
+    assert len(runs) >= 3, played[2]
+    assert all(places[pid][0] < waits[pid][0] for pid in runs)
+
+
+def test_two_stand_over_a_free_kick_in_front_of_the_box():
+    """The other one runs over the ball before it is struck."""
+    places = _wait("free_kick", (80.0, 38.0), seconds=7.0)
+    ball = (25.0, 4.0)
+    assert [p for p in _team(places, "team_a").values() if math.dist(p, ball) < 4.0]

@@ -59,6 +59,29 @@ def test_he_comes_for_a_high_ball_only_when_it_is_his():
     assert not _comes([(12.0, 38.0), (2.2, 34.2), (2.4, 35.0), (3.0, 34.6)]), "three of them stand in his way"
 
 
+def test_he_is_the_free_man_when_they_build_up():
+    """Our centre-back has the ball beside the box: the keeper comes out and shows himself beside or behind him, well away from their striker."""
+    state, player, _ = _smoke_situations()[0]
+    man = {**next(iter(state["players"].values())), "has_ball": False, "velocity": (0.0, 0.0)}
+    state["field"].update(width=105.0, height=68.0, team_a_goal_x=0.0, team_b_goal_x=105.0, goal_top=37.66, goal_bottom=30.34)
+    ours = [(2.0, 34.0), (18.0, 8.0), (15.0, 20.0), (15.0, 48.0), (20.0, 60.0), (28.0, 34.0), (40.0, 22.0), (40.0, 46.0), (52.0, 10.0), (55.0, 34.0), (52.0, 58.0)]
+    theirs = [(101.0, 34.0), (60.0, 58.0), (62.0, 42.0), (62.0, 26.0), (60.0, 10.0), (46.0, 44.0), (40.0, 34.0), (46.0, 24.0), (30.0, 14.0), (23.0, 25.0), (30.0, 52.0)]
+    roles = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
+    P = state["players"] = {f"{t}_{i}": {**man, "player_id": f"{t}_{i}", "team": t, "role": roles[i], "position": xy} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
+    P["team_a_2"]["has_ball"] = True
+    state["ball"].update(position=(15.5, 20.0), height=0.0, velocity=(0.0, 0.0), path=[], carrier_id="team_a_2", possession="team_a")
+    state.update(restart_kicker=None, restart=None, substitutions=None, my_team="team_a", my_player_id="team_a_0", ticks_remaining=9000)
+    scope = make_restricted_globals()
+    exec(compile(compile_tactic("formation: 4-3-3"), "<tactic>", "exec"), scope)  # noqa: S102
+    one = P["team_a_0"]
+    for tick in range(1000, 1060):
+        state["tick"] = tick
+        move = scope["decide"](state, {**player, **one}, [])
+        one["position"] = (one["position"][0] + 0.7 * getattr(move, "speed", 0.0) * getattr(move, "dx", 0.0), one["position"][1] + 0.7 * getattr(move, "speed", 0.0) * getattr(move, "dy", 0.0))
+    assert one["position"][0] > 7.0 and 8.0 < math.dist(one["position"], (15.5, 20.0)) < 22.0
+    assert min(math.dist(one["position"], p) for p in theirs) > 8.0
+
+
 def test_no_helper_of_the_base_tactic_has_the_name_of_another():
     """Two branches once brought a helper of the same name: the later one took the place of the other, and nobody could play a pass."""
     import ast
