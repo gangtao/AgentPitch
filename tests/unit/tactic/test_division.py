@@ -1,15 +1,27 @@
 """Without the ball everybody works out the same division of work, the line keeps calm, and the man in front goes to a man who runs at us."""
+import functools
 import math
 
 import pytest
 
 from src.foundation.sandbox.namespace import make_restricted_globals
+from src.foundation.sandbox.python_sandbox import RestrictedPythonSandbox
+from src.foundation.sandbox.status import ExecutionStatus
 from src.orchestration.cli.generate_strategy import _smoke_situations
 from src.tactic import compile_tactic
 
 ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 OURS = [(4, 34), (24, 16), (22, 28), (22, 40), (24, 52), (34, 24), (32, 34), (34, 44), (44, 18), (48, 34), (44, 50)]      # we defend the goal at x = 0
 THEIRS = [(101, 34), (60, 58), (66, 42), (66, 26), (60, 10), (52, 44), (46, 34), (52, 24), (36, 58), (30, 34), (36, 10)]
+
+
+@functools.lru_cache(maxsize=None)
+def _tactic(text):
+    """The code of a description. It runs here without the sandbox, which is slow: so first ask the sandbox whether it takes it."""
+    code = compile_tactic(text)
+    taken = RestrictedPythonSandbox().compile("team_a_1", code)
+    assert taken.status is ExecutionStatus.SUCCESS, taken.error_message
+    return compile(code, "<tactic>", "exec")
 
 
 class Side:
@@ -27,7 +39,7 @@ class Side:
         self.tick, self.scopes = 1000, {}
         for i in range(1, 11):
             scope = self.scopes[f"team_a_{i}"] = make_restricted_globals()
-            exec(compile(compile_tactic(tactic), "<tactic>", "exec"), scope)  # noqa: S102
+            exec(_tactic(tactic), scope)  # noqa: S102
         self.give(f"team_b_{carrier}")
 
     def give(self, carrier):
