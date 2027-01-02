@@ -1,0 +1,115 @@
+"""Attacking is done with each other: one shows by his run what he wants, another understands it, and both know where the ball goes next (docs/thinking.md)."""
+import math
+
+from src.foundation.action import Pass
+from tests.unit.tactic.test_division import Side
+
+# We attack the goal at x = 105. They stand in two lines; our number 7 has the ball in midfield.
+OURS = [(4, 34), (58, 8), (44, 26), (44, 42), (58, 60), (56, 26), (48, 34), (60, 42), (74, 8), (76, 34), (74, 60)]
+THEIRS = [(101, 34), (80, 54), (82, 40), (82, 28), (80, 14), (70, 54), (70, 24), (64.5, 42.5), (66, 12), (56, 30), (54, 48)]
+
+
+class Attack(Side):
+    def __init__(self, ours=OURS, theirs=THEIRS, carrier=7, tactic="formation: 4-3-3", **men):
+        super().__init__(ours, theirs, 6, tactic)
+        for one in self.P.values():
+            one.update({"teamwork": 14, "anticipation": 14, "vision": 14, "decisions": 14, "off_ball": 14, "passing": 14, "sprint_energy": 100.0, **men})
+        for scope in self.scopes.values():
+            scope["MEM"][0], scope["MEM"][22], scope["MEM"][16] = True, self.tick - 200, -9999
+        self.give(f"team_a_{carrier}")
+
+    def give(self, carrier):
+        super().give(carrier)
+        self.state["ball"]["possession"] = carrier[:6]
+
+    def asks(self, i):
+        """What number `i` would do in this tick."""
+        self.state.update(tick=self.tick, my_player_id=f"team_a_{i}")
+        return self.scopes[f"team_a_{i}"]["decide"](self.state, {**self.player, **self.P[f"team_a_{i}"]}, [])
+
+    def passes(self, i, to, ticks=12, **also):
+        """The ball rolls from number `i` to number `to`, and everybody does what he wants."""
+        for one in self.P.values():
+            one["has_ball"] = False
+        (x, y), (x2, y2) = self.P[f"team_a_{i}"]["position"], self.P[f"team_a_{to}"]["position"]
+        step, path = ((x2 - x) / ticks, (y2 - y) / ticks), [(x + (x2 - x) * k / ticks, y + (y2 - y) * k / ticks, 0.1) for k in range(ticks + 1)]
+        for k in range(ticks):
+            self.state["ball"].update(carrier_id=None, possession=None, position=path[k][:2], height=0.1, velocity=step, path=path[k::2])
+            self.play(1, **also)
+        self.give(f"team_a_{to}")
+
+    def at(self, i):
+        return self.P[f"team_a_{i}"]["position"]
+
+
+def _after_his_pass(their_man, tries=10):
+    """Number 7 has the ball and `their_man` is the nearest of them. How fast does he run forward, in metres a second, in the two seconds after each of his passes?"""
+    runs = []
+    for n in range(tries):
+        side = Attack(theirs=[*THEIRS[:7], their_man, *THEIRS[8:]])
+        side.tick += 37 * n
+        for scope in side.scopes.values():
+            scope["MEM"][22] = side.tick - 200
+        for _ in range(60):
+            act = side.asks(7)
+            side.tick += 1
+            if isinstance(act, Pass):
+                break
+        else:
+            continue
+        to = min((i for i in range(1, 11) if i != 7), key=lambda i: math.dist(side.at(i), act.target_pos))
+        side.passes(7, to, 9, frozen=(f"team_a_{to}",))
+        fastest = 0.0
+        for _ in range(10):
+            side.play(1, frozen=(f"team_a_{to}",))
+            fastest = max(fastest, 10.0 * side.P["team_a_7"]["velocity"][0])
+        runs.append(fastest)
+    return runs
+
+
+def test_he_plays_the_wall_pass_round_a_man_and_does_not_run_after_every_pass():
+    """Tracking data of two real matches: one pass in ten or fifteen is followed by a sprint, and more often with a man in front of him than without."""
+    round_him, for_nothing = _after_his_pass((64.5, 42.5)), _after_his_pass((57.0, 44.5))
+    assert sum(v > 5.0 for v in round_him) >= 0.4 * len(round_him) > 2
+    assert len(for_nothing) > 4 and sum(v > 5.0 for v in for_nothing) <= 0.2 * len(for_nothing)
+
+
+def _returns_it(sees, tries=12):
+    """Number 4 has just got it from number 7, who runs past his man. How often does he play it into his run within a second?"""
+    found = 0
+    for n in range(tries):
+        side = Attack(theirs=[*THEIRS[:7], (62.0, 46.0), *THEIRS[8:]], carrier=4, teamwork=sees, anticipation=sees)
+        side.tick += 41 * n
+        side.P["team_a_7"].update(position=(65.0, 46.5), velocity=(0.7, 0.1))
+        scope = side.scopes["team_a_4"]
+        scope["MEM"][9], scope["MEM"][10], scope["MEM"][12], scope["MEM"][22] = "team_a_4", "team_a_7", side.tick, side.tick - 200
+        for _ in range(9):
+            act = side.asks(4)
+            if isinstance(act, Pass):
+                found += act.target_pos[0] > 65.0 and math.dist(act.target_pos, side.at(7)) < 14.0
+                break
+            x, y = side.at(7)
+            side.P["team_a_7"]["position"] = (x + 0.7, y + 0.1)
+            side.tick += 1
+    return found
+
+
+def test_who_reads_the_game_gives_it_back_in_time():
+    wise, dull = _returns_it(19), _returns_it(5)
+    assert wise >= 6 and wise > dull + 3
+
+
+def _third_man(carrier_marked=True):
+    """Number 3 plays it up to our striker, who has a man at his back. How many of ours run past him before he has it, and for a second after?"""
+    theirs = [*THEIRS[:2], (80.0, 34.5) if carrier_marked else (88.0, 40.0), *THEIRS[3:5], (62.0, 50.0), (66.0, 20.0), (58.0, 36.0), *THEIRS[8:]]
+    side = Attack([*OURS[:5], (64, 27), OURS[6], (64, 42), OURS[8], (77, 34), OURS[10]], theirs, 3, teamwork=18, anticipation=18, off_ball=17)
+    side.play(5, frozen=side.scopes)
+    side.passes(3, 9, 16, frozen=("team_a_9",))
+    side.play(8, frozen=("team_a_9",))
+    return [i for i in (5, 6, 7) if side.scopes[f"team_a_{i}"]["MEM"][26] == "third man"], [round(10.0 * side.P[f"team_a_{i}"]["velocity"][0], 1) for i in (5, 6, 7)]
+
+
+def test_a_third_man_comes_past_the_one_who_cannot_turn():
+    who, pace = _third_man()
+    assert len(who) == 1 and max(pace) > 5.0      # one, not three
+    assert not _third_man(False)[0]      # who is alone turns himself

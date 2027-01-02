@@ -773,6 +773,16 @@ def think(game_state, player_state):
                 best = (gain, spot, him["player_id"])
         return best if best is not None and best[0] > 0.0 else None
 
+    def through_him(t, him):
+        """What a ball to a marked team-mate at `t` is worth because of a third man: one of us behind him sees the goal, and beside him there is room to run into."""
+        best = 0.0
+        for q, p in mates:
+            o = p["position"]
+            if q != him and p["role"] != "GK" and -0.17 < adv(o) - adv(t) < 0.0 and 5.0 < dist(o, t) < 17.0 and S[int(q.split("_")[-1])][0] != "CB" and told(q, "forward") > -0.05:
+                spot = at(min(0.95, adv(t) + 0.06), t[1] + (8.0 if o[1] > t[1] else -8.0))
+                best = max(best, (value(spot) - value(t) + 0.01) * min(1.0, near_opp(spot) / 6.0))
+        return best
+
     meant = {}      # who of ours is running for the ball he is to get from me, as far as I have understood it: {id: how much I want to play him}
 
     def options():
@@ -866,10 +876,12 @@ def think(game_state, player_state):
                 out = len([1 for o in ahead_ if ba < o < a1])
                 gain = value(lead, p) + (T["direct"] + 0.8 * stale + hurry) * 0.05 * max(0.0, a1 - ba) + T["out"] * (1.3 + 1.5 * stale) * drive * daring * out * (0.7 + 0.6 * near)
                 gain += outward(a1) + (laid_off(lead, p, behind_) if behind_ else 0.0)
-                if not k and player_state["has_ball"] and kicker is None and ready and L < 19.0:
+                if not k and player_state["has_ball"] and kicker is None and ready and L < 24.0:
                     wall_ = round_him(lead)
                     if wall_ is not None and dice(key + 450) < 0.07 * vision - 0.15:
                         gain += 0.5 * duet * min(0.03, wall_[0])      # he sees the next pass as well: round the man in front of him
+                    if a1 > ba + 0.04 and r < 5.0 and 0.45 < a1 < 0.9 and dice(key + 451) < 0.07 * vision - 0.15:
+                        gain += 0.5 * trio * min(0.03, through_him(lead, q))
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
@@ -3840,12 +3852,12 @@ def think(game_state, player_state):
                 # It is played to a team-mate with a man at his back. He cannot turn, but I see the goal: I come past him at full speed, and he only has
                 # to lay it into my way. I start while the ball is still on its way to him.
                 could_ = [(dist(p["position"], hub), q) for q, p in mates + [(me_id, player_state)] if q not in (man, gave) and p["role"] != "GK" and (shape or S)[int(q.split("_")[-1])][0] != "CB" and -0.17 < adv(p["position"]) - adv(hub) < 0.0]
-                at_him = [o for o in opps if o["role"] != "GK" and dist(o["position"], hub) < 4.5 and adv(o["position"]) > adv(hub) - 0.01]
+                at_him = [o for o in opps if o["role"] != "GK" and dist(o["position"], hub) < 5.5 and adv(o["position"]) > adv(hub) - 0.01]
                 out_ = 1.0 if pos[1] > hub[1] else -1.0
                 ways_ = [(min([dist(t, o) for o in foes] or [9.0]) - 0.15 * dist(pos, t), t) for t in [at(min(adv(hub) + 0.065, off - 0.005), hub[1] + out_ * k) for k in (5.0, 8.0, 11.0)]] if at_him and min(could_)[1] == me_id else []      # one comes, not three: who is nearest
                 if ways_ and max(ways_)[0] > 1.0 and adv(max(ways_)[1]) > adv(hub) + 0.02:
                     t = max(ways_)[1]
-                    worth = 3.5 + 80.0 * max(0.0, value(t) - value(hub)) - 0.1 * dist(pos, t) - tired - 2.5 * short_ - 2.0 * (1.0 - fresh)
+                    worth = 5.5 + 80.0 * max(0.0, value(t) - value(hub)) - 0.1 * dist(pos, t) - tired - 2.5 * short_ - 2.0 * (1.0 - fresh)
                     worth -= 6.0 * len([1 for o, z in zip([x[1] for x in men], later) if min(dist(o, t), dist(z, t)) < 7.0])
                     could["third man"] = (stay + worth, t)
             if tick < MEM[23] and (own_ball or cid is None) and adv(pos) < off + 0.01:      # at once, not when the other has it
