@@ -35,6 +35,7 @@ STANDS = 0.7                # metres a second: slower than that he stands
 AWAY = 0.28                 # so far beside his line he takes it past the side of a man who is next to him
 ROUND = 0.7                 # radians: a change of direction from which on it is a turn
 BACK = 2.0                  # ... and from which on he goes past it and comes back
+FAST = 5.5                  # metres a second: from there on he has to slow down before he can turn
 CUTS = 0.5                  # seconds from one touch to the next in a turn
 ROLLS = 0.9                 # ... and with a man next to him while he stands: with his sole from one foot to the other
 
@@ -89,7 +90,7 @@ def foot_at(speed: float) -> float:
 def runs_away(reserve: float, stride: float = 0.8) -> float:
     """Metres a second too much with which a ball gets out of his reach. `reserve`: how much faster (m/s) he could run after it
     than he runs now; `stride`: seconds until he means to have it again."""
-    return 0.3 + 1.2 / max(0.5, stride) + 1.4 * max(0.0, reserve)
+    return 0.0 + 1.2 / max(0.5, stride) + 1.2 * max(0.0, reserve)
 
 
 def _slowing(speed: float) -> float:
@@ -269,6 +270,11 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
             # It is beside him, behind him or will be: round his body, not through it.
             aside = math.copysign(max(BESIDE, min(0.6, abs(side))) if ahead < 0.1 else 0.3, side or aside)
         his = _runs(run, to, stride)
+        if max(turn, back) > ROUND and math.hypot(*run) > FAST:
+            # Nobody turns in full stride: as long as he brakes it stays in front of him, and with the next touch they come round.
+            k = min(1.0, TURNS * stride / (math.hypot(to[0] - run[0], to[1] - run[1]) + 1e-9))
+            way = math.atan2(run[1] + k * (to[1] - run[1]), run[0] + k * (to[0] - run[0]))
+            c, s, aside = math.cos(way), math.sin(way), 0.0
         goal = (his[0] + foot * c - aside * s - gap[0], his[1] + foot * s + aside * c - gap[1])
     if keep_in is not None and _runs_over(man, to, keep_in):
         keep_in = None                  # who runs over the line himself takes the ball with him
