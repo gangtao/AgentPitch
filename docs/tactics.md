@@ -140,6 +140,8 @@ code: |
 | `go(spot, speed)`, `walk(spot)`, `meet()` | actions: run there, take up a position, get the loose ball |
 | `options()`, `play(option)`, `shot()`, `clear()` | passes he sees, best first; play one; shoot; the best clearance as `(score, action)` |
 
+A run that your code asks for is carried out like every other: a player who shifts keeps to his run for a moment and pushes off gently. Ask for more than 80% of his speed when he has to go at once.
+
 The code runs in the same sandbox as every [strategy](strategies.md).
 
 ## Does a setting do anything?

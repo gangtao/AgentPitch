@@ -30,6 +30,7 @@ from src.languages import as_json, invalid, languages, say
 from src.api.http_server.storage_config import StorageConfig
 from src.api.http_server.llm_config import LLMConfigPayload, TestConnectionRequest
 from src.api.http_server import match_configs
+from src.api.http_server.default_teams import DEFAULT_TEAMS, untouched
 from src.api.http_server.match_config_payload import MatchConfigPayload
 from src.api.http_server.team_config_payload import TeamConfigPayload, TeamStrategyPayload
 from src.api.http_server.pack_payload import check_file
@@ -338,112 +339,6 @@ description: The base tactic with nothing changed. The roles in the squad decide
 """
 
 
-def _seed_team_red() -> dict:
-    """11-player Red Lions team — referenced by the seeded 11v11 match config.
-
-    Players carry name + role only; preprocessor fills attributes from
-    ROLE_DEFAULTS.
-    """
-    return {
-        "team_id": "red",
-        "name": "Red Lions",
-        "color": "#d62839",
-        "away_color": "#ffffff",
-        "strategy": "baseline",
-        "players": [
-            {"name": "Leo",   "role": "GK"},
-            {"name": "Roar",  "role": "DEF"},
-            {"name": "Mane",  "role": "DEF"},
-            {"name": "Pride", "role": "DEF"},
-            {"name": "Cub",   "role": "DEF"},
-            {"name": "Tawny", "role": "MID"},
-            {"name": "Felix", "role": "MID"},
-            {"name": "Simba", "role": "MID"},
-            {"name": "Aslan", "role": "MID"},
-            {"name": "Rex",   "role": "FWD"},
-            {"name": "King",  "role": "FWD"},
-        ],
-        "bench": [
-            {"name": "Paw",    "role": "GK"},
-            {"name": "Claw",   "role": "DEF"},
-            {"name": "Fang",   "role": "DEF"},
-            {"name": "Sable",  "role": "MID"},
-            {"name": "Amber",  "role": "MID"},
-            {"name": "Nova",   "role": "FWD"},
-            {"name": "Duke",   "role": "FWD"},
-        ],
-    }
-
-
-def _seed_team_blue() -> dict:
-    """11-player Blue Sharks team — referenced by the seeded 11v11 match config."""
-    return {
-        "team_id": "blue",
-        "name": "Blue Sharks",
-        "color": "#2f6fed",
-        "away_color": "#f4d35e",
-        "strategy": "baseline",
-        "players": [
-            {"name": "Finn",   "role": "GK"},
-            {"name": "Tide",   "role": "DEF"},
-            {"name": "Reef",   "role": "DEF"},
-            {"name": "Wave",   "role": "DEF"},
-            {"name": "Storm",  "role": "DEF"},
-            {"name": "Coral",  "role": "MID"},
-            {"name": "Marlin", "role": "MID"},
-            {"name": "Ray",    "role": "MID"},
-            {"name": "Bay",    "role": "MID"},
-            {"name": "Splash", "role": "FWD"},
-            {"name": "Hook",   "role": "FWD"},
-        ],
-        "bench": [
-            {"name": "Buoy",   "role": "GK"},
-            {"name": "Kelp",   "role": "DEF"},
-            {"name": "Shoal",  "role": "DEF"},
-            {"name": "Current", "role": "MID"},
-            {"name": "Lagoon", "role": "MID"},
-            {"name": "Squall", "role": "FWD"},
-            {"name": "Breaker", "role": "FWD"},
-        ],
-    }
-
-
-def _seed_team_red5() -> dict:
-    """5-player Red Lions (5) team — referenced by the seeded 5v5 match config."""
-    return {
-        "team_id": "red5",
-        "name": "Red Lions (5)",
-        "color": "#d62839",
-        "away_color": "#ffffff",
-        "strategy": "baseline",
-        "players": [
-            {"name": "Leo",   "role": "GK"},
-            {"name": "Roar",  "role": "DEF"},
-            {"name": "Mane",  "role": "DEF"},
-            {"name": "Tawny", "role": "MID"},
-            {"name": "Rex",   "role": "FWD"},
-        ],
-    }
-
-
-def _seed_team_blue5() -> dict:
-    """5-player Blue Sharks (5) team — referenced by the seeded 5v5 match config."""
-    return {
-        "team_id": "blue5",
-        "name": "Blue Sharks (5)",
-        "color": "#2f6fed",
-        "away_color": "#f4d35e",
-        "strategy": "baseline",
-        "players": [
-            {"name": "Finn",   "role": "GK"},
-            {"name": "Tide",   "role": "DEF"},
-            {"name": "Reef",   "role": "DEF"},
-            {"name": "Coral",  "role": "MID"},
-            {"name": "Splash", "role": "FWD"},
-        ],
-    }
-
-
 def _seed_baseline(data_home: Path) -> None:
     """Write the baseline tactic. The hand-written baseline.py of older versions is replaced unless somebody edited it."""
     if any((data_home / "strategies" / f"baseline{ext}").exists() for ext in (".yaml", ".js", ".rs")):
@@ -467,8 +362,9 @@ def _seed_baseline(data_home: Path) -> None:
 def _seed_default_data(data_home: Path) -> None:
     """Write default team + match configs + baseline strategy to data_home if missing.
 
-    Idempotent — existing files are NEVER overwritten so user edits survive
-    a server restart. Tolerant of read-only filesystems and missing project
+    Idempotent — files that somebody has edited are NEVER overwritten, so user
+    edits survive a server restart. A default team as older versions wrote it,
+    without ratings, gets them. Tolerant of read-only filesystems and missing project
     sources (silently skips on OSError).
 
     Team configs are seeded BEFORE the match configs that reference them so
@@ -484,17 +380,14 @@ def _seed_default_data(data_home: Path) -> None:
       <data_home>/strategies/baseline.yaml  — the base tactic, nothing changed
     """
     seeds = [
-        (data_home / "configs" / "teams" / "red.yaml",   lambda: yaml.safe_dump(_seed_team_red(),   default_flow_style=False, sort_keys=False)),
-        (data_home / "configs" / "teams" / "blue.yaml",  lambda: yaml.safe_dump(_seed_team_blue(),  default_flow_style=False, sort_keys=False)),
-        (data_home / "configs" / "teams" / "red5.yaml",  lambda: yaml.safe_dump(_seed_team_red5(),  default_flow_style=False, sort_keys=False)),
-        (data_home / "configs" / "teams" / "blue5.yaml", lambda: yaml.safe_dump(_seed_team_blue5(), default_flow_style=False, sort_keys=False)),
+        *((data_home / "configs" / "teams" / f"{slug}.yaml", lambda team=team: yaml.safe_dump(team, default_flow_style=False, sort_keys=False)) for slug, team in DEFAULT_TEAMS.items()),
         # The engine wants a folder for its logs in the file; whoever starts a match names the real one.
         *((match_configs.path_of(data_home, name), lambda config=config: yaml.safe_dump({**config, "output": {"log_dir": "./logs"}}, sort_keys=False))
           for name, config in match_configs.BUILT_IN.items()),
     ]
     try:
         for path, builder in seeds:
-            if path.exists():
+            if path.exists() and not (path.parent.name == "teams" and untouched(path.stem, yaml.safe_load(path.read_text(encoding="utf-8")))):
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(builder())
