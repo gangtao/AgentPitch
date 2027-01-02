@@ -377,3 +377,20 @@ def test_a_man_who_gets_it_with_his_back_to_goal_has_somebody_at_his_back():
     near = min((side.P[pid] for pid in ("team_a_2", "team_a_3")), key=lambda one: math.dist(one["position"], side.P["team_b_9"]["position"]))
     assert math.dist(near["position"], (34.0, 33.0)) < 2.0
     assert near["position"][0] < 34.0
+
+
+def test_the_line_steps_up_when_the_ball_is_played_back():
+    """In real matches it has come up 2 m two seconds after such a pass has left the foot, and 4 m after four."""
+    side = Side()
+    side.play(60)
+    before = side.line()
+    for one in side.P.values():
+        one["has_ball"] = False
+    for k in range(10):
+        ball = (46.0 + 1.5 * k, 34.0)
+        side.state["ball"].update(carrier_id=None, possession=None, position=ball, height=0.1, velocity=(1.5, 0.0), path=[(46.0 + 1.5 * n, 34.0, 0.1) for n in range(k, 12, 2)])
+        side.play(1)
+    side.P["team_b_2"]["position"] = (62.0, 34.0)
+    side.give("team_b_2")
+    side.play(10)
+    assert side.line() - before > 2.0

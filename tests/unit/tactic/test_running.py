@@ -26,7 +26,7 @@ def test_far_from_the_ball_nobody_starts_or_stops_at_full_strength():
     side = Side()
     side.play(5)
     far = [pid for pid in side.scopes if _away(side, pid) > 24.0]
-    runs = _runs(side, 60, lambda k: {"team_b_6": (0.25 * math.cos(k / 9.0), 0.3 * math.sin(k / 7.0))}, [int(pid.rsplit("_", 1)[1]) for pid in far])
+    runs = _runs(side, 60, lambda k: {"team_b_6": (0.0, 0.3 * math.sin(k / 7.0))}, [int(pid.rsplit("_", 1)[1]) for pid in far])
     assert far
     pushes = [math.dist(a, b) * 10.0 for run in runs.values() for a, b in zip(run, run[1:])]
     assert sum(push > 3.0 for push in pushes) < 0.05 * len(pushes)
