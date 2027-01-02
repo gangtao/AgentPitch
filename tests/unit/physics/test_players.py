@@ -88,3 +88,9 @@ def test_reach_grows_with_height_and_jump():
 
 def test_taller_players_are_heavier():
     assert mass_for(12, 195) > mass_for(12, 180) > mass_for(12, 168)
+
+
+def test_a_ball_that_lies_still_is_struck_harder():
+    """A corner has to fly 35 m in a second and a half: with a run-up an ordinary man does that, out of his stride he does not."""
+    from src.core.physics.players import kick_power
+    assert kick_power(12, run_up=True) > kick_power(12) + 2.0
