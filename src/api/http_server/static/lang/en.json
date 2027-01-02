@@ -539,6 +539,7 @@
  "match.camera.close": "Close",
  "match.camera.high": "High",
  "match.camera.tv": "TV",
+ "match.camera.wide": "TV, steady",
  "match.camera_help": "Camera (drag to turn, wheel to zoom)",
  "match.carrier": "On the ball:",
  "match.conditions": "Seed {seed} · pitch {length} × {width} m · {rate} ticks per second",
