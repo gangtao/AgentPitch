@@ -2540,7 +2540,7 @@ def think(game_state, player_state):
     CALM[0], CALM[1], CALM[2] = CALM[0] + 0.11 * (bp[0] - CALM[0]), CALM[1] + 0.16 * (bp[1] - CALM[1]), tick
 
     # ---------- team shape ----------
-    apart_ = 1.0 + 2.5 * (T["between"] - 1.0)      # how far the lines stand from each other, 1 is usual
+    apart_ = 1.0 + (4.0 if T["between"] > 1.0 else 2.5) * (T["between"] - 1.0)      # how far the lines stand from each other, 1 is usual
     tied_ = max(0.0, min(1.0, 5.5 * (1.0 - T["between"])))      # told to stay close: each line goes with the one behind it at once
     middles = [adv(p["position"]) for q, p in mates if int(q.split("_")[-1]) < len(S) and S[int(q.split("_")[-1])][0] in ("DM", "CM", "WM", "AM")]
     middle_ = sum(middles) / len(middles) if middles else None
@@ -3138,7 +3138,7 @@ def think(game_state, player_state):
         wise = player_state.get("decisions", player_state["skill"])
         # The ball is past me, or about to be? He looks a moment ahead.
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
-        beaten = adv(pos) * W - max({"DM": 12.0, "CM": 14.0, "WM": 14.0, "AM": 17.0, "WG": 17.0}.get(line, 6.0), ball_next - GOALSIDE[line] - (1.5 if line in ("DM", "CM", "WM") else 0.0))
+        beaten = adv(pos) * W - max({"DM": 12.0, "CM": 14.0, "WM": 14.0, "AM": 17.0, "WG": 17.0}.get(line, 6.0), ball_next - GOALSIDE[line] * (1.0 - max(0.0, min(1.5, apart_) - 1.0) * (line in ("DM", "CM", "WM"))) - (1.5 if line in ("DM", "CM", "WM") else 0.0))
         if back_line and T["man"] == 0.0:
             a = min(a, max(0.055, (ball_next - GOALSIDE[line]) / W))       # the same for all of them: the line has one height
             home = at(a, y)
@@ -3312,7 +3312,7 @@ def think(game_state, player_state):
         if whose in jobs and whose not in open_:
             open_[whose] = jobs[whose][0] * 0.7      # he sees him late
         # How much his place in the team counts against that: more for those further forward, less for a side that marks its men.
-        zone = 0.013 * (1.0 if back_line or line in ("DM", "CM") else 1.3) * max(0.3, 1.0 - 1.4 * (T["mark"] - 0.55)) * (0.5 if hunt else 1.0) * (1.0 - 0.8 * T["man"])
+        zone = 0.013 * (1.0 if back_line or line in ("DM", "CM") else 1.3) * max(0.3, 1.0 - 1.4 * (T["mark"] - 0.55)) * (0.5 if hunt else 1.0) * (1.0 - 0.8 * T["man"]) * (1.0 + tied_ * (line in ("DM", "CM", "WM")))
 
         def use(p):
             """What it is worth to be at `p`: the danger he takes away there, less what he gives up for it."""
@@ -3427,6 +3427,8 @@ def think(game_state, player_state):
         if back_line and late > 1.0 and comes_fast:
             return homeward(max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
         if late > (1.5 if back_line else 3.0 - 1.5 * tied_) and line != "ST":
+            if tied_ > 0.0 and not back_line:
+                HASTE[0], LOOK[0] = max(HASTE[0], 0.7 * tied_), max(LOOK[0], 0.7 * tied_)       # the line behind him has gone back: he goes with it, he does not look on
             return homeward(max(hurry_, min(0.55 + 0.15 * tied_, HURRY + (0.02 + 0.02 * tied_) * late)))
         if steps_up and late < -0.2 and not comes_fast:
             PUSH[0] = max(PUSH[0], QUICKLY)
