@@ -33,6 +33,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "look": (26.0, 4.0, 70.0, "ticks a man with room takes before he plays the ball"),
     "fear": (1.0, 0.3, 2.5, "how much a lost ball weighs when he passes"),
     "through": (0.0, -0.05, 0.12, "extra worth of a pass behind the last defender"),
+    "split": (0, -1, 1, "1: looks for the pass behind their last defender and for the man who starts there, -1: leaves it"),
     "toward": (0.0, -5.0, 5.0, "passes to the wing (+) or inside (-)"),
     "dribble": (1.0, 0.2, 4.0, "how readily he takes on a defender"),
     "inside": (0, -1, 1, "wide men with the ball: 1 cut inside, -1 go outside"),
@@ -40,6 +41,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "forward": (0.0, -0.25, 0.25, "stands further forward (+) or back (-) in attack"),
     "wider": (1.0, 0.4, 1.4, "stands wider or narrower than his place in attack"),
     "roam": (1.0, 0.4, 2.5, "how far from his place he looks for the ball"),
+    "free": (0, -1, 1, "1: goes where the ball is, on either side, -1: keeps his place"),
     "runner": (None, 0.0, 0.3, "from how far behind their last line he runs in behind; 0: never"),
     "lost": (15, -80, 80, "ticks after losing the ball: + everybody hunts it, - everybody back first"),
     "won": (0, -80, 80, "ticks after winning the ball: + quickly forward, - keep it first"),
@@ -97,7 +99,7 @@ TEAM = _all(
     Setting("possession", "Passing", "Keeping the ball", "What the ball is worth to the team when nothing is on.", {
         "take_risks": {"keep": 0.35}, "normal": {}, "keep_it": {"keep": 1.5}}),
     Setting("through_balls", "Passing", "Through balls", "Passes behind their last defender.", {
-        "rarely": {"through": -0.03}, "normal": {}, "often": {"through": 0.05}}),
+        "rarely": {"through": -0.05, "split": -1}, "normal": {}, "often": {"through": 0.06, "split": 1}}),
     Setting("attack_down", "Passing", "Side of the attack", "Where the attacks go.", {
         "left": {"left": 1.6}, "both_sides": {}, "right": {"left": -1.6}, "wings": {"toward": 3.0}, "middle": {"toward": -3.0}}),
     # ---- final third
@@ -153,7 +155,7 @@ PLAYER = _all(
     Setting("runs_in_behind", "Movement", "Runs in behind", "Start behind the last defender. Midfielders and full-backs do it only when told to.", {
         "never": {"runner": 0.0}, "normal": {}, "often": {"behind": 0.95, "runner": 0.16}}),
     Setting("position", "Movement", "Freedom", "Stay where the formation puts him, or roam to find the ball.", {
-        "stay": {"roam": 0.6}, "normal": {}, "roam": {"roam": 1.8}}),
+        "stay": {"roam": 0.5, "free": -1}, "normal": {}, "roam": {"roam": 1.8, "free": 1}}),
     Setting("width", "Movement", "Width", "Stand further inside or on the touchline.", {
         "narrow": {"wider": 0.55}, "normal": {}, "wide": {"wider": 1.2}}),
     Setting("dribbling", "With the ball", "Dribbling", "Take opponents on, or pass.", {
