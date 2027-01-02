@@ -783,6 +783,20 @@ def think(game_state, player_state):
         for q, p in mates:
             o = p["position"]
             if q != him and p["role"] != "GK" and -0.17 < adv(o) - adv(t) < 0.0 and 5.0 < dist(o, t) < 17.0 and S[int(q.split("_")[-1])][0] != "CB" and told(q, "forward") > -0.05:
+    def comes_round():
+        """A team-mate comes from behind at full speed to go past me, outside or inside: (he, which side of me, in how many seconds he is level). Who reads the
+        game and plays for the others sees him coming, another only when he is past. None: nobody does."""
+        if not player_state["has_ball"] or kicker is not None or not 0.42 < ba < 0.9 or abs(pos[1] - cy) < 8.0 \
+                or scatter(MEM[12] * 7919 + idx * 104729 + 11) > 0.025 * (player_state.get("teamwork", 13) + vision) + 0.05:
+            return None
+        best = None
+        for q, p in mates:
+            t, v = p["position"], p["velocity"]
+            level = (pos[0] - t[0]) * d / max(4.0, 10.0 * v[0] * d)
+            if v[0] * d > 0.4 and p["role"] != "GK" and -0.6 < level < 1.9 and 2.5 < abs(t[1] - pos[1]) < 17.0 and (best is None or level < best[2]):
+                best = (q, 1.0 if t[1] > pos[1] else -1.0, level)
+        return best
+
                 spot = at(min(0.95, adv(t) + 0.06), t[1] + (8.0 if o[1] > t[1] else -8.0))
                 best = max(best, (value(spot) - value(t) + 0.01) * min(1.0, near_opp(spot) / 6.0))
         return best
@@ -797,6 +811,7 @@ def think(game_state, player_state):
         # Who sees more sees it clearer as well. Else every further pass he sees is only one more chance to be wrong in its favour.
         blur = max(0.5, 1.0 + 0.06 * (13.0 - vision))
         giver = MEM[10] if player_state["has_ball"] else MEM[9]        # who has just played it to me
+        round_me = comes_round()
         ahead_ = [adv(o["position"]) for o in opps if o["role"] != "GK"]
         rivals = [(o["position"], o["velocity"], 0.9 * top(o)) for o in opps if o["role"] != "GK"]
         goalie = [o["position"] for o in opps if o["role"] == "GK"]
@@ -909,11 +924,17 @@ def think(game_state, player_state):
                     u += prob * packed * ((0.016 * min(1.0, max(0.0, ba - a1) * 12.0) + 0.01 * min(1.0, abs(lead[1] - pos[1]) / 20.0)) * min(1.0, r / 8.0) - 0.04 * min(1.0, max(0.0, a1 - ba) * 10.0))
                 if q == giver and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
-                elif v[0] * d > 0.35 and a1 > ba - 0.02 and (q == giver and a1 > ba or L < 20.0 and a < ba + 0.06 and at_my_back) and (cid is None or tick - MEM[12] < 15):
+                elif (round_me is None or q != round_me[0]) and v[0] * d > 0.35 and a1 > ba - 0.02 and (q == giver and a1 > ba or L < 20.0 and a < ba + 0.06 and at_my_back) and (cid is None or tick - MEM[12] < 15):
                     # He gave it to me and runs on, or he comes past me at full speed while I have a man at my back. Who reads the game and plays
                     # for the others knows what that is for; another sees it too late.
                     if dice(key + 460) < 0.025 * (player_state.get("teamwork", 13) + player_state.get("anticipation", player_state["skill"])) + 0.05:
                         meant[q] = 0.028 if q == giver else 0.018
+                        u += meant[q] * prob
+                elif round_me is not None and q == round_me[0]:
+                    if round_me[2] > 0.15:
+                        u -= 0.035 * prob * min(1.0, press_me / 2.5)      # not yet: played now he gets it in front of them. He waits until the other goes past him
+                    elif a1 > ba and min([dist(o["position"], lead) for o in opps if o["role"] != "GK" and adv(o["position"]) > ba - 0.01] or [9.0]) > 3.0:
+                        meant[q] = 0.03       # my man has looked at me, and he is free behind him
                         u += meant[q] * prob
                 place = int(q.split("_")[-1])
                 if a < 0.42 and S[place][0] in ("FB", "WB"):
@@ -2329,10 +2350,11 @@ def think(game_state, player_state):
             return value(p) - T["wing"] * (min(1.0, (a_ - 0.62) / 0.14) - use_ * min(1.0, (a_ - 0.5) / 0.26)) - (1.0 - 0.75 * use_) * max(0.0, a_ - 0.89)
 
         here_ = worth(pos)
+        round_me = comes_round()
         few = min(1.0, max(0.0, 1.0 - (left - 1.0) / 4.0))      # hardly anybody left in front of him: every second counts
         back_up = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba])
         alone_ = 1.0 if back_up > 1 else 1.4        # nobody behind him: a ball lost here is a chance for them
-        tries = ba > 0.45 and TAKES_ON.get(line, 0.0) * T["dribble"] ** 0.5 * (dribbler - 9.0) > 0.8 + 2.2 * dice(960)      # whose job it is, who can do it, and who feels like it now
+        tries = ba > 0.45 and TAKES_ON.get(line, 0.0) * T["dribble"] ** 0.5 * (dribbler - 9.0) > 0.8 + 2.2 * dice(960) + (2.5 if round_me is not None and round_me[2] > 0.15 else 0.0)      # whose job it is, who can do it, and who feels like it now
         ax, ay = axis
         out = []
         for k, (c, s, pace, name) in enumerate(WAYS):
@@ -2373,6 +2395,10 @@ def think(game_state, player_state):
                 gain += 0.012 * (T["dribble"] - 1.0) * joined
                 if line in ("CB", "FB", "WB", "DM", "CM") and room_ > 4.0 and ba < 0.62:
                     gain += (0.004 + 0.012 * stale) * calm * min(1.0, (room_ - 4.0) / 4.0)      # nobody attacks him: he brings it forward until somebody has to leave his man
+            if round_me is not None and pace < 0.5 and (name == "hold" or y * round_me[1] < -0.3 and x * d > -0.3):
+                gain += 0.016      # he goes the other way with the ball and takes his man along: that makes the room for the one who comes round him
+            elif round_me is not None and pace > 0.6 and round_me[2] > 0.15 and few < 0.5:
+                gain -= 0.06 * min(1.0, 2.0 * round_me[2])      # nor does he run away from the man who comes to help him
             if T["inside"] and ba > 0.5 and abs(pos[1] - gy) > 8.0:
                 gain += 0.006 * T["inside"] * (abs(pos[1] - gy) - wide_)
             best = max([chance(0.9 + 0.35 * min(5.0, lane(t, z)) - 0.02 * dist(t, z)) * (g + l) - l for g, z, l in men] or [0.0])      # whom he can play from there
@@ -2526,6 +2552,9 @@ def think(game_state, player_state):
                     return set_for(Pass(target_pos=(target[0] + d * 3.0, target[1]), power=19, loft=35.0), 2.0)
             carry, what = feet(u)
             dribbler_ = player_state["dribbling"]
+            round_me = comes_round()
+            if round_me is not None and round_me[2] > 0.1 and press > 1.2:
+                carry += 0.04 + 0.08 * max(0.0, 1.0 - press / 4.5)       # he waits for him, a second at most: two against one is worth more than the pass he has now
             # Somebody comes: he plays it before the other is there, unless he has chosen to go at him. Who only stands beside him or
             # at his back is kept off with the body: the stronger and the better on the ball, the longer.
             hurried = max(0.0, min(1.0, comes(pos) + 0.04 * (14.0 - composure)))      # and a nervous man thinks they all come at him
