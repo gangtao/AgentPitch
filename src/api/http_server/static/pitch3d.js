@@ -216,8 +216,8 @@ window.Pitch3D = (function () {
       const half = w / hand.k / 2, spare = Math.max(0, half - edges - (high - low) / 2);
       // Ahead of the play, as far as everybody stays in the picture.
       const mid = (low + high) / 2 + Math.max(-spare, Math.min(spare, LEAD * ahead));
-      // Nearer to the camera the picture is narrower.
-      const hold = half * (HOLD - 0.27 * Math.max(0, 2 * ball.y / height - 1));
+      // At somebody's feet it is in the middle half of the picture, on a long way it may be near the edge. Nearer to the camera the picture is narrower.
+      const hold = half * (0.5 + (HOLD - 0.5) * struck - 0.2 * Math.max(0, 2 * ball.y / height - 1));
       return { k: hand.k, x: Math.max(ball.x - hold, Math.min(ball.x + hold, mid)) };
     }
 
