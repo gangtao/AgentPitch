@@ -43,6 +43,25 @@ def test_legs_move_with_the_distance_covered():
     assert max(map(_spread, _frames(running, moments))) > 1.0
 
 
+def test_a_recording_that_grows_changes_nothing_in_what_is_going_on():
+    """A match that is being played: with every second that came, each pass, header and dive began anew."""
+    ticks = [_tick(n, 40.0 + 0.3 * n if n < 900 else 310.0 - 0.3 * (n - 900)) for n in range(1800)]
+    for n in range(20, 1780, 45):
+        ticks[n]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.2) if n % 2 else _act("team_a_9", "Pass", landing_pos=[60.0, 20.0])]
+    context = quickjs.Context()
+    context.eval("var window = {};" + SOURCE + ";var motions = [1, 2].map(() => window.Motion3D.create({tallOf: () => 1.8}));")
+    worst = context.eval(f"""(() => {{
+      const all = {json.dumps(ticks)}, growing = all.slice(0, 300); let worst = 0;
+      const away = (a, b) => {{ for (const k in b) {{ if (typeof b[k] === 'number') worst = Math.max(worst, Math.abs(a[k] - b[k])); else if (b[k] && typeof b[k] === 'object') away(a[k] || {{}}, b[k]); }} }};
+      for (let i = 0; i < 1000; i++) {{
+        if (i % 10 === 0) growing.push(...all.slice(growing.length, growing.length + 14));
+        const a = motions[0].frame(growing, i, 0, [50, 30, 0], null), b = motions[1].frame(all, i, 0, [50, 30, 0], null);
+        if (i % 3 === 0) away(a.players.team_a_9, b.players.team_a_9);
+      }}
+      return worst; }})()""")
+    assert worst < 0.05
+
+
 def test_a_header_leaves_the_ground_and_the_opponent_goes_up_too():
     ticks = [_tick(n, 40.0) for n in range(30)]
     ticks[15]["actions"] = [_act("team_a_9", "Clear", header=True, contact_height=2.4)]

@@ -3859,7 +3859,7 @@ window.Motion3D = (function () {
           : stands(i, pid, ball, high > 1.05 ? [0.16, 0.26] : high > 0.68 ? [0.32, 0.44] : [0.22, 0.68], high > 1.05 ? 0.04 : 0.26);
         if (s) lean(pid, a.tick, s.x, s.y);
       }
-      for (let i = 1; i < ticks.length - 1; i++) {
+      for (let i = Math.max(1, lo); i < Math.min(hi, ticks.length - 1); i++) {
         const t = ticks[i], a = ticks[i - 1], b = ticks[i + 1], o = t.ball_possession && a.ball_possession && !(t.ball_height > 0.3) && owner_(t);
         if (!o || t.tick - a.tick !== 1 || b.tick - t.tick !== 1) continue;
         const v = [0, 1].map((k) => (t.ball_position[k] - a.ball_position[k]) * rate), w = [0, 1].map((k) => (b.ball_position[k] - t.ball_position[k]) * rate), fast = hypot(...v), slow = fast > 0.05 ? Math.max(0, 1 - 0.08 / fast) : 0;
@@ -3918,10 +3918,15 @@ window.Motion3D = (function () {
       return [ball[0], ball[1], Math.max(0, mix(z0, z1, u) + 4.9 * dt * dt * u * (1 - u))];
     }
 
-    function index(ticks) {
-      if (ticks === source && ticks.length === count) return;
+    // What everybody does is worked out for the minutes around `at`, and again when play gets near their end. For a whole match
+    // it takes longer than a picture may, and the recording of a match that is being played grows every second.
+    const BEFORE = 500, AFTER = 900, NEAR = 250;
+    let lo = 0, hi = 0;
+    function index(ticks, at = null) {
+      if (ticks === source && (at === null || ((!lo || at - lo >= NEAR) && (hi - at >= NEAR || (hi === count && count === ticks.length))))) return;
       if (ticks !== source) { state = {}; tangled = {}; }
-      source = ticks; count = ticks.length; acts = {}; throws = []; holds = []; rests = []; shots = []; laid = []; falls = []; calm = {}; real = isReal(ticks);
+      const was = ticks === source ? acts : {};
+      source = ticks; count = ticks.length; lo = Math.max(0, (at || 0) - BEFORE); hi = Math.min(count, (at || 0) + AFTER); acts = {}; throws = []; holds = []; rests = []; shots = []; laid = []; falls = []; calm = {}; real = isReal(ticks);
       const add = (pid, act) => { (acts[pid] = acts[pid] || []).push(act); };
       const side = (pid) => String(pid).slice(0, 6);
       const place = (i, pid) => { const t = ticks[clamp(i, 0, ticks.length - 1)]; return (t.player_positions || {})[pid]; };
@@ -4075,12 +4080,12 @@ window.Motion3D = (function () {
           holds.push({ pid, from: tick - 44, until, lays: spot, save: { kind: "block", tick: tick - 60, at: body } }); laid.push({ from: until, until: tick, at: [spot[0], spot[1], 0] });
         }
       };
-      let thrower = null, held = null, struck = -99, lies = 0, free = 0;
-      for (let i = 0; i < ticks.length; i++) {
+      let thrower = null, held = null, struck = -99, lies = lo, free = 0;
+      for (let i = lo; i < hi; i++) {
         const t = ticks[i], at = t.player_positions || {};
         // The ball lies there for a free kick or a corner: play has stopped.
         const [bx, by] = t.ball_position || [0, 0], [cx, cy] = (ticks[lies] || t).ball_position || [0, 0];
-        if (t.ball_possession || hypot(bx - cx, by - cy) > 0.05 || i === ticks.length - 1) {
+        if (t.ball_possession || hypot(bx - cx, by - cy) > 0.05 || i === hi - 1) {
           if (t.tick - ticks[lies].tick > 12) rests.push([ticks[lies].tick, t.tick]);
           lies = i;
         }
@@ -4270,12 +4275,14 @@ window.Motion3D = (function () {
         }
         if (held) {
           if (t.ball_possession && t.ball_possession !== side(held.pid)) held.until = Math.min(held.until, t.tick - 1);
-          if (t.tick >= held.until || i === ticks.length - 1) { if (held.until > held.from + 2) holds.push(held); held = null; }
+          if (t.tick >= held.until || i === hi - 1) { if (held.until > held.from + 2) holds.push(held); held = null; }
         }
       }
       for (const pid in acts) acts[pid] = single(acts[pid]);
       taps = {}; leans = {}; bends = {};
       if (real) { contacts(ticks); touches(ticks); }
+      // Whoever is in the middle of something goes on with it: it stays the same thing.
+      for (const pid in acts) if (was[pid]) acts[pid] = acts[pid].map((a) => was[pid].find((b) => b.kind === a.kind && b.tick === a.tick) || a);
     }
 
     // Where between tick i - 1 and tick i a ball that somebody touched there changed its way: `u` from 0 to 1, and the place.
@@ -4303,7 +4310,7 @@ window.Motion3D = (function () {
     // with it is timed to it, and at that moment the part is at the ball: what nobody touches does not change its way.
     function contacts(ticks) {
       const KINDS = { deflect: ["bar", "block", "dive", "touch", "lunge"], head: ["header"], kick: ["kick", "hurl"], pick: ["touch", "header", "lunge", "slide", "bar", "block"], tackle: ["lunge", "slide", "bar"], save: ["dive", "block"] };
-      for (let i = 2; i < ticks.length - 1; i++) for (const a of ticks[i].actions || []) {
+      for (let i = Math.max(2, lo); i < Math.min(hi, ticks.length - 1); i++) for (const a of ticks[i].actions || []) {
         const d = a.details || {}, pid = a.player_id, high = Number.isFinite(d.contact_height) ? d.contact_height : undefined;
         if (!acts[pid] && !d.shot_deflection && !d.ball_pickup) continue;
         const brings = !!d.brings_the_ball, plays = brings || (["Pass", "Shoot", "Clear"].includes(a.action || d.action) && (a.result || d.result) === "ok");
@@ -6322,7 +6329,7 @@ window.Motion3D = (function () {
     // Everybody's place and pose at `fraction` after ticks[idx]; `ball` is where it is drawn.
     // Also moves the ball: into the hands for a throw-in or a catch, and ahead of a man who dribbles.
     function frame(ticks, idx, fraction, ball, carrier) {
-      index(ticks);
+      index(ticks, idx);
       const now = ticks[idx].tick + fraction, players = {};
       pick(now);
       if (real) {
