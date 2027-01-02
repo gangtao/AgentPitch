@@ -684,7 +684,7 @@ class ActionResolutionEngine:
 
                     # Floor power to 1, then cap by strength
                     floored_power = max(1, action.power)
-                    effective_power = min(floored_power, kick_power(player_strength))
+                    effective_power = min(floored_power, kick_power(player_strength, pid == self._restart_kick_pid))
 
                     loft = action.loft if _is_finite_number(action.loft) else None
                     validated[pid] = Pass(target_pos=action.target_pos, power=effective_power,
