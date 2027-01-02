@@ -522,7 +522,7 @@ The recording says who stumbled (`knocked`: `stumble` or `down`, with `knocked_b
 | `static/clips3d.js` | The movement itself, as numbers: 64 short clips and 14 strides. Written by `tools/motion/build.py`, not by hand; where it comes from, under which licences and what was changed is in `tools/motion/clips/SOURCES.md` |
 | `static/body3d.js` | The figure of the players as numbers: a man in his kit with about 15,500, 4,800 and 1,700 triangles, for near, middle and far. Written by `tools/body/build.py` from the base mesh of MakeHuman (CC0), see `tools/body/SOURCES.md` |
 | `static/scene3d.js` | Draws with WebGL 2: the body, pitch, goals, ball, stands, and the shadows of the sun |
-| `static/pitch3d.js` | The camera, and what is written over the picture: names, the path of the ball, the small map |
+| `static/pitch3d.js` | The camera, and what is written over the picture: names, the path of the ball, the small map. The television camera (`frames()`) works out which stretch of the pitch has to be seen: the ball, where it will be in the next three seconds, whoever can be played, the goal. That gives the zoom, within the sizes that men have in broadcasts (`TALL`) |
 
 `tools/motion/` turns the source clips into `clips3d.js`: `bones.py` puts a movement on our figure, `cycles.py` cuts even strides out of long recordings (`cycles.npz` keeps them), `build.py` writes the file. It needs numpy; the viewer needs none of it.
 

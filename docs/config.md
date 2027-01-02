@@ -220,7 +220,7 @@ The page lists the installed [packs](packs.md) and your own teams. Click one to 
 | Page | Shows |
 |---|---|
 | A pack | All its teams in a table: how strong they are in each line, or how they play. Click a heading to sort. |
-| A team | The eleven on the pitch. Beside it: what the team does better and worse than the others of its pack and who matters (**Overview**), everybody's ratings (**Squad**), what the coach asks for (**How it plays**). The arrows lead to the next team of the pack. |
+| A team | The eleven on the pitch. Beside it: how strong it is in each line, next to the mean of its pack, what it does better and worse than the others and who matters (**Overview**); everybody's ratings, or who starts and who is on the bench by position (**Squad**); what the coach asks for, with a slider for each setting that goes from less to more (**How it plays**). The arrows lead to the next team of the pack. |
 | A player | His ratings. The mark on each bar is the mean of all players in his position, from all installed teams. Below are the players most like him. |
 | **Players** | Everybody from all teams, by position, pack and rating; the first hundred. |
 | **Compare** | Up to four players, or two teams, side by side. The best value of each row stands out. |

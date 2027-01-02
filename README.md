@@ -222,7 +222,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, testing, and pull request guid
 
 ## Credits
 
-The players' movement in the 3D view is made from:
+The players in the 3D view, their movement and their body, are made from:
 
 - **100STYLE** by Ian Mason, Sebastian Starke and Taku Komura ([Zenodo](https://zenodo.org/record/8127870)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single strides were cut out, averaged, closed to loops and put on our figure, and their length, trunk and arms were adjusted.
 - **Gameplay Football** by Bastiaan Konings Schuiling, public domain (Unlicense): turns, stops, starts and shots.

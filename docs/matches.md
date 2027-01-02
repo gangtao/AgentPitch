@@ -93,7 +93,7 @@ The event feed on the right folds away with its **›** button or the `E` key, w
 
 | Control | Function |
 |---------|----------|
-| TV / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from up in the stand, as broadcasts do, and comes a little nearer when play is close to a goal and for corners and free kicks; Close shows the movements of the players. |
+| TV / TV, steady / Close / Behind goal / High | Camera presets. All but High follow the ball. TV looks from up in the stand, as broadcasts do: as near as the next pass allows, slowly nearer when play is close together or near a goal, and wider before a long ball comes down. TV, steady keeps its distance, and comes a little nearer only close to a goal and for corners and free kicks; your browser remembers which of the two you use. Close shows the movements of the players. |
 | Drag | Turn the camera around the ball. |
 | Mouse wheel | Zoom. |
 | Map (or the `M` key) | The whole pitch from above in a small window: both teams, the ball, a ring around the man on the ball, and the part that the camera shows. Drag it where you like; the line in its corner, the button and the key fold it into a small tab, and a click on the tab opens it. Place and state are remembered. On a phone it starts folded. |
@@ -133,7 +133,7 @@ The control bar at the bottom lets you scrub through the match timeline. `?` or 
 | , . | One tick back or forward |
 | [ ] | To the key event before or after |
 | − + | Slower or faster |
-| 1 2 3 4 | Camera |
+| 1 2 3 4 5 | Camera |
 | V, F | Flat or 3D, full screen |
 | S, L, E | Match report, line-ups, list of events |
 | A | Show or hide what is to come |
