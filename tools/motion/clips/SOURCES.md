@@ -23,3 +23,15 @@ All `.anim` files here are movements of **Gameplay Football** by Bastiaan Koning
 - The BVH files themselves are not in the repository.
 
 `shot/` is also from Gameplay Football, same folder, same licence. Left out: the clips of dribbling, diving headers, overhead kicks and turns to shoot, and `shot/sprint/020_left.anim`. Their leg is swung back further than in the clip when a shot is hard.
+
+`ballcontrol/`, `pass/`, `trap/` and `interfere/` are from Gameplay Football as well, same folder, same licence. Left out, because what `motion3d.js` works out itself looks better: slides, headers, balls taken with thigh or chest. Left out too: throw-ins and `pass/sprint/lastditch/090_slide.anim`.
+
+## CMU Graphics Lab Motion Capture Database
+
+`../cmu.npz`, and the clips named `cmu/...` in `clips3d.js`, are made from the **CMU Graphics Lab Motion Capture Database**: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+
+- Fetched on 2027-01-01 from the public copy `https://github.com/una-dinosauria/cmu-mocap` (BVH conversion by Bruce Hahne, 2010).
+- Terms, from `READMEFIRST.txt` of that copy: "CMU places no restrictions on the use of the original dataset", and none are added for the conversion; CMU's own page is quoted there with "This data is free for use in research and commercial projects worldwide."
+- Takes used: 10_01, 10_02, 10_03, 10_05, 10_06 and 11_01, all "soccer - kick ball": six kicks out of a short run-up, with the instep.
+- **Changed**: half a second before and 0.7 s after the contact cut out, turned so that the ball goes straight ahead, moved to our figure, mirrored for the left foot, slower or quicker by up to a few tenths. The ball was not recorded; its place follows from the boot where that is fastest. For high balls a lean backwards is added.
+- The BVH files themselves are not in the repository. `python tools/motion/cmu.py FOLDER` makes `cmu.npz` from them.

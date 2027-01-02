@@ -738,6 +738,11 @@ function seekToTick(realTick) {
   _reveal(currentTick);
   _syncFxQueue(currentTick);
   paintTick(idx);
+  _showTime();
+}
+
+/** Where we are: the timeline, the clock and the period. */
+function _showTime() {
   _showTick();
   scrub.value = currentTick;
   const span = lastRealTick - firstRealTick || 1;
@@ -1090,7 +1095,8 @@ function loop(ts) {
     const interval = 100 / playSpeed;
     if (deltaMs >= interval) {
       if (_roaming && _inClip(currentTick + 1)) _roaming = false;
-      const skipped = _passOver(currentTick, Math.floor(deltaMs / interval) - 1);
+      const waits = _following && _starved && lastRealTick - currentTick < STOCK * playSpeed;
+      const skipped = waits ? 0 : _passOver(currentTick, Math.floor(deltaMs / interval) - 1);
       currentTick += skipped;
       let next = _nextTick(_clips, currentTick, _roaming);
       const over = next === null;       // the last part is over: on to the final whistle
@@ -1099,8 +1105,8 @@ function loop(ts) {
       const again = _following ? null : _replayDue(currentTick, over ? Infinity : next);
       if (again) {
         _startReplay(again, ts);
-      } else if (_following && (over || next > lastRealTick)) {
-        // The replay has caught up with the engine: wait for more.
+      } else if (_following && (over || next > lastRealTick || waits)) {
+        _starved = true;      // wait for a few seconds of play rather than go on by fits and starts
       } else if (over || next > lastRealTick) {
         if (over) seekToTick(lastRealTick);
         _showBreak("full_time", lastRealTick);
@@ -1108,6 +1114,7 @@ function loop(ts) {
         playPauseBtn.textContent = "▶";
         _wakeControls();
       } else {
+        _starved = false;
         const from = currentTick;
         seekToTick(next);
         if (next - from > CLIP_GAP) _showCut();
@@ -2823,12 +2830,26 @@ function _showState(key) { document.getElementById("match-state").textContent = 
 // The rest of a match that is being played. The viewer may be anywhere in it: playback,
 // place and feed stay as they are, only the end of the timeline moves.
 let _following = false, _cutOff = false;        // … or it broke off
+let _starved = false;                            // the picture has caught up with the engine
+const STOCK = 30;                                // ticks to have in hand before it goes on
+// Taking in new ticks goes through the whole match: with enough in hand it can wait, for the picture must not stop for it.
+const PLENTY = 150, TAKE_IN_MS = 10000;
+
+/** What has come since is made known: the end of the timeline, events, marks. The picture is left alone while it moves. */
+function _takeIn(recording, meta) {
+  const top = eventList.scrollTop;
+  _indexTicks(recording, meta);
+  _applyLevel(_level);
+  eventList.scrollTop = top;
+  if (playing || _replay) _showTime();
+  else seekToTick(currentTick);
+}
 
 async function _follow(matchId, recording, more) {
   const myGen = window._pollGen;
   const id = encodeURIComponent(matchId);
   _following = true;
-  let over = false;
+  let over = false, waiting = false, since = performance.now();
   for (let silent = 0; silent < 3;) {
     await new Promise((r) => setTimeout(r, 1000));
     if (window._pollGen !== myGen) return;
@@ -2839,12 +2860,12 @@ async function _follow(matchId, recording, more) {
       if (state === "completed") meta = await (await fetch(`/api/match?match_id=${id}`)).json();
     } catch { continue; /* the server is away; the banner at the bottom says so */ }
     if (window._pollGen !== myGen) return;
-    if (grown || meta) {
-      const top = eventList.scrollTop;
-      _indexTicks(recording, meta);
-      _applyLevel(_level);
-      eventList.scrollTop = top;
-      seekToTick(currentTick);
+    waiting ||= grown;
+    const now = performance.now(), later = playing && !meta && lastRealTick - currentTick > PLENTY * playSpeed && now - since < TAKE_IN_MS;
+    if ((waiting && !later) || meta) {
+      _takeIn(recording, meta);
+      waiting = false;
+      since = now;
     }
     if (meta) {
       over = true;
@@ -2852,6 +2873,7 @@ async function _follow(matchId, recording, more) {
     }
     silent = grown || state === "running" ? 0 : silent + 1;
   }
+  if (waiting) _takeIn(recording, null);
   _following = false;
   _cutOff = !over;
   _showState(over ? null : "match.cut_off");
