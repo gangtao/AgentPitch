@@ -810,6 +810,31 @@ def test_the_trunk_leads_when_he_sets_off():
     assert _mean(frames[40:60], "leans") > 0.25 and _mean(frames[40:60], "foot") < -0.17, "the foot that pushes stays behind"
 
 
+STEPS = """(f, bone) => { const p = f.players.team_a_9.pose;
+    return { on: [...p.on], heel: Math.max(bone('team_a_9', 'footL', [0, -0.095, 0.08])[2], bone('team_a_9', 'footR', [0, 0.095, 0.08])[2]), x: bone('team_a_9', 'pelvis', [0, 0, 0.96])[0] }; }"""
+
+
+def _landings(frames):
+    return [n for n, (a, b) in enumerate(zip(frames, frames[1:])) if any(now and not was for was, now in zip(a["on"], b["on"]))]
+
+
+@pytest.mark.parametrize("speed, steps, heel", [(3.5, (2.5, 3.1), 0.36), (6.0, (3.1, 3.8), 0.55), (8.0, (3.8, 4.7), 0.65)])
+def test_running_looks_as_fast_as_it_is(speed, steps, heel):
+    """Footballers take about 2.8 steps a second at 3.5 m/s, 3.3 at 6 and more than 4 at a sprint, with the heel well up behind them."""
+    frames = _played(_alone([speed / 10] * 60), 20, 50, FAR, STEPS, step=1 / 6)
+    down = _landings(frames)
+    assert steps[0] < 60 * (len(down) - 1) / (down[-1] - down[0]) < steps[1]
+    assert max(f["heel"] for f in frames) > heel, "metres over the grass"
+
+
+def test_the_first_steps_are_short_and_quick():
+    frames = _played(_alone([min(0.8, 0.05 * max(0, n - 29)) for n in range(70)]), 29, 60, FAR, STEPS, step=1 / 6)
+    first = _landings(frames)[1:4]
+    places = [frames[n]["x"] for n in first]
+    assert all(b - a < 1.3 for a, b in zip(places, places[1:])), "metres from step to step"
+    assert (first[-1] - first[0]) / 2 < 16, "pictures, at 60 a second"
+
+
 def test_who_goes_back_the_way_he_came_turns_while_he_still_brakes():
     speeds = [max(-0.5, 0.55 - 0.06 * max(0, n - 29)) for n in range(70)]
     frames = _played(_alone(speeds), 20, 50, FAR, BODY)
