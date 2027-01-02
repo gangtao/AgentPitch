@@ -41,6 +41,7 @@ COURSE = {"seen": -9}      # the run he is on: last tick of it, how he runs (m/s
 UP = [-99]      # when they last played the ball back: then the line steps up
 NEXT = [-9, None, None]      # their pass is on its way: when he last looked where it will be taken, where, and by whom
 PLAYED = [-99]      # when he last passed the ball
+ROUND = [None, None]      # the wall pass he goes for: where he wants it back, and the man he runs past
 PUSH = [0.0]      # how hard he starts, stops and turns at least, in metres a second every second: 0 he has time, ALL he has when it is his turn
 GOAL = [None, 0.0, 0.0]      # where he is going, and how that place itself moves (m/s): a place in the block goes with the block
 SEEN = []      # the man on the ball as this player saw him in the last ticks: (who, tick, position, velocity)
@@ -751,6 +752,43 @@ def think(game_state, player_state):
                 best = max(best, xg(t) * min(1.0, room_ / 3.5))
         return LAY_OFF * best * (0.5 + who["passing"] / 28.0)
 
+    # How much he likes to play with one other man, give it and get it back, and to go through a third one. Short passes and a quick game
+    # are made for it; who wants it forward early has no use for either (issue #458).
+    duet = max(0.0, 1.5 - T["direct"]) * (26.0 / T["look"]) ** 0.5 * (0.35 + 0.05 * player_state.get("teamwork", 13))
+    trio = max(0.1, 1.6 - 1.2 * T["direct"]) * (0.35 + 0.05 * player_state.get("teamwork", 13))
+
+    def round_him(wall):
+        """I give it to a team-mate at `wall` and run past the man in front of me: (what that gains, where I want it back, who he is). None: there is
+        nobody to run past, no room behind him, or the other could not play it there."""
+        if line == "CB" or not 0.4 < adv(pos) < 0.93 or not 4.5 < dist(pos, wall) < 19.0 or adv(wall) < adv(pos) - 0.06:
+            return None
+        front = [(dist(o["position"], pos), n) for n, o in enumerate(opps) if o["role"] != "GK" and 0.5 < (o["position"][0] - pos[0]) * d < 7.5 and abs(o["position"][1] - pos[1]) < 5.0]
+        if not front:
+            return None
+        him = opps[min(front)[1]]
+        t, best = him["position"], None
+        for k in (1.0, -1.0):
+            spot = at(min(0.95, adv(t) + 0.055, max(off, ba) + (0.03 if ba > 0.7 else -0.004)), t[1] + 3.0 * k)
+            room = min([dist(spot, (o["position"][0] + 8.0 * o["velocity"][0], o["position"][1] + 8.0 * o["velocity"][1])) for o in opps if o is not him and o["role"] != "GK"] or [9.0])
+            if adv(spot) < adv(t) + 0.015 or room < 3.0 or not 4.0 < dist(spot, wall) < 20.0 or way_open(wall, spot) < 0.3:
+                continue
+            gain = (value(spot) - value(pos) + 0.012) * min(1.0, room / 6.0) - 0.0004 * dist(spot, pos)
+            if best is None or gain > best[0]:
+                best = (gain, spot, him["player_id"])
+        return best if best is not None and best[0] > 0.0 else None
+
+    def through_him(t, him):
+        """What a ball to a marked team-mate at `t` is worth because of a third man: one of us behind him sees the goal, and beside him there is room to run into."""
+        best = 0.0
+        for q, p in mates:
+            o = p["position"]
+            if q != him and p["role"] != "GK" and -0.17 < adv(o) - adv(t) < 0.0 and 5.0 < dist(o, t) < 17.0 and S[int(q.split("_")[-1])][0] != "CB" and told(q, "forward") > -0.05:
+                spot = at(min(0.95, adv(t) + 0.06), t[1] + (8.0 if o[1] > t[1] else -8.0))
+                best = max(best, (value(spot) - value(t) + 0.01) * min(1.0, near_opp(spot) / 6.0))
+        return best
+
+    meant = {}      # who of ours is running for the ball he is to get from me, as far as I have understood it: {id: how much I want to play him}
+
     def options():
         """Every pass he sees, best first: (score as he judges it, true score, target, length, loft, chance, power, opponents taken out, for whom)."""
         found = []
@@ -763,6 +801,7 @@ def think(game_state, player_state):
         rivals = [(o["position"], o["velocity"], 0.9 * top(o)) for o in opps if o["role"] != "GK"]
         goalie = [o["position"] for o in opps if o["role"] == "GK"]
         goalie = goalie[0] if goalie else None
+        at_my_back = [1 for o in opps if o["role"] != "GK" and dist(o["position"], pos) < 4.5 and adv(o["position"]) > adv(pos) - 0.01]
         # Who will be in front of the goal, facing it, when somebody lays the ball off? The man who plays it runs on as well.
         behind_ = []
         if ba > 0.6 and dice(934) < 0.1 + 0.05 * vision:
@@ -776,7 +815,7 @@ def think(game_state, player_state):
             if L > 55.0 or a > off + T["slack"] and a > ba:
                 continue
             key = int(q.split("_")[-1]) * 10
-            if L > 12.0 and a > ba - 0.05 and dice(key + 310) > 0.068 * vision - 0.12:
+            if L > 12.0 and a > ba - 0.05 and q != giver and dice(key + 310) > 0.068 * vision - 0.12:
                 continue        # he has not looked up: the man further forward stays unseen
             v = p["velocity"]
             spots = [(0, 0)]
@@ -841,6 +880,12 @@ def think(game_state, player_state):
                 out = len([1 for o in ahead_ if ba < o < a1])
                 gain = value(lead, p) + (T["direct"] + 0.8 * stale + hurry) * 0.05 * max(0.0, a1 - ba) + T["out"] * (1.3 + 1.5 * stale) * drive * daring * out * (0.7 + 0.6 * near)
                 gain += outward(a1) + (laid_off(lead, p, behind_) if behind_ else 0.0)
+                if not k and player_state["has_ball"] and kicker is None and ready and L < 24.0:
+                    wall_ = round_him(lead)
+                    if wall_ is not None and dice(key + 450) < 0.07 * vision - 0.15:
+                        gain += 0.9 * duet * min(0.03, wall_[0])      # he sees the next pass as well: round the man in front of him
+                    if a1 > ba + 0.04 and r < 5.0 and 0.45 < a1 < 0.9 and dice(key + 451) < 0.07 * vision - 0.15:
+                        gain += 0.5 * trio * min(0.03, through_him(lead, q))
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
@@ -864,8 +909,12 @@ def think(game_state, player_state):
                     u += prob * packed * ((0.016 * min(1.0, max(0.0, ba - a1) * 12.0) + 0.01 * min(1.0, abs(lead[1] - pos[1]) / 20.0)) * min(1.0, r / 8.0) - 0.04 * min(1.0, max(0.0, a1 - ba) * 10.0))
                 if q == giver and a1 < ba + 0.06:
                     u -= BACK * min(4, MEM[11])      # not to and fro between two men who gain nothing by it
-                elif q == giver and a1 > ba and v[0] * d > 0.35 and (cid is None or tick - MEM[12] < 15):
-                    u += 0.02 * prob      # he gave it to me and runs on: the one-two
+                elif v[0] * d > 0.35 and a1 > ba - 0.02 and (q == giver and a1 > ba or L < 20.0 and a < ba + 0.06 and at_my_back) and (cid is None or tick - MEM[12] < 15):
+                    # He gave it to me and runs on, or he comes past me at full speed while I have a man at my back. Who reads the game and plays
+                    # for the others knows what that is for; another sees it too late.
+                    if dice(key + 460) < 0.025 * (player_state.get("teamwork", 13) + player_state.get("anticipation", player_state["skill"])) + 0.05:
+                        meant[q] = 0.028 if q == giver else 0.018
+                        u += meant[q] * prob
                 place = int(q.split("_")[-1])
                 if a < 0.42 and S[place][0] in ("FB", "WB"):
                     u += 0.016 * prob      # out of the own third the way leads over the full-backs: 4 of 10 real passes there go to the wing
@@ -881,8 +930,9 @@ def think(game_state, player_state):
         return sorted(found, key=lambda x: -x[0])
 
     def play(o):
-        if line != "CB" and T["forward"] > -0.05 and 0.4 < adv(pos) < 0.9 and o[3] < 22.0 and dice(940) < 0.3 + 0.025 * player_state["off_ball"]:
-            MEM[23], MEM[5] = tick + 24, 0      # give and go: he does not stop to watch his pass
+        wall_ = round_him(o[2]) if T["forward"] > -0.05 else None
+        if wall_ is not None and dice(940) < duet * (0.25 + 0.035 * player_state["off_ball"]):
+            MEM[23], MEM[5], ROUND[0], ROUND[1] = tick + 24, 0, wall_[1], wall_[2]      # give and go: past his man while that one looks after the ball
         if o[4] is not None:
             return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
         return set_for(Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0), 3.0 if o[3] < 10.0 else 2.0)
@@ -1142,7 +1192,7 @@ def think(game_state, player_state):
             # What he would do with the ball at his feet is worth less the sooner somebody is there.
             haste = HASTY * (3.4 * max(0.0, 1.0 - room_ / 5.5) * (0.4 + 0.6 * comes(spot)) - 0.8 * max(0.0, room_ - 5.0) / 4.0) * (0.55 + 0.45 * 26.0 / T["look"])
             if P[q]["velocity"][0] * d > 0.35 and adv(t) > ba - 0.03:
-                haste += HASTY * (2.5 if q == MEM[9] else 1.0)      # he runs now: the wall pass, the ball round the corner
+                haste += HASTY * (2.5 if q in meant else 1.0)      # he runs now: the wall pass, the ball round the corner
             # In front of their goal a lost ball costs little and time is on his side: he takes it, turns or holds the man off. He plays it on when
             # somebody comes at him, or when it opens something: for a man who runs, into the box, round the corner.
             if adv(spot) > 0.64 and not (P[q]["velocity"][0] * d > 0.35 or adv(t) > 0.84 and abs(t[1] - gy) < 16.0):
@@ -2506,6 +2556,10 @@ def think(game_state, player_state):
             settled *= 1.8 if onwards and press > 5.0 else 0.35 if looked_ else 1.15      # who has room to run into takes it with him
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
+            if meant:
+                for x in found[:6]:
+                    if x[8] in meant and x[5] > 0.5 and adv(x[2]) > ba and x[0] > max(u, carry) - meant[x[8]]:
+                        return play(x)       # the wall pass, the third man: now or never, in a second his man has turned round
             if found and not quiet:
                 eye = 0.01 + 0.003 * player_state.get("vision", player_state["skill"])
                 runners = [p["position"] for q, p in mates if p["role"] != "GK" and p["velocity"][0] * d > 0.4]
@@ -3659,10 +3713,10 @@ def think(game_state, player_state):
         return at(shoulder, cy) if what == "last line" else at(share_ * last_ + (1.0 - share_) * mid_, cy) if what == "between" else None
 
     # Time to think again? A new man on the ball, or a while has passed. A run is not given up for that.
-    running = MEM[26] in ("behind", "past him", "into the gap", "on", "come short") and tick < MEM[27]
+    running = MEM[26] in ("behind", "past him", "into the gap", "on", "come short", "third man") and tick < MEM[27]
     if man != MEM[8]:
         MEM[8] = man
-        if MEM[26] == "past him" and dist(pos, hub) > 22.0:
+        if MEM[26] == "past him" and dist(pos, hub) > 22.0 or MEM[26] == "third man":
             running = False     # the ball has gone elsewhere, and with it the reason for his run
         if not running:
             MEM[5] = min(MEM[5], tick + int(8.0 * luck * lapse) + (3 if asked is None else len(asked)))     # the nearest first
@@ -3858,11 +3912,24 @@ def think(game_state, player_state):
                         worth = 1.5 + 80.0 * max(0.0, value(spot) - value(pos)) - 0.15 * dist(spot, pos) - tired - 3.0 * (1.0 - fresh) - 5.0 * len([1 for z, o in men if z != q and dist(o, spot) < max(8.0, 0.8 * dist(pos, spot))]) - 2.5 * short_ * (adv(pos) < ba)
                         if stay + worth > could.get("into the gap", (-99.0, None))[0]:
                             could["into the gap"] = (stay + worth, spot)
+            gave = MEM[9] if cid is None else MEM[10]
+            if line != "CB" and T["forward"] > -0.05 and man in P and gave in P and gave != me_id and gave != man and P[gave]["team"] == team and 0.42 < adv(hub) < 0.9 and (cid is None and bv[0] * d > 0.2 or own_ball and tick - MEM[12] < 7) \
+                    and 5.0 < dist(pos, hub) < 20.0 and -0.17 < adv(pos) - adv(hub) < 0.0 and (pos[0] - P[gave]["position"][0]) * d > -12.0 \
+                    and scatter(MEM[12] * 7919 + idx * 104729 + 5) < trio * (0.025 * (player_state.get("teamwork", 13) + player_state.get("anticipation", player_state["skill"])) + 0.05):
+                # It is played to a team-mate with a man at his back. He cannot turn, but I see the goal: I come past him at full speed, and he only has
+                # to lay it into my way. I start while the ball is still on its way to him.
+                could_ = [(dist(p["position"], hub), q) for q, p in mates + [(me_id, player_state)] if q not in (man, gave) and p["role"] != "GK" and (shape or S)[int(q.split("_")[-1])][0] != "CB" and -0.17 < adv(p["position"]) - adv(hub) < 0.0]
+                at_him = [o for o in opps if o["role"] != "GK" and dist(o["position"], hub) < 5.5 and adv(o["position"]) > adv(hub) - 0.01]
+                out_ = 1.0 if pos[1] > hub[1] else -1.0
+                ways_ = [(min([dist(t, o) for o in foes] or [9.0]) - 0.15 * dist(pos, t), t) for t in [at(min(adv(hub) + 0.065, off - 0.005), hub[1] + out_ * k) for k in (5.0, 8.0, 11.0)]] if at_him and min(could_)[1] == me_id else []      # one comes, not three: who is nearest
+                if ways_ and max(ways_)[0] > 1.0 and adv(max(ways_)[1]) > adv(hub) + 0.02:
+                    t = max(ways_)[1]
+                    worth = 5.5 + 80.0 * max(0.0, value(t) - value(hub)) - 0.1 * dist(pos, t) - tired - 2.5 * short_ - 2.0 * (1.0 - fresh)
+                    worth -= 6.0 * len([1 for o, z in zip([x[1] for x in men], later) if min(dist(o, t), dist(z, t)) < 7.0])
+                    could["third man"] = (stay + worth, t)
             if tick < MEM[23] and (own_ball or cid is None) and adv(pos) < off + 0.01:      # at once, not when the other has it
                 # He has just played it: on, past his man, for the return pass.
-                ahead_x = min(off + (0.03 if ba > 0.7 else -0.01), adv(pos) + 0.16)
-                way = sorted([(-near_opp(at(ahead_x, pos[1] + k)) + 0.08 * abs(k) + 0.05 * abs(pos[1] + k - gy), k) for k in (-8.0, -4.0, 0.0, 4.0, 8.0)])[0][1]
-                could["on"] = (stay + 6.0 - tired - 1.5 * short_, at(ahead_x, pos[1] + way))
+                could["on"] = (stay + 11.0 - tired - 2.5 * short_, ROUND[0])
         # He does not see everything, and misjudges what he sees: the less, the better his eye without the ball.
         # He sticks to what he has begun, unless something is clearly better.
         best, bs, n = "place", stay + (2.0 if MEM[26] == "place" else 0.0), 0
@@ -3878,8 +3945,8 @@ def think(game_state, player_state):
                 best, bs = k, s
         MEM[26], MEM[28], MEM[29] = best, could[best][1], moves_with(best)
         MEM[5] = tick + 8 + int(8.0 * luck)      # how soon he looks around again
-        MEM[27] = tick + {"behind": RUN, "past him": 36, "into the gap": 26, "on": 20, "come short": 22}.get(best, 0)
-        if best in ("behind", "past him", "into the gap", "come short"):
+        MEM[27] = tick + {"behind": RUN, "past him": 36, "into the gap": 26, "on": 20, "come short": 22, "third man": 22}.get(best, 0)
+        if best in ("behind", "past him", "into the gap", "come short", "third man"):
             MEM[2] = MEM[27] + T["rest"] * (1.4 - 0.73 * eye) * (1.0 if line == "ST" else 0.8) * min(1.0, 0.1 + tempo)
         if best == "behind":
             MEM[3] = MEM[28][1]
@@ -3911,14 +3978,16 @@ def think(game_state, player_state):
             return go(at(off - 0.012, pos[1] + (7.0 if MEM[3] > pos[1] or MEM[3] == pos[1] and pos[1] < gy else -7.0)), 0.75)
         else:
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.1)
-    if does in ("past him", "into the gap", "on") and tick < MEM[27]:
+    if does == "on" and tick - PLAYED[0] > 7 and ROUND[1] in P and own_ball and dist(P[ROUND[1]]["position"], pos) < 2.2 and adv(P[ROUND[1]]["position"]) > adv(pos) + 0.008:
+        MEM[23] = MEM[27] = MEM[5] = 0      # his man has gone with him and is on the right side: no use, he stops and offers himself again
+    if does in ("past him", "into the gap", "on", "third man") and tick < MEM[27]:
         HASTE[0], PUSH[0] = 1.0, ALL
         if does == "past him" and adv(spot) < adv(hub) + 0.1:
             spot = at(min(adv(hub) + 0.16, off - 0.006), spot[1])       # the man with the ball moves on as well
         spot = (own_x + d * W * min(adv(spot), off + (0.03 if does == "on" else -0.006)), spot[1])
         if dist(pos, spot) > 1.5:
             # flat out while it can be played to him now; until the other lifts his head he only gets going
-            return go(spot, 0.8 if does == "into the gap" else 1.1 if does == "on" or head_up > 0.3 and dist(pos, hub) < 38.0 else 0.85)
+            return go(spot, 0.8 if does == "into the gap" else 1.1 if does in ("on", "third man") or head_up > 0.3 and dist(pos, hub) < 38.0 else 0.85)
         MEM[27] = MEM[5] = 0        # he is there
     m, late = dist(pos, spot), adv(spot) - adv(pos)
     if does in ("show", "come short") and m > 1.5:

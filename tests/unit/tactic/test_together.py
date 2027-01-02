@@ -1,64 +1,120 @@
-"""A side that defends as one: one goes, one covers, the others close the space; and whoever is near a lost ball holds it up."""
+"""Attacking is done with each other: one shows by his run what he wants, another understands it, and both know where the ball goes next (docs/thinking.md)."""
 import math
 
-from tests.unit.tactic.test_division import OURS, THEIRS, Side
+from src.foundation.action import Pass
+from tests.unit.tactic.test_division import Side
+
+# We attack the goal at x = 105. They stand in two lines; our number 7 has the ball in midfield.
+OURS = [(4, 34), (58, 8), (44, 26), (44, 42), (58, 60), (56, 26), (48, 34), (60, 42), (74, 8), (76, 34), (74, 60)]
+THEIRS = [(101, 34), (80, 54), (82, 40), (82, 28), (80, 14), (70, 54), (70, 24), (64.5, 42.5), (66, 12), (56, 30), (54, 48)]
 
 
-def y_of(side, *numbers):
-    return [side.P[f"team_a_{i}"]["position"][1] for i in numbers]
+class Attack(Side):
+    def __init__(self, ours=OURS, theirs=THEIRS, carrier=7, tactic="formation: 4-3-3", **men):
+        super().__init__(ours, theirs, 6, tactic)
+        for one in self.P.values():
+            one.update({"teamwork": 14, "anticipation": 14, "vision": 14, "decisions": 14, "off_ball": 14, "passing": 14, "sprint_energy": 100.0, **men})
+        for scope in self.scopes.values():
+            scope["MEM"][0], scope["MEM"][22], scope["MEM"][16] = True, self.tick - 200, -9999
+        self.give(f"team_a_{carrier}")
+
+    def give(self, carrier):
+        super().give(carrier)
+        self.state["ball"]["possession"] = carrier[:6]
+
+    def asks(self, i):
+        """What number `i` would do in this tick."""
+        self.state.update(tick=self.tick, my_player_id=f"team_a_{i}")
+        return self.scopes[f"team_a_{i}"]["decide"](self.state, {**self.player, **self.P[f"team_a_{i}"]}, [])
+
+    def passes(self, i, to, ticks=12, **also):
+        """The ball rolls from number `i` to number `to`, and everybody does what he wants."""
+        for one in self.P.values():
+            one["has_ball"] = False
+        (x, y), (x2, y2) = self.P[f"team_a_{i}"]["position"], self.P[f"team_a_{to}"]["position"]
+        step, path = ((x2 - x) / ticks, (y2 - y) / ticks), [(x + (x2 - x) * k / ticks, y + (y2 - y) * k / ticks, 0.1) for k in range(ticks + 1)]
+        for k in range(ticks):
+            self.state["ball"].update(carrier_id=None, possession=None, position=path[k][:2], height=0.1, velocity=step, path=path[k::2])
+            self.play(1, **also)
+        self.give(f"team_a_{to}")
+
+    def at(self, i):
+        return self.P[f"team_a_{i}"]["position"]
 
 
-def test_one_goes_one_covers_and_all_know_who():
-    """Their midfielder gets it on our left, in front of our midfield: a midfielder covers, and the line stays a line."""
-    side = Side(theirs=[*THEIRS[:6], (42, 16), (52, 24), (38, 61), (30, 34), (60, 6)], carrier=5)
-    side.play(20)
-    side.give("team_b_6")
-    side.play(25)
-    plans = side.plans()
-    assert all(plan == plans[0] for plan in plans)
-    assert list(plans[0].values()).count("cover") == 1
-    cover = side.P[next(q for q, job in plans[0].items() if job == "cover")]["position"]
-    assert cover[0] < 42 and math.dist(cover, (42, 16)) < 12
-    assert abs(side.P["team_a_1"]["position"][0] - side.P["team_a_2"]["position"][0]) < 3
+def _after_his_pass(their_man, tries=10, team="{}"):
+    """Number 7 has the ball and `their_man` is the nearest of them. How fast does he run forward, in metres a second, in the two seconds after each of his passes?"""
+    runs = []
+    for n in range(tries):
+        side = Attack(theirs=[*THEIRS[:7], their_man, *THEIRS[8:]], tactic=f"formation: 4-3-3\nteam: {team}")
+        side.tick += 37 * n
+        for scope in side.scopes.values():
+            scope["MEM"][22] = side.tick - 200
+        for _ in range(60):
+            act = side.asks(7)
+            side.tick += 1
+            if isinstance(act, Pass):
+                break
+        else:
+            continue
+        to = min((i for i in range(1, 11) if i != 7), key=lambda i: math.dist(side.at(i), act.target_pos))
+        side.passes(7, to, 9, frozen=(f"team_a_{to}",))
+        fastest = 0.0
+        for _ in range(10):
+            side.play(1, frozen=(f"team_a_{to}",))
+            fastest = max(fastest, 10.0 * side.P["team_a_7"]["velocity"][0])
+        runs.append(fastest)
+    return runs
 
 
-def test_the_full_back_does_not_leave_the_line_when_a_midfielder_can_go():
-    """Two of ours near the man on the ball, a midfielder and the full-back, whose own man waits behind him at the touchline."""
-    ours = [*OURS[:5], (31, 24), (33, 34), (34, 44), (62, 14), *OURS[9:]]
-    side = Side(ours=ours, theirs=[*THEIRS[:6], (30, 17.5), (52, 24), (38, 61), (30, 34), (26, 10)])
-    side.play(15)
-    man, ball = side.P["team_b_10"]["position"], side.P["team_b_6"]["position"]
-    assert math.dist(side.P["team_a_5"]["position"], ball) < 3.5
-    assert math.dist(side.P["team_a_1"]["position"], man) < 6.5 and math.dist(side.P["team_a_1"]["position"], ball) > 4
+def test_he_plays_the_wall_pass_round_a_man_and_does_not_run_after_every_pass():
+    """Tracking data of two real matches: one pass in ten or fifteen is followed by a sprint, and more often with a man in front of him than without."""
+    round_him, for_nothing = _after_his_pass((64.5, 42.5)), _after_his_pass((57.0, 44.5))
+    assert sum(v > 5.0 for v in round_him) >= 0.4 * len(round_him) > 2
+    assert len(for_nothing) > 4 and sum(v > 5.0 for v in for_nothing) <= 0.2 * len(for_nothing)
 
 
-def test_the_line_closes_up_behind_the_man_who_has_gone_out():
-    """Our midfield is up the pitch, so a centre-back goes to their striker: the others are a line of three behind him, without a hole."""
-    ours = [OURS[0], (24, 16), (23, 29), (23, 40), (24, 52), (48, 30), (44, 40), (46, 48), (60, 18), (60, 34), (60, 50)]
-    side = Side(ours=ours, theirs=[*THEIRS[:8], (44, 61), (33, 30), (44, 7)], carrier=5)
-    side.play(20)
-    side.give("team_b_9")
-    side.play(30)
-    assert side.P["team_a_2"]["position"][0] > 28, "he has gone to him"
-    assert min(abs(y - 30) for y in y_of(side, 1, 3, 4)) < 6, "somebody is in the place he has left"
+def test_a_side_of_short_quick_passes_plays_it_more_than_one_that_wants_the_ball_forward():
+    short, long = (sum(v > 5.0 for v in _after_his_pass((64.5, 42.5), 14, team)) for team in ("{passing: shorter, tempo: fast}", "{passing: much_more_direct}"))
+    assert short > long + 2
 
 
-def lost(tactic="formation: 4-3-3"):
-    """The ball has just been lost in their half, most of our men are up there."""
-    ours = [(8, 34), (52, 10), (44, 28), (44, 42), (52, 58), (60, 24), (56, 34), (60, 44), (82, 14), (80, 34), (82, 54)]
-    theirs = [(101, 34), (88, 58), (90, 40), (90, 26), (88, 10), (82, 48), (84, 34), (82, 20), (70, 62), (60, 34), (70, 6)]
-    side = Side(ours=ours, theirs=theirs, tactic=tactic)
-    for scope in side.scopes.values():
-        scope["MEM"][0] = True
-    side.P["team_a_9"]["position"] = (80.0, 34.0)
-    side.give("team_b_6")
-    return side
+def _returns_it(sees, tries=12):
+    """Number 4 has just got it from number 7, who runs past his man. How often does he play it into his run within a second?"""
+    found = 0
+    for n in range(tries):
+        side = Attack(theirs=[*THEIRS[:7], (62.0, 46.0), *THEIRS[8:]], carrier=4, teamwork=sees, anticipation=sees)
+        side.tick += 41 * n
+        side.P["team_a_7"].update(position=(65.0, 46.5), velocity=(0.7, 0.1))
+        scope = side.scopes["team_a_4"]
+        scope["MEM"][9], scope["MEM"][10], scope["MEM"][12], scope["MEM"][22] = "team_a_4", "team_a_7", side.tick, side.tick - 200
+        for _ in range(9):
+            act = side.asks(4)
+            if isinstance(act, Pass):
+                found += act.target_pos[0] > 65.0 and math.dist(act.target_pos, side.at(7)) < 14.0
+                break
+            x, y = side.at(7)
+            side.P["team_a_7"]["position"] = (x + 0.7, y + 0.1)
+            side.tick += 1
+    return found
 
 
-def test_who_is_near_the_lost_ball_holds_it_up():
-    """The man who won it runs: our nearest stays in his way for the first seconds, he does not let him past and run after him."""
-    side = lost()
-    for _ in range(4):
-        side.play(10, moving={"team_b_6": (-0.35, 0.0)})
-        him, me = side.P["team_b_6"]["position"], side.P["team_a_9"]["position"]
-        assert abs(me[1] - him[1]) < 1.5 and me[0] < him[0] + 2.0
+def test_who_reads_the_game_gives_it_back_in_time():
+    wise, dull = _returns_it(19), _returns_it(5)
+    assert wise >= 6 and wise > dull + 3
+
+
+def _third_man(carrier_marked=True):
+    """Number 3 plays it up to our striker, who has a man at his back. How many of ours run past him before he has it, and for a second after?"""
+    theirs = [*THEIRS[:2], (80.0, 34.5) if carrier_marked else (88.0, 40.0), *THEIRS[3:5], (62.0, 50.0), (66.0, 20.0), (58.0, 36.0), *THEIRS[8:]]
+    side = Attack([*OURS[:5], (64, 27), OURS[6], (64, 42), OURS[8], (77, 34), OURS[10]], theirs, 3, teamwork=18, anticipation=18, off_ball=17)
+    side.play(5, frozen=side.scopes)
+    side.passes(3, 9, 16, frozen=("team_a_9",))
+    side.play(8, frozen=("team_a_9",))
+    return [i for i in (5, 6, 7) if side.scopes[f"team_a_{i}"]["MEM"][26] == "third man"], [round(10.0 * side.P[f"team_a_{i}"]["velocity"][0], 1) for i in (5, 6, 7)]
+
+
+def test_a_third_man_comes_past_the_one_who_cannot_turn():
+    who, pace = _third_man()
+    assert len(who) == 1 and max(pace) > 5.0      # one, not three
+    assert not _third_man(False)[0]      # who is alone turns himself
