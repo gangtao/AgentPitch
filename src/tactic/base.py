@@ -1777,10 +1777,24 @@ def think(game_state, player_state):
             left = [x for x in left if x[0] != who]
         return at((row + 7.0) / W, gy + near * 3.0)
 
-    def keeper_place():
+    def soon_at():
+        """A loose ball near our goal: (in how many seconds, where) one of them can head or shoot it, or None. Seconds 0: it can be any moment.
+
+        The keeper does not look where the ball is now but where the next kick will come from: there he has to stand against, before it is made.
+        """
+        if max([z for x, y, z in path[:9]]) > 1.6:
+            for n, (x, y, z) in enumerate(path):
+                if n and z < 2.5 and path[n - 1][2] > z and adv((x, y)) < 0.17 and abs(y - gy) < 15.0:
+                    return (0.2 * n, (x, y)) if min([dist(o["position"], (x, y)) for o in opps] or [99.0]) < 1.5 + 1.2 * n else None
+            return None
+        k, spot = min([reach(o["position"], 0.1 * top(o)) for o in opps if o["role"] != "GK"] or [(99, bp)], key=lambda x: x[0])
+        ours_ = min([reach(p["position"], 0.1 * top(p))[0] for q, p in mates] or [99])
+        return (0.1 * k, spot) if k < ours_ + 3 and k < 15 and adv(spot) < 0.15 and abs(spot[1] - gy) < 13.0 else None
+
+    def keeper_place(bp=bp, ba=ba):
         """Where the keeper waits. What can the man on the ball do next: play somebody through, cross, or shoot?
 
-        The places are those of keepers in tracking data of real matches.
+        The places are those of keepers in tracking data of real matches. `bp`: where the ball is, or will be when it is played next.
         """
         if restart is not None and restart["type"] == "free_kick" and restart["team"] != team and dist(restart["spot"], (own_x, gy)) < 30.0 and abs(restart["spot"][1] - gy) < 16.0:
             # The wall has the near half of the goal. The other half is his, but no further over than he can still get back.
@@ -1840,6 +1854,9 @@ def think(game_state, player_state):
         hands = 1.17 * player_state["height_cm"] / 100.0 + 0.1 + 0.025 * player_state["jumping"]
         brave = 0.35 * (T["sweep"] - 1.0) + 0.02 * (player_state["save"] + player_state["jumping"] - 28.0)
         wrong_ = 0.03 * (20.0 - decisions) * (2.0 * dice(970) - 1.0)
+        # Somebody else may head it on its way, before it is where he could have it: then he would only meet an empty place, with his goal behind him.
+        before_ = [(0.2 * n, (x, y)) for n, (x, y, z) in enumerate(path) if z < 2.55 and adv((x, y)) < 0.2]
+        head_ = min([t for t, at_ in before_ for q, p in P.items() if p["role"] != "GK" and dist((p["position"][0] + 3.0 * p["velocity"][0], p["position"][1] + 3.0 * p["velocity"][1]), at_) - 0.8 < 5.5 * max(0.0, t - 0.25)] or [99.0])
         steps_ = [(n, k, path[n], path[n + 1]) for n in range(len(path) - 1) if min(path[n][2], path[n + 1][2]) < hands and max(path[n][2], path[n + 1][2]) > 1.3 for k in (0.0, 0.25, 0.5, 0.75)]
         for n, k, a_, b_ in steps_:
             x, y, z = [a_[i] + k * (b_[i] - a_[i]) for i in (0, 1, 2)]
@@ -1849,12 +1866,12 @@ def think(game_state, player_state):
             # His hands reach a metre; to get going takes him half a second, unless he runs already.
             way_ = max(0.0, dist(pos, (x, y)) - 0.8)
             mine = way_ / 5.4 + min(0.45, 0.45 * way_) * (0.3 if tick - CLAIM[0] < 3 else 1.0) + 0.1
-            if mine > when + 0.1:
+            if mine > when + 0.1 or head_ < when - (0.05 if tick - CLAIM[0] > 2 else 0.25):
                 continue
             theirs = min([max(0.0, dist((o["position"][0] + 3.0 * o["velocity"][0], o["position"][1] + 3.0 * o["velocity"][1]), (x, y)) - 0.7) / 6.0 for o in opps if o["role"] != "GK"] or [9.0])
             crowd_ = len([1 for q, p in P.items() if q != me_id and dist(p["position"], (x, y)) < 2.5])
             # Lower than a header it is a race; higher up it is his alone if he gets through.
-            sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.11 * crowd_ - 0.05 * max(0.0, abs(x - own_x) - 5.5) + brave + wrong_
+            sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.07 * crowd_ - 0.05 * max(0.0, abs(x - own_x) - 5.5) + brave + wrong_
             if sure > (0.2 if tick - CLAIM[0] > 2 else -0.15):       # once on his way he goes on, unless it is no longer his
                 CLAIM[0] = tick
                 return (x, y)
@@ -2074,6 +2091,14 @@ def think(game_state, player_state):
             mine = dist(pos, bp)
             if mine < near_opp(bp) - 0.5:
                 return meet()
+            # A loose ball in front of his goal: with a dive he has his hands on it a moment before or together with their man. Then he throws
+            # himself at it, and does not wait for the shot.
+            first_ = min([reach(o["position"], 0.1 * top(o))[0] for o in opps if o["role"] != "GK"] or [99])
+            for n, (x, y, z) in enumerate(path[:8]):
+                way_ = max(0.0, dist(pos, (x, y)) - 1.5)
+                if z < 1.0 and adv((x, y)) < 0.11 and way_ < 4.0 and way_ / 5.0 + (0.25 if way_ > 0.3 else 0.0) <= 0.2 * n + 0.05 and 2 * n <= first_ + 1 + 0.15 * (decisions - 13.0) + 2.0 * (T["sweep"] - 1.0):
+                    m = dist(pos, (x, y)) + 0.01
+                    return Move(dx=(x - pos[0]) / m, dy=(y - pos[1]) / m, speed=1.0) if m > 0.3 else Hold()
         if cid is None and kicker is None and ba < 0.35 and (ball["height"] >= 2.0 or max([z for x, y, z in path]) > 2.4):
             spot = comes_for_it()
             if spot is not None:
@@ -2092,6 +2117,18 @@ def think(game_state, player_state):
             if dist(pos, there) < 1.6 + 1.6 * max(0.0, away_ - 0.6) + 0.06 * (decisions - 13.0) + 0.5 * (T["sweep"] - 1.0):
                 m = dist(pos, there) + 0.01
                 return Move(dx=(there[0] - pos[0]) / m, dy=(there[1] - pos[1]) / m, speed=1.0)
+        next_ = soon_at() if cid is None and kicker is None and ba < 0.3 else None
+        if next_ is not None:
+            # He goes along with the ball while it is in the air or runs loose, and stands still, arms out, when it is headed or shot.
+            t = GOAL[0] = keeper_place(next_[1], adv(next_[1]))
+            deep_ = dist(next_[1], (own_x, gy)) + 0.1
+            if not [1 for q, p in mates if p["role"] != "GK" and dist(p["position"], next_[1]) < 1.2] and abs(next_[1][1] - gy) < 9.0:
+                # Nobody of ours will be in the way: as near as he gets in time, the goal is smaller from there.
+                out_ = min(0.4 * deep_, max(1.2, dist(pos, (own_x, gy)) + 5.0 * max(0.0, next_[0] - 0.5)), 5.0)
+                if out_ > dist(t, (own_x, gy)):
+                    t = (own_x + (next_[1][0] - own_x) / deep_ * out_, gy + (next_[1][1] - gy) / deep_ * out_)
+            m = dist(pos, t)
+            return Hold() if m < 0.35 or next_[0] < 0.25 else go(t, min(1.0, max(0.35, m / max(0.2, next_[0] - 0.2) / top(player_state))))
         t = GOAL[0] = keeper_place()
         # no small steps all the time: he moves when he is well off his spot, in front of a shot sooner than otherwise
         far = dist(pos, t)
