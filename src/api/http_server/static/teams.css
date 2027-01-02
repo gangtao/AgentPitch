@@ -1,0 +1,209 @@
+/* The pages of Design → Teams: packs, clubs, players, comparison (team-pages.js, team-pitch.js, config-teams.js).
+   Buttons, fields, tabs, lists and badges come from design-system.css, the forms from config-shell.css and tactic-form.css. */
+
+/* ── The line above every page ──────────────────────────────────── */
+.config-tab-body:has(> .team-bar) { display: block; }
+.team-bar { position: sticky; top: 0; z-index: 20; gap: 14px 24px; }
+.team-bar .bc { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.team-bar .bc > * { flex: none; }
+.team-bar .bc > :last-child { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.team-bar .teams-actions { flex: 1; }
+.team-find { position: relative; flex: 0 1 260px; }
+.team-find .ipt { font-size: 14px; }
+.team-find .ipt::-webkit-search-cancel-button { display: none; }
+.team-hits { position: absolute; right: 0; top: calc(100% + 6px); width: 400px; max-width: calc(100vw - 28px); max-height: 60vh; overflow: auto; background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.team-hits a { display: grid; grid-template-columns: 10px minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 12px; padding: 9px 14px; color: var(--ink); font-size: 14px; text-decoration: none; }
+.team-hits a.on, .team-hits a:hover { background: var(--panel-3); }
+.team-hits b, .team-hits span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-hits b { font-weight: 600; }
+.team-hits span { color: var(--ink-dim); font-size: 13px; text-align: right; }
+.team-hits p { margin: 0; padding: 12px 14px; color: var(--ink-dim); font-size: 14px; }
+.team-links { display: flex; gap: 20px; font-size: 14px; white-space: nowrap; }
+.team-links a { color: var(--ink-dim); text-decoration: none; }
+.team-links a:hover { color: var(--ink); }
+.team-links b { color: var(--a); font-weight: 600; }
+
+/* ── What all pages share ───────────────────────────────────────── */
+.team-page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 26px 24px 56px; }
+.team-page a:focus-visible, .team-bar a:focus-visible, .team-page th button:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+.team-page h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; }
+.team-page h2 { margin: 0 0 8px; font-size: 17px; line-height: 1.3; font-weight: 700; }
+.team-page h3 { margin: 20px 0 2px; font-size: 13px; font-weight: 500; color: var(--ink-dim); }
+.team-page section { margin-top: 32px; }
+.team-page small { font-size: 13px; color: var(--ink-dim); font-weight: 400; }
+.team-page .num { font-variant-numeric: tabular-nums; }
+.team-title { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 18px; }
+.team-meta { margin: 6px 0 0; color: var(--ink-dim); font-size: 14px; line-height: 1.5; }
+.team-lead { max-width: 36em; margin: 0 0 10px; font-size: 18px; line-height: 1.5; }
+.team-note { margin: 14px 0 0; color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+.team-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin: 18px 0; }
+.team-row .team-note { margin: 0; }
+.team-row .sel { width: auto; }
+.team-seg button, .team-seg a { padding: 7px 14px; font-size: 13px; }
+.team-seg a { color: var(--ink-dim); text-decoration: none; border-right: 1px solid var(--line); }
+.team-seg a:last-child { border-right: 0; }
+.team-seg a.on { color: var(--a-ink); background: var(--a); }
+:is(.btn-quiet, .club-buttons .btn-danger):not(:hover, :focus-visible) { border-color: transparent; background: none; color: var(--ink-dimer); }
+.list-note { padding: 0 24px 16px; margin: 0; }
+.pack-shirts { display: inline-flex; gap: 3px; margin-left: 16px; vertical-align: -2px; }
+.pack-shirts .kit { height: 14px; }
+
+/* ── Tables ─────────────────────────────────────────────────────── */
+.team-table { overflow-x: auto; }
+.team-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.team-table th, .team-table td { padding: 10px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.team-table th { padding-top: 6px; padding-bottom: 8px; color: var(--ink-dim); font-size: 13px; font-weight: 400; }
+.team-table th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.team-table th button:hover, .team-table th[aria-sort] button { color: var(--ink); }
+.team-table .text { text-align: left; }
+.team-table :is(th, td):first-child { position: sticky; left: 0; padding-left: 0; background: var(--bg); }
+.team-table tbody tr[data-go] { cursor: pointer; }
+.team-table tbody tr[data-go]:hover td { background: var(--panel); }
+.team-table td a { color: inherit; text-decoration: none; }
+.team-table .kit { display: inline-block; height: 16px; margin-right: 10px; vertical-align: -3px; }
+.team-table .group td { padding-top: 22px; color: var(--ink-dim); font-size: 13px; text-align: left; }
+.team-table b { font-weight: 600; }
+.team-table [class*=grade-] { color: var(--grade); }
+.team-table .usual { color: var(--ink-dimer); }
+.team-table .badge { margin-left: 8px; }
+.no { display: inline-block; width: 30px; color: var(--ink-dimer); font-style: normal; font-variant-numeric: tabular-nums; }
+
+/* ── A club: the pitch on the left, its pages on the right ──────── */
+.club-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.club-shirt { flex: none; width: 44px; height: 41px; }
+.club-shirt path:first-child { stroke: rgba(255, 255, 255, 0.25); }
+.club-step { display: flex; gap: 2px; }
+.club-step a { display: grid; place-items: center; width: 34px; height: 34px; color: var(--ink-dim); font-size: 20px; text-decoration: none; }
+.club-step a:hover { background: var(--panel-2); color: var(--ink); }
+.club-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.club-buttons .btn { padding: 8px 14px; font-size: 13px; }
+.club-state { color: var(--ink-dim); font-size: 13px; }
+.club-state.is-dirty { color: var(--warn); }
+.club-state.is-dirty::before { content: "● "; }
+.club-changed { margin: 12px 0 0; padding: 8px 14px; border-left: 3px solid var(--warn); background: var(--panel); color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+.club { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); align-items: start; gap: 36px; margin-top: 20px; }
+.club-left { position: sticky; top: 76px; }
+.club-pitch { display: block; width: 100%; max-height: calc(100vh - 290px); user-select: none; }
+.is-editing .club-pitch { max-height: calc(100vh - 460px); min-height: 360px; }
+.club-pitch .grass { fill: #1c3a2a; }
+.club-pitch .mown { fill: #1f402e; }
+.club-pitch .lines { fill: none; stroke: #e8edf1; stroke-opacity: 0.3; stroke-width: 1.5; }
+.club-pitch text { text-anchor: middle; font-family: var(--font-disp); }
+.club-pitch .man { cursor: pointer; outline: none; }
+.club-pitch .man path { stroke: rgba(0, 0, 0, 0.4); stroke-width: 1.5; }
+.club-pitch .no { font-size: 15px; font-weight: 700; }
+.club-pitch .name { fill: #fff; font-size: 14px; font-weight: 600; paint-order: stroke; stroke: #1c3a2a; stroke-width: 3px; }
+.club-pitch .more { fill: #c9d3cd; font-size: 12px; paint-order: stroke; stroke: #1c3a2a; stroke-width: 3px; }
+.club-pitch .ring { fill: none; stroke: #fff; stroke-width: 2; opacity: 0; }
+.club-pitch .man:is(:hover, :focus-visible, .on, .over) .ring { opacity: 1; }
+.club-pitch .man.over .ring, .club-pitch .man.held .ring { stroke: var(--a); stroke-width: 3; opacity: 1; }
+.club-pitch.picked .man:not(.on, :hover, :focus-visible) { opacity: 0.6; }
+.club-pitch.editing .man, .bench-man { cursor: grab; touch-action: none; }
+.club-bench { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bench-man { display: flex; align-items: baseline; gap: 6px; padding: 6px 9px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.2; user-select: none; }
+.bench-man b { color: var(--ink-dim); font-weight: 600; }
+.bench-man span { color: var(--ink-dimer); font-size: 12px; }
+.bench-man:hover, .bench-man.on { border-color: var(--ink-dim); }
+.bench-man:is(.over, .held), .bench-man:focus-visible { outline: none; border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
+.man-ghost { position: fixed; left: 0; top: 0; z-index: 100; padding: 6px 10px; background: var(--a); color: var(--a-ink); font-size: 13px; font-weight: 600; pointer-events: none; }
+.club-say { margin: 10px 0 0; color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+.club-say.warn { margin-top: 4px; color: var(--warn); }
+.club-say.warn:empty { display: none; }
+.club-tabs { margin-bottom: 24px; }
+.club-tabs .tab { flex: none; padding: 8px 20px 12px; font-size: 14px; text-decoration: none; }
+.club-right { min-width: 0; }
+.team-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; }
+.team-trait { display: flex; justify-content: space-between; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.team-trait b { font-weight: 500; }
+.up { color: var(--ok); }
+.down { color: #f0937c; }
+.team-face { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 14px; text-decoration: none; }
+.team-face:hover { background: var(--panel); }
+.team-face b { font-weight: 600; }
+.team-face small { margin-left: 6px; }
+.team-page h2:has(.btn-link) { display: flow-root; }
+.team-page h2 .btn-link { float: right; font-size: 13px; font-weight: 400; }
+.team-page dl { margin: 0; }
+.team-rule { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 20px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+.team-rule[data-go] { cursor: pointer; }
+.team-rule[data-go]:hover { background: var(--panel); }
+.team-rule dt { color: var(--ink-dim); }
+.team-rule dd { margin: 0; }
+.team-rule b { font-weight: 600; }
+.team-rule a { color: inherit; text-decoration: none; }
+.team-rule small { display: block; }
+
+/* ── A player ───────────────────────────────────────────────────── */
+.player-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.player-title h2 { margin: 0; font-size: 26px; }
+.player-title h2 small { margin-left: 8px; font-size: 15px; }
+.player-overall { font-size: 40px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.player-job { max-width: 38em; margin-top: 18px; padding-left: 14px; border-left: 3px solid var(--a); font-size: 15px; line-height: 1.5; }
+.player-job p { margin: 2px 0 0; color: var(--ink-dim); }
+.team-note.tick::before { content: ""; display: inline-block; width: 2px; height: 12px; margin-right: 8px; background: var(--a); vertical-align: -2px; }
+.team-bars { columns: 2; column-gap: 40px; }
+.team-bars .tc { margin: 0 0 24px; break-inside: avoid; }
+.player-swap { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-dim); }
+.player-swap .sel { max-width: 250px; }
+
+/* ── Charts (charts.js) ─────────────────────────────────────────── */
+.tc { --tc-size: 14px; --tc-label: 94px; --tc-bg: var(--bg); --tc-ink: var(--ink); --tc-soft: var(--ink-dim); --tc-line: var(--line); --tc-wash: var(--line); --tc-mark: var(--a); }
+.tc-steps h3, .tc-bars h3 { margin-top: 0; }
+.team-page h2 + .tc-steps { margin-top: 16px; }
+.tc a { color: inherit; text-decoration: none; }
+.tc thead .btn-link { color: var(--a); text-align: left; }
+
+/* ── Comparison ─────────────────────────────────────────────────── */
+.compare-clubs .sel { flex: 0 1 260px; }
+
+/* ── Forms in the place of a page ───────────────────────────────── */
+.club-right .team-fields { grid-template-columns: 1fr 1fr; }
+.squad.only-list, .squad.only-player { display: block; }
+.squad.only-list .squad-player, .squad.only-player .squad-list { display: none; }
+.squad.only-list .squad-list { border: 0; }
+.squad.only-list .squad-scroll { max-height: none; }
+.squad.only-list .squad-row { height: 36px; font-size: 14px; }
+.squad.only-player { border: 0; background: none; }
+.squad.only-player .squad-player { position: static; padding: 0; }
+.squad.only-player .player-shirt { display: none; }
+.squad .player-group { margin: 0; }
+.squad .player-group h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.club-right .team-tactics .team-field { flex: 1 0 100%; }
+.tactic-form.is-bare { display: block; }
+.is-bare .tactic-side, .is-bare .tactic-settings { overflow: visible; padding: 0; border: 0; }
+.is-bare .tactic-settings { padding-top: 22px; }
+.is-bare .tactic-setting { grid-template-columns: minmax(0, 1fr); }
+.is-bare .tactic-settings h3 { margin-top: 0; color: var(--ink); font-size: 18px; font-weight: 700; }
+
+.phone-only { display: none; }
+@media (max-width: 1080px) {
+  .club { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 28px; }
+  .team-bars { columns: 1; }
+}
+@media (max-width: 760px) {
+  .team-bar { flex-wrap: wrap; height: auto; padding: 10px 14px; position: static; }
+  .team-bar > .bc, .team-bar > .teams-actions { flex: 1 0 100%; }
+  .team-find { flex: 1; }
+  .team-hits { right: auto; left: 0; }
+  .team-page { padding: 18px 14px 40px; }
+  .team-page h1 { font-size: 24px; }
+  .club { display: block; }
+  .club-left { position: static; }
+  .club-pitch, .is-editing .club-pitch { max-height: none; }
+  .club-right { min-height: 100vh; margin-top: 22px; }
+  .club-tabs .tab { flex: 1; padding: 10px 8px 12px; }
+  .club-buttons { width: 100%; margin: 0; }
+  .team-pair { grid-template-columns: 1fr; }
+  .team-rule { grid-template-columns: 1fr; }
+  .wide-only { display: none; }
+  .phone-only { display: inline; }
+  .compare-clubs span { display: none; }
+  .compare-clubs .sel { flex: 1 0 100%; }
+  #teams-list-body .list-group, .list-note { padding-left: 14px; padding-right: 14px; }
+  .team-title > .btn-quiet { margin-left: -10px; }
+  .team-table th, .team-table td { padding-left: 7px; padding-right: 7px; }
+  .list-row:has(.pack-shirts), .list-row[data-slug] { flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; }
+  .list-row:has(.pack-shirts) .list-row-content, .list-row[data-slug] .list-row-content { flex: 1 0 100%; }
+  .list-row:has(.pack-shirts) .list-row-line-2, .list-row[data-slug] .list-row-line-2 { white-space: normal; line-height: 1.5; }
+  .pack-shirts { display: flex; margin: 8px 0 0; }
+}

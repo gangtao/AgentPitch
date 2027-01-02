@@ -346,7 +346,7 @@ window.Motion3D = (function () {
       // The upper arm swings away from a place in front of him, the furthest from where no arm gets to, and the forearm away from the upper arm, neither turns about itself.
       const upper = points(arm.up - bend * 0.3, out_ * s), below = turned(yaw(-s * (arm.across || 0)), points(arm.up + arm.elbow - bend * 0.3, fore * s));
       const swung = mul(swing(points(0.75, 0.4 * s), upper), hanging(0.75, 0.4 * s));
-      set("arm" + side, from("chest", [0, s * (SHOULDER + (pose.broad || 0)), REST["arm" + side][2]]), mul(round, swung));
+      set("arm" + side, from("chest", [arm.draw || 0, s * (SHOULDER + (pose.broad || 0)), REST["arm" + side][2] + (arm.raise || 0)]), mul(round, swung));
       set("fore" + side, from("arm" + side, REST["fore" + side]), mul(round, mul(swing(upper, below), swung)));
       set("hand" + side, from("fore" + side, REST["hand" + side]), mul(turn["fore" + side], forward(-0.12)));
     });
@@ -591,6 +591,7 @@ window.Motion3D = (function () {
     folded: { up: 0.56, out: 0.20, elbow: 1.18, fore: -0.99, across: 1.76 },
     brow: { up: 1.46, out: 0.17, elbow: 1.77, fore: 0.65, across: 0.52 }, sleeve: { up: 0.91, out: -0.30, elbow: 2.0, fore: 1.40, across: 0.65 }, neck: { up: 1.75, out: 0.95, elbow: 2.05, fore: 0.30, across: 0.45 },
   };
+  const RESTS = { up: 0.22, out: 0.26, elbow: -0.20 };
   const ON_KNEES = { up: 0.12, out: -0.05, elbow: 0.05, fore: 0, across: 0 };
   const ON_HIPS = { up: -0.35, out: 0.72, elbow: 0.95, fore: -0.80, across: 0 };
 
@@ -629,7 +630,7 @@ window.Motion3D = (function () {
     const drawn = clamp(0.75 * about() + ({ GK: 0.2, DEF: 0.2, MID: -0.15 }[role] || 0), -1, 1), heavy = BUILDS[build] ?? drawn;
     const made = { tall, heavy, broad: 0.004 + 0.009 * clamp(0.6 * heavy + 0.6 * about(), -1, 1),
                    // Short men take shorter and quicker steps, and everybody has his own.
-                   step: clamp(1 + 0.5 * (tall / BODY - 1) + 0.075 * about(), 0.87, 1.13), arms: about(), lean: 0.035 * about(), nod: 0.07 * about(), toes: 0.09 * about(),
+                   step: clamp(1 + 0.5 * (tall / BODY - 1) + 0.075 * about(), 0.87, 1.13), arms: about(), lean: 0.045 * about(), nod: 0.09 * about(), toes: 0.09 * about(),
                    bounce: 1 + 0.35 * about(), phase: even(), own: 40 * even(),
                    skin: SKINS[skin], hair: HAIRS[Math.floor(even() * (skin > 2 ? 3 : HAIRS.length))], long: Math.floor(even() * 5), beard: [0, 0.5, 0.12, 0, 0.65, 0.22, 0][Math.floor(even() * 7)] };
     // Heavy men carry their arms further out and roll more, light ones pick up their heels.
@@ -690,7 +691,7 @@ window.Motion3D = (function () {
     // Whole strides of steady movement, from one landing of the left foot to the next, for walking and running ahead, backwards and
     // to the right, each for a speed.
     const cycles = { ahead: [], back: [], side: [] }, many = from.rows;
-    for (const c of from.cycles) { cycles[c.way].push({ ...c, air: c.on.map((on) => swinging(on, true, 0)), rows: all.subarray(start, start + many * wide) }); start += many * wide; }
+    for (const c of from.cycles) { cycles[c.way].push({ mean: null, ...c, air: c.on.map((on) => swinging(on, true, 0)), rows: all.subarray(start, start + many * wide) }); start += many * wide; }
     // Row at phase `p` of a stride.
     function turn_(cycle, p, mirror, out, w) {
       const q = p + (mirror ? 0.5 : 0), t = (q - Math.floor(q)) * many, i = Math.floor(t), f = t - i, r = cycle.rows, order = plan[mirror ? 1 : 0];
@@ -725,7 +726,9 @@ window.Motion3D = (function () {
       for (const [c, w] of among(Math.min(speed, RUNS[0]), way)) sum += w * c.long * longer(speed, c);
       return Math.max(0.3, runs ? mix(sum, stride(speed, way), runs) : sum);
     }
-    return { changes: clips.filter((c) => !c.act), shots: clips.filter((c) => c.act === "shot"), among, turn: turn_, down, air, airs, long, longer, RUNS, row, stands, faces, wide: TRUNKS.length + 2 * (LEGS.length + ARMS_.length), legs: TRUNKS.length, arms: TRUNKS.length + 2 * LEGS.length };
+    // The middle of what the arms do in a stride.
+    for (const way in cycles) for (const c of cycles[way]) c.mean = [false, true].map((mirror) => { const sum = new Float64Array(TRUNKS.length + 2 * (LEGS.length + ARMS_.length)); for (let i = 0; i < 16; i++) turn_(c, i / 16, mirror, sum, 1 / 16); return sum; });
+    return { changes: clips.filter((c) => !c.act), shots: clips.filter((c) => c.act === "shot"), among, turn: turn_, calm: cycles.ahead[1], down, air, airs, long, longer, RUNS, row, stands, faces, wide: TRUNKS.length + 2 * (LEGS.length + ARMS_.length), legs: TRUNKS.length, arms: TRUNKS.length + 2 * LEGS.length };
   }
 
   // ── Recording → poses ────────────────────────────────────────────
@@ -784,6 +787,7 @@ window.Motion3D = (function () {
 
     // The touches of whoever runs with a real ball: where it changes its way while he has it. And where he has to be for each of
     // them, for a kick and for a first touch, away from where he is recorded: the body comes to the ball, not the ball to him.
+    const shoots_ = (a) => a.kind === "kick" && a.aim && ["laces", "loft", "cross"].includes(a.style);
     function touches(ticks) {
       const lean = (pid, tick, x, y) => { const far = hypot(x, y), k = Math.min(1, 0.45 / Math.max(far, 0.01)); (leans[pid] = leans[pid] || []).push([tick, x * k, y * k]); };
       const place = (i, pid) => ((ticks[clamp(i, 0, ticks.length - 1)] || {}).player_positions || {})[pid];
@@ -810,7 +814,7 @@ window.Motion3D = (function () {
         const v = [0, 1].map((k) => (t.ball_position[k] - a.ball_position[k]) * rate), w = [0, 1].map((k) => (b.ball_position[k] - t.ball_position[k]) * rate), fast = hypot(...v), slow = fast > 0.05 ? Math.max(0, 1 - 0.08 / fast) : 0;
         // What it does by itself, which is to roll on a little slower, is no touch. At a walk he shoves it along all the time.
         const push = [w[0] - v[0] * slow, w[1] - v[1] * slow];
-        if (hypot(...push) < (fast > 1.2 ? 0.2 : 0.45) || hypot(...push) > 9 || (acts[o.who] || []).some((x) => ["kick", "touch", "header", "lunge", "slide", "bar", "dive", "block", "hurl", "throw"].includes(x.kind) && Math.abs(x.tick - t.tick) < 1.6)
+        if (hypot(...push) < (fast > 1.2 ? 0.2 : 0.45) || hypot(...push) > 9 || (acts[o.who] || []).some((x) => ["kick", "touch", "header", "lunge", "slide", "bar", "dive", "block", "hurl", "throw"].includes(x.kind) && Math.abs(x.tick - t.tick) < 1.6 || (x.tick > t.tick && x.tick < t.tick + 2.6 && x.goal && shoots_(x)))
           || holds.some((h) => h.pid === o.who && t.tick >= h.from && t.tick <= h.until)) continue;
         const run = stands(i, o.who, t.ball_position, [0.15, 0.72], 0.26);
         if (!run) continue;
@@ -1295,6 +1299,9 @@ window.Motion3D = (function () {
         if (l.length) near[pid] = l;
       }
       around = { from, to, thrower: real ? throws.find((t) => t.tick > from && t.from - 6 < to) : null, of: acts, many: count, acts: near, taps: cut(taps, (a) => a.tick, from, to), leans: cut(leans, (a) => a[0], from, to), spent: [around.to === from && around.many === count && around.of === acts ? around.spent[1] : spent(from), spent(to)] };
+      around.kicks = [];
+      for (const pid in around.acts) for (const a of around.acts[pid]) if (a.kind === "kick" && a.tick > from - 8 && a.tick < to) around.kicks.push({ tick: a.tick, pid });
+      around.kicks.sort((a, b) => a.tick - b.tick);
       // Everybody's contacts with the ball in these two seconds, all that most pictures need to know: mostly there are none.
       around.mets = {};
       if (real) for (const all of [around.acts, around.taps]) for (const pid in all) for (const a of all[pid]) if (a.met && a.tick > from - 6 && a.tick < to + 6) (around.mets[pid] = around.mets[pid] || []).push(a);
@@ -1575,9 +1582,24 @@ window.Motion3D = (function () {
 
     // Every few seconds he looks over his shoulder for half a second: which side first, or 0. Not when the ball comes to
     // him or he has a man to watch, and rarely at full speed.
+    // How much a man without the ball turns to it as he walks or jogs: for some seconds most of the way, then again he just goes.
+    function attends(own, now) {
+      const n = Math.floor(now / (6 * rate) + 7 * own), dice = luck(own, n + 0.19);
+      return dice < 0.3 ? 0 : 0.4 + 0.6 * luck(own, n + 0.43);
+    }
+    // Somebody has played the ball: his head is up at once, he gets a little lower, and then he goes. Each needs his own time for it.
+    function alerted(pid, now, own, away) {
+      if (!around.kicks || away > 32 || official(pid)) return 0;
+      let last = null;
+      for (const k of around.kicks) if (k.tick <= now && k.pid !== pid) last = k;
+      return last ? curve([[0, 0], [1.4, 1], [2.8, 0.5], [5, 0]], now - last.tick - 2.5 * luck(own, 3)) * clamp((32 - away) / 12, 0, 1) : 0;
+    }
     function glances(pid, now, own, away, speed, act) {
       if (act || official(pid) || away < 7 || speed > 6.5) return 0;
-      const long = 4.5 * rate, n = Math.floor(now / long + own), at = (now / long + own - n) * long - luck(own, n) * 0.75 * long;
+      // Before the ball comes to him he looks over his shoulder once more.
+      const comes = (around.acts[pid] || NONE).find((a) => a.kind === "touch" && a.tick - now > 9 && a.tick - now < 16);
+      if (comes) return luck(own, comes.tick) < 0.5 ? -1 : 1;
+      const long = (away < 35 ? 3.8 : 4.5) * rate, n = Math.floor(now / long + own), at = (now / long + own - n) * long - luck(own, n) * 0.75 * long;
       return at > 0 && at < 6 && (away < 40 || n % 2) ? (luck(own, n + 0.5) < 0.5 ? -1 : 1) : 0;
     }
 
@@ -1614,16 +1636,17 @@ window.Motion3D = (function () {
       const long = (11 + 9 * luck(own, 8)) * rate, n = Math.floor(now / long + own), at = (now / long + own - n) * long;
       if (!st.manner || st.manner.n !== n || st.jumped) {
         const likes = ["hips", "belt", "hem", "back", "hips", "folded", "belt"], one = Math.floor(luck(own, 9) * likes.length), two = (one + 1 + Math.floor(luck(own, 10) * 4)) % likes.length, dice = luck(own, n + 0.31);
-        const often = (0.22 + 0.30 * luck(own, 11)) * clamp((away - 10) / 18, 0.4, 1) + (calm ? 0.2 : 0), hands = dice < 0.62 * often ? likes[one] : dice < often ? likes[two] : null;
+        const often = (0.26 + 0.40 * luck(own, 11)) * clamp((away - 10) / 18, 0.4, 1) + (calm ? 0.2 : 0), hands = dice < 0.62 * often ? likes[one] : dice < often ? likes[two] : null;
         // Some rest one hand only.
-        const only = (hands === "hips" || hands === "belt") && luck(own, n + 0.47) < 0.35 ? (luck(own, 12) < 0.5 ? 0 : 1) : -1;
+        const only = (hands === "hips" || hands === "belt") && luck(own, n + 0.47) < 0.45 ? (luck(own, 12) < 0.5 ? 0 : 1) : -1;
         st.manner = { n, hands, only, does: luck(own, n + 0.83) < 0.28 ? ["brow", "sleeve", "neck"][Math.floor(luck(own, n + 0.59) * 3)] : null, with: luck(own, n + 0.71) < 0.7 ? 1 : 0, from: at > 8 ? 99 * rate : (0.25 + 0.4 * luck(own, n + 0.13)) * long,
                       down: luck(own, n + 0.91) < 0.25 ? 1 : 0 };
       }
       const { hands, only, does, from } = st.manner, w = slow * ease((at - 2) / 7) * ease((long - at) / 7);
       if (hands) {
         const k = w * (hands === "folded" || hands === "back" ? still : 1), way = HANDS[hands];
-        if (k > 0.001) for (const i of [0, 1]) if (only < 0 || only === i) for (const key in way) arms[i][key] = mix(arms[i][key], way[key], k);
+        // His hands lie there as they come, not at the same place as everybody's.
+        if (k > 0.001) for (const i of [0, 1]) if (only < 0 || only === i) for (const key in way) arms[i][key] = mix(arms[i][key], way[key] + (RESTS[key] || 0) * (luck(own, 31 + i) - 0.5), k);
       }
       if (does) {
         const k = slow * curve([[0, 0], [5, 1], [12, 1], [18, 0]], at - from), way = HANDS[does], i = st.manner.with;
@@ -1702,8 +1725,9 @@ window.Motion3D = (function () {
       let st = state[pid];
       // At a walk he may turn towards the ball, the faster he goes the less: hips go where he runs, and only shoulders
       // and head turn. Who watches the ball goes backwards, others only a few slow steps.
-      const gap = angle(moving, looking), soon = Math.max(speed, hypot(...m.will)), free = watches ? 3.2 - 2.4 * ease((speed - 1.4) / 1.8) : 3.2 - 2.9 * ease((soon - 0.3) / 0.9);
-      let back = Math.abs(gap) > (st && st.back ? 1.7 : 2.1) && (watches ? speed : soon) < (steps ? 2.6 : watches ? 3.6 : theirs ? 1.7 : 1.1) + (st && st.back ? 0.4 : 0);
+      const gap = angle(moving, looking), soon = Math.max(speed, hypot(...m.will)), minds = official(pid) || goalie ? 0 : attends(own, now) * clamp((60 - away) / 15, 0.3, 1);
+      const free = watches ? 3.2 - 2.4 * ease((speed - 1.4) / 1.8) : Math.max(3.2 - 2.9 * ease((soon - 0.3) / 0.9), 0.3 + 2.4 * minds * (1 - ease((soon - 1) / 2)));
+      let back = Math.abs(gap) > (st && st.back ? 1.7 : 2.1) && (watches ? speed : soon) < (steps ? 2.6 : watches ? 3.6 : theirs ? 1.7 + 1.1 * minds : 1.1 + 0.9 * minds) + (st && st.back ? 0.4 : 0);
       // Not to and fro: what he has begun he keeps up for a moment.
       if (st && back !== st.back && (watches ? speed : soon) < 3.6) { if (now > st.backs && now < st.backs + 8) back = st.back; else st.backs = now; }
       let want = back ? moving + Math.PI + clamp(angle(moving + Math.PI, looking), -0.6, 0.6) : moving + clamp(gap, -free, free);
@@ -1719,7 +1743,7 @@ window.Motion3D = (function () {
       // Standing he looks round before he turns his feet.
       if (speed < 0.35 && faces <= 0.4) {
         // Far away nobody stands square to the ball: each at his own angle, and he looks round to it.
-        const his = looking + (official(pid) || goalie ? 0 : 0.75 * Math.sin(own * 7) * clamp((away - 12) / 8, 0, 1));
+        const his = looking + (official(pid) || goalie ? 0 : (theirs ? 0.95 : 0.8) * Math.sin(own * 7) * clamp((away - (theirs ? 8 : 12)) / 8, 0, 1));
         want = st && Math.abs(angle(st.heading, his)) < (st.turning > 0.3 ? 0.15 : 0.6) ? st.heading : his;
       }
       // About to set off he turns that way first.
@@ -1777,7 +1801,9 @@ window.Motion3D = (function () {
         st.touch += (touching - st.touch) * soft(1.5); st.breath += (1.7 + 2.6 * tired) * passed / rate;
         // To stop he takes several short steps.
         st.brake += (clamp(-(st.ax * Math.cos(moving) + st.ay * Math.sin(moving)) / 6 - 0.15, 0, 1) * clamp((speed - 0.6) / 1.5, 0, 1) - st.brake) * soft(1);
-        st.low += (Math.max(faces * clamp((4.4 - speed) / 1, 0, 1) * clamp((11 - away) / 4, 0.35, 1), atFeet && shields ? 0.8 * touching * clamp((3 - speed) / 1.5, 0, 1) : 0) - st.low) * soft(2.5);
+        // The nearer the ball, the more he is on his guard, every man in his own measure.
+        const guard = theirs && !goalie && !official(pid) ? (0.45 + 0.4 * luck(own, 2)) * clamp((30 - away) / 12, 0, 1) * clamp((3.2 - speed) / 1.2, 0, 1) : 0;
+        st.low += (Math.max(guard, faces * clamp((4.4 - speed) / 1, 0, 1) * clamp((11 - away) / 4, 0.35, 1), atFeet && shields ? 0.8 * touching * clamp((3 - speed) / 1.5, 0, 1) : 0) - st.low) * soft(2.5);
         st.set += ((goalie && watches ? clamp((30 - away) / 9, 0, 1) * clamp((4 - speed) / 2, 0, 1) : 0) - st.set) * soft(2.5);
         // Standing, half a turn takes him 0.6 s, with the ball nearly a second; at a run he needs a curve.
         // With the ball he turns with small quick steps, and the ball goes round before his shoulders do.
@@ -1787,7 +1813,7 @@ window.Motion3D = (function () {
         // He gets into the turn and out of it again; once he is turning he goes on the same way round.
         // Small changes of mind he lets pass, or he would wag from side to side.
         const calm = act && off > -6 ? 0 : atFeet ? 0.3 : 1;
-        st.aim += angle(st.aim, want) * (calm ? soft(calm * mix(4, 2.2, clamp((speed - 2) / 3, 0, 1))) : 1);
+        st.aim += angle(st.aim, want) * (calm ? soft(calm * mix(4, 2.2, clamp((speed - 2) / 3, 0, 1)) * mix(0.75 + 0.6 * luck(own, 3), 1, clamp((speed - 2) / 2, 0, 1))) : 1);
         let left = angle(st.heading, st.aim);
         const lets = 0.3 * calm * clamp((3.4 - speed) / 1.5, 0, 1);
         if (Math.abs(st.turn) < 0.2 && Math.abs(left) < lets) left = 0;
@@ -1829,7 +1855,7 @@ window.Motion3D = (function () {
         const round = plan ? angle(st.heading, Math.atan2(plan.aim[1] - m.y, plan.aim[0] - m.x)) : glance ? (Math.abs(to) > 0.5 ? -Math.sign(to) : glance) * 1.3 : to;
         const eyes = clamp(round, -1.35, 1.35) * (away > 0.6 || plan ? 1 : 0);
         st.up = (st.up || 0) + ((plan ? 1 : 0) - (st.up || 0)) * soft(1.3);
-        st.look += (eyes - st.look) * soft(plan ? 1.3 : away < 6 || glance ? 1.8 : 3.4);
+        st.look += (eyes - st.look) * soft(plan ? 1.3 : away < 6 || glance || st.alert > 0.1 ? 1.8 : 3.4);
         const chest = glance ? 0.3 * Math.sign(round) : away > 1 ? clamp(to, -1.5, 1.5) * (Math.abs(to) > 2.4 ? (quicker ? 0.4 : 0.1) : 0.36) * clamp(1.25 - speed / 7, 0.2, 1) : 0;
         st.chest += (chest - st.chest) * soft(3);
         st.x = m.x; st.y = m.y;
@@ -1842,6 +1868,7 @@ window.Motion3D = (function () {
       const stepping = Math.max(v, 1.1 * clamp(st.turning / 3, 0, 1), moves ? 0.8 * settling(st, now, v) : 0);
       // Ready to go when the ball is near, or at his feet.
       const near = atFeet ? 0.10 : 0.12 * clamp((16 - away) / 6, 0, 1);
+      st.alert = act || jumped || v > 3.5 ? 0 : alerted(pid, now, own, away);
       const cos = Math.cos(st.heading), sin = Math.sin(st.heading);
       const ahead = st.ax * cos + st.ay * sin, beside = st.ay * cos - st.ax * sin, pull = hypot(ahead, beside);
       // A sharp stop, start or cut: one foot is planted far out against the way he wants to go, the body drops and leans away from it.
@@ -1855,7 +1882,7 @@ window.Motion3D = (function () {
       }
       if (!jumped && passed > 0) st.plant += (plants - st.plant) * (1 - Math.exp(-passed / 1.3));
       // Low when he is ready, brakes, turns hard or has the ball at his feet.
-      const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * hypot(Math.max(0.3 * ahead, ahead, -0.4 * ahead), beside) * walk, 0, 0.09) + 0.11 * st.low;
+      const crouch = clamp(0.35 * near * (1 - run) + (atFeet ? 0.02 : 0) + 0.008 * hypot(Math.max(0.3 * ahead, ahead, -0.4 * ahead), beside) * walk, 0, 0.09) + 0.155 * st.low + 0.05 * st.alert;
       const way = v > 0.3 ? angle(st.heading, moving) : 0, far = clamp(1.25 * v / Math.max(0.2, stepping) - 0.1, 0, 1);
       const moved = gait(st.phase, stepping, way, crouch, far, st.gait, st.low, st.brake);
       const { legs, arms } = moved;
@@ -1871,7 +1898,7 @@ window.Motion3D = (function () {
       for (const i of [0, 1]) {
         // The leg without weight stands a little in front, its knee bent.
         const side = i ? 1 : -1, free = clamp(-side * weight, 0, 1);
-        const broad = Math.max(near, 0.2 * st.low), stand = reach(0.03 * side + 0.06 * free + 0.2 * near * side + 0.05 * self.uneven * side, side * (0.045 + 0.035 * free + 0.03 * self.wide + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
+        const broad = Math.max(near, 0.3 * st.low), stand = reach(0.03 * side + 0.13 * free + 0.2 * near * side + 0.05 * self.uneven * side, side * (0.045 + 0.055 * free + 0.03 * self.wide + 0.6 * broad) - 0.045 * weight, hip - ANKLE - 0.002);
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], still);
         legs[i].foot *= 1 - still;
         moved.on[i] = moved.on[i] || still > (moves && v < 0.15 && pull < 0.5 ? 0.6 : 0.95);
@@ -1879,7 +1906,11 @@ window.Motion3D = (function () {
         const ready = Math.max(near / 0.12 * (1 - run) * (0.35 + 0.65 * still), 0.8 * st.low);
         const arm = arms[i];
         arm.up = mix(arm.up, 0.05 + 0.02 * breath, ready); arm.elbow = mix(arm.elbow, 0.72 + 0.3 * st.low, ready);
-        arm.out = mix(arm.out, 0.24 + 0.2 * st.low, ready); arm.across = mix(arm.across, 0.25, ready);
+        arm.out = mix(arm.out, 0.24 + 0.36 * st.low, ready); arm.across = mix(arm.across, 0.25, ready);
+        // Nobody's arms hang straight down and alike.
+        const lazy = still * (1 - clamp(ready, 0, 1)) * (goalie ? 0.4 : 1);
+        arm.elbow += lazy * (0.10 + 0.45 * luck(own, 21 + i) + 0.10 * Math.sin(0.31 * now / rate + own + 2 * i)); arm.out += lazy * 0.10 * luck(own, 23 + i);
+        arm.up += lazy * (0.24 * luck(own, 25 + i) - 0.12); arm.across += lazy * 0.35 * luck(own, 27 + i);
         arms[i].up += 0.015 * breath * still;
         // Sideways and braking he balances with them.
         arms[i].out += clamp(0.035 * Math.abs(beside) + 0.03 * Math.max(0, -ahead), 0, 0.45) * walk;
@@ -1897,7 +1928,7 @@ window.Motion3D = (function () {
       const slow = !act && !official(pid) && !goalie && !atFeet ? clamp((2.0 - v) / 0.6, 0, 1) * clamp((away - 12) / 6, 0, 1) * (1 - clamp(2 * st.touch, 0, 1)) * (1 - clamp(2 * st.low, 0, 1)) * (1 - hips) * (1 - knees) : 0;
       const before_ = moves ? arms.map((a) => [a.up, a.elbow, a.out, a.fore]) : null;
       const eyes = manners(pid, now, st, own, away, slow, still, !!dead, arms);
-      if (hips > 0) for (const i of [0, 1]) for (const key in ON_HIPS) arms[i][key] = mix(arms[i][key], ON_HIPS[key], hips);
+      if (hips > 0) for (const i of [0, 1]) for (const key in ON_HIPS) arms[i][key] = mix(arms[i][key], ON_HIPS[key] + (RESTS[key] || 0) * (luck(own, 31 + i) - 0.5), hips);
       // He leans into a turn with his whole body. When he starts the feet push behind him and the trunk is in line with the
       // leg that pushes; when he stops they are out in front of him, the hips drop and the trunk stays up.
       const much = 1.1 / 9.8 * Math.max(clamp((v - 0.8) / 2, 0, 1), 0.75 * st.plant);
@@ -1926,14 +1957,14 @@ window.Motion3D = (function () {
         for (const key of ["thigh", "knee", "out"]) legs[i][key] = mix(legs[i][key], stand[key], knees);
         for (const key in ON_KNEES) arms[i][key] = mix(arms[i][key], ON_KNEES[key], knees);
       }
-      const lean = moved.lean + 0.9 * knees + tired * (1 - run) * (0.12 + 0.02 * breath) + Math.max(0.9 * near * (1 - run), 0.27 * st.low);
+      const lean = moved.lean + 0.9 * knees + tired * (1 - run) * (0.12 + 0.02 * breath) + Math.max(0.9 * near * (1 - run), 0.34 * st.low);
       // He looks at the ball: down at one that is near, and with it at his feet up again now and then.
       const down = Math.atan2(1.6 - ball[2], Math.max(0.5, away));
       const nod = atFeet ? mix(0.32 + 0.14 * Math.sin(now / rate * 1.3 + own), -0.02, st.up || 0) : clamp(0.62 * down, -0.7, 0.42);
       // In a turn head and shoulders go round first and the hips after them.
       const leads = clamp(angle(st.heading, st.aim), -1.2, 1.2) * (atFeet ? 0.25 : 0.42);
       const out = { heading: st.heading, speed, legs, arms, on: moved.on, over: moved.over, hip: mix(low, 0.82, knees), lift: 0, lean, twist: moved.twist + st.chest + leads, pelvis: moved.pelvis + 0.3 * st.chest,
-                    tilt: moved.tilt * (1 - still) - 0.055 * weight * still, shift: moved.shift * (1 - still) + 0.045 * weight * still,
+                    tilt: moved.tilt * (1 - still) - 0.08 * weight * still, shift: moved.shift * (1 - still) + 0.045 * weight * still,
                     look: clamp(st.look - 0.2 * st.chest + 0.4 * leads, -1.35, 1.35) * (1 - 0.75 * eyes), nod: nod - 0.35 * lean + self.nod + 0.12 * tired * (1 - run) + 0.30 * eyes, broad: self.broad, man: self };
       if (real) { const to = leaning(pid, now); if (to) out.step = to; }
       if (st.set > 0.02) {
@@ -1980,8 +2011,10 @@ window.Motion3D = (function () {
         if (out.low) return out;
         const w = Math.max(...taken);
         if (!w) return out;
-        out.hip = mix(out.hip, Math.max(0.2, ...legs.map((l) => -sole(l, 0))), w * (1 - hop.flies) * (1 - hop.rides)); out.lift += hop.hopped;
-        for (const key of ["pelvis", "tilt"]) out[key] *= 1 - 0.7 * w;
+        // A shot knows itself how high the hips are and how they turn.
+        const free = w * (1 - (out.keeps || 0));
+        out.hip = mix(out.hip, Math.max(0.2, ...legs.map((l) => -sole(l, 0))), free * (1 - hop.flies) * (1 - hop.rides)); out.lift += hop.hopped;
+        for (const key of ["pelvis", "tilt"]) out[key] *= 1 - 0.7 * free;
         return out;
       };
       if (st.touch > 0.02 && !(act && ["dive", "fall", "slide", "bar", "hurl", "throw", "joy", "gloom"].includes(act.kind))) {
@@ -2030,6 +2063,7 @@ window.Motion3D = (function () {
         }
         blend(out, "lean", 0.46, w_); hop.hopped = 0.07 * air * w_; hop.flies = clamp(air / 0.4, 0, 1) * w_;
       } else if (st.set > 0.3 && !act) bounces(out, legs, now, own, st.set * still);
+      else if (!act && !official(pid) && st.low > 0.25 && v < 1) bounces(out, legs, now, own, 0.8 * st.low * still);
       signs(pid, now, m, st, ball, owner, away, speed, act, arms, limbs);
       // Somebody pushed him: that tips him whatever else he does meanwhile.
       const pushed = mine !== NONE && mine.find((a) => a.kind === "stumble" && now > a.tick - 9 && now < a.tick + a.to);
@@ -2038,6 +2072,7 @@ window.Motion3D = (function () {
         const tips = 0.3 * (pushed.much || 1) * curve([[-0.5, 0], [2.2, 1], [4.4, 0.75], [7.5, 0]], now - pushed.tick);
         out.tipAhead = tips * Math.cos(pushed.way); out.tipSide = tips * Math.sin(pushed.way);
       }
+      if (moves && act && act.goal && shoots_(act) && (act.plan || act.foot !== undefined)) strikes({ pid, act, off, m, st, out, legs, arms, limbs, blend, hop });
       if (act && act.plan && act.taken !== false) { meant(act, off, out, legs, blend); return settle(); }         // a clip has it
       if (!act) return settle();
       if (["dive", "stumble", "throw", "header", "joy", "bar"].includes(act.kind)) out.sway *= 0.3;
@@ -2060,7 +2095,7 @@ window.Motion3D = (function () {
     // A shot: the clip whose run-up, turn and place of the ball are nearest to what the recording will have, begun so that the
     // foot is at the ball when it is struck.
     function shoots(pid, now, m, st, speed, moving) {
-      const act = around.acts[pid] && around.acts[pid].find((a) => a.kind === "kick" && a.aim && ["laces", "loft", "cross"].includes(a.style) && a.tick - now > 1 && a.tick - now < 4.4);
+      const act = around.acts[pid] && around.acts[pid].find((a) => shoots_(a) && a.tick - now > 1 && a.tick - now < 5.6);
       if (!act || act.taken === false) return;
       if (!act.plan) {
         const then = at_(pid, act.tick);
@@ -2166,7 +2201,7 @@ window.Motion3D = (function () {
     // The clip's pose in place of the one from the tables. What the man does on top of moving is laid over it afterwards.
     // The ankles of those who were recorded are higher over the grass than ours are.
     const LOWER = 0.022;
-    const mixed = moves ? new Float64Array(moves.wide) : null, ahead_ = moves ? new Float64Array(moves.wide) : null;
+    const mixed = moves ? new Float64Array(moves.wide) : null, calm_ = moves ? new Float64Array(moves.wide) : null, ahead_ = moves ? new Float64Array(moves.wide) : null;
     function underneath(st, out, v, way, less, moved, drives, stepping, far, before_, settles_) {
       const take = st.take;
       // It comes and goes gently: a change that sets off at full speed shows as a jerk of the hands.
@@ -2189,6 +2224,8 @@ window.Motion3D = (function () {
       // Hardly moving, his feet stand under his hips and not on one line.
       const apart = take ? 0 : 0.055 * clamp((1.3 - v) / 0.8, 0, 1) * (1 - Math.abs(Math.sin(way))) + 0.05 * settles_;
       const wide = take ? 1 : real_ ? usual * wider / real_ : usual;
+      const loose = take ? 0 : clamp((2.35 + 0.55 * st.gait.elbow * -1 - v) / 0.6, 0, 1) * clamp((v - 0.9) / 0.5, 0, 1) * clamp(Math.cos(way) * 1.5, 0, 1);
+      const swings_ = take ? 1 : clamp(1 + 0.7 * st.gait.arms - 0.25 * (st.gait.rolls < -0.4 ? 1 : 0), 0.35, 1.6);
       // The pose `later` seconds from now.
       const posed = (later, to) => {
         to.fill(0);
@@ -2198,6 +2235,10 @@ window.Motion3D = (function () {
           return to;
         }
         for (const [c, much, mirror] of list) moves.turn(c, st.phase + later * v / paced(stepping, way), mirror, to, much);
+        // The quick walk was recorded in a hurry. Who is in none lets his arms hang, one up to a jog, another only when he strolls.
+        if (loose > 0.01) { calm_.fill(0); moves.turn(moves.calm, st.phase + later * v / paced(stepping, way), false, calm_, 1); for (let k = moves.arms; k < moves.wide; k++) to[k] = mix(to[k], calm_[k], loose); }
+        // And one swings them more than another one.
+        if (swings_ !== 1) for (let k = moves.arms; k < moves.wide; k++) { let mean = 0; for (const [c, much, mirror] of list) mean += much * c.mean[mirror ? 1 : 0][k]; to[k] = mean + swings_ * (to[k] - mean); }
         for (const k of [0, 6]) { to[moves.legs + k] *= wide; to[moves.legs + k + 1] = to[moves.legs + k + 1] * Math.min(1.3, wide) + (k ? apart : -apart); }
         return to;
       };
@@ -2222,9 +2263,10 @@ window.Motion3D = (function () {
       const [hip, pelvis, bow, tilt, lean, twist, roll] = mixed, set = (o, key, value) => { o[key] = mix(o[key] || 0, value, w); };
       const legs_ = w * (1 - runs); out.hip = mix(out.hip, hip - LOWER - (drives > 0 ? 0.4 : take ? 0 : 0.88) * (1 - Math.cos(drives)) + (take ? 0 : 0.04 * Math.min(0, drives)) - 0.075 * settles_ - (take ? 0.04 * st.plant : 0), legs_); set(out, "pelvis", pelvis + 0.3 * st.chest);
       // With the legs of the tables goes their pelvis: they come down where that has them.
-      out.tilt = mix(out.tilt, tilt, legs_);
+      out.tilt = mix(out.tilt, tilt * (1 + 0.5 * (1 - lone) * st.gait.rolls), legs_);
+      const sways = 1 + 0.5 * (1 - lone) * st.gait.rolls;
       out.twist = mix(out.twist, twist * (1 + 0.6 * (1 - lone) * st.gait.rolls) + (1 - 0.5 * lone) * st.chest, w);
-      out.lean = mix(out.lean, lean + st.gait.lean + clamp(out.lean - moved.lean, -0.3 * (1 - 0.5 * lone), 0.4) + 0.12 * settles_, w); out.bow = bow * w; out.roll = roll * w; out.shift *= 1 - legs_; out.sway *= 1 - 0.6 * lone * w;
+      out.lean = mix(out.lean, lean + st.gait.lean + clamp(out.lean - moved.lean, -0.3 * (1 - 0.5 * lone), 0.4) + 0.12 * settles_, w); out.bow = bow * w; out.roll = roll * sways * w; out.shift *= 1 - legs_; out.sway *= 1 - 0.6 * lone * w;
       // He strikes harder than the clips do: the leg goes further back before it comes.
       if (take && take.act && take.act.foot !== undefined) {
         const off = (take.u - take.by) * take.long * rate, more = curve([[-2.6, 0], [-1.25, 1], [-0.35, 0.25], [0, 0]], off) * clamp(take.act.power, 0.4, 1), a = moves.legs + 6 * take.act.foot;
@@ -2251,6 +2293,58 @@ window.Motion3D = (function () {
         arm.out += much * (0.12 * own.wide - 0.05 * own.arms) * clamp(v / 1.2, 0, 1);
         arm.up += much * 0.16 * own.elbow * clamp((v - 1.8) / 1.6, 0, 1);
       }
+    }
+
+    // A hard shot at goal, made to be seen from the stand: a long last step low over the grass with the kicking leg far behind him and the
+    // other arm thrown back, a moment in which everything is stretched, then the whip, the leg up to the height of his chest, a
+    // hop off the standing foot, and down on the foot that kicked, a step further on. Larger than men do it, in the same order.
+    function strikes({ pid, act, off, m, st, out, legs, arms, limbs, blend, hop }) {
+      const kicks = act.plan ? act.plan.foot : act.foot, stands = 1 - kicks, side = kicks ? 1 : -1, hard = clamp(act.power, 0.5, 1), w = curve([[-4.8, 0], [-3.2, 1], [5.0, 1], [7.8, 0]], off);
+      if (w <= 0) return;
+      const cos = Math.cos(st.heading), sin = Math.sin(st.heading), up = act.style === "laces" ? 0 : 1;
+      for (const key of ["bow", "roll", "shift", "tilt"]) out[key] = (out[key] || 0) * (1 - w);
+      limbs(legs, kicks, w, { thigh: hard * curve([[-4.8, 0.10], [-3.0, -0.60], [-1.45, -0.98], [-0.45, 0.02], [0, 0.38], [1.0, 1.15], [2.1, 1.66], [3.5, 1.56], [5.2, 0.75], [6.8, 0.30]], off),
+                              knee: curve([[-4.8, 0.55], [-3.0, 0.80], [-1.35, 1.92], [-0.5, 1.45], [0, 0.50], [0.7, 0.10], [2.3, 0.10], [3.6, 0.36], [5.2, 0.62], [6.8, 0.35]], off),
+                              out: side * curve([[-3, 0.15], [-1.4, 0.34], [0, 0.10], [2.0, -0.34], [4.5, 0]], off), foot: curve([[-3, 0.6], [-1.3, 0.95], [0, 0.9], [2.4, 0.8], [4.6, 0]], off) });
+      act.meets = [hard * 0.38, 0.50, side * 0.10];
+      // The other foot comes down beside the ball. For that he gets there a little early, and slows down over it.
+      if (!act.way_) {
+        const b = rolls(act.tick), to = Math.atan2(act.aim[1] - b[1], act.aim[0] - b[0]), c = Math.cos(to), d = Math.sin(to), fast = hypot(m.vx, m.vy);
+        const beside = [b[0] - 0.10 * c + side * 0.30 * d, b[1] - 0.10 * d - side * 0.30 * c];
+        // Not where the ball rolls through on its way there.
+        const from = rolls(act.tick - 1.5), ux = from[0] - b[0], uy = from[1] - b[1], long = hypot(ux, uy), x_ = beside[0] - b[0], y_ = beside[1] - b[1], off_ = long > 0.15 ? (y_ * ux - x_ * uy) / long : 1, more = x_ * ux + y_ * uy > 0 ? Math.max(0, 0.26 - Math.abs(off_)) * (off_ < 0 ? -1 : 1) / long : 0;
+        beside[0] -= uy * more; beside[1] += ux * more;
+        // How far the ball is ahead and to the right of him at a moment, less what it should be.
+        const gap = (time, ahead, right) => { const p = at_(pid, time), by = leaning(pid, time) || [0, 0], x = p ? b[0] - p.x - by[0] : 0, y = p ? b[1] - p.y - by[1] : 0; return p ? [clamp(x * c + y * d - ahead, -0.45, 0.6), clamp(y * c - x * d - right, -0.5, 0.5)] : [0, 0]; };
+        const comes = gap(act.tick - 1.7, 0.55, side * 0.16), hits = gap(act.tick, 0.38, side * 0.16), then = at_(pid, act.tick + 1), runs = clamp((then ? hypot(then.vx, then.vy) : fast) / 2.5 - 0.5, 0, 1), brakes = Math.min(0.08, 0.5 / Math.max(1, fast)) * runs, less = [brakes * (m.vx * c + m.vy * d) - 0.25 * (1 - runs), brakes * (m.vy * c - m.vx * d)];
+        act.way_ = { c, d, beside, hits, runs, on: [0, 1].map((k) => [[-5.5, 0], [-1.7, comes[k]], [0, hits[k]], [2.8, hits[k] - less[k]], [6, (k ? 0.6 : 1) * hits[k] - less[k]], [14, 0]]) };
+      }
+      const { c, d, beside, hits, on, runs } = act.way_, [far, wide] = on.map((list) => curve(list, off)), was = out.step || [0, 0], left = Math.max(0.05, -off / rate);
+      out.step = [was[0] + far * c - wide * d, was[1] + far * d + wide * c];
+      if (off < 0) { const u = (hits[0] - far) / left, v = (hits[1] - wide) / left; out.push = [u * c - v * d, u * d + v * c]; }
+      // Once it is down the leg is worked out for where it stands, and for where he was drawn a picture ago: others and the ball move him too.
+      out.base = [m.x + out.step[0], m.y + out.step[1]];
+      const foot = st.feet[stands], [fx, fy] = foot.on && off > -1.9 ? [foot.at[0] - 0.12 * cos, foot.at[1] - 0.12 * sin] : beside, more = st.more || [0, 0], ex = fx - m.x - out.step[0] - more[0], ey = fy - m.y - out.step[1] - more[1], at = clamp(ex * cos + ey * sin, -0.5, 0.56), next_ = ey * cos - ex * sin, next = clamp(next_, -0.44, 0.44), tips = -side * curve([[-3.4, 0.04], [-1.2, 0.26], [0, 0.33], [1.6, 0.24], [4, 0.04]], off), hip = curve([[-4.8, 0.90], [-2.8, 0.87], [-1.7, 0.80], [0, 0.82], [1.5, mix(0.84, 0.90, runs)], [3, mix(0.88, 0.93, runs)], [7, 0.92]], off);
+      // The body leans, so the place on the grass is worked out in the leaning body.
+      const cs = Math.cos(tips), ss = Math.sin(tips), up_ = ANKLE - 0.1 * Math.abs(ss), stand = reach(at, next * cs - up_ * ss - (stands ? HIP : -HIP), hip - next * ss - up_ * cs);
+      const fly = { thigh: curve([[-4.4, -0.1], [-3.0, 0.75], [-2.0, 0.62], [1.6, -0.35], [3.2, -0.42], [5, -0.2]], off), knee: curve([[-4.4, 0.7], [-3.0, 1.0], [-2.0, 0.25], [1.6, 0.3], [3.2, 0.95], [5, 0.9]], off) };
+      // Who did not run up to it stays on that foot.
+      const down = curve([[-2.4, 0], [-1.7, 1], [1.3, 1], [2.2, 1 - runs]], off);
+      limbs(legs, stands, w, { thigh: mix(fly.thigh, stand.thigh, down), knee: mix(fly.knee, stand.knee, down), out: mix(-side * 0.05, stand.out, down), foot: mix(0.5, 0, down) });
+      out.on[stands] = w > 0.6 && off > -1.8 && off < (runs < 0.3 ? 6 : 1.5) && at > -0.44 && Math.abs(next_) < 0.42;
+      // Arms, shoulders and hips against each other.
+      limbs(arms, stands, w, { up: curve([[-4, 0.1], [-1.5, -0.55], [0, 0.20], [1.7, 1.0], [4, 0.3]], off), elbow: 0.28, out: curve([[-4.4, 0.4], [-2.2, 1.40], [-0.5, 1.30], [1.8, 0.35], [5, 0.3]], off), fore: curve([[-2, 1.2], [0, 0.8], [1.8, -0.5]], off) });
+      limbs(arms, kicks, w, { up: curve([[-3.4, 0.1], [-1.5, 0.75], [1.6, -0.95], [4.2, -0.2]], off), elbow: 0.65, out: curve([[-3, 0.3], [0, 0.65], [2, 0.8], [5, 0.3]], off), fore: 0.35 });
+      const opens = curve([[-4, 0.05], [-1.5, 0.60], [0, 0.05], [1.9, -0.62], [5, 0]], off);
+      // Against the way the ball goes, whichever way he runs.
+      const faces = clamp(angle(st.heading, Math.atan2(d, c)), -0.6, 0.6);
+      blend(out, "pelvis", faces + side * opens, w); blend(out, "twist", faces + side * -0.72 * opens, w);
+      for (const i of [0, 1]) { const a = arms[i], sign = i === stands ? 1 : -1; a.raise = w * (0.035 * clamp(a.out, 0, 1) + 0.02); a.draw = w * sign * curve([[-3.5, 0], [-1.5, -0.05], [1.7, 0.06], [4.5, 0]], off); }
+      blend(out, "lean", curve([[-4, 0.1], [-1.6, -0.24 - 0.1 * up], [0, 0.07 - 0.45 * up], [1.5, 0.28 - 0.3 * up], [3.4, 0.24], [6, 0.12]], off), w);
+      out.sway = mix(out.sway, tips, w); out.hip = mix(out.hip, hip, w); out.keeps = w;
+      out.nod = mix(out.nod, curve([[-3.4, 0.1], [-1.8, 0.5], [0.8, 0.5], [2.6, -0.05]], off), w); out.look *= 1 - w;
+      const high = Math.max(0, 1 - ((off - 2.9) / 1.6) ** 2);
+      hop.hopped = Math.max(hop.hopped, 0.13 * high * runs * w); hop.flies = Math.max(hop.flies, clamp(high / 0.4, 0, 1) * runs * w);
     }
 
     // What he does with the ball or his body on top of how he moves. It stands apart from pose(): most men do nothing of the kind
@@ -2721,6 +2815,7 @@ window.Motion3D = (function () {
     }
     function plant(st, out, x, y, size) {
       const tip = out.tipSide || out.tipAhead, seconds = st.passed / rate;
+      st.more = out.base ? [x - out.base[0], y - out.base[1]] : null;
       const sway = out.sway || 0, cs = Math.cos(sway), ss = Math.sin(sway), ch = Math.cos(out.heading), sh = Math.sin(out.heading);
       const bend = 0.45 * (out.lean || 0) + (out.bow || 0), tilt = out.tilt || 0, turn = out.pelvis || 0, base = (out.lift || 0) / size + 0.1 / size * Math.abs(ss);
       out.legs.forEach((leg, i) => {
@@ -2741,7 +2836,7 @@ window.Motion3D = (function () {
         if (by) STRUCK.forEach((key, n) => { leg[key] = (leg[key] || 0) + played[n]; });
         // A foot he can no longer reach he takes with him, until the next step.
         if (!out.on[i]) g.lost = false;
-        else if (g.on && (g.far > 0.95 || g.across > 0.14 || (moves && g.off > (out.clip === "run" ? 0.4 : 0.24)))) g.lost = true;
+        else if (g.on && (g.far > 0.95 || g.across > 0.14 || (moves && g.off > (out.clip === "run" || out.keeps > 0.5 ? 0.4 : 0.24)))) g.lost = true;
         // With clips he puts that foot down again quickly, instead of dragging it along.
         if (moves && g.lost) out.over[i] = Math.max(out.over[i], 0.05);
         // A boot that still flies forward does not stand yet.
@@ -3204,7 +3299,8 @@ window.Motion3D = (function () {
           }
           step = [k * step[0], k * step[1]];
         }
-        players[pid] = { x: m.x + step[0], y: m.y + step[1], vx: m.vx, vy: m.vy, pose: pose_ };
+        const push = pose_.push || [0, 0];
+        players[pid] = { x: m.x + step[0], y: m.y + step[1], vx: m.vx + push[0], vy: m.vy + push[1], pose: pose_ };
       }
       const apart = bodies(players);
       for (const pid in players) {

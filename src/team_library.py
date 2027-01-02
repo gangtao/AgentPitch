@@ -69,14 +69,45 @@ def tactics_of(data_home: Path | str, slug: str, team: dict | None = None) -> di
 _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
-@lru_cache(maxsize=1024)
-def _described(path: Path, _changed: int) -> dict:
-    """What it calls itself, formation and first line of the description of a described tactic."""
+@lru_cache(maxsize=2048)
+def _content(path: Path, _changed: int) -> dict | None:
+    """The file of a team or a described tactic; None when it cannot be read. Nobody may change what comes back."""
     try:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
     except (OSError, ValueError, yaml.YAMLError):
-        return {}
-    if not isinstance(data, dict):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _contents(folder: Path, ending: str) -> dict[str, dict]:
+    """name → content of every file that can be read; a file is read again only when it has changed."""
+    out = {}
+    for path in sorted(folder.glob(f"*{ending}")):
+        try:
+            data = _content(path, path.stat().st_mtime_ns)
+        except OSError:
+            continue
+        if data is not None:
+            out[path.name.removesuffix(ending)] = data
+    return out
+
+
+def teams(data_home: Path | str) -> dict[str, dict]:
+    """slug → team as its file says, for every team."""
+    return _contents(teams_dir(data_home), ".yaml")
+
+
+def described(data_home: Path | str) -> dict[str, dict | None]:
+    """name → description of every saved strategy; None for code."""
+    code = {path.stem: None for path in sorted(library_dir(data_home).glob("*")) if path.suffix in EXTENSIONS and path.suffix != DESCRIBED}
+    return code | _contents(library_dir(data_home), DESCRIBED)
+
+
+@lru_cache(maxsize=1024)
+def _described(path: Path, changed: int) -> dict:
+    """What it calls itself, formation and first line of the description of a described tactic."""
+    data = _content(path, changed)
+    if data is None:
         return {}
     # "auto", like no formation at all, leaves the places to the roles in the squad
     formation, text = str(data.get("formation") or "auto"), str(data.get("description") or "").strip()
