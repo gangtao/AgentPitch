@@ -929,6 +929,8 @@ def think(game_state, player_state):
                     gain += T["through"]      # behind their last defender
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
                     gain += 0.06 * (min(2.5, T["serve"]) - 1.0) + (0.07 * T["early"] if ba < 0.86 else 0.0)      # a cross by another name
+                if p["role"] == "GK" and ba < 0.38 and press_me < 8.0 and r > 7.0 and told(q, "launch") < 0:
+                    gain += 0.03       # he is the free man back there, and good with his feet
                 if quiet:
                     gain = 0.02 - 0.3 * max(0.0, a1 - 0.6)     # keep it, away from their box
                 # a ball that misses its man near the line mostly goes out, and everybody is back in place
@@ -1917,7 +1919,11 @@ def think(game_state, player_state):
         if ba > 0.25:
             # Far away: the space behind his back line is his, the more of it the higher they stand.
             out = (far[int(k)] + (far[int(k) + 1] - far[int(k)]) * (k - int(k))) * (0.7 + 0.6 * T["line"]) * T["sweep"]
+            if free_man():
+                return free_man()
             return (own_x + d * out, gy + side_ * min(1.9, wide * out / deep))
+        if free_man():
+            return free_man()
         if wide > 13.0:
             # From there comes a cross, and he has to get to any place in front of the goal: nearly in the middle, close to his line.
             # The nearer their man is to goal and goal line, the more it can be a shot or a hard ball to the near post; and if
@@ -1934,6 +1940,16 @@ def think(game_state, player_state):
             if not helpers:
                 out = max(out, min(0.42 * deep, deep - 4.0, 7.0))
         return (own_x + d * out, gy + (bp[1] - gy) * min(1.0, out / deep))
+
+    def free_man():
+        """Two of them press our centre-backs, and the keeper plays with his feet: he comes out to where he can be played, and it is three against two.
+        Nobody can close him down without leaving somebody else free. None: he is not needed for that, or has not been told to play it short."""
+        if T["launch"] >= 0 or not own_ball or cid == me_id or not 0.07 < ba < 0.38 or [1 for q, p in mates if told(q, "drop") > 0] \
+                or len([1 for o in opps if o["role"] != "GK" and adv(o["position"]) < ba + 0.08]) < 2:
+            return None
+        deep = max(4.0, min(15.0, (ba - 0.08) * W))
+        spots = [(min(9.0, near_opp(t)) + 1.5 * min(4.0, way_open(bp, t)) - 0.12 * abs(y) - 0.1 * dist(t, pos), t) for y, t in [(y, (own_x + d * deep, gy + y)) for y in (-10.0, -5.0, 0.0, 5.0, 10.0)]]
+        return max(spots)[1]
 
     def down_the_line(spot):
         """Their throw-in or free kick near the touchline. All markers stand on the inside, towards our goal, and so the way down the line
@@ -4156,6 +4172,15 @@ def think(game_state, player_state):
                     worth = 5.5 + 80.0 * max(0.0, value(t) - value(hub)) - 0.1 * dist(pos, t) - tired - 2.5 * short_ - 2.0 * (1.0 - fresh)
                     worth -= 6.0 * len([1 for o, z in zip([x[1] for x in men], later) if min(dist(o, t), dist(z, t)) < 7.0])
                     could["third man"] = (stay + worth, t)
+            if T["direct"] > 0.6 and cid is None and kicker is None and attacking and 0.38 < adv(hub) < 0.88 and dist(bp, hub) > 9.0 and ball["height"] > 1.5 and line not in ("CB", "FB", "WB") and 6.0 < dist(pos, hub) < 30.0:
+                # It is played long, and often neither of the two in the air gets it under control. A direct side is there for what comes down: one
+                # in front of it, towards our goal, one beside it, one behind their man for the ball that is headed on.
+                close_ = sorted([(dist(p["position"], hub), q) for q, p in mates + [(me_id, player_state)] if q != man and p["role"] != "GK" and (shape or S)[int(q.split("_")[-1])][0] not in ("CB", "FB", "WB")])[:3 if T["direct"] > 1.0 else 2]
+                if me_id in [q for m, q in close_]:
+                    out_ = 1.0 if pos[1] > hub[1] else -1.0
+                    ahead_ = max(close_, key=lambda x: adv(P[x[1]]["position"]))[1] if len(close_) > 1 else None
+                    t = at(min(adv(hub) + 0.065, off - 0.005), hub[1] + 3.0 * out_) if me_id == ahead_ else at(adv(hub) - 0.065, hub[1] + 3.0 * out_)
+                    could["second ball"] = (stay + 14.0 * (T["direct"] - 0.5) - 0.1 * dist(pos, t) - tired - 1.5 * short_, t)
             if tick < MEM[23] and (own_ball or cid is None) and adv(pos) < off + 0.01:      # at once, not when the other has it
                 # He has just played it: on, past his man, for the return pass.
                 could["on"] = (stay + 11.0 - tired - 2.5 * short_, ROUND[0])
@@ -4209,6 +4234,9 @@ def think(game_state, player_state):
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.1)
     if does == "on" and tick - PLAYED[0] > 7 and ROUND[1] in P and own_ball and dist(P[ROUND[1]]["position"], pos) < 2.2 and adv(P[ROUND[1]]["position"]) > adv(pos) + 0.008:
         MEM[23] = MEM[27] = MEM[5] = 0      # his man has gone with him and is on the right side: no use, he stops and offers himself again
+    if does == "second ball" and cid is None and dist(pos, spot) > 1.0:
+        HASTE[0], PUSH[0] = max(HASTE[0], 0.8), ALL
+        return go(spot, 0.8)
     if does in ("past him", "into the gap", "on", "third man") and tick < MEM[27]:
         HASTE[0], PUSH[0] = 1.0, ALL
         if does == "past him" and adv(spot) < adv(hub) + 0.1:

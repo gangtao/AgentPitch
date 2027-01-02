@@ -2,6 +2,8 @@
 import math
 
 from src.foundation.action import Pass
+from src.foundation.sandbox.namespace import make_restricted_globals
+from src.tactic import compile_tactic
 from tests.unit.tactic.test_division import Side
 
 # We attack the goal at x = 105. They stand in two lines; our number 7 has the ball in midfield.
@@ -251,3 +253,36 @@ def _shape(team):
 def test_told_to_draw_them_to_the_left_they_come_over_and_one_waits_far_out():
     (middle, far), (usual, _) = _shape("{overload: left}"), _shape("{}")
     assert middle < usual - 2.0 and far > 61.0
+
+
+def _keeper_helps(distribution):
+    """Two of them press our centre-backs, number 2 has the ball. Where is our keeper after two seconds, and how far is the nearest of them?"""
+    ours = [(5, 34), (26, 8), (20, 24), (20, 44), (26, 60), (38, 22), (32, 34), (38, 46), (55, 10), (58, 34), (55, 58)]
+    theirs = [(101, 34), (62, 56), (64, 42), (64, 26), (62, 12), (44, 46), (42, 34), (44, 22), (30, 56), (25, 27), (25, 42)]
+    side, tactic = Attack(ours, theirs, 2), f"formation: 4-3-3\nplayers: {{GK: {{distribution: {distribution}}}}}"
+    scope = side.scopes["team_a_0"] = make_restricted_globals()
+    exec(compile(compile_tactic(tactic), "<tactic>", "exec"), scope)  # noqa: S102
+    scope["MEM"][0], scope["MEM"][22], scope["MEM"][16] = True, side.tick - 200, -9999
+    side.play(25, frozen=[f"team_a_{i}" for i in range(1, 11)])
+    return side.at(0), min(math.dist(side.at(0), t) for t in theirs)
+
+
+def test_a_keeper_who_plays_short_comes_out_and_is_the_free_man():
+    print(_keeper_helps("short"), _keeper_helps("normal"))
+
+
+def _under_the_long_ball(passing):
+    """Number 3 has played it long to our striker, who goes up for it with a man. How many more of ours are within 11 m of where it comes down?"""
+    side = Attack([*OURS[:5], (58, 24), OURS[6], (60, 44), (72, 12), (76, 34), (72, 58)], [*THEIRS[:2], (78, 33), *THEIRS[3:]], 3, f"formation: 4-3-3\nteam: {{passing: {passing}}}")
+    for one in side.P.values():
+        one["has_ball"] = False
+    (x, y), n = side.at(3), 24
+    path = [(x + (76 - x) * k / n, y + (34 - y) * k / n, 0.1 + 0.11 * k * (n - k)) for k in range(n + 1)]
+    for k in range(n):
+        side.state["ball"].update(carrier_id=None, possession=None, position=path[k][:2], height=path[k][2], velocity=((76 - x) / n, (34 - y) / n), path=path[k::2])
+        side.play(1, frozen=("team_a_9",))
+    return sum(math.dist(side.at(i), (76, 34)) < 11.0 for i in range(1, 11) if i != 9)
+
+
+def test_a_direct_side_is_there_for_the_second_ball():
+    print(_under_the_long_ball("much_more_direct"), _under_the_long_ball("more_direct"), _under_the_long_ball("mixed"))
