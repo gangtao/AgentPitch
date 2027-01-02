@@ -38,6 +38,7 @@ AUTO = []      # SLOTS, or the line-up found in the squad
 AIR = [0, 0.0, None]     # the last tick somebody had the ball; how he judges this one; where he means to meet it
 MEET = [-9, 0.0, (0.0, 0.0), 0.0, 1.0]     # the loose ball he goes for: last tick of that, when and where he meets it, how high it is then, how hard he runs
 COURSE = {"seen": -9}      # the run he is on: last tick of it, how he runs (m/s), until when he does not change his mind, since when he would like to, who had the ball
+PLAYED = [-99]      # when he last passed the ball
 PUSH = [0.0]      # how hard he starts, stops and turns at least, in metres a second every second: 0 he has time, ALL he has when it is his turn
 GOAL = [None, 0.0, 0.0]      # where he is going, and how that place itself moves (m/s): a place in the block goes with the block
 SEEN = []      # the man on the ball as this player saw him in the last ticks: (who, tick, position, velocity)
@@ -55,6 +56,7 @@ WAYS = ((1.0, 0.0, 0.15, "hold"), (1.0, 0.0, 0.42, "on"), (0.7, 0.7, 0.42, "on")
         (0.0, 1.0, 0.65, "across"), (0.0, -1.0, 0.65, "across"), (1.0, 0.0, 1.0, "on"), (0.75, 0.66, 1.0, "on"), (0.75, -0.66, 1.0, "on"))
 OUT = 0.1     # what it is worth to bring the ball out of the own third, over its whole length
 TAKES_ON = {"WG": 1.0, "WM": 1.0, "AM": 1.0, "ST": 0.8, "FB": 0.75, "WB": 0.8, "CM": 0.5}      # whose job it is to beat a man
+LOOKED = 0.019      # how often a man has looked around before the ball comes, for every point of vision and decisions
 HASTY = 0.009  # what it is worth to play a ball on at once instead of taking it first
 RISKY = 0.45    # how likely he loses it within a moment with a man right on him
 RUN = 24   # ticks of one run in behind
@@ -324,6 +326,8 @@ def think(game_state, player_state):
             return Hold()
         if speed <= 1.0:
             speed = min(speed, HASTE[0], LOOK[0])
+            if tick - PLAYED[0] < 18 and attacking and m > 2.5:
+                speed = max(speed, 0.45)       # he has just played it: he does not stand and admire his pass, he is on his way to where he can have it again
             speed *= (7.0 + (top(player_state) - 7.0) * speed * speed) / top(player_state)      # everybody jogs alike, only the sprint shows who is quick
         speed = max(0.15, min(speed, m / 4.0))
         return keep_in(dx / m, dy / m, speed) if player_state["has_ball"] and kicker is None else Move(dx=dx / m, dy=dy / m, speed=speed)
@@ -871,8 +875,8 @@ def think(game_state, player_state):
         return sorted(found, key=lambda x: -x[0])
 
     def play(o):
-        if line != "CB" and T["forward"] > -0.05 and 0.5 < adv(pos) < 0.9 and o[3] < 22.0 and dice(940) < (0.4 if adv(o[2]) > 0.74 and abs(o[2][1] - gy) < 15.0 else 0.25) + 0.025 * player_state["off_ball"]:
-            MEM[23] = tick + 24      # give and go: he does not stop to watch his pass
+        if line != "CB" and T["forward"] > -0.05 and 0.4 < adv(pos) < 0.9 and o[3] < 22.0 and dice(940) < 0.3 + 0.025 * player_state["off_ball"]:
+            MEM[23], MEM[5] = tick + 24, 0      # give and go: he does not stop to watch his pass
         if o[4] is not None:
             return set_for(Pass(target_pos=o[2], power=18, loft=o[4]), 2.0)
         return set_for(Pass(target_pos=o[2], power=o[6] or max(9.0, min(18.0, 8.0 + 0.45 * o[3])), loft=0.0), 3.0 if o[3] < 10.0 else 2.0)
@@ -2490,6 +2494,9 @@ def think(game_state, player_state):
             # up once, and near his own goal the ball does not stay with one man for long.
             onwards = what is not None and what[3] in ("on", "at him")
             settled = min(1.3 * settled, 56.0 * T["look"] / 26.0) * (1.0 if ba > 0.36 else 0.6)
+            # Who has looked around while the ball was on its way knows already what he wants. In real matches half of them play it within a second.
+            looked_ = scatter(MEM[12] * 7919 + idx * 104729 + 3) < LOOKED * (vision + decisions)
+            settled *= 0.35 if looked_ else 1.15
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
@@ -2500,7 +2507,7 @@ def think(game_state, player_state):
                         if [1 for r in runners if 1.0 < (x[2][0] - r[0]) * d < 22.0 and abs(x[2][1] - r[1]) < 9.0]:
                             return play(x)
             # Who did not play it on at once has taken it: he sets the ball, lifts his head, and moves them for a moment.
-            if tick - MEM[12] < (7.0 + 8.0 * MEM[6]) * min(1.5, T["look"] / 26.0) and (press > 2.2 or hurried < 0.75) and what is not None and alarm < 0.1:
+            if tick - MEM[12] < (2.0 if looked_ else 7.0 + 8.0 * MEM[6]) * min(1.5, T["look"] / 26.0) and (press > 2.2 or hurried < 0.75) and what is not None and alarm < 0.1:
                 return carry_on(what, 0.32 + 0.05 * min(8.0, press))
             if game_state["tick"] - MEM[12] < settled and adv(pos) < 0.88 and u < carry + (0.07 if onwards else 0.04) + 0.03 * max(0.0, min(5.0, press - 3.0)):
                 return carry_on(what, 0.32 + 0.03 * min(8.0, press))
@@ -3734,9 +3741,9 @@ def think(game_state, player_state):
                         worth = 1.5 + 80.0 * max(0.0, value(spot) - value(pos)) - 0.15 * dist(spot, pos) - tired - 3.0 * (1.0 - fresh) - 5.0 * len([1 for z, o in men if z != q and dist(o, spot) < max(8.0, 0.8 * dist(pos, spot))]) - 2.5 * short_ * (adv(pos) < ba)
                         if stay + worth > could.get("into the gap", (-99.0, None))[0]:
                             could["into the gap"] = (stay + worth, spot)
-            if tick < MEM[23] and own_ball and adv(pos) < off + 0.01:
+            if tick < MEM[23] and (own_ball or cid is None) and adv(pos) < off + 0.01:      # at once, not when the other has it
                 # He has just played it: on, past his man, for the return pass.
-                ahead_x = min(off + 0.03, adv(pos) + 0.16)
+                ahead_x = min(off + (0.03 if ba > 0.7 else -0.01), adv(pos) + 0.16)
                 way = sorted([(-near_opp(at(ahead_x, pos[1] + k)) + 0.08 * abs(k) + 0.05 * abs(pos[1] + k - gy), k) for k in (-8.0, -4.0, 0.0, 4.0, 8.0)])[0][1]
                 could["on"] = (stay + 6.0 - tired - 1.5 * short_, at(ahead_x, pos[1] + way))
         # He does not see everything, and misjudges what he sees: the less, the better his eye without the ball.
@@ -3779,7 +3786,7 @@ def think(game_state, player_state):
                 return go(t, 0.62)
     # He does it, with the pace it needs.
     if does == "behind" and tick < MEM[27]:
-        HASTE[0] = 1.0
+        HASTE[0], PUSH[0] = 1.0, ALL
         if own_ball and adv(pos) > off + 0.012 or adv(pos) > ba + 0.42 or adv(pos) > max(0.92, ba):
             MEM[27] = MEM[5] = 0      # the pass has not come: back onside
         elif not (cid is None and bv[0] * d > 0.5) and adv(pos) + (2.8 + 4.0 * eye) * player_state["velocity"][0] * d / W > off - 0.004:       # a poor one goes a step too soon and is offside
@@ -3788,7 +3795,7 @@ def think(game_state, player_state):
         else:
             return go(at(max(off, adv(pos)) + 0.08, MEM[3]), 1.1)
     if does in ("past him", "into the gap", "on") and tick < MEM[27]:
-        HASTE[0] = 1.0
+        HASTE[0], PUSH[0] = 1.0, ALL
         if does == "past him" and adv(spot) < adv(hub) + 0.1:
             spot = at(min(adv(hub) + 0.16, off - 0.006), spot[1])       # the man with the ball moves on as well
         spot = (own_x + d * W * min(adv(spot), off + (0.03 if does == "on" else -0.006)), spot[1])
@@ -3839,6 +3846,8 @@ def decide(game_state, player_state, history):
     """
     before, GOAL[0], PUSH[0] = GOAL[0], None, 0.0
     act = think(game_state, player_state)
+    if isinstance(act, Pass) and player_state["has_ball"]:
+        PLAYED[0] = game_state["tick"]
     me, tick, ball, pos = game_state["my_player_id"], game_state["tick"], game_state["ball"], player_state["position"]
     away = ((ball["position"][0] - pos[0]) ** 2 + (ball["position"][1] - pos[1]) ** 2) ** 0.5
     if player_state["has_ball"] or game_state["restart_kicker"] is not None or not isinstance(act, (Move, Hold)) or MEET[0] == tick or player_state["role"] == "GK" and away < 32.0:
