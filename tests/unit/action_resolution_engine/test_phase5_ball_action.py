@@ -192,7 +192,7 @@ def test_ac_are_09_the_kick_is_left_to_the_physics(mock_dependencies, sample_sna
     with patch('src.foundation.action_resolution_engine.engine.hash_01', return_value=0.0):
         result = engine._resolve_phase5({"team_a_0": Pass(target_pos=(60.0, 40.0), power=10)}, sample_snap, 50, "team_a_0")
 
-    passer, landing, power, _ = engine.physics.pass_velocity.call_args.args
+    passer, landing, power, *_ = engine.physics.pass_velocity.call_args.args
     assert passer["player_id"] == "team_a_0" and power == 10
     assert landing == result["team_a_0"]["landing_pos"] == (60.0, 40.0)
     assert engine.physics.launch.call_args.args[0] == "team_a_0"
