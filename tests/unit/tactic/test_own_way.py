@@ -82,3 +82,19 @@ def test_the_coach_names_who_throws():
     asks = []
     _wait("throw_in", (88.0, 0.5), ours="team: {throw_ins: long}\ntakers: {throw_ins: DM}", seconds=1.0, asks=asks)
     assert asks and set(asks) == {"team_a_6"}
+
+
+def test_ahead_near_the_end_they_defend_with_five():
+    """A change can bring another shape: a midfielder goes back between the centre-backs."""
+    text = "formation: 4-2-3-1\nformation_without_ball: 4-4-2\nchanges:\n  - when: {from_minute: 75, score: winning}\n    formation_without_ball: 5-4-1\n    players: {LDM: {without_ball: CB}}"
+    theirs = [(101, 34), (60, 58), (66, 42), (66, 26), (60, 10), (52, 44), (46, 34), (52, 24), (36, 58), (34, 34), (36, 10)]
+    ours = [(4, 34), (24, 16), (22, 28), (22, 40), (24, 52), (34, 30), (44, 34), (34, 40), (44, 14), (48, 34), (44, 54)]
+    back = {}
+    for ahead in (False, True):
+        side = Side(ours=ours, theirs=theirs, carrier=6, tactic=text)
+        side.state.update(score={"team_a": int(ahead), "team_b": 0}, ticks_remaining=150)
+        side.play(60)
+        men = {n: side.P[f"team_a_{n}"]["position"] for n in range(1, 11)}
+        line = sorted(p[0] for p in men.values())[1]
+        back[ahead] = men[5][0] - line
+    assert back[True] < 3.5 < back[False]

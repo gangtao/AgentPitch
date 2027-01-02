@@ -92,7 +92,7 @@ A role belongs to his place in `formation`; the shapes only change where he stan
 
 ## Changes during the match
 
-`when` takes `from_minute`, `to_minute` (of 90, whatever the length of the simulation) and `score`: `losing`, `losing_by_two`, `drawing`, `winning`, `winning_by_two`, `not_winning`, `not_losing`. A change says only what is different from the rest of the description. When several hold, the last one in the list counts.
+`when` takes `from_minute`, `to_minute` (of 90, whatever the length of the simulation) and `score`: `losing`, `losing_by_two`, `drawing`, `winning`, `winning_by_two`, `not_winning`, `not_losing`. A change says only what is different from the rest of the description. With `formation_with_ball` or `formation_without_ball` it also changes the shape, for example `5-4-1` to hold a lead or `3-2-5` to chase a goal; who stands where in the new shape is said again under its `players`. When several hold, the last one in the list counts.
 
 ## Your own code
 

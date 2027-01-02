@@ -473,7 +473,8 @@ def think(game_state, player_state):
     room = len([1 for o in opps if o["role"] != "GK" and adv(o["position"]) > ba]) < 7
     if attacking and since < abs(T["won"]) and (T["won"] < 0 or room):
         T = after_winning(T, line)
-    shape = SLOTS_WITH if attacking else SLOTS_BACK
+    now_plan = PLANS[MEM[18]]      # the coach may have changed the shape for this part of the match
+    shape = now_plan.get("with", SLOTS_WITH) if attacking else now_plan.get("back", SLOTS_BACK)
     if attacking:
         SWAP["since"] = None
     else:
