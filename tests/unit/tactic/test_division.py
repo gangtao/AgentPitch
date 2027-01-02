@@ -339,3 +339,41 @@ def test_a_pass_that_comes_by_is_met():
     assert _pass_goes_by(18, 8.0) < 0.5
     assert _pass_goes_by(3, 8.0) > _pass_goes_by(18, 8.0) + 0.3
     assert _pass_goes_by(18, 13.0) > 6.0
+
+
+def test_who_goes_for_a_pass_runs_one_way():
+    """A pass rolls across in front of our man. He works out once where he meets it, and does not start for another place ten times a second."""
+    side = Side([(4, 34), (30, 10), (28, 26), (28, 42), (30, 60), (46, 24), (40, 34), (46, 50), (70, 18), (72, 34), (70, 50)],
+                [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (70, 52), (70, 34), (70, 12), (72, 60), (74, 38), (72, 8)])
+    for scope in side.scopes.values():
+        scope["MEM"][0] = True
+    way = [(50.0, 54.0 - 1.1 * k, 0.1) for k in range(40)]
+    turns, before = [], None
+    for k in range(18):
+        side.state["ball"].update(carrier_id=None, possession=None, position=way[k][:2], height=0.1, velocity=(0.0, -1.1), path=way[k::2])
+        side.play(1)
+        v = side.P["team_a_6"]["velocity"]
+        if before is not None and math.hypot(*v) > 0.1 and math.hypot(*before) > 0.1:
+            turns.append(abs(math.remainder(math.atan2(v[1], v[0]) - math.atan2(before[1], before[0]), math.tau)))
+        before = v
+    assert math.dist(side.P["team_a_6"]["position"], way[18][:2]) < 12.0, "he has gone for it"
+    assert len(turns) > 10 and sum(turn > 0.1 for turn in turns) < 3, [round(turn, 2) for turn in turns]
+
+
+def test_a_man_who_gets_it_with_his_back_to_goal_has_somebody_at_his_back():
+    """Their midfielder plays it forward to their striker, who faces him. The centre-back is there with the ball, not three metres off; but
+    behind him, between him and the goal."""
+    ours = [(4, 34), (26, 12), (27, 31), (26, 44), (26, 58), (46, 24), (48, 36), (46, 48), (64, 18), (70, 34), (64, 50)]
+    theirs = [(101, 34), (75, 58), (80, 42), (80, 26), (75, 10), (56, 48), (58, 34), (56, 14), (36, 62), (34, 33), (36, 6)]
+    side = Side(ours, theirs)
+    side.P["team_a_2"].update(anticipation=17)
+    side.play(10, frozen=("team_a_2",))
+    for one in side.P.values():
+        one["has_ball"] = False
+    way = [(56.0 - 1.4 * k, 33.5, 0.1) for k in range(30)]
+    for k in range(16):       # it reaches him after 16 ticks
+        side.state["ball"].update(carrier_id=None, possession=None, position=way[k][:2], height=0.1, velocity=(-1.4, 0.0), path=way[k::2])
+        side.play(1)
+    near = min((side.P[pid] for pid in ("team_a_2", "team_a_3")), key=lambda one: math.dist(one["position"], side.P["team_b_9"]["position"]))
+    assert math.dist(near["position"], (34.0, 33.0)) < 2.0
+    assert near["position"][0] < 34.0

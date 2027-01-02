@@ -24,6 +24,8 @@ They work together: football by nature and the role say what matters, the coach 
 4. **Weigh.** What does each remove or gain *that nobody else already does*? What does it cost: the way there, the place he leaves, the risk if it fails? What would the coach say?
 5. **Commit.** He does it for a moment, with the pace it needs and no more. A new situation, not a new tick, makes him think again.
 
+In the code these are two functions. `think()` answers the first four questions afresh in every tick. `decide()` makes one run of the answers: he keeps to it until he is there, the ball is played, or something else has clearly been better for a while. And he pushes off as hard as the moment asks. Whoever goes for the ball, closes a man down, marks him closely, offers himself or starts a run does it with all he has. Whoever only shifts with the others takes a second for it, as people do: in tracking data of real matches a man far from the ball pushes harder than 3 m/s² for 1% of the time.
+
 ## Questions by situation
 
 **Defending**

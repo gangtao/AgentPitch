@@ -13,6 +13,7 @@ from src.tactic.catalog import catalog, reference
 from src.tactic.compiler import BASE
 from src.tactic.presets import FORMATIONS, ROLES, STYLES
 from src.tactic.settings import NUMBERS, PLAYER, TEAM
+from tests.unit.tactic.wishes import wishes
 
 
 def _plans(text: str) -> list[dict]:
@@ -538,7 +539,7 @@ def _one_man(me: int, ours: list, theirs: list, ball: tuple, carrier: str, forma
                                      "position": tuple(map(float, xy))} for t, side in (("team_a", ours), ("team_b", theirs)) for i, xy in enumerate(side)}
     state["ball"].update(position=ball, velocity=(0.0, 0.0), carrier_id=carrier, possession=carrier[:6], path=[], height=0.0)
     pid, sandbox, out = f"team_a_{me}", RestrictedPythonSandbox(timeout_ms=500.0), []
-    sandbox.compile(pid, compile_tactic(f"formation: {formation}\n{more}"))
+    sandbox.compile(pid, wishes(f"formation: {formation}\n{more}"))
     for tick in range(start, start + ticks):
         state.update(my_team="team_a", my_player_id=pid, tick=tick, ticks_remaining=10800 - tick, restart_kicker=None, restart=None, substitutions=None,
                      score={"team_a": score[0], "team_b": score[1]})
