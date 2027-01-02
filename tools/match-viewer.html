@@ -3876,7 +3876,9 @@ window.Motion3D = (function () {
         const t = ticks[i], a = ticks[i - 1], b = ticks[i + 1], o = t.ball_possession && a.ball_possession && !(t.ball_height > 0.3) && owner_(t);
         if (!o || t.tick - a.tick !== 1 || b.tick - t.tick !== 1) continue;
         const v = [0, 1].map((k) => (t.ball_position[k] - a.ball_position[k]) * rate), w = [0, 1].map((k) => (b.ball_position[k] - t.ball_position[k]) * rate), fast = hypot(...v), slow = fast > 0.05 ? Math.max(0, 1 - 0.08 / fast) : 0;
-        // What it does by itself, which is to roll on a little slower, is no touch. At a walk he shoves it along all the time.
+        // What it does by itself is no touch: it rolls on a little slower, and a good deal slower as long as it slides after a push.
+        const on_ = fast > 0.05 ? (w[0] * v[0] + w[1] * v[1]) / fast - fast : 0, by_ = fast > 0.05 ? Math.abs(w[1] * v[0] - w[0] * v[1]) / fast : 9;
+        if (fast > 0.3 && on_ < 0.05 && on_ > -0.48 - 0.0013 * fast * fast && by_ < 0.03 + 0.01 * fast) continue;
         const push = [w[0] - v[0] * slow, w[1] - v[1] * slow];
         if (hypot(...push) < (fast > 1.2 ? 0.2 : 0.45) || hypot(...push) > 9 || (acts[o.who] || []).some((x) => ["kick", "touch", "header", "lunge", "slide", "bar", "dive", "block", "hurl", "throw"].includes(x.kind) && Math.abs(x.tick - t.tick) < 1.6 || (x.tick > t.tick && x.tick < t.tick + 2.6 && x.goal && shoots_(x)))
           || holds.some((h) => h.pid === o.who && t.tick >= h.from && t.tick <= h.until)) continue;
@@ -3893,7 +3895,7 @@ window.Motion3D = (function () {
         // The boot is on the side from which it is pushed; to take the pace off it he puts the sole on it.
         const to = Math.atan2(push[1], push[0]), on = angle(s.way, to), holds_ = Math.abs(on) > 1.9 && s.ahead < 0.5;
         (taps[o.who] = taps[o.who] || []).push({ kind: "tap", tick: t.tick, much: hypot(...push), part: "foot", met: [...t.ball_position, t.ball_height || 0], right: s.right - (Math.abs(s.right) > 0.26 ? s.right - Math.sign(s.right) * 0.26 : 0), hit: [...t.ball_position, 0], there: [...t.ball_position, 0.0],
-          to: s.way + clamp(on, -0.9, 0.9), sole: holds_, far: clamp((s.fast - 1.5) / 3, 0, 1) * 0.09 });
+          to: s.way + clamp(on, -1.3, 1.3), turns: on, sole: holds_, far: clamp((s.fast - 1.5) / 3, 0, 1) * 0.09 });
       }
       for (const pid in leans) leans[pid].sort((a, b) => a[0] - b[0]);
     }
@@ -4904,12 +4906,12 @@ window.Motion3D = (function () {
         // He plans his last steps, a little longer or shorter, so that the right foot arrives: for a kick the other one comes down
         // beside the ball before it, for a touch or a tackle the foot that plays it is just coming forward.
         const tap = real && around.taps[pid] ? around.taps[pid].find((a) => a.tick > now - 0.2) : null;
-        if (tap && tap.foot === undefined && tap.tick - now < 4) {
+        if (tap && tap.foot === undefined && tap.tick - now < 6) {
           // With the foot that comes along anyway, and rather with the one on the side of the ball.
           const pace_ = speed / rate / (st.gait.step * paced(st.speed, 0)), off_ = (i) => Math.abs(angle(TURN * (st.phase + pace_ * Math.max(0, tap.tick - now - 0.2)), TURN * (0.92 + i * 0.5))) / TURN;
           // The foot that kicks a moment later is on its way back then, and the one that touched it last has just come down.
-          const next = mine.find((a) => a.kind === "kick" && a.foot !== undefined && a.tick > tap.tick && a.tick < tap.tick + 4), last = around.taps[pid].find((a) => a.foot !== undefined && a.tick < tap.tick && a.tick > tap.tick - 3.5);
-          const cost = (i) => (speed > 0.8 ? off_(i) : 0) + 0.8 * Math.max(0, i ? -tap.right : tap.right) + (next && next.foot === i ? 0.5 : 0) + (last && last.foot === i && tap.tick - last.tick > 2.5 ? 0.12 : 0);
+          const next = mine.find((a) => a.kind === "kick" && a.foot !== undefined && a.tick > tap.tick && a.tick < tap.tick + 4), last = around.taps[pid].find((a) => a.foot !== undefined && a.tick < tap.tick && a.tick > tap.tick - 20);
+          const cost = (i) => (speed > 0.8 ? off_(i) : 0) + 0.8 * Math.max(0, i ? -tap.right : tap.right) + (next && next.foot === i ? 0.5 : 0) + (last && last.foot === i && tap.tick - last.tick > 2.5 ? 0.2 : 0);
           tap.foot = cost(1) < cost(0) ? 1 : 0;
         }
         if (act && PLANS[act.kind] && act.foot !== undefined && off > -10 && off < -0.7 && speed > 0.8) {
@@ -6708,7 +6710,7 @@ window.Motion3D = (function () {
           const to = act.kind === "tap" ? act.to : kick && act.aim ? Math.atan2(act.aim[1] - act.hit[1], act.aim[0] - act.hit[0]) : tackle ? Math.atan2(act.hit[1] - p.y, act.hit[0] - p.x) : p.pose.heading;
           if (off < -0.9) act.last = null;
           p.pose.soft = !kick;              // only a kick is thrown at the ball with all a leg has
-          const inside = kick ? { inside: 1, first: 1, chip: 0.25, loft: 0.3, cross: 0.5, laces: 0, outside: -0.6 }[act.style] : act.kind === "lunge" ? 1 - 0.8 * (act.poke || 0) : act.sole ? 0 : act.kind === "tap" ? 0.35 : 1;
+          const inside = kick ? { inside: 1, first: 1, chip: 0.25, loft: 0.3, cross: 0.5, laces: 0, outside: -0.6 }[act.style] : act.kind === "lunge" ? 1 - 0.8 * (act.poke || 0) : act.sole ? 0 : act.kind === "tap" ? clamp(0.25 - (act.foot ? 1 : -1) * 1.2 * Math.sin(act.turns), -0.7, 1) : 1;
           if (w > 0 && act.meets) swing(p, state[pid], act, off, to, w, inside, !!act.sole);
           else if (w > 0) strike(p, p.pose.legs[act.foot], act.foot, act.hit, to, w, inside);
         }
