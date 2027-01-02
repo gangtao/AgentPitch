@@ -2497,7 +2497,7 @@ def think(game_state, player_state):
             settled = min(1.3 * settled, 56.0 * T["look"] / 26.0) * (1.0 if ba > 0.36 else 0.6)
             # Who has looked around while the ball was on its way knows already what he wants. In real matches half of them play it within a second.
             looked_ = scatter(MEM[12] * 7919 + idx * 104729 + 3) < LOOKED * (vision + decisions)
-            settled *= 0.35 if looked_ else 1.15
+            settled *= 1.8 if onwards and press > 5.0 else 0.35 if looked_ else 1.15      # who has room to run into takes it with him
             # A man is running behind their line now: the pass is on for a second only, so he does not wait to look up. Who has an
             # eye for it plays it although something else looks as good.
             if found and not quiet:
