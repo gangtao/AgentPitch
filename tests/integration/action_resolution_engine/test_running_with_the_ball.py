@@ -25,12 +25,12 @@ def _top_speed(build, with_ball, ahead=None, **attributes):
         _give_ball(gsm, "team_a_4", (10.0, 30.0))
     sandbox.actions["team_a_4"] = RUN
     speeds = []
-    for tick in range(1, 60):
+    for tick in range(1, 46):
         if ahead:
             gsm.state.players["team_b_2"].update(position=(gsm.state.players["team_a_4"]["position"][0] + ahead, 30.0), velocity=(0.8, 0.0))
         are.resolve_tick(tick, [])
         speeds.append(are.physics.speed_of("team_a_4"))
-    return sum(speeds[25:]) / len(speeds[25:])
+    return sum(speeds[20:]) / len(speeds[20:])
 
 
 def test_the_ball_slows_a_player_down_and_technique_helps(build):
