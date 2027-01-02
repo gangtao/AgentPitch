@@ -8126,9 +8126,8 @@ window.Pitch3D = (function () {
     high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
   };
   const DEFAULT_PRESET = "tv";
-  // How tall a man is in the television picture, as a share of its height: with long passes on, in midfield, near a goal. In broadcasts of
-  // a World Cup it was 9 % on average, 7 to 11 % most of the time (Chen and Little 2019: lenses of 3018 ± 716 points for 720, 45 m from the
-  // touchline), and in other broadcasts about the same.
+  // How tall a man is in the television picture, as a share of its height: with long passes on, in midfield, near a goal. At the 2014
+  // World Cup it was some 9 %, mostly 7 to 11 %: worked out from the lenses and the place of the main camera in Theiner et al., arXiv 2110.11107.
   const LEAD = 0.5, QUICK = 3, HOLD = 0.82, WAITS = 3, EDGES = 5, SOON = [1, 1, 1, 0.9], REACH = 30;
   const TALL = { far: 0.063, usual: 0.11, near: 0.135 };
 
@@ -8320,7 +8319,7 @@ window.Pitch3D = (function () {
       // Ahead of the play, as far as everybody stays in the picture.
       const mid = (low + high) / 2 + Math.max(-spare, Math.min(spare, LEAD * ahead));
       // At somebody's feet it is in the middle half of the picture, on a long way it may be near the edge. Nearer to the camera the picture is narrower.
-      const hold = half * (0.5 + (HOLD - 0.5) * struck - 0.2 * Math.max(0, 2 * ball.y / height - 1));
+      const goes = Math.max(struck, soon.length > 1 ? soft((Math.abs(soon[1] - ball.x) - 10) / 12) : 0), hold = half * (0.5 + (HOLD - 0.5) * goes - 0.2 * Math.max(0, 2 * ball.y / height - 1));
       return { k: hand.k, x: Math.max(ball.x - hold, Math.min(ball.x + hold, mid)) };
     }
 
