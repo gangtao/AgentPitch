@@ -118,3 +118,38 @@ def test_a_third_man_comes_past_the_one_who_cannot_turn():
     who, pace = _third_man()
     assert len(who) == 1 and max(pace) > 5.0      # one, not three
     assert not _third_man(False)[0]      # who is alone turns himself
+
+
+def _round_the_winger(follows, reads=18, tries=10):
+    """Our left winger has the ball with a man in front of him, the full-back comes past him outside at full speed. `follows`: his man goes with the full-back.
+    How often he plays him into the space behind, and how many metres inside he has gone by then."""
+    plays, inside = 0, []
+    for n in range(tries):
+        side = Attack([OURS[0], (60, 5), *OURS[2:8], (70, 13), *OURS[9:]], [*THEIRS[:4], (74.5, 13), *THEIRS[5:8], (66, 22), *THEIRS[9:]], 8, teamwork=reads, vision=reads)
+        side.tick += 53 * n
+        scope = side.scopes["team_a_8"]
+        scope["MEM"][9], scope["MEM"][10], scope["MEM"][12], scope["MEM"][22] = "team_a_8", "team_a_2", side.tick - 3, side.tick - 200
+        for k in range(28):
+            act, me = side.asks(8), side.P["team_a_8"]
+            if isinstance(act, Pass):
+                plays += act.target_pos[1] < 9.0 and act.target_pos[0] > side.at(8)[0] + 2.0      # past us, not to where he still has his man in front of him
+                break
+            long, step = math.hypot(getattr(act, "dx", 0.0), getattr(act, "dy", 0.0)) or 1.0, 0.75 * getattr(act, "speed", 0.0)
+            me["velocity"] = (getattr(act, "dx", 0.0) / long * step, getattr(act, "dy", 0.0) / long * step)
+            me["position"] = (me["position"][0] + me["velocity"][0], me["position"][1] + me["velocity"][1])
+            side.state["ball"].update(position=me["position"], velocity=me["velocity"])
+            side.P["team_a_1"].update(position=(60.75 + 0.75 * k, 5.0), velocity=(0.75, 0.0))
+            # His man keeps between him and the goal, or runs along with the full-back.
+            (x, y), (gx, gy) = side.P["team_b_4"]["position"], (side.at(1)[0] + 1.5, 6.5) if follows and k > 4 else (side.at(8)[0] + 2.8, side.at(8)[1] + 0.5)
+            far = math.hypot(gx - x, gy - y) + 0.01
+            step = ((gx - x) / far * min(far, 0.6), (gy - y) / far * min(far, 0.6))
+            side.P["team_b_4"].update(position=(x + step[0], y + step[1]), velocity=step)
+            side.tick += 1
+        inside.append(side.at(8)[1] - 13.0)
+    return plays, sum(inside) / len(inside)
+
+
+def test_the_winger_comes_inside_and_plays_the_full_back_who_goes_round_him():
+    stays, goes_with_him, sees_nothing = _round_the_winger(False), _round_the_winger(True), _round_the_winger(False, 5)
+    assert stays[0] >= 7 and goes_with_him[0] <= stays[0] - 3 and sees_nothing[0] <= stays[0] - 3
+    assert stays[1] > 3.0      # and that is where he has taken his man
