@@ -1343,6 +1343,46 @@ def test_at_a_shot_he_stands_beside_the_ball_and_the_leg_swings_up(runs):
     assert math.dist(stands[hit - 3][:2], stands[hit + 3][:2]) < 0.05, "and that foot stays where it is"
 
 
+def _with_the_ball(action=None, goes=0.0, **details):
+    """A ball rolls to a man who runs towards it at 4 m/s; he takes it in tick 40, and plays it `goes` radians off his way in tick 46 if `action` says so."""
+    ticks, far = _dribble(3.0, n=90), 200
+    for n in range(80):
+        t = _tick(far + n, 40.0 + 0.4 * n)
+        ahead = 40.0 + 0.4 * n + 0.5
+        ball = [ahead + 0.9 * max(0, 40 - n), 30.0] if n <= 46 else [58.9 + 1.5 * (n - 46) * math.cos(goes), 30.0 + 1.5 * (n - 46) * math.sin(goes)] if action else [ahead, 30.0]
+        t.update(player_positions={"team_a_9": [40.0 + 0.4 * n, 30.0]}, ball_position=ball, ball_height=0.0, ball_possession="team_a" if 40 <= n and (n < 46 or not action) else None)
+        ticks.append(t)
+    if action:
+        ticks[90 + 46]["actions"] = [_act("team_a_9", action, landing_pos=[58.9 + 15 * math.cos(goes), 30.0 + 15 * math.sin(goes)], **details)]
+    ball = "(t) => { const T = %s; const i = Math.min(T.length - 2, Math.floor(t)), u = t - i; return [T[i][0] + (T[i + 1][0] - T[i][0]) * u, T[i][1] + (T[i + 1][1] - T[i][1]) * u, 0]; }" % json.dumps([t["ball_position"] for t in ticks])
+    return _played(ticks, 90 + 25, 90 + 56, ball, """(f, bone) => { const p = f.players.team_a_9;
+        const gap = (s, y) => { const c = [f.ball[0], f.ball[1], f.ball[2] + 0.11], a = bone("team_a_9", "foot" + s, [-0.05, y, 0.05]), b = bone("team_a_9", "toe" + s, [0.16, y, 0.035]), d = b.map((v, k) => v - a[k]);
+          const u = Math.max(0, Math.min(1, d.reduce((m, v, k) => m + v * (c[k] - a[k]), 0) / d.reduce((m, v) => m + v * v, 0))); return Math.hypot(...a.map((v, k) => v + u * d[k] - c[k])) - 0.15; };
+        return { clip: p.pose.clip, at: [p.x, p.y], gap: Math.min(gap("L", -0.095), gap("R", 0.095)) }; }""")
+
+
+@pytest.mark.parametrize("goes", [0.3, -1.4])
+def test_a_pass_on_the_run_is_recorded_movement_with_the_boot_at_the_ball(goes):
+    seen = _with_the_ball("Pass", goes)
+    hit = 4 * (46 - 25)
+    assert seen[hit]["clip"].startswith("pass/"), seen[hit]["clip"]
+    assert abs(seen[hit]["gap"]) < 0.06
+
+
+def test_he_takes_a_ball_on_the_run_with_recorded_movement():
+    seen = _with_the_ball()
+    take = 4 * (40 - 25)
+    assert seen[take - 1]["clip"].startswith("trap/"), seen[take - 1]["clip"]
+    assert min(abs(f["gap"]) for f in seen[take - 4:take + 2]) < 0.06
+
+
+def test_nobody_is_put_to_the_ball_from_one_picture_to_the_next():
+    """What his leg is too short for he makes up for with a step, and a step takes time."""
+    seen = [f["at"] for f in _with_the_ball("Pass", 2.4)]
+    sudden = [math.hypot(*(40 * (c[k] - 2 * b[k] + a[k]) for k in (0, 1))) for a, b, c in zip(seen, seen[1:], seen[2:])]
+    assert max(sudden) < 3.0, "metres a second from one picture to the next"
+
+
 def _walkers(speed, ball, owner, n=400, lines=range(1, 11)):
     ticks = _alone([0.0] * n)
     for k, t in enumerate(ticks):
