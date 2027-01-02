@@ -264,7 +264,7 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
         elif height <= 0.05 and rolls < 0.5 * pace and ahead > foot + 0.2:
             return False                    # it lies there and waits for him
         feet.side = -feet.side
-        stride = min(how.stride, SETTLES + 0.5 * feet.has) if not first else min(how.stride, SETTLES)
+        stride = min(how.stride, SETTLES + (0.5 + 0.3 * (how.hardest - HARDEST)) * feet.has) if not first else min(how.stride, SETTLES)
         quicker = pace - math.hypot(*run)
         if quicker > 1.0:
             stride = min(stride, max(0.6, 2.2 - 0.4 * quicker))         # the first steps of a sprint are short, and so are the touches

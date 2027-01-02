@@ -16,25 +16,32 @@ def _give_ball(gsm, pid, spot, velocity=0.0, **attributes):
     gsm.update_ball_position(spot)
 
 
-def _top_speed(build, with_ball, **attributes):
+def _top_speed(build, with_ball, ahead=None, **attributes):
+    """His mean speed in full run. `ahead`: so far in front of him an opponent runs before him, and he has to keep the ball close."""
     gsm, are, sandbox = build(heavy_touch_rate=0.0)
     _place(gsm, team_a_4=(10.0, 30.0))
     gsm.state.players["team_a_4"].update(speed=16, **attributes)
     if with_ball:
         _give_ball(gsm, "team_a_4", (10.0, 30.0))
     sandbox.actions["team_a_4"] = RUN
-    for tick in range(1, 50):
+    speeds = []
+    for tick in range(1, 60):
+        if ahead:
+            gsm.state.players["team_b_2"].update(position=(gsm.state.players["team_a_4"]["position"][0] + ahead, 30.0), velocity=(0.8, 0.0))
         are.resolve_tick(tick, [])
-    return are.physics.speed_of("team_a_4")
+        speeds.append(are.physics.speed_of("team_a_4"))
+    return sum(speeds[25:]) / len(speeds[25:])
 
 
 def test_the_ball_slows_a_player_down_and_technique_helps(build):
     free = _top_speed(build, False, dribbling=10, skill=10)
-    average = _top_speed(build, True, dribbling=10, skill=10)
-    star = _top_speed(build, True, dribbling=20, skill=20)
+    average = _top_speed(build, True, 4.5, dribbling=10, skill=10)
+    star = _top_speed(build, True, 4.5, dribbling=20, skill=20)
     assert free == pytest.approx(9.1, abs=0.05)
     assert average == pytest.approx(0.845 * free, rel=0.02)
     assert star == pytest.approx(0.97 * free, rel=0.02)
+    # With open grass in front of him he knocks it ahead and is faster, but not as fast as without it.
+    assert 1.02 * average < _top_speed(build, True, dribbling=10, skill=10) < 0.97 * free
 
 
 def _lost(build, speed, technique, seeds=200):

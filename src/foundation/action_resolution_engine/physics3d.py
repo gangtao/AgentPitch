@@ -299,7 +299,9 @@ class Physics3D:
             if pid == carrier and p["role"] != "GK":
                 share = 1.0 - self.are._sim_float("carry_slowdown", 1.0) * (
                     1.0 - body.carrying_share(body.technique(p)))
-                limit = with_ball = share * top
+                with_ball = share * top
+                # Without the ball at his foot he runs more freely: that is what a long touch is for.
+                limit = most = with_ball + 0.6 * (top - with_ball) * max(0.0, min(1.0, math.dist(state.ball["position"], p["position"]) - 0.7))
                 pace = math.hypot(*wanted)
                 if pid not in coasting and pace > limit:
                     wanted = (wanted[0] * limit / pace, wanted[1] * limit / pace)
@@ -312,8 +314,6 @@ class Physics3D:
                 if p["role"] != "GK" and self._feet is not None and self._feet.man == pid and not state.ball.get("in_hands"):
                     wanted = dribble.after_it(state.ball["position"], self._feet, p["position"], (vx, vy), wanted)
                     pace = math.hypot(*wanted)
-                    # Without the ball at his foot he runs as fast as he can: that is what a long touch is for.
-                    most = with_ball + (top - with_ball) * max(0.0, min(1.0, math.dist(state.ball["position"], p["position"]) - 0.7))
                     if pace > most:
                         wanted = (wanted[0] * most / pace, wanted[1] * most / pace)
             shaken = self._shaken.get(pid)
