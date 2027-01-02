@@ -118,3 +118,57 @@ def test_a_third_man_comes_past_the_one_who_cannot_turn():
     who, pace = _third_man()
     assert len(who) == 1 and max(pace) > 5.0      # one, not three
     assert not _third_man(False)[0]      # who is alone turns himself
+
+
+def _round_the_winger(follows, reads=18, tries=10):
+    """Our left winger has the ball with a man in front of him, the full-back comes past him outside at full speed. `follows`: his man goes with the full-back.
+    How often he plays him into the space behind, and how many metres inside he has gone by then."""
+    plays, inside = 0, []
+    for n in range(tries):
+        side = Attack([OURS[0], (60, 5), *OURS[2:8], (70, 13), *OURS[9:]], [*THEIRS[:4], (74.5, 13), *THEIRS[5:8], (66, 22), *THEIRS[9:]], 8, teamwork=reads, vision=reads)
+        side.tick += 53 * n
+        scope = side.scopes["team_a_8"]
+        scope["MEM"][9], scope["MEM"][10], scope["MEM"][12], scope["MEM"][22] = "team_a_8", "team_a_2", side.tick - 3, side.tick - 200
+        for k in range(28):
+            act, me = side.asks(8), side.P["team_a_8"]
+            if isinstance(act, Pass):
+                plays += act.target_pos[1] < 9.0 and act.target_pos[0] > side.at(8)[0] + 2.0      # past us, not to where he still has his man in front of him
+                break
+            long, step = math.hypot(getattr(act, "dx", 0.0), getattr(act, "dy", 0.0)) or 1.0, 0.75 * getattr(act, "speed", 0.0)
+            me["velocity"] = (getattr(act, "dx", 0.0) / long * step, getattr(act, "dy", 0.0) / long * step)
+            me["position"] = (me["position"][0] + me["velocity"][0], me["position"][1] + me["velocity"][1])
+            side.state["ball"].update(position=me["position"], velocity=me["velocity"])
+            side.P["team_a_1"].update(position=(60.75 + 0.75 * k, 5.0), velocity=(0.75, 0.0))
+            # His man keeps between him and the goal, or runs along with the full-back.
+            (x, y), (gx, gy) = side.P["team_b_4"]["position"], (side.at(1)[0] + 1.5, 6.5) if follows and k > 4 else (side.at(8)[0] + 2.8, side.at(8)[1] + 0.5)
+            far = math.hypot(gx - x, gy - y) + 0.01
+            step = ((gx - x) / far * min(far, 0.6), (gy - y) / far * min(far, 0.6))
+            side.P["team_b_4"].update(position=(x + step[0], y + step[1]), velocity=step)
+            side.tick += 1
+        inside.append(side.at(8)[1] - 13.0)
+    return plays, sum(inside) / len(inside)
+
+
+def test_the_winger_comes_inside_and_plays_the_full_back_who_goes_round_him():
+    stays, goes_with_him, sees_nothing = _round_the_winger(False), _round_the_winger(True), _round_the_winger(False, 5)
+    assert stays[0] >= 7 and goes_with_him[0] <= stays[0] - 3 and sees_nothing[0] <= stays[0] - 3
+    assert stays[1] > 3.0      # and that is where he has taken his man
+
+
+def _to_the_goal_line():
+    """Our left winger has the ball 20 m from the goal line, then goes down to it. Who is where before, and two seconds later?"""
+    ours = [(4, 34), (70, 12), (55, 26), (55, 42), (68, 58), (74, 26), (66, 34), (75, 42), (86, 7), (88, 33), (84, 54)]
+    theirs = [(101, 33), (90, 50), (91, 38), (91, 30), (88, 10), (82, 48), (82, 34), (82, 22), (70, 52), (62, 34), (70, 16)]
+    side = Attack(ours, theirs, 8, off_ball=17, anticipation=16)
+    side.play(30, frozen=("team_a_8",))
+    before = [side.at(i) for i in range(11)]
+    side.play(20, moving={"team_a_8": (0.5, 0.0), "team_b_4": (0.4, 0.0), "team_b_3": (0.25, 0.05), "team_b_2": (0.25, 0.0), "team_b_1": (0.25, -0.2)}, frozen=("team_a_8",))
+    return before, [side.at(i) for i in range(11)]
+
+
+def test_one_waits_at_the_edge_of_the_box_and_comes_for_the_ball_pulled_back():
+    before, after = _to_the_goal_line()
+    middle = [i for i in (5, 6, 7, 9, 10) if abs(before[i][1] - 34) < 10]
+    late = [i for i in middle if 84 < before[i][0] < 88.5 and after[i][0] > 90]
+    assert len(late) == 1, "he runs into the room the others have made, and only when it can be pulled back"
+    assert [i for i in middle if i not in late and 82 < after[i][0] < 88.5], "and another stays for what comes out of the box"
