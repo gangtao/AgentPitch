@@ -268,7 +268,8 @@ def _keeper_helps(distribution):
 
 
 def test_a_keeper_who_plays_short_comes_out_and_is_the_free_man():
-    print(_keeper_helps("short"), _keeper_helps("normal"))
+    (spot, room), (usual, _) = _keeper_helps("short"), _keeper_helps("normal")
+    assert spot[0] > usual[0] + 5.0 and room > 10.0
 
 
 def _under_the_long_ball(passing):
@@ -285,7 +286,7 @@ def _under_the_long_ball(passing):
 
 
 def test_a_direct_side_is_there_for_the_second_ball():
-    print(_under_the_long_ball("much_more_direct"), _under_the_long_ball("more_direct"), _under_the_long_ball("mixed"))
+    assert _under_the_long_ball("much_more_direct") >= 2 > _under_the_long_ball("mixed")
 
 
 def _from_the_back(passing, tries=12):
@@ -307,4 +308,5 @@ def _from_the_back(passing, tries=12):
 
 
 def test_a_direct_side_does_not_pass_it_about_at_the_back_because_nobody_comes():
-    print([_from_the_back(p) for p in ("much_more_direct", "more_direct", "mixed", "shorter")])
+    direct, mixed, short = (_from_the_back(p) for p in ("much_more_direct", "mixed", "shorter"))
+    assert direct >= 10 and mixed < direct - 2 and short <= 1
