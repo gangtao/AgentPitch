@@ -177,7 +177,7 @@ window.Pitch3D = (function () {
     // What has to be in the television picture: the ball, where it comes down, whoever can be played next and, near a goal, the goal
     // and who waits in front of it. Returns where to look and how many points a metre gets.
     let hand = null;                  // who attacks, how fast the ball is, how near the camera is to be and since when it could be nearer
-    function frames(scene, ball, goal, far, w, h, time, past, cut, ahead) {
+    function frames(scene, ball, goal, far, w, h, time, past, cut, ahead, there) {
       const { width, height } = scene.field, scale = width / 100, soft = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
       if (cut || !hand) hand = { side: null, v: [0, 0, 0], at: [ball.x, ball.y, ball.z], k: 0, since: time, comes: false, knows: 0 };
       const now = [ball.x, ball.y, ball.z], ease = past > 0 ? 1 - Math.exp(-past / 0.12) : 0;
@@ -207,7 +207,8 @@ window.Pitch3D = (function () {
       const tall = (share) => share * h / BODY, fits = w / (high - low + 2 * edges), usual = TALL.usual - 0.022 * (1 - knows);
       // A narrow picture shows more metres and smaller men.
       const least = Math.min(tall(TALL.far - 0.004 * (1 - knows)), w / 26), most = Math.min(tall(usual + (TALL.near - usual) * Math.max(box, scene.setPiece && far < 45 ? 0.8 : 0)), w / 17);
-      const k = Math.max(least, Math.min(most, fits));
+      // A ball at the touchline is far below or above the middle of the picture, where the camera looks, and so is one on the flag.
+      const aside = Math.abs(ball.y - height / 2) * (1 - 0.55 * (1 - there)), k = Math.max(least, Math.min(most, fits, 0.45 * h / (0.33 * aside + 2)));
       // Wider at once, nearer only when there has been room for a while, and then all the way: no pumping.
       if (!hand.k || cut || k < hand.k * 0.97) { hand.k = k; hand.comes = false; hand.since = time; }
       else if (k < hand.k * (hand.comes ? 1.03 : 1.14)) { hand.comes = false; hand.since = time; }
@@ -215,7 +216,9 @@ window.Pitch3D = (function () {
       const half = w / hand.k / 2, spare = Math.max(0, half - edges - (high - low) / 2);
       // Ahead of the play, as far as everybody stays in the picture.
       const mid = (low + high) / 2 + Math.max(-spare, Math.min(spare, LEAD * ahead));
-      return { k: hand.k, x: Math.max(ball.x - half * HOLD, Math.min(ball.x + half * HOLD, mid)) };
+      // Nearer to the camera the picture is narrower.
+      const hold = half * (HOLD - 0.27 * Math.max(0, 2 * ball.y / height - 1));
+      return { k: hand.k, x: Math.max(ball.x - hold, Math.min(ball.x + hold, mid)) };
     }
 
     function orbit(dx, dy) {
@@ -245,7 +248,9 @@ window.Pitch3D = (function () {
       play = { x: ball.x, y: ball.y, time, stage: !!stage, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
-      const shot = view.reads && !stage ? frames(scene, ball, goal, far, w, h, time, Math.max(0, past), cut, ahead) : null;
+      // At a corner or a free kick near the goal, what counts is in front of it.
+      const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
+      const shot = view.reads && !stage ? frames(scene, ball, goal, far, w, h, time, Math.max(0, past), cut, ahead, there) : null;
       if (shot) close = shot.k * 100 * scale / (1.15 * view.lens * Math.max(h, w * 0.5));
       if (cut) { tight = close; tighten = 0; }
       const hurry = shot ? (close < tight ? 2.2 : 1.1) : 1.6;
@@ -254,8 +259,6 @@ window.Pitch3D = (function () {
       // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
       const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
       const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
-      // At a corner or a free kick near the goal, what counts is in front of it.
-      const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
       const want = stage ? [ball.x, ball.y] : view.follow
         ? [Math.max(inset, Math.min(width - inset, shot ? shot.x : ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
            height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]

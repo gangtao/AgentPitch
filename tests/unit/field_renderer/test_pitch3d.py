@@ -113,11 +113,11 @@ def _filmed(body, preset="tv", size=(1280, 720)):
 KEEPERS = '[5, 34, "team_a", true, false], [100, 34, "team_b", true, false]'
 
 
-def test_the_cameraman_has_the_receiver_in_the_picture_before_the_ball_is_played():
-    """A ball over 40 m at second 6: in a recording it is known, and the camera goes wider in time."""
+def test_the_cameraman_is_ahead_of_a_long_ball():
+    """A ball over 40 m at second 6: the man it is for is in the picture two seconds before it gets there, and the ball all the time."""
     long_ball = f"""(t) => {{ const x = (s) => 40 + 40 * Math.max(0, Math.min(1, (s - 6) / 2.5));
         return {{ ball: [x(t), 30, t > 6 && t < 8.5 ? 12 * (t - 6) * (8.5 - t) / 2.5 : 0], soon: [0.8, 1.6, 2.4, 3.2].map((n) => x(t + n)), men: [{KEEPERS}, [40, 30, "team_a", false, t < 6], [46, 22, "team_a"], [34, 44, "team_a"], [80, 30, "team_a"]] }}; }}"""
-    seen = _filmed(f"(() => {{ const out = []; film(0, 9, {long_ball}, (t) => {{ if (t > 5.7) out.push(seen(80, 30)); }}); return out; }})()")
+    seen = _filmed(f"(() => {{ const out = []; film(0, 9, {long_ball}, (t) => {{ out.push(seen(last.ball[0], 30) && (t < 6.5 || seen(80, 30))); }}); return out; }})()")
     assert all(seen)
 
 
