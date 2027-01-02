@@ -146,9 +146,12 @@ def mass_for(strength_rating: float, height_cm: float = 180.0) -> float:
     return 62.0 + 1.3 * strength_rating + 0.6 * (height_cm - 180.0)
 
 
-def kick_power(strength_rating: float) -> float:
+RUN_UP = 2.5        # so much harder he strikes a ball that lies still and waits for him
+
+
+def kick_power(strength_rating: float, run_up: bool = False) -> float:
     """The hardest kick (1-20) a player has in him. Technique does most of it, so a slight man still strikes a ball."""
-    return 7.0 + 0.5 * strength_rating
+    return 7.0 + 0.5 * strength_rating + (RUN_UP if run_up else 0.0)
 
 
 def jump_height(jumping_rating: float) -> float:
