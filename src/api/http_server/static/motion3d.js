@@ -2335,9 +2335,11 @@ window.Motion3D = (function () {
         // And one swings them more than another one.
         // The upper arms swing wider or less; the forearms stay as recorded, or the hands would whip round.
         if (swings_ !== 1) for (let k = moves.arms; k < moves.wide; k++) { let mean = 0; for (const [c, much, mirror] of list) mean += much * c.mean[mirror ? 1 : 0][k]; if ((k - moves.arms) % 6 < 3) to[k] = mean + swings_ * (to[k] - mean); }
-        // The faster, the higher the heel comes up behind him and the knee in front.
+        // The faster, the higher the heel comes up behind him and the knee in front. In the first steps the knee is driven forward.
+        const first = take ? 0 : st.drive * clamp((v - 0.5) / 1, 0, 1) * clamp((5.5 - v) / 2, 0, 1) * (1 - runs) * Math.max(0, Math.cos(way));
         if (sprint > 0) for (const i of [0, 1]) {
           const q = st.phase + later * v / paced(stepping, way) + 0.5 * i, u = q - Math.floor(q), a = moves.legs + 6 * i;
+          to[a] += 0.22 * first * bump((u - 0.72) / 0.22); to[a + 2] -= 0.08 * first * bump((u - 0.72) / 0.22);
           to[a] += SPRINT[0] * sprint * bump((u - 0.64) / 0.2); to[a + 2] -= sprint * (SPRINT[1] * bump((u - 0.58) / 0.2) + SPRINT[2] * bump((u - 0.42) / 0.1));
         }
         for (const k of [0, 6]) { to[moves.legs + k] *= wide; to[moves.legs + k + 1] = to[moves.legs + k + 1] * Math.min(1.3, wide) + (k ? apart : -apart); }
