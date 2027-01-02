@@ -90,3 +90,51 @@ def test_the_television_camera_comes_nearer_when_it_matters():
         return JSON.stringify(out); })()"""))
     assert sizes["box"] > 1.2 * sizes["middle"] and sizes["kick"] > 1.08 * sizes["wide"], sizes
     assert sizes["step"] < 0.01, "a hundredth from one picture to the next at most"
+
+
+def _filmed(body, preset="tv", size=(1280, 720)):
+    """Runs `body` with `film(seconds, at)`, where at(t) gives { ball: [x, y, z], men: [[x, y, team, keeper, carrier]], soon }, and `seen(x, y)`, `tall()`: what share of the picture a man takes."""
+    quickjs = pytest.importorskip("quickjs")
+    context = quickjs.Context()
+    context.eval("""var window = {}, tr = (k) => k;
+        const any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 1 : any, apply: () => any, set: () => true });
+        window.Scene3D = { create: () => any };""" + (STATIC / "pitch3d.js").read_text(encoding="utf-8"))
+    w, h = size
+    return json.loads(context.eval(f"""(() => {{ const view = window.Pitch3D.create(), field = {{ width: 105, height: 68, goalWidth: 7.32, crossbar: 2.44 }}; view.setPreset("{preset}");
+        let now = 0, last = null;
+        const film = (from, to, at, each) => {{ for (let t = from; t <= to; t += 1 / 60) {{ last = at(t);
+            view.render(any, {w}, {h}, {{ field, trail: [], names: "none", dt: 1 / 60, time: t, soon: last.soon, ball: {{ x: last.ball[0], y: last.ball[1], z: last.ball[2] || 0 }},
+              players: last.men.map(([x, y, team, gk, carrier], n) => ({{ id: team + "_" + n, x, y, team, gk, carrier, tall: 1.8, pose: {{}} }})) }}); if (each) each(t); }} }};
+        const seen = (x, y) => {{ const p = view.project(x, y, 0.9); return !!p && p[0] > 0 && p[0] < {w} && p[1] > 0 && p[1] < {h}; }};
+        const tall = () => view.project(last.ball[0], last.ball[1], 0)[2] * 1.8 / {h};
+        return JSON.stringify({body}); }})()"""))
+
+
+KEEPERS = '[5, 34, "team_a", true, false], [100, 34, "team_b", true, false]'
+
+
+def test_the_cameraman_has_the_receiver_in_the_picture_before_the_ball_is_played():
+    """A ball over 40 m at second 6: in a recording it is known, and the camera goes wider in time."""
+    long_ball = f"""(t) => {{ const x = (s) => 40 + 40 * Math.max(0, Math.min(1, (s - 6) / 2.5));
+        return {{ ball: [x(t), 30, t > 6 && t < 8.5 ? 12 * (t - 6) * (8.5 - t) / 2.5 : 0], soon: [0.8, 1.6, 2.4, 3.2].map((n) => x(t + n)), men: [{KEEPERS}, [40, 30, "team_a", false, t < 6], [46, 22, "team_a"], [34, 44, "team_a"], [80, 30, "team_a"]] }}; }}"""
+    seen = _filmed(f"(() => {{ const out = []; film(0, 9, {long_ball}, (t) => {{ if (t > 5.7) out.push(seen(80, 30)); }}); return out; }})()")
+    assert all(seen)
+
+
+def test_the_television_camera_is_as_near_as_the_play_allows_and_the_steady_one_is_not():
+    near, apart = [45, 45, 45, 45], [52, 62, 71, 78]
+    def tall(soon, preset):
+        return _filmed(f'(() => {{ film(0, 15, () => ({{ ball: [45, 34, 0], soon: {soon}, men: [{KEEPERS}, [45, 34, "team_a", false, true], [44, 26, "team_a"], [46, 40, "team_a"]] }})); return tall(); }})()', preset)
+    assert 0.09 < tall(near, "tv") < 0.14 and 0.055 < tall(apart, "tv") < tall(near, "tv") - 0.005
+    assert abs(tall(near, "wide") - tall(apart, "wide")) < 1e-6
+
+
+def test_the_television_camera_does_not_pump():
+    """The ball goes into the last third and out of it every other second."""
+    sizes = _filmed(f"""(() => {{ const out = []; film(0, 40, (t) => ({{ ball: [72 + 5 * Math.sin(1.6 * t), 30, 0], men: [{KEEPERS}, [72, 30, "team_a", false, true], [80, 40, "team_a"], [66, 20, "team_a"]] }}), (t) => {{ if (t > 15) out.push(view.project(52.5, 34, 0)[2]); }}); return out; }})()""")
+    assert max(sizes) < 1.06 * min(sizes)
+
+
+@pytest.mark.parametrize("script", [STATIC / "app.js", VIEWER])
+def test_both_viewers_tell_the_camera_what_comes(script):
+    assert "soon: _ballSoon(tickIdx)" in script.read_text(encoding="utf-8")

@@ -26,8 +26,8 @@ window.Pitch3D = (function () {
   // How tall a man is in the television picture, as a share of its height: with long passes on, in midfield, near a goal. In broadcasts of
   // a World Cup it was 9 % on average, 7 to 11 % most of the time (Chen and Little 2019: lenses of 3018 ± 716 points for 720, 45 m from the
   // touchline), and in other broadcasts about the same.
-  const LEAD = 0.5, QUICK = 3, HOLD = 0.62, EDGES = 6, SOON = [1, 1, 0.9, 0.6], REACH = 30;
-  const TALL = { far: 0.063, usual: 0.086, near: 0.112 };
+  const LEAD = 0.5, QUICK = 3, HOLD = 0.82, WAITS = 3, EDGES = 5, SOON = [1, 1, 1, 0.9], REACH = 30;
+  const TALL = { far: 0.063, usual: 0.11, near: 0.135 };
 
   // How good the picture is, best first: how many of the canvas's points are drawn, and whether shadows and crowd are
   // `plain` (one lamp instead of four, people without faces). `dots`: points of the canvas for each point of the page. On a
@@ -179,10 +179,12 @@ window.Pitch3D = (function () {
     let hand = null;                  // who attacks, how fast the ball is, how near the camera is to be and since when it could be nearer
     function frames(scene, ball, goal, far, w, h, time, past, cut, ahead) {
       const { width, height } = scene.field, scale = width / 100, soft = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
-      if (cut || !hand) hand = { side: null, v: [0, 0, 0], at: [ball.x, ball.y, ball.z], k: 0, since: time };
+      if (cut || !hand) hand = { side: null, v: [0, 0, 0], at: [ball.x, ball.y, ball.z], k: 0, since: time, comes: false, knows: 0 };
       const now = [ball.x, ball.y, ball.z], ease = past > 0 ? 1 - Math.exp(-past / 0.12) : 0;
       if (past > 0) hand.v = hand.v.map((v, n) => v + (Math.max(-40, Math.min(40, (now[n] - hand.at[n]) / past)) - v) * ease);
       hand.at = now;
+      // In a recording the next seconds are known; in a match that is being played they are not, and then he leaves himself more room.
+      const soon = scene.soon || [], knows = hand.knows = soon.length === SOON.length ? 1 : Math.max(0, hand.knows - past / 20), edges = EDGES + 2.5 * (1 - knows) + 6 * Math.max(0, w / h - 1.8);
       const owner = scene.players.find((p) => p.carrier);
       if (owner && owner.team !== "official") hand.side = owner.team;
       const keeper = scene.players.find((p) => p.gk && p.team === hand.side), [vx, vy, vz] = hand.v, way = keeper ? (keeper.x < width / 2 ? 1 : -1) : Math.sign(vx);
@@ -193,25 +195,24 @@ window.Pitch3D = (function () {
       const struck = soft((Math.hypot(vx, vy) - 9) / 6);
       let low = Math.min(ball.x, lands), high = Math.max(ball.x, lands);
       const take = (x, much) => { const to = ball.x + (x - ball.x) * much; low = Math.min(low, to); high = Math.max(high, to); };
-      const box = soft((36 * scale - far * scale) / 12), wide = scene.setPiece ? 44 : scene.soon ? REACH - 10 : REACH;
+      const box = soft((36 * scale - far * scale) / 12), wide = scene.setPiece ? 44 : REACH - 16 * knows;
       for (const p of scene.players) {
         if (p.team !== hand.side || p.gk || p.carrier) continue;
         const dx = p.x - ball.x, on = dx * way, away = Math.hypot(dx, p.y - ball.y);
         // Who is ahead of the ball counts from farther away than who is behind it.
         take(p.x, Math.max((1 - struck) * soft((wide + 8 * soft(on / 12) - 9 * soft(-on / 8) - away) / 9), box * soft((24 - Math.hypot(p.x - goal[0], p.y - goal[1])) / 8), soft((18 - Math.hypot(p.x - lands, p.y - lies)) / 6)));
       }
-      take(goal[0] - Math.sign(goal[0] - width / 2) * 2, box);
-      // In a recording he knows where it will be in the next seconds, as one does who has seen many matches.
-      (scene.soon || []).forEach((x, n) => take(Math.max(0, Math.min(width, x)), SOON[n] || 0));
-      const tall = (share) => share * Math.max(h, w * 0.5) / BODY, fits = w / (high - low + 2 * EDGES);
+      take(goal[0] - Math.sign(goal[0] - width / 2) * (4.5 - 2.5 * knows), box);
+      soon.forEach((x, n) => take(Math.max(0, Math.min(width, x)), SOON[n]));
+      const tall = (share) => share * h / BODY, fits = w / (high - low + 2 * edges), usual = TALL.usual - 0.022 * (1 - knows);
       // A narrow picture shows more metres and smaller men.
-      const least = Math.min(tall(TALL.far), w / 26), most = Math.min(tall(TALL.usual + (TALL.near - TALL.usual) * Math.max(box, scene.setPiece && far < 45 ? 0.8 : 0)), w / 17);
+      const least = Math.min(tall(TALL.far - 0.004 * (1 - knows)), w / 26), most = Math.min(tall(usual + (TALL.near - usual) * Math.max(box, scene.setPiece && far < 45 ? 0.8 : 0)), w / 17);
       const k = Math.max(least, Math.min(most, fits));
-      // Wider at once, nearer only when it has been enough for a while: no pumping.
-      if (!hand.k || cut || k < hand.k * 0.97) { hand.k = k; hand.since = time; }
-      else if (k < hand.k * 1.08) hand.since = time;
-      else if (time - hand.since > 2.5) hand.k += (k * 0.97 - hand.k) * (1 - Math.exp(-past / 0.6));
-      const half = w / hand.k / 2, spare = Math.max(0, half - EDGES - (high - low) / 2);
+      // Wider at once, nearer only when there has been room for a while, and then all the way: no pumping.
+      if (!hand.k || cut || k < hand.k * 0.97) { hand.k = k; hand.comes = false; hand.since = time; }
+      else if (k < hand.k * (hand.comes ? 1.03 : 1.14)) { hand.comes = false; hand.since = time; }
+      else if (time - hand.since > WAITS) { hand.comes = true; hand.k += (k * 0.98 - hand.k) * (1 - Math.exp(-past / 0.6)); }
+      const half = w / hand.k / 2, spare = Math.max(0, half - edges - (high - low) / 2);
       // Ahead of the play, as far as everybody stays in the picture.
       const mid = (low + high) / 2 + Math.max(-spare, Math.min(spare, LEAD * ahead));
       return { k: hand.k, x: Math.max(ball.x - half * HOLD, Math.min(ball.x + half * HOLD, mid)) };
