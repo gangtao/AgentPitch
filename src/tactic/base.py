@@ -2690,7 +2690,8 @@ def think(game_state, player_state):
     if line in ("CB", "FB", "WB") and not attacking and ba < 0.28:
         # In front of their own goal the back line stands together, 16 to 22 m broad and shifted towards the ball: nobody
         # guards an empty wing there.
-        middle = gy + 0.45 * (bp[1] - gy)
+        # With the ball out on the wing it will come across: the far full-back is inside, at the far post, and not in the middle with the others.
+        middle = gy + (0.45 - 0.23 * max(0.0, min(1.0, (abs(bp[1] - gy) - 10.0) / 6.0)) * max(0.0, min(1.0, (0.25 - ba) / 0.07))) * (bp[1] - gy)
         y += min(1.0, (0.28 - ba) / 0.1) * (max(middle - TUCKED, min(middle + TUCKED, y)) - y)
     if line == "ST" and not attacking:
         # a striker who presses waits near the ball, one who saves himself for the counter keeps away from it
@@ -2976,7 +2977,10 @@ def think(game_state, player_state):
         crossing = []
         if their_ball and ba < 0.32 and abs(cp[1] - gy) > 13.0:
             beside_ = 1.0 if cp[1] > gy else -1.0
-            crossing = [("near post", at(0.05, gy + 4.0 * beside_)), ("spot", at(0.095, gy - 1.0 * beside_))]
+            # Who nobody has to look after stands where the ball can come: near post, in the middle, far post, and at the edge of the area, where it is cut back to.
+            crossing = [("near post", at(0.06, gy + 4.0 * beside_), 0.055), ("spot", at(0.095, gy - 1.0 * beside_), 0.075), ("far post", at(0.075, gy - 7.0 * beside_), 0.065)]
+            if ba < 0.2:
+                crossing.append(("edge", at(0.165, gy + 1.0 * beside_), 0.05))
 
         def line_of(q):
             """Where a team-mate plays without the ball."""
@@ -3018,7 +3022,7 @@ def think(game_state, player_state):
                 if crossing:
                     # Who has nobody to look after stands where a cross goes: at the near post, or in the middle in front of the keeper.
                     # If one of them waits there, whoever marks him is there as well: a second man would only be missing elsewhere.
-                    todo += [(0.075, k, t) for k, t in crossing if not [1 for o in opps if o["player_id"] != cid and dist(o["position"], t) < 3.5]]
+                    todo += [(v, k, t) for k, t, v in crossing if not [1 for o in opps if o["player_id"] != cid and dist(o["position"], t) < 3.5]]
             for o in opps:
                 t = (o["position"][0] + 8.0 * o["velocity"][0], o["position"][1] + 8.0 * o["velocity"][1])
                 if o["role"] != "GK" and o["player_id"] != cid and adv(t) < ba + 0.15 and not (aim_ is not None and cid is None and o["player_id"] == NEXT[2]):
@@ -3043,6 +3047,8 @@ def think(game_state, player_state):
                         c += 0.5 * max(0.0, abs(t[1] - gy) - 16.0) if l_ == "CB" else 0.0
                     else:
                         c += 1.5 * max(0.0, (height - adv(t)) * W + 1.0)       # behind it he is the back line's
+                    if k == "edge" and l_ in ("CB", "FB", "WB") or k in ("spot", "far post") and l_ not in ("CB", "FB", "WB"):
+                        c += 7.0       # the line guards the goal, the midfield the space in front of it
                     if k == "cover":
                         # Who covers? If one of the midfield goes, the next of the midfield: the line stays a line. If one of the line goes, the man
                         # beside him or the holding midfielder, whoever is nearer to the hole. Who has to turn round first comes too late.
@@ -3298,7 +3304,8 @@ def think(game_state, player_state):
         ball_next = ba * W - (max(0.0, -bv[0] * d) if cid is None else max(0.0, -P[cid]["velocity"][0] * d)) * 6.0
         beaten = adv(pos) * W - max({"DM": 12.0, "CM": 14.0, "WM": 14.0, "AM": 17.0, "WG": 17.0}.get(line, 6.0), ball_next - GOALSIDE[line] - (1.5 if line in ("DM", "CM", "WM") else 0.0))
         if back_line and T["man"] == 0.0:
-            a = min(a, max(0.055, (ball_next - GOALSIDE[line]) / W))       # the same for all of them: the line has one height
+            # Out on the wing the ball can be level with them: from there nobody shoots, and on the goal line they would only be in their keeper's way.
+            a = min(a, max(0.055 + 0.025 * max(0.0, min(1.0, (abs(bp[1] - gy) - 12.0) / 5.0)), (ball_next - GOALSIDE[line]) / W))       # the same for all of them: the line has one height
             home = at(a, y)
         elif beaten > 0.0 and mine > 4.0:
             a = min(a, max(0.055, adv(pos) - 0.02 - beaten / W))
@@ -3421,8 +3428,8 @@ def think(game_state, player_state):
             t = (c_[0] + (own_x - c_[0]) / m * deep_, c_[1] + (gy - c_[1]) / m * deep_)
             # If nobody stands between the ball and the goal, that comes first.
             shut = [1 for m in others + [pos] if 0.0 < adv(m) < ba and abs((m[1] - cp[1]) - (gy - cp[1]) * (ba - adv(m)) / max(ba, 0.01)) < 5.0]
-            for k, t_ in crossing:
-                jobs[k] = (0.075, t_, 20.0)
+            for k, t_, v in crossing:
+                jobs[k] = (v, t_, 20.0)
             jobs["cover"] = (hurts(t) * (0.3 + 0.03 * max(0.0, P[cid]["dribbling"] - 10.0)) * (1.0 if shut else 2.5), t, 6.0)
         for o in opps:
             t, v = o["position"], o["velocity"]

@@ -124,3 +124,27 @@ def test_played_through_they_give_it_up_together():
     side.play(30)
     back = [before[pid] - side.P[pid]["position"][0] for pid in ahead]
     assert len(back) > 3 and sum(back) / len(back) > 3 and min(back) > -1
+
+
+def at_the_goal_line(far=(30, 58), edge=(34, 40)):
+    """Their winger has the ball next to our area, the full-back is on him."""
+    ours = [(2, 33), (13, 11), (11, 25), (12, 34), (14, 43), (20, 20), (22, 30), (22, 42), (30, 14), (44, 34), (34, 46)]
+    theirs = [(101, 34), (50, 58), (62, 42), (62, 26), (30, 8), edge, (38, 34), (32, 24), far, (12, 33), (10, 7)]
+    side = Side(ours=ours, theirs=theirs, carrier=10)
+    side.play(30)
+    return side
+
+
+def test_near_post_middle_far_post_and_edge_are_taken_before_the_cross():
+    side = at_the_goal_line()
+    men = [side.P[f"team_a_{i}"]["position"] for i in range(1, 11)]
+    for spot, room in (((7, 31), 6), ((10, 35), 5), ((8, 41), 5), ((17.5, 33), 6)):
+        assert min(math.dist(man, spot) for man in men) < room, spot
+    assert side.P["team_a_4"]["position"][1] > 37, "the far full-back is at the far post, not in the middle with the others"
+    assert min(man[0] for man in men) > 5.5, "nobody guards the goal line"
+
+
+def test_who_waits_at_the_edge_of_the_area_has_somebody():
+    """The ball can be cut back to him: one of the midfield has him, and the line stays where the cross comes."""
+    side = at_the_goal_line(edge=(18, 35))
+    assert min(math.dist(side.P[f"team_a_{i}"]["position"], (18, 35)) for i in (5, 6, 7)) < 3.5
