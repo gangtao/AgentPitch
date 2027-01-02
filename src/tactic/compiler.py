@@ -22,7 +22,7 @@ MAX_CHARS = 60_000
 MAX_CHANGES = 6
 BASE = Path(__file__).with_name("base.py")
 START, END = "# --- description ---\n", "# --- end of description ---\n"
-TAKERS = {"corners": "corner_kick", "free_kicks": "free_kick", "penalties": "penalty"}
+TAKERS = {"corners": "corner_kick", "free_kicks": "free_kick", "penalties": "penalty", "throw_ins": "throw_in"}
 HOOKS = ("position", "on_ball", "support", "defend", "loose_ball", "corner", "restart", "goalkeeper")
 SCORES = {"any": (-99, 99), "losing": (-99, -1), "losing_by_two": (-99, -2), "drawing": (0, 0), "winning": (1, 99),
           "winning_by_two": (2, 99), "not_winning": (-99, 0), "not_losing": (0, 99)}

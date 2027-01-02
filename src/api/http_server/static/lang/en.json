@@ -1299,6 +1299,7 @@
  "tactic.takes.corners": "corners",
  "tactic.takes.free_kicks": "free kicks near their goal",
  "tactic.takes.penalties": "penalties",
+ "tactic.takes.throw_ins": "throw-ins into the box",
  "tactic.team_then": "The team from then on",
  "tactic.team_title": "The team",
  "tactic.to_minute": "to {n}'",

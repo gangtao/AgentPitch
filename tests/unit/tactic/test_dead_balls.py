@@ -11,10 +11,10 @@ ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker are the men for high balls
 
 
-def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0)):
+def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0), asks=None):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
     line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
-    With a list as `played` the taker has the ball in the end, and the place he plays it to is added there."""
+    With a list as `played` the taker has the ball in the end, and the place he plays it to is added there, and to `asks` everybody who wants to take it."""
     seconds = seconds or {"corner_kick": 8.0}.get(kind, 6.0)      # so long a taker waits for his men
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
@@ -48,6 +48,8 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None
             moves[pid] = decide[pid](state, {**player, **one}, [])
             if type(moves[pid]).__name__ == "Take" and tick < 1010:
                 asked = pid
+                if asks is not None:
+                    asks.append(pid)
         if type(moves[taker]).__name__ == "Pass":
             played.append(moves[taker].target_pos)
             break
