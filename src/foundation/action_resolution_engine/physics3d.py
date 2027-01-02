@@ -76,7 +76,6 @@ DIVE_SECONDS = 1.8
 BOXED_OUT = 0.45
 
 THROW_HEIGHT = 2.0
-THROW_MAX_SPEED = 17.0
 THROW_ANGLE = 15.0
 CLEAR_ANGLE = 36.0
 
@@ -659,7 +658,7 @@ class Physics3D:
         top_speed = power * POWER_TO_SPEED
         start = 0.0
         if self._is_throw_in(passer):
-            start, top_speed = THROW_HEIGHT, min(top_speed, THROW_MAX_SPEED)
+            start, top_speed = THROW_HEIGHT, body.throw_speed(passer["strength"])
             angle = max(5.0, min(45.0, loft))
         else:
             angle = max(0.0, min(60.0, loft))
