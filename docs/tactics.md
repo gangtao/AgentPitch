@@ -171,6 +171,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `possession` | take_risks, **normal**, keep_it | What the ball is worth to the team when nothing is on. |
 | `through_balls` | rarely, **normal**, often | Passes behind their last defender. |
 | `attack_down` | left, **both_sides**, right, wings, middle | Where the attacks go. |
+| `overload` | left, **none**, right | Short passes with many men on one side until the others have come over, then the long ball to the man who waits alone on the far wing. |
 
 **Final third**
 
@@ -385,6 +386,7 @@ Every setting has a measured effect: `python tools/tactic_check.py` lets two equ
 | `sweep` | 1.0 | 0.4 | 1.6 | keeper: how far off his line he stands and how early he comes for a ball behind the defence |
 | `launch` | 0 | -1 | 1 | keeper: 1 kicks it long, -1 plays it short even under pressure |
 | `drop` | 0 | 0 | 1 | 1: drops between the two centre-backs while the attack is built, if they are pressed by two or more |
+| `lure` | 0 | -1 | 1 | 1: many men on the left until the others have come over, then across to the right; -1 the other way round |
 | `under` | 0 | 0 | 1 | full-back: 1 runs past the winger on the inside, not along the line |
 | `hurl` | 0 | 0 | 1 | throw-ins near their goal: 1 long into the box, with the tall ones in it |
 | `corner_zonal` | 0.5 | 0.0 | 1.0 | corners against us: 0 everybody a man, 1 everybody a zone |

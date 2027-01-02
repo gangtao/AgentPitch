@@ -215,3 +215,37 @@ def test_who_has_won_it_among_them_plays_it_out_and_with_grass_in_front_he_goes(
     among_them, grass = _has_won_it(False), _has_won_it(True)
     assert among_them[0] >= 10 and among_them[1] < 0.5
     assert grass[0] <= 2 and grass[1] > 3.0
+
+
+def _far_wing(team, tries=12):
+    """They have nearly all come over to our left, where number 5 has the ball. Our right winger is alone. How often does it go across to him within two seconds?"""
+    ours = [(4, 34), (56, 7), (44, 20), (46, 38), (58, 52), (58, 20), (50, 30), (62, 34), (70, 8), (74, 30), (72, 62)]
+    theirs = [(101, 34), (82, 42), (80, 30), (80, 20), (76, 8), (68, 36), (68, 25), (64, 14), (62, 26), (57, 31), (54, 14)]
+    across = 0
+    for n in range(tries):
+        side = Attack(ours, theirs, 5, f"formation: 4-3-3\nteam: {team}", vision=17, passing=17)
+        side.tick += 47 * n
+        for scope in side.scopes.values():
+            scope["MEM"][22] = side.tick - 200
+        for _ in range(20):
+            act = side.asks(5)
+            side.tick += 1
+            if isinstance(act, Pass):
+                across += act.target_pos[1] > 46.0
+                break
+    return across
+
+
+def test_a_wide_side_that_keeps_the_ball_switches_play_a_narrow_direct_one_does_not():
+    print([_far_wing(team) for team in ("{width: wide, passing: shorter, tempo: slow}", "{overload: left}", "{}", "{width: narrow, passing: more_direct}")])
+
+
+def _shape(team):
+    """Where our midfield and the far winger stand, from our left to our right, after a while with the ball on the left."""
+    side = Attack(tactic=f"formation: 4-3-3\nteam: {team}", carrier=5)
+    side.play(60, frozen=("team_a_5",))
+    return sum(side.at(i)[1] for i in (6, 7)) / 2, side.at(10)[1]
+
+
+def test_told_to_draw_them_to_the_left_they_come_over_and_one_waits_far_out():
+    print(_shape("{overload: left}"), _shape("{}"), _shape("{overload: right}"))

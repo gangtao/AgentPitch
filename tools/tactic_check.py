@@ -45,6 +45,7 @@ TEAM_PROMISES = {
     "through_balls": ("rarely", "often", "behind_line", "<"),
     "attack_down": ("left", "right", "left_share", ">"),
     "attack_down/2": ("wings", "middle", "wing_share", ">"),
+    "overload": ("left", "right", "midfield_side", "<"),
     "runs_in_behind": ("rarely", "often", "runs", "<"),
     "crossing": ("rarely", "often", "crosses", "<"),
     "crossing/2": ("early", "often", "cross_depth", "<"),
@@ -259,6 +260,8 @@ def measure(ticks: list[dict], me: str, place: str | None = None) -> dict[str, f
             add("p_off_line", men[him][0])
         xs = sorted(p[0] for p in mine.values())
         if owner == me and holder:
+            if 35 < ball[0] < 80:
+                add("midfield_side", st.mean(mine[q][1] for q in mine if q[-2:] in ("_5", "_6", "_7")) if any(q[-2:] in ("_5", "_6", "_7") for q in mine) else H / 2)
             if ball[0] > 45:
                 add("men_ahead", sum(p[0] > ball[0] - 5 for p in mine.values()))
                 add("full_back_height", max(men[f"{me}_{i}"][0] for i in (1, 4) if f"{me}_{i}" in men) - ball[0])

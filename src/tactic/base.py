@@ -10,7 +10,7 @@
 SLOTS = None      # line and side (+ = left) of each player in roster order; None: from the roles in the squad
 SLOTS_WITH = None      # the same with the ball, when it is another shape
 SLOTS_BACK = None      # the same without the ball
-PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 15, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'force': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'between': 1.0, 'circulate': 0.0, 'fresh': 0.0, 'sweep': 1.0, 'launch': 0, 'drop': 0, 'under': 0, 'hurl': 0, 'corner_zonal': 0.5, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
+PLANS = [{"when": None, "players": [{'press': 0.4, 'line': 0.55, 'keep': 0.9, 'direct': 0.5, 'width': 1.0, 'overlap': 0.55, 'cross': 0.5, 'serve': 1.0, 'commit': 0.8, 'behind': 0.55, 'mark': 0.55, 'left': 0.0, 'shoot': 0.014, 'long': 0.8, 'look': 26.0, 'fear': 1.0, 'through': 0.0, 'toward': 0.0, 'dribble': 1.0, 'inside': 0, 'early': 0, 'forward': 0.0, 'wider': 1.0, 'roam': 1.0, 'runner': None, 'lost': 15, 'won': 0, 'hunters': 2, 'tackle': 1.0, 'force': 1.0, 'man': 0.0, 'gap': 1.6, 'compact': 1.0, 'between': 1.0, 'circulate': 0.0, 'fresh': 0.0, 'sweep': 1.0, 'launch': 0, 'drop': 0, 'lure': 0, 'under': 0, 'hurl': 0, 'corner_zonal': 0.5, 'hub': {}, 'to': {}, 'target': None, 'corner': None}]}]
 TAKERS = {}      # who takes corners, free kicks near their goal and penalties: places in the squad, the first choice first
 # --- end of description ---
 KEEPER = {True: (2.9, 5.2, 10.1, 14.8, 19.7, 22.3, 22.3), False: (1.6, 2.3, 4.5, 8.0, 13.0, 17.0, 17.0)}      # metres off his line, by where the ball is
@@ -547,6 +547,12 @@ def think(game_state, player_state):
         ready_ = len([1 for o in opos if adv(o) > ba]) - 6.0
         with_me = len([1 for q, p in mates if p["role"] != "GK" and q != cid and adv(p["position"]) > ba - 0.02])
         thin = WAITS * max(0.0, min(1.0, ready_ / 3.0)) * max(0.08, min(1.0, (7.0 - with_me) / 3.0)) * (1.0 - 0.6 * stale) * max(0.2, min(1.0, 1.3 - 0.6 * T["direct"]))
+    # Most of them have come over to the side of the ball: then the far wing is free. Who likes to switch? Sides that play wide and keep the ball,
+    # not the narrow ones and not those who want it forward at once; and whoever has been told to draw them there first.
+    drawn, across_ = 0.0, 0.0
+    if attacking and kicker is None and 0.28 < ba < 0.86 and abs(bp[1] - cy) > 8.0:
+        drawn = max(0.0, min(1.0, (len([1 for o in opos if (o[1] - cy) * (1.0 if bp[1] > cy else -1.0) > -4.0]) - 7.0) / 2.5))      # with their keeper
+        across_ = (2.5 if T["lure"] * d * (cy - bp[1]) > 0.0 else 0.0) + 6.0 * (T["width"] - 1.0) + 1.3 * calmly - 1.2 * max(0.0, T["direct"] - 0.5)
     # Against a side that stands ready the patient ones let the ball run from side to side and back again until a gap opens; the others try
     # it at once. Both wait for nobody when the way is open (issue #456).
     circle = 0.0
@@ -933,6 +939,10 @@ def think(game_state, player_state):
                 u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0) * (1.0 - packed) * (1.0 - secure))
                 if secure and not (v[0] * d > 0.4 and r > 4.0):       # unless one of ours is on his way into open ground
                     u += prob * secure * (0.022 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.16 * max(0.0, a1 - ba - 0.02))
+                if drawn and abs(lead[1] - pos[1]) > 25.0 and (lead[1] - cy) * (bp[1] - cy) < 0.0:
+                    u += 0.014 * prob * drawn * across_ * min(1.0, max(0.0, r - 3.0) / 4.0)      # over to the other side, where he is alone
+                elif T["lure"] and 0.3 < ba < 0.8 and drawn < 0.6 and L < 20.0:
+                    u += 0.008 * prob * max(-1.0, min(1.0, T["lure"] * d * (cy - lead[1]) / 15.0))      # they are not all here yet: short passes on this side
                 if mobbed:
                     u += prob * mobbed * 0.03 * min(1.0, max(0.0, r - 3.0) / 5.0) * (1.0 + min(1.0, max(0.0, a1 - ba) * 6.0))      # the man who has room, best of all further up
                 if thin and not (v[0] * d > 0.4 and r > 4.0):
@@ -2884,6 +2894,12 @@ def think(game_state, player_state):
     elif line == "ST" and not attacking:
         a = min(a, back + 0.21 * apart_, ba + (within_reach - 6.0) / W)     # his partner drops off, in front of their holding midfielders
     y = cy + d * H * side * wide + ((bp[1] if attacking else CALM[1]) - cy) * slide
+    if attacking and T["lure"] and 0.28 < ba < 0.8:
+        # Many of us on one side, where we play short until the others come over. One waits far out on the other side, for the ball across.
+        if line in ("DM", "CM", "AM", "ST") or line in ("WG", "WM", "FB", "WB") and side * T["lure"] < 0.0:
+            y -= d * T["lure"] * {"CM": 7.0, "AM": 7.0, "DM": 5.0, "ST": 5.0}.get(line, 0.0)
+        elif line in ("WG", "WM", "WB"):
+            y = cy + d * (1.0 if side > 0.0 else -1.0) * 0.43 * H
     if attacking and T["left"] and line not in ("CB", "WG", "WM"):
         y -= d * 1.6 * T["left"]        # more of them on the side the coach wants the attack to go down: there somebody is always free
     if not attacking and line in ("FB", "WB") and ba > 0.28 and side * d * (bp[1] - cy) > 0.0:
