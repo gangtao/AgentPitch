@@ -127,11 +127,26 @@ def test_they_are_in_the_box_before_the_cross_comes():
 
 
 def test_who_roams_goes_where_the_ball_is():
-    def away(told):
-        side = attack(ball=10, tactic=f"formation: 4-3-3\nplayers: {{LCM: {{position: {told}}}}}")
+    """The ball is on the right wing, then on the left: who is told to stay keeps his strip, who roams turns up on both sides."""
+    def strip(told):
+        across = []
+        for winger, spot in ((10, (74, 58)), (8, (74, 10))):
+            side = attack(ball=winger, moved={winger: spot}, tactic=f"formation: 4-3-3\nplayers: {{RCM: {{position: {told}}}}}")
+            side.play(80)
+            across.append(side.P["team_a_7"]["position"][1])
+        return across[0] - across[1]
+    assert strip("stay") < 6.0 < 18.0 < strip("roam")
+
+
+def test_how_many_go_with_the_attack():
+    def behind(told):
+        side = attack(ball=7, moved={7: (66, 42)}, tactic=f"formation: 4-3-3\nteam: {{men_forward: {told}}}")
         side.play(80)
-        return math.dist(side.P["team_a_5"]["position"], side.P["team_a_10"]["position"])
-    assert away("roam") < away("stay") - 7.0
+        ball = side.P["team_a_7"]["position"][0]
+        return [i for i in range(1, 11) if side.P[f"team_a_{i}"]["position"][0] < ball - 5.0], side.P["team_a_1"]["position"][0]
+    (few, back), (many, up) = behind("few"), behind("many")
+    assert len(few) >= 5 and {1, 2, 3, 4, 6} <= set(few)      # the back four and the holding midfielder
+    assert len(many) <= 3 and up > back + 15.0
 
 
 def test_the_pass_behind_their_line():
