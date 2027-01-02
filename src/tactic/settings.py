@@ -23,6 +23,7 @@ NUMBERS: dict[str, tuple[Any, float, float, str]] = {
     "overlap": (0.55, 0.0, 1.0, "how high the full-backs go, and how often they overlap"),
     "cross": (0.5, 0.0, 1.2, "how readily wide players cross"),
     "serve": (1.0, 0.0, 4.0, "what a cross is worth against other passes"),
+    "flank": (0, -1, 1, "1: the attack goes outside and into the box for the cross, -1: wide men turn inside"),
     "commit": (0.8, 0.0, 1.0, "how many men join the attack"),
     "behind": (0.55, 0.0, 1.0, "how often forwards run in behind"),
     "mark": (0.55, 0.0, 1.0, "how far from his place a defender picks up a man"),
@@ -103,7 +104,7 @@ TEAM = _all(
     Setting("runs_in_behind", "Final third", "Runs in behind", "How often the forwards start behind the last line.", {
         "rarely": {"behind": 0.15}, "normal": {}, "often": {"behind": 0.95}}),
     Setting("crossing", "Final third", "Crossing", "Crosses from the wings; early ones come before the goal line is reached.", {
-        "rarely": {"cross": 0.0, "serve": 0.25}, "normal": {}, "often": {"cross": 1.0, "serve": 2.0}, "early": {"cross": 1.0, "serve": 1.6, "early": 1}}),
+        "rarely": {"cross": 0.0, "serve": 0.25, "flank": -1}, "normal": {}, "often": {"cross": 1.0, "serve": 2.0, "flank": 1}, "early": {"cross": 1.0, "serve": 1.6, "early": 1, "flank": 1}}),
     Setting("dribbling", "Final third", "Dribbling", "How readily players take on an opponent.", {
         "less": {"dribble": 0.5}, "normal": {}, "more": {"dribble": 2.2}}),
     Setting("shooting", "Final third", "Patience in front of goal", "Work the ball into the box, or shoot at the first chance.", {
