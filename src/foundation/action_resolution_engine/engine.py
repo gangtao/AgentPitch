@@ -138,6 +138,7 @@ CLEAR_MAX_ANGLE_SPREAD = 0.35
 CONTACT_FOUL_RANGE = 3.0      # m from the ball; a bump further away is nobody's business
 # Whoever keeps his head commits a tenth of the fouls less for every point above this.
 ORDINARY_TEMPER = 13
+GOT_THE_BALL = 0.5     # in his own box a man who got his head to the ball is whistled so much more seldom: nobody gives a penalty for that without need
 CLIMBS = 0.3           # chance that a man who goes up right behind another is whistled for it: a seventh of all fouls are in the air
 SHOVES_IN_HIS_BOX = 0.5     # the same on the ground, where there is less to see
 IN_HIS_OWN_BOX = 0.15  # there a defender keeps his arms down, and the referee wants to be sure
@@ -2180,7 +2181,7 @@ class ActionResolutionEngine:
             return
         for by, on, way in climbs:
             if self._is_in_penalty_area(tuple(snap["players"][by]["position"]), snap["players"][by]["team"], snap):
-                way *= IN_HIS_OWN_BOX
+                way *= IN_HIS_OWN_BOX * (GOT_THE_BALL if by == self._last_ball_action_pid else 1.0)
             if self._pending_kick is None and self._restart_walk is None and hash_01(self.gsm.seed, tick, by, "foul_air") < self._foul_probability(CLIMBS, by, way):
                 self._resolve_foul(by, on, snap, tick, records)
                 if by in records:
