@@ -597,7 +597,7 @@ def think(game_state, player_state):
                 else:
                     to_me = (ux * (pos[0] - cp[0]) + uy * (pos[1] - cp[1])) / m
                     aside = abs(ux * (pos[1] - cp[1]) - uy * (pos[0] - cp[0])) / m
-                    closes = (0.3 if m < 2.0 else 1.1 if m < 3.8 else 1.9 if m < 7.0 else 2.4) + eager + (0.8 if ux * d > 1.0 else 0.0)      # he turns his back: up to him
+                    closes = (0.3 if m < 2.0 else 1.1 if m < 3.8 else 1.9 if m < 7.0 else 2.4) + eager + (0.8 if ux * d > 1.0 else 0.0) + (1.0 if 0 <= since < 50 and T["lost"] >= 0 else 0.0)      # he turns his back, or has only just won it: up to him
                     steps = 0.4 + ((closes - to_me) ** 2 + (0.85 * aside) ** 2) ** 0.5
                 LOOK[0] = min(LOOK[0], max(0.22, min(1.0, steps / 7.0)))
         goes_to = ball["path"][-1] if cid is None and ball.get("path") else bp
@@ -3036,6 +3036,12 @@ def think(game_state, player_state):
         engage = 1.0 if chase else 0.3 if drop else (0.43 + 0.62 * T["press"]) * (0.7 if quiet else 1.0)
         # Nobody watches for ever how the others pass it to and fro: after a while the block steps up.
         engage += (0.12 + 0.36 * T["press"]) * max(0.0, min(1.0, (tick - MEM[22] - 80.0) / 150.0))
+        if their_ball and since < 50 and first is not None:
+            # We have just lost it, and our men are out of place. Whoever is near the ball does not turn round and go home with the others: he stands
+            # in the way and holds the man up until they are back, and the next one covers him. A side that is told to regroup leaves one there, if he is near.
+            there_ = P[first]["position"]
+            if dist(there_, cp) < (10.0 if T["lost"] >= 0 else 6.0) and adv(there_) < adv(cp) + 0.03 and (rank == 0 or covers and T["lost"] >= 0):
+                engage = 1.0
         in_box = ba < 0.165 and abs(cp[1] - gy) < 20
         if line == "ST" and not (chase and mine < hunting_from) and (rank >= max(2, T["hunters"]) or kicker is not None or mine > 14.0 or adv(cp) > engage or adv(pos) > ba + 0.04):
             return forward_waits(cp)

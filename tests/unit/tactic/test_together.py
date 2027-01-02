@@ -41,3 +41,24 @@ def test_the_line_closes_up_behind_the_man_who_has_gone_out():
     side.play(30)
     assert side.P["team_a_2"]["position"][0] > 28, "he has gone to him"
     assert min(abs(y - 30) for y in y_of(side, 1, 3, 4)) < 6, "somebody is in the place he has left"
+
+
+def lost(tactic="formation: 4-3-3"):
+    """The ball has just been lost in their half, most of our men are up there."""
+    ours = [(8, 34), (52, 10), (44, 28), (44, 42), (52, 58), (60, 24), (56, 34), (60, 44), (82, 14), (80, 34), (82, 54)]
+    theirs = [(101, 34), (88, 58), (90, 40), (90, 26), (88, 10), (82, 48), (84, 34), (82, 20), (70, 62), (60, 34), (70, 6)]
+    side = Side(ours=ours, theirs=theirs, tactic=tactic)
+    for scope in side.scopes.values():
+        scope["MEM"][0] = True
+    side.P["team_a_9"]["position"] = (80.0, 34.0)
+    side.give("team_b_6")
+    return side
+
+
+def test_who_is_near_the_lost_ball_holds_it_up():
+    """The man who won it runs: our nearest stays in his way for the first seconds, he does not let him past and run after him."""
+    side = lost()
+    for _ in range(4):
+        side.play(10, moving={"team_b_6": (-0.35, 0.0)})
+        him, me = side.P["team_b_6"]["position"], side.P["team_a_9"]["position"]
+        assert abs(me[1] - him[1]) < 1.5 and me[0] < him[0] + 2.0
