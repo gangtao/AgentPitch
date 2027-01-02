@@ -62,3 +62,65 @@ def test_who_is_near_the_lost_ball_holds_it_up():
         side.play(10, moving={"team_b_6": (-0.35, 0.0)})
         him, me = side.P["team_b_6"]["position"], side.P["team_a_9"]["position"]
         assert abs(me[1] - him[1]) < 1.5 and me[0] < him[0] + 2.0
+
+
+UP = [(12, 34), (48, 14), (46, 27), (46, 41), (48, 54), (60, 24), (58, 36), (60, 46), (70, 18), (72, 34), (70, 50)]
+BUILD = [(101, 34), (80, 60), (84, 44), (84, 24), (80, 8), (70, 42), (72, 34), (70, 26), (58, 60), (54, 34), (58, 8)]
+
+
+def built_up(tactic, back):
+    """They build from the back and we stand high. `back`: the ball goes from their midfielder back to the centre-back, otherwise he has had it all the time."""
+    side = Side(ours=UP, theirs=BUILD, tactic=tactic, carrier=6 if back else 2)
+    for scope in side.scopes.values():
+        scope["MEM"][0], scope["MEM"][22] = False, 900
+    side.play(12)
+    if back:
+        for one in side.P.values():
+            one["has_ball"] = False
+        way = [(72.0 + 1.2 * k, 34.0 + k, 0.1) for k in range(12)]
+        for k in range(10):
+            side.state["ball"].update(carrier_id=None, possession=None, position=way[k][:2], height=0.1, velocity=(1.2, 1.0), path=way[k::2])
+            side.play(1)
+        side.give("team_b_2")
+    else:
+        side.play(10)
+    return side
+
+
+def pack(side, man="team_b_2"):
+    return sorted(math.dist(side.P[f"team_a_{i}"]["position"], side.P[man]["position"]) for i in range(1, 11))
+
+
+def test_a_back_pass_is_the_moment_for_a_side_that_presses():
+    """The ball is played back to their centre-back: now they go, three of them. As long as he has it in peace they wait, one near him."""
+    hunts, waits = built_up("style: high_press", True), built_up("style: high_press", False)
+    came = []
+    for side in (hunts, waits):
+        before = sum(pack(side)[:4])
+        side.play(15)
+        came.append(before - sum(pack(side)[:4]))
+    assert sum(scope["HUNT"]["until"] > hunts.tick - 1 for scope in hunts.scopes.values()) > 8
+    assert all(scope["HUNT"]["since"] < 0 for scope in waits.scopes.values())
+    assert came[0] > 20 > came[1] + 4, "metres the nearest four have come nearer in a second and a half"
+
+
+def test_a_deep_block_does_not_go_for_it():
+    side = built_up("style: low_block_counter", True)
+    side.play(15)
+    assert all(scope["HUNT"]["since"] < 0 for scope in side.scopes.values())
+    assert pack(side)[1] > 12
+
+
+def test_played_through_they_give_it_up_together():
+    """Their midfielder gets it behind our first men: nobody runs after it alone, all get back behind the ball."""
+    side = built_up("style: high_press", True)
+    side.play(10)
+    side.P["team_b_7"]["position"] = (58.0, 26.0)
+    side.give("team_b_7")
+    side.play(3)
+    assert sum(scope["HUNT"]["over"] > 0 and scope["HUNT"]["until"] <= side.tick for scope in side.scopes.values()) > 8
+    ahead = [pid for pid in side.scopes if side.P[pid]["position"][0] > 62]
+    before = {pid: side.P[pid]["position"][0] for pid in ahead}
+    side.play(30)
+    back = [before[pid] - side.P[pid]["position"][0] for pid in ahead]
+    assert len(back) > 3 and sum(back) / len(back) > 3 and min(back) > -1
