@@ -5,7 +5,7 @@
     python tools/body/build.py makehuman/makehuman/data
 
 Shirt, shorts and socks are the body itself, smoothed, hung out and cut off; boots are wrapped round the foot. A second shape,
-`more`, says how each corner moves for a man who is more powerful than most, or less.
+`more`, says how each corner moves for a man who is more powerful than most, or less; `face` the same for two ways in which heads differ.
 """
 import base64
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 from cloth import Piece, nearest, outside, turn_radius
-from human import AT, BONES, HIP, REST, STANDS, Man, athlete, back, moved
+from human import AT, BONES, REST, STANDS, Man, athlete, back, moved
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
@@ -107,7 +107,7 @@ class Kit:
         a = (np.arange(na) + 0.5) / na * 2 * np.pi
         falls = 0.10 + 0.14 * np.sin(a) ** 2 + 0.05 * (np.cos(a) < 0)
         for i in range(nz - 12, -1, -1):
-            hang[i] = np.maximum(r[i] + 0.012 + 0.010 * step(1.15, 0.90, 0.80 + i / 100), hang[i + 1] - falls * 0.01)
+            hang[i] = np.maximum(r[i] + 0.012 + (0.010 - 0.012 * step(-0.2, -0.8, np.cos(a))) * step(1.15, 0.90, 0.80 + i / 100), hang[i + 1] - falls * 0.01)
         self.hang = gaussian_filter(hang, (2.0, 1.2), mode=("nearest", "wrap"))
 
     def hung(self, at):
@@ -122,7 +122,6 @@ class Kit:
 
     def shirt(self):
         self.trunk()
-        at, man = self.man.at, self.man
         p = self.piece(self.carried("handL", "handR", "foreL", "foreR", "footL", "footR", "shinL", "shinR") < 0.5)
         inside = np.ones(len(p.at))
         x, y, z = p.at.T
@@ -200,11 +199,14 @@ class Kit:
         # Along the cloth, across the edge
         made = [Piece.ringed([at + ahead * a + out * (o + loose * (o > 0)) for a, o in rows], p.own[loop], n) for n, loose in zip(ROUND, (0, 0.002, 0.005))]
         for p in made:
-            p.inner = np.repeat([0.4 if o < 0 else 1.0 for _, o in rows], len(p.at) // len(rows))
+            n = len(p.at) // len(rows)
+            p.inner = np.repeat([0.4 if o < 0 else 1.0 for _, o in rows], n)
+            # The inside looks the same way as the outside, or it would come through when the cloth flaps.
+            side = np.tile(p.normal[:n], (len(rows), 1))
+            p.normal = np.where((p.normal * side).sum(1, keepdims=True) < 0, -p.normal, p.normal)
         self.bands[name] = (kind, made)
 
     def shorts(self):
-        man = self.man
         p = self.piece(self.carried("pelvis", "spine", "thighL", "thighR") > 0.5)
         p = p.cut(0.915 - p.at[:, 2])
         inside = np.ones(len(p.at))
@@ -233,7 +235,6 @@ class Kit:
         self.tight = p.at - k * np.maximum(0, ((p.at - self.skin.at[i]) * self.skin_n[i]).sum(1, keepdims=True) - 0.003) * self.skin_n[i]
 
     def legs(self):
-        man = self.man
         for side, s in SIDES:
             p = self.piece(self.carried("thigh" + side, "shin" + side) > 0.6)
             t, *_ = self.along(p.at, "thigh" + side, "shin" + side)
@@ -269,7 +270,6 @@ class Kit:
             c = (hull.min(0) + hull.max(0)) / 2
             a = np.arange(n) / n * 2 * np.pi
             way = np.stack([np.cos(a), np.sin(a)], 1)
-            reach = (hull - c) @ way.T
             # Where a ray from the middle leaves the hull
             nxt = np.roll(hull, -1, 0) - hull
             out = np.full(n, 0.0)
@@ -341,7 +341,7 @@ class Kit:
         head = Piece(head.at, head.faces[seen[head.faces].max(1) > 0.10], head.own)
         x, y, z = head.at.T
         self.parts["head"] = (SKIN, head.cut(np.minimum(z - (1.480 - (x + 0.06) * 0.36), 0.105 - np.hypot(0.9 * x, y) + 2 * step(1.53, 1.56, z))))
-        hair = self.piece(z_ := (self.man.at[:, 2] > 1.56) & (self.w[:, AT["head"]] > 0.9) & (np.abs(self.man.at[:, 1]) < 0.0815))
+        hair = self.piece((self.man.at[:, 2] > 1.56) & (self.w[:, AT["head"]] > 0.9) & (np.abs(self.man.at[:, 1]) < 0.0815))
         self.parts["hair"] = (HAIR, self.scalp(hair))
         eyes = self.man.triangles("helper-l-eye", "helper-r-eye")
         own = self.own.copy()
@@ -365,7 +365,9 @@ class Kit:
         front, behind, s = step(0.030, 0.072, x), step(-0.012, -0.038, x), np.abs(y)
         low = 1.690 + 0.040 * front - 0.030 * (1 - front) - 0.043 * behind + front * (0.010 * step(0.018, 0.044, s) - 0.05 * np.maximum(0, s - 0.054))
         p = p.cut(z - low + 0.016)
-        return p.smooth(4)
+        p.smooth(4)
+        p.at += 0.0025 * p.normals() * step(0.0, 0.03, p.at[:, 2] - 1.70)[:, None]          # or the skull would look out at the crown
+        return p
 
     def relaxed(self, p, side):
         """The fingers a little bent and closer together, as they are when nobody thinks of them."""

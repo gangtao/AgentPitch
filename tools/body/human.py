@@ -127,7 +127,7 @@ def back(fit, v):
 
 def athlete(data: Path, strong: float):
     """A footballer: -1 slender, 0 as most are, 1 powerful."""
-    lean, usual, heavy = {"maxmuscle-minweight": 0.5, "averagemuscle-minweight": 0.5}, {"maxmuscle-minweight": 0.5, "averagemuscle-averageweight": 0.5}, {"maxmuscle-averageweight": 1.0}
+    lean, usual, heavy = {"averagemuscle-minweight": 0.6, "minmuscle-minweight": 0.4}, {"maxmuscle-minweight": 0.5, "averagemuscle-averageweight": 0.5}, {"maxmuscle-averageweight": 0.6, "maxmuscle-maxweight": 0.4}
     mix = {-1: lean, 0: usual, 1: heavy}[strong]
     shapes = {**STANDS, **{f"macrodetails/{people}-male-young": 1 / 3 for people in ("african", "asian", "caucasian")}}
     for kind, much in mix.items():

@@ -84,7 +84,8 @@ window.Scene3D = (function () {
       const q = turns, o = (BONES.length + j) * 12, s = B[to] * 12, r = REST[to], p = PIVOTS[j];
       quat(out, B[from] * 12, q, 0); quat(out, s, q, 4);
       const same = q[0] * q[4] + q[1] * q[5] + q[2] * q[6] + q[3] * q[7] < 0 ? -1 : 1;
-      let x = q[0] + same * q[4], y = q[1] + same * q[5], z = q[2] + same * q[6], w = q[3] + same * q[7];
+      const u = from === "chest" && to !== "head" ? 1.6 : 1;        // the shoulder goes up with a raised arm
+      let x = q[0] + u * same * q[4], y = q[1] + u * same * q[5], z = q[2] + u * same * q[6], w = q[3] + u * same * q[7];
       const l = Math.hypot(x, y, z, w) || 1, size = Math.hypot(skeleton[s], skeleton[s + 4], skeleton[s + 8]);
       x /= l; y /= l; z /= l; w /= l;
       const m = [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
@@ -177,7 +178,7 @@ window.Scene3D = (function () {
     layout(location = 3) in vec4 aWeight; layout(location = 4) in uint aKind; layout(location = 5) in vec3 aMore; layout(location = 6) in float aDark;
     layout(location = 7) in vec3 aBroad; layout(location = 8) in vec3 aOther;
     uniform mat4 uView; uniform highp sampler2D uMen; uniform int uFirst; uniform float uTime;
-    out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind; out float vDark;
+    out vec3 vRest; out vec3 vRestN; out vec3 vPos; out vec3 vNormal; flat out uint vKind; out float vDark; flat out float vMan;
     flat out vec3 vColour; flat out vec3 vHair; flat out vec3 vSkin; flat out vec3 vInk; flat out vec4 vOwn;       // hairline, beard, place of his number in the picture
     ${HAIRLINE}
     // A row of the texture for each man: his bones, then a colour for each material and beside it something about him.
@@ -210,7 +211,7 @@ if (aKind == ${HAIR}u) {
       float hangs = aKind == ${SHORTS}u ? smoothstep(0.80, 0.63, aPos.z) : 0.0;
       if (aKind == ${SHIRT}u || aKind == ${SHORTS}u || aKind == ${TRIM}u) {
         float loose = aPos.z < 0.6 ? 0.0 : aKind == ${SHORTS}u ? smoothstep(0.85, 0.6, aPos.z) : abs(aPos.y) > 0.24 ? 0.9 * smoothstep(0.24, 0.32, abs(aPos.y)) : smoothstep(1.15, 0.92, aPos.z) * step(0.8, aPos.z);
-        p += n * loose * (0.004 + 0.0022 * uSpeed) * max(-0.25, sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0));   // never into the leg
+        p += n * loose * (0.003 + 0.0013 * uSpeed) * max(-0.25, sin((uTime + his(${COLOURS} + ${SOCKS}).w) * (5.0 + uSpeed) + aPos.y * 22.0 + aPos.x * 17.0));   // never into the leg
         p.x -= loose * 0.0022 * uSpeed;
       }
       vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0), h = vec4(p, 1.0);
@@ -222,16 +223,16 @@ if (aKind == ${HAIR}u) {
       vNormal = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
       // Under a lifted thigh the shorts hang away from it.
       vPos.z = max(vPos.z - 0.055 * hangs * max(0.0, -normalize(vNormal).z), 0.004);
-      vRest = aPos; vRestN = n; vKind = aKind; vDark = aDark;
+      vRest = aPos; vRestN = n; vKind = aKind; vDark = aDark; vMan = his(${COLOURS} + ${SOCKS}).w;
       gl_Position = uView * vec4(vPos, 1.0);
     }`;
   const BODY_F = `${COMMON}
-    in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind; in float vDark;
+    in vec3 vRest; in vec3 vRestN; in vec3 vPos; in vec3 vNormal; flat in uint vKind; in float vDark; flat in float vMan;
     flat in vec3 vColour; flat in vec3 vHair; flat in vec3 vSkin; flat in vec3 vInk; flat in vec4 vOwn; uniform sampler2D uPrint; uniform float uClose;
     out vec4 colour;
     ${NOISE}${LIGHT}${HAIRLINE}
-    // A crease is narrow and what lies between two of them round, so noise is folded over at its middle.
-    float crease(vec2 p) { float a = 1.0 - abs(2.0 * noise(p) - 1.0); return a * a; }
+    // A crease is narrow and what lies between two of them round, so noise is folded over at its middle. Every shirt has its own.
+    float crease(vec2 p) { float a = 1.0 - abs(2.0 * noise(p + vMan * vec2(3.1, 5.7)) - 1.0); return a * a; }
     float folds(vec3 p, bool shorts) {
       float s = abs(p.y), right = smoothstep(-0.035, 0.035, p.y), front = smoothstep(0.0, 0.06, p.x);
       if (shorts) {

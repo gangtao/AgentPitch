@@ -45,10 +45,10 @@ def test_every_corner_is_held():
     assert all(abs(w - 1) < 0.01 for w in _run("LEVELS.flatMap((level) => skinned(level, pose()).map((c) => c.w))"))
 
 
-@pytest.mark.parametrize("knee", [1.0, 2.0])
+@pytest.mark.parametrize("knee", [2.0, 2.4])
 def test_a_bent_knee_stays_as_thick_as_a_knee(knee):
     """Two bones alone would let it cave in; the joint between them turns half as much."""
     thick = _run("""((bent) => { const ring = (p) => skinned([false, true], pose(p)).filter((c) => c.kind === SKIN && c.left && Math.abs(c.z - 0.53) < 0.02);
-        const width = (list) => Math.max(...list.flatMap((a) => list.map((b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]))));
-        const legs = [{ thigh: %f, knee: %f, foot: 0 }, { thigh: 0, knee: 0, foot: 0 }]; return [width(ring({})), width(ring({ legs }))]; })()""" % (knee / 2, knee))
-    assert thick[1] > 0.85 * thick[0]
+        const deep = (list) => Math.max(...list.flatMap((a) => list.map((b) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]))));
+        const legs = [{ thigh: %f, knee: %f, foot: 0 }, { thigh: 0, knee: 0, foot: 0 }]; return [deep(ring({})), deep(ring({ legs }))]; })()""" % (knee / 2, knee))
+    assert thick[1] > 0.85 * thick[0], "from the kneecap to the hollow behind it"
