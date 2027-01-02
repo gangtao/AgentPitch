@@ -141,7 +141,7 @@ The 7-phase tick structure ensures all player decisions are based on the same sn
 
 All phases read from the Phase 1 snapshot, so no player can observe another player's action in the same tick.
 
-**Cooldown:** A single per-player cooldown timer is triggered by `Pass`, `Shoot`, `Clear`, `Tackle`, and `Pickup`. While a cooldown is active the player can only `Move` or `Hold`. `Move` and `Hold` never trigger a cooldown.
+**Cooldown:** A single per-player cooldown timer is triggered by `Pass`, `Shoot`, `Clear`, `Tackle`, and `Pickup`. While a cooldown is active the player can only `Move` or `Hold`. `Move` and `Hold` never trigger a cooldown. A man who has the ball taken off him gets one as well, 0.6 to 0.9 s depending on his anticipation: he is on the wrong foot and can run, but not tackle back at once.
 
 ---
 
