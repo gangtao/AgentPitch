@@ -178,6 +178,11 @@ def after_it(place: tuple[float, float], feet: Feet, man: tuple[float, float], r
         pace, way = max(pace, feet.pace, rolls + 0.3 if math.hypot(*gap) > max(NEXT, feet.far + 0.3) else 0.0), math.atan2(wants[1], wants[0])
     far = foot_at(pace) - 0.05
     ux, uy = (feet.vx / rolls, feet.vy / rolls) if rolls > 1e-6 else (0.0, 0.0)
+    # As long as his foot will be at it in a moment he does as he likes: with that touch he turns or stops it.
+    soon = max(0.1, SOONEST - feet.since)
+    his, on = _runs(run, wants, soon), _rolls(rolls, feet.skid, soon)
+    if math.hypot(gap[0] + ux * on - his[0], gap[1] + uy * on - his[1]) <= NEXT:
+        return wants
     best = None
     for n in range(2, 41):
         t = 0.1 * n
@@ -253,7 +258,7 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
         if not first:
             soon = ahead + 0.1 * ((feet.vx - run[0]) * c + (feet.vy - run[1]) * s)
             there = ahead > 0.1 and min(ahead, soon) <= foot + 0.03 and abs(side) < NEXT
-            other = away <= NEXT and feet.since >= CUTS - 0.1 and (turn > ROUND or rolls > pace + 2.5 or ahead <= 0.1 and (back < ROUND or math.hypot(*run) < 2.0))
+            other = away <= NEXT and (turn > ROUND or rolls > pace + 2.5 or ahead <= 0.1 and (back < ROUND or math.hypot(*run) < 2.0))
             if not other and away <= NEXT and keep_in is not None:
                 # It would run over the line before he is at it.
                 end = (place[0] + TO_TURN * feet.vx, place[1] + TO_TURN * feet.vy)

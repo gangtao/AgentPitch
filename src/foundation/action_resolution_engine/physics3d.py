@@ -301,7 +301,7 @@ class Physics3D:
                     1.0 - body.carrying_share(body.technique(p)))
                 with_ball = share * top
                 # Without the ball at his foot he runs more freely: that is what a long touch is for.
-                limit = most = with_ball + 0.6 * (top - with_ball) * max(0.0, min(1.0, math.dist(state.ball["position"], p["position"]) - 0.7))
+                limit = most = with_ball + 0.6 * (top - with_ball) * max(0.0, min(1.0, math.dist(state.ball["position"], p["position"]) - 1.0))
                 pace = math.hypot(*wanted)
                 if pid not in coasting and pace > limit:
                     wanted = (wanted[0] * limit / pace, wanted[1] * limit / pace)

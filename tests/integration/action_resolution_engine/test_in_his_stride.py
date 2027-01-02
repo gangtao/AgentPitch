@@ -58,3 +58,21 @@ def test_a_pass_goes_with_the_man_it_is_meant_for(build):
             break
     ran = gsm.state.players["team_a_3"]["position"][0] - 80.0
     assert ran > 1.0 and math.dist(record["landing_pos"], (83.0 + ran, 40.0)) < 1.5
+
+
+def test_he_comes_round_with_the_ball_at_once(build):
+    """A man who turns with it loses no more time than his own legs need."""
+    def gains(run, gap, seconds):
+        gsm, are, sandbox = build(heavy_touch_rate=0.0)
+        _place(gsm, **{ME: (50.0, 30.0)})
+        gsm.state.players[ME].update(velocity=(0.1 * run[0], 0.1 * run[1]), speed=14, dribbling=13, skill=13)
+        gsm.transfer_possession(None, ME)
+        gsm.update_ball_position((50.0 + gap[0], 30.0 + gap[1]))
+        are.physics._feet = dribble.Feet(ME, *run, since=0.5, has=2.0)
+        sandbox.actions[ME] = Move(dx=1.0, dy=0.0, speed=0.6)
+        for tick in range(50, 50 + round(10 * seconds)):
+            are.resolve_tick(tick, [])
+            assert gsm.state.ball["carrier_id"] == ME
+        return gsm.state.players[ME]["position"][0] - 50.0
+    assert gains((0.0, 4.5), (0.0, 0.6), 1.2) > 2.3
+    assert gains((-4.0, 0.0), (-0.6, 0.0), 2.0) > 1.2
