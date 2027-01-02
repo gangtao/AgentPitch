@@ -5442,7 +5442,9 @@ window.Motion3D = (function () {
       out.tilt = mix(out.tilt, tilt * (1 + 0.5 * (1 - lone) * st.gait.rolls), legs_);
       const sways = 1 + 0.5 * (1 - lone) * st.gait.rolls;
       out.twist = mix(out.twist, twist * (1 + 0.6 * (1 - lone) * st.gait.rolls) + more * (1 - 0.5 * lone) * st.chest, w);
-      out.lean = mix(out.lean, lean + more * (st.gait.lean + clamp(out.lean - moved.lean, -0.3 * (1 - 0.5 * lone), 0.4)) + 0.12 * settles_, w); out.bow = bow * w; out.roll = roll * sways * w; out.shift *= 1 - legs_; out.sway *= 1 - (1 - 0.4 * more) * lone * w;
+      // The runners who were recorded were in no hurry: he leans forward a little more, and more still while he gets faster.
+      const hurries = take ? 0 : clamp((v - 2.6) / 1.5, 0, 1) * (1 - runs) * (0.045 + 0.07 * st.drive) * Math.max(0, Math.cos(way));
+      out.lean = mix(out.lean, lean + hurries + more * (st.gait.lean + clamp(out.lean - moved.lean, -0.3 * (1 - 0.5 * lone), 0.4)) + 0.12 * settles_, w); out.bow = bow * w; out.roll = roll * sways * w; out.shift *= 1 - legs_; out.sway *= 1 - (1 - 0.4 * more) * lone * w;
       // He strikes harder than the clips do: the leg goes further back before it comes.
       if (take && take.act && take.clip.act === "shot" && !take.clip.real) {
         const off = (take.u - take.by) * take.long * rate, more = curve([[-2.6, 0], [-1.25, 1], [-0.35, 0.25], [0, 0]], off) * clamp(take.act.power, 0.4, 1), a = moves.legs + 6 * take.act.foot;
