@@ -23,3 +23,5 @@ All `.anim` files here are movements of **Gameplay Football** by Bastiaan Koning
 - The BVH files themselves are not in the repository.
 
 `shot/` is also from Gameplay Football, same folder, same licence. Left out: the clips of dribbling, diving headers, overhead kicks and turns to shoot, and `shot/sprint/020_left.anim`. Their leg is swung back further than in the clip when a shot is hard.
+
+`ballcontrol/`, `pass/`, `trap/` and `interfere/` are from Gameplay Football as well, same folder, same licence. Left out, because what `motion3d.js` works out itself looks better: slides, headers, balls taken with the chest. Left out too: throw-ins and `pass/sprint/lastditch/090_slide.anim`.

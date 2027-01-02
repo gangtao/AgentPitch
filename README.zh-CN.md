@@ -188,7 +188,7 @@ make docker-image && make docker-run
 3D 视图里球员的动作取自：
 
 - **100STYLE**，作者 Ian Mason、Sebastian Starke、Taku Komura（[Zenodo](https://zenodo.org/record/8127870)），[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)。有改动：截取单个步态周期，取平均并首尾相接，换到我们的人体模型上，并调整了步长、躯干和手臂。
-- **Gameplay Football**，作者 Bastiaan Konings Schuiling，公有领域（Unlicense）：转身、急停、起跑和射门。
+- **Gameplay Football**，作者 Bastiaan Konings Schuiling，公有领域（Unlicense）：转身、急停、起跑、射门、传球、停球、带球和抢断。
 
 来源和全部改动见 [tools/motion/clips/SOURCES.md](tools/motion/clips/SOURCES.md)。
 
