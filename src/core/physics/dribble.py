@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 REACH = 1.1                 # metres from the middle of his body at which his foot still gets to the ball
 LOST = 1.9                  # further away than that it is nobody's ball, unless he has meant to push it that far
-MARGIN = 1.2                # ... and then so much further than he meant to
+MARGIN = 0.8                # ... and then so much further than he meant to
 CLOSE = 0.4                 # how far in front of him he has it when he stands
 NEXT = 0.8                  # so far away he still turns it or stops it without waiting for it
 BESIDE = 0.4                # so far to the side a ball that comes from behind goes past him, not through his legs
@@ -21,9 +21,9 @@ STRIDE = 0.4                # seconds until he touches it again, if nothing else
 SHORTEST = 0.3              # ... and at the least, when he stands
 SOONEST = 0.2               # two touches are never closer together
 SETTLES = 0.55              # seconds to his next touch when he has only just got it; the longer he has it, the longer they may be
-HARDEST = 8.0               # metres a second a touch can change the way of the ball
+HARDEST = 6.0               # metres a second a touch can change the way of the ball
 STRETCHED = 5.0             # the most against his own run, for a leg stretched out to win it or a first touch
-TURNS = 6.0                 # metres a second he can change his run in a second
+TURNS = 5.0                 # metres a second he can change his run in a second
 SLOWS = 0.9                 # metres a second lost every second on the grass
 AIR = 0.012                 # ... and in the air in front of it, for each (m/s)²
 SKIDS = 3.4                 # ... and as long as it slides, until it rolls
@@ -56,6 +56,7 @@ class Feet:
     far: float = 0.0                # how far in front of him he means it to go
     side: float = 1.0               # to which side it goes with this touch: left and right in turn
     has: float = 0.0                # seconds since he got it
+    pace: float = 0.0               # how fast he means to run after it
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,7 @@ def style(speed: float, technique: float, room: float, threat: tuple[float, floa
     # Who comes from behind does not get at a ball in front of him.
     free = max(0.0, min(1.0, (min(room, near + (3.0 if behind else 0.0)) - 1.8) / 6.0))
     short = 0.48 - 0.16 * skill
-    long = (1.0 + 0.16 * speed) * (1.15 - 0.3 * skill) + 1.0 * max(0.0, min(1.0, (speed - 6.0) / 1.5)) * max(0.0, min(1.0, (room - 10.0) / 12.0))
+    long = (1.1 + 0.17 * speed) * (1.15 - 0.3 * skill) + 1.0 * max(0.0, min(1.0, (speed - 6.0) / 1.5)) * max(0.0, min(1.0, (room - 10.0) / 12.0))
     return Style(short + (long - short) * free, 0.04 + 0.12 * (1.0 - free), threat if near < 3.5 else None,
                  skill * max(0.0, min(1.0, (3.5 - near) / 1.5)))
 
@@ -88,7 +89,7 @@ def foot_at(speed: float) -> float:
 def runs_away(reserve: float, stride: float = 0.8) -> float:
     """Metres a second too much with which a ball gets out of his reach. `reserve`: how much faster (m/s) he could run after it
     than he runs now; `stride`: seconds until he means to have it again."""
-    return 0.8 / max(0.4, stride) + 0.6 * max(0.0, reserve)
+    return 0.3 + 1.2 / max(0.5, stride) + 1.4 * max(0.0, reserve)
 
 
 def _slowing(speed: float) -> float:
@@ -168,7 +169,8 @@ def after_it(place: tuple[float, float], feet: Feet, man: tuple[float, float], r
             return wants
         pace, way = max(rolls + 0.5, 2.0), math.atan2(gap[1], gap[0])
     else:
-        way = math.atan2(wants[1], wants[0])
+        # Whoever has pushed it for a run has to run, even if he would rather slow down now, and after one that gets away still more.
+        pace, way = max(pace, feet.pace, rolls + 0.3 if math.hypot(*gap) > max(NEXT, feet.far + 0.3) else 0.0), math.atan2(wants[1], wants[0])
     far = foot_at(pace) - 0.05
     ux, uy = (feet.vx / rolls, feet.vy / rolls) if rolls > 1e-6 else (0.0, 0.0)
     best = None
@@ -180,7 +182,8 @@ def after_it(place: tuple[float, float], feet: Feet, man: tuple[float, float], r
         if math.hypot(x, y) <= pace * t:
             if n == 2 and abs(y * math.cos(way) - x * math.sin(way)) < 0.1:
                 return wants                # he is there
-            break
+            k = pace / max(1e-6, math.hypot(*best)) if n > 2 else 1.0
+            return best[0] * k, best[1] * k
     return best
 
 
@@ -221,7 +224,9 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
     if pace <= STANDS:
         # He stands: the ball rests in front of a foot, wherever that is, but not where another gets at it.
         want = _shielded(gap, away, feet, how) if how.threat is not None and away > 0.05 else None
-        if want is None:
+        if want is not None:
+            feet.side = -feet.side
+        else:
             still = math.hypot(feet.vx, feet.vy) < 0.4
             if not first and 0.2 <= away <= 0.65 and still:
                 feet.vx = feet.vy = feet.skid = 0.0
@@ -233,7 +238,6 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
         stride = SHORTEST
         if not first and math.dist(want, gap) < 0.08 and rolls < 0.4:
             return False
-        feet.side = -feet.side
         his = _runs(run, to, stride)
         goal = (his[0] + want[0] - gap[0], his[1] + want[1] - gap[1])
     else:
@@ -244,6 +248,10 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
             soon = ahead + 0.1 * ((feet.vx - run[0]) * c + (feet.vy - run[1]) * s)
             there = ahead > 0.1 and min(ahead, soon) <= foot + 0.03 and abs(side) < NEXT
             other = away <= NEXT and feet.since >= CUTS - 0.1 and (turn > ROUND or rolls > pace + 2.5 or ahead <= 0.1 and (back < ROUND or math.hypot(*run) < 2.0))
+            if not other and away <= NEXT and keep_in is not None:
+                # It would run over the line before he is at it.
+                end = (place[0] + TO_TURN * feet.vx, place[1] + TO_TURN * feet.vy)
+                other = keep_in(end) != end and not _runs_over(man, to, keep_in)
             if not (there or other or (feet.stretched > 0.0 and feet.since > 1.0)):
                 return False
         feet.side = -feet.side
@@ -279,13 +287,16 @@ def touch(place: tuple[float, float], height: float, feet: Feet, man: tuple[floa
         off = math.hypot(vx - run[0], vy - run[1])
         k = min(1.0, STRETCHED / (off + 1e-9))
         vx, vy = run[0] + k * (vx - run[0]), run[1] + k * (vy - run[1])
-    vx, vy = vx + slip[0] * c - slip[1] * s, vy + slip[0] * s + slip[1] * c
+    far = math.hypot(vx - feet.vx, vy - feet.vy)
+    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, HARDEST / (far + 1e-9))
+    vx, vy = feet.vx + k * (vx - feet.vx) + slip[0] * c - slip[1] * s, feet.vy + k * (vy - feet.vy) + slip[0] * s + slip[1] * c
     much = math.hypot(vx - feet.vx, vy - feet.vy)
-    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, HARDEST / (much + 1e-9))
+    k = 1.0 if first or feet.stretched > 0.0 else min(1.0, 1.25 * HARDEST / (much + 1e-9))
     feet.vx, feet.vy = feet.vx + k * (vx - feet.vx), feet.vy + k * (vy - feet.vy)
     feet.skid = 0.0 if height > 0.05 else SLIDES * min(1.5 * k * much, math.hypot(feet.vx, feet.vy))
-    half = _runs(run, to, 0.5 * stride)
-    on = _rolls(math.hypot(feet.vx, feet.vy), feet.skid, 0.5 * stride) / (math.hypot(feet.vx, feet.vy) + 1e-9)
-    feet.far = math.hypot(gap[0] + on * (feet.vx - slip[0] * c) - half[0], gap[1] + on * (feet.vy - slip[0] * s) - half[1])
-    feet.since, feet.stride, feet.too_far = 0.0, stride, slip[0]
+    feet.far, rolls = 0.0, math.hypot(feet.vx - slip[0] * c, feet.vy - slip[0] * s)
+    for share in (0.3, 0.5, 0.7):
+        his, on = _runs(run, to, share * stride), _rolls(rolls, feet.skid, share * stride) / (rolls + 1e-9)
+        feet.far = max(feet.far, math.hypot(gap[0] + on * (feet.vx - slip[0] * c) - his[0], gap[1] + on * (feet.vy - slip[0] * s) - his[1]))
+    feet.since, feet.stride, feet.too_far, feet.pace = 0.0, stride, slip[0], pace
     return True

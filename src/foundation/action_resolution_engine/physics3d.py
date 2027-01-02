@@ -471,11 +471,11 @@ class Physics3D:
         man = self.gsm.state.players[pid]
         technique = body.technique(man)
         # `heavy_touch_rate` is the chance per tick that it gets out of his reach.
-        chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * stride / self._dt
+        chance = self.are._sim_float("heavy_touch_rate", 0.03) * body.heavy_touch_share(speed, technique) * min(1.3, stride) / self._dt
         if chance <= 0.0:
             return 0.0, 0.0
-        usual = dribble.runs_away(body.top_speed(man["speed"]) - speed, stride) / -math.log(min(0.5, chance))
-        far = min(4.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
+        usual = dribble.runs_away(body.top_speed(man["speed"]) - speed, stride) / -math.log(min(0.8, chance))
+        far = min(5.5, usual * -math.log(max(1e-6, self._draw(tick, pid, "heavy_touch"))))
         return far, 0.4 * far * (self._draw(tick, pid, "heavy_touch_side") - 0.5)
 
     def run_out(self, pid: str, tick: int) -> bool:
@@ -567,6 +567,8 @@ class Physics3D:
         spot = (man["position"][0] - run[0] * seconds, man["position"][1] - run[1] * seconds)
         speed = math.hypot(*run)
         how = self._style(pid, run)
+        # No two touches are the same.
+        how = replace(how, stride=how.stride * (0.75 + 0.5 * self._draw(self.now, pid, "touch")))
         dribble.touch(ball["position"], ball["height"], feet, spot, run, first=first, keep_in=self._keep_in,
                       to=None if first else self._wants, how=how, slip=(0.0, 0.0) if first else self._slip(pid, speed, how.stride))
 
