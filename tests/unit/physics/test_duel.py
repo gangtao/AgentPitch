@@ -28,3 +28,8 @@ def test_the_moment_is_just_after_the_touch():
     assert duel.guard(1.5, 0.4, 0.4, dribble.REACH) == 0.0            # run away from him: anybody's
     assert duel.hold(1.0, just_pushed) < duel.hold(1.0, at_his_foot)
     assert duel.hold(0.5, 1.0) < duel.hold(1.4, 1.0)                  # at the end of his reach he only pokes at it
+
+
+def test_a_ball_pushed_far_away_is_there_to_be_won():
+    near, far, gone = (duel.alone(d, dribble.REACH) for d in (0.8, 1.6, 3.5))
+    assert near == 1.0 > far > gone > 0.0
