@@ -841,7 +841,7 @@ def think(game_state, player_state):
                 gain += outward(a1) + (laid_off(lead, p, behind_) if behind_ else 0.0)
                 if a1 > off and a1 > ba + 0.05:
                     gain += T["through"]      # behind their last defender
-                    told_ = T["split"] * 0.03      # told to look for it, or to leave it
+                    told_ = T["split"] * 0.045     # told to look for it, or to leave it
                 if a1 > 0.84 and abs(lead[1] - gy) < 13 and abs(pos[1] - gy) > 13:
                     gain += 0.06 * (min(2.5, T["serve"]) - 1.0) + 0.15 * min(0, T["flank"]) + (0.07 * T["early"] if ba < 0.86 else 0.0)      # a cross by another name
                 if quiet:
