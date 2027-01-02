@@ -592,6 +592,8 @@ def think(game_state, player_state):
             # side of the ball makes him hurry too (a midfielder runs anyway until he is behind it), and so does the coach who wants them all back first.
             # And the ball that goes to the other side takes them with it: the further he is from his place in the block, the quicker.
             astray_ = max(0.0, min(8.0, abs(PLACE[1] - pos[1]) - 2.5)) if tick - PLACE[2] < 4 and line != "ST" and ba < 0.65 else 0.0
+            if tick - PLACE[2] < 4 and line in ("CB", "FB", "WB"):
+                astray_ = max(astray_, min(8.0, 1.5 * (adv(pos) - PLACE[0]) * W - 3.0))
             LOOK[0] = min(LOOK[0], (2.0 + 0.45 * astray_ + 0.7 * min(6.5, max(0.0, coming)) + 0.1 * max(0.0, (adv(pos) - ba) * W) + 0.5 * eager + (1.2 if drop else 0.0)) / 7.0)
         if not attacking and cid is not None and not own_ball and far_ < 13.0 and not danger and tick - THROWN[0] > 50 and not all_hunt and (nearer or ba > 0.24):
             # The ball is at his feet and I am near. The next man closes him down, evenly and not at full pace: 2 m a second from far away, one
@@ -606,7 +608,7 @@ def think(game_state, player_state):
                 else:
                     to_me = (ux * (pos[0] - cp[0]) + uy * (pos[1] - cp[1])) / m
                     aside = abs(ux * (pos[1] - cp[1]) - uy * (pos[0] - cp[0])) / m
-                    closes = (0.3 if m < 2.0 else 1.1 if m < 3.8 else 1.9 if m < 7.0 else 2.4) + eager + (0.8 if ux * d > 1.0 else 0.0) + (1.0 if 0 <= since < 50 and T["lost"] >= 0 else 0.0)      # he turns his back, or has only just won it: up to him
+                    closes = (0.3 if m < 2.0 else 1.1 if m < 3.8 else 1.9 if m < 7.0 else 2.4) + eager + (0.8 if ux * d > 1.0 else 0.0) + (1.0 if 0 <= since < 50 and T["lost"] > 15 else 0.5 if 0 <= since < 50 and T["lost"] >= 0 else 0.0)      # he turns his back, or has only just won it: up to him
                     steps = 0.4 + ((closes - to_me) ** 2 + (0.85 * aside) ** 2) ** 0.5
                 LOOK[0] = min(LOOK[0], max(0.22, min(1.0, steps / 7.0)))
         goes_to = ball["path"][-1] if cid is None and ball.get("path") else bp
@@ -3120,9 +3122,12 @@ def think(game_state, player_state):
         m = dist(pos, spot)
         if m < 3.0:
             return Hold() if m < 1.2 or near_opp(pos) > 2.0 else shift(spot)       # near enough: he stands and watches
+        gave_up_ = tick - HUNT["over"] < 30
         ahead_ = (adv(pos) - adv(spot)) * W         # the ball has gone past him: he comes back, the further the quicker
         if ahead_ > 3.0:
             HASTE[0] = max(HASTE[0], 0.5)
+        if ahead_ < 15.0 and not tied_ and not gave_up_ and ba > 0.3:
+            return run(spot, min(0.34, 0.16 + 0.015 * m))       # nobody waits for him: he walks back, and is fresh when we win it
         return run(spot, min(0.5 + 0.2 * tied_, 0.22 + (0.035 + 0.035 * tied_) * max(ahead_, 0.45 * m)))
 
     # ---------- without the ball ----------
@@ -3206,7 +3211,7 @@ def think(game_state, player_state):
                 c_ = route[min(2, len(route) - 1)] if their_ball else aim_       # the next one closes the gap he is heading for
                 m = dist(aim_, (own_x, gy)) + 0.1
                 deep_ = min(6.0, 0.5 * m)
-                todo.append((9.0, "cover", (c_[0] + (own_x - c_[0]) / m * deep_, c_[1] + (gy - c_[1]) / m * deep_)))
+                todo.append((0.1 if crossing and ba < 0.2 else 9.0, "cover", (c_[0] + (own_x - c_[0]) / m * deep_, c_[1] + (gy - c_[1]) / m * deep_)))
                 if crossing:
                     # Who has nobody to look after stands where a cross goes: at the near post, or in the middle in front of the keeper.
                     # If one of them waits there, whoever marks him is there as well: a second man would only be missing elsewhere.
@@ -3302,12 +3307,13 @@ def think(game_state, player_state):
             # We have just lost it, and our men are out of place. Whoever is near the ball does not turn round and go home with the others: he stands
             # in the way and holds the man up until they are back, and the next one covers him. A side that is told to regroup leaves one there, if he is near.
             there_ = P[first]["position"]
-            if dist(there_, cp) < (10.0 if T["lost"] >= 0 else 6.0) and adv(there_) < adv(cp) + 0.03 and (rank == 0 or covers and T["lost"] >= 0):
+            # How far up he still does that, from how far away and whether somebody goes with him is what the coach wants: a side that defends deep lets them have it there.
+            if adv(cp) < (0.45 if T["lost"] < 0 else 0.5) + 0.6 * T["press"] and dist(there_, cp) < (5.0 if T["lost"] < 0 else 4.0 + 7.0 * T["press"]) and adv(there_) < adv(cp) + 0.03 and (rank == 0 or covers and T["lost"] > 15):
                 engage = 1.0
         # Nobody wins the ball up there alone, and nobody can run all the time. They wait for the moment, and then they go together: it is played back, or to
         # a man at the touchline who has nowhere to go; he turns his back; it jumps away from him. How good the moment has to be, and how far up the
         # pitch they go for it, is a matter of how much the coach wants to press.
-        if aim_ is not None and kicker is None and not ball.get("in_hands") and not quiet and 0.42 < adv(aim_) < 0.35 + 0.65 * T["press"]:
+        if aim_ is not None and kicker is None and not ball.get("in_hands") and not quiet and T["press"] > 0.35 and 0.42 < adv(aim_) < 0.35 + 0.65 * T["press"]:
             sign_ = min(0.7, 0.3 + 3.0 * (adv(aim_) - ba + bv[0] * d * (tick - AIR[0]) / W)) * (cid is None and bv[0] * d > 0.4 and adv(aim_) > ba + 0.03) + 0.45 * (abs(aim_[1] - cy) > H / 2.0 - 9.0)
             if their_ball:
                 if tick - MEM[12] < 4 and MEM[10] in P and P[MEM[10]]["team"] != team:
@@ -3445,7 +3451,7 @@ def think(game_state, player_state):
             # One goes, one covers, and the line stays a line: who covers is the same for all of them, not simply the next one to the ball.
             if rank and covers and (pack > 1 or ba < 0.3) or rank == 1 and chase and line not in ("CB", "FB", "WB"):
                 close = 5.5 - 2.0 * T["press"] + 2.0 * (line == "CB")       # near enough to be there when the first is beaten
-                if their_ball and P[cid]["dribbling"] >= 17:
+                if their_ball and (P[cid]["dribbling"] >= 17 or ba < 0.4 and tick - MEM[12] > 12):
                     close = 3.0     # two against one
                 if chase or hunting_ or runs_at_us and mine < 5.0:
                     close = 2.5     # hunting it back at once: both on him; or he has got past me: beside him, so that he cannot turn inside
@@ -3593,6 +3599,11 @@ def think(game_state, player_state):
                 t, v = him["position"], him["velocity"]
                 spot = (t[0] + 4.0 * v[0] - d * 1.4, t[1] + 4.0 * v[1] + (gy - t[1]) * 0.06)
                 return go(spot, min(1.0, 0.3 + 0.1 * dist(pos, spot)))
+        if their_ball and ba < 0.48 and not back_line and line != "ST" and not in_box and 4.0 < mine < 26.0 and adv(home) < ba:
+            # The longer he has it there, the less room he gets: those of the midfield who are next to it close in on him, goal side.
+            k = 0.35 * min(1.0, max(0.0, tick - MEM[12] - 4.0) / 14.0) * min(1.0, (0.48 - ba) * 10.0) * (1.0 - mine / 32.0)
+            a, y = a + k * (min(a, ba - 5.0 / W) - a if a > ba - 5.0 / W else 0.5 * (ba - 5.0 / W - a)), y + k * (cp[1] - y)
+            home = at(a, y)
         hunt = chase or hunting_ or T["press"] > 0.55 and adv(cp) > 0.45 and not quiet
 
         def holds(m, t):
@@ -3697,6 +3708,8 @@ def think(game_state, player_state):
                     best, bs = k, u_
             if (T["man"] > 0.5 or T["mark"] > 0.8 and MEM[31] == whose) and whose in P and whose in jobs and not asleep:
                 best = whose        # he has been told to stay with his man, or tight with the one he has: then his place in the block does not count
+            if crossing and whose in jobs and whose in P and adv(jobs[whose][1]) < 0.15 and abs(jobs[whose][1][1] - gy) < 20.0 and not asleep:
+                best = whose        # it comes across now: at the far post as well he stands at his man, not in his zone
             MEM[30], MEM[31], MEM[32] = tick + 3 + (20 - wise) // 4, best, cid
         job = MEM[31]
         runs_mine = job in P and -P[job]["velocity"][0] * d > 0.4
@@ -3714,7 +3727,9 @@ def think(game_state, player_state):
             hurry_ = min(0.66 if burns or wrong_side else 0.48, (0.4 if wrong_side else 0.38 if burns else 0.3) + 0.013 * way_home) if way_home > 5.0 and not quiet else 0.0
             if way_home > 3.0 and ba < 0.55 and adv(pos) > ba - 0.06:
                 # The ball is on its way to our goal and he is not behind it yet: this is the run that costs strength, and he makes it.
-                hurry_ = max(hurry_, min(RUNS_BACK, 0.36 + 0.03 * way_home))
+                # With enough of us behind it already a jog will do.
+                there_ = len([1 for q, p in mates if p["role"] != "GK" and adv(p["position"]) < ba - 0.02])
+                hurry_ = max(hurry_ if there_ < 6 else min(hurry_, 0.5), min(RUNS_BACK if there_ < 6 else 0.5, 0.36 + 0.03 * way_home))
         if player_state["sprint_energy"] < 25:
             hurry_ = min(hurry_, 0.6 if back_line else 0.4)
         if gave_up and way_home > 1.5 and mine > 4.0:
@@ -3793,6 +3808,10 @@ def think(game_state, player_state):
             return homeward(max(hurry_, 0.5 if coming_ > 1.8 or back_line else 0.38))
         if back_line and late > 1.0 and comes_fast:
             return homeward(max(0.3, min(1.0, ((ba * W - ball_next) / 0.6 + 0.6 * (late - 1.0)) / top(player_state))))
+        if back_line and late > 3.0 and their_ball and ba < 0.75:
+            # He has been out to a man or up the pitch, and the others are a line without him: the gap beside them is where the next ball goes.
+            PUSH[0] = max(PUSH[0], QUICKLY)
+            return homeward(max(hurry_, min(0.75, 0.38 + 0.05 * late)))
         if late > (1.5 if back_line else 3.0 - 1.5 * tied_) and line != "ST":
             return homeward(max(hurry_, min(0.55 + 0.15 * tied_, HURRY + (0.02 + 0.02 * tied_) * late)))
         if steps_up and late < -0.2 and not comes_fast:
