@@ -133,7 +133,7 @@ def derive(t, line):
     elif t["commit"] < 0.4:
         t["forward"] = min(t["forward"], -0.1) if line in ("FB", "WB", "DM") else min(t["forward"], 0.0) - 0.04 if line in ("CM", "WM") else t["forward"]
     elif t["commit"] > 0.95 and line in ("FB", "WB", "DM", "CM", "WM"):
-        t["forward"] += 0.06
+        t["forward"] = t["forward"] + 0.06
     t["joins"] = True
     t["turns"] = max(-1, min(1, t["inside"] - t["flank"])) if line in ("WG", "WM", "FB", "WB") else t["inside"]      # which way he goes with the ball out there: outside (-1), where he can cross, or inside
     t["slack"] = 0.033 * t["behind"] - 0.012      # how far beyond the last defender a runner still looks onside to the passer
