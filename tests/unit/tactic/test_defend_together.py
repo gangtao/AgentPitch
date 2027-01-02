@@ -148,3 +148,20 @@ def test_who_waits_at_the_edge_of_the_area_has_somebody():
     """The ball can be cut back to him: one of the midfield has him, and the line stays where the cross comes."""
     side = at_the_goal_line(edge=(18, 35))
     assert min(math.dist(side.P[f"team_a_{i}"]["position"], (18, 35)) for i in (5, 6, 7)) < 3.5
+
+
+def test_two_do_not_take_one_man_while_another_is_free():
+    """The ball is out on the wing and many men are in front of our area: whom a colleague has, nobody else takes as well."""
+    twice = 0
+    for ours, theirs, carrier in (
+            ([(4, 36), (18, 27), (19, 36), (19, 38), (23, 54), (23, 35), (18, 50), (32, 53), (24, 28), (49, 40), (39, 54)],
+             [(84, 35), (28, 60), (50, 48), (49, 31), (48, 20), (32, 59), (24, 36), (40, 32), (17, 52), (20, 37), (18, 8)], 5),
+            ([(4, 37), (26, 20), (20, 33), (26, 43), (32, 48), (31, 33), (30, 36), (31, 40), (30, 23), (47, 36), (38, 38)],
+             [(81, 37), (33, 65), (41, 40), (51, 24), (39, 7), (24, 59), (37, 48), (55, 34), (20, 7), (31, 41), (25, 33)], 6)):
+        side = Side(ours=ours, theirs=theirs, carrier=carrier)
+        for _ in range(8):
+            side.play(4)
+            who = [(pid, scope["MEM"][31]) for pid, scope in side.scopes.items() if str(scope["MEM"][31]).startswith("team_b") and pid != scope["SHARE"]["first"]]
+            plan = side.plans()[0]
+            twice += sum(plan.get(pid) != man and man in plan.values() for pid, man in who)
+    assert twice < 3

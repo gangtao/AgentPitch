@@ -3126,7 +3126,7 @@ def think(game_state, player_state):
                     sign_ += min(0.7, 0.3 + 3.0 * (ba - adv(P[MEM[10]]["position"]))) * (ba > adv(P[MEM[10]]["position"]) + 0.03)
                 sign_ += 0.5 * (dist(cp, bp) > 1.1) + 0.4 * (P[cid]["velocity"][0] * d > 0.12)
             near_ = sorted([dist(P[q]["position"], aim_) for q in ways_])
-            if tick > max(HUNT["until"], HUNT["over"] + 40) and len(near_) > 2 and near_[0] < 18.0 and near_[2] < 25.0 and sign_ > 0.8 - 0.35 * T["press"]:
+            if tick > max(HUNT["until"], HUNT["over"] + 40) and len(near_) > 2 and near_[0] < 18.0 and near_[2] < 25.0 and sign_ > 0.9 - 0.45 * T["press"]:
                 HUNT.update({"since": tick, "until": tick + 40, "from": (adv(aim_), aim_[1])})
         if tick < HUNT["until"]:
             there_ = aim_ if aim_ is not None else bp
@@ -3481,7 +3481,7 @@ def think(game_state, player_state):
         idle = [p["position"] for q, p in mates if p["role"] != "GK" and SHARE["who"].get(q) is None] if whose is None else []
         for k in sorted(jobs, key=lambda k: -jobs[k][0])[:2 + wise // 3]:
             # What nobody has been given is for the nearest of those who have nothing to do. If all of them went, they would stand in a heap.
-            next_ = whose is None and adv(jobs[k][1]) < 0.17 and not [1 for m in idle if dist(m, jobs[k][1]) < dist(pos, jobs[k][1]) - 0.5]
+            next_ = whose is None and dist(jobs[k][1], (own_x, gy)) < 28.0 and not [1 for m in idle if dist(m, jobs[k][1]) < dist(pos, jobs[k][1]) - 0.5]
             open_[k] = jobs[k][0] * (1.0 if k == whose else 0.04 if k in taken else 0.35 if next_ else 0.08)
         if whose in jobs and whose not in open_:
             open_[whose] = jobs[whose][0] * 0.7      # he sees him late
@@ -3502,6 +3502,8 @@ def think(game_state, player_state):
         if tick >= MEM[30] or MEM[32] != cid or MEM[31] != "home" and MEM[31] not in jobs:
             best, bs = "home", use(home) + (0.0015 if MEM[31] == "home" else 0.0)
             for k in open_:
+                if k in taken and k != whose:
+                    continue        # a colleague has him: two on one man leave another one free. Who is to have two on him is the coach's choice (`pressers`, `mark`)
                 u_ = use(jobs[k][1]) + (max(0.0015, 0.35 * open_[k]) if MEM[31] == k else 0.0)      # what he has begun he finishes
                 if u_ > bs and not asleep:
                     best, bs = k, u_
