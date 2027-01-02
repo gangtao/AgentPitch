@@ -525,11 +525,18 @@ def think(game_state, player_state):
     # men still stand as they defended: first he gives it to somebody who is free and sees the pitch, beside or behind him, and the others
     # get time to spread out. (In real matches the ball gains 13 m in 4 s against six or fewer, and goes back 2 m against nine or ten.)
     secure = 0.0
-    if attacking and kicker is None and 0 <= since < 80 and T["won"] <= 0 and ba < 0.75:
+    if attacking and kicker is None and 0 <= since < 80 and (T["won"] <= 0 or not room) and ba < 0.75:
         four_ = sorted([adv(o) for o in opos], reverse=True)[1:4]
         goalside = len([1 for o in opos if adv(o) > ba])       # with their keeper, unless he is far out
         torn = len(four_) > 2 and (max([adv(o) for o in opos]) - four_[2]) * W > 14.0
-        secure = max(0.0, min(1.0, (goalside - 7.0) / 2.0)) * min(1.0, (80 - since) / 30.0) * (0.3 if torn else 1.0) * (1.0 - 0.5 * max(0.0, min(1.0, T["direct"] - 0.5)))
+        secure = max(0.0, min(1.0, (goalside - 7.0) / 2.0)) * min(1.0, (80 - since) / 30.0) * (0.3 if torn else 1.0) * (1.0 - 0.5 * max(0.0, min(1.0, T["direct"] - 0.5))) * (0.6 if T["won"] > 0 else 1.0)
+    # Where the ball is won there are always some of them. Whoever has two or three of them around him or in his way plays it out of there first,
+    # to somebody who has room, and then it goes forward: nobody gets through them alone. With grass in front of him he goes himself.
+    mobbed = 0.0
+    if own_ball and cid == me_id and kicker is None and 0 <= since < 35 and MEM[10] in P and P[MEM[10]]["team"] != team and 0.1 < ba < 0.8:
+        around_ = [o["position"] for o in opps if o["role"] != "GK" and adv(o["position"]) > ba - 0.06]
+        mobbed = len([1 for o in around_ if dist(o, pos) < 6.0]) + len([1 for o in around_ if 0.0 < (o[0] - pos[0]) * d < 14.0 and abs(o[1] - pos[1]) < 7.0])
+        mobbed = max(0.0, min(1.0, 0.4 * (mobbed - 1.5))) * min(1.2, 0.3 + 0.05 * player_state.get("decisions", player_state["skill"]))
     # Later on it is the same question: who comes with me? Alone in front of a side that stands ready nobody gets through. He keeps the
     # ball moving until his men are up with it. (In real matches five of ten are in front of the ball when it is 40 m from the goal, and
     # it comes forward at 1.8 m a second.)
@@ -924,6 +931,8 @@ def think(game_state, player_state):
                 u += prob * block * (0.008 * min(1.0, abs(lead[1] - pos[1]) / 30.0) * (1.0 + min(1.5, max(0.0, r - 5.0) / 3.0)) - 0.02 * max(0.0, ba - a1 - 0.03) * min(1.0, press_me / 6.0) * (1.0 - packed) * (1.0 - secure))
                 if secure and not (v[0] * d > 0.4 and r > 4.0):       # unless one of ours is on his way into open ground
                     u += prob * secure * (0.022 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.16 * max(0.0, a1 - ba - 0.02))
+                if mobbed:
+                    u += prob * mobbed * 0.03 * min(1.0, max(0.0, r - 3.0) / 5.0) * (1.0 + min(1.0, max(0.0, a1 - ba) * 6.0))      # the man who has room, best of all further up
                 if thin and not (v[0] * d > 0.4 and r > 4.0):
                     u += prob * thin * (0.012 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.14 * max(0.0, a1 - ba - 0.02))
                 if circle and not (v[0] * d > 0.4 and r > 5.0):
@@ -2480,6 +2489,8 @@ def think(game_state, player_state):
             gain = worth(t) - here_ + (T["direct"] + 0.8 * stale) * 0.05 * (a1 - ba) + outward(a1)
             joined = 0.1 + 0.45 * min(2, arriving) if wide_ > 16.0 and a1 > 0.8 else 1.0      # down there he needs somebody to play it to
             gain *= (0.0 if quiet else 1.0 - (0.8 - 0.3 * near) * block + 0.8 * few) * joined if gain > 0.0 else 1.0
+            if mobbed and x * d > 0.3 and pace > 0.3 and room_ < 6.0:
+                gain -= 0.03 * mobbed * min(1.0, pace + 0.3)       # not alone into two or three of them
             gain += 0.1 * hurry * (a1 - ba) - 0.1 * max(secure, circle if near_ < 14.0 else 0.0, thin if 6.0 < near_ < 14.0 else 0.0) * max(0.0, a1 - ba)      # he can wait for the others, unless he has a man in front of him, or nobody at all
             if beat is not None:
                 him, mine = beat[1], ((dribbler + player_state["speed"]) / 2.0) ** 2.5

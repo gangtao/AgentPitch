@@ -184,3 +184,34 @@ def test_who_has_laid_it_off_looks_first_and_does_not_race_back_to_his_place():
         fastest = max(fastest, 10.0 * side.P["team_a_9"]["velocity"][0])
         side.play(1)
     assert 1.0 < fastest < 4.6
+
+
+def _has_won_it(grass, tries=12):
+    """Number 7 of a side that is told to counter has just won the ball. What does he do within a second and a half: play it, or how far does he carry it forward?"""
+    ours = [(4, 34), (30, 12), (28, 27), (28, 41), (30, 56), (40, 22), (36, 34), (46, 36), (54, 12), (60, 34), (54, 58)]
+    far = [(60, 50), (64, 42), (64, 26), (60, 10), (38, 50), (36, 30), (40, 14), (34, 56)]
+    near = [(75, 12), (30, 22)] if grass else [(51, 33), (52, 39)]
+    plays, metres = 0, 0.0
+    for n in range(tries):
+        side = Attack(ours, [(101, 34), *far, *near], 7, "formation: 4-3-3\nteam: {after_winning_the_ball: counter}")
+        side.tick += 43 * n
+        scope, me = side.scopes["team_a_7"], side.P["team_a_7"]
+        scope["MEM"][0], scope["MEM"][9], scope["MEM"][12] = False, "team_b_9", side.tick - 40
+        for _ in range(15):
+            act = side.asks(7)
+            if isinstance(act, Pass):
+                plays += 1
+                break
+            long, step = math.hypot(getattr(act, "dx", 0.0), getattr(act, "dy", 0.0)) or 1.0, 0.7 * getattr(act, "speed", 0.0)
+            me["velocity"] = (getattr(act, "dx", 0.0) / long * step, getattr(act, "dy", 0.0) / long * step)
+            me["position"] = (me["position"][0] + me["velocity"][0], me["position"][1] + me["velocity"][1])
+            side.state["ball"].update(position=me["position"], velocity=me["velocity"])
+            side.tick += 1
+        metres += side.at(7)[0] - 46.0
+    return plays, metres / tries
+
+
+def test_who_has_won_it_among_them_plays_it_out_and_with_grass_in_front_he_goes():
+    among_them, grass = _has_won_it(False), _has_won_it(True)
+    assert among_them[0] >= 10 and among_them[1] < 0.5
+    assert grass[0] <= 2 and grass[1] > 3.0
