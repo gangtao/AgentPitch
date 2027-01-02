@@ -47,7 +47,7 @@ SEEN = []      # the man on the ball as this player saw him in the last ticks: (
 HASTE = [1.0]  # how fast he runs at most at the moment, unless he has to: 1 = sprint
 FEET = [-9, 0, None, 0]   # the man on the ball: last tick, when to think again, what he does until then (direction, pace, name), how near they were
 SIEGE = [None]   # since when we have had the ball near their box
-CLAIM = [-9]      # when the keeper was last on his way to a high ball
+CLAIM = [-9, (0.0, 0.0)]      # when the keeper was last on his way to a high ball, and where he means to have it
 ROOM = [-99, None]      # when he last took the ball aside to open the way for a shot, and where to
 MOMENT = [-9, 0, 0]   # last tick with the ball, when to think again, what decides chance until then
 CYCLE = 550   # ticks from one attack to the next in a long match
@@ -1869,6 +1869,8 @@ def think(game_state, player_state):
         for n, k, a_, b_ in steps_:
             x, y, z = [a_[i] + k * (b_[i] - a_[i]) for i in (0, 1, 2)]
             when = 0.2 * (n + k)
+            if tick - CLAIM[0] < 3 and dist((x, y), CLAIM[1]) > 0.7:
+                continue        # he has made up his mind where he takes it, and does not change it with every step
             if z > hands or z < 1.3 or adv((x, y)) > 0.105 or adv((x, y)) < 0.003 or abs(y - gy) > 10.5:
                 continue
             # His hands reach a metre; to get going takes him half a second, unless he runs already.
@@ -1884,8 +1886,10 @@ def think(game_state, player_state):
             # Lower than a header it is a race; higher up it is his alone if he gets through.
             sure = (0.5 if z > 2.35 else 0.0) + 0.5 * min(1.0, theirs - when + 0.3) + 0.4 * min(0.6, when - mine) - 0.09 * crowd_ - 0.12 * max(0.0, abs(x - own_x) - 5.5) - 0.1 * max(0.0, abs(y - gy) - 5.0) + brave + wrong_
             if sure > (0.2 if tick - CLAIM[0] > 2 else -0.15):       # once on his way he goes on, unless it is no longer his
+                if tick - CLAIM[0] > 2:
+                    CLAIM[1] = (x, y)
                 CLAIM[0] = tick
-                return (x, y)
+                return CLAIM[1]
         return None
 
     def at_throw(spot):
