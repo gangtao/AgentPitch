@@ -15,12 +15,18 @@ window.Pitch3D = (function () {
     // Far away, not high, with a long lens, like the main camera in a stadium: the players near
     // the camera are then hardly larger than those on the far side. `fixed`: how far it stays
     // on its place at the halfway line and turns after the play; 0 is a camera on rails.
-    tv:     { yaw: 90, pitch: 15, distance: 100, follow: 1, lens: 3.2, fixed: 0.8, lead: 0.7 },
+    // `reads`: a cameraman who sees what comes next, see frames(). `wide` is the same camera with a steady hand.
+    tv:     { yaw: 90, pitch: 15, distance: 100, follow: 1, lens: 3.2, fixed: 0.8, lead: 0.7, reads: true },
+    wide:   { yaw: 90, pitch: 15, distance: 100, follow: 1, lens: 3.2, fixed: 0.8, lead: 0.7 },
     close:  { yaw: 90, pitch: 20, distance: 32, follow: 1, lens: 1 },
     behind: { yaw: 0,  pitch: 20, distance: 52, follow: 1, lens: 1.5 },
     high:   { yaw: 90, pitch: 50, distance: 125, follow: 0, lens: 1.7 },
   };
   const DEFAULT_PRESET = "tv";
+  // How tall a man is in the television picture, as a share of its height: with long passes on, in midfield, near a goal. At the 2014
+  // World Cup it was some 9 %, mostly 7 to 11 %: worked out from the lenses and the place of the main camera in Theiner et al., arXiv 2110.11107.
+  const LEAD = 0.5, QUICK = 3, HOLD = 0.82, WAITS = 3, EDGES = 5, SOON = [1, 1, 1, 0.9], REACH = 30;
+  const TALL = { far: 0.063, usual: 0.11, near: 0.135 };
 
   // How good the picture is, best first: how many of the canvas's points are drawn, and whether shadows and crowd are
   // `plain` (one lamp instead of four, people without faces). `dots`: points of the canvas for each point of the page. On a
@@ -167,6 +173,53 @@ window.Pitch3D = (function () {
         zoom: Math.min(w, h * 1.5) * len / look.at[3], focus: look.at.slice(0, 2), reach: 26 };
     }
 
+    // What has to be in the television picture: the ball, where it comes down, whoever can be played next and, near a goal, the goal
+    // and who waits in front of it. Returns where to look and how many points a metre gets.
+    let hand = null;                  // who attacks, how fast the ball is, how near the camera is to be and since when it could be nearer
+    function frames(scene, ball, goal, far, w, h, time, past, cut, ahead, there) {
+      const { width, height } = scene.field, scale = width / 100, soft = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+      if (cut || !hand) hand = { side: null, v: [0, 0, 0], at: [ball.x, ball.y, ball.z], k: 0, since: time, comes: false, knows: 0 };
+      const now = [ball.x, ball.y, ball.z], ease = past > 0 ? 1 - Math.exp(-past / 0.12) : 0;
+      if (past > 0) hand.v = hand.v.map((v, n) => v + (Math.max(-40, Math.min(40, (now[n] - hand.at[n]) / past)) - v) * ease);
+      hand.at = now;
+      // In a recording the next seconds are known; in a match that is being played they are not, and then he leaves himself more room.
+      const soon = scene.soon || [], knows = hand.knows = soon.length === SOON.length ? 1 : Math.max(0, hand.knows - past / 20), edges = EDGES + 2.5 * (1 - knows) + 6 * Math.max(0, w / h - 1.8);
+      const owner = scene.players.find((p) => p.carrier);
+      if (owner && owner.team !== "official") hand.side = owner.team;
+      const keeper = scene.players.find((p) => p.gk && p.team === hand.side), [vx, vy, vz] = hand.v, way = keeper ? (keeper.x < width / 2 ? 1 : -1) : Math.sign(vx);
+      // Where it comes down, or how far it rolls in a second.
+      const flies = ball.z > 0.4 ? Math.min(3.2, (vz + Math.sqrt(Math.max(0, vz * vz + 19.6 * ball.z))) / 9.8) * 0.85 : 0.9;
+      const lands = Math.max(0, Math.min(width, ball.x + vx * flies)), lies = Math.max(0, Math.min(height, ball.y + vy * flies));
+      // Once it is on its way only those near that place count.
+      const struck = soft((Math.hypot(vx, vy) - 9) / 6);
+      let low = Math.min(ball.x, lands), high = Math.max(ball.x, lands);
+      const take = (x, much) => { const to = ball.x + (x - ball.x) * much; low = Math.min(low, to); high = Math.max(high, to); };
+      const box = soft((36 * scale - far * scale) / 12), wide = scene.setPiece ? 44 : REACH - 16 * knows;
+      for (const p of scene.players) {
+        if (p.team !== hand.side || p.gk || p.carrier) continue;
+        const dx = p.x - ball.x, on = dx * way, away = Math.hypot(dx, p.y - ball.y);
+        // Who is ahead of the ball counts from farther away than who is behind it.
+        take(p.x, Math.max((1 - struck) * soft((wide + 8 * soft(on / 12) - 9 * soft(-on / 8) - away) / 9), box * soft((24 - Math.hypot(p.x - goal[0], p.y - goal[1])) / 8), soft((18 - Math.hypot(p.x - lands, p.y - lies)) / 6)));
+      }
+      take(goal[0] - Math.sign(goal[0] - width / 2) * (4.5 - 2.5 * knows), box);
+      soon.forEach((x, n) => take(Math.max(0, Math.min(width, x)), SOON[n]));
+      const tall = (share) => share * h / BODY, fits = w / (high - low + 2 * edges), usual = TALL.usual - 0.022 * (1 - knows);
+      // A narrow picture shows more metres and smaller men.
+      const least = Math.min(tall(TALL.far - 0.004 * (1 - knows)), w / 26), most = Math.min(tall(usual + (TALL.near - usual) * Math.max(box, scene.setPiece && far < 45 ? 0.8 : 0)), w / 17);
+      // A ball at the touchline is far below or above the middle of the picture, where the camera looks, and so is one on the flag.
+      const aside = Math.abs(ball.y - height / 2) * (1 - 0.55 * (1 - there)), k = Math.max(least, Math.min(most, fits, 0.45 * h / (0.33 * aside + 2)));
+      // Wider at once, nearer only when there has been room for a while, and then all the way: no pumping.
+      if (!hand.k || cut || k < hand.k * 0.97) { hand.k = k; hand.comes = false; hand.since = time; }
+      else if (k < hand.k * (hand.comes ? 1.03 : 1.14)) { hand.comes = false; hand.since = time; }
+      else if (time - hand.since > WAITS) { hand.comes = true; hand.k += (k * 0.98 - hand.k) * (1 - Math.exp(-past / 0.6)); }
+      const half = w / hand.k / 2, spare = Math.max(0, half - edges - (high - low) / 2);
+      // Ahead of the play, as far as everybody stays in the picture.
+      const mid = (low + high) / 2 + Math.max(-spare, Math.min(spare, LEAD * ahead));
+      // At somebody's feet it is in the middle half of the picture, on a long way it may be near the edge. Nearer to the camera the picture is narrower.
+      const goes = Math.max(struck, soon.length > 1 ? soft((Math.abs(soon[1] - ball.x) - 10) / 12) : 0), hold = half * (0.5 + (HOLD - 0.5) * goes - 0.2 * Math.max(0, 2 * ball.y / height - 1));
+      return { k: hand.k, x: Math.max(ball.x - hold, Math.min(ball.x + hold, mid)) };
+    }
+
     function orbit(dx, dy) {
       view.yaw = (view.yaw + dx * 0.35 + 360) % 360;
       view.pitch = Math.max(4, Math.min(85, view.pitch + dy * 0.25));
@@ -188,26 +241,30 @@ window.Pitch3D = (function () {
       const steps = cut ? 0 : Math.ceil(past * 60), step = past / (steps || 1);
       // The television camera comes nearer when play does come near a goal, and for a corner or a free kick.
       const goal = [ball.x < width / 2 ? 0 : width, height / 2], far = Math.hypot(ball.x - goal[0], (ball.y - goal[1]) * 0.7) / scale;
-      const near = Math.max(0, Math.min(1, (40 - far) / 22)), close = stage ? 2.7 : !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
-      if (cut) { tight = close; tighten = 0; }
-      for (let i = 0; i < steps; i++) { tighten += (1.6 * 1.6 * (close - tight) - 2 * 1.6 * tighten) * step; tight += tighten * step; }
-      const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
-      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
-      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
-      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
+      const near = Math.max(0, Math.min(1, (40 - far) / 22));
+      let close = stage ? 2.7 : !view.lead ? 1 : 0.95 + 0.27 * Math.max(near * near * (3 - 2 * near), scene.setPiece && far < 45 ? 0.9 : 0);
       const old = cut ? 0 : play.speed, now = past > 0 ? (ball.x - play.x) / past : old;
       play = { x: ball.x, y: ball.y, time, stage: !!stage, speed: old + (now - old) * (1 - Math.exp(-Math.max(0, past) / 0.4)) };       // a jump back would make it endless
       // Room in front of the ball in the direction of play
       const ahead = Math.max(-9, Math.min(9, play.speed * (view.lead || 0)));
       // At a corner or a free kick near the goal, what counts is in front of it.
       const there = view.lead && scene.setPiece && far < 45 ? 0.35 : 0;
+      const shot = view.reads && !stage ? frames(scene, ball, goal, far, w, h, time, Math.max(0, past), cut, ahead, there) : null;
+      if (shot) close = shot.k * 100 * scale / (1.15 * view.lens * Math.max(h, w * 0.5));
+      if (cut) { tight = close; tighten = 0; }
+      const hurry = shot ? (close < tight ? 2.2 : 1.1) : 1.6;
+      for (let i = 0; i < steps; i++) { tighten += (hurry * hurry * (close - tight) - 2 * hurry * tighten) * step; tight += tighten * step; }
+      const lens = 1.15 * view.lens * tight * Math.max(h, w * 0.5), d = view.distance * scale;
+      // Keep the picture on the pitch when the ball is near an edge, but always with the goal in it.
+      const reach = w / 2 / lens * d;          // metres from the middle of the picture to its edge
+      const inset = Math.max(2, Math.min((view.lens > 1.8 ? 26 : 14) * scale, reach * 0.66));
       const want = stage ? [ball.x, ball.y] : view.follow
-        ? [Math.max(inset, Math.min(width - inset, ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
+        ? [Math.max(inset, Math.min(width - inset, shot ? shot.x : ball.x + ahead + (goal[0] - ball.x) * there * 0.5)),
            height / 2 + (ball.y - height / 2) * (view.lens > 1.8 ? 0.55 : 0.8) * (1 - there)]
         : [width / 2, height / 2];
       if (cut) { focus = want; pan = [0, 0]; }
       // An operator's hand: it starts and stops gently, and small touches of the ball leave it still.
-      const quick = view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3;
+      const quick = shot ? QUICK : view.lead ? 2.8 : 5, still = view.lead ? 1.6 : 0.3;
       for (let i = 0; i < steps; i++) {
         focus = focus.map((at, c) => {
           const off = want[c] - at, pull = off * off * off / (off * off + still * still);

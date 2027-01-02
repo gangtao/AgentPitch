@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from bones import COLUMNS, SHIN, THIGH, Take, read_gf, retarget
+from cmu import kicks
 from cycles import ROWS, loop, strides, take_of
 
 # Steady movement: which way, metres a second it stands for, the take, the speed looked for in it, how many strides are mixed, and
@@ -27,7 +28,7 @@ MIRRORED = [k for k in ("pelvis", "tilt", "twist", "roll")] + [f"{k}{s}" for s i
 
 
 # Played when the recording has a ball struck, so that the touch falls on that moment.
-ACTS = {"shot": ["shot/**/*.anim"]}
+ACTS = {"shot": ["shot/**/*.anim"], "tap": ["ballcontrol/**/*.anim"], "pass": ["pass/**/*.anim"], "trap": ["trap/**/*.anim"], "tackle": ["interfere/**/*.anim"]}
 
 
 def rounded(rows: np.ndarray, wide: float) -> np.ndarray:
@@ -69,7 +70,8 @@ def cut(folder: Path) -> dict[str, np.ndarray]:
 
 
 # What a man does without the ball, and turns that exist only with one.
-CHANGES = ["movement/**/*.anim", "ballcontrol/**/*.anim"]
+CHANGES = ["movement/**/*.anim"] + [f"ballcontrol/{n}.anim" for n in ("sprint/045_decel", "sprint/090_decel_decel", "sprint/180_decel_decel_decel", "walk/000_decel_decel", "walk/045", "walk/090_strongfoot",
+                                                                         "walk/135_decel_decel", "walk/180_decel", "walk/180_decel_decel")]
 LEFT_OUT = {"movement/walk/000_accel.anim"}          # a foot is twisted in it, and the loops do the same
 KEYS = 33.0          # kept pictures a second
 
@@ -111,7 +113,7 @@ def pack(takes: list[Take], cycles: list[dict], drawn: list[np.ndarray]) -> dict
         root, n = take.at["pelvis"][:, :2] * size, len(take.at["pelvis"])
         face = facing(take)
         poses, on = retarget(take, face), contacts(take)
-        poses = np.stack([soft(c, 2.5) for c in poses.T], 1)          # between hand-set keys the curves have corners
+        poses = np.stack([soft(c, 0.7 if take.name.startswith("cmu/") else 2.5) for c in poses.T], 1)          # between hand-set keys the curves have corners
         keep = np.linspace(0, n - 1, max(4, round((n - 1) / take.rate * KEYS) + 1))
         at = np.stack([np.interp(keep, np.arange(n), c) for c in poses.T], 1)
         legs = lambda row, a, b: np.array([row[col[k + s]] for s in (a, b) for k in ("ahead", "down")])        # noqa: E731
@@ -125,10 +127,14 @@ def pack(takes: list[Take], cycles: list[dict], drawn: list[np.ndarray]) -> dict
             ball = np.array(take.meta["ball"]) * [size, size, 1]
             c, d = np.cos(face[n_]), np.sin(face[n_])
             dx, dy = ball[0] - root[n_][0], ball[1] - root[n_][1]
-            way = take.meta["balldirection"]
+            # Who keeps it goes with it: then the ball goes where he does.
+            way = take.meta.get("balldirection") or (root[-1] - root[-12] if np.linalg.norm(root[-1] - root[-12]) > 0.06 else [np.cos(face[-1]), np.sin(face[-1])])
+            come = take.meta.get("incomingballdirection") if kind == "trap" else None
+            if kind == "tackle":
+                way = [dx, dy]
             feet = [np.linalg.norm((take.at["foot" + s][n_] - take.meta["ball"])) for s in "LR"]
             more = {"act": kind, "power": float(take.meta.get("touch_maxpowerfactor", 1)), "touch": round(touch, 3), "ball": [round(float(v), 3) for v in (dx * c + dy * d, dy * c - dx * d, ball[2])], "way": round(float(np.arctan2(way[1], way[0]) - face[n_]), 3),
-                    "side": int(np.argmin(feet)), "path": [[round(float(np.interp(k, np.arange(n), root[:, a])) - float(root[0, a]), 3) for a in (0, 1)] for k in keep]}
+                    "side": int(np.argmin(feet)), **({"comes": round(float(np.arctan2(come[1], come[0]) - face[n_]), 3)} if come else {}), "path": [[round(float(np.interp(k, np.arange(n), root[:, a])) - float(root[0, a]), 3) for a in (0, 1)] for k in keep]}
         clips.append({**more, "name": take.name, "keys": len(keep), "long": round((n - 1) / take.rate, 3), "flips": flips,
                       "go": [round(float(v), 3) for v in root[-1] - root[0]], "v0": speed(0, 4), "v1": speed(n - 5, n - 1),
                       "face": [round(float(np.interp(k, np.arange(n), face)), 3) for k in keep],
@@ -154,6 +160,9 @@ def main() -> None:
             take.name = str(path.relative_to(folder).with_suffix(""))
             take.meta["act"] = act
             takes.append(take)
+    for take in kicks():
+        take.meta["act"] = "shot"
+        takes.append(take)
     store = here / "cycles.npz"
     if len(sys.argv) > 1:
         np.savez_compressed(store, **{k: v.astype(np.float32) if v.dtype.kind == "f" else v for k, v in cut(Path(sys.argv[1])).items()})
@@ -178,7 +187,7 @@ def main() -> None:
         # His left foot has been down for 0.14 of a stride when such a clip begins.
         drawn.append(rounded(np.roll(np.concatenate([step, mirror(step)]), round(0.14 * ROWS), 0), 1.3))
         cycles.append({"way": "ahead", "speed": speed, "long": 0, "on": ["", ""]})
-    out.write_text("// Written by tools/motion/build.py. Movement from Gameplay Football (public domain) and from 100STYLE by Ian Mason, Sebastian Starke and\n// Taku Komura (CC BY 4.0, changed); sources and changes: tools/motion/clips/SOURCES.md.\nwindow.Clips3D = "
+    out.write_text("// Written by tools/motion/build.py. Movement from Gameplay Football (public domain) and from 100STYLE by Ian Mason, Sebastian Starke and\n// Taku Komura (CC BY 4.0, changed); sources and changes: tools/motion/clips/SOURCES.md.\n// The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.\nwindow.Clips3D = "
                    + json.dumps(pack(takes, cycles, drawn), separators=(",", ":")) + ";\n")
     print(len(takes), "clips,", out.stat().st_size, "bytes")
 

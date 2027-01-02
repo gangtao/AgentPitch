@@ -527,6 +527,8 @@ cameraSwitch.addEventListener("click", (e) => {
   if (!btn) return;
   _pitch3D.setPreset(btn.dataset.camera);
   cameraSwitch.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+  // Which of the two television cameras he likes, the others are for a moment.
+  if (/^(tv|wide)$/.test(btn.dataset.camera)) try { localStorage.setItem("agentpitch.camera", btn.dataset.camera); } catch { /* private mode */ }
   _repaint3D();
 });
 radarSwitch.addEventListener("click", () => _setRadar(!_radar));
@@ -586,6 +588,17 @@ function _isSetPiece(tick) {
 // Whose fans are on their feet, how many, and what for: see Broadcast.excitementOf().
 function _joyAt(tick) {
   return _excitement.findLast((e) => tick >= e.from && tick <= e.to) || null;
+}
+
+// Where the ball will be along the pitch in 0.8, 1.6, 2.4 and 3.2 s, as far as that has been played: the television camera looks ahead.
+function _ballSoon(tickIdx) {
+  const soon = [];
+  for (let n = 8, last = _scene[tickIdx].ball_position[0]; n <= 32; n += 8) {
+    const t = _scene[tickIdx + n];
+    if (!t || !t.ball_position || t.tick !== _scene[tickIdx].tick + n || Math.abs(t.ball_position[0] - last) > 30) break;
+    soon.push(last = t.ball_position[0]);
+  }
+  return soon;
 }
 
 // Who has the ball: the nearest man of the side that does. A ball at his feet is up to two metres away from the middle of him;
@@ -659,7 +672,7 @@ function _paint3D(tickIdx, fraction, again = false) {
   const clock = performance.now();
   _pitch3D.render(ctx, cssW, cssH, {
     field: { width: FIELD_W, height: FIELD_H, goalWidth: _goalHeight, crossbar: _crossbar },
-    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held,
+    radar: { at: _radarPlace(), folded: !_radar }, players, trail, names: _names, setPiece: _isSetPiece(t.tick), ball: { x: ball3[0], y: ball3[1], z: ball3[2] }, spare: moved.spare, watch: moved.watch, held: moved.held, soon: _ballSoon(tickIdx),
     stage: _changes.find((c) => now >= c.from && now < c.until),
     dt: (clock - _last3D.time) / 1000, time: now / 10, joy: _joyAt(t.tick),
     cut: Math.abs(t.tick - _last3D.tick) > 5, flow: _flow || 0,
@@ -673,7 +686,7 @@ function _paint3D(tickIdx, fraction, again = false) {
 _setRadar(_radar);
 _setReplays(_replaysOn);
 _setNames(_names);
-try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); } catch { /* private mode */ }
+try { if (localStorage.getItem("agentpitch.view") !== "2d") _setView(true); if (localStorage.getItem("agentpitch.camera") === "wide") cameraSwitch.querySelector("[data-camera=wide]").click(); } catch { /* private mode */ }
 
 // ── Event feed: fold it away to give the pitch the full width ──
 function _setFeedCollapsed(collapsed, keep = !_sideways.matches) {
@@ -725,6 +738,11 @@ function seekToTick(realTick) {
   _reveal(currentTick);
   _syncFxQueue(currentTick);
   paintTick(idx);
+  _showTime();
+}
+
+/** Where we are: the timeline, the clock and the period. */
+function _showTime() {
   _showTick();
   scrub.value = currentTick;
   const span = lastRealTick - firstRealTick || 1;
@@ -1077,7 +1095,8 @@ function loop(ts) {
     const interval = 100 / playSpeed;
     if (deltaMs >= interval) {
       if (_roaming && _inClip(currentTick + 1)) _roaming = false;
-      const skipped = _passOver(currentTick, Math.floor(deltaMs / interval) - 1);
+      const waits = _following && _starved && lastRealTick - currentTick < STOCK * playSpeed;
+      const skipped = waits ? 0 : _passOver(currentTick, Math.floor(deltaMs / interval) - 1);
       currentTick += skipped;
       let next = _nextTick(_clips, currentTick, _roaming);
       const over = next === null;       // the last part is over: on to the final whistle
@@ -1086,8 +1105,8 @@ function loop(ts) {
       const again = _following ? null : _replayDue(currentTick, over ? Infinity : next);
       if (again) {
         _startReplay(again, ts);
-      } else if (_following && (over || next > lastRealTick)) {
-        // The replay has caught up with the engine: wait for more.
+      } else if (_following && (over || next > lastRealTick || waits)) {
+        _starved = true;      // wait for a few seconds of play rather than go on by fits and starts
       } else if (over || next > lastRealTick) {
         if (over) seekToTick(lastRealTick);
         _showBreak("full_time", lastRealTick);
@@ -1095,6 +1114,7 @@ function loop(ts) {
         playPauseBtn.textContent = "▶";
         _wakeControls();
       } else {
+        _starved = false;
         const from = currentTick;
         seekToTick(next);
         if (next - from > CLIP_GAP) _showCut();
@@ -1257,7 +1277,7 @@ const KEYS = {
   Comma: () => _goTo(currentTick - 1), Period: () => _goTo(currentTick + 1),
   BracketLeft: () => _nextEvent(-1), BracketRight: () => _nextEvent(1),
   Minus: () => _nextSpeed(-1), Equal: () => _nextSpeed(1),
-  Digit1: _camera(0), Digit2: _camera(1), Digit3: _camera(2), Digit4: _camera(3),
+  Digit1: _camera(0), Digit2: _camera(1), Digit3: _camera(2), Digit4: _camera(3), Digit5: _camera(4),
   KeyV: () => _setView(!_view3D), KeyM: _in3D(() => _setRadar(!_radar)), KeyN: _in3D(_nextNames), KeyR: _in3D(() => _setReplays(!_replaysOn)),
   KeyA: () => { if (!aheadButton.hidden) _setAhead(!_ahead); }, KeyE: _toggleFeed, KeyL: () => lineupButton.click(), KeyS: () => document.getElementById("stats-toggle").click(),
   KeyF: _fullScreen,
@@ -1270,7 +1290,7 @@ function _fullScreen() {
 
 // A small list of the keys, over the picture.
 const keysHelp = document.getElementById("keys-help"), keysButton = document.getElementById("keys-toggle");
-const KEY_LIST = [["Space", "play"], ["← →", "five"], [", .", "tick"], ["[ ]", "event"], ["− +", "speed"], ["1 2 3 4", "camera"], ["V", "view"], ["F", "full"],
+const KEY_LIST = [["Space", "play"], ["← →", "five"], [", .", "tick"], ["[ ]", "event"], ["− +", "speed"], ["1 2 3 4 5", "camera"], ["V", "view"], ["F", "full"],
   ["S", "stats"], ["L", "lineup"], ["E", "feed"], ["A", "ahead"], ["M", "map"], ["N", "names"], ["R", "replays"], ["?", "help"]];
 function _toggleKeys() {
   if (keysHelp.hidden) {
@@ -2810,12 +2830,26 @@ function _showState(key) { document.getElementById("match-state").textContent = 
 // The rest of a match that is being played. The viewer may be anywhere in it: playback,
 // place and feed stay as they are, only the end of the timeline moves.
 let _following = false, _cutOff = false;        // … or it broke off
+let _starved = false;                            // the picture has caught up with the engine
+const STOCK = 30;                                // ticks to have in hand before it goes on
+// Taking in new ticks goes through the whole match: with enough in hand it can wait, for the picture must not stop for it.
+const PLENTY = 150, TAKE_IN_MS = 10000;
+
+/** What has come since is made known: the end of the timeline, events, marks. The picture is left alone while it moves. */
+function _takeIn(recording, meta) {
+  const top = eventList.scrollTop;
+  _indexTicks(recording, meta);
+  _applyLevel(_level);
+  eventList.scrollTop = top;
+  if (playing || _replay) _showTime();
+  else seekToTick(currentTick);
+}
 
 async function _follow(matchId, recording, more) {
   const myGen = window._pollGen;
   const id = encodeURIComponent(matchId);
   _following = true;
-  let over = false;
+  let over = false, waiting = false, since = performance.now();
   for (let silent = 0; silent < 3;) {
     await new Promise((r) => setTimeout(r, 1000));
     if (window._pollGen !== myGen) return;
@@ -2826,12 +2860,12 @@ async function _follow(matchId, recording, more) {
       if (state === "completed") meta = await (await fetch(`/api/match?match_id=${id}`)).json();
     } catch { continue; /* the server is away; the banner at the bottom says so */ }
     if (window._pollGen !== myGen) return;
-    if (grown || meta) {
-      const top = eventList.scrollTop;
-      _indexTicks(recording, meta);
-      _applyLevel(_level);
-      eventList.scrollTop = top;
-      seekToTick(currentTick);
+    waiting ||= grown;
+    const now = performance.now(), later = playing && !meta && lastRealTick - currentTick > PLENTY * playSpeed && now - since < TAKE_IN_MS;
+    if ((waiting && !later) || meta) {
+      _takeIn(recording, meta);
+      waiting = false;
+      since = now;
     }
     if (meta) {
       over = true;
@@ -2839,6 +2873,7 @@ async function _follow(matchId, recording, more) {
     }
     silent = grown || state === "running" ? 0 : silent + 1;
   }
+  if (waiting) _takeIn(recording, null);
   _following = false;
   _cutOff = !over;
   _showState(over ? null : "match.cut_off");
