@@ -3341,6 +3341,8 @@ def think(game_state, player_state):
         late = (adv(pos) - adv(home)) * W
         if comes_fast and mine < 35.0 and (back_line or beaten > 0.0):
             PUSH[0] = max(PUSH[0], QUICKLY)
+        if back_line and cid is None and kicker is None and path[-1][0] * d < pos[0] * d + 3.0:
+            PUSH[0] = ALL       # it is played behind them: they turn and run
         if beaten > 0.0 and mine > 4.0:
             # Can he still do something about this attack? He sprints only if the ball runs at a thin defence and he is near
             # enough to matter. Otherwise he jogs home, more slowly while nothing happens.
