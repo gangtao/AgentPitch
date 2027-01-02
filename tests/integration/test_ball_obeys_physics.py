@@ -89,12 +89,12 @@ def test_at_somebodys_feet_it_is_a_ball_like_any_other(ticks):
             continue                    # in a keeper's hands, or on the spot of a restart
         first = [b["ball_position"][k] - a["ball_position"][k] for k in (0, 1)]
         then = [c["ball_position"][k] - b["ball_position"][k] for k in (0, 1)]
-        assert math.dist(first, then) < 0.62, c["tick"]
+        assert math.dist(first, then) < 0.77, c["tick"]
         gaps.append(man[0])
         touched += math.dist(first, then) > 0.05
     gaps.sort()
     assert len(gaps) > 150 and touched > 30
-    assert 0.3 < gaps[len(gaps) // 2] < 0.9 and gaps[int(0.99 * len(gaps))] < 1.9
+    assert 0.3 < gaps[len(gaps) // 2] < 0.9 and 1.0 < gaps[int(0.97 * len(gaps))] and gaps[int(0.99 * len(gaps))] < 3.5      # he pushes it on and runs after it
 
 
 def test_nobody_plays_a_ball_he_does_not_reach(ticks):

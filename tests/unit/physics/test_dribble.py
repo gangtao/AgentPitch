@@ -59,25 +59,70 @@ def test_out_of_his_reach_he_cannot_play_it():
     assert not dribble.touch((1.4, 0.0), 0.0, feet, (0.0, 0.0), (5.0, 0.0))
 
 
-def _touches(style, run, seconds=6.0):
-    """He runs straight on. How often he touches the ball, and how far in front of him it is at most."""
-    place, height, man, feet = (0.5, 0.0), 0.0, (0.0, 0.0), dribble.Feet("a", *run)
-    n, far = 0, 0.0
+def _carried(style, pace, seconds=9.0):
+    """He runs straight on and does as the rules tell him. At every tick: how far the ball is, how fast both are, and whether he touched it."""
+    place, man, run, feet = (0.5, 0.0), (0.0, 0.0), (pace, 0.0), dribble.Feet("a", pace, 0.0, has=3.0)
+    seen = []
     for _ in range(round(seconds / DT)):
-        n += dribble.touch(place, height, feet, man, run, to=run, how=style)
-        place, height = dribble.roll(place, height, feet, DT)
+        wants = dribble.after_it(place, feet, man, run, (pace, 0.0))
+        change = [max(-0.6, min(0.6, wants[k] - run[k])) for k in (0, 1)]
+        run = (run[0] + change[0], run[1] + change[1])
+        touched = dribble.touch(place, 0.0, feet, man, run, to=(pace, 0.0), how=style)
+        place, _ = dribble.roll(place, 0.0, feet, DT)
         man = (man[0] + run[0] * DT, man[1] + run[1] * DT)
-        far = max(far, math.dist(place, man))
-    return n, far
+        seen.append((math.dist(place, man), math.hypot(*run), math.hypot(feet.vx, feet.vy), touched, place[1] - man[1]))
+    return seen
 
 
 def test_long_touches_into_open_grass_and_short_ones_in_a_crowd():
-    free, crowd = dribble.style(8.0, 16, 30.0, (20.0, 0.0)), dribble.style(3.0, 16, 2.0, (1.0, 0.5))
-    assert free.stride > 2.5 * crowd.stride and crowd.share < 0.85
-    (few, far), (many, near) = _touches(free, (8.0, 0.0)), _touches(crowd, (3.0, 0.0))
-    assert few < 0.7 * many and near < 0.7 and far < 1.2
-    clumsy = dribble.style(3.0, 6, 2.0, (1.0, 0.5))
-    assert crowd.stride < clumsy.stride and crowd.share < clumsy.share, "who has the technique keeps it closer"
+    sprint, jog = _carried(dribble.style(8.0, 14, 30.0, (20.0, 0.0)), 8.0), _carried(dribble.style(4.5, 14, 30.0, (20.0, 0.0)), 4.5)
+    crowd = _carried(dribble.style(3.5, 14, 2.0, (1.5, 1.0)), 3.5)
+    many, some, few = (sum(s[3] for s in seen) for seen in (crowd, jog, sprint))
+    assert few < some < 0.5 * many
+    assert 2.0 < max(s[0] for s in sprint) < 6.0 and 0.9 < max(s[0] for s in jog) < 2.0 and max(s[0] for s in crowd) < 0.85
+
+
+@pytest.mark.parametrize("pace", [1.6, 4.5, 8.0])
+def test_he_runs_steadily_and_the_ball_leaves_him_and_is_caught_up_with(pace):
+    seen = _carried(dribble.style(pace, 14, 30.0, (20.0, 0.0)), pace)[5:]
+    men, balls = [s[1] for s in seen], [s[2] for s in seen]
+    assert max(men) - min(men) < 0.15 * pace
+    assert max(balls) > 1.3 * pace and min(balls) < 0.9 * pace
+
+
+def test_who_has_the_technique_keeps_it_closer_at_the_same_speed():
+    good, poor = (_carried(dribble.style(6.0, skill, 14.0, (14.0, 0.0)), 6.0) for skill in (18, 6))
+    assert sum(s[3] for s in good) > sum(s[3] for s in poor) and max(s[0] for s in good) < max(s[0] for s in poor)
+
+
+def test_in_a_crowd_it_goes_from_one_foot_to_the_other():
+    sides = [s[4] > 0.0 for s in _carried(dribble.style(3.5, 14, 2.0, None), 3.5)]
+    assert sum(a != b for a, b in zip(sides, sides[1:])) > 8
+
+
+def test_he_cannot_turn_a_ball_he_has_pushed_away():
+    feet = dribble.Feet("a", 8.0, 0.0, since=0.5, stride=1.5)
+    assert not dribble.touch((2.0, 0.0), 0.0, feet, (0.0, 0.0), (6.0, 0.0), to=(0.0, 6.0))
+    assert dribble.after_it((2.0, 0.0), feet, (0.0, 0.0), (6.0, 0.0), (0.0, 6.0))[0] > 3.0       # he has to go where it goes
+
+
+def test_a_pushed_ball_slides_first_and_then_it_rolls():
+    feet = dribble.Feet("a", 9.0, 0.0, skid=1.5)
+    speeds = []
+    for _ in range(10):
+        dribble.roll((0.0, 0.0), 0.0, feet, DT)
+        speeds.append(feet.vx)
+    first, last = speeds[0] - speeds[1], speeds[-2] - speeds[-1]
+    assert first > 2.0 * last > 0.0
+
+
+def test_who_stands_with_a_man_on_him_does_not_let_it_lie():
+    place, feet, moved = (-0.4, 0.0), dribble.Feet("a", 0.0, 0.0), 0
+    for _ in range(40):
+        moved += dribble.touch(place, 0.0, feet, (0.0, 0.0), (0.0, 0.0), how=dribble.style(0.0, 16, 9.0, (1.2, 0.0)))
+        place, _ = dribble.roll(place, 0.0, feet, DT)
+        assert place[0] < -0.1 and 0.15 < math.hypot(*place) < 0.8            # never on the other man's side
+    assert moved > 3
 
 
 @pytest.mark.parametrize("side", [1.0, -1.0])
