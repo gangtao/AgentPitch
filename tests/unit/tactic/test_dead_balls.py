@@ -14,7 +14,11 @@ HEADERS = {2: 17, 3: 16, 9: 17, 6: 13}      # the centre-backs and the striker a
 def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None, up=(), played=None, stay=(56.0, 20.0), asks=None):
     """Both teams walk to their places while the ball waits at `spot`. team_a takes it and attacks the goal at x = 105; `up` stay near the halfway
     line whatever they are told. Returns {player: place}, seen from the middle of that goal: metres out from the line, metres to the side of the ball.
+<<<<<<< HEAD
     With a list as `played` the taker has the ball in the end, and the place he plays it to is added there, and to `asks` everybody who wants to take it."""
+=======
+    With a list as `played` the taker has the ball in the end; the place he plays it to, how high, and how fast everybody runs then (m/s) are added there."""
+>>>>>>> origin/main
     seconds = seconds or {"corner_kick": 8.0}.get(kind, 6.0)      # so long a taker waits for his men
     state, player, _ = _smoke_situations()[0]
     man = next(iter(state["players"].values()))
@@ -51,7 +55,7 @@ def _wait(kind, spot, ours="", theirs="", score=(0, 0), left=10000, seconds=None
                 if asks is not None:
                     asks.append(pid)
         if type(moves[taker]).__name__ == "Pass":
-            played.append(moves[taker].target_pos)
+            played += [moves[taker].target_pos, moves[taker].loft, {pid: 10.0 * math.hypot(*one["velocity"]) for pid, one in P.items()}]
             break
         taker = asked if kind == "corner_kick" else taker
         for pid, one in P.items():
@@ -132,6 +136,26 @@ def test_the_attackers_come_from_different_places_and_some_stay_at_home():
     assert sum(p[0] > 24 for p in us.values()) == 2
     close = [(a, b) for a in us for b in us if a < b and math.dist(us[a], us[b]) < 1.0]
     assert not close, close
+
+
+@pytest.mark.parametrize("target", ["near_post", "middle", "far_post"])
+def test_a_corner_is_rehearsed(target):
+    """Four wait in a bunch and burst apart when the taker gives the sign: when he strikes it they are on their way. It comes hard, not as a lob."""
+    places = _wait("corner_kick", (105.0, 0.0), ours=f"team: {{corners: {target}}}")
+    bunch = [p for p in _team(places, "team_a").values() if p[0] > 5.0 and _in_box(p)]
+    assert len(bunch) == 4 and max(math.dist(a, b) for a in bunch for b in bunch) < 7.0, bunch
+    played = []
+    _wait("corner_kick", (105.0, 0.0), ours=f"team: {{corners: {target}}}", played=played)
+    assert sum(pace > 4.5 for pid, pace in played[2].items() if pid.startswith("team_a")) >= 2, played[2]
+    assert played[1] < 29.0
+
+
+def test_man_to_man_their_best_header_has_one_in_front_of_him_as_well():
+    def near(coach):
+        places = _wait("corner_kick", (105.0, 0.0), theirs=f"team: {{corner_defence: {coach}}}")
+        return sum(math.dist(places["team_a_2"], p) < 1.8 for p in _team(places, "team_b").values())
+
+    assert near("man_to_man") >= 2
 
 
 def test_one_man_more_at_home_than_they_leave_up():
