@@ -39,7 +39,19 @@ def effective(tmp_path_factory):
 
 def test_every_attribute_of_the_api_can_be_edited(effective):
     shown = set(effective({"role": "GK"})[0])
-    assert shown == set(TeamPlayerPayload.model_fields) - {"player_id", "name", "number", "role", "look"}
+    assert shown == set(TeamPlayerPayload.model_fields) - {"player_id", "name", "number", "role", "look", "foot"}      # these have fields of their own
+
+
+def test_the_editor_offers_the_feet_a_team_file_may_have(tmp_path):
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    (tmp_path / "squad.mjs").write_text(SCRIPT.read_text())
+    (tmp_path / "run.mjs").write_text('import { FEET } from "./squad.mjs"; console.log(JSON.stringify(FEET));')
+    feet = json.loads(subprocess.run(["node", str(tmp_path / "run.mjs")], capture_output=True, text=True, check=True).stdout)
+    assert all(TeamPlayerPayload(role="MID", foot=foot).foot == foot for foot in feet) and set(feet) == {"left", "right", "both"}
+    for lang in ("en", "zh"):
+        texts = json.loads((SCRIPT.parent / "lang" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert all(f"squad.foot.{foot}" in texts for foot in feet)
 
 
 def test_looks_offered_are_the_ones_a_team_file_may_have(tmp_path):

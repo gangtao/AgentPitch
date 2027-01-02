@@ -57,6 +57,9 @@ export const LOOKS = {
   build: ['slim', 'normal', 'strong'],
 };
 
+// The foot he kicks with decides which way he curls a ball; blank is the right one.
+export const FEET = ['right', 'left', 'both'];
+
 export const ATTRIBUTES = GROUPS.flatMap(([, rows]) => rows.map(([key]) => key));
 
 /** The value the engine uses for a blank attribute. */
@@ -248,6 +251,7 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
         </svg>
         <label class="player-field player-field-name">${tr('strategies.name')}<input class="ipt" data-f="name" maxlength="64" value="${esc(p.name)}"></label>
         <label class="player-field player-field-number">${tr('tactic.number_label')}<input class="ipt" data-f="number" type="number" min="0" max="99" value="${esc(p.number || '')}" placeholder="${selected.i + 1 + (selected.list === 'bench' ? team.players.length : 0)}"></label>
+        <label class="player-field" title="${tr('squad.foot.help')}">${tr('squad.foot')}<select class="ipt" data-f="foot">${FEET.map((foot) => `<option value="${foot}" ${(p.foot || 'right') === foot ? 'selected' : ''}>${tr(`squad.foot.${foot}`)}</option>`).join('')}</select></label>
         <fieldset class="player-field player-roles"><legend>${tr('squad.position')}</legend>
           <div>${ROLES.map((role) => `<label title="${tr(`squad.role.${role}`)}"><input type="radio" name="squad-role" value="${role}" ${p.role === role ? 'checked' : ''}><span>${tr(`squad.role_short.${role}`)}</span></label>`).join('')}</div>
         </fieldset>
@@ -292,6 +296,8 @@ export function mountSquad(root, team, { minPlayers, maxPlayers, maxBench, onCha
     else if (field === 'number') {
       if (e.target.value === '') delete p.number; else p.number = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0));
       paintHead();
+    } else if (field === 'foot') {
+      if (e.target.value === 'right') delete p.foot; else p.foot = e.target.value;
     } else if (e.target.name === 'squad-role') {
       p.role = e.target.value;
       if (p.role !== 'GK') delete p.save;
