@@ -1,12 +1,14 @@
 // team-pages.js: the pages that show teams: a pack, a club, a player, all players, a comparison.
 // Every function gets the page (`here`: data, clubs, usual, ui) and returns HTML; config-teams.js opens and wires them.
 
+import './charts.js';
 import { esc, shirt, strategyName } from './list-row.js';
 import { grade } from './squad-editor.js';
 import { TAKES, groupName, placeWords, say, teamOption, teamText, whenText } from './tactic-form.js';
 import { RATINGS, RATING_GROUPS, ROLES, fieldOf, levelOf, mean, rating, similar, starters, traits } from './team-data.js';
 import { clubShirt } from './team-pitch.js';
 
+const { bars, steps, depth, compare } = globalThis.TeamCharts;
 const HOME = '#/config/teams';
 export const TABS = ['overview', 'squad', 'tactics'];
 /** Addresses. A file name has no colon, so pages of their own cannot be taken for a team. */
@@ -29,15 +31,6 @@ const list = (names) => names.join(tr('list.comma'));
 const dots = (parts) => parts.filter(Boolean).map(esc).join(' · ');
 const packOf = (here, club) => here.data.packs.find((p) => p.id === club.pack);
 export const packName = (pack) => Lang.text(pack.name);
-
-/**
- * A place for a picture of the data: window.TeamCharts has functions (data, options) → SVG or HTML.
- * Without the one of this name there is nothing on the page.
- */
-export function chart(name, data, options = {}) {
-  const draw = globalThis.TeamCharts?.[name];
-  return draw ? `<figure class="team-chart" data-chart="${name}">${draw(data, options)}</figure>` : '';
-}
 
 // ── parts ────────────────────────────────────────────────────────
 /** The line above every page: where one is, the search, the players, the comparison. */
@@ -107,7 +100,6 @@ export function packPage(here, pack) {
         <p class="team-meta">${dots([Lang.or(`pack.type.${pack.kind}`, pack.kind), tr('count.team', { n: clubs.length }), Lang.text(pack.season || ''), tr('pack.version', { version: pack.version }), pack.author && tr('pack.author', { name: Lang.text(pack.author) })])}</p></div>
         <button type="button" class="btn btn-sm btn-quiet" data-act="remove-pack" data-id="${esc(pack.id)}">${tr('browse.remove_pack')}</button></header>
       ${pack.description ? `<p class="team-lead">${esc(Lang.text(pack.description))}</p>` : ''}
-      ${chart('pack', clubs, { usual: here.usual })}
       <div class="team-row">${seg('view', [['strength', tr('browse.strength')], ['style', tr('browse.style')]], view)}</div>
       ${view === 'style' ? table(here, 'pack-style', style, [['', clubs]], (c) => to.club(c), 'name') : table(here, 'pack-strength', strength, [['', clubs]], (c) => to.club(c), 'all')}
       <p class="team-note">${view === 'style' ? tr('browse.style_help') : tr('browse.overall_help')}</p>
@@ -146,38 +138,56 @@ export function overviewTab(here, club) {
   const side = (name, rows) => `<section><h2>${esc(name)}</h2>${rows.map((t) => `<p class="team-trait"><b>${ratingName(t.key)}</b><span class="num ${t.by > 0 ? 'up' : 'down'}">${t.by > 0 ? '+' : '−'}${Math.abs(t.by).toFixed(1)}</span></p>`).join('') || `<p class="team-note">${tr('browse.nothing_special')}</p>`}</section>`;
   // A team of the user's own, and the only one of a pack, is measured against all there are.
   const than = (key) => (pack && field[0].pack === pack.id && field.length > 1 ? tr(`browse.${key}`, { name: packName(pack) }) : tr(`browse.${key}_all`));
+  /** One line of the team as a bar, with the mean of the others as the mark and its rank behind it. */
+  const strong = (line) => {
+    const at = club.strength[line], others = field.map((c) => c.strength[line]).filter((v) => v !== null), before = others.filter((v) => v > at).length;
+    return { label: tr(line === 'all' ? 'browse.overall' : `squad.role.${line}`), at, max: 20, value: one(at), mark: field.length > 1 ? mean(others) : null, note: field.length > 3 ? tr('browse.rank', { n: before + 1 }) : '' };
+  };
   return `${club.description ? `<p class="team-lead">${esc(club.description)}</p>` : ''}
     <p class="team-meta">${dots([club.formation, club.style && say('style', club.style), tr('browse.plays', { name: strategyName(club.strategy) })])}</p>
-    ${chart('club', club, { field, usual: here.usual })}
-    <div class="club-lines">${[['all', tr('browse.overall')], ...ROLES.map((line) => [line, tr(`squad.role.${line}`)])].map(([line, name]) => `<div><span>${name}</span><b class="num">${one(club.strength[line])}</b><small>${tr('browse.mean', { n: one(mean(field.map((c) => c.strength[line]))) })}</small></div>`).join('')}</div>
+    <section><h2>${tr('browse.strength')}${field.length > 1 ? ` <small>${esc(than('mark'))}</small>` : ''}</h2>${bars([{ rows: ['all', ...ROLES].filter((line) => club.strength[line] !== null).map(strong) }])}</section>
     <div class="team-pair">${side(than('better'), all.filter((t) => t.z > 0.35 && t.by >= 0.05).slice(0, 4))}${side(than('weaker'), all.filter((t) => t.z < -0.35 && t.by <= -0.05).slice(-4).reverse())}</div>
     <section><h2>${tr('browse.key_men')}</h2>${men.map((m) => face(m.p, m.why)).join('')}</section>`;
 }
 
-export const squadTab = (here, club) => `<div class="team-row">${groupSeg(here)}</div>
-  ${table(here, `squad-${here.ui.group}`, [playerColumn(placeName), ...ratingColumns(here.ui.group)], [[tr('squad.starting'), starters(club)], [tr('squad.bench'), club.squad.filter((p) => p.bench)]], to.player)}
-  <p class="team-note">${tr('browse.overall_help')}</p>`;
+/** Who starts and who is on the bench, line by line. Of the bench only the position of a player is known, not his place. */
+const byPosition = (club) => depth(ROLES.map((line) => ({
+  label: tr(`squad.role.${line}`),
+  players: club.squad.filter((p) => p.line === line).sort((a, b) => a.bench - b.bench || b.overall - a.overall).map((p) => ({ name: p.label, value: one(p.overall), first: !p.bench, href: to.player(p) })),
+})).filter((row) => row.players.length), { first: tr('squad.starting'), bench: tr('squad.bench'), none: tr('browse.nobody') });
 
+export function squadTab(here, club) {
+  const { squad, group } = here.ui;
+  return `<div class="team-row">${seg('squad', [['list', tr('browse.list')], ['position', tr('browse.by_position')]], squad)}${squad === 'list' ? groupSeg(here) : ''}</div>
+  ${squad === 'list' ? table(here, `squad-${group}`, [playerColumn(placeName), ...ratingColumns(group)], [[tr('squad.starting'), starters(club)], [tr('squad.bench'), club.squad.filter((p) => p.bench)]], to.player) : byPosition(club)}
+  <p class="team-note">${tr('browse.overall_help')}</p>`;
+}
+
+// Settings whose options are no steps from less to more: they get no slider.
+const NO_ORDER = ['attack_down', 'crossing', 'corners', 'corner_defence'];
 const rule = (name, value, more = '') => `<div class="team-rule"><dt>${esc(name)}</dt><dd>${value}${more ? `<small>${esc(more)}</small>` : ''}</dd></div>`;
 
 export function tacticsTab(here, club) {
   if (club.kind !== 'tactic') return `<p class="team-lead">${tr(club.kind === 'code' ? 'browse.code' : 'browse.no_strategy')}</p>${club.kind === 'code' ? `<p><a class="btn" href="#/strategies/${esc(club.strategy)}">${tr('teams.open')}</a></p>` : ''}`;
   const { catalog } = here.data, name = (id) => teamText(id, 'label'), option = (id, value) => `<b>${esc(teamOption(id, value))}</b>`;
   const settings = catalog.team.filter((s) => here.ui.every || club.settings[s.id] !== s.usual), groups = [...new Set(settings.map((s) => s.group))];
+  const slider = (s) => {
+    const value = club.settings[s.id], ordered = !NO_ORDER.includes(s.id);
+    return { label: name(s.id), value: teamOption(s.id, value), help: here.ui.every ? teamText(s.id, 'help') : '', ...(ordered && { at: s.options.indexOf(value), count: s.options.length, ends: [teamOption(s.id, s.options[0]), teamOption(s.id, s.options.at(-1))] }) };
+  };
   const men = (places) => esc(list([places].flat().map((slot) => club.squad.find((p) => p.slot === slot)?.label || slot)));
   const jobs = starters(club).filter((p) => roleOf(p) || club.players[p.slot]?.note);
   return `<p class="team-meta">${dots([club.formation || tr('tactic.from_squad'), club.style && tr('browse.style_is', { name: say('style', club.style) })])}</p>
-    ${chart('tactics', club, { catalog, field: fieldOf(club, here.clubs) })}
     <section><h2>${tr('browse.asks')}<button type="button" class="btn-link" data-act="every">${tr(here.ui.every ? 'browse.only_special' : 'browse.every_setting')}</button></h2>
-      ${groups.map((group) => `<h3>${esc(groupName(group))}</h3><dl>${settings.filter((s) => s.group === group).map((s) => rule(name(s.id), option(s.id, club.settings[s.id]), teamText(s.id, 'help'))).join('')}</dl>`).join('') || `<p class="team-note">${tr('browse.by_default')}</p>`}</section>
+      ${steps(groups.map((group) => ({ title: groupName(group), rows: settings.filter((s) => s.group === group).map(slider) }))) || `<p class="team-note">${tr('browse.by_default')}</p>`}</section>
     ${jobs.length ? `<section><h2>${tr('browse.jobs')}</h2><dl>${jobs.map((p) => `<div class="team-rule" data-go="${esc(to.player(p))}"><dt>${esc(placeName(p))}</dt><dd><a href="${esc(to.player(p))}"><b>${esc(p.label)}</b></a> ${esc(roleName(p))}${club.players[p.slot].note ? `<small>${esc(club.players[p.slot].note)}</small>` : ''}</dd></div>`).join('')}</dl></section>` : ''}
     ${club.changes.length ? `<section><h2>${tr('browse.changes')}</h2><dl>${club.changes.map((c) => rule(whenText(c.when) || tr('tactic.when_all'), [c.style && esc(tr('browse.style_is', { name: say('style', c.style) })), ...Object.entries(c.team || {}).map(([id, value]) => `${esc(name(id))} ${option(id, value)}`), c.players && esc(tr('browse.changed_jobs', { n: Object.keys(c.players).length }))].filter(Boolean).join('<br>'))).join('')}</dl></section>` : ''}
     ${Object.keys(club.takers).length ? `<section><h2>${tr('browse.takers')}</h2><dl>${Object.entries(club.takers).filter(([id]) => TAKES[id]).map(([id, places]) => rule(tr(TAKES[id]), `<b>${men(places)}</b>`)).join('')}</dl></section>` : ''}`;
 }
 
 // ── a player ─────────────────────────────────────────────────────
-const rail = (value, usual = null) => `<span class="rail grade-${grade(value)}"><i style="width:${value * 5}%"></i>${usual === null ? '' : `<u style="left:${usual * 5}%"></u>`}</span>`;
-const bars = (here, p) => `<div class="team-bars">${RATING_GROUPS.map(([group, keys]) => `<section><h2>${tr(`squad.group.${group}`)}</h2>${keys.filter((key) => rating(p, key) !== null).map((key) => `<div class="team-bar-row"><span>${ratingName(key)}</span>${rail(rating(p, key), here.usual[p.role][RATINGS.indexOf(key)])}<b class="num">${rating(p, key)}</b></div>`).join('')}</section>`).join('')}</div>`;
+const ratings = (here, p) => `<div class="team-bars">${bars(RATING_GROUPS.map(([group, keys]) => ({ title: tr(`squad.group.${group}`),
+  rows: keys.filter((key) => rating(p, key) !== null).map((key) => ({ label: ratingName(key), at: rating(p, key), max: 20, mark: here.usual[p.role][RATINGS.indexOf(key)] })) })))}</div>`;
 
 /** Name, place, number and how good he is; the same whether he is looked at or edited. */
 export const playerHead = (p) => `<header class="player-title"><div><h2>${esc(p.label)}${p.label !== p.name && p.name ? ` <small>${esc(p.name)}</small>` : ''}</h2>
@@ -188,8 +198,7 @@ export function playerPage(here, p) {
   return `${playerHead(p)}
     ${role || note ? `<div class="player-job">${role ? `<b>${esc(role)}</b>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>` : ''}
     <div class="team-row"><button type="button" class="btn btn-sm" data-act="compare-player" data-key="${esc(p.key)}" aria-pressed="${chosen}">${tr(chosen ? 'browse.drop' : 'browse.add')}</button><span class="team-note tick">${tr('browse.tick', { role: tr(`squad.role.${p.role}`) })}</span></div>
-    ${chart('player', p, { usual: here.usual[p.role], ratings: RATINGS })}
-    ${bars(here, p)}
+    ${ratings(here, p)}
     ${near.length ? `<section><h2>${tr('browse.similar')}</h2>${near.map((q) => face(q, dots([q.club.label, placeName(q)]))).join('')}</section>` : ''}`;
 }
 
@@ -211,20 +220,16 @@ export function playersPage(here) {
 }
 
 // ── comparison ───────────────────────────────────────────────────
-/** One row for each value, one column for each player or club; the best of a row stands out. */
-function compareTable(heads, groups) {
-  const row = ([name, values, draw]) => { const best = Math.max(...values.map((v) => v ?? 0)); return `<tr><th scope="row">${esc(name)}</th>${values.map((v) => `<td class="${typeof v === 'number' && v < best ? 'less' : ''}">${v === null ? '–' : draw(v)}</td>`).join('')}</tr>`; };
-  return `<div class="team-table team-compare" style="--n:${heads.length}"><table><thead><tr><td></td>${heads.map((head) => `<th scope="col">${head}</th>`).join('')}</tr></thead><tbody>${groups.map(([name, rows]) => (name ? `<tr class="group"><td colspan="${heads.length + 1}">${esc(name)}</td></tr>` : '') + rows.filter(([, values]) => values.some((v) => v !== null)).map(row).join('')).join('')}</tbody></table></div>`;
-}
-const withRail = (value) => `<span class="with-rail">${rail(value)}<b class="num">${value}</b></span>`;
-const withMean = (value) => `<span class="with-rail">${rail(value)}<b class="num">${one(value)}</b></span>`;
+/** Players or clubs side by side: [title, [[name, values, more]]]; values are on the scale of the ratings unless `more` says otherwise. */
+const sideBySide = (who, groups) => compare(groups.map(([title, rows]) => ({ title, rows: rows.filter(([, values]) => values.some((v) => v !== null)).map(([label, values, more]) => ({ label, values, max: 20, ...more })) })), { who });
+const rounded = { show: one };
 
 function comparePlayers(here) {
   const byKey = new Map([...here.clubs.values()].flatMap((c) => c.squad.map((p) => [p.key, p]))), men = here.ui.compare.players.map((key) => byKey.get(key)).filter(Boolean);
   if (!men.length) return `<p class="team-lead">${tr('browse.compare_none')}</p><p><a class="btn" href="${to.players}">${tr('browse.players')}</a></p>`;
-  const heads = men.map((p) => `<a href="${esc(to.player(p))}">${esc(p.label)}</a><small>${dots([p.club.label, placeName(p)])}</small><button type="button" class="btn-link" data-act="compare-player" data-key="${esc(p.key)}">${tr('browse.drop')}</button>`);
-  return `${chart('comparePlayers', men, { usual: here.usual, ratings: RATINGS })}${compareTable(heads, [['', [[tr('browse.overall'), men.map((p) => p.overall), withMean], [tr('squad.height_cm'), men.map((p) => p.cm), (v) => tr('browse.cm', { n: v })]]],
-    ...RATING_GROUPS.map(([name, keys]) => [tr(`squad.group.${name}`), keys.map((key) => [ratingName(key), men.map((p) => rating(p, key)), withRail])])])}`;
+  const who = men.map((p) => ({ label: p.label, sub: [p.club.label, placeName(p)].join(' · '), href: to.player(p), extra: `<button type="button" class="btn-link" data-act="compare-player" data-key="${esc(p.key)}">${tr('browse.drop')}</button>` }));
+  return sideBySide(who, [['', [[tr('browse.overall'), men.map((p) => p.overall), rounded], [tr('squad.height_cm'), men.map((p) => p.cm), { max: null, even: true, show: (v) => tr('browse.cm', { n: v }) }]]],
+    ...RATING_GROUPS.map(([name, keys]) => [tr(`squad.group.${name}`), keys.map((key) => [ratingName(key), men.map((p) => rating(p, key))])])]);
 }
 
 function compareClubs(here) {
@@ -234,13 +239,13 @@ function compareClubs(here) {
   const two = chosen.filter(Boolean), { catalog } = here.data;
   const row = `<div class="team-row compare-clubs">${select(0)}<span>:</span>${select(1)}</div>`;
   if (two.length < 2) return row;
-  const text = (v) => esc(v), heads = two.map((c) => `<a href="${esc(to.club(c))}">${shirt(c.color)}${esc(c.label)}</a>`);
+  const who = two.map((c) => ({ label: c.label, href: to.club(c) }));
   const differ = catalog.team.filter((s) => two.some((c) => c.settings[s.id]) && two[0].settings[s.id] !== two[1].settings[s.id]);
-  return `${row}${chart('compareClubs', two, { usual: here.usual })}${compareTable(heads, [
-    ['', [[tr('browse.overall'), two.map((c) => c.strength.all), withMean], ...ROLES.map((line) => [tr(`squad.role.${line}`), two.map((c) => c.strength[line]), withMean])]],
-    [tr('browse.style'), [[tr('strategies.formation'), two.map((c) => c.formation), text], [tr('strategies.style'), two.map((c) => c.style && say('style', c.style)), text],
-      ...differ.map((s) => [teamText(s.id, 'label'), two.map((c) => (c.settings[s.id] ? teamOption(s.id, c.settings[s.id]) : null)), text])]],
-    ...RATING_GROUPS.map(([name, keys]) => [tr('browse.eleven_mean', { group: tr(`squad.group.${name}`) }), keys.map((key) => [ratingName(key), two.map((c) => levelOf(c, key)), withMean])])])}`;
+  return `${row}${sideBySide(who, [
+    [tr('browse.strength'), [[tr('browse.overall'), two.map((c) => c.strength.all), rounded], ...ROLES.map((line) => [tr(`squad.role.${line}`), two.map((c) => c.strength[line]), rounded])]],
+    [tr('browse.style'), [[tr('strategies.formation'), two.map((c) => c.formation)], [tr('strategies.style'), two.map((c) => (c.style ? say('style', c.style) : null))],
+      ...differ.map((s) => [teamText(s.id, 'label'), two.map((c) => (c.settings[s.id] ? teamOption(s.id, c.settings[s.id]) : null))])]],
+    ...RATING_GROUPS.map(([name, keys]) => [tr('browse.eleven_mean', { group: tr(`squad.group.${name}`) }), keys.map((key) => [ratingName(key), two.map((c) => levelOf(c, key)), rounded])])])}`;
 }
 
 export const comparePage = (here, what) => `${bar(here, crumbs([[tr('page.teams'), to.list], [tr('browse.compare')]]))}<div class="team-page"><header class="team-title"><h1>${tr('browse.compare')}</h1>
