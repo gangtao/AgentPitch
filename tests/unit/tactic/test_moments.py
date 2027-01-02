@@ -3,7 +3,7 @@ import pytest
 
 from src.foundation.sandbox.namespace import make_restricted_globals
 from src.orchestration.cli.generate_strategy import _smoke_situations
-from src.tactic import compile_tactic
+from tests.unit.tactic.wishes import wishes
 
 ROLES = ["GK"] + ["DEF"] * 4 + ["MID"] * 3 + ["FWD"] * 3
 OURS = [(8, 34), (52, 60), (45, 42), (45, 26), (52, 8), (58, 34), (66, 48), (66, 20), (80, 60), (84, 34), (80, 8)]
@@ -21,7 +21,7 @@ def _paces(coach, we_win_it):
     for i in range(1, 11):
         me, all_ = f"team_a_{i}", []
         scope = make_restricted_globals()
-        exec(compile(compile_tactic("formation: 4-3-3\n" + coach), "<tactic>", "exec"), scope)  # noqa: S102
+        exec(compile(wishes("formation: 4-3-3\n" + coach), "<tactic>", "exec"), scope)  # noqa: S102
         for tick in range(1000, 1032):
             ours = (tick >= 1020) == we_win_it
             holder = "team_a_6" if ours else "team_b_6"
@@ -62,7 +62,7 @@ def test_the_man_who_closes_him_down_does_not_rush(away, least, most):
     P["team_a_6"]["position"] = (50.0, 60.0)
     state["ball"].update(position=(63.6, 40.0), velocity=(0.0, 0.0), carrier_id="team_b_6", possession="team_b", path=[], height=0.0)
     scope, state["substitutions"] = make_restricted_globals(), None
-    exec(compile(compile_tactic("formation: 4-3-3\n"), "<tactic>", "exec"), scope)  # noqa: S102
+    exec(compile(wishes("formation: 4-3-3\n"), "<tactic>", "exec"), scope)  # noqa: S102
     for tick in range(2000, 2006):
         state.update(restart_kicker=None, restart=None, my_team="team_a", my_player_id="team_a_5", tick=tick, ticks_remaining=9000)
         action = scope["decide"](state, {**player, **P["team_a_5"]}, [])

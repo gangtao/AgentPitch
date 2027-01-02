@@ -270,7 +270,8 @@ def test_nobody_stands_in_front_of_a_keeper_with_the_ball():
         assert move.speed < 0.75
         x, y = P["team_a_9"]["position"]
         long = math.hypot(move.dx, move.dy) or 1.0
-        P["team_a_9"]["position"] = (x + 0.8 * move.speed * move.dx / long, y + 0.8 * move.speed * move.dy / long)
+        P["team_a_9"]["velocity"] = (0.8 * move.speed * move.dx / long, 0.8 * move.speed * move.dy / long)
+        P["team_a_9"]["position"] = (x + P["team_a_9"]["velocity"][0], y + P["team_a_9"]["velocity"][1])
     assert math.dist(P["team_a_9"]["position"], (97.0, 34.0)) > 9.0
 
 
