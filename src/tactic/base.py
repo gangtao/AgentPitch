@@ -940,7 +940,7 @@ def think(game_state, player_state):
                 if secure and not (v[0] * d > 0.4 and r > 4.0):       # unless one of ours is on his way into open ground
                     u += prob * secure * (0.022 * min(1.0, r / 8.0) * (a1 < ba + 0.02) - 0.16 * max(0.0, a1 - ba - 0.02))
                 if drawn and abs(lead[1] - pos[1]) > 25.0 and (lead[1] - cy) * (bp[1] - cy) < 0.0:
-                    u += 0.014 * prob * drawn * across_ * min(1.0, max(0.0, r - 3.0) / 4.0)      # over to the other side, where he is alone
+                    u += 0.018 * prob * drawn * across_ * min(1.0, max(0.0, r - 3.0) / 4.0)      # over to the other side, where he is alone
                 elif T["lure"] and 0.3 < ba < 0.8 and drawn < 0.6 and L < 20.0:
                     u += 0.008 * prob * max(-1.0, min(1.0, T["lure"] * d * (cy - lead[1]) / 15.0))      # they are not all here yet: short passes on this side
                 if mobbed:
